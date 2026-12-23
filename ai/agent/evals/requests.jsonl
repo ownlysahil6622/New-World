@@ -48,3 +48,8 @@
 {"id":"r48","customerId":"cus_demo","turns":["something under 200"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":200}}
 {"id":"r49","customerId":"cus_veg","turns":["south indian for one"],"expect":{"type":"options","minOptions":1,"people":1,"keywords":["south indian"]}}
 {"id":"r50","customerId":"cus_demo","turns":["nut free dinner for two under 900"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":900,"people":2,"allergens":["peanut","tree_nut"]}}
+{"id":"h04","customerId":"cus_veg","turns":["something with peanut chutney"],"expect":{"type":"options","minOptions":1,"mention":"peanut"}}
+{"id":"h05","customerId":"cus_hsr","turns":["prawns ghee roast for 2 pls"],"expect":{"anyOf":[{"type":"options","minOptions":1,"people":2,"mention":"shellfish|prawn","keywords":["coastal","seafood","kerala","mangalorean","ghee roast"]},{"type":"text","mention":"shellfish|prawn"}]}}
+{"id":"h06","customerId":"cus_demo","turns":["my friend is allergic to cashew, dinner for 3 under 1100"],"expect":{"type":"options","minOptions":2,"people":3,"maxTotalRupees":1100,"allergens":["tree_nut"],"mention":"cashew|nut"}}
+{"id":"h22","customerId":"cus_demo","turns":["egg allergy. breakfast for 2"],"expect":{"type":"options","minOptions":2,"people":2,"allergens":["egg"],"tags":["breakfast"],"mention":"egg"}}
+{"id":"h27","customerId":"cus_demo","turns":["lunch for one","no dairy"],"expect":{"type":"options","minOptions":1,"people":1,"allergens":["dairy"],"mention":"dairy"}}

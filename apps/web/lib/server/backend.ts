@@ -3,12 +3,12 @@
 //   @newworld/orders  getOrdersService(): the shared in-memory store   (Werner)
 //   @newworld/agent   createAgent(orders): Agent                       (Liang)
 import { getOrdersService, type OrdersServiceImpl } from "@newworld/orders";
-import { createAgent } from "@newworld/agent";
-import type { Agent } from "@newworld/orders/types";
+import { createAgent, type OrderingAgent } from "@newworld/agent";
+import { resetLearnedMeta } from "./learned";
 
 interface Backend {
   orders: OrdersServiceImpl;
-  agent: Agent;
+  agent: OrderingAgent;
 }
 
 // Kept on globalThis so Next.js hot reload keeps conversations and orders.
@@ -28,4 +28,5 @@ export function resetBackend(): void {
   const b = backend();
   b.orders.reset();
   b.agent = createAgent(b.orders);
+  resetLearnedMeta();
 }

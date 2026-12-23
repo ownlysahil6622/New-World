@@ -1,16 +1,14 @@
 "use client";
-// Presentational pieces of the chat. Spec: docs/design/prototype-chat-spec.md §4.
-import { useState } from "react";
+// Presentational pieces. Spec: docs/design/2030-spec.md §5–6 (v1 rules: prototype-chat-spec.md §4).
+import { DishTile, familyFor } from "./tiles";
 import type {
   Bill,
   ConfirmationCard,
   Diet,
   OptionCard,
-  Photo,
   SpiceLevel,
-  Usual,
 } from "@newworld/orders/types";
-import { etaRange, rupees, SPICE_LABEL, weekday } from "../../lib/format";
+import { clock, etaRange, rupees, SPICE_LABEL } from "../../lib/format";
 
 // ---------- Small marks ----------
 
@@ -38,63 +36,6 @@ export function Spice({ level }: { level: SpiceLevel }) {
   );
 }
 
-// ---------- Dish photo placeholder ----------
-// No real photos yet: a warm tint picked from the dish name, with the dish name on it.
-// Never a stock photo of a different dish.
-const TINTS = [
-  "linear-gradient(135deg, #F6E1D8, #FBE3CC)",
-  "linear-gradient(135deg, #FBE3CC, #FFF1D6)",
-  "linear-gradient(135deg, #FFF1D6, #F6E1D8)",
-  "linear-gradient(135deg, #E3F1E4, #FFF1D6)",
-];
-function tintFor(s: string) {
-  let h = 0;
-  for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0;
-  return TINTS[Math.abs(h) % TINTS.length];
-}
-
-export function DishPhoto({
-  photo,
-  name,
-  square,
-  badge,
-}: {
-  photo: Photo;
-  name: string;
-  square?: boolean;
-  badge?: string;
-}) {
-  const [failed, setFailed] = useState(false);
-  const real = !photo.placeholder && photo.url && !failed;
-  return (
-    <div
-      className={`photo${square ? " photo--square" : ""}`}
-      role="img"
-      aria-label={real ? photo.alt : `${photo.alt} (photo coming soon)`}
-      style={real || failed ? undefined : { background: tintFor(name) }}
-    >
-      {real ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-      ) : (
-        <span className="photo__name" aria-hidden="true">
-          {name}
-        </span>
-      )}
-      {!real && !square && (
-        <span className="photo__note" aria-hidden="true">
-          Photo coming soon
-        </span>
-      )}
-      {badge && (
-        <span className="photo__badge" aria-hidden="true">
-          {badge}
-        </span>
-      )}
-    </div>
-  );
-}
-
 // ---------- Bubbles ----------
 
 export function Time({ at }: { at: string }) {
@@ -114,26 +55,54 @@ export function OptionCardView({
   state,
   busy,
   budgetPaise,
+  choice,
+  index,
   onChoose,
+  onRemove,
 }: {
   card: OptionCard;
   state: CardState;
   busy: boolean;
   budgetPaise?: number;
+  /** 1 or 2 when two cards are shown, for "the first one". */
+  choice?: number;
+  /** Position in the set, for the 60ms stagger. */
+  index: number;
   onChoose: () => void;
+  /** Take one dish off this card (re-quoted by the agent). Offered when the card has 2+ dishes. */
+  onRemove?: (dishId: string) => void;
 }) {
+  const removable = !!onRemove && state === "default" && card.dishes.length > 1;
   const first = card.dishes[0];
   const total = card.bill.grandTotalPaise;
   const over = budgetPaise !== undefined && total > budgetPaise ? total - budgetPaise : 0;
   const headingId = `h-${card.optionId}`;
   return (
-    <article className="card" data-state={state} aria-labelledby={headingId}>
-      {first && <DishPhoto photo={first.photo} name={first.name} badge={card.isUsual ? "Your usual" : undefined} />}
+    <article className="card card--in" data-state={state} aria-labelledby={headingId} style={{ ["--i" as string]: index }}>
+      {first && (
+        <DishTile
+          name={first.name}
+          family={familyFor(first.name, card.headline)}
+          photo={first.photo}
+          restaurantName={card.restaurant.name}
+          badge={
+            <>
+              {choice && (
+                <span className="tile__choice num" aria-hidden="true">
+                  {choice}
+                </span>
+              )}
+              {card.isUsual && <span className="tile__badge">Your usual</span>}
+            </>
+          }
+        />
+      )}
       <div className="card__meta">
         <span>{card.restaurant.name}</span>
         <span>{card.restaurant.area}</span>
       </div>
       <h3 id={headingId} className="sr-only">
+        {choice ? `Option ${choice}: ` : ""}
         {card.headline}
       </h3>
       <ul className="dishes">
@@ -142,12 +111,16 @@ export function OptionCardView({
             <DietMark diet={d.diet} />
             <span className="dish__name">{d.name}</span>
             <span className="dish__qty num">×{d.qty}</span>
+            {removable && (
+              <button type="button" className="dish__remove" disabled={busy} onClick={() => onRemove!(d.dishId)} aria-label={`Remove ${d.name}`}>
+                ×
+              </button>
+            )}
           </li>
         ))}
       </ul>
       {first && <p className="desc">{first.description}</p>}
       {first && <Spice level={maxSpice(card)} />}
-      {card.whyThis && <p className="why">{card.whyThis}</p>}
       <hr className="divider" />
       <div className="total">
         <div>
@@ -171,9 +144,9 @@ export function OptionCardView({
           className={`btn${state === "chosen" ? " btn--chosen" : ""}`}
           disabled={state !== "default" || busy}
           onClick={onChoose}
-          aria-label={state === "chosen" ? `Chosen: ${card.headline}` : `Choose ${card.headline}, ${rupees(total)} total`}
+          aria-label={state === "chosen" ? `Chosen: ${card.headline}` : `This one: ${card.headline}, ${rupees(total)} total`}
         >
-          {state === "chosen" ? "Chosen ✓" : "Choose"}
+          {state === "chosen" ? "Chosen ✓" : "This one"}
         </button>
       )}
     </article>
@@ -182,50 +155,6 @@ export function OptionCardView({
 
 function maxSpice(card: OptionCard): SpiceLevel {
   return card.dishes.reduce<SpiceLevel>((m, d) => (d.spiceLevel > m ? d.spiceLevel : m), 0);
-}
-
-// ---------- The usual (compact) ----------
-
-export function UsualCardView({
-  usual,
-  lastTotalPaise,
-  busy,
-  done,
-  onOrder,
-  onSomethingElse,
-}: {
-  usual: Usual;
-  lastTotalPaise?: number;
-  busy: boolean;
-  done: boolean;
-  onOrder: () => void;
-  onSomethingElse: () => void;
-}) {
-  const first = usual.lines[0];
-  const name = usual.lines.map((l) => `${l.name} ×${l.qty}`).join(", ");
-  return (
-    <article className="card" aria-label={`Your usual: ${name} from ${usual.restaurantName}`} data-state={done ? "dimmed" : "default"}>
-      <div className="usual">
-        {first && <DishPhoto photo={{ placeholder: true, alt: first.name }} name={first.name} square />}
-        <div className="usual__body">
-          <p className="caption">Your usual · last ordered {weekday(usual.lastOrderedAt)}</p>
-          <p className="card__headline">{name}</p>
-          <p className="caption">
-            {usual.restaurantName} · ordered {usual.timesOrdered} times
-            {lastTotalPaise !== undefined && <> · last time {rupees(lastTotalPaise)} all in</>}
-          </p>
-        </div>
-      </div>
-      <div className="usual__actions">
-        <button type="button" className="btn" disabled={busy || done} onClick={onOrder}>
-          Order again
-        </button>
-        <button type="button" className="link" disabled={busy || done} onClick={onSomethingElse}>
-          Something else
-        </button>
-      </div>
-    </article>
-  );
 }
 
 // ---------- Confirmation card ----------
@@ -275,6 +204,8 @@ export function ConfirmationCardView({
   state,
   previousTotalPaise,
   comparePaise,
+  byVoice,
+  pulse,
   onPay,
   onChange,
   onRefresh,
@@ -283,6 +214,10 @@ export function ConfirmationCardView({
   state: ConfirmState;
   previousTotalPaise?: number;
   comparePaise?: number;
+  /** Opened by a spoken yes: adds "You said yes. Check and tap to pay." */
+  byVoice?: boolean;
+  /** Bumped each time a spoken yes lands on this card: pulses Pay once. Never pays. */
+  pulse?: number;
   onPay: () => void;
   onChange: () => void;
   onRefresh: () => void;
@@ -290,7 +225,8 @@ export function ConfirmationCardView({
   const total = card.bill.grandTotalPaise;
   const diff = comparePaise !== undefined ? total - comparePaise : 0;
   return (
-    <article className="card confirm" aria-label={`Order summary from ${card.restaurant.name}, grand total ${rupees(total)}`}>
+    <article className="card card--in confirm" aria-label={`Order summary from ${card.restaurant.name}, grand total ${rupees(total)}`}>
+      {byVoice && state !== "paid" && <p className="confirm__voice">You said yes. Check and tap to pay.</p>}
       <div className="confirm__head">
         <h3 className="confirm__title">{card.restaurant.name}</h3>
         <span className="caption num">Arrives in {etaRange(card.eta)}</span>
@@ -341,15 +277,28 @@ export function ConfirmationCardView({
         </>
       ) : (
         <>
-          <button type="button" className="btn" disabled={state === "paying"} onClick={onPay} aria-live="polite">
+          <button
+            type="button"
+            key={pulse ? `pulse-${pulse}` : "pay"}
+            className={`btn btn--hero${pulse ? " btn--pulse" : ""}`}
+            disabled={state === "paying"}
+            onClick={onPay}
+            aria-live="polite"
+            aria-label={state === "paying" ? "Opening UPI" : `Pay ${rupees(total)} with UPI (test payment)`}
+          >
             {state === "paying" ? (
               <>
                 <span className="spinner" aria-hidden="true" /> Opening UPI…
               </>
             ) : (
-              <>Pay {rupees(total)} with UPI</>
+              <>Pay {rupees(total)}</>
             )}
           </button>
+          {!!pulse && state === "default" && (
+            <p className="confirm__tap" role="status">
+              Tap to pay {rupees(total)}
+            </p>
+          )}
           <button type="button" className="link" disabled={state === "paying"} onClick={onChange}>
             Change
           </button>
@@ -377,7 +326,7 @@ export function TrackingView({
   at: string;
 }) {
   return (
-    <div className="bubble bubble--agent" aria-label={`${status}. ${detail}. Step ${step + 1} of 5.`}>
+    <div className="track card--in" aria-label={`${status}. ${detail}. Step ${step + 1} of 5.`}>
       <p className="track__status">{status}</p>
       <p className="track__detail">{detail}</p>
       <ol className="strip" aria-hidden="true">
@@ -388,7 +337,9 @@ export function TrackingView({
           </li>
         ))}
       </ol>
-      <Time at={at} />
+      <time className="caption" dateTime={at}>
+        {clock(at)}
+      </time>
     </div>
   );
 }

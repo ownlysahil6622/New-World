@@ -13,8 +13,10 @@ import type {
   GetCustomerResponse,
   GetOrderResponse,
   HealthResponse,
+  NudgeResponse,
   SimulatePaymentResponse,
 } from "@newworld/orders/types";
+import type { LearnedResponse } from "../lib/server/learned.ts";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 360_000);
@@ -122,6 +124,84 @@ test("main flow: message → options → choose → confirm → pay (fail, then 
   const after = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
   assert.equal(after.customer.orderHistory.length, historyBefore + 1);
   assert.equal(after.customer.orderHistory[0]?.orderId, card.orderId);
+});
+
+test("2030 open: one proactive guess, Yes opens the confirmation card and never pays", async () => {
+  await req("POST", "/api/dev/reset");
+  // Seeded history: masala dosa + filter coffee, 4 times, all at 19:30 IST. 20:00 IST is a confident guess.
+  const evening = await ok<NudgeResponse>("GET", `/api/customers/${CUSTOMER}/nudge?now=2026-12-26T14:30:00.000Z`);
+  const n = evening.nudge;
+  assert.ok(n, "a confident habit gives one card");
+  assert.ok(n.why.length > 0 && n.question.endsWith("?"));
+  assert.ok(Number.isInteger(n.grandTotalPaise) && n.grandTotalPaise > 0 && n.grandTotalPaise % 100 === 0);
+
+  // Not from 1 to 6 am, and no card for a customer with no habit at that hour.
+  const night = await ok<NudgeResponse>("GET", `/api/customers/${CUSTOMER}/nudge?now=2026-12-26T21:30:00.000Z`);
+  assert.equal(night.nudge, null, "no card at 3 am");
+  const morning = await ok<NudgeResponse>("GET", `/api/customers/${CUSTOMER}/nudge?now=2026-12-26T04:30:00.000Z`);
+  assert.equal(morning.nudge, null, "a weak guess is worse than silence");
+
+  // Yes = reorder_usual: a confirmation card with the same total, order not yet confirmed or paid.
+  const yes = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "reorder_usual", usualId: n.usualId } });
+  const card = yes.reply.confirmation;
+  assert.ok(card, "Yes opens the confirmation card");
+  assertBill(card.bill);
+  assert.equal(card.bill.grandTotalPaise, n.grandTotalPaise, "card total = proactive total");
+  const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+  assert.equal(order.status, "awaiting_confirmation", "nothing is paid without a tap");
+  assert.equal(order.paymentId, undefined);
+});
+
+test("learned panel: read, edit in place, forget (allergies stay)", async () => {
+  await req("POST", "/api/dev/reset");
+  const first = await ok<LearnedResponse>("GET", `/api/customers/${CUSTOMER}/learned`);
+  assert.ok(first.learned.favourites.length > 0, "favourites learned from orders");
+  assert.ok(first.learned.favourites.every((f) => f.source.length > 0), "every item says where it came from");
+  assert.deepEqual(first.learned.allergens, ["peanut"]);
+
+  const add = await ok<LearnedResponse>("PATCH", `/api/customers/${CUSTOMER}/learned`, { addAvoid: "Mushrooms" });
+  assert.equal(add.said, "Got it. No more mushrooms.");
+  const item = add.learned.avoid.find((a) => a.label === "Mushrooms");
+  assert.ok(item && item.source === "you told me");
+  const cust = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  assert.ok(cust.customer.tasteProfile.dislikes.includes("mushrooms"), "edit applies to the taste profile at once");
+
+  const spice = await ok<LearnedResponse>("PATCH", `/api/customers/${CUSTOMER}/learned`, { spiceLevel: 3 });
+  assert.equal(spice.learned.spice.level, 3);
+  const budget = await ok<LearnedResponse>("PATCH", `/api/customers/${CUSTOMER}/learned`, { budget: { minPaise: 30000, maxPaise: 50000 } });
+  assert.deepEqual([budget.learned.budget?.minPaise, budget.learned.budget?.maxPaise], [30000, 50000]);
+  const bad = await req<ApiError>("PATCH", `/api/customers/${CUSTOMER}/learned`, { spiceLevel: 9 });
+  assert.equal(bad.status, 400);
+
+  const gone = await ok<LearnedResponse>("POST", `/api/customers/${CUSTOMER}/learned/forget`, {});
+  assert.equal(gone.learned.favourites.length, 0);
+  assert.equal(gone.learned.avoid.length, 0);
+  assert.deepEqual(gone.learned.allergens, ["peanut"], "allergies are never forgotten by accident");
+  const after = await ok<NudgeResponse>("GET", `/api/customers/${CUSTOMER}/nudge?now=2026-12-26T14:30:00.000Z`);
+  assert.equal(after.nudge, null, "no guesses after forgetting");
+  await req("POST", "/api/dev/reset");
+});
+
+test("card edits: removing a dish re-quotes the rest and never orders; replies say what allergies left out", async () => {
+  await req("POST", "/api/dev/reset");
+  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "Dinner for two under ₹900" } });
+  const cust = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  if (cust.customer.tasteProfile.allergens.length) assert.match(chat.reply.filtered ?? "", /^Left out /, "allergy filter is said in one line");
+  const card = chat.reply.options?.find((o) => o.dishes.length > 1);
+  assert.ok(card, "a card with two or more dishes");
+  const gone = card.dishes[card.dishes.length - 1]!;
+  const res = await ok<ChatResponse>("POST", "/api/chat", {
+    customerId: CUSTOMER,
+    conversationId: chat.conversationId,
+    input: { type: "remove_dish", optionId: card.optionId, dishId: gone.dishId },
+  });
+  const next = res.reply.options?.[0];
+  assert.ok(next && !next.dishes.some((d) => d.dishId === gone.dishId), "dish removed");
+  assertBill(next.bill);
+  assert.equal(res.reply.confirmation, undefined, "a removal never opens payment");
+  const bad = await req<ApiError>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: chat.conversationId, input: { type: "remove_dish", optionId: card.optionId } });
+  assert.equal(bad.status, 400);
+  await req("POST", "/api/dev/reset");
 });
 
 test("API errors use the ApiError shape", async () => {

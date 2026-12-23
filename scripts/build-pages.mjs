@@ -1,0 +1,190 @@
+// npm run build:pages -> apps/web/out: the browser-only static site for GitHub Pages.
+// 1. next build with STATIC_EXPORT=1 (rules-mode agent and order service run in the page,
+//    state in localStorage; no API routes, no keys).
+// 2. Adds what an installable web app needs: manifest, icons (drawn here, no downloads),
+//    an offline-shell service worker, and .nojekyll so Pages serves the _next folder.
+// Env: PAGES_BASE_PATH (default /New-World) for a different repo name or a custom domain ("").
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const web = join(root, "apps/web");
+const out = join(web, "out");
+const base = process.env.PAGES_BASE_PATH ?? "/New-World";
+
+const BRAND = "#A8401F"; // --nw-brand (terracotta), docs/design/tokens.css
+const PAPER = "#F6F1E8"; // --nw-bg-chat
+const ON_BRAND = "#FFFFFF"; // --nw-on-brand
+
+// ---------- 1. Static export (build folder is the output, so a running dev server's .next is untouched) ----------
+rmSync(out, { recursive: true, force: true });
+execFileSync(join(root, "node_modules/.bin/next"), ["build"], {
+  cwd: web,
+  stdio: "inherit",
+  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out" },
+});
+if (!existsSync(join(out, "index.html"))) throw new Error("next build did not produce apps/web/out/index.html");
+
+// ---------- 2a. Icons: "NW" monogram on terracotta, plain PNG encoder ----------
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** Distance from p to segment ab. */
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/** Strokes in a unit square, scaled about the centre by `scale` (maskable icons keep a safe zone). */
+function strokes(scale) {
+  const top = 0.37, bot = 0.63;
+  const paths = [
+    // N
+    [[0.235, bot], [0.235, top], [0.415, bot], [0.415, top]],
+    // W
+    [[0.475, top], [0.545, bot], [0.62, 0.43], [0.695, bot], [0.765, top]],
+  ];
+  const segs = [];
+  for (const path of paths)
+    for (let i = 0; i < path.length - 1; i++) {
+      const [a, b] = [path[i], path[i + 1]];
+      const s = (v) => 0.5 + (v - 0.5) * scale;
+      segs.push([s(a[0]), s(a[1]), s(b[0]), s(b[1])]);
+    }
+  return { segs, width: 0.026 * scale };
+}
+
+function drawIcon(size, scale) {
+  const bg = hex(BRAND), fg = hex(ON_BRAND);
+  const { segs, width } = strokes(scale);
+  const px = Buffer.alloc(size * size * 4);
+  const N = 4; // 4x4 supersampling
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let hit = 0;
+      for (let sy = 0; sy < N; sy++)
+        for (let sx = 0; sx < N; sx++) {
+          const u = (x + (sx + 0.5) / N) / size, v = (y + (sy + 0.5) / N) / size;
+          if (segs.some(([ax, ay, bx, by]) => segDist(u, v, ax, ay, bx, by) <= width)) hit++;
+        }
+      const a = hit / (N * N), o = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) px[o + c] = Math.round(bg[c] * (1 - a) + fg[c] * a);
+      px[o + 3] = 255;
+    }
+  return png(size, size, px);
+}
+
+const CRC = new Uint32Array(256).map((_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+function png(w, h, rgba) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw, { level: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+mkdirSync(join(out, "icons"), { recursive: true });
+const icons = [
+  ["icon-192.png", 192, 1],
+  ["icon-512.png", 512, 1],
+  ["maskable-512.png", 512, 0.8], // letters inside the 80% safe zone
+  ["apple-touch-icon.png", 180, 0.92],
+  ["favicon-32.png", 32, 1.25],
+];
+for (const [name, size, scale] of icons) writeFileSync(join(out, "icons", name), drawIcon(size, scale));
+// Browsers ask for /favicon.ico at the site root; Pages serves the repo under /New-World/, so
+// the <link rel=icon> tags in the page are what count. Nothing else to do here.
+
+// ---------- 2b. Manifest ----------
+const manifest = {
+  name: "New World Foods (placeholder)",
+  short_name: "New World",
+  description: "Tell us what you feel like. Two honest options, every rupee shown. Prototype: test payments only.",
+  id: `${base}/`,
+  start_url: `${base}/`,
+  scope: `${base}/`,
+  display: "standalone",
+  orientation: "portrait",
+  background_color: PAPER,
+  theme_color: BRAND,
+  lang: "en-IN",
+  icons: [
+    { src: `${base}/icons/icon-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: `${base}/icons/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: `${base}/icons/maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+};
+writeFileSync(join(out, "manifest.webmanifest"), JSON.stringify(manifest, null, 2));
+
+// ---------- 2c. Service worker: precache the shell, network-first pages, cache-first assets ----------
+function walk(dir) {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+const files = walk(out)
+  .map((p) => relative(out, p).split("\\").join("/"))
+  .filter((f) => !f.endsWith(".txt") && !f.endsWith(".map") && f !== "sw.js" && !f.startsWith("."));
+const urls = files.map((f) => `${base}/${f}`.replace(/index\.html$/, ""));
+const version = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 12);
+
+const sw = `// Generated by scripts/build-pages.mjs. Offline shell for the static New World prototype.
+const CACHE = "nw-${version}";
+const SHELL = ${JSON.stringify(urls)};
+const START = ${JSON.stringify(`${base}/`)};
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("nw-") && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  if (req.mode === "navigate") {
+    // Fresh page when online, the cached shell when not.
+    e.respondWith(fetch(req).catch(() => caches.match(START)));
+    return;
+  }
+  e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+});
+`;
+writeFileSync(join(out, "sw.js"), sw);
+writeFileSync(join(out, ".nojekyll"), "");
+
+console.log(`\nbuild:pages done -> ${relative(root, out)} (base path "${base}", ${files.length} files, cache nw-${version})`);

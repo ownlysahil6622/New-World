@@ -188,6 +188,85 @@ export interface TasteProfile {
   usualBudgetPerPersonPaise?: number;
 }
 
+// ---------------------------------------------------------------------------
+// Taste learning (additive). Rules in services/orders/src/taste.ts.
+// The service learns spice, favourite cuisines, budget and dislikes from delivered
+// orders and card edits. Diet and allergens are NEVER learned: only the customer
+// changes them (updateTasteProfile).
+// ---------------------------------------------------------------------------
+
+/** A card edit the agent or UI reports. */
+export type TasteEditSignal =
+  | { type: "less_spicy" }
+  | { type: "more_spicy" }
+  | { type: "cheaper" }
+  /** The customer removed this dish from a card or cart. */
+  | { type: "removed_dish"; dishId: string };
+
+export type LearnedField = "spiceLevel" | "likes" | "dislikes" | "usualBudgetPerPersonPaise";
+
+/** One thing the app learned, in words the customer can read and undo. */
+export interface TasteInsight {
+  id: string;
+  field: LearnedField;
+  /** e.g. "Usual spice: medium → mild" */
+  change: string;
+  /** e.g. "You asked for less spicy twice." */
+  because: string;
+  at: ISODateTime;
+}
+
+/** GET /api/customers/:customerId/taste -> "What I've learned about you". */
+export interface TasteInsights {
+  customerId: string;
+  profile: TasteProfile;
+  /** Newest first. */
+  learned: TasteInsight[];
+  /** Signals counted but not yet strong enough to change anything, in words. */
+  watching: string[];
+  /** Always shown: what is never learned. */
+  note: string;
+  /** True while the customer has paused learning: no signal changes anything. */
+  paused: boolean;
+  /** Set by "Forget what you learned": history before this is not used for guesses. */
+  forgottenAt?: ISODateTime;
+}
+
+// ---------------------------------------------------------------------------
+// Proactive nudge (GET /api/customers/:customerId/nudge). Built by ai/agent/src/nudge.ts,
+// deterministic, no model call. A tap (or a spoken yes) sends reorder_usual, which opens
+// the confirmation card only; paying is always the customer's own tap.
+// ---------------------------------------------------------------------------
+
+export type MealSlot = "breakfast" | "lunch" | "snack" | "dinner";
+
+export interface Nudge {
+  /** e.g. "Friday, 8 pm — your usual Chicken Dum Biryani?" */
+  text: string;
+  /** The two halves of `text`, for a card: "Friday, 8 pm" / "Your usual Chicken Dum Biryani?" */
+  eyebrow: string;
+  question: string;
+  /** Send { type: "reorder_usual", usualId } when tapped. */
+  usualId: string;
+  restaurantName: string;
+  /** Quick-reply label. */
+  chip: string;
+  /** Why we are suggesting it, in words (for "why am I seeing this?"). */
+  why: string;
+  slot: MealSlot;
+  restaurant: { id: string; name: string; area: string; cuisines: string[] };
+  lines: Array<{ dishId: string; name: string; qty: number; diet: Diet }>;
+  /** From a fresh quote, every fee included. */
+  grandTotalPaise: number;
+  eta: Eta;
+  /** What it cost last time, when known. */
+  lastTotalPaise?: number;
+}
+
+export interface NudgeResponse {
+  nudge: Nudge | null;
+}
+
 export interface OrderHistoryEntry {
   orderId: string;
   restaurantId: string;
@@ -390,6 +469,11 @@ export interface AgentReply {
   confirmation?: ConfirmationCard;
   /** Optional quick-reply chips, e.g. ["Less spicy", "Veg only", "The usual"]. */
   suggestions?: string[];
+  /**
+   * One short line, set whenever allergies or diet left something out, e.g.
+   * "Left out anything with peanuts." Also part of `text`; the UI shows it as the allergy line.
+   */
+  filtered?: string;
 }
 
 export type AgentMode = "llm" | "rules";
@@ -419,7 +503,9 @@ export type ChatInput =
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }
   /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
-  | { type: "reorder_usual"; usualId: string };
+  | { type: "reorder_usual"; usualId: string }
+  /** Customer removed one dish from an option card. Re-quotes the rest; also a taste signal. */
+  | { type: "remove_dish"; optionId: string; dishId: string };
 
 export interface ChatRequest {
   customerId: string;
@@ -526,6 +612,14 @@ export interface OrdersService {
   getCustomer(id: string): Customer | undefined;
   getUsuals(customerId: string): Usual[];
   updateTasteProfile(customerId: string, patch: Partial<TasteProfile>): Customer;
+  /** Learn from a card edit. Returns the insight when the profile changed. */
+  recordTasteSignal(customerId: string, signal: TasteEditSignal): TasteInsight | undefined;
+  /** What the app has learned, for the "what I've learned about you" screen. */
+  getTasteInsights(customerId: string): TasteInsights;
+  /** Pause or resume learning. While paused, orders and edits change nothing. */
+  setLearningPaused(customerId: string, paused: boolean): TasteInsights;
+  /** Clears what was learned (spice back to medium, likes, dislikes, budget). Diet and allergens stay. */
+  forgetTaste(customerId: string): TasteInsights;
 
   // Ordering. Throws OrdersError (code as in ApiError) on failure.
   buildCart(customerId: string, restaurantId: string, lines: CartLine[]): Cart;

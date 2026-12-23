@@ -113,7 +113,8 @@ test("nothing fits: says so honestly, no cards", async () => {
   const { agent } = setup();
   const res = await say(agent, "cus_demo", "dinner for 6 under 300");
   assert.equal(res.reply.options, undefined);
-  assert.match(res.reply.text, /couldn't find/);
+  assert.match(res.reply.text, /Nothing fits for 6, under ₹300/);
+  assert.match(res.reply.text, /closest is .* ₹[\d,]+ all in/, "says why and offers the nearest real option");
 });
 
 test("parser: budget, people, spice, diet, usual, light", () => {

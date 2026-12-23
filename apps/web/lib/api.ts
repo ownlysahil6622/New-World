@@ -6,6 +6,8 @@ import type {
   ConfirmOrderResponse,
   GetCustomerResponse,
   GetOrderResponse,
+  GetRestaurantResponse,
+  ResetResponse,
   SimulatePaymentResponse,
   UpdateTasteProfileRequest,
   UpdateTasteProfileResponse,
@@ -21,7 +23,22 @@ export class ApiFailure extends Error {
   }
 }
 
+/** "browser": the static GitHub Pages build. Same paths, served in the page (lib/browser/backend.ts). */
+export const BROWSER_BACKEND = process.env.NEXT_PUBLIC_BACKEND === "browser";
+
+async function callBrowser<T>(path: string, init?: RequestInit): Promise<T> {
+  const { browserCall, BrowserApiError } = await import("./browser/backend");
+  try {
+    const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    return (await browserCall(init?.method ?? "GET", path, body)) as T;
+  } catch (e) {
+    if (e instanceof BrowserApiError) throw new ApiFailure(e.status, e.code, e.message);
+    throw new ApiFailure(500, "internal", "Something went wrong.");
+  }
+}
+
 async function call<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
+  if (BROWSER_BACKEND) return callBrowser<T>(path, init);
   const ctrl = new AbortController();
   const timer = init?.timeoutMs ? setTimeout(() => ctrl.abort(), init.timeoutMs) : undefined;
   let res: Response;
@@ -57,9 +74,34 @@ export const api = {
   order: (orderId: string, customerId: string) =>
     call<GetOrderResponse>(`/api/orders/${encodeURIComponent(orderId)}?customerId=${encodeURIComponent(customerId)}`),
   customer: (customerId: string) => call<GetCustomerResponse>(`/api/customers/${encodeURIComponent(customerId)}`),
+  restaurant: (restaurantId: string) => call<GetRestaurantResponse>(`/api/restaurants/${encodeURIComponent(restaurantId)}`),
+  /** Demo reset: the dev route on a server (404 in production), local storage in the browser build. */
+  reset: () => call<ResetResponse>("/api/dev/reset", { method: "POST", body: "{}" }),
   updateTaste: (customerId: string, patch: UpdateTasteProfileRequest) =>
     call<UpdateTasteProfileResponse>(`/api/customers/${encodeURIComponent(customerId)}/taste-profile`, {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+};
+
+// ---------- 2030: nudge (agent.nudge) and learned panel (lib/server/learned.ts over orders.getTasteInsights) ----------
+import type { Nudge, NudgeResponse } from "@newworld/orders/types";
+import type { LearnedPatch, LearnedResponse } from "./server/learned";
+export type { Nudge };
+export type { LearnedItem, LearnedPatch, LearnedProfile } from "./server/learned";
+
+export const api2030 = {
+  nudge: (customerId: string, nowIso?: string) =>
+    call<NudgeResponse>(
+      `/api/customers/${encodeURIComponent(customerId)}/nudge${nowIso ? `?now=${encodeURIComponent(nowIso)}` : ""}`,
+      { timeoutMs: 4000 },
+    ),
+  learned: (customerId: string) => call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned`),
+  updateLearned: (customerId: string, patch: LearnedPatch) =>
+    call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  forget: (customerId: string) =>
+    call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned/forget`, { method: "POST", body: "{}" }),
 };

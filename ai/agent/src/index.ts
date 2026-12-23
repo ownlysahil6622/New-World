@@ -4,21 +4,37 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, OrdersService } from "@newworld/orders/types";
 import { GuardedTools, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
-import { rulesReply, DEFAULT_SUGGESTIONS, parseRequest } from "./rules.ts";
+import type { TasteEditSignal } from "@newworld/orders/types";
+import { rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
 import { llmTurn } from "./llm.ts";
+import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
+import { proactiveNudge, type Nudge } from "./nudge.ts";
 
 export const MODELS = {
-  /** Tool loop: understands the request, searches, builds 2 options. */
+  /** Legacy tool loop (AGENT_MODE=llm): Sonnet searches, builds carts and shows options itself. */
   main: process.env.AGENT_MODEL_MAIN ?? "claude-sonnet-5-5",
-  /** Cheap steps. Not used yet: rules handle routing and taps for free (see README). */
-  cheap: process.env.AGENT_MODEL_CHEAP ?? "claude-haiku-5-5",
+  /** Hybrid (AGENT_MODE=claude, the default with a key): see hybrid.ts. */
+  ...HYBRID_MODELS,
 } as const;
 
-/** "llm" only when a key is present and AGENT_MODE is not "rules". */
-export function agentMode(): AgentMode {
-  const forced = process.env.AGENT_MODE;
+/**
+ * Which engine answers text messages.
+ * - "claude": Haiku intent -> rules engine carts and quotes -> Haiku reply; Sonnet on escalation. Default with a key.
+ * - "llm": the older Sonnet tool loop (kept for comparison; about 20x the cost).
+ * - "rules": deterministic, free, offline. Default without a key.
+ */
+export type AgentSetting = "claude" | "llm" | "rules";
+
+export function agentSetting(): AgentSetting {
+  const forced = (process.env.AGENT_MODE ?? "").trim().toLowerCase();
   if (forced === "rules") return "rules";
-  return process.env.ANTHROPIC_API_KEY ? "llm" : "rules";
+  if (!process.env.ANTHROPIC_API_KEY) return "rules";
+  return forced === "llm" ? "llm" : "claude";
+}
+
+/** The contract's coarse mode: "llm" whenever a Claude engine is on. */
+export function agentMode(): AgentMode {
+  return agentSetting() === "rules" ? "rules" : "llm";
 }
 
 export const USD_TO_INR = Number(process.env.AGENT_USD_INR ?? 88);
@@ -28,6 +44,16 @@ export interface TurnLog {
   customerId: string;
   input: AgentTurnInput["input"]["type"];
   mode: AgentMode;
+  /** Which engine answered: "claude" (hybrid), "llm" (tool loop) or "rules". */
+  engine: AgentSetting;
+  /** Hybrid only: why Sonnet re-read the message (low confidence, complex). */
+  escalated?: string;
+  /** Hybrid only: one entry per model call, with tokens, ₹ cost and latency. */
+  calls?: Array<ModelCall & { costInr: number }>;
+  /** Hybrid only: whether Haiku's words were kept for the reply. */
+  writer?: "model" | "rules" | "skipped";
+  /** Taste signal sent to the order service this turn, if any. */
+  tasteSignal?: TasteEditSignal["type"];
   /** True when Claude was asked but rules answered (error, refusal fallback, loop cap). */
   fellBack: boolean;
   fallbackReason?: string;
@@ -39,8 +65,8 @@ export interface TurnLog {
 }
 
 export interface CreateAgentOptions {
-  /** Force a mode. Default: agentMode() from env. */
-  mode?: AgentMode;
+  /** Force an engine. Default: agentSetting() from env. */
+  mode?: AgentSetting;
   /** Inject a client (tests). Default: new Anthropic() reading ANTHROPIC_API_KEY. */
   client?: Anthropic;
   model?: string;
@@ -61,10 +87,19 @@ export class AgentError extends Error {
 export interface OrderingAgent extends Agent {
   /** For tests and evals. */
   conversation(id: string): ConversationState | undefined;
+  /** Engine in use for text messages. */
+  setting: AgentSetting;
+  /** At most one suggestion when the chat opens, or null. Deterministic, no model call. */
+  nudge(customerId: string, now?: Date): Nudge | null;
+  /** Live conversation map, for the browser-only build to persist. Do not mutate. */
+  exportConversations(): ConversationState[];
+  /** Replaces all conversations (browser-only build, after a reload). */
+  importConversations(list: ConversationState[]): void;
 }
 
 export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}): OrderingAgent {
-  const mode: AgentMode = opts.mode ?? agentMode();
+  const setting: AgentSetting = opts.mode ?? agentSetting();
+  const mode: AgentMode = setting === "rules" ? "rules" : "llm";
   const model = opts.model ?? MODELS.main;
   let client: Anthropic | undefined = opts.client;
   const conversations = new Map<string, ConversationState>();
@@ -72,6 +107,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
   const onTurn =
     opts.onTurn ??
     ((log: TurnLog) => {
+      if (log.escalated) console.info("[agent] escalated to", MODELS.escalation, log.escalated);
       if (log.mode === "llm" || log.fellBack) console.info("[agent]", JSON.stringify(log));
     });
 
@@ -118,6 +154,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let fellBack = false;
     let fallbackReason: string | undefined;
     let reply: AgentReply;
+    let engine: AgentSetting = "rules";
+    let escalated: string | undefined;
+    let calls: ModelCall[] | undefined;
+    let writer: TurnLog["writer"];
+    let signal: TasteEditSignal | undefined;
 
     const inp = input.input;
     if (inp.type === "choose_option") {
@@ -147,6 +188,35 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           reply = { text: `Sorry, your usual isn't available right now (${(e as Error).message}).`, suggestions: DEFAULT_SUGGESTIONS };
         }
       }
+    } else if (inp.type === "remove_dish") {
+      // A tap, so no model. Re-quote what is left; the removal is also a taste signal.
+      const opt = state.options.get(inp.optionId);
+      const q = opt ? state.quotes.get(opt.quoteId) : undefined;
+      const gone = q?.lines.find((l) => l.dishId === inp.dishId);
+      if (!q) {
+        reply = { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
+      } else if (!gone) {
+        throw new AgentError("bad_request", "That dish is not on this option.");
+      } else {
+        signal = { type: "removed_dish", dishId: gone.dishId };
+        const rest = q.lines.filter((l) => l.dishId !== gone.dishId);
+        if (!rest.length) {
+          reply = { text: `Removed ${gone.name}. Tell me what you'd like instead.`, suggestions: DEFAULT_SUGGESTIONS };
+        } else {
+          try {
+            const nq = tools.quote(tools.buildCart(q.restaurantId, rest.map((l) => ({ dishId: l.dishId, qty: l.qty }))).id);
+            const card = tools.hydrateOption(nq.id, headlineFor({ lines: nq.lines }, 1), `Without ${gone.name}, ${rupees(nq.bill.grandTotalPaise)} all in, ${formatEta(nq)}`);
+            state.lastOptionIds = [card.optionId];
+            reply = {
+              text: `Without ${gone.name}: ${rupees(nq.bill.grandTotalPaise)} all in. Tap This one to order.`,
+              options: [card],
+              suggestions: ["Less spicy", "Cheaper", "Something else"],
+            };
+          } catch (e) {
+            reply = { text: `Sorry, I couldn't re-price that (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+          }
+        }
+      }
     } else if (inp.type === "text") {
       const text = inp.text.slice(0, 1000);
       // "1" / "the first one" picks a shown option in code in both modes.
@@ -156,13 +226,40 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (pick) {
         reply = confirmationReply(tools, pick.quoteId, "Done.");
         noteTap(state, `option ${pickId} (in words)`);
-      } else if (mode === "llm") {
+      } else if (setting === "claude") {
+        const before = state.lastRequest as ParsedRequest | undefined;
+        try {
+          client ??= new Anthropic();
+          const r = await hybridTurn(client, { tools, packagingPaise }, text, {
+            lastOrderCuisine: lastOrderCuisine(customer.orderHistory[0]?.restaurantId),
+            onPick: (n) => {
+              const o = state.options.get(state.lastOptionIds[n - 1] ?? "");
+              return o ? confirmationReply(tools, o.quoteId, "Done.") : undefined;
+            },
+          });
+          reply = r.reply;
+          usage = r.usage;
+          turnMode = "llm";
+          engine = "claude";
+          escalated = r.escalated;
+          calls = r.calls;
+          writer = r.writer;
+          signal = signalFor(r.intent.refinement === "cheaper", r.parsed);
+        } catch (e) {
+          fellBack = true;
+          fallbackReason = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+          state.lastRequest = before;
+          reply = rulesReply({ tools, packagingPaise }, text);
+          signal = signalFor(true, mergeFollowUp(before, parseRequest(text, customer.tasteProfile.spiceLevel), text));
+        }
+      } else if (setting === "llm") {
         try {
           client ??= new Anthropic();
           const r = await llmTurn(client, model, tools, text);
           reply = r.reply;
           usage = r.usage;
           turnMode = "llm";
+          engine = "llm";
           if (reply.options) state.lastOptionIds = reply.options.map((o) => o.optionId);
         } catch (e) {
           fellBack = true;
@@ -170,10 +267,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           reply = rulesReply({ tools, packagingPaise }, text);
         }
       } else {
+        const before = state.lastRequest as ParsedRequest | undefined;
         reply = rulesReply({ tools, packagingPaise }, text);
+        signal = signalFor(true, mergeFollowUp(before, parseRequest(text, customer.tasteProfile.spiceLevel), text));
       }
     } else {
       throw new AgentError("bad_request", "unknown input type");
+    }
+
+    // Taste learning: card edits ("less spicy", "cheaper") go to the order service, which
+    // decides with its own small rules whether the profile changes.
+    if (signal) {
+      try {
+        orders.recordTasteSignal(customer.id, signal);
+      } catch {
+        signal = undefined; // learning must never break a turn
+      }
     }
 
     state.usage.calls += usage.calls;
@@ -188,6 +297,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       customerId: customer.id,
       input: inp.type,
       mode: turnMode,
+      engine,
+      escalated,
+      calls: calls?.map((c) => ({ ...c, costInr: c.costUsd * USD_TO_INR })),
+      writer,
+      tasteSignal: signal?.type,
       fellBack,
       fallbackReason,
       latencyMs: Math.round(performance.now() - started),
@@ -199,14 +313,36 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     return { conversationId: state.id, reply, mode: turnMode };
   }
 
+  function lastOrderCuisine(restaurantId: string | undefined): string | undefined {
+    return restaurantId ? orders.getRestaurant(restaurantId)?.restaurant.cuisines[0] : undefined;
+  }
+
   return {
     mode,
+    setting,
     handleTurn,
     conversation: (id) => conversations.get(id),
+    nudge: (customerId, now) => proactiveNudge(orders, customerId, now),
+    exportConversations: () => [...conversations.values()],
+    importConversations(list) {
+      conversations.clear();
+      for (const c of list.slice(-maxConversations)) conversations.set(c.id, c);
+    },
   };
 }
 
+/** Which taste signal a refined request carries, if any. */
+function signalFor(isRefinement: boolean, p: ParsedRequest): TasteEditSignal | undefined {
+  if (p.lessSpicy) return { type: "less_spicy" };
+  if (p.moreSpicy) return { type: "more_spicy" };
+  if (isRefinement && p.cheaper) return { type: "cheaper" };
+  return undefined;
+}
+
 export { parseRequest } from "./rules.ts";
+export { proactiveNudge, type Nudge, type MealSlot } from "./nudge.ts";
+export { hybridTurn, HYBRID_MODELS, WRITER_SYSTEM_PROMPT, type ModelCall } from "./hybrid.ts";
+export { INTENT_SYSTEM_PROMPT, INTENT_SCHEMA } from "./intent.ts";
 export type { ParsedRequest } from "./rules.ts";
 export { SYSTEM_PROMPT } from "./llm.ts";
 export { TOOL_DEFS } from "./tools.ts";

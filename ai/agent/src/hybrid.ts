@@ -1,0 +1,207 @@
+// The default Claude path (AGENT_MODE=claude): a cheap hybrid. Owner: Liang.
+//
+//   message --Haiku--> structured intent --code--> carts + quotes + cards --Haiku--> short reply
+//                         | low confidence or complex
+//                         +--Sonnet re-reads the message (logged)
+//
+// Models only read and write words. Carts, quotes, diet, allergens and every rupee come from
+// the rules engine and the order service, so a model mistake cannot reach the customer.
+import type Anthropic from "@anthropic-ai/sdk";
+import type { AgentReply } from "@newworld/orders/types";
+import { allowedAmounts, moneyIsBacked, moneyMentions, rupees, formatEta, emptyUsage, type UsageTotals } from "./guard.ts";
+import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT, describePrevious, escalationReason, intentToRequest, validateIntent, type Intent } from "./intent.ts";
+import { costUsd, LlmFallback } from "./llm.ts";
+import { replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+
+export const HYBRID_MODELS = {
+  intent: process.env.AGENT_MODEL_INTENT ?? "claude-haiku-5-5",
+  escalation: process.env.AGENT_MODEL_ESCALATION ?? "claude-sonnet-5-5",
+  writer: process.env.AGENT_MODEL_WRITER ?? "claude-haiku-5-5",
+} as const;
+
+export const WRITER_SYSTEM_PROMPT = `You write the one short chat message that sits above food option cards in a WhatsApp-style ordering app in Bengaluru. Code has already chosen the cards and priced them; you only write the words.
+
+Rules:
+- One or two sentences, at most 220 characters. Warm, plain, honest. No markdown, no lists, no emojis.
+- Match the customer's language: English stays English; Hindi or Hinglish gets simple Hinglish in Latin script.
+- Mention each note you are given (for example, nothing found) in plain words. Code adds the allergy and diet line itself; you need not repeat it.
+- If there are no cards, keep the draft's reason and its closest alternative, with the same rupee amount.
+- Use only rupee amounts that appear in the cards or in the customer's message. Never invent prices, fees, discounts, offers or delivery times.
+- Never say an order is placed or paid. The customer taps a card, then taps Pay with UPI.
+- If there are no cards, say plainly that nothing fits and suggest one change.
+Return only the message text.`;
+
+export interface ModelCall {
+  purpose: "intent" | "intent_escalated" | "reply";
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number;
+  latencyMs: number;
+}
+
+export interface HybridResult {
+  reply: AgentReply;
+  parsed: ParsedRequest;
+  intent: Intent;
+  usage: UsageTotals;
+  calls: ModelCall[];
+  /** Set when Sonnet was asked to re-read the message, with the reason. */
+  escalated?: string;
+  /** "model" when Haiku's words were used, "rules" when the deterministic text was kept. */
+  writer: "model" | "rules" | "skipped";
+}
+
+export interface HybridOptions {
+  models?: Partial<typeof HYBRID_MODELS>;
+  lastOrderCuisine?: string;
+  /** A shown option the customer picked in words that the regex missed ("pehla wala"). */
+  onPick?: (n: number) => AgentReply | undefined;
+}
+
+function track(calls: ModelCall[], usage: UsageTotals, purpose: ModelCall["purpose"], model: string, res: Anthropic.Message, ms: number) {
+  const u = res.usage;
+  const c: ModelCall = {
+    purpose,
+    model,
+    inputTokens: u.input_tokens,
+    outputTokens: u.output_tokens,
+    cacheReadTokens: u.cache_read_input_tokens ?? 0,
+    cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+    costUsd: costUsd(model, u),
+    latencyMs: Math.round(ms),
+  };
+  calls.push(c);
+  usage.calls++;
+  usage.inputTokens += c.inputTokens;
+  usage.outputTokens += c.outputTokens;
+  usage.cacheReadTokens += c.cacheReadTokens;
+  usage.cacheWriteTokens += c.cacheWriteTokens;
+  usage.costUsd += c.costUsd;
+}
+
+function textOf(res: Anthropic.Message): string {
+  return res.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("")
+    .trim();
+}
+
+function intentUserMessage(ctx: PlanContext, text: string): string {
+  const p = ctx.tools.customer.tasteProfile;
+  const prev = ctx.tools.state.lastRequest as ParsedRequest | undefined;
+  // Volatile content lives here, after the cached system prompt.
+  return `<profile>usual spice ${p.spiceLevel} of 4; likes ${p.likes.join(", ") || "-"}</profile>\n<previous_request>${describePrevious(prev)}</previous_request>\n<message>${text}</message>`;
+}
+
+async function readIntent(client: Anthropic, model: string, ctx: PlanContext, text: string, calls: ModelCall[], usage: UsageTotals, purpose: ModelCall["purpose"]): Promise<Intent> {
+  const t0 = performance.now();
+  const res = await client.messages.create({
+    model,
+    max_tokens: 1024,
+    system: [{ type: "text", text: INTENT_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: intentUserMessage(ctx, text) }],
+    output_config: { effort: "low", format: { type: "json_schema", schema: INTENT_SCHEMA as unknown as Record<string, unknown> } },
+  });
+  track(calls, usage, purpose, model, res, performance.now() - t0);
+  if (res.stop_reason === "refusal") throw new LlmFallback(`${model} refused the intent step`);
+  if (res.stop_reason === "max_tokens") throw new LlmFallback(`${model} intent hit max_tokens`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(textOf(res));
+  } catch {
+    throw new LlmFallback(`${model} intent was not JSON`);
+  }
+  const intent = validateIntent(raw);
+  if (!intent) throw new LlmFallback(`${model} intent failed validation`);
+  return intent;
+}
+
+function cardsBrief(reply: AgentReply): string {
+  return (reply.options ?? [])
+    .map((o, i) => `${i + 1}. ${o.restaurant.name}: ${o.dishes.map((d) => `${d.name} x${d.qty}`).join(" + ")}. ${rupees(o.bill.grandTotalPaise)} all in, ${formatEta(o)}.${o.isUsual ? " (their usual)" : ""}`)
+    .join("\n");
+}
+
+function notesFor(ctx: PlanContext, parsed: ParsedRequest, reply: AgentReply): string[] {
+  const notes: string[] = [];
+  const s = ctx.tools.state;
+  if (parsed.jain) notes.push("Jain dishes only.");
+  else if (s.dietOverride === "veg" || ctx.tools.customer.tasteProfile.diet === "veg") notes.push("Veg only.");
+  if (!reply.options?.length) notes.push("Nothing fits what they asked.");
+  return notes;
+}
+
+const BANNED_WORDS = /\b(?:paid|payment (?:done|successful)|order (?:is )?placed|discount|free (?:food|delivery)|% off|offer)\b/i;
+
+/** Haiku's words, kept only if they pass the same money and honesty checks as the cards. */
+async function writeReply(client: Anthropic, model: string, ctx: PlanContext, text: string, parsed: ParsedRequest, reply: AgentReply, calls: ModelCall[], usage: UsageTotals): Promise<string | undefined> {
+  const user = `<customer_message>${text}</customer_message>\n<cards>\n${cardsBrief(reply) || "none"}\n</cards>\n<notes>${notesFor(ctx, parsed, reply).join(" ") || "none"}</notes>\n<draft>${reply.text}</draft>`;
+  const t0 = performance.now();
+  const res = await client.messages.create({
+    model,
+    max_tokens: 300,
+    system: [{ type: "text", text: WRITER_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: user }],
+    output_config: { effort: "low" },
+  });
+  track(calls, usage, "reply", model, res, performance.now() - t0);
+  if (res.stop_reason !== "end_turn") return undefined;
+  const words = textOf(res).replace(/\s+/g, " ");
+  if (!words || words.length > 300 || /[*#`|]/.test(words) || BANNED_WORDS.test(words)) return undefined;
+  if (!moneyIsBacked(words, allowedAmounts([...ctx.tools.state.quotes.values()], text))) return undefined;
+  // Rule (b): with no cards, the closest alternative's price must survive the rewrite.
+  if (!reply.options?.length) {
+    const said = moneyMentions(words);
+    if (!moneyMentions(reply.text).every((p) => said.includes(p))) return undefined;
+  }
+  // Rule (a): the allergy/diet line is code's, appended verbatim unless the words already carry it.
+  if (reply.filtered && !words.includes(reply.filtered)) return `${words} ${reply.filtered}`;
+  return words;
+}
+
+export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: string, opts: HybridOptions = {}): Promise<HybridResult> {
+  const models = { ...HYBRID_MODELS, ...opts.models };
+  const calls: ModelCall[] = [];
+  const usage = emptyUsage();
+
+  let intent = await readIntent(client, models.intent, ctx, text, calls, usage, "intent");
+  const escalated = escalationReason(intent);
+  if (escalated) {
+    try {
+      intent = await readIntent(client, models.escalation, ctx, text, calls, usage, "intent_escalated");
+    } catch {
+      // Sonnet failed: Haiku's reading is still valid JSON, so use it.
+    }
+  }
+
+  const parsed = intentToRequest(intent, {
+    profileSpice: ctx.tools.customer.tasteProfile.spiceLevel,
+    previous: ctx.tools.state.lastRequest as ParsedRequest | undefined,
+    lastOrderCuisine: opts.lastOrderCuisine,
+  });
+
+  if (parsed.kind === "pick") {
+    const picked = opts.onPick?.(parsed.pick ?? 1);
+    if (picked) return { reply: picked, parsed, intent, usage, calls, escalated, writer: "skipped" };
+  }
+
+  const reply = replyForRequest(ctx, parsed);
+  let writer: HybridResult["writer"] = "skipped";
+  if (parsed.kind === "order" || parsed.kind === "usual") {
+    writer = "rules";
+    try {
+      const words = await writeReply(client, models.writer, ctx, text, parsed, reply, calls, usage);
+      if (words) {
+        reply.text = words;
+        writer = "model";
+      }
+    } catch {
+      // The cards are already right; keep the deterministic words.
+    }
+  }
+  return { reply, parsed, intent, usage, calls, escalated, writer };
+}

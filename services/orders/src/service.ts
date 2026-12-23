@@ -19,6 +19,7 @@ import {
   travelMinutes,
 } from "./pricing.ts";
 import { ALLERGENS, DIETS, loadCatalogue, type Catalogue } from "./seed.ts";
+import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
   Allergen,
   Cart,
@@ -43,6 +44,9 @@ import type {
   SeedCustomersFile,
   SeedRestaurantsFile,
   SimulatePaymentResponse,
+  TasteEditSignal,
+  TasteInsight,
+  TasteInsights,
   TasteProfile,
   Usual,
 } from "./types.ts";
@@ -69,7 +73,17 @@ export interface OrdersServiceImpl extends OrdersService {
   getQuote(quoteId: string): Quote | undefined;
   getCart(cartId: string): Cart | undefined;
   readonly trackingSpeed: number;
+  /**
+   * Live mutable state (everything except the seed catalogue), for the browser-only build to
+   * persist. Contains Maps; the caller serialises it. Do not mutate.
+   */
+  exportState(): OrdersStateSnapshot;
+  /** Replaces the mutable state with one from exportState(). The catalogue stays from the seed. */
+  importState(snapshot: OrdersStateSnapshot): void;
 }
+
+/** Opaque to callers: whatever exportState() returned, after a round trip through storage. */
+export type OrdersStateSnapshot = { readonly __ordersState: true };
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -164,6 +178,8 @@ interface State {
   orders: Map<string, OrderRecord>;
   orderByQuote: Map<string, string>;
   payments: Map<string, Payment>;
+  /** Taste-learning counters per customer (see taste.ts). */
+  taste: Map<string, TasteMemory>;
 }
 
 function trackingSpeedFromEnv(): number {
@@ -221,7 +237,30 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       orders: new Map(),
       orderByQuote: new Map(),
       payments: new Map(),
+      taste: new Map(),
     };
+  }
+
+  /** Applies one learning signal to a customer and stores the result. */
+  function learn(c: Customer, signal: LearnSignal): TasteInsight[] {
+    const memory = s.taste.get(c.id) ?? emptyTasteMemory();
+    const r = learnTaste(c.tasteProfile, memory, signal, iso(now()), (n) => `tin_${stableHash(c.id + n)}${n.toString(36)}`);
+    c.tasteProfile = r.profile;
+    s.taste.set(c.id, r.memory);
+    return r.insights;
+  }
+
+  function insightsOf(c: Customer): TasteInsights {
+    const memory = s.taste.get(c.id) ?? emptyTasteMemory();
+    return structuredClone({
+      customerId: c.id,
+      profile: c.tasteProfile,
+      learned: memory.learned,
+      watching: watchingNotes(memory),
+      note: TASTE_NOTE,
+      paused: !!memory.paused,
+      ...(memory.forgottenAt ? { forgottenAt: memory.forgottenAt } : {}),
+    });
   }
 
   function mustCustomer(id: string): Customer {
@@ -311,6 +350,19 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         placedAt: o.createdAt,
       });
       c?.orderHistory.sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+      const r = s.cat.restaurants.get(o.restaurantId);
+      if (c && r) {
+        learn(c, {
+          type: "delivered_order",
+          restaurantName: r.name,
+          cuisines: r.cuisines,
+          grandTotalPaise: o.bill.grandTotalPaise,
+          lines: o.lines.flatMap((l) => {
+            const d = s.cat.dishes.get(l.dishId);
+            return d ? [{ name: d.name, qty: l.qty, spiceLevel: d.spiceLevel, course: d.course, serves: d.serves }] : [];
+          }),
+        });
+      }
     }
   }
 
@@ -492,6 +544,51 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       return structuredClone(c);
     },
 
+    recordTasteSignal(customerId, signal: TasteEditSignal) {
+      const c = mustCustomer(customerId);
+      syncCustomer(customerId);
+      let resolved: LearnSignal;
+      switch (signal?.type) {
+        case "less_spicy":
+        case "more_spicy":
+        case "cheaper":
+          resolved = { type: signal.type };
+          break;
+        case "removed_dish": {
+          const d = s.cat.dishes.get(signal.dishId);
+          if (!d) throw new OrdersError("not_found", `No dish ${signal.dishId}.`);
+          resolved = { type: "removed_dish", dishId: d.id, dishName: d.name };
+          break;
+        }
+        default:
+          throw new OrdersError("bad_request", "Unknown taste signal.");
+      }
+      const out = learn(c, resolved);
+      return out.length ? structuredClone(out[out.length - 1]) : undefined;
+    },
+
+    getTasteInsights(customerId): TasteInsights {
+      const c = mustCustomer(customerId);
+      syncCustomer(customerId);
+      return insightsOf(c);
+    },
+
+    setLearningPaused(customerId, paused: boolean) {
+      const c = mustCustomer(customerId);
+      if (typeof paused !== "boolean") throw new OrdersError("bad_request", "paused must be true or false.");
+      s.taste.set(customerId, { ...(s.taste.get(customerId) ?? emptyTasteMemory()), paused });
+      return insightsOf(c);
+    },
+
+    forgetTaste(customerId) {
+      const c = mustCustomer(customerId);
+      syncCustomer(customerId);
+      const r = forgetLearned(c.tasteProfile, s.taste.get(customerId) ?? emptyTasteMemory(), iso(now()));
+      c.tasteProfile = r.profile;
+      s.taste.set(customerId, r.memory);
+      return insightsOf(c);
+    },
+
     buildCart(customerId, restaurantId, lines) {
       const c = mustCustomer(customerId);
       const r = mustRestaurant(restaurantId);
@@ -668,6 +765,16 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     reset() {
       s = init();
+    },
+
+    exportState() {
+      const { cat: _cat, ...rest } = s;
+      return rest as unknown as OrdersStateSnapshot;
+    },
+
+    importState(snapshot) {
+      const fresh = init();
+      s = { ...fresh, ...(snapshot as unknown as Omit<State, "cat">), cat: fresh.cat };
     },
 
     stats() {

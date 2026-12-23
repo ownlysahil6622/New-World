@@ -159,6 +159,25 @@ export class GuardedTools {
     return safe;
   }
 
+  /**
+   * Dishes on these restaurants' menus that the customer's diet or allergies (profile or said
+   * in chat) rule out. Used only to tell the customer what was left out; never to cart.
+   */
+  ruledOut(restaurantIds: Iterable<string>): Array<{ dish: Dish; allergens: Allergen[]; diet: boolean }> {
+    const banned = bannedAllergens(this.customer, this.state);
+    const diet = effectiveDiet(this.customer, this.state);
+    const out: Array<{ dish: Dish; allergens: Allergen[]; diet: boolean }> = [];
+    for (const rid of new Set(restaurantIds)) {
+      for (const d of this.orders.getRestaurant(rid)?.dishes ?? []) {
+        if (!d.available) continue;
+        const allergens = d.allergens.filter((a) => banned.has(a));
+        const dietHit = DIET_RANK[d.diet] > DIET_RANK[diet];
+        if (allergens.length || dietHit) out.push({ dish: d, allergens, diet: dietHit });
+      }
+    }
+    return out;
+  }
+
   dishCourse(dishId: string) {
     return this.orders.getDish(dishId)?.course;
   }

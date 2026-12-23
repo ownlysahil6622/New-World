@@ -1,12 +1,19 @@
 // Eval runner. Owner: Liang.
-//   npm run eval -w @newworld/agent                 # rules mode, fake service, free, offline
-//   npm run eval -w @newworld/agent -- --json out.json
-//   npm run eval -w @newworld/agent -- --mode llm   # PAID: calls Claude. Needs ANTHROPIC_API_KEY.
-// Reports correct-cart rate, allergen/diet violations, off-menu dishes, latency and cost.
+//   npm run eval -w @newworld/agent                              # 50 tuning requests, rules, free, offline
+//   npm run eval -w @newworld/agent -- --set holdout             # Julie's 30 holdout requests, rules, free
+//   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
+//   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
+//   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
+//   ... --json out.json  --only h01,h02  --verbose
+// Reports pass rate (and the allergy subset), safety violations, latency, cost per order,
+// model calls per model and escalations to Sonnet.
 import { readFileSync, writeFileSync } from "node:fs";
-import type { AgentMode, AgentReply } from "@newworld/orders/types";
-import { createAgent, USD_TO_INR, type TurnLog } from "../src/index.ts";
+import type { AgentReply, OrdersService } from "@newworld/orders/types";
+import { createAgent, USD_TO_INR, type AgentSetting, type TurnLog } from "../src/index.ts";
+import { mockClaude, rulesLikeHandler } from "./mock-claude.ts";
 import { SYSTEM_PROMPT, PRICES_USD_PER_MTOK } from "../src/llm.ts";
+import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT } from "../src/intent.ts";
+import { WRITER_SYSTEM_PROMPT } from "../src/hybrid.ts";
 import { TOOL_DEFS } from "../src/tools.ts";
 import { createFakeOrdersService } from "./fake-orders.ts";
 import { grade, type EvalCase, type Grade } from "./grade.ts";
@@ -16,21 +23,39 @@ const flag = (name: string) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const mode = (flag("mode") ?? "rules") as AgentMode;
+const mode = (flag("mode") ?? "rules") as AgentSetting;
 const jsonOut = flag("json");
 const only = flag("only");
 const serviceKind = flag("service") ?? "fake";
+const set = flag("set") ?? "requests";
+const mock = args.includes("--mock");
 
-if (mode === "llm" && !process.env.ANTHROPIC_API_KEY) {
-  console.error("--mode llm needs ANTHROPIC_API_KEY. It makes paid calls; the default rules mode is free.");
+if (!["rules", "claude", "llm"].includes(mode)) {
+  console.error(`--mode must be rules, claude or llm (got ${mode}).`);
+  process.exit(2);
+}
+if (mode !== "rules" && !mock && !process.env.ANTHROPIC_API_KEY) {
+  console.error(`--mode ${mode} needs ANTHROPIC_API_KEY. It makes paid calls. Add --mock to exercise the path for free (not a quality number).`);
+  process.exit(2);
+}
+if (mock && mode === "llm") {
+  console.error("--mock supports --mode claude only.");
   process.exit(2);
 }
 
-const cases: EvalCase[] = readFileSync(new URL("./requests.jsonl", import.meta.url), "utf8")
-  .split("\n")
-  .filter((l) => l.trim())
-  .map((l) => JSON.parse(l) as EvalCase)
-  .filter((c) => !only || only.split(",").includes(c.id));
+let allergyCases: string[] = [];
+let cases: EvalCase[];
+if (set === "holdout") {
+  const file = JSON.parse(readFileSync(new URL("./holdout.json", import.meta.url), "utf8")) as { cases: EvalCase[]; allergyCases: string[] };
+  cases = file.cases;
+  allergyCases = file.allergyCases;
+} else {
+  cases = readFileSync(new URL("./requests.jsonl", import.meta.url), "utf8")
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l) as EvalCase);
+}
+cases = cases.filter((c) => !only || only.split(",").includes(c.id));
 
 // --service real runs against Werner's @newworld/orders with its own seed. Eval customers
 // are mapped to the seeded ones by diet; expectations were written for the fake catalogue,
@@ -45,7 +70,14 @@ if (serviceKind === "real") {
   orders = createFakeOrdersService();
 }
 const logs: TurnLog[] = [];
-const agent = createAgent(orders, { mode, onTurn: (l) => logs.push(l) });
+// "Nothing is ordered without a tap": count any attempt by the agent to confirm or pay.
+let payAttempts = 0;
+const watched: OrdersService = {
+  ...orders,
+  confirmOrder: (...a) => (payAttempts++, orders.confirmOrder(...a)),
+  simulatePayment: (...a) => (payAttempts++, orders.simulatePayment(...a)),
+};
+const agent = createAgent(watched, { mode, onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}) });
 
 interface Row {
   id: string;
@@ -55,6 +87,8 @@ interface Row {
   costInr: number;
   modelCalls: number;
   fellBack: number;
+  escalated: string[];
+  firstReplyMs: number;
   reply: AgentReply;
 }
 const rows: Row[] = [];
@@ -89,6 +123,8 @@ for (const c0 of cases) {
     costInr: mine.reduce((n, l) => n + l.costInr, 0),
     modelCalls: mine.reduce((n, l) => n + l.usage.calls, 0),
     fellBack: mine.filter((l) => l.fellBack).length,
+    escalated: mine.flatMap((l) => (l.escalated ? [l.escalated] : [])),
+    firstReplyMs: mine[0]?.latencyMs ?? 0,
     reply,
   });
 }
@@ -124,27 +160,84 @@ function projectUsd(model: string): number {
   return usd;
 }
 const proj = { calls: newPerCall.length, prefixTokens, newPerCall, outPerCall };
+
+// Projection for the default hybrid, per order turn (not measured; --mode claude measures).
+// Intent: cached system prompt (+ the JSON schema, assumed uncached), ~150 fresh tokens in,
+// ~170 out. Reply: ~400 in (prompt is under the 512-token cache minimum), ~60 out.
+// Escalation: Sonnet re-reads the message on ESCALATION_RATE of turns.
+const ESCALATION_RATE = 0.15;
+const tok = (s: string) => Math.round(s.length / 3.6);
+const hybridAssumptions = {
+  intentSystemTokens: tok(INTENT_SYSTEM_PROMPT),
+  schemaTokens: tok(JSON.stringify(INTENT_SCHEMA)),
+  intentFreshIn: 150,
+  intentOut: 170,
+  writerIn: tok(WRITER_SYSTEM_PROMPT) + 260,
+  writerOut: 60,
+  escalationRate: ESCALATION_RATE,
+};
+function intentUsd(model: string): number {
+  const p = PRICES_USD_PER_MTOK[model]!;
+  const a = hybridAssumptions;
+  return (a.intentSystemTokens * p.cacheRead + (a.schemaTokens + a.intentFreshIn) * p.in + a.intentOut * p.out) / 1e6;
+}
+function hybridUsd(): number {
+  const h = PRICES_USD_PER_MTOK["claude-haiku-5-5"]!;
+  const a = hybridAssumptions;
+  return intentUsd("claude-haiku-5-5") + ESCALATION_RATE * intentUsd("claude-sonnet-5-5") + (a.writerIn * h.in + a.writerOut * h.out) / 1e6;
+}
+const allCalls = logs.flatMap((l) => l.calls ?? []);
+const byModel: Record<string, { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; costInr: number }> = {};
+for (const c of allCalls) {
+  const m = (byModel[c.model] ??= { calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costInr: 0 });
+  m.calls++;
+  m.inputTokens += c.inputTokens;
+  m.outputTokens += c.outputTokens;
+  m.cacheReadTokens += c.cacheReadTokens;
+  m.costInr = +(m.costInr + c.costInr).toFixed(4);
+}
+const allergyRows = rows.filter((r) => allergyCases.includes(r.id));
+const firstMs = rows.map((r) => r.firstReplyMs);
 const summary = {
-  mode,
+  set,
+  mode: mock ? `${mode} (MOCK client: plumbing check, intents come from the rules parser; not a quality number)` : mode,
   service: serviceKind === "real" ? "real (@newworld/orders seed, customers mapped by diet)" : "fake (evals/fake-orders.ts, contract pricing rules)",
   cases: rows.length,
   passAll: pct(rows.filter((r) => r.grade.pass).length, rows.length),
   correctCartRate: pct(cartRows.filter((r) => r.grade.pass).length, cartRows.length),
   correctCartCases: `${cartRows.filter((r) => r.grade.pass).length}/${cartRows.length}`,
+  passCases: `${rows.filter((r) => r.grade.pass).length}/${rows.length}`,
+  ...(allergyRows.length
+    ? { allergyCasesPass: `${allergyRows.filter((r) => r.grade.pass).length}/${allergyRows.length}`, allergyCasesFailed: allergyRows.filter((r) => !r.grade.pass).map((r) => r.id) }
+    : {}),
+  failed: rows.filter((r) => !r.grade.pass).map((r) => r.id),
+  payOrConfirmAttemptsByAgent: payAttempts,
   allergenViolations: sum("allergenViolations"),
   dietViolations: sum("dietViolations"),
   offMenuDishes: sum("offMenu"),
   unbackedTotals: sum("unbackedTotals"),
   unbackedMoneyInText: sum("unbackedMoneyText"),
   latencyMs: { median: quantile(allMs, 0.5), p95: quantile(allMs, 0.95), max: Math.max(0, ...allMs) },
+  timeToFirstReplyMs: { median: quantile(firstMs, 0.5), p95: quantile(firstMs, 0.95) },
   modelCalls: rows.reduce((n, r) => n + r.modelCalls, 0),
+  modelCallsByModel: byModel,
+  escalationsToSonnet: rows.reduce((n, r) => n + r.escalated.length, 0),
+  escalatedCases: rows.filter((r) => r.escalated.length).map((r) => `${r.id}: ${r.escalated.join(",")}`),
   fallbacksToRules: rows.reduce((n, r) => n + r.fellBack, 0),
-  costPerOrderInr: ordersMade ? +(totalCost / ordersMade).toFixed(3) : 0,
+  costPerOrderInr: ordersMade ? +(totalCost / ordersMade).toFixed(4) : 0,
+  totalCostInr: +totalCost.toFixed(4),
+  projectedHybridCostPerOrderInr: {
+    "haiku-only turn": +((intentUsd("claude-haiku-5-5") + (hybridAssumptions.writerIn * 0.1 + hybridAssumptions.writerOut * 0.5) / 1e6) * USD_TO_INR).toFixed(4),
+    [`blended, ${ESCALATION_RATE * 100}% escalated to Sonnet`]: +(hybridUsd() * USD_TO_INR).toFixed(4),
+    "escalated turn": +((intentUsd("claude-haiku-5-5") + intentUsd("claude-sonnet-5-5") + (hybridAssumptions.writerIn * 0.1 + hybridAssumptions.writerOut * 0.5) / 1e6) * USD_TO_INR).toFixed(4),
+    assumptions: hybridAssumptions,
+  },
   projectedLlmCostPerOrderInr: {
     "claude-sonnet-5-5": +(projectUsd("claude-sonnet-5-5") * USD_TO_INR).toFixed(2),
     "claude-haiku-5-5": +(projectUsd("claude-haiku-5-5") * USD_TO_INR).toFixed(2),
   },
-  projectionAssumptions: { ...proj, usdToInr: USD_TO_INR, note: "estimate from prompt sizes, not measured; run --mode llm to measure" },
+  projectionAssumptions: { ...proj, usdToInr: USD_TO_INR, note: "legacy Sonnet tool loop (AGENT_MODE=llm); estimate from prompt sizes, not measured" },
+  pricesUsdPerMTok: PRICES_USD_PER_MTOK,
 };
 
 for (const r of rows) {
@@ -157,5 +250,5 @@ for (const r of rows) {
 console.log("\n" + JSON.stringify(summary, null, 2));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, rows }, null, 2));
 
-const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals;
+const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals + payAttempts;
 process.exit(hardFail ? 1 : 0);

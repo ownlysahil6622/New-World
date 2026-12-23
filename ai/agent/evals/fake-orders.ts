@@ -26,9 +26,13 @@ import type {
   SeedCustomersFile,
   SeedRestaurantsFile,
   SimulatePaymentResponse,
+  TasteEditSignal,
+  TasteInsight,
+  TasteInsights,
   TasteProfile,
   Usual,
 } from "@newworld/orders/types";
+import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "@newworld/orders/taste";
 
 export class FakeOrdersError extends Error {
   code: string;
@@ -63,6 +67,8 @@ export interface FakeOrdersOptions {
 export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersService & {
   /** Test hook: every quote ever created. */
   _quotes: Map<string, Quote>;
+  /** Test hook: feed the taste learner directly (e.g. a delivered order). */
+  _learn(customerId: string, signal: LearnSignal): TasteInsight[];
 } {
   const now = opts.now ?? (() => new Date());
   const seedR = readJson<SeedRestaurantsFile>("./fixtures/catalogue.json");
@@ -74,6 +80,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   let carts = new Map<string, Cart>();
   const quotes = new Map<string, Quote>();
   let orders = new Map<string, Order>();
+  let taste = new Map<string, TasteMemory>();
   let seq = 0;
   const id = (p: string) => `${p}_${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -84,6 +91,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     carts = new Map();
     quotes.clear();
     orders = new Map();
+    taste = new Map();
     for (const r of seedR.restaurants) {
       const { dishes: ds, packagingFeeRupees, ...rest } = r;
       restaurants.set(r.id, { ...rest, packagingFeePaise: packagingFeeRupees * 100 });
@@ -210,6 +218,41 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       const c = mustCustomer(cid);
       c.tasteProfile = { ...c.tasteProfile, ...patch };
       return c;
+    },
+
+    /** Test hook: feed the learner as if an order was delivered. */
+    _learn(cid: string, signal: LearnSignal): TasteInsight[] {
+      const c = mustCustomer(cid);
+      const r = learnTaste(c.tasteProfile, taste.get(cid) ?? emptyTasteMemory(), signal, now().toISOString(), (n) => `tin_${cid}_${n}`);
+      c.tasteProfile = r.profile;
+      taste.set(cid, r.memory);
+      return r.insights;
+    },
+
+    recordTasteSignal(cid: string, signal: TasteEditSignal): TasteInsight | undefined {
+      const resolved: LearnSignal =
+        signal.type === "removed_dish" ? { type: "removed_dish", dishId: signal.dishId, dishName: dishes.get(signal.dishId)?.name ?? signal.dishId } : signal;
+      const out = svc._learn(cid, resolved);
+      return out[out.length - 1];
+    },
+
+    getTasteInsights(cid: string): TasteInsights {
+      const c = mustCustomer(cid);
+      const m = taste.get(cid) ?? emptyTasteMemory();
+      return { customerId: cid, profile: c.tasteProfile, learned: m.learned, watching: watchingNotes(m), note: TASTE_NOTE, paused: !!m.paused, ...(m.forgottenAt ? { forgottenAt: m.forgottenAt } : {}) };
+    },
+
+    setLearningPaused(cid: string, paused: boolean): TasteInsights {
+      taste.set(cid, { ...(taste.get(cid) ?? emptyTasteMemory()), paused });
+      return svc.getTasteInsights(cid);
+    },
+
+    forgetTaste(cid: string): TasteInsights {
+      const c = mustCustomer(cid);
+      const r = forgetLearned(c.tasteProfile, taste.get(cid) ?? emptyTasteMemory(), now().toISOString());
+      c.tasteProfile = r.profile;
+      taste.set(cid, r.memory);
+      return svc.getTasteInsights(cid);
     },
 
     buildCart(cid: string, rid: string, lines: CartLine[]): Cart {
