@@ -1,0 +1,337 @@
+// Hard rules, enforced in code. Owner: Liang.
+// Every path (Claude or rules) goes through this layer, so a model mistake cannot
+// put an off-menu dish, an allergen, or a made-up price in front of a customer.
+import type {
+  Allergen,
+  CardDish,
+  Cart,
+  CartLine,
+  ConfirmationCard,
+  Customer,
+  Diet,
+  Dish,
+  DishHit,
+  MenuSearchQuery,
+  OptionCard,
+  OrdersService,
+  Quote,
+  Usual,
+} from "@newworld/orders/types";
+
+export const ALLERGENS: readonly Allergen[] = [
+  "gluten",
+  "dairy",
+  "egg",
+  "peanut",
+  "tree_nut",
+  "soy",
+  "sesame",
+  "mustard",
+  "fish",
+  "shellfish",
+];
+
+const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
+
+export type GuardCode = "off_menu" | "allergen" | "diet" | "unknown_cart" | "unknown_quote" | "quote_expired" | "bad_input";
+
+export class GuardError extends Error {
+  code: GuardCode;
+  constructor(code: GuardCode, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** Everything the agent knows about one conversation. Lives in memory. */
+export interface ConversationState {
+  id: string;
+  customerId: string;
+  /** Dish ids the menu tools returned in this conversation. Only these may be carted. */
+  seenDishIds: Set<string>;
+  /** Extra allergens the customer mentioned in chat ("no peanuts"). Only ever grows. */
+  extraAllergens: Set<Allergen>;
+  /** Stricter diet the customer asked for in chat ("veg only"). */
+  dietOverride?: Diet;
+  carts: Map<string, Cart>;
+  quotes: Map<string, Quote>;
+  /** optionId -> quote, for the choose_option tap. */
+  options: Map<string, { quoteId: string; isUsual: boolean }>;
+  lastOptionIds: string[];
+  /** Rules-mode memory for follow-ups like "less spicy". */
+  lastRequest?: unknown;
+  /** Claude message history (opaque here). */
+  llmMessages: unknown[];
+  usage: UsageTotals;
+  createdAt: number;
+}
+
+export interface UsageTotals {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number;
+}
+
+export function emptyUsage(): UsageTotals {
+  return { calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0 };
+}
+
+let seq = 0;
+export function newId(prefix: string): string {
+  seq = (seq + 1) % 1_000_000;
+  return `${prefix}_${Date.now().toString(36)}${seq.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function newConversation(customerId: string, id = newId("cnv")): ConversationState {
+  return {
+    id,
+    customerId,
+    seenDishIds: new Set(),
+    extraAllergens: new Set(),
+    carts: new Map(),
+    quotes: new Map(),
+    options: new Map(),
+    lastOptionIds: [],
+    llmMessages: [],
+    usage: emptyUsage(),
+    createdAt: Date.now(),
+  };
+}
+
+export function effectiveDiet(c: Customer, s: ConversationState): Diet {
+  const o = s.dietOverride;
+  return o && DIET_RANK[o] < DIET_RANK[c.tasteProfile.diet] ? o : c.tasteProfile.diet;
+}
+
+export function bannedAllergens(c: Customer, s: ConversationState): Set<Allergen> {
+  return new Set([...c.tasteProfile.allergens, ...s.extraAllergens]);
+}
+
+/** Throws unless the dish is safe for this customer in this conversation. */
+export function assertSafe(d: Dish, c: Customer, s: ConversationState): void {
+  if (DIET_RANK[d.diet] > DIET_RANK[effectiveDiet(c, s)]) {
+    throw new GuardError("diet", `${d.name} is ${d.diet}, customer eats ${effectiveDiet(c, s)}`);
+  }
+  const banned = bannedAllergens(c, s);
+  const hit = d.allergens.find((a) => banned.has(a));
+  if (hit) throw new GuardError("allergen", `${d.name} contains ${hit}`);
+}
+
+/**
+ * The guarded tool surface. Rules mode and Claude mode both use only these.
+ * customerId is injected here, never taken from a model.
+ */
+export class GuardedTools {
+  private orders: OrdersService;
+  readonly customer: Customer;
+  readonly state: ConversationState;
+  constructor(orders: OrdersService, customer: Customer, state: ConversationState) {
+    this.orders = orders;
+    this.customer = customer;
+    this.state = state;
+  }
+
+  searchMenu(q: Omit<MenuSearchQuery, "customerId">): DishHit[] {
+    const extra = new Set<Allergen>([...(q.excludeAllergens ?? []), ...this.state.extraAllergens]);
+    // The model (or parser) may tighten diet, never loosen it.
+    const diet = q.diet && DIET_RANK[q.diet] < DIET_RANK[effectiveDiet(this.customer, this.state)] ? q.diet : effectiveDiet(this.customer, this.state);
+    const hits = this.orders.searchMenu({
+      ...q,
+      customerId: this.customer.id,
+      diet,
+      excludeAllergens: [...extra].filter((a) => ALLERGENS.includes(a)),
+      limit: Math.min(Math.max(q.limit ?? 20, 1), 50),
+    });
+    const safe: DishHit[] = [];
+    for (const h of hits) {
+      // Belt and braces: the service filters already; drop anything that slips through.
+      try {
+        assertSafe(h.dish, this.customer, this.state);
+      } catch {
+        continue;
+      }
+      this.state.seenDishIds.add(h.dish.id);
+      safe.push(h);
+    }
+    return safe;
+  }
+
+  dishCourse(dishId: string) {
+    return this.orders.getDish(dishId)?.course;
+  }
+
+  getUsuals(): Usual[] {
+    const out: Usual[] = [];
+    for (const u of this.orders.getUsuals(this.customer.id)) {
+      const ok = u.lines.every((l) => {
+        const d = this.orders.getDish(l.dishId);
+        if (!d || !d.available || d.restaurantId !== u.restaurantId) return false;
+        try {
+          assertSafe(d, this.customer, this.state);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      if (!ok) continue;
+      for (const l of u.lines) this.state.seenDishIds.add(l.dishId);
+      out.push(u);
+    }
+    return out;
+  }
+
+  buildCart(restaurantId: string, lines: CartLine[]): Cart {
+    if (!lines.length) throw new GuardError("bad_input", "cart has no lines");
+    const merged = new Map<string, number>();
+    for (const l of lines) {
+      if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > 20) throw new GuardError("bad_input", `bad qty for ${l.dishId}`);
+      merged.set(l.dishId, (merged.get(l.dishId) ?? 0) + l.qty);
+    }
+    for (const dishId of merged.keys()) {
+      if (!this.state.seenDishIds.has(dishId)) {
+        throw new GuardError("off_menu", `${dishId} was not returned by search_menu or get_usuals`);
+      }
+      const d = this.orders.getDish(dishId);
+      if (!d) throw new GuardError("off_menu", `${dishId} is not in the catalogue`);
+      if (d.restaurantId !== restaurantId) throw new GuardError("bad_input", `${dishId} is not from ${restaurantId}`);
+      assertSafe(d, this.customer, this.state);
+    }
+    const cart = this.orders.buildCart(
+      this.customer.id,
+      restaurantId,
+      [...merged].map(([dishId, qty]) => ({ dishId, qty })),
+    );
+    this.state.carts.set(cart.id, cart);
+    return cart;
+  }
+
+  quote(cartId: string): Quote {
+    if (!this.state.carts.has(cartId)) throw new GuardError("unknown_cart", `cart ${cartId} was not built here`);
+    const q = this.orders.quote(cartId);
+    this.state.quotes.set(q.id, q);
+    return q;
+  }
+
+  /** Returns a live quote from this conversation, re-quoting the cart once if it expired. */
+  liveQuote(quoteId: string): Quote {
+    const q = this.state.quotes.get(quoteId);
+    if (!q) throw new GuardError("unknown_quote", `quote ${quoteId} was not made here`);
+    if (new Date(q.expiresAt).getTime() > Date.now()) return q;
+    return this.quote(q.cartId);
+  }
+
+  /** Builds a card from a stored quote. The caller supplies only words. */
+  hydrateOption(quoteId: string, headline: string, whyThis: string, isUsual = false): OptionCard {
+    const q = this.liveQuote(quoteId);
+    const r = this.orders.getRestaurant(q.restaurantId)?.restaurant;
+    if (!r) throw new GuardError("off_menu", `restaurant ${q.restaurantId} missing`);
+    const dishes: CardDish[] = q.lines.map((l) => {
+      const d = this.orders.getDish(l.dishId);
+      if (!d || !this.state.seenDishIds.has(d.id)) throw new GuardError("off_menu", `${l.dishId} not from menu tools`);
+      assertSafe(d, this.customer, this.state);
+      return {
+        dishId: d.id,
+        name: d.name,
+        qty: l.qty,
+        description: d.description,
+        diet: d.diet,
+        spiceLevel: d.spiceLevel,
+        allergens: d.allergens,
+        photo: d.photo,
+      };
+    });
+    const optionId = newId("opt");
+    this.state.options.set(optionId, { quoteId: q.id, isUsual });
+    return {
+      optionId,
+      quoteId: q.id,
+      restaurant: { id: r.id, name: r.name, area: r.area },
+      headline: clip(headline, 60),
+      whyThis: clip(whyThis, 120),
+      dishes,
+      bill: q.bill,
+      eta: q.eta,
+      isUsual,
+    };
+  }
+
+  placeOrder(quoteId: string): ConfirmationCard {
+    let q = this.liveQuote(quoteId);
+    for (const l of q.lines) {
+      const d = this.orders.getDish(l.dishId);
+      if (!d || !this.state.seenDishIds.has(d.id)) throw new GuardError("off_menu", `${l.dishId}`);
+      assertSafe(d, this.customer, this.state);
+    }
+    try {
+      return this.orders.placeOrder(q.id).confirmation;
+    } catch (e) {
+      if ((e as { code?: string }).code !== "quote_expired") throw e;
+      q = this.quote(q.cartId);
+      return this.orders.placeOrder(q.id).confirmation;
+    }
+  }
+}
+
+function clip(s: string, n: number): string {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length <= n ? t : t.slice(0, n - 1).trimEnd() + "…";
+}
+
+// ---------------------------------------------------------------------------
+// Money in words. Totals come from quotes; any rupee figure in model text that is
+// not on a card (or said by the customer) is treated as made up.
+// ---------------------------------------------------------------------------
+
+export function rupees(paise: number): string {
+  const whole = Math.floor(paise / 100);
+  const p = paise % 100;
+  const grouped = whole.toLocaleString("en-IN");
+  return p === 0 ? `₹${grouped}` : `₹${grouped}.${p.toString().padStart(2, "0")}`;
+}
+
+const MONEY_RE = /(?:₹|\brs\.?\s?|\binr\s?)\s?(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s?(?:rupees|\/-)/gi;
+
+/** Rupee amounts mentioned in a string, in paise. */
+export function moneyMentions(text: string): number[] {
+  const out: number[] = [];
+  for (const m of text.matchAll(MONEY_RE)) {
+    const raw = (m[1] ?? m[2] ?? "").replace(/,/g, "");
+    const v = Number(raw);
+    if (Number.isFinite(v)) out.push(Math.round(v * 100));
+  }
+  return out;
+}
+
+export function allowedAmounts(quotes: Quote[], userText = ""): Set<number> {
+  const ok = new Set<number>();
+  const add = (p: number) => {
+    ok.add(p);
+    ok.add(Math.floor(p / 100) * 100);
+    ok.add(Math.round(p / 100) * 100);
+    ok.add(Math.ceil(p / 100) * 100);
+  };
+  for (const q of quotes) {
+    const b = q.bill;
+    [b.grandTotalPaise, b.itemTotalPaise, b.deliveryFeePaise, b.packagingFeePaise, b.platformFeePaise, b.taxesPaise].forEach(add);
+    b.taxLines.forEach((t) => add(t.amountPaise));
+    q.lines.forEach((l) => {
+      add(l.unitPricePaise);
+      add(l.lineTotalPaise);
+    });
+  }
+  // The customer's own numbers ("under ₹800") may be echoed back.
+  for (const m of userText.matchAll(/\d[\d,]*/g)) ok.add(Number(m[0].replace(/,/g, "")) * 100);
+  return ok;
+}
+
+/** True when every rupee figure in `text` is backed by a quote or the customer. */
+export function moneyIsBacked(text: string, allowed: Set<number>): boolean {
+  return moneyMentions(text).every((p) => allowed.has(p));
+}
+
+export function formatEta(q: { eta: { minMinutes: number; maxMinutes: number } }): string {
+  return `${q.eta.minMinutes}–${q.eta.maxMinutes} min`;
+}

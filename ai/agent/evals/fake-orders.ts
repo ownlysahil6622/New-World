@@ -1,0 +1,333 @@
+// In-memory OrdersService test double for ai/agent tests and evals. Owner: Liang.
+// Implements the contract in services/orders/src/types.ts and the pricing rules in
+// docs/decisions/0002 so the agent can be built and measured while Werner ships the
+// real service. The agent never imports this file; only tests and the eval runner do.
+// Fixtures: evals/fixtures/catalogue.json (a contract-format snapshot of the seed menu)
+// and evals/fixtures/customers.json.
+import { readFileSync } from "node:fs";
+import type {
+  Address,
+  Allergen,
+  Cart,
+  CartLine,
+  ConfirmationCard,
+  ConfirmOrderResponse,
+  Customer,
+  Diet,
+  Dish,
+  DishHit,
+  LatLng,
+  MenuSearchQuery,
+  Order,
+  OrdersService,
+  Quote,
+  QuoteLine,
+  Restaurant,
+  SeedCustomersFile,
+  SeedRestaurantsFile,
+  SimulatePaymentResponse,
+  TasteProfile,
+  Usual,
+} from "@newworld/orders/types";
+
+export class FakeOrdersError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
+const RADIUS_KM = 7;
+const QUOTE_TTL_MS = 10 * 60 * 1000;
+
+function haversineKm(a: LatLng, b: LatLng): number {
+  const R = 6371;
+  const rad = (x: number) => (x * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function readJson<T>(rel: string): T {
+  return JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8")) as T;
+}
+
+export interface FakeOrdersOptions {
+  now?: () => Date;
+}
+
+export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersService & {
+  /** Test hook: every quote ever created. */
+  _quotes: Map<string, Quote>;
+} {
+  const now = opts.now ?? (() => new Date());
+  const seedR = readJson<SeedRestaurantsFile>("./fixtures/catalogue.json");
+  const seedC = readJson<SeedCustomersFile>("./fixtures/customers.json");
+
+  let restaurants = new Map<string, Restaurant>();
+  let dishes = new Map<string, Dish>();
+  let customers = new Map<string, Customer>();
+  let carts = new Map<string, Cart>();
+  const quotes = new Map<string, Quote>();
+  let orders = new Map<string, Order>();
+  let seq = 0;
+  const id = (p: string) => `${p}_${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  function load() {
+    restaurants = new Map();
+    dishes = new Map();
+    customers = new Map();
+    carts = new Map();
+    quotes.clear();
+    orders = new Map();
+    for (const r of seedR.restaurants) {
+      const { dishes: ds, packagingFeeRupees, ...rest } = r;
+      restaurants.set(r.id, { ...rest, packagingFeePaise: packagingFeeRupees * 100 });
+      for (const d of ds) {
+        const { priceRupees, ...drest } = d;
+        dishes.set(d.id, { ...drest, restaurantId: r.id, pricePaise: priceRupees * 100 });
+      }
+    }
+    for (const c of seedC.customers) {
+      customers.set(c.id, {
+        id: c.id,
+        name: c.name,
+        phone: c.phone,
+        address: c.address,
+        tasteProfile: structuredClone(c.tasteProfile),
+        orderHistory: c.pastOrders.map((o, i) => ({
+          orderId: `ord_seed_${c.id}_${i}`,
+          restaurantId: o.restaurantId,
+          lines: o.lines,
+          grandTotalPaise: 0,
+          placedAt: o.placedAt,
+        })),
+      });
+    }
+  }
+  load();
+
+  function mustCustomer(cid: string): Customer {
+    const c = customers.get(cid);
+    if (!c) throw new FakeOrdersError("not_found", `customer ${cid}`);
+    return c;
+  }
+
+  function dishAllowed(d: Dish, p: TasteProfile, extraAllergens: Allergen[] = [], diet?: Diet): boolean {
+    const strictest = diet && DIET_RANK[diet] < DIET_RANK[p.diet] ? diet : p.diet;
+    if (DIET_RANK[d.diet] > DIET_RANK[strictest]) return false;
+    const banned = new Set([...p.allergens, ...extraAllergens]);
+    return !d.allergens.some((a) => banned.has(a));
+  }
+
+  function distance(r: Restaurant, a: Address) {
+    return haversineKm(r.location, a.location);
+  }
+
+  function pickDisplay(r: Restaurant) {
+    return { id: r.id, name: r.name, area: r.area };
+  }
+
+  const svc = {
+    _quotes: quotes,
+
+    searchMenu(q: MenuSearchQuery): DishHit[] {
+      const c = mustCustomer(q.customerId);
+      const limit = Math.min(Math.max(q.limit ?? 20, 1), 50);
+      const words = (q.text ?? "")
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length > 2);
+      const hits: Array<DishHit & { score: number }> = [];
+      for (const d of dishes.values()) {
+        if (!d.available) continue;
+        if (!dishAllowed(d, c.tasteProfile, q.excludeAllergens, q.diet)) continue;
+        const r = restaurants.get(d.restaurantId)!;
+        const km = distance(r, c.address);
+        if (km > RADIUS_KM) continue;
+        if (q.courses?.length && !q.courses.includes(d.course)) continue;
+        if (q.cuisines?.length && !q.cuisines.some((x) => r.cuisines.includes(x.toLowerCase()))) continue;
+        if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
+        if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
+        if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
+        let score = 0;
+        if (words.length) {
+          const hay = `${d.name} ${d.tags.join(" ")} ${r.cuisines.join(" ")} ${d.description}`.toLowerCase();
+          score = words.filter((w) => hay.includes(w)).length;
+          if (score === 0) continue;
+        }
+        hits.push({ dish: d, restaurant: { ...pickDisplay(r), cuisines: r.cuisines }, distanceKm: Math.round(km * 10) / 10, score });
+      }
+      hits.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm || a.dish.id.localeCompare(b.dish.id));
+      return hits.slice(0, limit).map(({ score: _s, ...h }) => h);
+    },
+
+    getRestaurant(rid: string) {
+      const r = restaurants.get(rid);
+      if (!r) return undefined;
+      return { restaurant: r, dishes: [...dishes.values()].filter((d) => d.restaurantId === rid) };
+    },
+
+    getDish(did: string) {
+      return dishes.get(did);
+    },
+
+    getCustomer(cid: string) {
+      return customers.get(cid);
+    },
+
+    getUsuals(cid: string): Usual[] {
+      const c = mustCustomer(cid);
+      const groups = new Map<string, Usual>();
+      for (const o of c.orderHistory) {
+        const lines = [...o.lines].sort((a, b) => a.dishId.localeCompare(b.dishId));
+        const key = o.restaurantId + "|" + lines.map((l) => `${l.dishId}x${l.qty}`).join(",");
+        const g = groups.get(key);
+        if (g) {
+          g.timesOrdered++;
+          if (o.placedAt > g.lastOrderedAt) g.lastOrderedAt = o.placedAt;
+        } else {
+          groups.set(key, {
+            id: "usl_" + Buffer.from(key).toString("base64url").slice(0, 16),
+            restaurantId: o.restaurantId,
+            restaurantName: restaurants.get(o.restaurantId)?.name ?? o.restaurantId,
+            lines: lines.map((l) => ({ ...l, name: dishes.get(l.dishId)?.name ?? l.dishId })),
+            timesOrdered: 1,
+            lastOrderedAt: o.placedAt,
+          });
+        }
+      }
+      return [...groups.values()]
+        .filter((u) => u.timesOrdered >= 2)
+        .sort((a, b) => b.timesOrdered - a.timesOrdered || b.lastOrderedAt.localeCompare(a.lastOrderedAt));
+    },
+
+    updateTasteProfile(cid: string, patch: Partial<TasteProfile>) {
+      const c = mustCustomer(cid);
+      c.tasteProfile = { ...c.tasteProfile, ...patch };
+      return c;
+    },
+
+    buildCart(cid: string, rid: string, lines: CartLine[]): Cart {
+      const c = mustCustomer(cid);
+      if (!restaurants.has(rid)) throw new FakeOrdersError("not_found", `restaurant ${rid}`);
+      if (!lines.length) throw new FakeOrdersError("bad_request", "empty cart");
+      for (const l of lines) {
+        const d = dishes.get(l.dishId);
+        if (!d || d.restaurantId !== rid) throw new FakeOrdersError("not_found", `dish ${l.dishId}`);
+        if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > 20) throw new FakeOrdersError("bad_request", "qty");
+        if (!d.available) throw new FakeOrdersError("dish_unavailable", d.id);
+        if (!dishAllowed(d, c.tasteProfile)) throw new FakeOrdersError("allergen_conflict", d.id);
+      }
+      const cart: Cart = { id: id("crt"), customerId: cid, restaurantId: rid, lines, createdAt: now().toISOString() };
+      carts.set(cart.id, cart);
+      return cart;
+    },
+
+    quote(cartId: string): Quote {
+      const cart = carts.get(cartId);
+      if (!cart) throw new FakeOrdersError("not_found", `cart ${cartId}`);
+      const c = mustCustomer(cart.customerId);
+      const r = restaurants.get(cart.restaurantId)!;
+      const lines: QuoteLine[] = cart.lines.map((l) => {
+        const d = dishes.get(l.dishId)!;
+        return { dishId: d.id, name: d.name, qty: l.qty, unitPricePaise: d.pricePaise, lineTotalPaise: d.pricePaise * l.qty };
+      });
+      const km = distance(r, c.address);
+      const itemTotalPaise = lines.reduce((n, l) => n + l.lineTotalPaise, 0);
+      const deliveryFeePaise = 2500 + Math.max(0, Math.ceil(km - 3)) * 800;
+      const packagingFeePaise = r.packagingFeePaise;
+      // Contract: each tax line rounded to the nearest whole rupee.
+      const food = Math.round(((itemTotalPaise + packagingFeePaise) * 5) / 10_000) * 100;
+      const del = Math.round((deliveryFeePaise * 18) / 10_000) * 100;
+      const taxLines = [
+        { label: "GST on food and packaging (5%)", ratePct: 5, amountPaise: food },
+        { label: "GST on delivery (18%)", ratePct: 18, amountPaise: del },
+      ];
+      const taxesPaise = food + del;
+      const t = now();
+      const etaMid = r.prepTimeMinutes + Math.round(km * 4) + 5;
+      const q: Quote = {
+        id: id("qte"),
+        cartId,
+        customerId: c.id,
+        restaurantId: r.id,
+        lines,
+        bill: {
+          itemTotalPaise,
+          deliveryFeePaise,
+          packagingFeePaise,
+          platformFeePaise: 0,
+          taxesPaise,
+          taxLines,
+          grandTotalPaise: itemTotalPaise + deliveryFeePaise + packagingFeePaise + taxesPaise,
+        },
+        eta: { minMinutes: etaMid - 5, maxMinutes: etaMid + 5 },
+        deliverTo: c.address,
+        createdAt: t.toISOString(),
+        expiresAt: new Date(t.getTime() + QUOTE_TTL_MS).toISOString(),
+      };
+      quotes.set(q.id, q);
+      return q;
+    },
+
+    placeOrder(quoteId: string): { order: Order; confirmation: ConfirmationCard } {
+      const q = quotes.get(quoteId);
+      if (!q) throw new FakeOrdersError("not_found", `quote ${quoteId}`);
+      if (new Date(q.expiresAt) <= now()) throw new FakeOrdersError("quote_expired", quoteId);
+      const r = restaurants.get(q.restaurantId)!;
+      const t = now();
+      const order: Order = {
+        id: id("ord"),
+        customerId: q.customerId,
+        quoteId: q.id,
+        restaurantId: r.id,
+        restaurantName: r.name,
+        lines: q.lines,
+        bill: q.bill,
+        eta: q.eta,
+        deliverTo: q.deliverTo,
+        status: "awaiting_confirmation",
+        timeline: [{ status: "awaiting_confirmation", at: t.toISOString(), message: "Waiting for your tap to pay." }],
+        createdAt: t.toISOString(),
+        confirmBy: new Date(t.getTime() + QUOTE_TTL_MS).toISOString(),
+      };
+      orders.set(order.id, order);
+      return {
+        order,
+        confirmation: {
+          orderId: order.id,
+          restaurant: pickDisplay(r),
+          lines: q.lines,
+          bill: q.bill,
+          eta: q.eta,
+          deliverTo: q.deliverTo,
+          confirmBy: order.confirmBy,
+          businessName: "New World Foods (placeholder)",
+        },
+      };
+    },
+
+    confirmOrder(_orderId: string, _customerId: string): ConfirmOrderResponse {
+      throw new FakeOrdersError("internal", "not implemented in the agent test double");
+    },
+    simulatePayment(): SimulatePaymentResponse {
+      throw new FakeOrdersError("internal", "not implemented in the agent test double");
+    },
+    getOrder(orderId: string, customerId: string) {
+      const o = orders.get(orderId);
+      return o && o.customerId === customerId ? o : undefined;
+    },
+    reset() {
+      load();
+    },
+    stats() {
+      return { restaurants: restaurants.size, dishes: dishes.size };
+    },
+  };
+  return svc;
+}

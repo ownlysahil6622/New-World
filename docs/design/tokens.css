@@ -1,0 +1,106 @@
+/*
+ * New World Foods (placeholder) — prototype chat design tokens
+ * Owner: Jony (design). Spec: docs/design/prototype-chat-spec.md
+ * Import once at the app root. Mobile first, 375–430px wide.
+ * All text/background pairs below meet WCAG AA (4.5:1) or better.
+ */
+
+:root {
+  /* ---------- Colour: brand ---------- */
+  --nw-brand: #A8401F;          /* terracotta: top bar, send, primary buttons (6.1:1 on white) */
+  --nw-brand-pressed: #8C3418;
+  --nw-brand-tint: #F6E1D8;     /* selected chip, focus halo */
+  --nw-on-brand: #FFFFFF;
+
+  /* ---------- Colour: surfaces ---------- */
+  --nw-bg-chat: #F6F1E8;        /* warm paper, not WhatsApp beige; no wallpaper pattern */
+  --nw-bg-app: #FFFFFF;         /* top bar on scroll, input bar, sheets */
+  --nw-bubble-in: #FFFFFF;      /* agent messages */
+  --nw-bubble-out: #FBE3CC;     /* customer messages: soft saffron */
+  --nw-card: #FFFFFF;
+  --nw-divider: #E7DFD2;
+
+  /* ---------- Colour: text ---------- */
+  --nw-text: #1F1B16;           /* 15.2:1 on chat bg */
+  --nw-text-muted: #6B6359;     /* 5.2:1 on chat bg, 4.8:1 on out bubble */
+  --nw-text-link: #A8401F;
+
+  /* ---------- Colour: meaning ---------- */
+  --nw-veg: #2E7D32;            /* FSSAI-style veg mark (green square + dot) */
+  --nw-nonveg: #8A3B12;         /* FSSAI-style non-veg mark (brown square + triangle) */
+  --nw-success: #2E7D32;
+  --nw-success-tint: #E3F1E4;
+  --nw-error: #B3261E;
+  --nw-error-tint: #FBE4E2;
+  --nw-allergy: #7A4B00;        /* allergy note text */
+  --nw-allergy-tint: #FFF1D6;   /* allergy note fill */
+  --nw-allergy-edge: #E0A63A;
+  --nw-test: #4A3F8F;           /* "Test payment" labels only */
+  --nw-test-tint: #ECE9F8;
+  --nw-spice-on: #C2410C;
+  --nw-spice-off: #E7DFD2;
+
+  /* ---------- Type ---------- */
+  --nw-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --nw-font-num: "Inter", system-ui, sans-serif; /* use font-variant-numeric: tabular-nums for prices */
+
+  --nw-text-title: 600 17px/22px var(--nw-font);   /* top bar name, card dish names */
+  --nw-text-body: 400 16px/22px var(--nw-font);    /* messages, never smaller (no iOS zoom) */
+  --nw-text-body-strong: 600 16px/22px var(--nw-font);
+  --nw-text-total: 700 18px/24px var(--nw-font);   /* grand total */
+  --nw-text-small: 400 14px/20px var(--nw-font);   /* descriptions, fee rows */
+  --nw-text-caption: 500 12px/16px var(--nw-font); /* timestamps, status, labels */
+
+  /* ---------- Spacing (4pt grid) ---------- */
+  --nw-space-1: 4px;
+  --nw-space-2: 8px;
+  --nw-space-3: 12px;
+  --nw-space-4: 16px;
+  --nw-space-5: 20px;
+  --nw-space-6: 24px;
+  --nw-space-8: 32px;
+  --nw-gutter: 12px;            /* chat side padding */
+  --nw-msg-gap-same: 4px;       /* consecutive messages, same sender */
+  --nw-msg-gap-switch: 12px;    /* sender changes */
+
+  /* ---------- Size ---------- */
+  --nw-topbar-h: 56px;
+  --nw-inputbar-min-h: 56px;
+  --nw-input-min-h: 44px;
+  --nw-tap-min: 44px;           /* every tappable target */
+  --nw-button-h: 48px;
+  --nw-chip-h: 36px;            /* 44px hit area via padding */
+  --nw-avatar: 36px;
+  --nw-bubble-max: 80%;
+  --nw-card-max: 340px;
+  --nw-dish-photo-ratio: 16 / 10;
+
+  /* ---------- Radii ---------- */
+  --nw-radius-bubble: 18px;
+  --nw-radius-bubble-tail: 6px; /* the corner nearest the sender: our "tail", no drawn tail */
+  --nw-radius-card: 16px;
+  --nw-radius-photo: 12px;
+  --nw-radius-button: 12px;
+  --nw-radius-pill: 999px;
+
+  /* ---------- Shadows ---------- */
+  --nw-shadow-bubble: 0 1px 1px rgba(31, 27, 22, 0.06);
+  --nw-shadow-card: 0 1px 2px rgba(31, 27, 22, 0.06), 0 4px 12px rgba(31, 27, 22, 0.06);
+  --nw-shadow-bar: 0 1px 0 var(--nw-divider);
+  --nw-shadow-sheet: 0 -8px 24px rgba(31, 27, 22, 0.12);
+  --nw-focus-ring: 0 0 0 3px var(--nw-brand-tint), 0 0 0 5px var(--nw-brand);
+
+  /* ---------- Motion ---------- */
+  --nw-ease: cubic-bezier(0.2, 0, 0, 1);
+  --nw-dur-fast: 120ms;         /* press states */
+  --nw-dur-base: 220ms;         /* message in, chip select */
+  --nw-dur-slow: 360ms;         /* sheet up, progress step */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nw-dur-fast: 0ms;
+    --nw-dur-base: 0ms;
+    --nw-dur-slow: 0ms;
+  }
+}

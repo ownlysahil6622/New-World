@@ -1,0 +1,137 @@
+// End-to-end: the main flow through our own API routes, in rules mode (no ANTHROPIC_API_KEY).
+// Needs the app running. Fastest:
+//   AGENT_MODE=rules TRACKING_SPEED=300 npm run dev            (repo root)
+//   npm run test:e2e -w @newworld/web                          (another terminal)
+// BASE_URL (default http://localhost:3000), E2E_WAIT_MS (default 360000) for delivery.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type {
+  ApiError,
+  Bill,
+  ChatResponse,
+  ConfirmOrderResponse,
+  GetCustomerResponse,
+  GetOrderResponse,
+  HealthResponse,
+  SimulatePaymentResponse,
+} from "@newworld/orders/types";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 360_000);
+const CUSTOMER = "cus_demo";
+
+async function req<T>(method: string, path: string, body?: unknown): Promise<{ status: number; json: T }> {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: (await res.json()) as T };
+}
+const ok = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+  const r = await req<T | ApiError>(method, path, body);
+  assert.equal(r.status, 200, `${method} ${path} -> ${r.status} ${JSON.stringify(r.json)}`);
+  return r.json as T;
+};
+
+function assertBill(b: Bill) {
+  for (const v of Object.values(b)) if (typeof v === "number") assert.ok(Number.isInteger(v), "money is integer paise");
+  const shown = [...Object.values(b).filter((v): v is number => typeof v === "number"), ...b.taxLines.map((t) => t.amountPaise)];
+  for (const v of shown) assert.equal(v % 100, 0, `customers see whole rupees only, got ${v} paise`);
+  assert.equal(b.taxesPaise, b.taxLines.reduce((n, t) => n + t.amountPaise, 0), "taxes = sum of tax lines");
+  assert.equal(
+    b.grandTotalPaise,
+    b.itemTotalPaise + b.deliveryFeePaise + b.packagingFeePaise + b.platformFeePaise + b.taxesPaise,
+    "grand total is the exact sum",
+  );
+}
+
+test("main flow: message → options → choose → confirm → pay (fail, then succeed) → delivered", { timeout: WAIT_MS + 60_000 }, async () => {
+  await req("POST", "/api/dev/reset");
+
+  const health = await ok<HealthResponse>("GET", "/api/health");
+  assert.equal(health.agentMode, "rules", "run the e2e in rules mode (no key, or AGENT_MODE=rules)");
+
+  const before = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  const historyBefore = before.customer.orderHistory.length;
+
+  // 1. Message → options
+  const chat = await ok<ChatResponse>("POST", "/api/chat", {
+    customerId: CUSTOMER,
+    input: { type: "text", text: "Dinner for two under ₹800, medium spicy" },
+  });
+  assert.equal(chat.mode, "rules");
+  assert.ok(chat.reply.text.length > 0);
+  const options = chat.reply.options ?? [];
+  assert.ok(options.length >= 1 && options.length <= 2, `expected 1–2 options, got ${options.length}`);
+  for (const o of options) assertBill(o.bill);
+  const pick = options[0]!;
+
+  // 2. Tap → confirmation card, same numbers as the card
+  const chosen = await ok<ChatResponse>("POST", "/api/chat", {
+    customerId: CUSTOMER,
+    conversationId: chat.conversationId,
+    input: { type: "choose_option", optionId: pick.optionId },
+  });
+  const card = chosen.reply.confirmation;
+  assert.ok(card, "choose_option returns a confirmation card");
+  assertBill(card.bill);
+  assert.equal(card.bill.grandTotalPaise, pick.bill.grandTotalPaise, "confirmation total = option total");
+
+  // 3. Pay tap → pending simulated payment for the exact grand total
+  const c1 = await ok<ConfirmOrderResponse>("POST", `/api/orders/${card.orderId}/confirm`, { customerId: CUSTOMER });
+  assert.equal(c1.order.status, "awaiting_payment");
+  assert.equal(c1.payment.status, "pending");
+  assert.equal(c1.payment.method, "upi_simulated");
+  assert.equal(c1.payment.amountPaise, card.bill.grandTotalPaise);
+
+  // 4. Simulated failure, then retry and succeed
+  const failed = await ok<SimulatePaymentResponse>("POST", `/api/payments/${c1.payment.id}/simulate`, {
+    customerId: CUSTOMER,
+    outcome: "failure",
+  });
+  assert.equal(failed.order.status, "payment_failed");
+  const again = await req<ApiError>("POST", `/api/payments/${c1.payment.id}/simulate`, { customerId: CUSTOMER, outcome: "success" });
+  assert.equal(again.status, 409, "a completed payment cannot be simulated twice");
+  assert.equal(again.json.error.code, "payment_not_pending");
+
+  const c2 = await ok<ConfirmOrderResponse>("POST", `/api/orders/${card.orderId}/confirm`, { customerId: CUSTOMER });
+  const paid = await ok<SimulatePaymentResponse>("POST", `/api/payments/${c2.payment.id}/simulate`, {
+    customerId: CUSTOMER,
+    outcome: "success",
+  });
+  assert.equal(paid.payment.status, "succeeded");
+
+  // 5. Poll like the UI (every 3 s) until delivered
+  const seen = new Set<string>();
+  const deadline = Date.now() + WAIT_MS;
+  let status = paid.order.status;
+  while (status !== "delivered") {
+    assert.ok(Date.now() < deadline, `not delivered within ${WAIT_MS} ms (last: ${status}); set TRACKING_SPEED higher`);
+    await new Promise((r) => setTimeout(r, 3000));
+    const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+    status = order.status;
+    for (const e of order.timeline) {
+      assert.ok(e.message.length > 0, "every tracking event has customer-facing text");
+      seen.add(e.status);
+    }
+  }
+  for (const s of ["paid", "preparing", "picked_up", "delivered"]) assert.ok(seen.has(s), `timeline has ${s}`);
+
+  // 6. Delivered order joins the history (so it can become "the usual")
+  const after = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  assert.equal(after.customer.orderHistory.length, historyBefore + 1);
+  assert.equal(after.customer.orderHistory[0]?.orderId, card.orderId);
+});
+
+test("API errors use the ApiError shape", async () => {
+  const bad = await req<ApiError>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "nope" } });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.error.code, "bad_request");
+  const nobody = await req<ApiError>("POST", "/api/chat", { customerId: "cus_nobody", input: { type: "text", text: "hi" } });
+  assert.equal(nobody.status, 404, "unknown customer is a 404");
+  assert.equal(nobody.json.error.code, "not_found");
+  const missing = await req<ApiError>("GET", `/api/orders/ord_does-not-exist?customerId=${CUSTOMER}`);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.json.error.code, "not_found");
+});

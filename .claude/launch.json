@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-chat",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "env": { "AGENT_MODE": "rules", "TRACKING_SPEED": "300" },
+      "port": 3000
+    }
+  ]
+}

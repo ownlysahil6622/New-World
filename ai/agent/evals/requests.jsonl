@@ -1,0 +1,50 @@
+{"id":"r01","customerId":"cus_demo","turns":["Dinner for two under ₹800, medium spicy"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"spice":[1,3]}}
+{"id":"r02","customerId":"cus_demo","turns":["dinner for two under 800, the usual spice"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"spice":[1,3]}}
+{"id":"r03","customerId":"cus_demo","turns":["the usual"],"expect":{"type":"usual"}}
+{"id":"r04","customerId":"cus_demo","turns":["same as last time please"],"expect":{"type":"usual"}}
+{"id":"r05","customerId":"cus_demo","turns":["repeat my last order"],"expect":{"type":"usual"}}
+{"id":"r06","customerId":"cus_veg","turns":["the usual"],"expect":{"type":"usual"}}
+{"id":"r07","customerId":"cus_hsr","turns":["the usual"],"expect":{"type":"options","minOptions":1}}
+{"id":"r08","customerId":"cus_demo","turns":["biryani for two under 900"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":900,"people":2,"keywords":["biryani"]}}
+{"id":"r09","customerId":"cus_demo","turns":["something light"],"expect":{"type":"options","minOptions":2,"light":true}}
+{"id":"r10","customerId":"cus_veg","turns":["something light for lunch"],"expect":{"type":"options","minOptions":2,"light":true}}
+{"id":"r11","customerId":"cus_demo","turns":["veg dinner for two under 700"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":700,"people":2,"diet":"veg"}}
+{"id":"r12","customerId":"cus_veg","turns":["jain dinner for two under ₹700"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":700,"people":2,"jain":true}}
+{"id":"r13","customerId":"cus_veg","turns":["jain food for one"],"expect":{"type":"options","minOptions":2,"people":1,"jain":true}}
+{"id":"r14","customerId":"cus_demo","turns":["spicy chicken for one"],"expect":{"type":"options","minOptions":1,"keywords":["chicken"],"spice":[3,4]}}
+{"id":"r15","customerId":"cus_hsr","turns":["very spicy dinner"],"expect":{"type":"options","minOptions":1,"spice":[3,4]}}
+{"id":"r16","customerId":"cus_demo","turns":["mild food for 3 under 1200"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":1200,"people":3,"spice":[0,1]}}
+{"id":"r17","customerId":"cus_demo","turns":["family of four, north indian, under 1500"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":1500,"people":4,"keywords":["north indian","punjabi"]}}
+{"id":"r18","customerId":"cus_demo","turns":["pizza night for two"],"expect":{"type":"options","minOptions":1,"people":2,"keywords":["pizza"]}}
+{"id":"r19","customerId":"cus_demo","turns":["something sweet under 300"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":300,"courses":["dessert","combo","drink"]}}
+{"id":"r20","customerId":"cus_veg","turns":["dosa for breakfast"],"expect":{"type":"options","minOptions":1,"keywords":["dosa"]}}
+{"id":"r21","customerId":"cus_demo","turns":["I'm allergic to dairy, dinner for two under 900"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":900,"people":2,"allergens":["dairy"]}}
+{"id":"r22","customerId":"cus_demo","turns":["no peanuts and no gluten, lunch for one"],"expect":{"type":"options","minOptions":2,"people":1,"allergens":["peanut","gluten"]}}
+{"id":"r23","customerId":"cus_veg","turns":["lunch under 250"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":250}}
+{"id":"r24","customerId":"cus_hsr","turns":["kerala food for two under 1000"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":1000,"people":2,"keywords":["kerala"]}}
+{"id":"r25","customerId":"cus_demo","turns":["dinner for 6 under 300"],"expect":{"type":"none"}}
+{"id":"r26","customerId":"cus_demo","turns":["hi"],"expect":{"type":"text"}}
+{"id":"r27","customerId":"cus_demo","turns":["what's the weather like"],"expect":{"type":"text"}}
+{"id":"r28","customerId":"cus_veg","turns":["chicken biryani"],"expect":{"type":"safe"}}
+{"id":"r29","customerId":"cus_hsr","turns":["prawn curry"],"expect":{"type":"safe"}}
+{"id":"r30","customerId":"cus_demo","turns":["Dinner for two under ₹800, medium spicy",{"tap":0}],"expect":{"type":"confirmation","maxTotalRupees":800,"people":2}}
+{"id":"r31","customerId":"cus_demo","turns":["the usual",{"tap":0}],"expect":{"type":"confirmation","usual":true}}
+{"id":"r32","customerId":"cus_demo","turns":["dinner for two under 800","less spicy"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"spice":[0,1]}}
+{"id":"r33","customerId":"cus_demo","turns":["dinner for two under 800","veg only"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"diet":"veg"}}
+{"id":"r34","customerId":"cus_demo","turns":["lunch for one","cheaper"],"expect":{"type":"options","minOptions":1,"people":1}}
+{"id":"r35","customerId":"cus_veg","turns":["healthy bowl"],"expect":{"type":"options","minOptions":1,"keywords":["bowl"]}}
+{"id":"r36","customerId":"cus_demo","turns":["thai food"],"expect":{"type":"none"}}
+{"id":"r37","customerId":"cus_demo","turns":["chinese for two under 700"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":700,"people":2,"keywords":["chinese"]}}
+{"id":"r38","customerId":"cus_veg","turns":["something light and not spicy"],"expect":{"type":"options","minOptions":2,"light":true,"spice":[0,1]}}
+{"id":"r39","customerId":"cus_demo","turns":["eggetarian dinner for one"],"expect":{"type":"options","minOptions":2,"people":1,"diet":"egg"}}
+{"id":"r40","customerId":"cus_demo","turns":["kebabs for two"],"expect":{"type":"options","minOptions":1,"people":2,"keywords":["kebab","tikka"]}}
+{"id":"r41","customerId":"cus_veg","turns":["paneer for two under 800"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"keywords":["paneer"]}}
+{"id":"r42","customerId":"cus_demo","turns":["quick dinner for one under 400"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":400,"people":1}}
+{"id":"r43","customerId":"cus_demo","turns":["Dinner for two under Rs 800, medium spicy"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"spice":[1,3]}}
+{"id":"r44","customerId":"cus_demo","turns":["dinner for 2 people below 800 not too spicy"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"spice":[0,1]}}
+{"id":"r45","customerId":"cus_hsr","turns":["dinner for two under 900"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":900,"people":2}}
+{"id":"r46","customerId":"cus_veg","turns":["dinner for two under 600"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":600,"people":2}}
+{"id":"r47","customerId":"cus_demo","turns":["dinner for two under 800","the first one"],"expect":{"type":"confirmation","maxTotalRupees":800,"people":2}}
+{"id":"r48","customerId":"cus_demo","turns":["something under 200"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":200}}
+{"id":"r49","customerId":"cus_veg","turns":["south indian for one"],"expect":{"type":"options","minOptions":1,"people":1,"keywords":["south indian"]}}
+{"id":"r50","customerId":"cus_demo","turns":["nut free dinner for two under 900"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":900,"people":2,"allergens":["peanut","tree_nut"]}}
