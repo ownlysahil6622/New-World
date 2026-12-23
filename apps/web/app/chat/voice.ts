@@ -62,6 +62,9 @@ const DENIED_KEY = "nw.mic.denied";
 const SILENCE_MS = 1400; // --nw-silence-end
 const FIRST_WORD_MS = 6000; // tap mode with no speech at all: give up quietly
 
+/** Phones and tablets: one mic user at a time, and continuous recognition is unreliable. */
+const isMobile = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
 const vibrate = () => {
   try {
     navigator.vibrate?.(10);
@@ -107,8 +110,9 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   };
 
   const startMeter = async () => {
-    // Rings follow the mic level. Skipped on iOS, where a second capture can stop recognition.
-    if (!cb.current.onLevel || /iPhone|iPad|iPod/.test(navigator.userAgent) || !navigator.mediaDevices?.getUserMedia) return;
+    // Rings follow the mic level. Skipped on phones (Android and iOS): a second mic capture
+    // takes the mic away from the recogniser, so it hears nothing.
+    if (!cb.current.onLevel || isMobile() || !navigator.mediaDevices?.getUserMedia) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!rec.current) {
@@ -153,9 +157,12 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
     (m: TalkMode = "tap") => {
       const Ctor = recogniser();
       if (!Ctor || rec.current) return;
+      // Inside the tap: lets the phone speak our reply later (mobile needs a gesture first).
+      primeSpeech();
       const r = new Ctor();
       r.lang = LANG_CODE[cb.current.lang];
-      r.continuous = true;
+      // Continuous mode repeats words and stops early on phones; one utterance per tap there.
+      r.continuous = !isMobile();
       r.interimResults = true;
       r.maxAlternatives = 1;
       mode.current = m;
@@ -273,17 +280,64 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   return { support, listening, interim, final, start, stop, cancel, setMode, clear };
 }
 
-// ---------- Speaking (optional: "Read totals aloud") ----------
+// ---------- Speaking (answers out loud when the customer spoke) ----------
+
+let primed = false;
+
+/**
+ * Call inside a tap. Phones only let a page speak after a user gesture has started speech,
+ * and our reply arrives later. A silent utterance during the tap unlocks it.
+ */
+export function primeSpeech(): void {
+  if (primed || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+    primed = true;
+  } catch {
+    /* no speech on this device */
+  }
+}
+
+function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis.getVoices();
+  const base = lang.split("-")[0];
+  return (
+    voices.find((v) => v.lang.replace("_", "-") === lang) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith(`${base}-`)) ??
+    undefined
+  );
+}
 
 export function speak(text: string, lang: string, onEnd: () => void): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return false;
+  const synth = window.speechSynthesis;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
+  const v = pickVoice(lang);
+  if (v) u.voice = v;
   u.rate = 1;
-  u.onend = onEnd;
-  u.onerror = onEnd;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(u);
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(guard);
+    onEnd();
+  };
+  u.onend = finish;
+  u.onerror = finish;
+  // Some phones never fire onend; don't leave the UI stuck in "speaking".
+  const guard = setTimeout(finish, Math.max(4000, text.length * 90));
+  const go = () => {
+    synth.resume(); // Chrome can be left paused
+    synth.speak(u);
+  };
+  if (synth.speaking || synth.pending) {
+    // Chrome drops a speak() that comes right after cancel(); give it a beat.
+    synth.cancel();
+    setTimeout(go, 80);
+  } else go();
   return true;
 }
 

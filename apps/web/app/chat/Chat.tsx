@@ -814,7 +814,9 @@ export default function Chat() {
           )}
           {voice.support === "unsupported" && (
             <p className="inputbar__note" role="status">
-              Voice isn't available in this browser, so type here.
+              {typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true
+                ? "Voice doesn't work in iPhone home-screen apps yet. Open the link in Safari to talk, or type here."
+                : "Voice isn't available in this browser, so type here."}
             </p>
           )}
           <label htmlFor="msg" className="sr-only">

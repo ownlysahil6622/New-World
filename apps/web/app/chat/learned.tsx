@@ -5,6 +5,7 @@ import type { SpiceLevel } from "@newworld/orders/types";
 import type { LearnedPatch, LearnedProfile } from "../../lib/api";
 import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
+import { primeSpeech, speak } from "./voice";
 
 const SPICE: Array<[SpiceLevel, string]> = [
   [1, "Mild"],
@@ -271,6 +272,8 @@ export function LearnedSheet({
           )}
         </section>
 
+        <VoiceCheck />
+
         <footer className="learned__foot">
           <button type="button" className="link" onClick={onHelp}>
             Help
@@ -291,5 +294,36 @@ function Switch({ label, checked, disabled, onChange }: { label: string; checked
       <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <i aria-hidden="true" />
     </label>
+  );
+}
+
+/** A one-tap check so a customer (or Sahil) can see what this phone's browser supports. */
+function VoiceCheck() {
+  const [report, setReport] = useState<string | null>(null);
+  function test() {
+    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown; speechSynthesis?: SpeechSynthesis };
+    const listen = !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+    const canSpeak = !!w.speechSynthesis;
+    const voices = canSpeak ? w.speechSynthesis!.getVoices().length : 0;
+    const standaloneIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true;
+    primeSpeech();
+    const spoke = speak("Sound is working. Namaste!", "en-IN", () => {});
+    const parts = [
+      listen ? "Listening: available" : standaloneIOS ? "Listening: not available in iPhone home-screen apps. Open the link in Safari to talk." : "Listening: not available in this browser",
+      canSpeak && spoke ? `Talking back: on (${voices || "default"} voices)` : "Talking back: not available in this browser",
+    ];
+    setReport(parts.join(" · "));
+  }
+  return (
+    <section className="learned__switches" aria-label="Voice check">
+      <button type="button" className="chip" onClick={test}>
+        Test voice and sound
+      </button>
+      {report && (
+        <p className="inputbar__note" role="status">
+          {report}
+        </p>
+      )}
+    </section>
   );
 }
