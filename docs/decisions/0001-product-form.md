@@ -94,9 +94,12 @@ lets us cut ordering to one sentence and one tap, and the light app is where tru
 photos, the true total, the confirm button, tracking and fixing problems. Starting on our
 own web app proves the experience in weeks, without waiting on Meta.
 
-## Needs Sahil's call
+## Sahil's calls
 
-1. Is Bengaluru the first city?
-2. Where do real restaurants and riders come from: our own partners, ONDC, or another
+- **First city: Bengaluru.** Sahil confirmed this on 2026-12-23.
+
+Still open:
+
+1. Where do real restaurants and riders come from: our own partners, ONDC, or another
    network?
-3. Should we start WhatsApp Business verification now, under the registered business?
+2. Should we start WhatsApp Business verification now, under the registered business?
