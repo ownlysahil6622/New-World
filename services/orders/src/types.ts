@@ -188,6 +188,46 @@ export interface TasteProfile {
   usualBudgetPerPersonPaise?: number;
 }
 
+// ---------------------------------------------------------------------------
+// Taste learning (additive). Rules in services/orders/src/taste.ts.
+// The service learns spice, favourite cuisines, budget and dislikes from delivered
+// orders and card edits. Diet and allergens are NEVER learned: only the customer
+// changes them (updateTasteProfile).
+// ---------------------------------------------------------------------------
+
+/** A card edit the agent or UI reports. */
+export type TasteEditSignal =
+  | { type: "less_spicy" }
+  | { type: "more_spicy" }
+  | { type: "cheaper" }
+  /** The customer removed this dish from a card or cart. */
+  | { type: "removed_dish"; dishId: string };
+
+export type LearnedField = "spiceLevel" | "likes" | "dislikes" | "usualBudgetPerPersonPaise";
+
+/** One thing the app learned, in words the customer can read and undo. */
+export interface TasteInsight {
+  id: string;
+  field: LearnedField;
+  /** e.g. "Usual spice: medium → mild" */
+  change: string;
+  /** e.g. "You asked for less spicy twice." */
+  because: string;
+  at: ISODateTime;
+}
+
+/** GET /api/customers/:customerId/taste -> "What I've learned about you". */
+export interface TasteInsights {
+  customerId: string;
+  profile: TasteProfile;
+  /** Newest first. */
+  learned: TasteInsight[];
+  /** Signals counted but not yet strong enough to change anything, in words. */
+  watching: string[];
+  /** Always shown: what is never learned. */
+  note: string;
+}
+
 export interface OrderHistoryEntry {
   orderId: string;
   restaurantId: string;
@@ -526,6 +566,10 @@ export interface OrdersService {
   getCustomer(id: string): Customer | undefined;
   getUsuals(customerId: string): Usual[];
   updateTasteProfile(customerId: string, patch: Partial<TasteProfile>): Customer;
+  /** Learn from a card edit. Returns the insight when the profile changed. */
+  recordTasteSignal(customerId: string, signal: TasteEditSignal): TasteInsight | undefined;
+  /** What the app has learned, for the "what I've learned about you" screen. */
+  getTasteInsights(customerId: string): TasteInsights;
 
   // Ordering. Throws OrdersError (code as in ApiError) on failure.
   buildCart(customerId: string, restaurantId: string, lines: CartLine[]): Cart;

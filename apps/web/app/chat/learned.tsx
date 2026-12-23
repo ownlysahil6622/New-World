@@ -1,0 +1,282 @@
+"use client";
+// "What I've learned about you" (spec 2030 §7). Edits apply at once.
+import { useState } from "react";
+import type { SpiceLevel } from "@newworld/orders/types";
+import type { LearnedPatch, LearnedProfile } from "../../lib/api";
+import { allergenWords, rupees } from "../../lib/format";
+import { Sheet } from "./sheets";
+
+const SPICE: Array<[SpiceLevel, string]> = [
+  [1, "Mild"],
+  [2, "Medium"],
+  [3, "Hot"],
+];
+const spiceBucket = (l: SpiceLevel): SpiceLevel => (l <= 1 ? 1 : l >= 3 ? 3 : 2);
+
+export function LearnedSheet({
+  learned,
+  said,
+  dietLabel,
+  onPatch,
+  onForget,
+  onEditAllergies,
+  onHelp,
+  onStartOver,
+  onClose,
+}: {
+  learned: LearnedProfile | null;
+  said: string;
+  dietLabel: string;
+  onPatch: (p: LearnedPatch) => Promise<void>;
+  onForget: () => Promise<void>;
+  onEditAllergies: () => void;
+  onHelp: () => void;
+  onStartOver: () => void;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [avoid, setAvoid] = useState("");
+  const [budget, setBudget] = useState<{ min: string; max: string } | null>(null);
+  const [confirmForget, setConfirmForget] = useState(false);
+
+  async function run(f: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await f();
+    } catch {
+      setError("Couldn't save that. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!learned) {
+    return (
+      <Sheet title="What I've learned about you" onClose={onClose} closeLabel="Done">
+        <p className="caption">Loading…</p>
+      </Sheet>
+    );
+  }
+  const L = learned;
+  const bucket = spiceBucket(L.spice.level);
+
+  return (
+    <Sheet title="What I've learned about you" onClose={onClose} closeLabel="Done">
+      <div className="learned">
+        <p className="learned__said" role="status" aria-live="polite">
+          {said}
+        </p>
+        {error && (
+          <p className="over" role="alert">
+            {error}
+          </p>
+        )}
+
+        <section className="allergy learned__allergy" aria-label="Allergies, always filtered">
+          <p>
+            <strong>Allergies · always filtered</strong>
+            <br />
+            {L.allergens.length ? `No ${allergenWords(L.allergens)}.` : "None set."} {dietLabel}. Set by you, never learned.
+          </p>
+          <button type="button" className="link learned__inline" onClick={onEditAllergies}>
+            Change
+          </button>
+        </section>
+
+        <section className="learned__row" aria-labelledby="l-spice">
+          <h3 id="l-spice" className="learned__h">
+            Spice
+          </h3>
+          <div className="seg" role="radiogroup" aria-labelledby="l-spice">
+            {SPICE.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={bucket === v}
+                disabled={busy}
+                onClick={() => bucket !== v && run(() => onPatch({ spiceLevel: v }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="caption">
+            {SPICE.find(([v]) => v === bucket)?.[1]} · {L.spice.source}
+          </p>
+        </section>
+
+        <section className="learned__row" aria-labelledby="l-fav">
+          <h3 id="l-fav" className="learned__h">
+            Favourites
+          </h3>
+          {L.favourites.length ? (
+            <ul className="tags">
+              {L.favourites.map((f) => (
+                <li key={f.id} className="tag">
+                  <span>
+                    {f.label} <small>{f.source}</small>
+                  </span>
+                  <button type="button" aria-label={`Remove ${f.label}`} disabled={busy} onClick={() => run(() => onPatch({ removeFavourite: f.id }))}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="caption">Nothing yet. I'll learn from what you order.</p>
+          )}
+        </section>
+
+        <section className="learned__row" aria-labelledby="l-budget">
+          <h3 id="l-budget" className="learned__h">
+            Budget
+          </h3>
+          {budget ? (
+            <form
+              className="budget"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const min = Math.round(Number(budget.min));
+                const max = Math.round(Number(budget.max));
+                if (!(min > 0 && max > 0)) {
+                  setError("Enter two amounts in rupees.");
+                  return;
+                }
+                void run(async () => {
+                  await onPatch({ budget: { minPaise: min * 100, maxPaise: max * 100 } });
+                  setBudget(null);
+                });
+              }}
+            >
+              <label>
+                <span className="sr-only">From, in rupees</span>₹
+                <input inputMode="numeric" pattern="[0-9]*" value={budget.min} onChange={(e) => setBudget({ ...budget, min: e.target.value.replace(/\D/g, "") })} />
+              </label>
+              <span aria-hidden="true">to</span>
+              <label>
+                <span className="sr-only">To, in rupees</span>₹
+                <input inputMode="numeric" pattern="[0-9]*" value={budget.max} onChange={(e) => setBudget({ ...budget, max: e.target.value.replace(/\D/g, "") })} />
+              </label>
+              <button type="submit" className="chip" disabled={busy}>
+                <span>Save</span>
+              </button>
+            </form>
+          ) : (
+            <p className="learned__line">
+              <span>
+                {L.budget ? `Usually ${rupees(L.budget.minPaise)}–${rupees(L.budget.maxPaise)} an order` : "Not set"}
+                {L.budget && <small className="caption"> · {L.budget.source}</small>}
+              </span>
+              <button
+                type="button"
+                className="link learned__inline"
+                onClick={() =>
+                  setBudget({
+                    min: L.budget ? String(L.budget.minPaise / 100) : "",
+                    max: L.budget ? String(L.budget.maxPaise / 100) : "",
+                  })
+                }
+              >
+                Edit
+              </button>
+            </p>
+          )}
+        </section>
+
+        <section className="learned__row" aria-labelledby="l-avoid">
+          <h3 id="l-avoid" className="learned__h">
+            Avoid
+          </h3>
+          {L.avoid.length > 0 && (
+            <ul className="tags">
+              {L.avoid.map((a) => (
+                <li key={a.id} className="tag">
+                  <span>
+                    {a.label} <small>{a.source}</small>
+                  </span>
+                  <button type="button" aria-label={`Remove ${a.label}`} disabled={busy} onClick={() => run(() => onPatch({ removeAvoid: a.id }))}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form
+            className="addrow"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = avoid.trim();
+              if (!v) return;
+              void run(async () => {
+                await onPatch({ addAvoid: v });
+                setAvoid("");
+              });
+            }}
+          >
+            <label htmlFor="avoid-add" className="sr-only">
+              Something to avoid
+            </label>
+            <input id="avoid-add" className="field" placeholder="e.g. mushrooms" value={avoid} maxLength={40} onChange={(e) => setAvoid(e.target.value)} />
+            <button type="submit" className="chip" disabled={busy || !avoid.trim()}>
+              <span>Add</span>
+            </button>
+          </form>
+        </section>
+
+        <section className="learned__switches">
+          <Switch label="Read totals aloud" checked={L.readTotalsAloud} disabled={busy} onChange={(v) => run(() => onPatch({ readTotalsAloud: v }))} />
+          <Switch label="Pause learning" checked={L.learningPaused} disabled={busy} onChange={(v) => run(() => onPatch({ learningPaused: v }))} />
+          {confirmForget ? (
+            <div className="forget" role="alertdialog" aria-label="Forget everything?">
+              <p>Forget everything I've learned? Allergies and diet stay.</p>
+              <div>
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await onForget();
+                      setConfirmForget(false);
+                    })
+                  }
+                >
+                  Forget
+                </button>
+                <button type="button" className="link" onClick={() => setConfirmForget(false)}>
+                  Keep
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="link learned__forget" onClick={() => setConfirmForget(true)}>
+              Forget everything
+            </button>
+          )}
+        </section>
+
+        <footer className="learned__foot">
+          <button type="button" className="link" onClick={onHelp}>
+            Help
+          </button>
+          <button type="button" className="link" onClick={onStartOver}>
+            Start over (demo)
+          </button>
+        </footer>
+      </div>
+    </Sheet>
+  );
+}
+
+function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="switch">
+      <span>{label}</span>
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <i aria-hidden="true" />
+    </label>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Allergen, Diet, Payment, SpiceLevel, TasteProfile } from "@newworld/orders/types";
-import { rupees, SPICE_LABEL } from "../../lib/format";
+import type { Allergen, Diet, Payment, TasteProfile } from "@newworld/orders/types";
+import { rupees } from "../../lib/format";
 
 function Close({ onClick, label = "Cancel" }: { onClick: () => void; label?: string }) {
   return (
@@ -185,16 +185,15 @@ export function TasteSheet({
 }: {
   profile: TasteProfile;
   onClose: () => void;
-  onSave: (p: Pick<TasteProfile, "diet" | "allergens" | "spiceLevel">) => Promise<void>;
+  onSave: (p: Pick<TasteProfile, "diet" | "allergens">) => Promise<void>;
 }) {
   const [diet, setDiet] = useState<Diet>(profile.diet);
   const [allergens, setAllergens] = useState<Allergen[]>(profile.allergens);
-  const [spice, setSpice] = useState<SpiceLevel>(profile.spiceLevel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   return (
-    <Sheet title="Your taste profile" onClose={onClose}>
+    <Sheet title="Diet and allergies" onClose={onClose}>
       <form
         className="form"
         onSubmit={async (e) => {
@@ -202,7 +201,7 @@ export function TasteSheet({
           setSaving(true);
           setError("");
           try {
-            await onSave({ diet, allergens, spiceLevel: spice });
+            await onSave({ diet, allergens });
           } catch {
             setError("Couldn't save. Try again.");
             setSaving(false);
@@ -221,7 +220,7 @@ export function TasteSheet({
           </div>
         </fieldset>
         <fieldset>
-          <legend>Allergies (always filtered out)</legend>
+          <legend>Allergies (always filtered out, never learned)</legend>
           <div className="opts">
             {ALLERGENS.map(([v, label]) => (
               <label key={v} className="opt">
@@ -233,17 +232,6 @@ export function TasteSheet({
                   }
                 />
                 <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Usual spice</legend>
-          <div className="opts">
-            {([0, 1, 2, 3, 4] as SpiceLevel[]).map((s) => (
-              <label key={s} className="opt">
-                <input type="radio" name="spice" checked={spice === s} onChange={() => setSpice(s)} />
-                <span>{SPICE_LABEL[s]}</span>
               </label>
             ))}
           </div>
@@ -265,8 +253,10 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Help" onClose={onClose} closeLabel="Close">
       <div className="help">
-        <p>Tell me what you feel like, for example &ldquo;dinner for two under ₹800, medium spicy&rdquo;.</p>
-        <p>I show two options with every fee included. Nothing is ordered or paid until you tap.</p>
+        <p>Tap the big button and say what you feel like, for example &ldquo;dinner for two under ₹800, medium spicy&rdquo;. Hindi and Hinglish work too. Or tap &ldquo;Type instead&rdquo;.</p>
+        <p>The mic is on only while the button shows it is listening. No audio is stored.</p>
+        <p>I show two options with every fee included. Saying &ldquo;yes&rdquo; never pays: payment is always your tap.</p>
+        <p>Food pictures are illustrations until we have real photos of that exact dish.</p>
         <p>
           This is a prototype. Restaurants, riders and the business name are placeholders, and payments are simulated:
           no real money moves.

@@ -5,6 +5,7 @@
 import { getOrdersService, type OrdersServiceImpl } from "@newworld/orders";
 import { createAgent } from "@newworld/agent";
 import type { Agent } from "@newworld/orders/types";
+import { resetLearnedMeta } from "./liang-adapter";
 
 interface Backend {
   orders: OrdersServiceImpl;
@@ -28,4 +29,5 @@ export function resetBackend(): void {
   const b = backend();
   b.orders.reset();
   b.agent = createAgent(b.orders);
+  resetLearnedMeta();
 }

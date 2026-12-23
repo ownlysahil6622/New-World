@@ -22,6 +22,13 @@ export interface ParsedRequest {
   meal?: "breakfast" | "lunch" | "dinner" | "snack" | "dessert";
   /** 1-based option index for "the first one". */
   pick?: number;
+  /** Follow-up refinements of the previous request. */
+  cheaper?: boolean;
+  different?: boolean;
+  lessSpicy?: boolean;
+  moreSpicy?: boolean;
+  /** Rank faster (closer) restaurants first. */
+  fastest?: boolean;
 }
 
 const NUM_WORDS: Record<string, number> = {
@@ -195,8 +202,10 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
     keywords: prev.keywords,
   };
   if (/cheaper|less expensive|lower price/.test(t) && !next.budgetPaise) merged.budgetPaise = undefined; // re-ranked by price below
-  (merged as ParsedRequest & { cheaper?: boolean }).cheaper = /cheaper|less expensive|lower price/.test(t);
-  (merged as ParsedRequest & { different?: boolean }).different = /something else|other options|more options|different|another/.test(t);
+  merged.cheaper = /cheaper|less expensive|lower price/.test(t);
+  merged.different = /something else|other options|more options|different|another/.test(t);
+  merged.lessSpicy = /less spicy|milder|not so spicy|less spice|kam spicy|kam teekha/.test(t);
+  merged.moreSpicy = /more spic|spicier|extra spicy|more heat|zyada spicy|zyada teekha/.test(t);
   return merged;
 }
 
@@ -210,11 +219,49 @@ const ALL_COURSES: Course[] = ["main", "combo", "rice", "bread", "side", "starte
 interface Candidate {
   restaurantId: string;
   restaurantName: string;
-  lines: Array<{ hit: DishHit; qty: number }>;
+  /** `side` marks bread/rice added so the meal is complete; it does not count as feeding anyone. */
+  lines: Array<{ hit: DishHit; qty: number; side?: boolean }>;
   estPaise: number;
   score: number;
   isUsual: boolean;
   usual?: Usual;
+}
+
+// ---------------------------------------------------------------------------
+// Meal completeness. A meal for two or more is never only dry dishes (kebabs, fries,
+// roasts, tikkas) with nothing to eat them with, and never curries with no bread or rice:
+// it gets the cheapest bread or plain rice, or it is not shown. Dishes that are a meal on
+// their own (biryani, thali, dosa, bowl, pizza, noodles) count as the base.
+// ---------------------------------------------------------------------------
+
+const SELF_CONTAINED_RE =
+  /biryani|pulao|\brice\b|thali|meals|sadya|bowl|pizza|noodle|penne|pasta|pad thai|dosa|idli|appam|puttu|pongal|\bbath\b|sandwich|toast|omelette|benedict|pancake|oats|poha|upma|chilla|pesarattu|\bpav\b|bhature|kulcha|baati|rotti|salad|soup|yoghurt/i;
+const DRY_RE = /\b(?:fry|fried|tikka|kebab|seekh|tandoori|roast|sukka|ularthiyathu|vepudu|pollichathu|65|manchurian|satay|chaap|dry|tawa|chilli paneer|dragon)\b/i;
+const WET_RE = /gravy|curry|masala|stew|\bdal\b|makhani|korma|salan/i;
+
+type DishShape = { name: string; course: Course };
+
+/** Bread, rice, a combo, or a dish that is a meal on its own (biryani, dosa, bowl, pizza...). */
+export function isMealBase(d: DishShape): boolean {
+  return d.course === "rice" || d.course === "bread" || d.course === "combo" || SELF_CONTAINED_RE.test(d.name);
+}
+
+/** Starters, sides and dry mains (fry, roast, sukka, tikka...) that need bread or rice to be a meal. */
+export function isDryDish(d: DishShape): boolean {
+  if (isMealBase(d) || WET_RE.test(d.name)) return false;
+  return d.course === "starter" || d.course === "side" || DRY_RE.test(d.name);
+}
+
+/**
+ * True when a meal for `people` >= 2 has no bread, rice, combo or complete dish, e.g. two dry
+ * dishes (Chicken Ghee Roast + Prawn Sukka) or a dry dish and a curry. Snacks, desserts and
+ * chaat are exempt.
+ */
+export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords">): boolean {
+  if (people < 2 || req?.meal === "snack" || req?.meal === "dessert") return false;
+  if (req?.keywords.some((k) => k === "chaat" || k === "street food")) return false;
+  const core = dishes.filter((d) => d.course !== "drink" && d.course !== "dessert");
+  return core.length > 0 && core.every((d) => !isMealBase(d));
 }
 
 /** All dishes the menu tool will give us for this customer, fetched by course x spice so no page is cut off. */
@@ -310,13 +357,15 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     const km = rh[0]!.distanceKm;
     const pack = ctx.packagingPaise(rid);
     const breads = rh.filter((h) => h.dish.course === "bread").sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
-    const combos: Array<Array<{ hit: DishHit; qty: number }>> = [];
+    // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
+    const breadQty = (h: DishHit) => (/\bpcs\b|\(\d/i.test(h.dish.name) ? people : Math.max(2, people * 2));
+    const combos: Array<Array<{ hit: DishHit; qty: number; side?: boolean }>> = [];
     for (const a of anchors) {
       const qty = Math.ceil(people / a.dish.serves);
       combos.push([{ hit: a, qty }]);
       const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name);
       if (curry && breads.length) {
-        combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: Math.max(2, people * 2) }]);
+        combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
       }
       if (people >= 2 && a.dish.serves === 1) {
         for (const b of anchors) {
@@ -326,18 +375,28 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
           combos.push(pair);
           const curryA = curry || (b.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa/i.test(b.dish.name));
           if (curryA && breads.length && (a.dish.course === "main" || b.dish.course === "main")) {
-            combos.push([...pair, { hit: breads[0]!, qty: people * 2 }]);
+            combos.push([...pair, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
           }
         }
       }
     }
+    // Meals for 2+ with no base get the cheapest bread or plain rice; without one they are dropped.
+    const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name)).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+    const baseFix: Array<Array<{ hit: DishHit; qty: number; side?: boolean }>> = [];
+    for (const lines of combos) {
+      if (!mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
+      if (breads[0]) baseFix.push([...lines, { hit: breads[0], qty: breadQty(breads[0]), side: true }]);
+      if (rices[0]) baseFix.push([...lines, { hit: rices[0], qty: Math.ceil(people / rices[0].dish.serves), side: true }]);
+    }
+    combos.push(...baseFix);
     let best: Candidate | undefined;
     for (const lines of combos) {
+      if (mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
       if (req.keywords.length && !lines.some((l) => matchesKeywords(l.hit, req.keywords))) continue;
       const items = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
       const est = estimateTotal(items, pack, km);
       if (req.budgetPaise && est > req.budgetPaise) continue;
-      const mains = lines.filter((l) => l.hit.dish.course !== "bread");
+      const mains = lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
       const serves = mains.reduce((n, l) => n + l.hit.dish.serves * l.qty, 0);
       if (serves < people) continue;
       let score = 0;
@@ -353,11 +412,12 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         if (req.meal === "breakfast" && l.hit.dish.tags.includes("breakfast")) score += 2;
         if (req.light && l.hit.dish.tags.includes("light")) score += 1;
       }
-      if (lines.some((l) => l.hit.dish.course === "bread")) score += 1;
+      if (lines.some((l) => l.hit.dish.course === "bread" || l.side)) score += 1;
       score -= 1.5 * mains.filter((l) => l.hit.dish.course === "starter" && !req.light).length;
       score -= 0.5 * Math.max(0, serves - people);
       score -= 0.3 * km;
-      const cheaper = (req as ParsedRequest & { cheaper?: boolean }).cheaper;
+      if (req.fastest) score -= 1.5 * km;
+      const cheaper = req.cheaper;
       if (cheaper) score -= est / 10000;
       else if (req.budgetPaise) score += 2 * (est / req.budgetPaise); // a fuller meal for the money
       else if (softBudget && est > softBudget) score -= 2;
@@ -401,6 +461,8 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
   for (const c of plan.candidates) {
     if (cards.length >= max) break;
     if (used.has(c.restaurantId) || exclude.has(c.restaurantId)) continue;
+    // Last check before a card exists, whatever produced the candidate.
+    if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) continue;
     let q: Quote;
     try {
       const cart = tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })));
@@ -411,7 +473,7 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
     }
     if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) continue;
     used.add(c.restaurantId);
-    const mains = c.lines.filter((l) => l.hit.dish.course !== "bread");
+    const mains = c.lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
     const spice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / Math.max(1, mains.length);
     const extra: string[] = [];
     if (usualRests.has(c.restaurantId)) extra.push("a place you order from");
@@ -453,10 +515,18 @@ export const DEFAULT_SUGGESTIONS = ["The usual", "Dinner for two under ₹800", 
 
 /** The whole rules turn for a text message. */
 export function rulesReply(ctx: PlanContext, text: string): AgentReply {
+  const prev = ctx.tools.state.lastRequest as ParsedRequest | undefined;
+  return replyForRequest(ctx, mergeFollowUp(prev, parseRequest(text, ctx.tools.customer.tasteProfile.spiceLevel), text));
+}
+
+/**
+ * The deterministic engine from a structured request onwards: carts, quotes, cards and a
+ * plain reply. Used by rules mode (request from the regex parser) and the Claude hybrid
+ * (request from Haiku's intent), so both paths get the same hard rules and the same carts.
+ */
+export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
   const { tools } = ctx;
   const profile = tools.customer.tasteProfile;
-  const prev = tools.state.lastRequest as ParsedRequest | undefined;
-  const parsed = mergeFollowUp(prev, parseRequest(text, profile.spiceLevel), text);
 
   // Allergies said in chat apply for the rest of the conversation. Diet only tightens.
   for (const a of parsed.allergens) tools.state.extraAllergens.add(a);
@@ -510,7 +580,7 @@ export function rulesReply(ctx: PlanContext, text: string): AgentReply {
 
   tools.state.lastRequest = parsed;
   const plan = planCandidates(ctx, parsed);
-  const different = (parsed as ParsedRequest & { different?: boolean }).different;
+  const different = parsed.different;
   const exclude = new Set<string>();
   if (different) {
     for (const oid of tools.state.lastOptionIds) {

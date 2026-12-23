@@ -104,3 +104,73 @@
     --nw-dur-slow: 0ms;
   }
 }
+
+/*
+ * ---------- 2030 additions (v2) ----------
+ * Spec: docs/design/2030-spec.md. Additive only: nothing above changes.
+ */
+:root {
+  /* Type */
+  --nw-text-display: 600 28px/34px var(--nw-font);     /* proactive question, "What do you feel like?" */
+  --nw-text-transcript: 400 22px/28px var(--nw-font);  /* live voice transcript */
+  --nw-text-tile: 600 20px/24px var(--nw-font);        /* dish name inside an illustrated tile */
+  --nw-transcript-interim: var(--nw-text-muted);       /* words not yet final */
+  --nw-transcript-final: var(--nw-text);
+
+  /* Voice control */
+  --nw-voice-size: 96px;
+  --nw-voice-glyph: 32px;
+  --nw-voice-bottom: 32px;          /* above the safe area */
+  --nw-voice-idle: var(--nw-brand);
+  --nw-voice-listening: #1F1B16;
+  --nw-voice-ring: rgba(168, 64, 31, 0.18);
+  --nw-voice-ring-max: 1.25;        /* ring scale cap */
+  --nw-voice-arc: var(--nw-brand);
+  --nw-voice-arc-width: 3px;
+
+  /* Cards */
+  --nw-topbar-h-2030: 48px;
+  --nw-radius-hero: 20px;           /* proactive card */
+  --nw-button-h-hero: 56px;         /* proactive Yes, Pay */
+  --nw-tile-ratio: 4 / 3;           /* illustrated tile and real photo share this frame */
+  --nw-tile-motif-stroke: 1.5px;
+  --nw-tile-motif-opacity: 0.35;
+  --nw-choice-badge: 20px;          /* "1" / "2" on option cards */
+
+  /* Cuisine tiles: flat fill + ink (ink on fill is AA or better). Never imitate a photo. */
+  --nw-cuisine-biryani: #F7E0B5;     --nw-cuisine-biryani-ink: #6B3F00;     /* biryani, mughlai */
+  --nw-cuisine-south: #DCEBD2;       --nw-cuisine-south-ink: #24502A;       /* south indian, kerala, andhra, coastal */
+  --nw-cuisine-tandoor: #F4D6CC;     --nw-cuisine-tandoor-ink: #7A2614;     /* north indian, punjabi, kebabs */
+  --nw-cuisine-wok: #D3E6E3;         --nw-cuisine-wok-ink: #1E4C48;         /* indo-chinese, chinese, thai, pan-asian */
+  --nw-cuisine-italian: #F6D9D2;     --nw-cuisine-italian-ink: #82251A;     /* pizza, italian */
+  --nw-cuisine-healthy: #E4EED6;     --nw-cuisine-healthy-ink: #3A5418;     /* healthy, salads, bowls */
+  --nw-cuisine-thali: #FBE9B8;       --nw-cuisine-thali-ink: #6A4A00;       /* gujarati, rajasthani, jain */
+  --nw-cuisine-chaat: #EFDCC8;       --nw-cuisine-chaat-ink: #5E3415;       /* street food, chaat */
+  --nw-cuisine-cafe: #E9DFD5;        --nw-cuisine-cafe-ink: #4A3628;        /* cafe, breakfast, continental */
+  --nw-cuisine-sweet: #F1DCE6;       --nw-cuisine-sweet-ink: #6E2447;       /* desserts, indian sweets */
+  --nw-cuisine-neutral: #EDE7DD;     --nw-cuisine-neutral-ink: #4A443C;     /* unknown cuisine */
+
+  /* Motion */
+  --nw-dur-card: 280ms;
+  --nw-card-rise: 12px;
+  --nw-stagger: 60ms;
+  --nw-dur-proactive-delay: 400ms;
+  --nw-dur-breath: 4000ms;
+  --nw-breath-scale: 1.03;
+  --nw-dur-think: 1600ms;
+  --nw-dur-level: 80ms;             /* mic level smoothing */
+  --nw-dur-pay-pulse: 600ms;
+  --nw-pay-pulse-scale: 1.04;
+  --nw-silence-end: 1400ms;         /* tap-to-talk ends after this much silence */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nw-dur-card: 0ms;
+    --nw-stagger: 0ms;
+    --nw-dur-breath: 0ms;
+    --nw-dur-think: 0ms;
+    --nw-dur-pay-pulse: 0ms;
+    --nw-card-rise: 0px;
+  }
+}

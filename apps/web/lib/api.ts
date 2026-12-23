@@ -63,3 +63,23 @@ export const api = {
       body: JSON.stringify(patch),
     }),
 };
+
+// ---------- 2030: nudge and learned panel (server: lib/server/liang-adapter.ts) ----------
+import type { LearnedPatch, LearnedResponse, NudgeResponse } from "./server/liang-adapter";
+export type { LearnedItem, LearnedPatch, LearnedProfile, ProactiveNudge } from "./server/liang-adapter";
+
+export const api2030 = {
+  nudge: (customerId: string, nowIso?: string) =>
+    call<NudgeResponse>(
+      `/api/customers/${encodeURIComponent(customerId)}/nudge${nowIso ? `?now=${encodeURIComponent(nowIso)}` : ""}`,
+      { timeoutMs: 4000 },
+    ),
+  learned: (customerId: string) => call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned`),
+  updateLearned: (customerId: string, patch: LearnedPatch) =>
+    call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  forget: (customerId: string) =>
+    call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned/forget`, { method: "POST", body: "{}" }),
+};
