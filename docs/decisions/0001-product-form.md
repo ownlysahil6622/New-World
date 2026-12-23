@@ -97,9 +97,14 @@ own web app proves the experience in weeks, without waiting on Meta.
 ## Sahil's calls
 
 - **First city: Bengaluru.** Sahil confirmed this on 2026-12-23.
-
-Still open:
-
-1. Where do real restaurants and riders come from: our own partners, ONDC, or another
-   network?
-2. Should we start WhatsApp Business verification now, under the registered business?
+- **Business identity: a placeholder for now.** Sahil decided on 2026-12-23 that we use a
+  dummy business name, "New World Foods (placeholder)", until the real business details
+  are ready.
+- **Restaurants and riders: fake for now.** The prototype uses made-up restaurants,
+  dishes and riders. Where the real ones come from is decided later.
+- **WhatsApp verification: treated as done for planning.** We build as if it is approved.
+  In practice:
+  - We build the WhatsApp door against a local WhatsApp simulator, and against Meta's
+    free test number, which works without business verification for up to 5 test phones.
+  - We never send the placeholder identity to Meta or any other real verification.
+    Going live on WhatsApp needs the real business and real verification.
