@@ -251,7 +251,9 @@ function matchesKeywords(h: DishHit, kws: string[]): boolean {
 
 function estimateTotal(itemPaise: number, packagingPaise: number, km: number): number {
   const delivery = 2500 + Math.max(0, Math.ceil(km - 3)) * 800;
-  return Math.round((itemPaise + packagingPaise) * 1.05 + delivery * 1.18);
+  // Mirrors the contract: each GST line rounded to the nearest rupee. The quote is still the truth.
+  const gst = (p: number, pct: number) => Math.round((p * pct) / 10_000) * 100;
+  return itemPaise + packagingPaise + delivery + gst(itemPaise + packagingPaise, 5) + gst(delivery, 18);
 }
 
 export interface PlanContext {
@@ -287,8 +289,6 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const softBudget = req.budgetPaise ?? (profile.usualBudgetPerPersonPaise ? profile.usualBudgetPerPersonPaise * people * 1.3 : undefined);
 
   const anchorOk = (h: DishHit) => {
-    // Accompaniments are not a meal on their own (seed marks some as "main").
-    if (/\b(?:raita|salan|chutney|papad|extra)\b/i.test(h.dish.name)) return false;
     const courses: Course[] = dessertMeal ? ["dessert", "combo"] : req.light || req.keywords.length ? [...ANCHOR_COURSES, "starter"] : ANCHOR_COURSES;
     if (!courses.includes(h.dish.course)) return false;
     if (dessertMeal && !h.dish.tags.includes("sweet") && h.dish.course !== "dessert") return false;

@@ -43,6 +43,9 @@ function assertBillInvariant(b: Bill) {
   assert.equal(b.taxesPaise, b.taxLines.reduce((s, t) => s + t.amountPaise, 0));
   assert.equal(b.grandTotalPaise, b.itemTotalPaise + b.deliveryFeePaise + b.packagingFeePaise + b.platformFeePaise + b.taxesPaise);
   assert.equal(b.platformFeePaise, 0);
+  // Customers only ever see whole rupees.
+  for (const v of [b.itemTotalPaise, b.deliveryFeePaise, b.packagingFeePaise, b.taxesPaise, b.grandTotalPaise, ...b.taxLines.map((t) => t.amountPaise)])
+    assert.equal(v % 100, 0, `not whole rupees: ${v} paise`);
 }
 
 const allSeedDishes = seedRestaurants.restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, restaurantId: r.id })));
@@ -103,15 +106,26 @@ describe("pricing rules", () => {
     assert.equal(deliveryFeePaise(4), 3300);
     assert.equal(deliveryFeePaise(4.1), 4100);
     assert.equal(deliveryFeePaise(7), 5700);
+    assert.equal(deliveryFeePaise(10), 8100);
   });
 
-  test("GST: 5% on items + packaging, 18% on delivery, each rounded to the paisa", () => {
-    const b = computeBill({ itemTotalPaise: 12345, packagingFeePaise: 1000, distanceKm: 3.5 });
+  test("GST: 5% on items + packaging, 18% on delivery, each rounded to the nearest rupee", () => {
+    const b = computeBill({ itemTotalPaise: 12300, packagingFeePaise: 1000, distanceKm: 3.5 });
     assert.equal(b.deliveryFeePaise, 3300);
-    assert.equal(b.taxLines[0]!.amountPaise, 667); // 5% of 13345 = 667.25
-    assert.equal(b.taxLines[1]!.amountPaise, 594); // 18% of 3300
+    assert.equal(b.taxLines[0]!.amountPaise, 700); // 5% of ₹133 = ₹6.65 -> ₹7
+    assert.equal(b.taxLines[1]!.amountPaise, 600); // 18% of ₹33 = ₹5.94 -> ₹6
     assertBillInvariant(b);
-    assert.equal(b.grandTotalPaise, 12345 + 3300 + 1000 + 0 + 667 + 594);
+    assert.equal(b.grandTotalPaise, 12300 + 3300 + 1000 + 0 + 700 + 600);
+    // Half a rupee rounds up; under half rounds down.
+    assert.equal(computeBill({ itemTotalPaise: 1000, packagingFeePaise: 0, distanceKm: 0 }).taxLines[0]!.amountPaise, 100); // ₹0.50
+    assert.equal(computeBill({ itemTotalPaise: 900, packagingFeePaise: 0, distanceKm: 0 }).taxLines[0]!.amountPaise, 0); // ₹0.45
+  });
+
+  test("the bill is whole rupees for any whole-rupee cart, and refuses paise inputs", () => {
+    for (let items = 100; items <= 300_000; items += 700)
+      for (const km of [0, 2.9, 3.1, 6.4, 9.9]) assertBillInvariant(computeBill({ itemTotalPaise: items, packagingFeePaise: 1500, distanceKm: km }));
+    assert.throws(() => computeBill({ itemTotalPaise: 12345, packagingFeePaise: 0, distanceKm: 1 }));
+    assert.throws(() => computeBill({ itemTotalPaise: 12300, packagingFeePaise: 50, distanceKm: 1 }));
   });
 
   test("ETA: prep + 4 min/km + 5, as a 10-minute range", () => {
@@ -136,7 +150,7 @@ describe("quote", () => {
     ]);
     const q = svc.quote(cart.id);
     // 590 + 260 = ₹850 items, ₹25 packaging, 0 km -> ₹25 delivery.
-    // GST 5% of 875 = 43.75; 18% of 25 = 4.50. Total 850+25+25+0+48.25 = ₹948.25.
+    // GST 5% of 875 = 43.75 -> ₹44; 18% of 25 = 4.50 -> ₹5. Total 850+25+25+0+49 = ₹949.
     assert.deepEqual(
       { ...q.bill, taxLines: q.bill.taxLines.map((t) => t.amountPaise) },
       {
@@ -144,9 +158,9 @@ describe("quote", () => {
         deliveryFeePaise: 2500,
         packagingFeePaise: 2500,
         platformFeePaise: 0,
-        taxesPaise: 4825,
-        taxLines: [4375, 450],
-        grandTotalPaise: 94825,
+        taxesPaise: 4900,
+        taxLines: [4400, 500],
+        grandTotalPaise: 94900,
       },
     );
     assert.deepEqual(q.eta, { minMinutes: 35, maxMinutes: 45 }); // 30 prep + 0 travel + 5
@@ -186,11 +200,16 @@ describe("quote", () => {
     throwsCode(() => svc.quote("crt_nope"), "not_found");
   });
 
-  test("restaurants beyond 7 km cannot be ordered from and are not searched", () => {
+  test("restaurants beyond 10 km cannot be ordered from and are not searched", () => {
     const { svc } = setup();
     // Gongura Garden is in Whitefield, about 18 km from Jayanagar.
     throwsCode(() => svc.buildCart("cus_demo", "rst_gongura-garden", [{ dishId: "dsh_gg-andhra-meals", qty: 1 }]), "bad_request");
-    assert.ok(svc.searchMenu({ customerId: "cus_demo", limit: 50, text: "andhra" }).every((h) => h.distanceKm <= 7));
+    assert.ok(svc.searchMenu({ customerId: "cus_demo", limit: 50, text: "andhra" }).every((h) => h.distanceKm <= 10));
+    // Karavali Catch is 9.6 km from Koramangala: inside the 10 km radius.
+    const far = svc.searchMenu({ customerId: "cus_demo2", limit: 50, openNow: false }).concat(
+      svc.searchMenu({ customerId: "cus_demo2", limit: 50, openNow: false, text: "karavali" }),
+    );
+    assert.ok(far.some((h) => h.restaurant.id === "rst_karavali-catch" && h.distanceKm > 7), "a restaurant 7-10 km away is searchable");
   });
 });
 
@@ -379,7 +398,7 @@ describe("order lifecycle", () => {
     assert.equal(Date.parse(order.confirmBy) - T0, 10 * MIN);
     assert.equal(confirmation.orderId, order.id);
     assert.equal(confirmation.businessName, "New World Foods (placeholder)");
-    assert.equal(confirmation.bill.grandTotalPaise, 20275); // 155 + 10 + 25 + 8.25 + 4.50
+    assert.equal(confirmation.bill.grandTotalPaise, 20300); // 155 + 10 + 25 + 8 (8.25) + 5 (4.50)
     assert.equal(svc.getOrder(order.id, "cus_demo")!.status, "awaiting_confirmation");
   });
 

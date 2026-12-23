@@ -1,5 +1,5 @@
 import type { ResetResponse } from "@newworld/orders/types";
-import { backend } from "../../../../lib/server/backend";
+import { resetBackend } from "../../../../lib/server/backend";
 import { fail, handle } from "../../../../lib/server/http";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export function POST() {
   return handle(async () => {
     if (process.env.NODE_ENV === "production") return fail("not_found", "Not found.");
-    backend().orders.reset();
+    resetBackend();
     const res: ResetResponse = { ok: true };
     return Response.json(res);
   });

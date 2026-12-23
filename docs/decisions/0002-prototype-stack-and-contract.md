@@ -79,11 +79,17 @@ All types are in `services/orders/src/types.ts`. Summary:
 (`…Rupees`); the loader multiplies by 100. No floats.
 
 ### Pricing and ETA rules (Werner; fake but consistent)
-- Delivery fee: ₹25 up to 3 km, then ₹8 per extra km (rounded up), service radius 7 km.
+- Delivery fee: ₹25 up to 3 km, then ₹8 per extra km (rounded up), service radius 10 km
+  (raised from 7 km by Steve, 2026-12-23).
   Distance is straight-line (haversine) from restaurant to the customer's address.
 - Packaging: the restaurant's per-order fee.
 - Platform fee: ₹0, always shown.
-- GST: 5% on (items + packaging), 18% on delivery. Round each tax line to the paisa.
+- GST: 5% on (items + packaging), 18% on delivery. Round each tax line to the nearest
+  whole rupee (half up).
+- **Customers see whole rupees only** (Steve, 2026-12-23). Menu prices, packaging and
+  delivery fees are whole rupees by construction and taxes are rounded to the rupee, so every
+  fee, the taxes, the grand total and the UPI amount are whole rupees. Storage stays in paise;
+  `computeBill` refuses non-whole-rupee inputs. Tested.
 - ETA: prep time + 4 min per km + 5 min; shown as a 10-minute range.
 
 ### Order lifecycle
@@ -130,8 +136,8 @@ whole surface, so the agent physically cannot confirm or pay):
 |---|---|---|
 | `search_menu` | `MenuSearchQuery` minus `customerId` | `DishHit[]` |
 | `get_usuals` | `{}` | `Usual[]` |
-| `build_cart` | `{ restaurantId, lines: CartLine[] }` | `Cart` |
-| `quote` | `{ cartId }` | `Quote` |
+| `build_cart` | `{ restaurantId, lines: CartLine[] }` | `Cart` + its `Quote` (saves a model call) |
+| `quote` | `{ cartId }` | `Quote` (re-price an existing cart) |
 | `show_options` | `{ text, options: [{ quoteId, headline, whyThis }], suggestions? }` | ends the turn |
 | `place_order` | `{ quoteId }` | `{ orderId, confirmation }`, ends the turn |
 
@@ -180,7 +186,7 @@ Exact type: `SeedRestaurantsFile` in `types.ts`. A valid tiny example is
   soy, sesame, mustard, fish, shellfish. `[]` means none of these.
 - `description`: honest, at most 160 characters. `blurb`: at most 120.
 - `photo`: `{ "placeholder": true, "alt": "<what the photo would show>" }`.
-- Locations inside Bengaluru, spread so most are within 7 km of the seeded customers
+- Locations inside Bengaluru, spread so most are within 10 km of the seeded customers
   (Indiranagar, Koramangala, HSR Layout).
 - The service validates the file on load and fails loudly with the bad id.
 
@@ -193,7 +199,8 @@ Exact type: `SeedRestaurantsFile` in `types.ts`. A valid tiny example is
 - **Guillermo:** one end-to-end script against `npm run dev` in rules mode: message →
   options → tap → confirm → simulate success → delivered. Manual check on a phone-size
   viewport.
-- **Carmack:** reviews every PR; `npm run typecheck` and `npm test` must pass.
+- **Carmack:** reviews every PR; `npm run typecheck` (packages and `apps/web`) and
+  `npm test` must pass.
 
 ## Why
 Zero setup means Sahil, Julie's test users and every agent can run it in one command.

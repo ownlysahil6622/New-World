@@ -135,12 +135,11 @@ test("Claude loop: hallucinated dish is rejected, valid flow hydrates cards from
     },
     () => ({ stop_reason: "tool_use", content: [toolUse("t3", "build_cart", { restaurantId: "rst_tulsi-tiffin-room", lines: [{ dishId: "dsh_tt-masala-dosa", qty: 1 }] })] }),
     (req) => {
-      const cartId = JSON.parse(String(lastToolResults(req)[0]!.content)).cartId;
-      return { stop_reason: "tool_use", content: [toolUse("t4", "quote", { cartId })] };
-    },
-    (req) => {
-      quoteId = JSON.parse(String(lastToolResults(req)[0]!.content)).quoteId;
-      return { stop_reason: "tool_use", content: [toolUse("t5", "show_options", { text: "Here you go, just ₹1!", options: [{ quoteId, headline: "Masala dosa", whyThis: "Mild, your usual" }] })] };
+      // build_cart returns the quote directly: no separate quote call needed.
+      const built = JSON.parse(String(lastToolResults(req)[0]!.content));
+      assert.ok(built.cartId && built.grandTotal);
+      quoteId = built.quoteId;
+      return { stop_reason: "tool_use", content: [toolUse("t4", "show_options", { text: "Here you go, just ₹1!", options: [{ quoteId, headline: "Masala dosa", whyThis: "Mild, your usual" }] })] };
     },
   ]);
   const logs: TurnLog[] = [];
@@ -155,7 +154,7 @@ test("Claude loop: hallucinated dish is rejected, valid flow hydrates cards from
   assert.ok(sys.every((s) => s === sys[0]) && sys[0]!.includes("ephemeral"));
   assert.ok(requests.every((r) => JSON.stringify(r.tools) === JSON.stringify(TOOL_DEFS)));
   assert.ok(requests.every((r) => !("customerId" in (r as object))));
-  assert.equal(logs[0]!.usage.calls, 5);
+  assert.equal(logs[0]!.usage.calls, 4);
   assert.ok(logs[0]!.costInr > 0);
 });
 

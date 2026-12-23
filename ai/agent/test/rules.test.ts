@@ -135,3 +135,16 @@ test("parser: budget, people, spice, diet, usual, light", () => {
   assert.equal(parseRequest("hi", 1).kind, "greeting");
   assert.equal(parseRequest("the first one", 1).kind, "pick");
 });
+
+test("a side (raita, salan) is never offered as the meal itself", async () => {
+  const { orders, agent } = setup();
+  const meal = new Set(["main", "combo", "rice", "starter", "dessert"]);
+  for (const text of ["Dinner for two under ₹800, medium spicy", "biryani for one", "something cheap under 200", "lunch for 3", "spicy dinner"]) {
+    for (const cus of ["cus_demo", "cus_hsr"]) {
+      const res = await say(agent, cus, text);
+      for (const o of res.reply.options ?? []) {
+        assert.ok(o.dishes.some((d) => meal.has(orders.getDish(d.dishId)!.course)), `${text}: card ${o.headline} has no meal dish`);
+      }
+    }
+  }
+});

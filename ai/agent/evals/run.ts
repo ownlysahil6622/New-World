@@ -107,11 +107,11 @@ const ordersMade = rows.filter((r) => r.reply.options?.length || r.reply.confirm
 const totalCost = rows.reduce((n, r) => n + r.costInr, 0);
 
 // Projection for the Claude path, from the real prompt sizes (not measured, no API call).
-// Typical order turn: search -> build_cart x2 -> quote x2 -> show_options = 4 model calls.
+// Typical order turn: search -> build_cart x2 (each returns its quote) -> show_options = 3 model calls.
 // With a rolling cache breakpoint, each call reads the earlier prefix from cache and
 // writes only what is new (last tool results + last output).
 const prefixTokens = Math.round((SYSTEM_PROMPT.length + JSON.stringify(TOOL_DEFS).length) / 3.6);
-const newPerCall = [250 /* profile + message */, 2000 /* 20 search hits */, 300 /* 2 carts */, 500 /* 2 quotes */];
+const newPerCall = [250 /* profile + message */, 2000 /* 20 search hits */, 700 /* 2 carts with their quotes */];
 const outPerCall = 250; // incl. low-effort thinking
 function projectUsd(model: string): number {
   const p = PRICES_USD_PER_MTOK[model]!;

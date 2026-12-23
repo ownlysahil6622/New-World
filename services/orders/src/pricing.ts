@@ -1,7 +1,10 @@
 // Pricing, distance and ETA rules (docs/decisions/0002). Pure functions, integer paise only.
+// Customer-facing money is whole rupees: menu prices, packaging and delivery fees are whole
+// rupees by construction, and each tax line is rounded to the nearest rupee, so every amount
+// on a card, the grand total and the UPI amount are whole rupees (paise stays the unit).
 import type { Bill, Eta, LatLng, TaxLine } from "./types.ts";
 
-export const SERVICE_RADIUS_KM = 7;
+export const SERVICE_RADIUS_KM = 10;
 export const BASE_DELIVERY_FEE_PAISE = 2500; // up to 3 km
 export const BASE_DELIVERY_KM = 3;
 export const PER_EXTRA_KM_PAISE = 800; // per started km beyond 3
@@ -34,23 +37,34 @@ export function pctOf(amountPaise: number, pct: number): number {
   return Math.round((amountPaise * pct) / 100);
 }
 
+/** Percentage of an integer paise amount, rounded half up to the whole rupee (result in paise). */
+export function pctOfToRupee(amountPaise: number, pct: number): number {
+  return Math.round((amountPaise * pct) / 10_000) * 100;
+}
+
+const isWholeRupees = (paise: number) => Number.isInteger(paise) && paise % 100 === 0;
+
 export function computeBill(input: {
   itemTotalPaise: number;
   packagingFeePaise: number;
   distanceKm: number;
 }): Bill {
   const { itemTotalPaise, packagingFeePaise } = input;
+  // Seed prices and fees are whole rupees (validated on load). Fail loudly if that ever breaks,
+  // because the customer would then see paise on a card.
+  if (!isWholeRupees(itemTotalPaise) || !isWholeRupees(packagingFeePaise))
+    throw new Error(`computeBill needs whole rupees, got items ${itemTotalPaise}, packaging ${packagingFeePaise} paise`);
   const deliveryFee = deliveryFeePaise(input.distanceKm);
   const taxLines: TaxLine[] = [
     {
       label: `GST on food and packaging (${GST_FOOD_PCT}%)`,
       ratePct: GST_FOOD_PCT,
-      amountPaise: pctOf(itemTotalPaise + packagingFeePaise, GST_FOOD_PCT),
+      amountPaise: pctOfToRupee(itemTotalPaise + packagingFeePaise, GST_FOOD_PCT),
     },
     {
       label: `GST on delivery (${GST_DELIVERY_PCT}%)`,
       ratePct: GST_DELIVERY_PCT,
-      amountPaise: pctOf(deliveryFee, GST_DELIVERY_PCT),
+      amountPaise: pctOfToRupee(deliveryFee, GST_DELIVERY_PCT),
     },
   ];
   const taxesPaise = taxLines.reduce((s, t) => s + t.amountPaise, 0);

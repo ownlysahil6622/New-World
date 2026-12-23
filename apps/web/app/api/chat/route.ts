@@ -1,6 +1,7 @@
 import type { ChatInput, ChatRequest, ChatResponse } from "@newworld/orders/types";
+import { AgentError } from "@newworld/agent";
 import { backend } from "../../../lib/server/backend";
-import { handle, HttpError, readJson, requireString } from "../../../lib/server/http";
+import { fail, handle, HttpError, readJson, requireString } from "../../../lib/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,13 @@ export function POST(req: Request) {
       conversationId: typeof body.conversationId === "string" ? body.conversationId : undefined,
       input: parseInput(body.input),
     };
-    const res: ChatResponse = await backend().agent.handleTurn(request);
-    return Response.json(res);
+    try {
+      const res: ChatResponse = await backend().agent.handleTurn(request);
+      return Response.json(res);
+    } catch (e) {
+      // Unknown customer -> 404; anything else the agent rejects -> 400.
+      if (e instanceof AgentError) return fail(e.code, e.code === "not_found" ? "Customer not found." : e.message);
+      throw e;
+    }
   });
 }

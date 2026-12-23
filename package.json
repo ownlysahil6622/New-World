@@ -14,8 +14,10 @@
     "dev": "npm run dev -w @newworld/web",
     "build": "npm run build -w @newworld/web",
     "start": "npm run start -w @newworld/web",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test --experimental-strip-types \"services/orders/test/**/*.test.ts\" \"ai/agent/test/**/*.test.ts\""
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "test": "node --test --experimental-strip-types \"services/orders/test/**/*.test.ts\" \"ai/agent/test/**/*.test.ts\"",
+    "eval": "npm run eval -w @newworld/agent --",
+    "test:e2e": "npm run test:e2e -w @newworld/web"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

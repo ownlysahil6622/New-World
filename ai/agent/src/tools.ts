@@ -40,7 +40,8 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "build_cart",
-    description: "Make a cart at one restaurant from dish ids returned by search_menu or get_usuals. Rejects any other id.",
+    description:
+      "Make a cart at one restaurant from dish ids returned by search_menu or get_usuals, and price it. Rejects any other id. Returns the cart id and its quote (every fee, taxes, grand total, ETA, quoteId), so you do not need to call quote after it.",
     strict: true,
     input_schema: {
       type: "object",
@@ -62,7 +63,7 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: "quote",
-    description: "Price a cart: every fee, taxes, the grand total and the ETA. Valid 10 minutes. Use grand totals from here; never add up prices yourself.",
+    description: "Re-price an existing cart (build_cart already returns a quote). Every fee, taxes, the grand total and the ETA. Valid 10 minutes. Use grand totals from quotes; never add up prices yourself.",
     strict: true,
     input_schema: {
       type: "object",
@@ -195,7 +196,8 @@ export function executeTool(tools: GuardedTools, name: string, input: Input, use
       case "build_cart": {
         const lines = (Array.isArray(input.lines) ? input.lines : []) as CartLine[];
         const cart = tools.buildCart(String(input.restaurantId ?? ""), lines);
-        return { kind: "result", content: JSON.stringify({ cartId: cart.id, restaurantId: cart.restaurantId, lines: cart.lines }) };
+        // Price it in the same step: saves one model call per option.
+        return { kind: "result", content: JSON.stringify({ cartId: cart.id, ...viewQuote(tools.quote(cart.id)) }) };
       }
       case "quote":
         return { kind: "result", content: JSON.stringify(viewQuote(tools.quote(String(input.cartId ?? "")))) };

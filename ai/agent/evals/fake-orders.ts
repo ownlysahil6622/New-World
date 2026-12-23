@@ -241,8 +241,9 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       const itemTotalPaise = lines.reduce((n, l) => n + l.lineTotalPaise, 0);
       const deliveryFeePaise = 2500 + Math.max(0, Math.ceil(km - 3)) * 800;
       const packagingFeePaise = r.packagingFeePaise;
-      const food = Math.round((itemTotalPaise + packagingFeePaise) * 0.05);
-      const del = Math.round(deliveryFeePaise * 0.18);
+      // Contract: each tax line rounded to the nearest whole rupee.
+      const food = Math.round(((itemTotalPaise + packagingFeePaise) * 5) / 10_000) * 100;
+      const del = Math.round((deliveryFeePaise * 18) / 10_000) * 100;
       const taxLines = [
         { label: "GST on food and packaging (5%)", ratePct: 5, amountPaise: food },
         { label: "GST on delivery (18%)", ratePct: 18, amountPaise: del },

@@ -1,4 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["services/orders/src", "services/orders/test", "ai/agent/src", "ai/agent/test"]
+  "include": [
+    "services/orders/src",
+    "services/orders/test",
+    "ai/agent/src",
+    "ai/agent/test",
+    "ai/agent/evals"
+  ]
 }

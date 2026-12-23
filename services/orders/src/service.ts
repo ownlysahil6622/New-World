@@ -59,7 +59,7 @@ export interface OrdersServiceOptions {
   now?: () => number;
   /** Demo speed-up for tracking. Default: TRACKING_SPEED env, else 10. */
   trackingSpeed?: number;
-  /** Default SERVICE_RADIUS_KM (7). */
+  /** Default SERVICE_RADIUS_KM (10). */
   serviceRadiusKm?: number;
 }
 

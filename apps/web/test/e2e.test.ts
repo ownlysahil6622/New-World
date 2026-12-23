@@ -36,6 +36,8 @@ const ok = async <T>(method: string, path: string, body?: unknown): Promise<T> =
 
 function assertBill(b: Bill) {
   for (const v of Object.values(b)) if (typeof v === "number") assert.ok(Number.isInteger(v), "money is integer paise");
+  const shown = [...Object.values(b).filter((v): v is number => typeof v === "number"), ...b.taxLines.map((t) => t.amountPaise)];
+  for (const v of shown) assert.equal(v % 100, 0, `customers see whole rupees only, got ${v} paise`);
   assert.equal(b.taxesPaise, b.taxLines.reduce((n, t) => n + t.amountPaise, 0), "taxes = sum of tax lines");
   assert.equal(
     b.grandTotalPaise,
@@ -126,6 +128,9 @@ test("API errors use the ApiError shape", async () => {
   const bad = await req<ApiError>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "nope" } });
   assert.equal(bad.status, 400);
   assert.equal(bad.json.error.code, "bad_request");
+  const nobody = await req<ApiError>("POST", "/api/chat", { customerId: "cus_nobody", input: { type: "text", text: "hi" } });
+  assert.equal(nobody.status, 404, "unknown customer is a 404");
+  assert.equal(nobody.json.error.code, "not_found");
   const missing = await req<ApiError>("GET", `/api/orders/ord_does-not-exist?customerId=${CUSTOMER}`);
   assert.equal(missing.status, 404);
   assert.equal(missing.json.error.code, "not_found");
