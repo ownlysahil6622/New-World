@@ -186,6 +186,8 @@ export default function Chat() {
   const renderReply = useCallback(
     (reply: AgentReply, fromText: boolean) => {
       const out: NewMsg[] = [];
+      // Steve: if the customer spoke, the agent answers out loud (short line only; payment is still a tap).
+      const spokeToUs = byVoiceNext.current;
       // At most one agent line above a card set.
       const hasCards = !!(reply.options?.length || reply.confirmation);
       // The agent's "Left out anything with peanuts." line is shown as the allergy line, not in the bubble.
@@ -206,9 +208,13 @@ export default function Chat() {
           previousTotalPaise: prev !== undefined && prev !== total ? prev : undefined,
           byVoice: byVoiceNext.current,
         });
-        if (learnedRef.current?.readTotalsAloud) {
+        if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${rupees(total)} total, all in. Tap to pay.`, "en-IN", () => setSpeaking(false)));
         }
+      } else if (spokeToUs && words) {
+        const line = firstSentence(words, hasCards);
+        const extra = reply.options?.length ? ` ${reply.options.length === 1 ? "One option" : `${reply.options.length} options`} on screen.` : "";
+        setSpeaking(speak(`${line}${extra}`, "en-IN", () => setSpeaking(false)));
       }
       compareNext.current = undefined;
       expectTotal.current = undefined;
@@ -486,6 +492,7 @@ export default function Chat() {
       }
     }
     if (viaVoice) setVoiceTurn(true);
+    byVoiceNext.current = viaVoice;
     sendText(t);
   }
 
