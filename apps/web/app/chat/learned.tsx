@@ -226,6 +226,19 @@ export function LearnedSheet({
           </form>
         </section>
 
+        {L.watching.length > 0 && (
+          <section className="learned__row" aria-labelledby="l-watch">
+            <h3 id="l-watch" className="learned__h">
+              Noticing
+            </h3>
+            {L.watching.map((w) => (
+              <p key={w} className="caption">
+                {w}
+              </p>
+            ))}
+          </section>
+        )}
+
         <section className="learned__switches">
           <Switch label="Read totals aloud" checked={L.readTotalsAloud} disabled={busy} onChange={(v) => run(() => onPatch({ readTotalsAloud: v }))} />
           <Switch label="Pause learning" checked={L.learningPaused} disabled={busy} onChange={(v) => run(() => onPatch({ learningPaused: v }))} />

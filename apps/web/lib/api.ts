@@ -64,9 +64,11 @@ export const api = {
     }),
 };
 
-// ---------- 2030: nudge and learned panel (server: lib/server/liang-adapter.ts) ----------
-import type { LearnedPatch, LearnedResponse, NudgeResponse } from "./server/liang-adapter";
-export type { LearnedItem, LearnedPatch, LearnedProfile, ProactiveNudge } from "./server/liang-adapter";
+// ---------- 2030: nudge (agent.nudge) and learned panel (lib/server/learned.ts over orders.getTasteInsights) ----------
+import type { Nudge, NudgeResponse } from "@newworld/orders/types";
+import type { LearnedPatch, LearnedResponse } from "./server/learned";
+export type { Nudge };
+export type { LearnedItem, LearnedPatch, LearnedProfile } from "./server/learned";
 
 export const api2030 = {
   nudge: (customerId: string, nowIso?: string) =>

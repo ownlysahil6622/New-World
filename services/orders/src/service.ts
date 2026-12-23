@@ -19,7 +19,7 @@ import {
   travelMinutes,
 } from "./pricing.ts";
 import { ALLERGENS, DIETS, loadCatalogue, type Catalogue } from "./seed.ts";
-import { TASTE_NOTE, emptyTasteMemory, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
+import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
   Allergen,
   Cart,
@@ -238,6 +238,19 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     c.tasteProfile = r.profile;
     s.taste.set(c.id, r.memory);
     return r.insights;
+  }
+
+  function insightsOf(c: Customer): TasteInsights {
+    const memory = s.taste.get(c.id) ?? emptyTasteMemory();
+    return structuredClone({
+      customerId: c.id,
+      profile: c.tasteProfile,
+      learned: memory.learned,
+      watching: watchingNotes(memory),
+      note: TASTE_NOTE,
+      paused: !!memory.paused,
+      ...(memory.forgottenAt ? { forgottenAt: memory.forgottenAt } : {}),
+    });
   }
 
   function mustCustomer(id: string): Customer {
@@ -547,8 +560,23 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     getTasteInsights(customerId): TasteInsights {
       const c = mustCustomer(customerId);
       syncCustomer(customerId);
-      const memory = s.taste.get(customerId) ?? emptyTasteMemory();
-      return structuredClone({ customerId, profile: c.tasteProfile, learned: memory.learned, watching: watchingNotes(memory), note: TASTE_NOTE });
+      return insightsOf(c);
+    },
+
+    setLearningPaused(customerId, paused: boolean) {
+      const c = mustCustomer(customerId);
+      if (typeof paused !== "boolean") throw new OrdersError("bad_request", "paused must be true or false.");
+      s.taste.set(customerId, { ...(s.taste.get(customerId) ?? emptyTasteMemory()), paused });
+      return insightsOf(c);
+    },
+
+    forgetTaste(customerId) {
+      const c = mustCustomer(customerId);
+      syncCustomer(customerId);
+      const r = forgetLearned(c.tasteProfile, s.taste.get(customerId) ?? emptyTasteMemory(), iso(now()));
+      c.tasteProfile = r.profile;
+      s.taste.set(customerId, r.memory);
+      return insightsOf(c);
     },
 
     buildCart(customerId, restaurantId, lines) {

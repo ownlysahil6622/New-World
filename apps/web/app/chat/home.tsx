@@ -1,7 +1,7 @@
 "use client";
 // 2030 home pieces: the voice control and the proactive card. Spec: docs/design/2030-spec.md §3–4.
 import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from "react";
-import type { ProactiveNudge } from "../../lib/api";
+import type { Nudge } from "../../lib/api";
 import { etaRange, rupees } from "../../lib/format";
 import { DietMark } from "./parts";
 import { DishTile, familyFor } from "./tiles";
@@ -126,7 +126,7 @@ export function ProactiveCard({
   onYes,
   onSomethingElse,
 }: {
-  nudge: ProactiveNudge;
+  nudge: Nudge;
   busy: boolean;
   onYes: () => void;
   onSomethingElse: () => void;

@@ -24,10 +24,23 @@ export interface TasteMemory {
   cheaperCount: number;
   removedCounts: Record<string, number>;
   learned: TasteInsight[];
+  /** Customer paused learning: learnTaste changes nothing. */
+  paused?: boolean;
+  /** When the customer last said "forget what you learned". */
+  forgottenAt?: string;
 }
 
 export function emptyTasteMemory(): TasteMemory {
   return { spiceVotes: 0, spiceReasons: [], cuisineCounts: {}, perPersonSpend: [], cheaperCount: 0, removedCounts: {}, learned: [] };
+}
+
+/** Learned fields after "forget": spice back to medium, no likes, dislikes or budget. Diet and allergens untouched. */
+export function forgetLearned(profile: TasteProfile, memory: TasteMemory, at: string): { profile: TasteProfile; memory: TasteMemory } {
+  const { usualBudgetPerPersonPaise: _drop, ...rest } = profile;
+  return {
+    profile: { ...rest, spiceLevel: 2, likes: [], dislikes: [] },
+    memory: { ...emptyTasteMemory(), paused: memory.paused, forgottenAt: at },
+  };
 }
 
 /** What a delivered order looks like to the learner (the service builds this). */
@@ -62,6 +75,7 @@ function rupeesWord(paise: number): string {
 export function learnTaste(profile0: TasteProfile, memory0: TasteMemory, signal: LearnSignal, at: string, idFor: (n: number) => string): LearnResult {
   const profile: TasteProfile = structuredClone(profile0);
   const memory: TasteMemory = structuredClone(memory0);
+  if (memory.paused) return { profile, memory, insights: [] };
   const insights: TasteInsight[] = [];
   const add = (field: TasteInsight["field"], change: string, because: string) =>
     insights.push({ id: idFor(memory.learned.length + insights.length), field, change, because, at });

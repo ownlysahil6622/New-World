@@ -192,6 +192,10 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
           sessionStorage.setItem(DENIED_KEY, "1");
           setSupport("denied");
           cancelled.current = true;
+        } else if (e.error === "audio-capture") {
+          // No microphone on this device: typing becomes the input.
+          setSupport("unsupported");
+          cancelled.current = true;
         } else if (e.error === "network") {
           offline.current = true;
         } else if (e.error === "aborted") {
@@ -207,6 +211,9 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
         const text = [finalText.current, interimText.current].filter(Boolean).join(" ").trim();
         if (!cancelled.current && text) {
           cb.current.onResult({ text, confidence: conf.current, offline: offline.current || !navigator.onLine });
+        } else if (!cancelled.current && offline.current) {
+          // The recogniser needs the network and lost it before any words: say so, don't go quiet.
+          cb.current.onResult({ text: "", offline: true });
         } else if (!text) {
           setInterim("");
           setFinal("");

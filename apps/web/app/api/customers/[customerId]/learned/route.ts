@@ -3,7 +3,7 @@
 import type { SpiceLevel } from "@newworld/orders/types";
 import { backend } from "../../../../../lib/server/backend";
 import { handle, HttpError, readJson } from "../../../../../lib/server/http";
-import { learnedProfile, updateLearned, type LearnedPatch, type LearnedResponse } from "../../../../../lib/server/liang-adapter";
+import { learnedProfile, updateLearned, type LearnedPatch, type LearnedResponse } from "../../../../../lib/server/learned";
 
 export const dynamic = "force-dynamic";
 

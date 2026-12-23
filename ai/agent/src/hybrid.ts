@@ -8,7 +8,7 @@
 // the rules engine and the order service, so a model mistake cannot reach the customer.
 import type Anthropic from "@anthropic-ai/sdk";
 import type { AgentReply } from "@newworld/orders/types";
-import { allowedAmounts, moneyIsBacked, rupees, formatEta, emptyUsage, type UsageTotals } from "./guard.ts";
+import { allowedAmounts, moneyIsBacked, moneyMentions, rupees, formatEta, emptyUsage, type UsageTotals } from "./guard.ts";
 import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT, describePrevious, escalationReason, intentToRequest, validateIntent, type Intent } from "./intent.ts";
 import { costUsd, LlmFallback } from "./llm.ts";
 import { replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
@@ -24,7 +24,8 @@ export const WRITER_SYSTEM_PROMPT = `You write the one short chat message that s
 Rules:
 - One or two sentences, at most 220 characters. Warm, plain, honest. No markdown, no lists, no emojis.
 - Match the customer's language: English stays English; Hindi or Hinglish gets simple Hinglish in Latin script.
-- Mention each note you are given (allergy or diet filters applied, nothing found) in plain words.
+- Mention each note you are given (for example, nothing found) in plain words. Code adds the allergy and diet line itself; you need not repeat it.
+- If there are no cards, keep the draft's reason and its closest alternative, with the same rupee amount.
 - Use only rupee amounts that appear in the cards or in the customer's message. Never invent prices, fees, discounts, offers or delivery times.
 - Never say an order is placed or paid. The customer taps a card, then taps Pay with UPI.
 - If there are no cards, say plainly that nothing fits and suggest one change.
@@ -128,9 +129,6 @@ function cardsBrief(reply: AgentReply): string {
 function notesFor(ctx: PlanContext, parsed: ParsedRequest, reply: AgentReply): string[] {
   const notes: string[] = [];
   const s = ctx.tools.state;
-  const profileAllergens = ctx.tools.customer.tasteProfile.allergens;
-  const all = [...new Set([...profileAllergens, ...s.extraAllergens])];
-  if (all.length) notes.push(`Every dish shown is free of: ${all.join(", ").replace(/_/g, " ")}.`);
   if (parsed.jain) notes.push("Jain dishes only.");
   else if (s.dietOverride === "veg" || ctx.tools.customer.tasteProfile.diet === "veg") notes.push("Veg only.");
   if (!reply.options?.length) notes.push("Nothing fits what they asked.");
@@ -155,6 +153,13 @@ async function writeReply(client: Anthropic, model: string, ctx: PlanContext, te
   const words = textOf(res).replace(/\s+/g, " ");
   if (!words || words.length > 300 || /[*#`|]/.test(words) || BANNED_WORDS.test(words)) return undefined;
   if (!moneyIsBacked(words, allowedAmounts([...ctx.tools.state.quotes.values()], text))) return undefined;
+  // Rule (b): with no cards, the closest alternative's price must survive the rewrite.
+  if (!reply.options?.length) {
+    const said = moneyMentions(words);
+    if (!moneyMentions(reply.text).every((p) => said.includes(p))) return undefined;
+  }
+  // Rule (a): the allergy/diet line is code's, appended verbatim unless the words already carry it.
+  if (reply.filtered && !words.includes(reply.filtered)) return `${words} ${reply.filtered}`;
   return words;
 }
 

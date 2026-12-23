@@ -13,9 +13,10 @@ import type {
   GetCustomerResponse,
   GetOrderResponse,
   HealthResponse,
+  NudgeResponse,
   SimulatePaymentResponse,
 } from "@newworld/orders/types";
-import type { LearnedResponse, NudgeResponse } from "../lib/server/liang-adapter.ts";
+import type { LearnedResponse } from "../lib/server/learned.ts";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const WAIT_MS = Number(process.env.E2E_WAIT_MS ?? 360_000);
@@ -178,6 +179,28 @@ test("learned panel: read, edit in place, forget (allergies stay)", async () => 
   assert.deepEqual(gone.learned.allergens, ["peanut"], "allergies are never forgotten by accident");
   const after = await ok<NudgeResponse>("GET", `/api/customers/${CUSTOMER}/nudge?now=2026-12-26T14:30:00.000Z`);
   assert.equal(after.nudge, null, "no guesses after forgetting");
+  await req("POST", "/api/dev/reset");
+});
+
+test("card edits: removing a dish re-quotes the rest and never orders; replies say what allergies left out", async () => {
+  await req("POST", "/api/dev/reset");
+  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "Dinner for two under ₹900" } });
+  const cust = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  if (cust.customer.tasteProfile.allergens.length) assert.match(chat.reply.filtered ?? "", /^Left out /, "allergy filter is said in one line");
+  const card = chat.reply.options?.find((o) => o.dishes.length > 1);
+  assert.ok(card, "a card with two or more dishes");
+  const gone = card.dishes[card.dishes.length - 1]!;
+  const res = await ok<ChatResponse>("POST", "/api/chat", {
+    customerId: CUSTOMER,
+    conversationId: chat.conversationId,
+    input: { type: "remove_dish", optionId: card.optionId, dishId: gone.dishId },
+  });
+  const next = res.reply.options?.[0];
+  assert.ok(next && !next.dishes.some((d) => d.dishId === gone.dishId), "dish removed");
+  assertBill(next.bill);
+  assert.equal(res.reply.confirmation, undefined, "a removal never opens payment");
+  const bad = await req<ApiError>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: chat.conversationId, input: { type: "remove_dish", optionId: card.optionId } });
+  assert.equal(bad.status, 400);
   await req("POST", "/api/dev/reset");
 });
 

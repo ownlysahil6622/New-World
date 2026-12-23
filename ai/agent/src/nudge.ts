@@ -2,34 +2,9 @@
 // Deterministic, no model call: at most one suggestion from time of day, day of week
 // and order history, or nothing. A tap on it sends reorder_usual, which goes through
 // the same guarded path as any other usual (diet, allergens, availability re-checked).
-import type { Course, Customer, OrderHistoryEntry, OrdersService, Usual } from "@newworld/orders/types";
+import type { Course, Customer, MealSlot, Nudge, OrderHistoryEntry, OrdersService, Usual } from "@newworld/orders/types";
 
-export type MealSlot = "breakfast" | "lunch" | "snack" | "dinner";
-
-export interface Nudge {
-  /** e.g. "Friday, 8 pm — your usual Chicken Dum Biryani?" */
-  text: string;
-  /** The two halves of `text`, for a card: "Friday, 8 pm" / "Your usual Chicken Dum Biryani?" */
-  eyebrow: string;
-  question: string;
-  /** Send { type: "reorder_usual", usualId } when tapped. */
-  usualId: string;
-  restaurantName: string;
-  /** Quick-reply label. */
-  chip: string;
-  /** Why we are suggesting it, in words (for "why am I seeing this?"). */
-  reason: string;
-  /** Same as reason (name the front-end adapter uses). */
-  why: string;
-  slot: MealSlot;
-  restaurant: { id: string; name: string; area: string; cuisines: string[] };
-  lines: Array<{ dishId: string; name: string; qty: number; diet: "veg" | "egg" | "non_veg" }>;
-  /** From a fresh quote, every fee included. */
-  grandTotalPaise: number;
-  eta: { minMinutes: number; maxMinutes: number };
-  /** What it cost last time, when known. */
-  lastTotalPaise?: number;
-}
+export type { MealSlot, Nudge } from "@newworld/orders/types";
 
 const IST_OFFSET_MS = 330 * 60_000;
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -68,9 +43,11 @@ function openAt(openHours: { open: string; close: string }, minutes: number): bo
     const [h, m] = s.split(":").map(Number);
     return (h ?? 0) * 60 + (m ?? 0);
   };
+  // Same rule as the order service's isOpenAt: equal open and close (00:00–00:00) is open all day.
+  if (openHours.open === openHours.close) return true;
   const o = toMin(openHours.open);
   const c = toMin(openHours.close);
-  return o <= c ? minutes >= o && minutes < c : minutes >= o || minutes < c;
+  return o < c ? minutes >= o && minutes < c : minutes >= o || minutes < c;
 }
 
 const key = (lines: Array<{ dishId: string; qty: number }>) => lines.map((l) => `${l.dishId}x${l.qty}`).sort().join(",");
@@ -93,8 +70,11 @@ export function proactiveNudge(orders: OrdersService, customerId: string, now: D
   if (!slot) return null;
 
   const placed = (h: OrderHistoryEntry) => ist(new Date(h.placedAt));
+  // "Forget what you learned" also forgets the habits a guess is built from.
+  const forgottenAt = orders.getTasteInsights(customerId).forgottenAt;
+  const history = forgottenAt ? c.orderHistory.filter((h) => h.placedAt > forgottenAt) : c.orderHistory;
   // Already ordered in this slot today: do not nag.
-  if (c.orderHistory.some((h) => {
+  if (history.some((h) => {
     const p = placed(h);
     return p.date === t.date && slotOf(p.hour) === slot;
   })) return null;
@@ -105,7 +85,7 @@ export function proactiveNudge(orders: OrdersService, customerId: string, now: D
     const r = orders.getRestaurant(u.restaurantId)?.restaurant;
     if (!r || !openAt(r.openHours, t.minutes)) continue;
     const k = key(u.lines);
-    const entries = c.orderHistory.filter((h) => h.restaurantId === u.restaurantId && key(h.lines) === k).map(placed);
+    const entries = history.filter((h) => h.restaurantId === u.restaurantId && key(h.lines) === k).map(placed);
     const sameSlot = entries.filter((p) => slotOf(p.hour) === slot).length;
     const sameDay = entries.filter((p) => p.day === t.day && slotOf(p.hour) === slot).length;
     if (sameDay < SAME_DAY_MIN && sameSlot < SAME_SLOT_MIN) continue;
@@ -127,8 +107,10 @@ export function proactiveNudge(orders: OrdersService, customerId: string, now: D
   }
   const r = orders.getRestaurant(u.restaurantId)!.restaurant;
   const k = key(u.lines);
-  const last = c.orderHistory.find((h) => h.restaurantId === u.restaurantId && key(h.lines) === k);
-  const main = [...u.lines].sort((a, b) => COURSE_RANK.indexOf(orders.getDish(a.dishId)?.course ?? "drink") - COURSE_RANK.indexOf(orders.getDish(b.dishId)?.course ?? "drink"))[0]!;
+  const last = history.find((h) => h.restaurantId === u.restaurantId && key(h.lines) === k);
+  // Main dish first (the card leads with it), not the coffee.
+  const lines = [...u.lines].sort((a, b) => COURSE_RANK.indexOf(orders.getDish(a.dishId)?.course ?? "drink") - COURSE_RANK.indexOf(orders.getDish(b.dishId)?.course ?? "drink"));
+  const main = lines[0]!;
   const day = DAYS[t.day]!;
   const byDay = sameDay >= SAME_DAY_MIN;
   const slotWord = slot.charAt(0).toUpperCase() + slot.slice(1);
@@ -143,11 +125,10 @@ export function proactiveNudge(orders: OrdersService, customerId: string, now: D
     usualId: u.id,
     restaurantName: u.restaurantName,
     chip: "Order my usual",
-    reason,
     why: reason,
     slot,
     restaurant: { id: r.id, name: r.name, area: r.area, cuisines: r.cuisines },
-    lines: u.lines.map((l) => ({ dishId: l.dishId, name: l.name, qty: l.qty, diet: orders.getDish(l.dishId)!.diet })),
+    lines: lines.map((l) => ({ dishId: l.dishId, name: l.name, qty: l.qty, diet: orders.getDish(l.dishId)!.diet })),
     grandTotalPaise: quote.bill.grandTotalPaise,
     eta: quote.eta,
     lastTotalPaise: last?.grandTotalPaise || undefined,

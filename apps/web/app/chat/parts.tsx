@@ -58,6 +58,7 @@ export function OptionCardView({
   choice,
   index,
   onChoose,
+  onRemove,
 }: {
   card: OptionCard;
   state: CardState;
@@ -68,7 +69,10 @@ export function OptionCardView({
   /** Position in the set, for the 60ms stagger. */
   index: number;
   onChoose: () => void;
+  /** Take one dish off this card (re-quoted by the agent). Offered when the card has 2+ dishes. */
+  onRemove?: (dishId: string) => void;
 }) {
+  const removable = !!onRemove && state === "default" && card.dishes.length > 1;
   const first = card.dishes[0];
   const total = card.bill.grandTotalPaise;
   const over = budgetPaise !== undefined && total > budgetPaise ? total - budgetPaise : 0;
@@ -107,6 +111,11 @@ export function OptionCardView({
             <DietMark diet={d.diet} />
             <span className="dish__name">{d.name}</span>
             <span className="dish__qty num">×{d.qty}</span>
+            {removable && (
+              <button type="button" className="dish__remove" disabled={busy} onClick={() => onRemove!(d.dishId)} aria-label={`Remove ${d.name}`}>
+                ×
+              </button>
+            )}
           </li>
         ))}
       </ul>

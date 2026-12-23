@@ -4,8 +4,8 @@
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { AgentReply, ChatInput, ConfirmationCard, Customer, OptionCard, Order, OrderStatus, Payment, TasteProfile, Usual } from "@newworld/orders/types";
-import { api, api2030, ApiFailure, type LearnedPatch, type LearnedProfile, type ProactiveNudge } from "../../lib/api";
-import { allergenWords, budgetFrom, etaRange, rupees } from "../../lib/format";
+import { api, api2030, ApiFailure, type LearnedPatch, type LearnedProfile, type Nudge } from "../../lib/api";
+import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { ConfirmationCardView, OptionCardView, TrackingView, type CardState, type ConfirmState } from "./parts";
 import { HelpSheet, TasteSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
@@ -88,7 +88,7 @@ export default function Chat() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [usuals, setUsuals] = useState<Usual[]>([]);
   const [activeOrders, setActiveOrders] = useState<string[]>([]);
-  const [nudge, setNudge] = useState<ProactiveNudge | null | "loading">("loading");
+  const [nudge, setNudge] = useState<Nudge | null | "loading">("loading");
   const [learned, setLearned] = useState<LearnedProfile | null>(null);
   const [said, setSaid] = useState("");
   const [typeMode, setTypeMode] = useState(false);
@@ -187,10 +187,12 @@ export default function Chat() {
     (reply: AgentReply, fromText: boolean) => {
       const out: NewMsg[] = [];
       // At most one agent line above a card set.
-      if (reply.text) out.push({ kind: "agent", text: firstSentence(reply.text, !!(reply.options?.length || reply.confirmation)) });
+      const hasCards = !!(reply.options?.length || reply.confirmation);
+      // The agent's "Left out anything with peanuts." line is shown as the allergy line, not in the bubble.
+      const words = reply.filtered && hasCards ? reply.text.replace(reply.filtered, "").trim() : reply.text;
+      if (words) out.push({ kind: "agent", text: firstSentence(words, hasCards) });
+      if (reply.filtered && hasCards) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length) {
-        const allergens = customer?.tasteProfile.allergens ?? [];
-        if (allergens.length) out.push({ kind: "allergy", text: `Allergy: nothing with ${allergenWords(allergens)}.` });
         out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined });
       }
       if (reply.confirmation) {
@@ -310,6 +312,12 @@ export default function Chat() {
     byVoiceNext.current = viaVoice;
     const err = await send({ type: "choose_option", optionId: card.optionId });
     if (err) patch(msgId, "options", () => (err.code === "dish_unavailable" ? { chosenId: undefined, soldOutId: card.optionId } : { chosenId: undefined }));
+  }
+
+  /** Customer took one dish off an option card: the agent re-quotes the rest and learns from it. */
+  function removeDish(card: OptionCard, dishId: string) {
+    const d = card.dishes.find((x) => x.dishId === dishId);
+    void send({ type: "remove_dish", optionId: card.optionId, dishId }, d ? `Without ${d.name}` : undefined);
   }
 
   async function pay(msgId: string) {
@@ -482,6 +490,10 @@ export default function Chat() {
   }
 
   onVoiceResultRef.current = (r: VoiceResult) => {
+    if (r.offline && !r.text) {
+      push({ kind: "agent", tone: "error", text: "Voice needs a connection. You can type instead." });
+      return typeInstead();
+    }
     if (r.offline) return setPending({ text: r.text, why: "offline", tries: 0 });
     if (r.confidence !== undefined && r.confidence < LOW_CONFIDENCE) {
       lowTries.current += 1;
@@ -643,6 +655,7 @@ export default function Chat() {
             onAction={run}
             onExpand={() => patch(m.id, "options", () => ({ expanded: true }))}
             onChoose={(c) => choose(m.id, c)}
+            onRemove={removeDish}
             onPay={() => pay(m.id)}
             onChange={() => changeOrder(m.id)}
             onRefresh={() => sendText(lastRequest.current || "The usual")}
@@ -835,6 +848,7 @@ function MessageBody({
   onAction,
   onExpand,
   onChoose,
+  onRemove,
   onPay,
   onChange,
   onRefresh,
@@ -846,6 +860,7 @@ function MessageBody({
   onAction: (a: Action, fromMsgId?: string) => void;
   onExpand: () => void;
   onChoose: (c: OptionCard) => void;
+  onRemove: (c: OptionCard, dishId: string) => void;
   onPay: () => void;
   onChange: () => void;
   onRefresh: () => void;
@@ -907,6 +922,7 @@ function MessageBody({
                 choice={two ? i + 1 : undefined}
                 index={i}
                 onChoose={() => onChoose(c)}
+                onRemove={(dishId) => onRemove(c, dishId)}
               />
             );
           })}

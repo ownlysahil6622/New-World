@@ -26,7 +26,7 @@ export {
 } from "./service.ts";
 export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, loadCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";
-export { learnTaste, emptyTasteMemory, watchingNotes, TASTE_NOTE, SIGNALS_TO_LEARN, type TasteMemory, type LearnSignal } from "./taste.ts";
+export { learnTaste, emptyTasteMemory, forgetLearned, watchingNotes, TASTE_NOTE, SIGNALS_TO_LEARN, type TasteMemory, type LearnSignal } from "./taste.ts";
 
 export const seedRestaurants = restaurantsJson as unknown as SeedRestaurantsFile;
 export const seedCustomers = customersJson as unknown as SeedCustomersFile;

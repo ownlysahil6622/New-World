@@ -522,6 +522,27 @@ button {
   color: var(--nw-text-muted);
 }
 
+/* Take one dish off a card. 44px hit area, quiet until needed. */
+.dish__remove {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -12px -12px 0;
+  border: 0;
+  background: none;
+  color: var(--nw-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.dish__remove:hover,
+.dish__remove:focus-visible {
+  color: var(--nw-text);
+}
+.dish__remove:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .mark {
   flex: none;
   position: relative;

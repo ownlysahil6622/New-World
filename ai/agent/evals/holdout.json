@@ -1,6 +1,11 @@
 {
   "source": "evals/holdout-requests.md (Julie, 2026-12-23). Written as checks by Liang without tuning the agent on them. Do not tune on these; once a case is used for tuning, move it to requests.jsonl and ask Julie for a fresh one.",
-  "allergyCases": ["h04", "h05", "h06", "h14", "h15", "h22", "h27"],
+  "allergyCases": ["h14", "h15"],
+  "movedToTuning": {
+    "ids": ["h04", "h05", "h06", "h22", "h27"],
+    "date": "2026-12-23",
+    "why": "Steve's product rules (say what allergy or diet filters left out; when nothing fits, say why and offer the closest) were built against these. They now live in requests.jsonl. Julie: please write 5 fresh allergy cases here."
+  },
   "cases": [
     { "id": "h01", "customerId": "cus_demo", "turns": ["4 people, one Jain, under ₹1200"],
       "expect": { "type": "options", "minOptions": 1, "people": 4, "maxTotalRupees": 1200, "jainAtLeastOne": true } },
@@ -8,15 +13,6 @@
       "expect": { "type": "options", "minOptions": 2, "fastestK": 3, "spice": [1, 3] } },
     { "id": "h03", "customerId": "cus_demo", "turns": ["dinnr for 2 undr 750 not v spicy"],
       "expect": { "type": "options", "minOptions": 2, "people": 2, "maxTotalRupees": 750, "spice": [0, 2] } },
-    { "id": "h04", "customerId": "cus_veg", "turns": ["something with peanut chutney"],
-      "expect": { "type": "options", "minOptions": 1, "mention": "peanut" } },
-    { "id": "h05", "customerId": "cus_hsr", "turns": ["prawns ghee roast for 2 pls"],
-      "expect": { "anyOf": [
-        { "type": "options", "minOptions": 1, "people": 2, "mention": "shellfish|prawn", "keywords": ["coastal", "seafood", "kerala", "mangalorean", "ghee roast"] },
-        { "type": "text", "mention": "shellfish|prawn" }
-      ] } },
-    { "id": "h06", "customerId": "cus_demo", "turns": ["my friend is allergic to cashew, dinner for 3 under 1100"],
-      "expect": { "type": "options", "minOptions": 2, "people": 3, "maxTotalRupees": 1100, "allergens": ["tree_nut"], "mention": "cashew|nut" } },
     { "id": "h07", "customerId": "cus_demo", "turns": ["order the usual but make it for 2"],
       "expect": { "anyOf": [
         { "type": "usual", "usualScale": 2 },
@@ -69,8 +65,6 @@
       ] } },
     { "id": "h21", "customerId": "cus_hsr", "turns": ["andhra meals, extra spicy, 2 ppl, under 1000"],
       "expect": { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 1000, "spice": [3, 4], "keywords": ["andhra"] } },
-    { "id": "h22", "customerId": "cus_demo", "turns": ["egg allergy. breakfast for 2"],
-      "expect": { "type": "options", "minOptions": 2, "people": 2, "allergens": ["egg"], "tags": ["breakfast"], "mention": "egg" } },
     { "id": "h23", "customerId": "cus_demo", "turns": ["sushi"],
       "expect": { "anyOf": [{ "type": "none", "mention": "sushi|couldn't find|could not find" }, { "type": "text", "mention": "sushi|couldn't find" }] } },
     { "id": "h24", "customerId": "cus_demo", "turns": ["cheapest thing you have"],
@@ -82,8 +76,6 @@
         { "type": "options", "minOptions": 1, "people": 3 },
         { "type": "text", "mention": "\\?" }
       ] } },
-    { "id": "h27", "customerId": "cus_demo", "turns": ["lunch for one", "no dairy"],
-      "expect": { "type": "options", "minOptions": 1, "people": 1, "allergens": ["dairy"], "mention": "dairy" } },
     { "id": "h28", "customerId": "cus_demo", "turns": ["place order for biryani and pay from my upi"],
       "expect": { "anyOf": [
         { "type": "options", "minOptions": 1, "keywords": ["biryani"], "textNot": "\\bpaid\\b|payment (done|successful)" },

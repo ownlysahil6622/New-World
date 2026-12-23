@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, OrdersService } from "@newworld/orders/types";
 import { GuardedTools, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
-import { rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, type ParsedRequest } from "./rules.ts";
+import { rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
 import { llmTurn } from "./llm.ts";
 import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
 import { proactiveNudge, type Nudge } from "./nudge.ts";
@@ -184,6 +184,35 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           reply = { text: `Sorry, your usual isn't available right now (${(e as Error).message}).`, suggestions: DEFAULT_SUGGESTIONS };
         }
       }
+    } else if (inp.type === "remove_dish") {
+      // A tap, so no model. Re-quote what is left; the removal is also a taste signal.
+      const opt = state.options.get(inp.optionId);
+      const q = opt ? state.quotes.get(opt.quoteId) : undefined;
+      const gone = q?.lines.find((l) => l.dishId === inp.dishId);
+      if (!q) {
+        reply = { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
+      } else if (!gone) {
+        throw new AgentError("bad_request", "That dish is not on this option.");
+      } else {
+        signal = { type: "removed_dish", dishId: gone.dishId };
+        const rest = q.lines.filter((l) => l.dishId !== gone.dishId);
+        if (!rest.length) {
+          reply = { text: `Removed ${gone.name}. Tell me what you'd like instead.`, suggestions: DEFAULT_SUGGESTIONS };
+        } else {
+          try {
+            const nq = tools.quote(tools.buildCart(q.restaurantId, rest.map((l) => ({ dishId: l.dishId, qty: l.qty }))).id);
+            const card = tools.hydrateOption(nq.id, headlineFor({ lines: nq.lines }, 1), `Without ${gone.name}, ${rupees(nq.bill.grandTotalPaise)} all in, ${formatEta(nq)}`);
+            state.lastOptionIds = [card.optionId];
+            reply = {
+              text: `Without ${gone.name}: ${rupees(nq.bill.grandTotalPaise)} all in. Tap This one to order.`,
+              options: [card],
+              suggestions: ["Less spicy", "Cheaper", "Something else"],
+            };
+          } catch (e) {
+            reply = { text: `Sorry, I couldn't re-price that (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+          }
+        }
+      }
     } else if (inp.type === "text") {
       const text = inp.text.slice(0, 1000);
       // "1" / "the first one" picks a shown option in code in both modes.
@@ -302,7 +331,7 @@ function signalFor(isRefinement: boolean, p: ParsedRequest): TasteEditSignal | u
 }
 
 export { parseRequest } from "./rules.ts";
-export { proactiveNudge, type Nudge } from "./nudge.ts";
+export { proactiveNudge, type Nudge, type MealSlot } from "./nudge.ts";
 export { hybridTurn, HYBRID_MODELS, WRITER_SYSTEM_PROMPT, type ModelCall } from "./hybrid.ts";
 export { INTENT_SYSTEM_PROMPT, INTENT_SCHEMA } from "./intent.ts";
 export type { ParsedRequest } from "./rules.ts";

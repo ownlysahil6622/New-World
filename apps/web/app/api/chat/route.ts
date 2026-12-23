@@ -16,8 +16,10 @@ function parseInput(v: unknown): ChatInput {
       return { type: "choose_option", optionId: requireString(i.optionId, "input.optionId") };
     case "reorder_usual":
       return { type: "reorder_usual", usualId: requireString(i.usualId, "input.usualId") };
+    case "remove_dish":
+      return { type: "remove_dish", optionId: requireString(i.optionId, "input.optionId"), dishId: requireString(i.dishId, "input.dishId") };
     default:
-      throw new HttpError("bad_request", "input.type must be text, choose_option or reorder_usual.");
+      throw new HttpError("bad_request", "input.type must be text, choose_option, reorder_usual or remove_dish.");
   }
 }
 

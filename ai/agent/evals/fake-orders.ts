@@ -32,7 +32,7 @@ import type {
   TasteProfile,
   Usual,
 } from "@newworld/orders/types";
-import { TASTE_NOTE, emptyTasteMemory, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "@newworld/orders/taste";
+import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "@newworld/orders/taste";
 
 export class FakeOrdersError extends Error {
   code: string;
@@ -239,7 +239,20 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     getTasteInsights(cid: string): TasteInsights {
       const c = mustCustomer(cid);
       const m = taste.get(cid) ?? emptyTasteMemory();
-      return { customerId: cid, profile: c.tasteProfile, learned: m.learned, watching: watchingNotes(m), note: TASTE_NOTE };
+      return { customerId: cid, profile: c.tasteProfile, learned: m.learned, watching: watchingNotes(m), note: TASTE_NOTE, paused: !!m.paused, ...(m.forgottenAt ? { forgottenAt: m.forgottenAt } : {}) };
+    },
+
+    setLearningPaused(cid: string, paused: boolean): TasteInsights {
+      taste.set(cid, { ...(taste.get(cid) ?? emptyTasteMemory()), paused });
+      return svc.getTasteInsights(cid);
+    },
+
+    forgetTaste(cid: string): TasteInsights {
+      const c = mustCustomer(cid);
+      const r = forgetLearned(c.tasteProfile, taste.get(cid) ?? emptyTasteMemory(), now().toISOString());
+      c.tasteProfile = r.profile;
+      taste.set(cid, r.memory);
+      return svc.getTasteInsights(cid);
     },
 
     buildCart(cid: string, rid: string, lines: CartLine[]): Cart {

@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "test": "node --test --experimental-strip-types \"services/orders/test/**/*.test.ts\" \"ai/agent/test/**/*.test.ts\"",
     "eval": "npm run eval -w @newworld/agent --",
+    "eval:live": "npm run eval:live -w @newworld/agent",
     "test:e2e": "npm run test:e2e -w @newworld/web"
   },
   "devDependencies": {

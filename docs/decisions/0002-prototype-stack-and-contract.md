@@ -110,7 +110,9 @@ Types for each request and response are in `types.ts`. All JSON. Errors return
 
 | Method and path | Request | Response | Notes |
 |---|---|---|---|
-| `POST /api/chat` | `ChatRequest` | `ChatResponse` | Text, or a tap: `choose_option`, `reorder_usual` |
+| `POST /api/chat` | `ChatRequest` | `ChatResponse` | Text, or a tap: `choose_option`, `reorder_usual`, `remove_dish` |
+| `GET /api/customers/:customerId/nudge` | – | `NudgeResponse` | `agent.nudge()`: one guess or null, no model |
+| `GET`/`PATCH /api/customers/:customerId/learned`, `POST …/learned/forget` | panel patch | panel view | `apps/web/lib/server/learned.ts` over `getTasteInsights`, `setLearningPaused`, `forgetTaste` |
 | `POST /api/orders/:orderId/confirm` | `ConfirmOrderRequest` | `ConfirmOrderResponse` | The customer's tap on "Pay with UPI" |
 | `POST /api/payments/:paymentId/simulate` | `SimulatePaymentRequest` | `SimulatePaymentResponse` | Buttons on the fake UPI screen |
 | `GET /api/orders/:orderId?customerId=` | – | `GetOrderResponse` | Poll every 3 s until delivered |
@@ -127,7 +129,9 @@ same chat. Tracking text comes from `OrderEvent.message`, written by the service
 
 **Reply shape** (`AgentReply`): `text` always; optional `options` (two `OptionCard`s,
 one only when only one thing fits); optional `confirmation` (`ConfirmationCard`);
-optional `suggestions` (quick-reply chips). `ChatResponse.mode` says `llm` or `rules`.
+optional `suggestions` (quick-reply chips); optional `filtered`, the one line saying what
+diet or allergies left out (also in `text`). `ChatResponse.mode` says `llm` or `rules`.
+When nothing fits, `text` says why and names the closest real option with its quoted total.
 
 **Tools** (each is a thin wrapper over `OrdersService`; the closed list below is the
 whole surface, so the agent physically cannot confirm or pay):
@@ -150,9 +154,11 @@ whole surface, so the agent physically cannot confirm or pay):
    provides only `headline`, `whyThis` and `text`. A quote id that does not exist or is
    expired is dropped. Dish ids not in the catalogue are rejected by `buildCart`.
 3. `confirmOrder` and `simulatePayment` are not tools. Only the UI calls them, after a tap.
-4. Taps (`choose_option`, `reorder_usual`) are handled by code with no model call:
+4. Taps (`choose_option`, `reorder_usual`, `remove_dish`) are handled by code with no model call:
    `choose_option` → `placeOrder(option.quoteId)`; `reorder_usual` → build cart, quote,
-   place order → confirmation card.
+   place order → confirmation card; `remove_dish` → re-quote the option without that dish →
+   one new option card (never a confirmation), and a `removed_dish` taste signal.
+5. Taste learning never touches diet or allergens; only the customer's own edit does.
 
 **Models:** `claude-sonnet-5-5` for the tool loop, `claude-haiku-5-5` for cheap steps
 (intent routing, short text). Overridable by `AGENT_MODEL_MAIN` / `AGENT_MODEL_CHEAP`.

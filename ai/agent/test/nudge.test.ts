@@ -31,7 +31,7 @@ test("Friday 8 pm with two or more Friday biryani dinners -> 'Friday, 8 pm — y
   assert.ok(n);
   assert.equal(n.text, "Friday, 8 pm — your usual Chicken Dum Biryani?");
   assert.equal(n.slot, "dinner");
-  assert.match(n.reason, /3 Friday dinners/);
+  assert.match(n.why, /3 Friday dinners/);
   assert.equal(n.usualId, orders.getUsuals("cus_hsr")[0]!.id, "the tap reorders that usual");
 });
 
@@ -85,4 +85,11 @@ test("slots", () => {
   assert.equal(slotOf(20), "dinner");
   assert.equal(slotOf(23), null);
   assert.equal(slotOf(2), null);
+});
+
+test("a restaurant open all day (00:00–00:00) is open, as in the order service", () => {
+  const orders = withHistory(FRIDAY_DINNERS);
+  const r = orders.getRestaurant("rst_saffron-handi")!.restaurant;
+  r.openHours = { open: "00:00", close: "00:00" };
+  assert.ok(proactiveNudge(orders, "cus_hsr", ist("2026-12-25T20:05:00")));
 });
