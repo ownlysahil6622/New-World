@@ -2,7 +2,12 @@
 
 **Goal:** ship the 2030 customer food app.
 
-## The open question
+## Decided: an honest food agent
+An agent at the core with a light app around it. You say what you feel like, get two
+real options with every rupee shown, and tap once to order. Our own web app comes first,
+then WhatsApp and general assistants. See `docs/decisions/0001-product-form.md`.
+
+## The question we asked
 What should a customer in 2030 actually use to get food? Options on the table:
 - a mobile app, as today but much simpler
 - an AI agent that orders for you ("dinner for two, under ₹800, the usual spice")
