@@ -1,0 +1,557 @@
+/**
+ * Shared types for the New World prototype. THE CONTRACT.
+ * Everyone imports from here: `import type { ... } from "@newworld/orders/types"`.
+ * Change only with a PR that also updates docs/decisions/0002-prototype-stack-and-contract.md.
+ *
+ * Money rule: every amount in the domain and the API is an integer number of PAISE
+ * (field names end in `Paise`). The seed file uses whole RUPEES (names end in `Rupees`)
+ * because people write it by hand; the loader multiplies by 100. Never use floats for money.
+ */
+
+// ---------------------------------------------------------------------------
+// Basic enums
+// ---------------------------------------------------------------------------
+
+/** Indian food marking. A "veg" customer sees only veg; "egg" sees veg + egg; "non_veg" sees all. */
+export type Diet = "veg" | "egg" | "non_veg";
+
+/** 0 none, 1 mild, 2 medium, 3 hot, 4 very hot. */
+export type SpiceLevel = 0 | 1 | 2 | 3 | 4;
+
+/** Closed list. Allergen filtering is done in code, never by the model. */
+export type Allergen =
+  | "gluten"
+  | "dairy"
+  | "egg"
+  | "peanut"
+  | "tree_nut"
+  | "soy"
+  | "sesame"
+  | "mustard"
+  | "fish"
+  | "shellfish";
+
+export type Course =
+  | "starter"
+  | "main"
+  | "bread"
+  | "rice"
+  | "side"
+  | "dessert"
+  | "drink"
+  | "combo";
+
+export type ISODateTime = string; // e.g. "2026-12-23T19:30:00.000Z"
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface Photo {
+  /** true until we have real photos. UI shows a styled placeholder with `alt`. */
+  placeholder: boolean;
+  /** Short description of what the photo shows, also used as alt text. */
+  alt: string;
+  /** Optional path under apps/web/public, e.g. "/dishes/dsh_x.jpg". */
+  url?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Seed file: services/orders/seed/restaurants.json  (written by José)
+// ---------------------------------------------------------------------------
+
+export interface SeedRestaurantsFile {
+  version: 1;
+  city: "Bengaluru";
+  restaurants: SeedRestaurant[];
+}
+
+export interface SeedRestaurant {
+  /** Stable id, "rst_" + kebab slug, e.g. "rst_meghana-style-biryani". */
+  id: string;
+  name: string;
+  /** Bengaluru neighbourhood, e.g. "Indiranagar". */
+  area: string;
+  location: LatLng;
+  cuisines: string[]; // lowercase, e.g. ["biryani", "andhra"]
+  /** Average minutes from accepted to ready. */
+  prepTimeMinutes: number;
+  /** Charged once per order. 0 is allowed and must be shown. */
+  packagingFeeRupees: number;
+  /** Local time, 24h "HH:MM". close < open means it closes after midnight. */
+  openHours: { open: string; close: string };
+  /** One honest line about the place, max 120 chars. */
+  blurb: string;
+  dishes: SeedDish[];
+}
+
+export interface SeedDish {
+  /** Stable id, "dsh_" + kebab slug, unique across the whole file. */
+  id: string;
+  name: string;
+  /** Honest, appetising, max 160 chars. What it is, how it tastes, how much. No hype words. */
+  description: string;
+  priceRupees: number; // integer, menu price for one portion
+  diet: Diet;
+  spiceLevel: SpiceLevel;
+  /** REQUIRED. Empty array means "contains none of the listed allergens". */
+  allergens: Allergen[];
+  /** How many people one portion feeds, e.g. 1, 2. */
+  serves: number;
+  /** Optional portion note, e.g. "8 pieces", "500 ml". */
+  portion?: string;
+  course: Course;
+  /** Free-form lowercase tags for search, e.g. ["biryani", "dum", "chicken"]. */
+  tags: string[];
+  photo: Photo;
+  available: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Seed file: services/orders/seed/customers.json  (written by Werner)
+// ---------------------------------------------------------------------------
+
+export interface SeedCustomersFile {
+  version: 1;
+  customers: SeedCustomer[];
+}
+
+export interface SeedCustomer {
+  id: string; // "cus_demo" is the default customer the UI uses
+  name: string;
+  phone: string; // fake, e.g. "+91 90000 00001"
+  address: Address;
+  tasteProfile: TasteProfile;
+  /** Past orders used for "the usual". Restaurant/dish ids must exist in restaurants.json. */
+  pastOrders: Array<{
+    restaurantId: string;
+    lines: CartLine[];
+    placedAt: ISODateTime;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// Domain
+// ---------------------------------------------------------------------------
+
+export interface Restaurant {
+  id: string;
+  name: string;
+  area: string;
+  location: LatLng;
+  cuisines: string[];
+  prepTimeMinutes: number;
+  packagingFeePaise: number;
+  openHours: { open: string; close: string };
+  blurb: string;
+}
+
+export interface Dish {
+  id: string;
+  restaurantId: string;
+  name: string;
+  description: string;
+  pricePaise: number;
+  diet: Diet;
+  spiceLevel: SpiceLevel;
+  allergens: Allergen[];
+  serves: number;
+  portion?: string;
+  course: Course;
+  tags: string[];
+  photo: Photo;
+  available: boolean;
+}
+
+export interface Address {
+  label: string; // "Home", "Office"
+  line: string; // "12, 4th Cross, HAL 2nd Stage"
+  area: string; // "Indiranagar"
+  location: LatLng;
+}
+
+export interface TasteProfile {
+  /** Strictest diet the customer accepts. Enforced in code. */
+  diet: Diet;
+  /** Enforced in code: dishes containing any of these are never returned. */
+  allergens: Allergen[];
+  /** Preferred spice, used for ranking and "the usual spice". */
+  spiceLevel: SpiceLevel;
+  likes: string[]; // cuisines or tags, e.g. ["biryani", "south indian"]
+  dislikes: string[]; // tags to rank down, e.g. ["mushroom"]
+  /** Typical spend per person, for ranking only. */
+  usualBudgetPerPersonPaise?: number;
+}
+
+export interface OrderHistoryEntry {
+  orderId: string;
+  restaurantId: string;
+  lines: CartLine[];
+  grandTotalPaise: number;
+  placedAt: ISODateTime;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  address: Address;
+  tasteProfile: TasteProfile;
+  /** Newest first. Seeded past orders plus orders delivered in this session. */
+  orderHistory: OrderHistoryEntry[];
+}
+
+/** A repeat pattern derived from orderHistory (same restaurant + same lines). */
+export interface Usual {
+  id: string; // "usl_" + stable hash of restaurantId + lines
+  restaurantId: string;
+  restaurantName: string;
+  lines: Array<CartLine & { name: string }>;
+  timesOrdered: number;
+  lastOrderedAt: ISODateTime;
+}
+
+export interface CartLine {
+  dishId: string;
+  qty: number; // integer >= 1
+}
+
+/** One cart = one restaurant. */
+export interface Cart {
+  id: string; // "crt_..."
+  customerId: string;
+  restaurantId: string;
+  lines: CartLine[];
+  createdAt: ISODateTime;
+}
+
+export interface TaxLine {
+  label: string; // "GST on food (5%)"
+  ratePct: number; // 5
+  amountPaise: number;
+}
+
+/**
+ * Every rupee the customer pays. Invariant (tested):
+ * grandTotalPaise = itemTotalPaise + deliveryFeePaise + packagingFeePaise
+ *                   + platformFeePaise + taxesPaise
+ * and taxesPaise = sum(taxLines.amountPaise).
+ */
+export interface Bill {
+  itemTotalPaise: number;
+  deliveryFeePaise: number;
+  packagingFeePaise: number;
+  /** Always present, 0 in the prototype, shown as "Platform fee ₹0". */
+  platformFeePaise: number;
+  taxesPaise: number;
+  taxLines: TaxLine[];
+  grandTotalPaise: number;
+}
+
+export interface Eta {
+  minMinutes: number;
+  maxMinutes: number;
+}
+
+export interface QuoteLine {
+  dishId: string;
+  name: string;
+  qty: number;
+  unitPricePaise: number;
+  lineTotalPaise: number;
+}
+
+/** A priced cart. Valid for 10 minutes. Prices on every card come from a Quote. */
+export interface Quote {
+  id: string; // "qte_..."
+  cartId: string;
+  customerId: string;
+  restaurantId: string;
+  lines: QuoteLine[];
+  bill: Bill;
+  eta: Eta;
+  deliverTo: Address;
+  createdAt: ISODateTime;
+  expiresAt: ISODateTime;
+}
+
+export type OrderStatus =
+  | "awaiting_confirmation" // created by the agent's place_order; customer has not tapped yet
+  | "awaiting_payment" // customer tapped "Pay with UPI"; simulated UPI screen open
+  | "payment_failed" // simulated failure; customer can retry
+  | "paid"
+  | "accepted" // restaurant accepted
+  | "preparing"
+  | "picked_up"
+  | "arriving"
+  | "delivered"
+  | "cancelled";
+
+export interface OrderEvent {
+  status: OrderStatus;
+  at: ISODateTime;
+  /** Customer-facing line shown in the chat, e.g. "Ravi picked up your order". */
+  message: string;
+}
+
+export interface Rider {
+  name: string; // fake
+  vehicle: string; // "Scooter KA 01 AB 1234" (fake)
+}
+
+export interface Order {
+  id: string; // "ord_..."
+  customerId: string;
+  quoteId: string;
+  restaurantId: string;
+  restaurantName: string;
+  lines: QuoteLine[];
+  bill: Bill;
+  eta: Eta;
+  deliverTo: Address;
+  status: OrderStatus;
+  /** Oldest first. Tracking events after "paid" are derived from time (see contract). */
+  timeline: OrderEvent[];
+  paymentId?: string;
+  rider?: Rider;
+  createdAt: ISODateTime;
+  /** Order must be confirmed before this, else it becomes "cancelled". */
+  confirmBy: ISODateTime;
+}
+
+export type PaymentStatus = "pending" | "succeeded" | "failed";
+
+/** SIMULATED. No gateway, no keys, no real money. */
+export interface Payment {
+  id: string; // "pay_..."
+  orderId: string;
+  method: "upi_simulated";
+  amountPaise: number;
+  /** Shown on the fake UPI screen. Not a real VPA. */
+  payeeVpa: "newworldfoods.placeholder@upi";
+  payeeName: "New World Foods (placeholder)";
+  status: PaymentStatus;
+  createdAt: ISODateTime;
+  completedAt?: ISODateTime;
+}
+
+// ---------------------------------------------------------------------------
+// Agent reply shape (what the chat renders)
+// ---------------------------------------------------------------------------
+
+export interface CardDish {
+  dishId: string;
+  name: string;
+  qty: number;
+  description: string;
+  diet: Diet;
+  spiceLevel: SpiceLevel;
+  allergens: Allergen[];
+  photo: Photo;
+}
+
+/** One of the (usually two) suggestions. Every number is hydrated from a Quote, never from model text. */
+export interface OptionCard {
+  optionId: string; // "opt_..."
+  quoteId: string;
+  restaurant: { id: string; name: string; area: string };
+  /** Short title, e.g. "Chicken dum biryani for two". */
+  headline: string;
+  /** One honest line on why it fits, e.g. "Medium spice, ₹712 all in, your usual place". */
+  whyThis: string;
+  dishes: CardDish[];
+  bill: Bill;
+  eta: Eta;
+  isUsual: boolean;
+}
+
+/** Shown after the customer picks an option. Only a customer tap moves it forward. */
+export interface ConfirmationCard {
+  orderId: string;
+  restaurant: { id: string; name: string; area: string };
+  lines: QuoteLine[];
+  bill: Bill;
+  eta: Eta;
+  deliverTo: Address;
+  confirmBy: ISODateTime;
+  businessName: "New World Foods (placeholder)";
+}
+
+export interface AgentReply {
+  /** Always present. Plain, short, WhatsApp-style. */
+  text: string;
+  /** 0 or 2 cards (1 only when just one thing fits, e.g. "the usual"). */
+  options?: OptionCard[];
+  confirmation?: ConfirmationCard;
+  /** Optional quick-reply chips, e.g. ["Less spicy", "Veg only", "The usual"]. */
+  suggestions?: string[];
+}
+
+export type AgentMode = "llm" | "rules";
+
+// ---------------------------------------------------------------------------
+// HTTP API (apps/web/app/api/**). All JSON. Errors use ApiError with a 4xx/5xx status.
+// ---------------------------------------------------------------------------
+
+export interface ApiError {
+  error: {
+    code:
+      | "bad_request"
+      | "not_found"
+      | "quote_expired"
+      | "order_not_confirmable"
+      | "payment_not_pending"
+      | "dish_unavailable"
+      | "allergen_conflict"
+      | "internal";
+    message: string;
+  };
+}
+
+// POST /api/chat
+export type ChatInput =
+  | { type: "text"; text: string }
+  /** Customer tapped an option card. Handled without the LLM. */
+  | { type: "choose_option"; optionId: string }
+  /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
+  | { type: "reorder_usual"; usualId: string };
+
+export interface ChatRequest {
+  customerId: string;
+  /** Omit on the first message; reuse the returned id afterwards. */
+  conversationId?: string;
+  input: ChatInput;
+}
+
+export interface ChatResponse {
+  conversationId: string;
+  reply: AgentReply;
+  mode: AgentMode;
+}
+
+// POST /api/orders/:orderId/confirm   (the customer's tap on "Pay with UPI")
+export interface ConfirmOrderRequest {
+  customerId: string;
+}
+export interface ConfirmOrderResponse {
+  order: Order; // status "awaiting_payment"
+  payment: Payment; // status "pending"
+}
+
+// POST /api/payments/:paymentId/simulate   (buttons on the fake UPI screen)
+export interface SimulatePaymentRequest {
+  customerId: string;
+  outcome: "success" | "failure";
+}
+export interface SimulatePaymentResponse {
+  order: Order; // "paid" or "payment_failed"
+  payment: Payment;
+}
+
+// GET /api/orders/:orderId?customerId=...   (UI polls every 3 s while not delivered)
+export interface GetOrderResponse {
+  order: Order;
+}
+
+// GET /api/customers/:customerId
+export interface GetCustomerResponse {
+  customer: Customer;
+  usuals: Usual[];
+}
+
+// PATCH /api/customers/:customerId/taste-profile
+export type UpdateTasteProfileRequest = Partial<TasteProfile>;
+export interface UpdateTasteProfileResponse {
+  customer: Customer;
+}
+
+// GET /api/restaurants/:restaurantId
+export interface GetRestaurantResponse {
+  restaurant: Restaurant;
+  dishes: Dish[];
+}
+
+// GET /api/health
+export interface HealthResponse {
+  ok: true;
+  agentMode: AgentMode;
+  restaurants: number;
+  dishes: number;
+}
+
+// POST /api/dev/reset   (dev only; reloads seed, clears orders and conversations)
+export interface ResetResponse {
+  ok: true;
+}
+
+// ---------------------------------------------------------------------------
+// Order service (services/orders) - called by API routes AND by the agent's tools.
+// Werner implements; Liang and Guillermo consume. Pure TS, in-process, no network.
+// ---------------------------------------------------------------------------
+
+export interface MenuSearchQuery {
+  customerId: string; // diet + allergens from this customer are ALWAYS applied
+  text?: string; // free text matched against name, tags, cuisines, description
+  cuisines?: string[];
+  courses?: Course[];
+  diet?: Diet; // can only be stricter than the profile
+  minSpice?: SpiceLevel;
+  maxSpice?: SpiceLevel;
+  maxPricePaise?: number; // per dish
+  excludeAllergens?: Allergen[]; // added to the profile's allergens
+  openNow?: boolean; // default true
+  limit?: number; // default 20, max 50
+}
+
+export interface DishHit {
+  dish: Dish;
+  restaurant: Pick<Restaurant, "id" | "name" | "area" | "cuisines">;
+  distanceKm: number;
+}
+
+export interface OrdersService {
+  // Catalogue
+  searchMenu(q: MenuSearchQuery): DishHit[];
+  getRestaurant(id: string): { restaurant: Restaurant; dishes: Dish[] } | undefined;
+  getDish(id: string): Dish | undefined;
+
+  // Customer
+  getCustomer(id: string): Customer | undefined;
+  getUsuals(customerId: string): Usual[];
+  updateTasteProfile(customerId: string, patch: Partial<TasteProfile>): Customer;
+
+  // Ordering. Throws OrdersError (code as in ApiError) on failure.
+  buildCart(customerId: string, restaurantId: string, lines: CartLine[]): Cart;
+  quote(cartId: string): Quote;
+  /** Creates an Order in "awaiting_confirmation". The agent's last possible step. */
+  placeOrder(quoteId: string): { order: Order; confirmation: ConfirmationCard };
+
+  // Customer-only steps. NOT exposed to the agent.
+  confirmOrder(orderId: string, customerId: string): ConfirmOrderResponse;
+  simulatePayment(
+    paymentId: string,
+    customerId: string,
+    outcome: "success" | "failure",
+  ): SimulatePaymentResponse;
+  getOrder(orderId: string, customerId: string): Order | undefined;
+
+  // Dev
+  reset(): void;
+  stats(): { restaurants: number; dishes: number };
+}
+
+// ---------------------------------------------------------------------------
+// Agent (ai/agent) - Liang implements. Called only by POST /api/chat.
+// ---------------------------------------------------------------------------
+
+export interface AgentTurnInput {
+  customerId: string;
+  conversationId?: string;
+  input: ChatInput;
+}
+
+export interface Agent {
+  mode: AgentMode;
+  handleTurn(input: AgentTurnInput): Promise<ChatResponse>;
+}

@@ -1,0 +1,4260 @@
+{
+  "restaurants": [
+    {
+      "id": "r_tulsi_tiffin_room",
+      "name": "Tulsi Tiffin Room",
+      "area": "Jayanagar",
+      "cuisines": [
+        "South Indian"
+      ],
+      "rating": 4.5,
+      "prepMinutes": 15,
+      "distanceKm": 1.8,
+      "packagingFee": 10,
+      "dishes": [
+        {
+          "id": "d_tt_masala_dosa",
+          "name": "Masala Dosa",
+          "description": "Crisp rice-lentil dosa, ghee-roasted, spiced potato inside. Coconut chutney and sambar on the side.",
+          "price": 110,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "breakfast",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_masala_dosa.jpg"
+        },
+        {
+          "id": "d_tt_plain_dosa_jain",
+          "name": "Plain Dosa (Jain)",
+          "description": "Thin crisp dosa, no onion or potato. Comes with coconut chutney and Jain sambar.",
+          "price": 90,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_plain_dosa_jain.jpg"
+        },
+        {
+          "id": "d_tt_idli_vada",
+          "name": "Idli Vada Combo",
+          "description": "Two soft steamed idlis and one crisp medu vada with sambar and chutney.",
+          "price": 95,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [],
+          "tags": [
+            "breakfast",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_idli_vada.jpg"
+        },
+        {
+          "id": "d_tt_idli_jain",
+          "name": "Steamed Idli (Jain, 3 pcs)",
+          "description": "Three soft rice idlis, no onion or garlic. Coconut chutney and Jain sambar.",
+          "price": 70,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_idli_jain.jpg"
+        },
+        {
+          "id": "d_tt_rava_idli",
+          "name": "Rava Idli",
+          "description": "Semolina idli with cashew, curd and curry leaves. Served with sagu and chutney.",
+          "price": 85,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_rava_idli.jpg"
+        },
+        {
+          "id": "d_tt_pongal",
+          "name": "Ven Pongal",
+          "description": "Rice and moong dal cooked soft with ghee, pepper and cashew. Gentle and filling.",
+          "price": 100,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "breakfast",
+            "comfort",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_pongal.jpg"
+        },
+        {
+          "id": "d_tt_bisi_bele_bath",
+          "name": "Bisi Bele Bath",
+          "description": "Rice, toor dal and vegetables cooked with tamarind and spice. Topped with boondi.",
+          "price": 130,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_bisi_bele_bath.jpg"
+        },
+        {
+          "id": "d_tt_curd_rice",
+          "name": "Curd Rice",
+          "description": "Cool curd rice tempered with mustard and curry leaves, pomegranate on top.",
+          "price": 90,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_curd_rice.jpg"
+        },
+        {
+          "id": "d_tt_set_dosa",
+          "name": "Set Dosa with Sagu",
+          "description": "Three soft, spongy dosas with mixed-vegetable sagu and coconut chutney.",
+          "price": 115,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_set_dosa.jpg"
+        },
+        {
+          "id": "d_tt_mini_meals",
+          "name": "South Indian Mini Meals",
+          "description": "Rice, sambar, rasam, palya, curd, pickle and papad. A proper home lunch.",
+          "price": 160,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_mini_meals.jpg"
+        },
+        {
+          "id": "d_tt_kesari_bath",
+          "name": "Kesari Bath",
+          "description": "Warm semolina sweet with ghee, saffron and cashew.",
+          "price": 60,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_kesari_bath.jpg"
+        },
+        {
+          "id": "d_tt_filter_coffee",
+          "name": "Filter Coffee",
+          "description": "Strong decoction with hot milk and a little sugar. Travels in a sealed cup.",
+          "price": 45,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_filter_coffee.jpg"
+        },
+        {
+          "id": "d_tt_buttermilk",
+          "name": "Spiced Buttermilk",
+          "description": "Thin salted buttermilk with ginger, green chilli and coriander.",
+          "price": 40,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_tt_buttermilk.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_saffron_handi",
+      "name": "Saffron Handi Biryani",
+      "area": "Koramangala",
+      "cuisines": [
+        "Biryani",
+        "Mughlai"
+      ],
+      "rating": 4.4,
+      "prepMinutes": 30,
+      "distanceKm": 2.6,
+      "packagingFee": 25,
+      "dishes": [
+        {
+          "id": "d_sh_chicken_dum",
+          "name": "Chicken Dum Biryani",
+          "description": "Bone-in chicken and aged basmati sealed and slow-cooked. Comes with raita and salan.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_chicken_dum.jpg"
+        },
+        {
+          "id": "d_sh_chicken_dum_family",
+          "name": "Chicken Dum Biryani (Serves 2)",
+          "description": "Our dum biryani for two: four pieces of chicken, two raitas, one salan.",
+          "price": 590,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_chicken_dum_family.jpg"
+        },
+        {
+          "id": "d_sh_mutton_dum",
+          "name": "Mutton Dum Biryani",
+          "description": "Tender goat on the bone, slow-cooked with basmati and fried onion. Raita included.",
+          "price": 420,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_mutton_dum.jpg"
+        },
+        {
+          "id": "d_sh_egg_biryani",
+          "name": "Egg Biryani",
+          "description": "Two boiled eggs, roasted in masala, layered with fragrant basmati.",
+          "price": 220,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "egg",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_egg_biryani.jpg"
+        },
+        {
+          "id": "d_sh_veg_dum",
+          "name": "Veg Dum Biryani",
+          "description": "Seasonal vegetables and paneer cubes slow-cooked with basmati, mint and saffron.",
+          "price": 240,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_veg_dum.jpg"
+        },
+        {
+          "id": "d_sh_paneer_biryani",
+          "name": "Paneer Tikka Biryani",
+          "description": "Charred paneer tikka layered through dum basmati. Raita on the side.",
+          "price": 280,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_paneer_biryani.jpg"
+        },
+        {
+          "id": "d_sh_chicken_65",
+          "name": "Chicken 65",
+          "description": "Boneless chicken fried with curry leaves and red chilli. Crisp outside, juicy inside.",
+          "price": 260,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "egg",
+            "gluten"
+          ],
+          "tags": [
+            "party",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_chicken_65.jpg"
+        },
+        {
+          "id": "d_sh_chicken_kebab",
+          "name": "Chicken Seekh Kebab (4 pcs)",
+          "description": "Minced chicken with herbs, cooked on skewers over charcoal. Mint chutney included.",
+          "price": 280,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_chicken_kebab.jpg"
+        },
+        {
+          "id": "d_sh_mirchi_salan",
+          "name": "Mirchi Ka Salan",
+          "description": "Long green chillies in a peanut, sesame and tamarind gravy. Pairs with biryani.",
+          "price": 120,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "peanut",
+            "sesame"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_mirchi_salan.jpg"
+        },
+        {
+          "id": "d_sh_raita",
+          "name": "Extra Raita",
+          "description": "Cool curd with onion and cucumber.",
+          "price": 40,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_raita.jpg"
+        },
+        {
+          "id": "d_sh_double_ka_meetha",
+          "name": "Double Ka Meetha",
+          "description": "Fried bread soaked in saffron milk, topped with almonds.",
+          "price": 110,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_double_ka_meetha.jpg"
+        },
+        {
+          "id": "d_sh_phirni",
+          "name": "Phirni",
+          "description": "Chilled ground-rice pudding with cardamom and pistachio, set in a clay pot.",
+          "price": 100,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_phirni.jpg"
+        },
+        {
+          "id": "d_sh_combo_two",
+          "name": "Biryani Dinner for Two",
+          "description": "Chicken dum biryani for two, Chicken 65, two raitas and one phirni.",
+          "price": 780,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "dairy",
+            "egg",
+            "gluten",
+            "tree_nut"
+          ],
+          "tags": [
+            "dinner",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_combo_two.jpg"
+        },
+        {
+          "id": "d_sh_lime_soda",
+          "name": "Fresh Lime Soda",
+          "description": "Sweet or salted. Packed separately so it stays fizzy.",
+          "price": 70,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sh_lime_soda.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_sarson_dhaba",
+      "name": "Sarson Dhaba House",
+      "area": "Indiranagar",
+      "cuisines": [
+        "North Indian",
+        "Punjabi"
+      ],
+      "rating": 4.3,
+      "prepMinutes": 25,
+      "distanceKm": 2.1,
+      "packagingFee": 20,
+      "dishes": [
+        {
+          "id": "d_sd_dal_makhani",
+          "name": "Dal Makhani",
+          "description": "Black lentils slow-cooked overnight with butter and cream. Rich and smoky.",
+          "price": 260,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_dal_makhani.jpg"
+        },
+        {
+          "id": "d_sd_paneer_butter",
+          "name": "Paneer Butter Masala",
+          "description": "Soft paneer in a tomato, butter and cashew gravy. Mild and creamy.",
+          "price": 300,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "comfort",
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_paneer_butter.jpg"
+        },
+        {
+          "id": "d_sd_kadai_paneer",
+          "name": "Kadai Paneer",
+          "description": "Paneer, capsicum and onion tossed with freshly ground kadai masala.",
+          "price": 300,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_kadai_paneer.jpg"
+        },
+        {
+          "id": "d_sd_chole",
+          "name": "Pindi Chole",
+          "description": "Dark, tangy chickpeas cooked with tea leaves and whole spices. No cream.",
+          "price": 220,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_chole.jpg"
+        },
+        {
+          "id": "d_sd_butter_chicken",
+          "name": "Butter Chicken",
+          "description": "Charcoal-grilled chicken in a mild tomato-butter gravy. Our most ordered dish.",
+          "price": 360,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_butter_chicken.jpg"
+        },
+        {
+          "id": "d_sd_chicken_curry",
+          "name": "Dhaba Chicken Curry",
+          "description": "Bone-in chicken in an onion-tomato gravy, home-style and properly spiced.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_chicken_curry.jpg"
+        },
+        {
+          "id": "d_sd_sarson_saag",
+          "name": "Sarson Ka Saag",
+          "description": "Mustard greens slow-cooked and finished with white butter. Best with makki roti.",
+          "price": 240,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_sarson_saag.jpg"
+        },
+        {
+          "id": "d_sd_butter_naan",
+          "name": "Butter Naan",
+          "description": "Soft tandoor naan brushed with butter.",
+          "price": 60,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_butter_naan.jpg"
+        },
+        {
+          "id": "d_sd_tandoori_roti",
+          "name": "Tandoori Roti",
+          "description": "Whole wheat roti from the tandoor. No butter.",
+          "price": 35,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_tandoori_roti.jpg"
+        },
+        {
+          "id": "d_sd_makki_roti",
+          "name": "Makki Ki Roti",
+          "description": "Corn flour flatbread, griddle-cooked with ghee.",
+          "price": 50,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_makki_roti.jpg"
+        },
+        {
+          "id": "d_sd_jeera_rice",
+          "name": "Jeera Rice",
+          "description": "Basmati tempered with cumin and ghee.",
+          "price": 150,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_jeera_rice.jpg"
+        },
+        {
+          "id": "d_sd_amritsari_kulcha",
+          "name": "Amritsari Kulcha with Chole",
+          "description": "Stuffed potato-onion kulcha from the tandoor, with chole and onion salad.",
+          "price": 230,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_amritsari_kulcha.jpg"
+        },
+        {
+          "id": "d_sd_dinner_two",
+          "name": "Punjabi Dinner for Two",
+          "description": "Dal makhani, kadai paneer, four butter naans, jeera rice and salad.",
+          "price": 720,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "party",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_dinner_two.jpg"
+        },
+        {
+          "id": "d_sd_sweet_lassi",
+          "name": "Sweet Lassi",
+          "description": "Thick churned curd with sugar and a little cream.",
+          "price": 90,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_sweet_lassi.jpg"
+        },
+        {
+          "id": "d_sd_gulab_jamun",
+          "name": "Gulab Jamun (2 pcs)",
+          "description": "Warm khoya dumplings in rose-cardamom syrup.",
+          "price": 80,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy",
+            "gluten"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_sd_gulab_jamun.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_chilli_garlic_lane",
+      "name": "Chilli Garlic Lane",
+      "area": "HSR Layout",
+      "cuisines": [
+        "Indo-Chinese",
+        "Chinese"
+      ],
+      "rating": 4.1,
+      "prepMinutes": 20,
+      "distanceKm": 1.5,
+      "packagingFee": 20,
+      "dishes": [
+        {
+          "id": "d_cg_veg_hakka",
+          "name": "Veg Hakka Noodles",
+          "description": "Wheat noodles wok-tossed with cabbage, carrot, capsicum and soy.",
+          "price": 190,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_veg_hakka.jpg"
+        },
+        {
+          "id": "d_cg_chicken_hakka",
+          "name": "Chicken Hakka Noodles",
+          "description": "Wheat noodles with shredded chicken, egg and vegetables, tossed on high flame.",
+          "price": 240,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "soy",
+            "egg"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_chicken_hakka.jpg"
+        },
+        {
+          "id": "d_cg_schezwan_fried_rice",
+          "name": "Schezwan Veg Fried Rice",
+          "description": "Rice tossed with vegetables in house Schezwan sauce. Properly hot.",
+          "price": 200,
+          "veg": true,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "soy",
+            "gluten"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_schezwan_fried_rice.jpg"
+        },
+        {
+          "id": "d_cg_jain_fried_rice",
+          "name": "Jain Fried Rice",
+          "description": "Rice tossed with cabbage, capsicum and beans. No onion, garlic or root vegetables.",
+          "price": 190,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "soy",
+            "gluten"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_jain_fried_rice.jpg"
+        },
+        {
+          "id": "d_cg_gobi_manchurian",
+          "name": "Gobi Manchurian (Dry)",
+          "description": "Crisp cauliflower in a garlic, chilli and soy glaze with spring onion.",
+          "price": 200,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_gobi_manchurian.jpg"
+        },
+        {
+          "id": "d_cg_chilli_paneer",
+          "name": "Chilli Paneer",
+          "description": "Paneer cubes tossed with capsicum, onion and green chilli in a soy glaze.",
+          "price": 250,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy",
+            "gluten",
+            "soy"
+          ],
+          "tags": [
+            "high_protein",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_chilli_paneer.jpg"
+        },
+        {
+          "id": "d_cg_chilli_chicken",
+          "name": "Chilli Chicken (Gravy)",
+          "description": "Battered chicken in a garlic-soy gravy with green chilli and capsicum.",
+          "price": 270,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "soy",
+            "egg"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_chilli_chicken.jpg"
+        },
+        {
+          "id": "d_cg_dragon_chicken",
+          "name": "Dragon Chicken",
+          "description": "Crisp chicken strips tossed with cashews and dried red chilli. Sweet and hot.",
+          "price": 290,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "soy",
+            "egg",
+            "tree_nut"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_dragon_chicken.jpg"
+        },
+        {
+          "id": "d_cg_chilli_garlic_prawns",
+          "name": "Chilli Garlic Prawns",
+          "description": "Prawns tossed with garlic, chilli and spring onion.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "shellfish",
+            "soy",
+            "gluten"
+          ],
+          "tags": [
+            "high_protein",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_chilli_garlic_prawns.jpg"
+        },
+        {
+          "id": "d_cg_manchow_soup",
+          "name": "Veg Manchow Soup",
+          "description": "Hot and peppery vegetable soup with crispy fried noodles on top.",
+          "price": 140,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_manchow_soup.jpg"
+        },
+        {
+          "id": "d_cg_clear_soup",
+          "name": "Chicken Clear Soup",
+          "description": "Light chicken broth with vegetables and a little pepper.",
+          "price": 150,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "soy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_clear_soup.jpg"
+        },
+        {
+          "id": "d_cg_tofu_chilli",
+          "name": "Chilli Tofu",
+          "description": "Firm tofu stir-fried with peppers and spring onion in a light chilli sauce.",
+          "price": 240,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "soy",
+            "gluten"
+          ],
+          "tags": [
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_tofu_chilli.jpg"
+        },
+        {
+          "id": "d_cg_combo_two",
+          "name": "Indo-Chinese Dinner for Two",
+          "description": "Chilli chicken gravy, veg Hakka noodles, Schezwan fried rice, gobi manchurian.",
+          "price": 740,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "soy",
+            "egg"
+          ],
+          "tags": [
+            "dinner",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_combo_two.jpg"
+        },
+        {
+          "id": "d_cg_date_pancake",
+          "name": "Date Pancake with Ice Cream",
+          "description": "Thin pancake rolled around date paste, served with vanilla ice cream.",
+          "price": 170,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "sesame"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cg_date_pancake.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_gongura_garden",
+      "name": "Gongura Garden",
+      "area": "Whitefield",
+      "cuisines": [
+        "Andhra"
+      ],
+      "rating": 4.3,
+      "prepMinutes": 25,
+      "distanceKm": 3.2,
+      "packagingFee": 20,
+      "dishes": [
+        {
+          "id": "d_gg_andhra_meals",
+          "name": "Andhra Veg Meals",
+          "description": "Rice, pappu, two curries, gongura pickle, rasam, sambar, curd and papad.",
+          "price": 220,
+          "veg": true,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_andhra_meals.jpg"
+        },
+        {
+          "id": "d_gg_gongura_chicken",
+          "name": "Gongura Chicken",
+          "description": "Bone-in chicken cooked with sour sorrel leaves and red chilli. Tangy and hot.",
+          "price": 340,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_gongura_chicken.jpg"
+        },
+        {
+          "id": "d_gg_gongura_mutton",
+          "name": "Gongura Mutton",
+          "description": "Goat on the bone, slow-cooked with gongura leaves. Sharp, sour, very spicy.",
+          "price": 440,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_gongura_mutton.jpg"
+        },
+        {
+          "id": "d_gg_chicken_fry",
+          "name": "Kodi Vepudu",
+          "description": "Dry chicken fry with curry leaves, garlic and plenty of red chilli.",
+          "price": 310,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_chicken_fry.jpg"
+        },
+        {
+          "id": "d_gg_pappu",
+          "name": "Tomato Pappu",
+          "description": "Toor dal cooked soft with tomato and green chilli, tempered with garlic.",
+          "price": 160,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "comfort",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_pappu.jpg"
+        },
+        {
+          "id": "d_gg_gutti_vankaya",
+          "name": "Gutti Vankaya Curry",
+          "description": "Baby brinjals stuffed with peanut-sesame masala and simmered.",
+          "price": 220,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "peanut",
+            "sesame"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_gutti_vankaya.jpg"
+        },
+        {
+          "id": "d_gg_pesarattu",
+          "name": "Pesarattu",
+          "description": "Green moong dosa with ginger and chilli. High in protein, served with ginger chutney.",
+          "price": 120,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "breakfast",
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_pesarattu.jpg"
+        },
+        {
+          "id": "d_gg_chicken_biryani",
+          "name": "Andhra Chicken Biryani",
+          "description": "Spicy Andhra-style chicken biryani, hotter than Hyderabadi. Raita included.",
+          "price": 300,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_chicken_biryani.jpg"
+        },
+        {
+          "id": "d_gg_ulavacharu",
+          "name": "Ulavacharu Rice",
+          "description": "Rice with horse-gram rasam and a spoon of cream. Earthy and comforting.",
+          "price": 190,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_ulavacharu.jpg"
+        },
+        {
+          "id": "d_gg_fish_pulusu",
+          "name": "Chepala Pulusu",
+          "description": "Fish pieces in a tamarind and red chilli gravy, Godavari style.",
+          "price": 360,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "fish"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_fish_pulusu.jpg"
+        },
+        {
+          "id": "d_gg_meals_two",
+          "name": "Andhra Dinner for Two",
+          "description": "Gongura chicken, tomato pappu, two rice portions, rasam, curd and papad.",
+          "price": 640,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_meals_two.jpg"
+        },
+        {
+          "id": "d_gg_curd_rice",
+          "name": "Curd Rice",
+          "description": "Plain curd rice with a mild tempering. Good with spicy curries.",
+          "price": 90,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_curd_rice.jpg"
+        },
+        {
+          "id": "d_gg_bobbatlu",
+          "name": "Bobbatlu (2 pcs)",
+          "description": "Flatbread stuffed with chana dal and jaggery, with ghee.",
+          "price": 100,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_gg_bobbatlu.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_backwater_spoon",
+      "name": "Backwater Spoon",
+      "area": "Koramangala",
+      "cuisines": [
+        "Kerala"
+      ],
+      "rating": 4.4,
+      "prepMinutes": 25,
+      "distanceKm": 2.9,
+      "packagingFee": 20,
+      "dishes": [
+        {
+          "id": "d_bw_appam_stew_veg",
+          "name": "Appam with Veg Stew",
+          "description": "Two lacy rice appams with a mild coconut milk vegetable stew.",
+          "price": 200,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [],
+          "tags": [
+            "light",
+            "breakfast",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_appam_stew_veg.jpg"
+        },
+        {
+          "id": "d_bw_appam_stew_chicken",
+          "name": "Appam with Chicken Stew",
+          "description": "Two appams with chicken in mild coconut milk, pepper and curry leaf.",
+          "price": 280,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_appam_stew_chicken.jpg"
+        },
+        {
+          "id": "d_bw_kerala_parotta",
+          "name": "Kerala Parotta (2 pcs)",
+          "description": "Flaky layered maida parotta. Made with egg-free dough.",
+          "price": 70,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_kerala_parotta.jpg"
+        },
+        {
+          "id": "d_bw_beef_fry",
+          "name": "Beef Ularthiyathu",
+          "description": "Beef slow-roasted dry with coconut slivers, pepper and curry leaves.",
+          "price": 340,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_beef_fry.jpg"
+        },
+        {
+          "id": "d_bw_chicken_roast",
+          "name": "Nadan Chicken Roast",
+          "description": "Bone-in chicken roasted in onion masala with coconut oil. Medium spicy.",
+          "price": 310,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_chicken_roast.jpg"
+        },
+        {
+          "id": "d_bw_fish_curry",
+          "name": "Meen Curry",
+          "description": "Seer fish in a red kudampuli (Malabar tamarind) curry. Sour and spicy.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "fish"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_fish_curry.jpg"
+        },
+        {
+          "id": "d_bw_fish_fry",
+          "name": "Karimeen Pollichathu",
+          "description": "Pearl spot fish in masala, wrapped in banana leaf and pan-roasted.",
+          "price": 450,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "fish"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": false,
+          "photo": "/dishes/d_bw_fish_fry.jpg"
+        },
+        {
+          "id": "d_bw_prawn_roast",
+          "name": "Prawn Roast",
+          "description": "Prawns roasted dry with shallots, chilli and coconut oil.",
+          "price": 420,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "shellfish"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_prawn_roast.jpg"
+        },
+        {
+          "id": "d_bw_avial",
+          "name": "Avial",
+          "description": "Mixed vegetables in coconut and curd, finished with coconut oil. Gentle.",
+          "price": 180,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_avial.jpg"
+        },
+        {
+          "id": "d_bw_kadala_curry",
+          "name": "Kadala Curry",
+          "description": "Black chickpeas in a roasted coconut gravy. Goes with appam or puttu.",
+          "price": 170,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_kadala_curry.jpg"
+        },
+        {
+          "id": "d_bw_puttu",
+          "name": "Puttu with Kadala",
+          "description": "Steamed rice and coconut cylinders with black chickpea curry.",
+          "price": 160,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [],
+          "tags": [
+            "breakfast",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_puttu.jpg"
+        },
+        {
+          "id": "d_bw_sadya_mini",
+          "name": "Mini Sadya",
+          "description": "Kerala red rice, sambar, avial, thoran, pachadi, payasam on banana leaf.",
+          "price": 260,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_sadya_mini.jpg"
+        },
+        {
+          "id": "d_bw_parotta_beef_two",
+          "name": "Parotta Beef Dinner for Two",
+          "description": "Beef ularthiyathu, chicken roast and six Kerala parottas.",
+          "price": 690,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_parotta_beef_two.jpg"
+        },
+        {
+          "id": "d_bw_palada",
+          "name": "Palada Payasam",
+          "description": "Rice flakes cooked slowly in sweetened milk until pink. Served chilled.",
+          "price": 120,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_bw_palada.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_field_and_fork",
+      "name": "Field & Fork Bowls",
+      "area": "HSR Layout",
+      "cuisines": [
+        "Healthy",
+        "Salads",
+        "Bowls"
+      ],
+      "rating": 4.5,
+      "prepMinutes": 15,
+      "distanceKm": 1.2,
+      "packagingFee": 15,
+      "dishes": [
+        {
+          "id": "d_ff_paneer_tikka_bowl",
+          "name": "Paneer Tikka Protein Bowl",
+          "description": "Grilled paneer, brown rice, chickpeas, greens and mint yoghurt. About 32g protein.",
+          "price": 290,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_paneer_tikka_bowl.jpg"
+        },
+        {
+          "id": "d_ff_tofu_bowl",
+          "name": "Sesame Tofu Bowl",
+          "description": "Seared tofu, edamame, quinoa, cucumber and sesame-soy dressing. Vegan, about 28g protein.",
+          "price": 290,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "soy",
+            "sesame"
+          ],
+          "tags": [
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_tofu_bowl.jpg"
+        },
+        {
+          "id": "d_ff_chicken_bowl",
+          "name": "Grilled Chicken Bowl",
+          "description": "Herb-grilled chicken breast, brown rice, roasted vegetables and lemon dressing.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_chicken_bowl.jpg"
+        },
+        {
+          "id": "d_ff_rajma_bowl",
+          "name": "Rajma Millet Bowl",
+          "description": "Kidney bean curry over foxtail millet with salad and curd.",
+          "price": 240,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_rajma_bowl.jpg"
+        },
+        {
+          "id": "d_ff_soya_bowl",
+          "name": "Soya Chunk Masala Bowl",
+          "description": "Soya chunks in a light masala with brown rice and sauteed beans. About 30g protein.",
+          "price": 250,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "soy"
+          ],
+          "tags": [
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_soya_bowl.jpg"
+        },
+        {
+          "id": "d_ff_jain_quinoa",
+          "name": "Jain Quinoa Salad",
+          "description": "Quinoa, cucumber, capsicum, pomegranate, sprouts and lemon. No onion, garlic or roots.",
+          "price": 260,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "light",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_jain_quinoa.jpg"
+        },
+        {
+          "id": "d_ff_moong_salad",
+          "name": "Sprouted Moong Salad",
+          "description": "Sprouted moong, tomato, cucumber, lemon and chaat masala. Crunchy and fresh.",
+          "price": 180,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [],
+          "tags": [
+            "light",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_moong_salad.jpg"
+        },
+        {
+          "id": "d_ff_egg_bowl",
+          "name": "Egg and Avocado Bowl",
+          "description": "Two soft-boiled eggs, avocado, quinoa, greens and chilli oil.",
+          "price": 300,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "egg",
+            "sesame"
+          ],
+          "tags": [
+            "high_protein",
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_egg_bowl.jpg"
+        },
+        {
+          "id": "d_ff_peanut_noodle",
+          "name": "Peanut Soba Bowl",
+          "description": "Buckwheat-wheat soba with crunchy vegetables and peanut-lime dressing.",
+          "price": 280,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "peanut",
+            "gluten",
+            "soy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_peanut_noodle.jpg"
+        },
+        {
+          "id": "d_ff_greek_salad",
+          "name": "Greek Salad",
+          "description": "Cucumber, tomato, olives, onion and feta with oregano olive oil.",
+          "price": 260,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_greek_salad.jpg"
+        },
+        {
+          "id": "d_ff_tomato_soup",
+          "name": "Roasted Tomato Soup",
+          "description": "Roasted tomato and basil soup. No cream.",
+          "price": 150,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_tomato_soup.jpg"
+        },
+        {
+          "id": "d_ff_smoothie",
+          "name": "Banana Peanut Butter Smoothie",
+          "description": "Banana, peanut butter, oats and milk. Thick, about 15g protein.",
+          "price": 180,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "peanut",
+            "dairy",
+            "gluten"
+          ],
+          "tags": [
+            "high_protein",
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_smoothie.jpg"
+        },
+        {
+          "id": "d_ff_cold_brew",
+          "name": "Cold Brew Coffee",
+          "description": "Unsweetened cold brew. Add milk on request.",
+          "price": 140,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_cold_brew.jpg"
+        },
+        {
+          "id": "d_ff_chia_pudding",
+          "name": "Mango Chia Pudding",
+          "description": "Chia seeds set in coconut milk with fresh mango. No refined sugar.",
+          "price": 160,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [],
+          "tags": [
+            "light",
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ff_chia_pudding.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_ember_dough",
+      "name": "Ember Dough Pizza",
+      "area": "Indiranagar",
+      "cuisines": [
+        "Pizza",
+        "Italian"
+      ],
+      "rating": 4.4,
+      "prepMinutes": 25,
+      "distanceKm": 1.9,
+      "packagingFee": 30,
+      "dishes": [
+        {
+          "id": "d_ed_margherita",
+          "name": "Margherita (10 inch)",
+          "description": "Wood-fired sourdough base, tomato sauce, fresh mozzarella and basil.",
+          "price": 380,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_margherita.jpg"
+        },
+        {
+          "id": "d_ed_margherita_jain",
+          "name": "Jain Margherita (10 inch)",
+          "description": "Sourdough base, Jain tomato sauce without onion or garlic, mozzarella and basil.",
+          "price": 380,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_margherita_jain.jpg"
+        },
+        {
+          "id": "d_ed_paneer_tikka",
+          "name": "Paneer Tikka Pizza (10 inch)",
+          "description": "Tandoori paneer, onion, capsicum and mozzarella. Medium spicy.",
+          "price": 450,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "party",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_paneer_tikka.jpg"
+        },
+        {
+          "id": "d_ed_spicy_chicken",
+          "name": "Peri Peri Chicken Pizza (10 inch)",
+          "description": "Peri peri chicken, red onion, jalapeno and mozzarella.",
+          "price": 490,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_spicy_chicken.jpg"
+        },
+        {
+          "id": "d_ed_pepperoni",
+          "name": "Chicken Pepperoni (10 inch)",
+          "description": "Chicken pepperoni, tomato sauce and mozzarella.",
+          "price": 520,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_pepperoni.jpg"
+        },
+        {
+          "id": "d_ed_veggie",
+          "name": "Garden Veggie Pizza (10 inch)",
+          "description": "Mushroom, olives, capsicum, sweet corn and onion on tomato and mozzarella.",
+          "price": 420,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_veggie.jpg"
+        },
+        {
+          "id": "d_ed_pesto",
+          "name": "Pesto Burrata Pizza (10 inch)",
+          "description": "Basil pine-nut pesto, cherry tomato and burrata added after baking.",
+          "price": 560,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": false,
+          "photo": "/dishes/d_ed_pesto.jpg"
+        },
+        {
+          "id": "d_ed_garlic_bread",
+          "name": "Cheesy Garlic Bread",
+          "description": "Sourdough with garlic butter and mozzarella, baked crisp.",
+          "price": 190,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_garlic_bread.jpg"
+        },
+        {
+          "id": "d_ed_arrabbiata",
+          "name": "Penne Arrabbiata",
+          "description": "Penne in a spicy tomato, garlic and chilli sauce.",
+          "price": 320,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_arrabbiata.jpg"
+        },
+        {
+          "id": "d_ed_alfredo_chicken",
+          "name": "Chicken Alfredo Penne",
+          "description": "Penne in a cream and parmesan sauce with grilled chicken.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_alfredo_chicken.jpg"
+        },
+        {
+          "id": "d_ed_caesar",
+          "name": "Chicken Caesar Salad",
+          "description": "Romaine, grilled chicken, parmesan, croutons and Caesar dressing.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "egg",
+            "fish"
+          ],
+          "tags": [
+            "light",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_caesar.jpg"
+        },
+        {
+          "id": "d_ed_pizza_two",
+          "name": "Pizza Night for Two",
+          "description": "Two 10-inch pizzas (Margherita and Garden Veggie), garlic bread and two colas.",
+          "price": 780,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "party",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_pizza_two.jpg"
+        },
+        {
+          "id": "d_ed_tiramisu",
+          "name": "Tiramisu",
+          "description": "Coffee-soaked sponge layered with mascarpone cream and cocoa.",
+          "price": 240,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "egg"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ed_tiramisu.jpg"
+        },
+        {
+          "id": "d_ed_cola",
+          "name": "Cola (300 ml)",
+          "description": "Chilled cola can.",
+          "price": 60,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [],
+          "tags": [],
+          "available": true,
+          "photo": "/dishes/d_ed_cola.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_little_jaggery",
+      "name": "Little Jaggery Desserts",
+      "area": "Jayanagar",
+      "cuisines": [
+        "Desserts",
+        "Indian Sweets"
+      ],
+      "rating": 4.6,
+      "prepMinutes": 10,
+      "distanceKm": 2,
+      "packagingFee": 15,
+      "dishes": [
+        {
+          "id": "d_lj_rasmalai",
+          "name": "Rasmalai (2 pcs)",
+          "description": "Soft chenna discs in chilled saffron milk with pistachio.",
+          "price": 140,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_rasmalai.jpg"
+        },
+        {
+          "id": "d_lj_gulab_jamun",
+          "name": "Gulab Jamun (2 pcs)",
+          "description": "Warm khoya jamuns in light cardamom syrup.",
+          "price": 90,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy",
+            "gluten"
+          ],
+          "tags": [
+            "sweet",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_gulab_jamun.jpg"
+        },
+        {
+          "id": "d_lj_mysore_pak",
+          "name": "Ghee Mysore Pak (4 pcs)",
+          "description": "Soft ghee Mysore pak made with gram flour and sugar. Melts on the tongue.",
+          "price": 160,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_mysore_pak.jpg"
+        },
+        {
+          "id": "d_lj_obbattu",
+          "name": "Holige with Ghee",
+          "description": "Thin flatbread stuffed with chana dal and jaggery, a spoon of ghee on top.",
+          "price": 90,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_obbattu.jpg"
+        },
+        {
+          "id": "d_lj_kulfi",
+          "name": "Malai Kulfi",
+          "description": "Slow-reduced milk kulfi with pistachio. Packed in a cold box.",
+          "price": 110,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_kulfi.jpg"
+        },
+        {
+          "id": "d_lj_jaggery_ice_cream",
+          "name": "Jaggery Coconut Ice Cream",
+          "description": "Small-batch ice cream with jaggery and roasted coconut. Packed in a cold box.",
+          "price": 150,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_jaggery_ice_cream.jpg"
+        },
+        {
+          "id": "d_lj_brownie",
+          "name": "Walnut Brownie",
+          "description": "Dense dark chocolate brownie with walnuts. Contains egg.",
+          "price": 130,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "egg",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_brownie.jpg"
+        },
+        {
+          "id": "d_lj_eggless_brownie",
+          "name": "Eggless Chocolate Brownie",
+          "description": "Fudgy eggless brownie, no nuts.",
+          "price": 130,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_eggless_brownie.jpg"
+        },
+        {
+          "id": "d_lj_cheesecake",
+          "name": "Baked Mango Cheesecake",
+          "description": "Baked cheesecake with a mango layer on a biscuit base.",
+          "price": 220,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "egg"
+          ],
+          "tags": [
+            "sweet",
+            "party"
+          ],
+          "available": false,
+          "photo": "/dishes/d_lj_cheesecake.jpg"
+        },
+        {
+          "id": "d_lj_payasam",
+          "name": "Semiya Payasam",
+          "description": "Vermicelli cooked in milk with cardamom, cashew and raisins. Served warm or chilled.",
+          "price": 110,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_payasam.jpg"
+        },
+        {
+          "id": "d_lj_fruit_bowl",
+          "name": "Seasonal Fruit Bowl",
+          "description": "Cut seasonal fruit with a squeeze of lime. Nothing added.",
+          "price": 120,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [],
+          "tags": [
+            "light",
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_fruit_bowl.jpg"
+        },
+        {
+          "id": "d_lj_dessert_box",
+          "name": "Sweet Box for Two",
+          "description": "Two rasmalai, two gulab jamun and two pieces of Mysore pak.",
+          "price": 360,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "dairy",
+            "gluten",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_dessert_box.jpg"
+        },
+        {
+          "id": "d_lj_badam_milk",
+          "name": "Badam Milk",
+          "description": "Warm or chilled milk with ground almonds and saffron.",
+          "price": 90,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_lj_badam_milk.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_saatvik_thali",
+      "name": "Saatvik Thali Ghar",
+      "area": "Basavanagudi",
+      "cuisines": [
+        "Gujarati",
+        "Rajasthani",
+        "Jain"
+      ],
+      "rating": 4.5,
+      "prepMinutes": 20,
+      "distanceKm": 3,
+      "packagingFee": 15,
+      "dishes": [
+        {
+          "id": "d_st_jain_thali",
+          "name": "Jain Thali",
+          "description": "Dal, two sabzis, kadhi, rotis, rice, salad and sweet. No onion, garlic or roots.",
+          "price": 280,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_jain_thali.jpg"
+        },
+        {
+          "id": "d_st_gujarati_thali",
+          "name": "Gujarati Thali",
+          "description": "Dal, kadhi, three sabzis, farsan, rotlis, rice and sweet. Mildly sweet and tangy.",
+          "price": 320,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_gujarati_thali.jpg"
+        },
+        {
+          "id": "d_st_jain_thali_two",
+          "name": "Jain Thali for Two",
+          "description": "Two full Jain thalis, packed separately. No onion, garlic or root vegetables.",
+          "price": 540,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_jain_thali_two.jpg"
+        },
+        {
+          "id": "d_st_dal_baati",
+          "name": "Dal Baati Churma",
+          "description": "Baked wheat baatis with panchmel dal and sweet churma. Jain on request.",
+          "price": 260,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_dal_baati.jpg"
+        },
+        {
+          "id": "d_st_jain_paneer",
+          "name": "Jain Paneer Tomato Sabzi",
+          "description": "Paneer in tomato and cashew gravy. No onion, garlic or ginger.",
+          "price": 240,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_jain_paneer.jpg"
+        },
+        {
+          "id": "d_st_jain_dal",
+          "name": "Jain Toor Dal",
+          "description": "Gujarati toor dal, sweet-sour, tempered with cumin and hing.",
+          "price": 140,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "comfort",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_jain_dal.jpg"
+        },
+        {
+          "id": "d_st_moong_dal_chilla",
+          "name": "Moong Dal Chilla (Jain)",
+          "description": "Two moong dal pancakes with capsicum and coriander. High protein, green chutney.",
+          "price": 150,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_moong_dal_chilla.jpg"
+        },
+        {
+          "id": "d_st_khaman",
+          "name": "Khaman Dhokla",
+          "description": "Soft steamed gram flour cakes with mustard, green chilli and coriander.",
+          "price": 100,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [],
+          "tags": [
+            "light",
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_khaman.jpg"
+        },
+        {
+          "id": "d_st_khandvi",
+          "name": "Khandvi",
+          "description": "Thin gram flour rolls with mustard, sesame and coconut.",
+          "price": 120,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy",
+            "sesame"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_khandvi.jpg"
+        },
+        {
+          "id": "d_st_phulka",
+          "name": "Phulka (4 pcs)",
+          "description": "Thin whole wheat rotis, puffed on the flame. Ghee on request.",
+          "price": 60,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_phulka.jpg"
+        },
+        {
+          "id": "d_st_jain_pulao",
+          "name": "Jain Vegetable Pulao",
+          "description": "Basmati with peas, capsicum and beans. No onion, garlic or roots.",
+          "price": 180,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_jain_pulao.jpg"
+        },
+        {
+          "id": "d_st_masala_chaas",
+          "name": "Masala Chaas",
+          "description": "Thin buttermilk with roasted cumin. Jain friendly.",
+          "price": 40,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_masala_chaas.jpg"
+        },
+        {
+          "id": "d_st_shrikhand",
+          "name": "Kesar Shrikhand",
+          "description": "Hung curd sweetened with saffron and cardamom.",
+          "price": 90,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_st_shrikhand.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_karavali_catch",
+      "name": "Karavali Catch",
+      "area": "Malleshwaram",
+      "cuisines": [
+        "Mangalorean",
+        "Coastal",
+        "Seafood"
+      ],
+      "rating": 4.4,
+      "prepMinutes": 30,
+      "distanceKm": 4.1,
+      "packagingFee": 25,
+      "dishes": [
+        {
+          "id": "d_kc_kori_rotti",
+          "name": "Kori Rotti",
+          "description": "Chicken in a coconut and red chilli curry with crisp dry rice wafers.",
+          "price": 340,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [],
+          "tags": [
+            "dinner",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_kori_rotti.jpg"
+        },
+        {
+          "id": "d_kc_chicken_ghee_roast",
+          "name": "Chicken Ghee Roast",
+          "description": "Chicken roasted in byadgi chilli and ghee. Rich, tangy, medium-hot.",
+          "price": 360,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_chicken_ghee_roast.jpg"
+        },
+        {
+          "id": "d_kc_paneer_ghee_roast",
+          "name": "Paneer Ghee Roast",
+          "description": "Paneer in Mangalorean ghee roast masala.",
+          "price": 300,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_paneer_ghee_roast.jpg"
+        },
+        {
+          "id": "d_kc_fish_thali",
+          "name": "Fish Thali",
+          "description": "Fish curry, one fried fish, red rice, sukka, rasam and buttermilk.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "fish",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_fish_thali.jpg"
+        },
+        {
+          "id": "d_kc_bangude_fry",
+          "name": "Bangude Rava Fry",
+          "description": "Whole mackerel in red masala, rava-coated and pan-fried.",
+          "price": 260,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "fish",
+            "gluten"
+          ],
+          "tags": [
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_bangude_fry.jpg"
+        },
+        {
+          "id": "d_kc_anjal_tawa",
+          "name": "Anjal Tawa Fry",
+          "description": "Seer fish steak in red masala, pan-fried on the tawa.",
+          "price": 420,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "fish"
+          ],
+          "tags": [
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_anjal_tawa.jpg"
+        },
+        {
+          "id": "d_kc_prawn_sukka",
+          "name": "Prawn Sukka",
+          "description": "Prawns cooked dry with roasted coconut and spices.",
+          "price": 420,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "shellfish"
+          ],
+          "tags": [
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_prawn_sukka.jpg"
+        },
+        {
+          "id": "d_kc_crab_curry",
+          "name": "Crab Curry",
+          "description": "Whole crab in a coconut and tamarind gravy. Messy and worth it.",
+          "price": 520,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "shellfish"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": false,
+          "photo": "/dishes/d_kc_crab_curry.jpg"
+        },
+        {
+          "id": "d_kc_neer_dosa",
+          "name": "Neer Dosa (4 pcs)",
+          "description": "Thin, soft rice crepes. Perfect for scooping curry.",
+          "price": 80,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_neer_dosa.jpg"
+        },
+        {
+          "id": "d_kc_veg_sukka",
+          "name": "Mixed Veg Sukka",
+          "description": "Vegetables cooked dry with roasted coconut and Mangalorean masala.",
+          "price": 200,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_veg_sukka.jpg"
+        },
+        {
+          "id": "d_kc_red_rice",
+          "name": "Boiled Red Rice",
+          "description": "Coastal red parboiled rice. Nutty and filling.",
+          "price": 80,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_red_rice.jpg"
+        },
+        {
+          "id": "d_kc_dinner_two",
+          "name": "Coastal Dinner for Two",
+          "description": "Chicken ghee roast, bangude fry, eight neer dosas and one red rice.",
+          "price": 780,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "dairy",
+            "fish",
+            "gluten"
+          ],
+          "tags": [
+            "dinner",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_dinner_two.jpg"
+        },
+        {
+          "id": "d_kc_kokum",
+          "name": "Kokum Sherbet",
+          "description": "Chilled kokum cooler, sweet and tart.",
+          "price": 60,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_kc_kokum.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_seekh_and_sigri",
+      "name": "Seekh & Sigri",
+      "area": "Whitefield",
+      "cuisines": [
+        "North Indian",
+        "Kebabs",
+        "Mughlai"
+      ],
+      "rating": 4.2,
+      "prepMinutes": 30,
+      "distanceKm": 2.3,
+      "packagingFee": 25,
+      "dishes": [
+        {
+          "id": "d_ss_chicken_tikka",
+          "name": "Chicken Tikka (6 pcs)",
+          "description": "Boneless chicken in yoghurt marinade, charred in the tandoor. Mint chutney included.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "party",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_chicken_tikka.jpg"
+        },
+        {
+          "id": "d_ss_tandoori_half",
+          "name": "Tandoori Chicken (Half)",
+          "description": "Half chicken on the bone, marinated overnight and roasted in the tandoor.",
+          "price": 340,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_tandoori_half.jpg"
+        },
+        {
+          "id": "d_ss_mutton_seekh",
+          "name": "Mutton Seekh Kebab (4 pcs)",
+          "description": "Minced goat with green chilli and herbs, cooked on skewers.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [],
+          "tags": [
+            "high_protein",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_mutton_seekh.jpg"
+        },
+        {
+          "id": "d_ss_paneer_tikka",
+          "name": "Paneer Tikka (6 pcs)",
+          "description": "Paneer, onion and capsicum in tandoori marinade, grilled with char.",
+          "price": 290,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "high_protein",
+            "light",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_paneer_tikka.jpg"
+        },
+        {
+          "id": "d_ss_soya_chaap",
+          "name": "Malai Soya Chaap",
+          "description": "Soya chaap in a creamy cashew marinade, grilled in the tandoor.",
+          "price": 270,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "soy",
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "high_protein",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_soya_chaap.jpg"
+        },
+        {
+          "id": "d_ss_dahi_kebab",
+          "name": "Dahi Kebab (4 pcs)",
+          "description": "Hung curd patties with green chilli, crisp outside and soft inside.",
+          "price": 240,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "dairy",
+            "gluten"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_dahi_kebab.jpg"
+        },
+        {
+          "id": "d_ss_rogan_josh",
+          "name": "Mutton Rogan Josh",
+          "description": "Goat cooked in Kashmiri chilli and whole spices. Deep red, not too hot.",
+          "price": 420,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "dinner",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_rogan_josh.jpg"
+        },
+        {
+          "id": "d_ss_chicken_changezi",
+          "name": "Chicken Changezi",
+          "description": "Tandoori chicken finished in a rich onion, cream and cashew gravy.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "dinner",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_chicken_changezi.jpg"
+        },
+        {
+          "id": "d_ss_dal_tadka",
+          "name": "Dal Tadka",
+          "description": "Yellow dal tempered with garlic, cumin and red chilli.",
+          "price": 200,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [],
+          "tags": [
+            "comfort",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_dal_tadka.jpg"
+        },
+        {
+          "id": "d_ss_laccha_paratha",
+          "name": "Laccha Paratha",
+          "description": "Layered whole wheat paratha from the tandoor.",
+          "price": 60,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_laccha_paratha.jpg"
+        },
+        {
+          "id": "d_ss_garlic_naan",
+          "name": "Garlic Naan",
+          "description": "Tandoor naan with garlic and coriander.",
+          "price": 70,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Bread",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_garlic_naan.jpg"
+        },
+        {
+          "id": "d_ss_kebab_platter_two",
+          "name": "Kebab Platter for Two",
+          "description": "Chicken tikka, mutton seekh, paneer tikka, two laccha parathas and salad.",
+          "price": 790,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "dairy",
+            "gluten"
+          ],
+          "tags": [
+            "party",
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_kebab_platter_two.jpg"
+        },
+        {
+          "id": "d_ss_shahi_tukda",
+          "name": "Shahi Tukda",
+          "description": "Ghee-fried bread with rabri and pistachio.",
+          "price": 140,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ss_shahi_tukda.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_chatpata_gali",
+      "name": "Chatpata Gali",
+      "area": "JP Nagar",
+      "cuisines": [
+        "Street Food",
+        "Chaat"
+      ],
+      "rating": 4.2,
+      "prepMinutes": 15,
+      "distanceKm": 2.7,
+      "packagingFee": 15,
+      "dishes": [
+        {
+          "id": "d_cp_pani_puri",
+          "name": "Pani Puri (8 pcs)",
+          "description": "Crisp puris, potato-chana filling, tangy mint water packed separately so nothing goes soggy.",
+          "price": 80,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_pani_puri.jpg"
+        },
+        {
+          "id": "d_cp_jain_pani_puri",
+          "name": "Jain Pani Puri (8 pcs)",
+          "description": "Puris with moong sprouts instead of potato. Mint water packed separately.",
+          "price": 90,
+          "veg": true,
+          "jain": true,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_jain_pani_puri.jpg"
+        },
+        {
+          "id": "d_cp_sev_puri",
+          "name": "Sev Puri",
+          "description": "Flat puris topped with potato, chutneys, onion and sev. Assemble on arrival.",
+          "price": 90,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_sev_puri.jpg"
+        },
+        {
+          "id": "d_cp_dahi_puri",
+          "name": "Dahi Puri",
+          "description": "Puris filled with potato, sweet curd and chutneys.",
+          "price": 100,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "party",
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_dahi_puri.jpg"
+        },
+        {
+          "id": "d_cp_pav_bhaji",
+          "name": "Pav Bhaji",
+          "description": "Buttery mashed vegetable bhaji with two toasted pavs, onion and lemon.",
+          "price": 160,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_pav_bhaji.jpg"
+        },
+        {
+          "id": "d_cp_jain_pav_bhaji",
+          "name": "Jain Pav Bhaji",
+          "description": "Bhaji made with raw banana and vegetables, no potato, onion or garlic. Two pavs.",
+          "price": 170,
+          "veg": true,
+          "jain": true,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_jain_pav_bhaji.jpg"
+        },
+        {
+          "id": "d_cp_vada_pav",
+          "name": "Vada Pav (2 pcs)",
+          "description": "Spiced potato vadas in pav with dry garlic chutney and fried chilli.",
+          "price": 90,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_vada_pav.jpg"
+        },
+        {
+          "id": "d_cp_chole_bhature",
+          "name": "Chole Bhature",
+          "description": "Two fluffy fried bhaturas with spicy chole and onion pickle.",
+          "price": 180,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_chole_bhature.jpg"
+        },
+        {
+          "id": "d_cp_samosa_chaat",
+          "name": "Samosa Chaat",
+          "description": "Crushed samosa with chole, curd, chutneys and sev.",
+          "price": 120,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_samosa_chaat.jpg"
+        },
+        {
+          "id": "d_cp_bhel",
+          "name": "Bhel Puri",
+          "description": "Puffed rice, sev, onion, tomato and chutneys. Mixed fresh, packed dry.",
+          "price": 80,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "gluten",
+            "peanut"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_bhel.jpg"
+        },
+        {
+          "id": "d_cp_dabeli",
+          "name": "Kutchi Dabeli",
+          "description": "Sweet-spicy potato in pav with roasted peanuts and pomegranate.",
+          "price": 70,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "peanut",
+            "dairy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_dabeli.jpg"
+        },
+        {
+          "id": "d_cp_masala_chai",
+          "name": "Masala Chai",
+          "description": "Milk tea with ginger and cardamom.",
+          "price": 40,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_masala_chai.jpg"
+        },
+        {
+          "id": "d_cp_jalebi",
+          "name": "Jalebi (100g)",
+          "description": "Crisp jalebis in saffron syrup. Best eaten within 20 minutes.",
+          "price": 80,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_cp_jalebi.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_lemongrass_lane",
+      "name": "Lemongrass Lane",
+      "area": "Hebbal",
+      "cuisines": [
+        "Thai",
+        "Pan-Asian"
+      ],
+      "rating": 4.3,
+      "prepMinutes": 25,
+      "distanceKm": 3.8,
+      "packagingFee": 25,
+      "dishes": [
+        {
+          "id": "d_ll_green_curry_veg",
+          "name": "Thai Green Curry (Veg)",
+          "description": "Vegetables and tofu in green curry with coconut milk and Thai basil. No fish sauce.",
+          "price": 340,
+          "veg": true,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "soy"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_green_curry_veg.jpg"
+        },
+        {
+          "id": "d_ll_green_curry_chicken",
+          "name": "Thai Green Curry (Chicken)",
+          "description": "Chicken and vegetables in green curry with coconut milk, fish sauce and basil.",
+          "price": 380,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "fish",
+            "shellfish"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_green_curry_chicken.jpg"
+        },
+        {
+          "id": "d_ll_red_curry_prawn",
+          "name": "Thai Red Curry (Prawn)",
+          "description": "Prawns in red curry with bamboo shoot and coconut milk.",
+          "price": 440,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "shellfish",
+            "fish"
+          ],
+          "tags": [
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_red_curry_prawn.jpg"
+        },
+        {
+          "id": "d_ll_jasmine_rice",
+          "name": "Steamed Jasmine Rice",
+          "description": "Fragrant Thai jasmine rice.",
+          "price": 120,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Rice",
+          "allergens": [],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_jasmine_rice.jpg"
+        },
+        {
+          "id": "d_ll_pad_thai_veg",
+          "name": "Pad Thai (Veg)",
+          "description": "Rice noodles with tofu, bean sprouts, tamarind and crushed peanuts. No egg.",
+          "price": 320,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "peanut",
+            "soy"
+          ],
+          "tags": [
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_pad_thai_veg.jpg"
+        },
+        {
+          "id": "d_ll_pad_thai_chicken",
+          "name": "Pad Thai (Chicken)",
+          "description": "Rice noodles with chicken, egg, tamarind, fish sauce and crushed peanuts.",
+          "price": 360,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "peanut",
+            "egg",
+            "fish",
+            "soy"
+          ],
+          "tags": [
+            "comfort",
+            "dinner"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_pad_thai_chicken.jpg"
+        },
+        {
+          "id": "d_ll_chicken_satay",
+          "name": "Chicken Satay (4 skewers)",
+          "description": "Grilled chicken skewers with peanut sauce and cucumber relish.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "peanut",
+            "soy"
+          ],
+          "tags": [
+            "high_protein",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_chicken_satay.jpg"
+        },
+        {
+          "id": "d_ll_tom_yum_veg",
+          "name": "Tom Yum Soup (Veg)",
+          "description": "Hot and sour lemongrass soup with mushrooms. Light but properly spicy.",
+          "price": 220,
+          "veg": true,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "soy"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_tom_yum_veg.jpg"
+        },
+        {
+          "id": "d_ll_tom_kha_chicken",
+          "name": "Tom Kha Gai",
+          "description": "Chicken in a mild coconut and galangal soup.",
+          "price": 260,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "fish"
+          ],
+          "tags": [
+            "light",
+            "comfort"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_tom_kha_chicken.jpg"
+        },
+        {
+          "id": "d_ll_papaya_salad",
+          "name": "Som Tam (Veg)",
+          "description": "Raw papaya, tomato and long beans pounded with lime and chilli. Peanuts on top.",
+          "price": 240,
+          "veg": true,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Starter",
+          "allergens": [
+            "peanut"
+          ],
+          "tags": [
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_papaya_salad.jpg"
+        },
+        {
+          "id": "d_ll_basil_chicken",
+          "name": "Basil Chicken with Rice",
+          "description": "Minced chicken stir-fried with holy basil and chilli, over jasmine rice with fried egg.",
+          "price": 340,
+          "veg": false,
+          "jain": false,
+          "spice": 3,
+          "serves": 1,
+          "category": "Combo",
+          "allergens": [
+            "soy",
+            "egg",
+            "fish"
+          ],
+          "tags": [
+            "dinner",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_basil_chicken.jpg"
+        },
+        {
+          "id": "d_ll_thai_two",
+          "name": "Thai Dinner for Two",
+          "description": "Green curry (chicken), veg pad thai, two jasmine rice and chicken satay.",
+          "price": 790,
+          "veg": false,
+          "jain": false,
+          "spice": 2,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "peanut",
+            "soy",
+            "fish",
+            "shellfish"
+          ],
+          "tags": [
+            "dinner",
+            "party"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_thai_two.jpg"
+        },
+        {
+          "id": "d_ll_mango_sticky",
+          "name": "Mango Sticky Rice",
+          "description": "Sweet sticky rice with fresh mango and coconut cream.",
+          "price": 220,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Dessert",
+          "allergens": [
+            "sesame"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_mango_sticky.jpg"
+        },
+        {
+          "id": "d_ll_iced_tea",
+          "name": "Thai Iced Tea",
+          "description": "Strong spiced tea with condensed milk over ice.",
+          "price": 150,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_ll_iced_tea.jpg"
+        }
+      ]
+    },
+    {
+      "id": "r_daybreak_kitchen",
+      "name": "Daybreak Kitchen",
+      "area": "Bellandur",
+      "cuisines": [
+        "Cafe",
+        "Breakfast",
+        "Continental"
+      ],
+      "rating": 4.3,
+      "prepMinutes": 15,
+      "distanceKm": 1.6,
+      "packagingFee": 15,
+      "dishes": [
+        {
+          "id": "d_dk_masala_omelette",
+          "name": "Masala Omelette with Toast",
+          "description": "Three-egg omelette with onion, tomato and green chilli. Two slices of buttered toast.",
+          "price": 190,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "egg",
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "breakfast",
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_masala_omelette.jpg"
+        },
+        {
+          "id": "d_dk_eggs_benedict",
+          "name": "Eggs Benedict",
+          "description": "Poached eggs, chicken ham and hollandaise on an English muffin.",
+          "price": 320,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "egg",
+            "gluten",
+            "dairy"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_eggs_benedict.jpg"
+        },
+        {
+          "id": "d_dk_avocado_toast",
+          "name": "Avocado Toast",
+          "description": "Sourdough with smashed avocado, cherry tomato, chilli flakes and seeds.",
+          "price": 280,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "sesame"
+          ],
+          "tags": [
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_avocado_toast.jpg"
+        },
+        {
+          "id": "d_dk_paneer_bhurji_sandwich",
+          "name": "Paneer Bhurji Sandwich",
+          "description": "Spiced scrambled paneer in toasted multigrain bread.",
+          "price": 200,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "gluten"
+          ],
+          "tags": [
+            "high_protein",
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_paneer_bhurji_sandwich.jpg"
+        },
+        {
+          "id": "d_dk_chicken_sandwich",
+          "name": "Grilled Chicken Pesto Sandwich",
+          "description": "Grilled chicken, basil pesto and lettuce on ciabatta.",
+          "price": 280,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "high_protein"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_chicken_sandwich.jpg"
+        },
+        {
+          "id": "d_dk_poha",
+          "name": "Kanda Poha",
+          "description": "Flattened rice with onion, peanuts, curry leaves and lemon. Light breakfast.",
+          "price": 110,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "peanut"
+          ],
+          "tags": [
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_poha.jpg"
+        },
+        {
+          "id": "d_dk_upma",
+          "name": "Vegetable Upma",
+          "description": "Semolina cooked with vegetables, mustard and curry leaves.",
+          "price": 100,
+          "veg": true,
+          "jain": false,
+          "spice": 1,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_upma.jpg"
+        },
+        {
+          "id": "d_dk_overnight_oats",
+          "name": "Overnight Oats",
+          "description": "Oats soaked in milk with banana, honey and almonds.",
+          "price": 180,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "tree_nut"
+          ],
+          "tags": [
+            "breakfast",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_overnight_oats.jpg"
+        },
+        {
+          "id": "d_dk_pancakes",
+          "name": "Buttermilk Pancakes",
+          "description": "Three fluffy pancakes with maple syrup and butter.",
+          "price": 240,
+          "veg": false,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "gluten",
+            "dairy",
+            "egg"
+          ],
+          "tags": [
+            "breakfast",
+            "sweet"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_pancakes.jpg"
+        },
+        {
+          "id": "d_dk_greek_yoghurt",
+          "name": "Greek Yoghurt Bowl",
+          "description": "Thick yoghurt with granola, berries and honey. About 18g protein.",
+          "price": 220,
+          "veg": true,
+          "jain": false,
+          "spice": 0,
+          "serves": 1,
+          "category": "Main",
+          "allergens": [
+            "dairy",
+            "gluten",
+            "tree_nut"
+          ],
+          "tags": [
+            "breakfast",
+            "high_protein",
+            "light"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_greek_yoghurt.jpg"
+        },
+        {
+          "id": "d_dk_breakfast_two",
+          "name": "Breakfast for Two",
+          "description": "Two masala omelettes with toast, one poha and two filter coffees.",
+          "price": 480,
+          "veg": false,
+          "jain": false,
+          "spice": 1,
+          "serves": 2,
+          "category": "Combo",
+          "allergens": [
+            "egg",
+            "gluten",
+            "dairy",
+            "peanut"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_breakfast_two.jpg"
+        },
+        {
+          "id": "d_dk_cappuccino",
+          "name": "Cappuccino",
+          "description": "Double shot with steamed milk. Lid sealed for travel.",
+          "price": 150,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_cappuccino.jpg"
+        },
+        {
+          "id": "d_dk_filter_coffee",
+          "name": "Filter Coffee",
+          "description": "Chicory-blend decoction with hot milk.",
+          "price": 70,
+          "veg": true,
+          "jain": true,
+          "spice": 0,
+          "serves": 1,
+          "category": "Drink",
+          "allergens": [
+            "dairy"
+          ],
+          "tags": [
+            "breakfast"
+          ],
+          "available": true,
+          "photo": "/dishes/d_dk_filter_coffee.jpg"
+        }
+      ]
+    }
+  ]
+}

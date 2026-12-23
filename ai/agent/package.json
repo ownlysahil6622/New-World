@@ -1,0 +1,13 @@
+{
+  "name": "@newworld/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@newworld/orders": "*"
+  }
+}

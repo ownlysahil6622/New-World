@@ -1,0 +1,244 @@
+{
+  "customers": [
+    {
+      "id": "c_demo1",
+      "name": "Ananya (demo)",
+      "area": "Jayanagar",
+      "tasteProfile": {
+        "diet": "veg",
+        "spiceLevel": 1,
+        "allergies": [
+          "peanut"
+        ],
+        "budgetPerPerson": 300
+      },
+      "orders": [
+        {
+          "id": "o_1001",
+          "restaurantId": "r_tulsi_tiffin_room",
+          "items": [
+            {
+              "dishId": "d_tt_masala_dosa",
+              "qty": 1
+            },
+            {
+              "dishId": "d_tt_filter_coffee",
+              "qty": 1
+            }
+          ],
+          "date": "2026-10-04"
+        },
+        {
+          "id": "o_1002",
+          "restaurantId": "r_field_and_fork",
+          "items": [
+            {
+              "dishId": "d_ff_paneer_tikka_bowl",
+              "qty": 1
+            }
+          ],
+          "date": "2026-10-15"
+        },
+        {
+          "id": "o_1003",
+          "restaurantId": "r_tulsi_tiffin_room",
+          "items": [
+            {
+              "dishId": "d_tt_masala_dosa",
+              "qty": 1
+            },
+            {
+              "dishId": "d_tt_filter_coffee",
+              "qty": 1
+            }
+          ],
+          "date": "2026-10-25"
+        },
+        {
+          "id": "o_1004",
+          "restaurantId": "r_sarson_dhaba",
+          "items": [
+            {
+              "dishId": "d_sd_dal_makhani",
+              "qty": 1
+            },
+            {
+              "dishId": "d_sd_butter_naan",
+              "qty": 2
+            }
+          ],
+          "date": "2026-11-07"
+        },
+        {
+          "id": "o_1005",
+          "restaurantId": "r_tulsi_tiffin_room",
+          "items": [
+            {
+              "dishId": "d_tt_masala_dosa",
+              "qty": 1
+            },
+            {
+              "dishId": "d_tt_filter_coffee",
+              "qty": 1
+            },
+            {
+              "dishId": "d_tt_kesari_bath",
+              "qty": 1
+            }
+          ],
+          "date": "2026-11-16"
+        },
+        {
+          "id": "o_1006",
+          "restaurantId": "r_little_jaggery",
+          "items": [
+            {
+              "dishId": "d_lj_rasmalai",
+              "qty": 1
+            }
+          ],
+          "date": "2026-11-28"
+        },
+        {
+          "id": "o_1007",
+          "restaurantId": "r_tulsi_tiffin_room",
+          "items": [
+            {
+              "dishId": "d_tt_masala_dosa",
+              "qty": 1
+            },
+            {
+              "dishId": "d_tt_filter_coffee",
+              "qty": 1
+            }
+          ],
+          "date": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "c_demo2",
+      "name": "Rohan (demo)",
+      "area": "Koramangala",
+      "tasteProfile": {
+        "diet": "non_veg",
+        "spiceLevel": 2,
+        "allergies": [
+          "shellfish"
+        ],
+        "budgetPerPerson": 400
+      },
+      "orders": [
+        {
+          "id": "o_2001",
+          "restaurantId": "r_saffron_handi",
+          "items": [
+            {
+              "dishId": "d_sh_chicken_dum_family",
+              "qty": 1
+            },
+            {
+              "dishId": "d_sh_chicken_65",
+              "qty": 1
+            }
+          ],
+          "date": "2026-09-26"
+        },
+        {
+          "id": "o_2002",
+          "restaurantId": "r_chilli_garlic_lane",
+          "items": [
+            {
+              "dishId": "d_cg_chicken_hakka",
+              "qty": 1
+            },
+            {
+              "dishId": "d_cg_chilli_chicken",
+              "qty": 1
+            }
+          ],
+          "date": "2026-10-10"
+        },
+        {
+          "id": "o_2003",
+          "restaurantId": "r_saffron_handi",
+          "items": [
+            {
+              "dishId": "d_sh_chicken_dum_family",
+              "qty": 1
+            },
+            {
+              "dishId": "d_sh_chicken_65",
+              "qty": 1
+            }
+          ],
+          "date": "2026-10-24"
+        },
+        {
+          "id": "o_2004",
+          "restaurantId": "r_ember_dough",
+          "items": [
+            {
+              "dishId": "d_ed_spicy_chicken",
+              "qty": 1
+            },
+            {
+              "dishId": "d_ed_garlic_bread",
+              "qty": 1
+            }
+          ],
+          "date": "2026-11-06"
+        },
+        {
+          "id": "o_2005",
+          "restaurantId": "r_saffron_handi",
+          "items": [
+            {
+              "dishId": "d_sh_chicken_dum_family",
+              "qty": 1
+            },
+            {
+              "dishId": "d_sh_chicken_65",
+              "qty": 1
+            },
+            {
+              "dishId": "d_sh_phirni",
+              "qty": 2
+            }
+          ],
+          "date": "2026-11-21"
+        },
+        {
+          "id": "o_2006",
+          "restaurantId": "r_backwater_spoon",
+          "items": [
+            {
+              "dishId": "d_bw_chicken_roast",
+              "qty": 1
+            },
+            {
+              "dishId": "d_bw_kerala_parotta",
+              "qty": 2
+            }
+          ],
+          "date": "2026-12-05"
+        },
+        {
+          "id": "o_2007",
+          "restaurantId": "r_saffron_handi",
+          "items": [
+            {
+              "dishId": "d_sh_chicken_dum_family",
+              "qty": 1
+            },
+            {
+              "dishId": "d_sh_chicken_65",
+              "qty": 1
+            }
+          ],
+          "date": "2026-12-19"
+        }
+      ]
+    }
+  ]
+}

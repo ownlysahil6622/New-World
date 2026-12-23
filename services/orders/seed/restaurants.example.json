@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "city": "Bengaluru",
+  "restaurants": [
+    {
+      "id": "rst_example-andhra-kitchen",
+      "name": "Example Andhra Kitchen",
+      "area": "Indiranagar",
+      "location": { "lat": 12.9719, "lng": 77.6412 },
+      "cuisines": ["andhra", "biryani"],
+      "prepTimeMinutes": 18,
+      "packagingFeeRupees": 20,
+      "openHours": { "open": "11:00", "close": "23:30" },
+      "blurb": "Fake example. Andhra-style biryani and curries, generous with chilli.",
+      "dishes": [
+        {
+          "id": "dsh_example-chicken-dum-biryani",
+          "name": "Chicken dum biryani",
+          "description": "Seeraga samba rice slow-cooked with bone-in chicken, mint and fried onion. Serves one hungry person. Comes with raita.",
+          "priceRupees": 289,
+          "diet": "non_veg",
+          "spiceLevel": 2,
+          "allergens": ["dairy"],
+          "serves": 1,
+          "portion": "650 g",
+          "course": "main",
+          "tags": ["biryani", "chicken", "dum", "rice"],
+          "photo": { "placeholder": true, "alt": "Chicken biryani in a copper handi with raita on the side" },
+          "available": true
+        },
+        {
+          "id": "dsh_example-paneer-65",
+          "name": "Paneer 65",
+          "description": "Cubes of soft paneer fried in a red chilli and curry-leaf batter. Crisp outside, hot and tangy.",
+          "priceRupees": 229,
+          "diet": "veg",
+          "spiceLevel": 3,
+          "allergens": ["dairy", "gluten"],
+          "serves": 2,
+          "portion": "10 pieces",
+          "course": "starter",
+          "tags": ["paneer", "fried", "starter"],
+          "photo": { "placeholder": true, "alt": "Red-coated fried paneer cubes with curry leaves" },
+          "available": true
+        }
+      ]
+    }
+  ]
+}
