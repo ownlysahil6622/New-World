@@ -1,7 +1,7 @@
 "use client";
-// Round 3: thumbs on every agent reply, the usage switch and "Send to Steve" in the You panel,
+// Round 3: "Was this right?" after the latest reply, the usage switch and "Send to Steve" in the You panel,
 // and the one-time prototype note. Everything stays on the phone (lib/track.ts).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { buildReport, clearEvents, copyReport, downloadReport, events, setTrackingOn, shareReport, trackingOn, type FeedbackReason } from "../../lib/track";
 
 const REASONS: FeedbackReason[] = ["Didn't understand", "Wrong food", "Too expensive", "Too slow", "Other"];
@@ -22,12 +22,27 @@ function Thumb({ down }: { down?: boolean }) {
 
 export type Rating = { rating: "up" | "down"; reasons?: FeedbackReason[]; note?: string };
 
-/** 👍 / 👎 under an agent reply. 👎 opens "What went wrong?" with chips and a line of text. */
+/**
+ * "Was this right? 👍 👎" once, after the latest turn's cards (review r3 fix 4). 👎 opens
+ * "What went wrong?" with chips and a line of text, scrolled into view.
+ */
 export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rating) => void }) {
   const [open, setOpen] = useState(false);
   const [reasons, setReasons] = useState<FeedbackReason[]>([]);
   const [note, setNote] = useState("");
+  const [gone, setGone] = useState(false);
+  const panelRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }, [open]);
+  // Rated: "Thanks…" for 3s, then it fades out.
+  useEffect(() => {
+    if (!value || open) return;
+    const t = setTimeout(() => setGone(true), 3000);
+    return () => clearTimeout(t);
+  }, [value, open]);
   if (value && !open) {
+    if (gone) return null;
     return (
       <p className="fb fb--done caption" role="status">
         {value.rating === "up" ? "Thanks. Glad that helped." : "Thanks. The team will see this."}
@@ -38,16 +53,18 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
     <div className="fb">
       {!open && (
         <div className="fb__thumbs">
-          <button type="button" className="fb__btn" aria-label="Good reply" onClick={() => onRate({ rating: "up" })}>
+          <span className="fb__ask">Was this right?</span>
+          <button type="button" className="fb__btn" aria-label="Yes, this was right" onClick={() => onRate({ rating: "up" })}>
             <Thumb />
           </button>
-          <button type="button" className="fb__btn" aria-label="Bad reply. Tell us what went wrong." aria-expanded={open} onClick={() => setOpen(true)}>
+          <button type="button" className="fb__btn" aria-label="No. Tell us what went wrong." aria-expanded={open} onClick={() => setOpen(true)}>
             <Thumb down />
           </button>
         </div>
       )}
       {open && (
         <form
+          ref={panelRef}
           className="fb__panel card--in"
           onSubmit={(e) => {
             e.preventDefault();
@@ -74,8 +91,8 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
           </label>
           <input id="fb-note" className="field fb__note" placeholder="Tell us more (optional)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="fb__actions">
-            <button type="submit" className="chip">
-              <span>Send</span>
+            <button type="submit" className="btn fb__send">
+              Send
             </button>
             <button type="button" className="link" style={{ width: "auto" }} onClick={() => setOpen(false)}>
               Cancel
@@ -173,11 +190,12 @@ export function UsageSection() {
   );
 }
 
+/** One line above the dock, once. Any tap dismisses it (Chat.tsx). */
 export function FirstRunNote({ onClose }: { onClose: () => void }) {
   return (
-    <div className="firstrun card--in" role="status">
-      <p>This is a prototype. It records what you do here so the team can improve it. You can turn it off under You.</p>
-      <button type="button" className="link" style={{ width: "auto" }} onClick={onClose}>
+    <div className="firstrun" role="status">
+      <p>Prototype: we record taps to improve it. Change under You.</p>
+      <button type="button" className="link" onClick={onClose}>
         OK
       </button>
     </div>

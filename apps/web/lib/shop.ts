@@ -82,6 +82,7 @@ export function catalogue(orders: OrdersServiceImpl, customerId: string): Catalo
       return why ? { ...d, hiddenFor: why } : d;
     });
     const orderable = dishes.filter((d) => !d.hiddenFor && d.available);
+    const meals = orderable.filter((d) => d.course === "main" || d.course === "rice" || d.course === "combo");
     return {
       id: r.id,
       name: r.name,
@@ -92,7 +93,8 @@ export function catalogue(orders: OrdersServiceImpl, customerId: string): Catalo
       eta: computeEta(r.prepTimeMinutes, distanceKm),
       openNow,
       inRange,
-      fromPaise: orderable.length ? Math.min(...orderable.map((d) => d.pricePaise)) : 0,
+      // "from ₹40" was a raita: price the cheapest real meal (main, rice or combo), else omit (0).
+      fromPaise: meals.length ? Math.min(...meals.map((d) => d.pricePaise)) : 0,
       dishes,
     };
   });

@@ -1,6 +1,6 @@
 "use client";
 // 2030 home pieces: the voice control and the proactive card. Spec: docs/design/2030-spec.md §3–4.
-import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { Nudge } from "../../lib/api";
 import { etaRange, rupees } from "../../lib/format";
 import { DietMark } from "./parts";
@@ -21,15 +21,15 @@ export const VoiceControl = forwardRef<
   {
     state: VoiceUiState;
     lang: Lang;
+    /** The language pill shows only once listening has started (review r3 fix 2). */
+    showLang?: boolean;
     onLang: () => void;
     onStart: (mode: TalkMode) => void;
     onStop: () => void;
     onHold: () => void;
     onTypeInstead: () => void;
-    /** Right of the disc (round 3: the Explore entry). */
-    right?: ReactNode;
   }
->(function VoiceControl({ state, lang, onLang, onStart, onStop, onHold, onTypeInstead, right }, ref) {
+>(function VoiceControl({ state, lang, showLang, onLang, onStart, onStop, onHold, onTypeInstead }, ref) {
   const rings = useRef<HTMLSpanElement>(null);
   const press = useRef<{ at: number; started: boolean; timer?: ReturnType<typeof setTimeout> } | null>(null);
   useImperativeHandle(ref, () => ({
@@ -71,9 +71,13 @@ export const VoiceControl = forwardRef<
   return (
     <div className="voice" data-state={state}>
       <div className="voice__row">
-        <button type="button" className="voice__lang" onClick={onLang} aria-label={`Language: ${lang === "auto" ? "automatic" : lang === "en" ? "English" : "Hindi"}. Tap to change.`}>
-          {LANG_LABEL[lang]}
-        </button>
+        {showLang ? (
+          <button type="button" className="voice__lang" onClick={onLang} aria-label={`Language: ${lang === "auto" ? "automatic" : lang === "en" ? "English" : "Hindi"}. Tap to change.`}>
+            {LANG_LABEL[lang]}
+          </button>
+        ) : (
+          <span className="voice__spacer" aria-hidden="true" />
+        )}
         <button
           type="button"
           className="voice__disc"
@@ -111,7 +115,7 @@ export const VoiceControl = forwardRef<
             </svg>
           )}
         </button>
-        {right ?? <span className="voice__spacer" aria-hidden="true" />}
+        <span className="voice__spacer" aria-hidden="true" />
       </div>
       <button type="button" className="link voice__type" onClick={onTypeInstead}>
         Type instead
@@ -148,9 +152,8 @@ export function ProactiveCard({
           restaurantName={nudge.restaurant.name}
         />
       )}
-      <p className="card__meta">
-        <span>{nudge.restaurant.name}</span>
-        <span>{nudge.restaurant.area}</span>
+      <p className="hero__where">
+        {nudge.restaurant.name} · {nudge.restaurant.area}
       </p>
       <ul className="hero__line">
         {nudge.lines.map((l) => (

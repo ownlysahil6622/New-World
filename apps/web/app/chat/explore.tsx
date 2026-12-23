@@ -9,7 +9,7 @@ import type { CatalogueResponse } from "../../lib/shop";
 import { allergenWords, etaRange, rupees } from "../../lib/format";
 import { track } from "../../lib/track";
 import { DietMark, Spice, Stepper } from "./parts";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, familyFor, type Family } from "./tiles";
 
 // ---------- Cart (one restaurant per cart) ----------
 
@@ -103,6 +103,37 @@ const COURSE_LABEL: Record<Course, string> = {
   drink: "Drinks",
 };
 const cap = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+/** "0 km" reads as a bug: anything under a kilometre says so. */
+export const km = (d: number) => (d < 1 ? "Under 1 km" : `${d} km`);
+
+/**
+ * Cuisine row (review r3 fix 5): one chip per tile family, so no two chips look the same
+ * ("Mughlai" and "Biryani" were identical). A family matches any of its cuisines.
+ */
+const FAMILY_LABEL: Record<Exclude<Family, "neutral">, string> = {
+  biryani: "Biryani and Mughlai",
+  south: "South Indian",
+  tandoor: "North Indian",
+  wok: "Chinese and Asian",
+  italian: "Pizza and pasta",
+  healthy: "Bowls and salads",
+  thali: "Thali",
+  chaat: "Street food",
+  cafe: "Breakfast and cafe",
+  sweet: "Desserts",
+};
+type CuisineGroup = { family: Exclude<Family, "neutral">; label: string; cuisines: string[] };
+function cuisineGroups(cuisines: string[]): CuisineGroup[] {
+  const out: CuisineGroup[] = [];
+  for (const c of cuisines) {
+    const f = familyFor(c);
+    if (f === "neutral") continue;
+    const g = out.find((x) => x.family === f);
+    if (g) g.cuisines.push(c);
+    else out.push({ family: f, label: FAMILY_LABEL[f], cuisines: [c] });
+  }
+  return out;
+}
 
 // ---------- The panel ----------
 
@@ -136,9 +167,10 @@ export function Explore({
 }) {
   const [data, setData] = useState<CatalogueResponse | null>(cached?.customerId === customerId ? cached.data : null);
   const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
   const [orders, setOrders] = useState<PastOrder[] | null>(null);
   const [query, setQuery] = useState("");
-  const [cuisine, setCuisine] = useState<string | null>(null);
+  const [cuisine, setCuisine] = useState<CuisineGroup | null>(null);
   const [filters, setFilters] = useState<Set<Filter>>(new Set());
   const [ask, setAsk] = useState<null | { r: CatalogueRestaurant; d: MenuDish }>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -147,6 +179,7 @@ export function Explore({
   // Load (instant from cache on re-open, refreshed quietly).
   useEffect(() => {
     let live = true;
+    setLoadError(false);
     shopApi.catalogue(customerId).then(
       (r) => {
         cached = { customerId, data: r };
@@ -157,7 +190,7 @@ export function Explore({
     return () => {
       live = false;
     };
-  }, [customerId]);
+  }, [customerId, reload]);
   useEffect(() => {
     if (view.tab !== "orders") return;
     shopApi.orders(customerId).then(
@@ -169,8 +202,8 @@ export function Explore({
   // Focus in, Escape closes (or goes back from a menu).
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    return () => prev?.focus?.();
+    panelRef.current?.focus({ preventScroll: true });
+    return () => prev?.focus?.({ preventScroll: true });
   }, []);
   const backRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -221,7 +254,7 @@ export function Explore({
   const restaurants = useMemo(() => {
     if (!data) return [];
     return data.restaurants.filter((r) => {
-      if (cuisine && !r.cuisines.includes(cuisine)) return false;
+      if (cuisine && !r.cuisines.some((c) => cuisine.cuisines.includes(c))) return false;
       if (filters.has("fast") && r.eta.maxMinutes > FAST_MAX_MIN) return false;
       const ds = r.dishes.filter((d) => dishPasses(d, filters));
       if (!ds.length) return false;
@@ -237,20 +270,14 @@ export function Explore({
     return out.slice(0, 12);
   }, [data, restaurants, filters, q]);
 
-  const controls = data && (
-    <>
-      <div className="filters" role="group" aria-label="Filters">
-        {FILTERS.filter(([f]) => !(restaurant && f === "fast")).map(([f, label]) => (
-          <button key={f} type="button" className="fchip" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <ProfileLine profile={data.profile} />
-    </>
-  );
+  const filterChips = FILTERS.filter(([f]) => !(restaurant && f === "fast")).map(([f, label]) => (
+    <button key={f} type="button" className="fchip" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>
+      {label}
+    </button>
+  ));
+  const profileLine = data && <ProfileLine profile={data.profile} />;
   const qtyOf = (d: MenuDish) => cart?.items.find((i) => i.dishId === d.id)?.qty ?? 0;
-  const title = restaurant ? restaurant.name : view.tab === "orders" ? "Your orders" : "Explore";
+  const title = restaurant ? restaurant.name : view.tab === "orders" ? "Your orders" : "Browse";
 
   return (
     <div className="explore" role="dialog" aria-modal="true" aria-label={title} ref={panelRef} tabIndex={-1}>
@@ -268,22 +295,20 @@ export function Explore({
         <span className="explore__spacer" />
       </header>
 
-      {!restaurant && (
-        <div className="tabs" role="tablist" aria-label="Explore or your orders">
-          <button type="button" role="tab" aria-selected={view.tab === "browse"} onClick={() => (onView({ tab: "browse" }), track({ type: "tap", name: "tab_restaurants" }))}>
-            Restaurants
-          </button>
-          <button type="button" role="tab" aria-selected={view.tab === "orders"} onClick={() => (onView({ tab: "orders" }), track({ type: "tap", name: "tab_orders" }))}>
-            Your orders
-          </button>
-        </div>
-      )}
-
       <div className="explore__body" ref={bodyRef}>
         {view.tab === "orders" ? (
           <OrdersList orders={orders} busy={busy} onReorder={onReorder} onOpenMenu={(id) => onView({ tab: "browse", restaurantId: id })} />
         ) : !data ? (
-          <p className="caption explore__empty">{loadError ? "Couldn't load the menus. Check the connection and open Explore again." : "Loading menus…"}</p>
+          loadError ? (
+            <div className="explore__empty" role="alert">
+              <p className="caption">Couldn&apos;t load menus.</p>
+              <button type="button" className="btn btn--ghost explore__retry" onClick={() => (setReload((n) => n + 1), track({ type: "tap", name: "explore_retry" }))}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <p className="caption explore__empty">Loading menus…</p>
+          )
         ) : (
           <>
             {!restaurant && (
@@ -304,25 +329,28 @@ export function Explore({
               </label>
             )}
             {restaurant ? (
-              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} controls={controls} />
+              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} filterChips={filterChips} profileLine={profileLine} />
             ) : (
               <>
-                {controls}
+                <div className="filters" role="group" aria-label="Filters">
+                  {filterChips}
+                </div>
+                {profileLine}
                 <section aria-label="Cuisines">
                   <div className="cuisines">
-                    {data.cuisines.map((c) => (
+                    {cuisineGroups(data.cuisines).map((g) => (
                       <button
-                        key={c}
+                        key={g.family}
                         type="button"
                         className="cuisine"
-                        aria-pressed={cuisine === c}
+                        aria-pressed={cuisine?.family === g.family}
                         onClick={() => {
-                          setCuisine(cuisine === c ? null : c);
-                          track({ type: "tap", name: "cuisine", detail: c });
+                          setCuisine(cuisine?.family === g.family ? null : g);
+                          track({ type: "tap", name: "cuisine", detail: g.label });
                         }}
                       >
-                        <DishTile name={c} family={familyFor(c)} size="small" />
-                        <span>{cap(c)}</span>
+                        <DishTile name={g.label} family={g.family} size="small" />
+                        <span>{g.label}</span>
                       </button>
                     ))}
                   </div>
@@ -366,7 +394,7 @@ export function Explore({
                           <span className="rcard__body">
                             <span className="rcard__name">{r.name}</span>
                             <span className="rcard__meta">
-                              {r.area} · {r.distanceKm} km · {etaRange(r.eta)}
+                              {r.area} · {km(r.distanceKm)} · {etaRange(r.eta)}
                             </span>
                             <span className="rcard__meta">
                               {r.cuisines.map(cap).join(", ")}
@@ -427,11 +455,12 @@ function ProfileLine({ profile }: { profile: CatalogueResponse["profile"] }) {
   const bits: string[] = [];
   if (profile.jain) bits.push("Jain only");
   else if (profile.vegan) bits.push("Vegan only");
-  else if (profile.diet === "veg") bits.push("Vegetarian only");
+  else if (profile.diet === "veg") bits.push("Veg only");
   else if (profile.diet === "egg") bits.push("Veg and egg only");
   if (profile.allergens.length) bits.push(`no ${allergenWords(profile.allergens)}`);
   if (!bits.length) return null;
-  return <p className="allergy explore__allergy">{bits.join(", ")}: from your profile, always applied.</p>;
+  // One quiet line (review r3 fix 7). The amber box stays for allergy notes in the chat.
+  return <p className="explore__profile">{[...bits, "from your profile"].join(" · ")}</p>;
 }
 
 function Menu({
@@ -439,13 +468,15 @@ function Menu({
   filters,
   qtyOf,
   onQty,
-  controls,
+  filterChips,
+  profileLine,
 }: {
   r: CatalogueRestaurant;
   filters: Set<Filter>;
   qtyOf: (d: MenuDish) => number;
   onQty: (d: MenuDish, n: number) => void;
-  controls: ReactNode;
+  filterChips: ReactNode;
+  profileLine: ReactNode;
 }) {
   const closed = !r.openNow || !r.inRange;
   const dietHidden = r.dishes.filter((d) => d.hiddenFor && !d.hiddenFor.startsWith("Contains")).length;
@@ -458,20 +489,22 @@ function Menu({
     <div className="rmenu">
       <div className="rmenu__head">
         <p className="rcard__meta">
-          {r.area} · {r.distanceKm} km · {etaRange(r.eta)}
+          {r.area} · {km(r.distanceKm)} · {etaRange(r.eta)} · {r.cuisines.map(cap).join(", ")}
         </p>
-        <p className="rcard__meta">{r.cuisines.map(cap).join(", ")}</p>
-        <p className="desc">{r.blurb}</p>
         {closed && <p className="over">{!r.inRange ? "Too far to deliver to you." : "Closed right now."} You can look, not order.</p>}
       </div>
-      {controls}
-      <nav className="rmenu__jump" aria-label="Menu sections">
-        {sections.map((s) => (
-          <a key={s.course} href={`#c-${r.id}-${s.course}`} className="fchip">
-            {COURSE_LABEL[s.course]}
-          </a>
-        ))}
-      </nav>
+      <div className="rmenu__bar">
+        <div className="rmenu__chips" role="group" aria-label="Filters and menu sections">
+          {filterChips}
+          <span className="rmenu__rule" aria-hidden="true" />
+          {sections.map((s) => (
+            <a key={s.course} href={`#c-${r.id}-${s.course}`} className="fchip">
+              {COURSE_LABEL[s.course]}
+            </a>
+          ))}
+        </div>
+      </div>
+      {profileLine}
       {sections.map((s) => (
         <section key={s.course} id={`c-${r.id}-${s.course}`} aria-label={COURSE_LABEL[s.course]}>
           <h3 className="explore__h">{COURSE_LABEL[s.course]}</h3>
@@ -479,13 +512,8 @@ function Menu({
             {s.shown.map((d) => (
               <DishRow key={d.id} d={d} qty={qtyOf(d)} onQty={(n) => onQty(d, n)} disabled={closed} />
             ))}
-            {s.allergic.map((d) => (
-              <li key={d.id} className="mdish mdish--hidden">
-                <span className="mdish__name">{d.name}</span>
-                <span className="caption">{d.hiddenFor}</span>
-              </li>
-            ))}
           </ul>
+          {s.allergic.length > 0 && <HiddenNote dishes={s.allergic} />}
         </section>
       ))}
       {sections.length === 0 && <p className="caption explore__empty">Nothing here matches these filters.</p>}
@@ -494,6 +522,20 @@ function Menu({
           {dietHidden} {dietHidden === 1 ? "dish isn't" : "dishes aren't"} shown because of your diet.
         </p>
       )}
+    </div>
+  );
+}
+
+/** "1 hidden: contains peanuts". Tap to see which dishes (review r3 fix 7). */
+function HiddenNote({ dishes }: { dishes: MenuDish[] }) {
+  const [open, setOpen] = useState(false);
+  const why = [...new Set(dishes.map((d) => (d.hiddenFor ?? "").replace(/, hidden for you$/, "").toLowerCase()))].join("; ");
+  return (
+    <div className="hidden-note">
+      <button type="button" className="hidden-note__btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {dishes.length} hidden: {why}
+      </button>
+      {open && <p className="caption hidden-note__names">{dishes.map((d) => d.name).join(", ")}</p>}
     </div>
   );
 }

@@ -131,8 +131,10 @@ export function OptionCardView({
         />
       )}
       <div className="card__meta">
-        <span>{card.restaurant.name}</span>
-        <span>{card.restaurant.area}</span>
+        <span className="card__where">
+          {card.restaurant.name} · {card.restaurant.area}
+        </span>
+        {first && <Spice level={maxSpice(card)} />}
       </div>
       <h3 id={headingId} className="sr-only">
         {choice ? `Option ${choice}: ` : ""}
@@ -140,7 +142,7 @@ export function OptionCardView({
       </h3>
       <ul className="dishes">
         {card.dishes.map((d) => (
-          <li key={d.dishId} className="dish">
+          <li key={d.dishId} className="dish" data-long={editable && d.name.length > 18 ? "true" : undefined}>
             <DietMark diet={d.diet} />
             <span className="dish__name">{d.name}</span>
             {editable ? (
@@ -157,7 +159,6 @@ export function OptionCardView({
         ))}
       </ul>
       {first && <p className="desc">{first.description}</p>}
-      {first && <Spice level={maxSpice(card)} />}
       <hr className="divider" />
       <div className="total">
         <div>
@@ -248,11 +249,14 @@ export function ConfirmationCardView({
   comparePaise,
   byVoice,
   pulse,
+  requoting,
   onPay,
   onChange,
   onRefresh,
 }: {
   card: ConfirmationCard;
+  /** Re-opened from a collapsed line: Pay waits for the fresh total. */
+  requoting?: boolean;
   state: ConfirmState;
   previousTotalPaise?: number;
   comparePaise?: number;
@@ -323,12 +327,16 @@ export function ConfirmationCardView({
             type="button"
             key={pulse ? `pulse-${pulse}` : "pay"}
             className={`btn btn--hero${pulse ? " btn--pulse" : ""}`}
-            disabled={state === "paying"}
+            disabled={state === "paying" || requoting}
             onClick={onPay}
             aria-live="polite"
-            aria-label={state === "paying" ? "Opening UPI" : `Pay ${rupees(total)} with UPI (test payment)`}
+            aria-label={requoting ? "Checking the total" : state === "paying" ? "Opening UPI" : `Pay ${rupees(total)} with UPI (test payment)`}
           >
-            {state === "paying" ? (
+            {requoting ? (
+              <>
+                <span className="spinner" aria-hidden="true" /> Checking the total…
+              </>
+            ) : state === "paying" ? (
               <>
                 <span className="spinner" aria-hidden="true" /> Opening UPI…
               </>
@@ -342,7 +350,7 @@ export function ConfirmationCardView({
             </p>
           )}
           <button type="button" className="link" disabled={state === "paying"} onClick={onChange}>
-            Change
+            Change items
           </button>
         </>
       )}

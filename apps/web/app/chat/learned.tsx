@@ -7,13 +7,18 @@ import type { DemoSpeed } from "../../lib/me";
 import { DemoList, useSetupInfo } from "./setup";
 import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
-import { primeSpeech, speak } from "./voice";
+import { primeSpeech, speak, type Lang } from "./voice";
 import { UsageSection } from "./feedback";
 
 const SPICE: Array<[SpiceLevel, string]> = [
   [1, "Mild"],
   [2, "Medium"],
   [3, "Hot"],
+];
+const LANGS: Array<[Lang, string, string]> = [
+  ["auto", "Auto", "Automatic"],
+  ["en", "EN", "English"],
+  ["hi", "हि", "Hindi"],
 ];
 const spiceBucket = (l: SpiceLevel): SpiceLevel => (l <= 1 ? 1 : l >= 3 ? 3 : 2);
 
@@ -32,6 +37,9 @@ export function LearnedSheet({
   onEditAllergies,
   onHelp,
   onStartOver,
+  lang,
+  onLang,
+  onOrders,
   onClose,
 }: {
   learned: LearnedProfile | null;
@@ -49,6 +57,10 @@ export function LearnedSheet({
   onEditAllergies: () => void;
   onHelp: () => void;
   onStartOver: () => void;
+  lang: Lang;
+  onLang: (l: Lang) => void;
+  /** Past orders live here only (review r3 fix 8, Steve's call). */
+  onOrders: () => void;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -115,6 +127,16 @@ export function LearnedSheet({
             )}
           </section>
         )}
+
+        <button type="button" className="orders-row" onClick={onOrders}>
+          <span>
+            <strong>Your orders</strong>
+            <span className="caption">Past orders and one-tap reorder</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
 
         <section className="learned__allergy allergy" aria-label="Allergies, always filtered">
           <p>
@@ -311,6 +333,20 @@ export function LearnedSheet({
               Forget everything
             </button>
           )}
+        </section>
+
+        <section className="learned__row" aria-labelledby="l-lang">
+          <h3 id="l-lang" className="learned__h">
+            Language
+          </h3>
+          <div className="seg" role="radiogroup" aria-labelledby="l-lang">
+            {LANGS.map(([v, label, name]) => (
+              <button key={v} type="button" role="radio" aria-checked={lang === v} aria-label={name} onClick={() => lang !== v && onLang(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="caption">What I listen for when you talk. Pick हि if you speak Hindi.</p>
         </section>
 
         <section className="learned__row" aria-labelledby="l-speed">

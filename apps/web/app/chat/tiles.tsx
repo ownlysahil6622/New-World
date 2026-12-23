@@ -1,6 +1,7 @@
 "use client";
 // Honest dish tiles (spec 2030 §5): flat cuisine colour, one line-drawn vessel, the dish name,
-// and an "Illustration" label. Never pretends to be a photo. Real photos use the same 4:3 frame.
+// and an "Illustration" label. Never pretends to be a photo. On cards an illustration is 2:1 (review
+// round 3, Steve); real photos keep 4:3, except in the hero, where both are 2:1.
 import { useState, type ReactNode } from "react";
 import type { Photo } from "@newworld/orders/types";
 

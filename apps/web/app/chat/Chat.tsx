@@ -63,6 +63,10 @@ type Msg = { id: string; at: string } & (
       byVoice?: boolean;
       pulse?: number;
       source?: Source;
+      /** Re-opened after a newer card collapsed it. */
+      expanded?: boolean;
+      /** Re-pricing a re-opened bill: Pay waits for the fresh total. */
+      requoting?: boolean;
     }
   | { kind: "tracking"; orderId: string; group: number; step: number; status: string; detail: string; latest: boolean }
 );
@@ -141,8 +145,10 @@ export default function Chat() {
   const [pending, setPending] = useState<Pending>(null);
   const [voiceTurn, setVoiceTurn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [earlier, setEarlier] = useState(false);
-  const [restNames, setRestNames] = useState<Record<string, string>>({});
+  /** The language pill stays off home until the first time listening starts (review r3 fix 2). */
+  const [langShown, setLangShown] = useState(false);
+  /** Proactive guess still loading after 1.5s: ask the open question instead of a skeleton. */
+  const [nudgeSlow, setNudgeSlow] = useState(false);
   const [explore, setExplore] = useState<ExploreView | null>(null);
   const [cart, setCartState] = useState<Cart | null>(null);
   const [shopBusy, setShopBusy] = useState(false);
@@ -175,6 +181,8 @@ export default function Chat() {
   const requestLabel = useRef("");
   const sourceNext = useRef<Source>("chat");
   const quoteSeq = useRef(new Map<string, number>());
+  /** Typed a message: bring the big voice control back once the reply has arrived (fix 10). */
+  const restoreVoice = useRef(false);
 
   const setCart = useCallback((c: Cart | null) => {
     setCartState(c);
@@ -357,6 +365,24 @@ export default function Chat() {
     sendText(st.text);
   }
 
+  // Proactive guess slow (>1.5s): swap the skeleton for the open question.
+  useEffect(() => {
+    if (nudge !== "loading" || needsSetup) return;
+    const t = setTimeout(() => setNudgeSlow(true), 1500);
+    return () => clearTimeout(t);
+  }, [nudge, needsSetup]);
+
+  // First-run note: gone after the first tap anywhere (after that tap lands, so nothing moves under it).
+  useEffect(() => {
+    if (!firstRun || needsSetup) return;
+    const done = () => {
+      markFirstRunSeen();
+      setFirstRun(false);
+    };
+    document.addEventListener("click", done, { once: true });
+    return () => document.removeEventListener("click", done);
+  }, [firstRun, needsSetup]);
+
   // Mic denied or no support: typing becomes the home input.
   useEffect(() => {
     if (voice.support === "denied" || voice.support === "unsupported") {
@@ -512,6 +538,10 @@ export default function Chat() {
         setSlow(false);
         setVoiceTurn(false);
         voice.clear();
+        if (restoreVoice.current) {
+          restoreVoice.current = false;
+          setTypeMode(false);
+        }
       }
     },
     // voice.clear is stable
@@ -612,6 +642,29 @@ export default function Chat() {
         patch(msgId, "confirm", () => ({ state: "default" }));
         push({ kind: "agent", tone: "error", text: "I couldn't open UPI just now. Nothing was charged.", action: { label: "Try again", kind: "pay", msgId } });
       }
+    }
+  }
+
+  /** A collapsed bill opened again: price the same lines afresh before Pay is live (fix 3). */
+  async function reopenBill(msgId: string) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
+    if (!m) return;
+    track({ type: "tap", name: "bill_reopen", detail: m.card.restaurant.name });
+    if (m.state === "paid") return patch(msgId, "confirm", () => ({ expanded: true }));
+    patch(msgId, "confirm", () => ({ expanded: true, requoting: true }));
+    try {
+      const { confirmation } = await shopApi.checkout(customerId.current, m.card.restaurant.id, m.card.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })));
+      const before = m.card.bill.grandTotalPaise;
+      patch(msgId, "confirm", () => ({
+        card: confirmation,
+        state: "default",
+        payment: undefined,
+        pulse: undefined,
+        requoting: false,
+        previousTotalPaise: confirmation.bill.grandTotalPaise !== before ? before : undefined,
+      }));
+    } catch {
+      patch(msgId, "confirm", () => ({ requoting: false, state: "expired" }));
     }
   }
 
@@ -938,28 +991,13 @@ export default function Chat() {
     window.location.replace(window.location.pathname);
   }
 
-  // ---------- Earlier orders ----------
-  function toggleEarlier() {
-    const open = !earlier;
-    setEarlier(open);
-    if (!open || !customer) return;
-    const known: Record<string, string> = { ...restNames };
-    for (const u of usuals) known[u.restaurantId] = u.restaurantName;
-    const missing = [...new Set(customer.orderHistory.map((h) => h.restaurantId))].filter((id) => !known[id]);
-    setRestNames(known);
-    for (const id of missing)
-      api
-        .restaurant(id)
-        .then((j) => setRestNames((n) => ({ ...n, [id]: j.restaurant.name })))
-        .catch(() => {});
-  }
-
   // ---------- Typing ----------
   function submit() {
     const t = draft.trim();
     if (!t) return;
     setDraft("");
     requestAnimationFrame(() => autosize(fieldRef.current));
+    if (voiceOk) restoreVoice.current = true;
     handleWords(t, false);
   }
   function onKey(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
@@ -988,8 +1026,33 @@ export default function Chat() {
   const voiceState: VoiceUiState = voice.listening ? "listening" : busy && voiceTurn ? "thinking" : speaking ? "speaking" : "idle";
   const heard = voice.final || voice.interim || pending?.text || "";
   const home = msgs.length === 0;
+  // Fix 3: a card set or bill collapses once a newer one is below it, so only one Pay or
+  // "This one" set is ever live.
+  const laterCard: boolean[] = [];
+  for (let i = msgs.length - 1, seenCard = false; i >= 0; i--) {
+    laterCard[i] = seenCard;
+    const k = msgs[i]!.kind;
+    if (k === "options" || k === "confirm") seenCard = true;
+  }
+  const isCollapsed = (m: Msg, i: number) => (m.kind === "options" || m.kind === "confirm") && !m.expanded && laterCard[i]!;
   // The cart's bill is already on screen: no second "View bill" under it.
-  const cartBillOpen = msgs.some((m) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying"));
+  const cartBillOpen = msgs.some((m, i) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying") && !isCollapsed(m, i));
+  // Fix 4: one feedback row, after the latest agent turn's cards (not between the line and its cards).
+  let fbAgent = -1;
+  for (let i = msgs.length - 1; i >= 0; i--)
+    if (msgs[i]!.kind === "agent") {
+      fbAgent = i;
+      break;
+    }
+  const fbMsg = fbAgent >= 0 ? (msgs[fbAgent] as Extract<Msg, { kind: "agent" }>) : null;
+  let fbAfter = -1;
+  if (fbMsg?.rid && !busy) {
+    fbAfter = fbAgent;
+    while (fbAfter + 1 < msgs.length && ["allergy", "options", "confirm"].includes(msgs[fbAfter + 1]!.kind)) fbAfter++;
+    // Only while that turn is the last thing on screen: a bill built by tap or a tracking card ends it.
+    if (fbAfter !== msgs.length - 1) fbAfter = -1;
+  }
+  const homeHint = home && !needsSetup;
 
   return (
     <div className="app app--2030">
@@ -998,57 +1061,37 @@ export default function Chat() {
           New World Foods <small>(placeholder)</small>
         </h1>
         <div className="bar__right">
-          <button type="button" className="bar__link" onClick={() => openExplore({ tab: "orders" }, "top_bar")} aria-haspopup="dialog" aria-label="Your orders">
-            Orders
+          <button type="button" className="browse" onClick={() => openExplore({ tab: "browse" }, "top_bar")} aria-haspopup="dialog">
+            <span>
+              <BrowseGlyph />
+              Browse
+            </span>
           </button>
-          <button type="button" className="you" onClick={openLearned} aria-label="What I've learned about you" aria-haspopup="dialog">
-            You
+          <button type="button" className="you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
+            <span>You</span>
           </button>
         </div>
       </header>
 
-      <div className="stage" ref={stageRef} role="log" aria-live="polite" aria-label="Your order with New World Foods">
-        {firstRun && (
-          <FirstRunNote
-            onClose={() => {
-              markFirstRunSeen();
-              setFirstRun(false);
-            }}
-          />
-        )}
-        {customer && customer.orderHistory.length > 0 && (
-          <div className="earlier">
-            <button type="button" className="earlier__handle" aria-expanded={earlier} onClick={toggleEarlier}>
-              <i aria-hidden="true" />
-              Earlier
-            </button>
-            {earlier && (
-              <ul className="earlier__list">
-                {customer.orderHistory.slice(0, 8).map((h) => (
-                  <li key={h.orderId}>
-                    <span>{restNames[h.restaurantId] ?? "…"}</span>
-                    <span className="caption num">
-                      {new Date(h.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {rupees(h.grandTotalPaise)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
+      <div className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
         {home && (
           <div className="home">
-            {nudge === "loading" ? null : nudge ? (
+            {nudge === "loading" ? (
+              nudgeSlow ? (
+                <p className="home__ask">What do you feel like?</p>
+              ) : (
+                <div className="hero card hero--skeleton" aria-hidden="true" />
+              )
+            ) : nudge ? (
               <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse} />
             ) : customer ? (
-              <Starters customer={customer} busy={busy} onPick={pickStarter} onExplore={() => openExplore({ tab: "browse" }, "starters")} />
+              <Starters customer={customer} busy={busy} onPick={pickStarter} />
             ) : (
               <p className="home__ask">What do you feel like?</p>
             )}
             {me?.kind === "demo" && customer && (
               <p className="caption home__who">
-                You&apos;re trying the app as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
+                Trying it as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
                 <button type="button" className="link link--inline" onClick={startOver}>
                   Make it yours
                 </button>
@@ -1059,24 +1102,24 @@ export default function Chat() {
 
         {msgs.map((m, i) => (
           <div key={m.id} className="turn" data-mid={m.id}>
-          <MessageBody
-            m={m}
-            collapsed={m.kind === "options" && !m.expanded && msgs.slice(i + 1).some((x) => x.kind === "options" || x.kind === "confirm")}
-            busy={busy}
-            onRetry={retry}
-            onAction={run}
-            onExpand={() => patch(m.id, "options", () => ({ expanded: true }))}
-            onChoose={(c) => choose(m.id, c)}
-            onRemove={removeDish}
-            onQty={(c, dishId, n) => cardQty(m.id, c, dishId, n)}
-            onMenu={(c) => openExplore({ tab: "browse", restaurantId: c.restaurant.id }, "option_card")}
-            onShowMore={showMore}
-            onRate={(r) => rate(m.id, r)}
-            isLastOptions={m.kind === "options" && !msgs.slice(i + 1).some((x) => x.kind === "options" || x.kind === "confirm")}
-            onPay={() => pay(m.id)}
-            onChange={() => changeOrder(m.id)}
-            onRefresh={() => sendText(lastRequest.current || "The usual")}
-          />
+            <MessageBody
+              m={m}
+              collapsed={isCollapsed(m, i)}
+              busy={busy}
+              onRetry={retry}
+              onAction={run}
+              onExpand={() => (m.kind === "confirm" ? void reopenBill(m.id) : patch(m.id, "options", () => ({ expanded: true })))}
+              onChoose={(c) => choose(m.id, c)}
+              onRemove={removeDish}
+              onQty={(c, dishId, n) => cardQty(m.id, c, dishId, n)}
+              onMenu={(c) => openExplore({ tab: "browse", restaurantId: c.restaurant.id }, "option_card")}
+              onShowMore={showMore}
+              isLastOptions={m.kind === "options" && !laterCard[i]}
+              onPay={() => pay(m.id)}
+              onChange={() => changeOrder(m.id)}
+              onRefresh={() => sendText(lastRequest.current || "The usual")}
+            />
+            {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
         ))}
         {busy && !voiceTurn && (
@@ -1102,6 +1145,15 @@ export default function Chat() {
 
       {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
 
+      {firstRun && !needsSetup && (
+        <FirstRunNote
+          onClose={() => {
+            markFirstRunSeen();
+            setFirstRun(false);
+          }}
+        />
+      )}
+
       {showBigControl ? (
         <div className="dock">
           {heard ? (
@@ -1110,8 +1162,8 @@ export default function Chat() {
               <span className="transcript__interim">{voice.interim}</span>
             </button>
           ) : (
-            <p className="dock__hint" aria-hidden={voiceState !== "idle"} data-quiet={home && !!nudge && nudge !== "loading" && voiceState === "idle"}>
-              {voiceState === "listening" ? "Listening…" : voiceState === "thinking" ? "" : "Tap or hold to talk"}
+            <p className="dock__hint" aria-hidden={voiceState !== "idle"}>
+              {voiceState === "listening" ? "Listening…" : voiceState === "thinking" ? "" : homeHint ? "Tell me what you want, or tap Browse" : "Tap or hold to talk"}
             </p>
           )}
           {pending && (
@@ -1145,9 +1197,11 @@ export default function Chat() {
             ref={voiceRef}
             state={voiceState}
             lang={lang}
+            showLang={langShown}
             onLang={() => setLang((l) => (l === "auto" ? "en" : l === "en" ? "hi" : "auto"))}
             onStart={(mode) => {
               track({ type: "voice", phase: "start", detail: `${mode} ${lang}` });
+              setLangShown(true);
               setPending(null);
               if (speaking) window.speechSynthesis?.cancel();
               voice.start(mode);
@@ -1155,7 +1209,6 @@ export default function Chat() {
             onStop={voice.stop}
             onHold={() => voice.setMode("hold")}
             onTypeInstead={() => typeInstead()}
-            right={<ExploreButton onClick={() => openExplore({ tab: "browse" }, "dock")} />}
           />
         </div>
       ) : (
@@ -1178,9 +1231,6 @@ export default function Chat() {
                 : "Voice isn't available in this browser, so type here."}
             </p>
           )}
-          <button type="button" className="send send--explore" aria-label="Explore restaurants and menus" onClick={() => openExplore({ tab: "browse" }, "inputbar")}>
-            <ExploreGlyph />
-          </button>
           <label htmlFor="msg" className="sr-only">
             Message
           </label>
@@ -1198,11 +1248,6 @@ export default function Chat() {
               autosize(e.target);
             }}
             onKeyDown={onKey}
-            onBlur={(e) => {
-              // Empty field + keyboard closed brings the big control back (not when tapping inside the bar).
-              const next = e.relatedTarget as HTMLElement | null;
-              if (!draft.trim() && voiceOk && !next?.closest(".inputbar")) setTypeMode(false);
-            }}
           />
           {draft.trim() ? (
             <button type="submit" className="send" aria-label="Send">
@@ -1262,6 +1307,15 @@ export default function Chat() {
           onEditAllergies={() => setSheet({ type: "profile" })}
           onHelp={() => setSheet({ type: "help" })}
           onStartOver={startOver}
+          lang={lang}
+          onLang={(l) => {
+            setLang(l);
+            track({ type: "tap", name: "language", detail: l });
+          }}
+          onOrders={() => {
+            setSheet(null);
+            openExplore({ tab: "orders" }, "you_panel");
+          }}
           onClose={() => setSheet(null)}
         />
       )}
@@ -1289,8 +1343,23 @@ function mentions(t: string, c: OptionCard): boolean {
 /** Fewer words: above cards, keep the agent's first sentence only (totals live on the card). */
 function firstSentence(text: string, hasCards: boolean): string {
   if (!hasCards) return text;
+  const short = fitsLine(text);
+  if (short) return short;
   const m = text.match(/^.*?[.!?](\s|$)/);
   return (m ? m[0] : text).trim();
+}
+
+/**
+ * Review r3 fix 9: "Only one thing fits for one, under ₹400, hot: every fee is included in the
+ * total." -> "One fits: under ₹400, hot." The card already says what the total includes.
+ */
+function fitsLine(text: string): string | null {
+  const m = text.match(/^(Two good fits|Only one thing fits)\b([^:]*):\s*every fee is included in the total\./);
+  if (!m) return null;
+  const two = m[1] === "Two good fits";
+  const ask = m[2]!.trim().replace(/^for one\b,?\s*/, "").replace(/,\s*$/, "");
+  const lead = two ? "Two fit" : "One fits";
+  return `${lead}${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
 }
 
 function autosize(el: HTMLTextAreaElement | null) {
@@ -1314,7 +1383,6 @@ function MessageBody({
   onQty,
   onMenu,
   onShowMore,
-  onRate,
   isLastOptions,
 }: {
   m: Msg;
@@ -1331,7 +1399,6 @@ function MessageBody({
   onQty: (c: OptionCard, dishId: string, qty: number) => void;
   onMenu: (c: OptionCard) => void;
   onShowMore: () => void;
-  onRate: (r: Rating) => void;
   isLastOptions: boolean;
 }) {
   switch (m.kind) {
@@ -1355,13 +1422,12 @@ function MessageBody({
     case "agent":
       return (
         <div className={`said said--agent${m.tone === "error" ? " said--error" : ""}`} role={m.tone === "error" ? "alert" : undefined}>
-          <p>{m.text}</p>
+          <p aria-live={m.tone === "error" ? undefined : "polite"}>{m.text}</p>
           {m.action && (
             <button type="button" className="chip chip--error" onClick={() => onAction(m.action!, m.id)}>
               <span>{m.action.label}</span>
             </button>
           )}
-          {m.rid && <FeedbackRow value={m.fb} onRate={onRate} />}
         </div>
       );
     case "allergy":
@@ -1409,6 +1475,14 @@ function MessageBody({
       );
     }
     case "confirm":
+      if (collapsed)
+        return (
+          <button type="button" className="collapsed" onClick={onExpand} aria-label={`Show the bill from ${m.card.restaurant.name} again`}>
+            Bill: {m.card.restaurant.name} · <span className="num">{rupees(m.card.bill.grandTotalPaise)}</span>
+            {m.state === "paid" ? " · paid" : ""}
+            <span className="caption">tap to open</span>
+          </button>
+        );
       return (
         <ConfirmationCardView
           card={m.card}
@@ -1417,6 +1491,7 @@ function MessageBody({
           comparePaise={m.comparePaise}
           byVoice={m.byVoice}
           pulse={m.pulse}
+          requoting={m.requoting}
           onPay={onPay}
           onChange={onChange}
           onRefresh={onRefresh}
@@ -1428,23 +1503,14 @@ function MessageBody({
 }
 
 
-function ExploreGlyph() {
+/** Top bar: browse restaurants and menus by tap. */
+function BrowseGlyph() {
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
       <rect x="3" y="3" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
       <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
       <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
       <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
     </svg>
-  );
-}
-
-/** Next to the talk button: browse menus by tap. */
-function ExploreButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="voice__explore" onClick={onClick} aria-haspopup="dialog">
-      <ExploreGlyph />
-      Explore
-    </button>
   );
 }
