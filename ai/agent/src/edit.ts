@@ -69,7 +69,9 @@ export function parseEdit(text: string): Edit | undefined {
 
   // Add: "add a coke", "add dessert", "also a lassi", "ek coke bhi", "2 naan aur".
   m = w.match(/^(?:please |pls |also |and |aur |plus )*(?:add|include|throw in|get me|get|with|daal do|dal do|add karo)\s+(?:a |an |one |some |ek |(\d) )?([a-z][a-z ]{1,30}?)(?:\s+(?:too|also|bhi|please|pls|karo|kar do|as well|to it|with it|add karo|daal do))*$/) ??
-    w.match(/^(?:also |plus )?(?:a |an |one |(\d) )?([a-z][a-z ]{1,30}?) (?:bhi|aur|too|also|as well)(?: add)?(?: karo| kar do| daal do| dalo| chahiye| de do| dena| please)?$/);
+    w.match(/^(?:also |plus )?(?:a |an |one |(\d) )?([a-z][a-z ]{1,30}?) (?:bhi|aur|too|also|as well)(?: add)?(?: karo| kar do| daal do| dalo| chahiye| de do| dena| please)?$/) ??
+    // Hinglish verb-last: "ek coke add kar do", "2 naan add karo", "ek lassi daal do", "coke bhi mangwa do".
+    w.match(/^(?:also |plus |aur )?(?:a |an |one |ek |(\d) )?([a-z][a-z ]{1,30}?)(?: bhi)? (?:add|daal|dal|mangwa|mangva|laga)(?: kar| karo| kardo| kar do| kar dijiye| do| dena| de do| please)*$/);
   if (m) {
     const what = m[2]!.trim();
     if (/^(?:more|one more|person|people|guest|log)$/.test(what)) return { kind: "people", plus: 1 };

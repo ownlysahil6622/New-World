@@ -38,3 +38,6 @@
 {"id":"w4_02","customerId":"cus_demo","turns":["dinner for two under 800"],"expect":{"type":"options","minOptions":2,"why":"under your budget|Right at your budget"}}
 {"id":"w4_03","customerId":"cus_demo","turns":["something for one"],"expect":{"type":"options","minOptions":1,"why":"\\S"}}
 {"id":"w4_04","customerId":"cus_veg","turns":["lunch for one"],"expect":{"type":"options","minOptions":1,"why":"\\S"}}
+{"id":"e4_41","customerId":"cus_demo","turns":["chicken biryani for two","ek coke add kar do"],"expect":{"type":"text","mention":"doesn't have|Fresh Lime Soda"}}
+{"id":"e4_42","customerId":"cus_demo","turns":["butter chicken for two","ek dessert bhi daal do"],"expect":{"type":"options","minOptions":1,"people":2,"hasCourse":["dessert"]}}
+{"id":"e4_43","customerId":"cus_demo","turns":["chicken biryani for two","ek drink add karo"],"expect":{"type":"options","minOptions":1,"people":2,"everyMain":["chicken"],"hasCourse":["drink"]}}
