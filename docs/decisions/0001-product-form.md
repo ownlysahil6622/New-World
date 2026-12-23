@@ -102,9 +102,8 @@ own web app proves the experience in weeks, without waiting on Meta.
   are ready.
 - **Restaurants and riders: fake for now.** The prototype uses made-up restaurants,
   dishes and riders. Where the real ones come from is decided later.
-- **WhatsApp verification: treated as done for planning.** We build as if it is approved.
-  In practice:
-  - We build the WhatsApp door against a local WhatsApp simulator, and against Meta's
-    free test number, which works without business verification for up to 5 test phones.
-  - We never send the placeholder identity to Meta or any other real verification.
-    Going live on WhatsApp needs the real business and real verification.
+- **WhatsApp: no Meta for the prototype.** Sahil decided on 2026-12-23 that the
+  prototype is a standalone web chat that looks and feels like WhatsApp, so we don't
+  register with Meta. The real WhatsApp door comes later, on the same agent, once the
+  real business is registered and verified. The placeholder identity is never sent to
+  Meta or any other real verification.
