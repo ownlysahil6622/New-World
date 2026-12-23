@@ -1,0 +1,179 @@
+// Browser-only backend for the static build (GitHub Pages): NEXT_PUBLIC_BACKEND=browser.
+// The same order service and agent (rules mode) as the API routes, running in the page, with
+// state saved to localStorage after every call. lib/api.ts routes each /api/... path here, so the
+// UI is identical in both modes. No API key, no network: Claude mode is server-only.
+import { createOrdersService, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders";
+import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
+import type { ApiError, ChatInput } from "@newworld/orders/types";
+import { exportLearnedMeta, forgetEverything, importLearnedMeta, learnedProfile, updateLearned, type LearnedPatch } from "../server/learned";
+
+const KEY = "nw.backend.v1";
+/** Bumped when the stored shape changes; an old blob is dropped, not migrated. */
+const VERSION = 1;
+
+interface Backend {
+  orders: OrdersServiceImpl;
+  agent: OrderingAgent;
+}
+let b: Backend | undefined;
+
+// ---------- Storage: JSON with Map and Set tagged ----------
+
+function replacer(_k: string, v: unknown): unknown {
+  if (v instanceof Map) return { __map: [...v.entries()] };
+  if (v instanceof Set) return { __set: [...v.values()] };
+  return v;
+}
+function reviver(_k: string, v: unknown): unknown {
+  if (v && typeof v === "object") {
+    const o = v as { __map?: [unknown, unknown][]; __set?: unknown[] };
+    if (Array.isArray(o.__map)) return new Map(o.__map);
+    if (Array.isArray(o.__set)) return new Set(o.__set);
+  }
+  return v;
+}
+
+function fresh(): Backend {
+  const orders = createOrdersService();
+  return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {} }) };
+}
+
+function load(): Backend {
+  if (b) return b;
+  b = fresh();
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const saved = JSON.parse(raw, reviver) as { v: number; orders: OrdersStateSnapshot; conversations: never[]; learned: Map<string, never> };
+      if (saved.v === VERSION) {
+        b.orders.importState(saved.orders);
+        b.agent.importConversations(saved.conversations);
+        importLearnedMeta(saved.learned);
+      }
+    }
+  } catch {
+    // Corrupt or old blob: start from the seed.
+    b = fresh();
+    importLearnedMeta(new Map());
+  }
+  return b;
+}
+
+function save(): void {
+  if (!b) return;
+  try {
+    const blob = { v: VERSION, orders: b.orders.exportState(), conversations: b.agent.exportConversations(), learned: exportLearnedMeta() };
+    localStorage.setItem(KEY, JSON.stringify(blob, replacer));
+  } catch {
+    // Storage full or blocked (private mode): keep working in memory.
+  }
+}
+
+/** "Start over (demo)": drop everything this browser learned and ordered. */
+export function resetBrowserBackend(): void {
+  localStorage.removeItem(KEY);
+  b = undefined;
+  importLearnedMeta(new Map());
+}
+
+// ---------- The /api surface, path for path ----------
+
+export class BrowserApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ApiError["error"]["code"],
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const STATUS: Record<ApiError["error"]["code"], number> = {
+  bad_request: 400,
+  not_found: 404,
+  quote_expired: 409,
+  order_not_confirmable: 409,
+  payment_not_pending: 409,
+  dish_unavailable: 409,
+  allergen_conflict: 409,
+  internal: 500,
+};
+const notFound = (what: string) => new BrowserApiError(404, "not_found", `${what} not found.`);
+
+type Body = Record<string, unknown>;
+
+async function route(method: string, url: URL, body: Body): Promise<unknown> {
+  const { orders, agent } = load();
+  const p = url.pathname.replace(/^.*?\/api\//, "").split("/").map(decodeURIComponent);
+  const cid = (v: unknown) => {
+    if (typeof v !== "string" || !v) throw new BrowserApiError(400, "bad_request", "customerId is required.");
+    return v;
+  };
+
+  if (p[0] === "chat" && method === "POST") {
+    const conversationId = typeof body.conversationId === "string" ? body.conversationId : undefined;
+    return agent.handleTurn({ customerId: cid(body.customerId), conversationId, input: body.input as ChatInput });
+  }
+  if (p[0] === "orders" && p[1]) {
+    if (p[2] === "confirm" && method === "POST") return orders.confirmOrder(p[1], cid(body.customerId));
+    if (!p[2] && method === "GET") {
+      const order = orders.getOrder(p[1], cid(url.searchParams.get("customerId")));
+      if (!order) throw notFound("Order");
+      return { order };
+    }
+  }
+  if (p[0] === "payments" && p[1] && p[2] === "simulate" && method === "POST") {
+    const outcome = body.outcome;
+    if (outcome !== "success" && outcome !== "failure") throw new BrowserApiError(400, "bad_request", "outcome must be success or failure.");
+    return orders.simulatePayment(p[1], cid(body.customerId), outcome);
+  }
+  if (p[0] === "restaurants" && p[1] && method === "GET") {
+    const found = orders.getRestaurant(p[1]);
+    if (!found) throw notFound("Restaurant");
+    return found;
+  }
+  if (p[0] === "customers" && p[1]) {
+    const id = p[1];
+    if (!p[2] && method === "GET") {
+      const customer = orders.getCustomer(id);
+      if (!customer) throw notFound("Customer");
+      return { customer, usuals: orders.getUsuals(id) };
+    }
+    if (p[2] === "taste-profile" && method === "PATCH") return { customer: orders.updateTasteProfile(id, body as Parameters<typeof orders.updateTasteProfile>[1]) };
+    if (p[2] === "nudge" && method === "GET") {
+      if (!orders.getCustomer(id)) throw notFound("Customer");
+      const t = Date.parse(url.searchParams.get("now") ?? "");
+      return { nudge: agent.nudge(id, new Date(Number.isFinite(t) ? t : Date.now())) };
+    }
+    if (p[2] === "learned") {
+      if (p[3] === "forget" && method === "POST") return { learned: forgetEverything(orders, id), said: "Done. I've forgotten what I learned." };
+      if (!p[3] && method === "GET") return { learned: learnedProfile(orders, id) };
+      if (!p[3] && method === "PATCH") return updateLearned(orders, id, body as LearnedPatch);
+    }
+  }
+  if (p[0] === "dev" && p[1] === "reset" && method === "POST") {
+    resetBrowserBackend();
+    return { ok: true };
+  }
+  if (p[0] === "health") return { ok: true, agentMode: "rules", ...orders.stats() };
+  throw notFound("Route");
+}
+
+/** Same contract as fetch('/api/...'): resolves with the JSON body, or throws BrowserApiError. */
+export async function browserCall(method: string, path: string, body: Body): Promise<unknown> {
+  try {
+    const res = await route(method, new URL(path, "http://local"), body);
+    // A round trip through JSON, like the network: the UI never holds live service objects.
+    return JSON.parse(JSON.stringify(res));
+  } catch (e) {
+    if (e instanceof BrowserApiError) throw e;
+    const code = (e as { code?: unknown })?.code;
+    const message = e instanceof Error ? e.message : "Something went wrong.";
+    if (e instanceof AgentError) throw new BrowserApiError(STATUS[e.code], e.code, e.code === "not_found" ? "Customer not found." : message);
+    if (typeof code === "string" && code in STATUS) throw new BrowserApiError(STATUS[code as keyof typeof STATUS], code as keyof typeof STATUS, message);
+    console.error("[browser backend]", e);
+    throw new BrowserApiError(500, "internal", "Something went wrong on our side.");
+  } finally {
+    save();
+  }
+}

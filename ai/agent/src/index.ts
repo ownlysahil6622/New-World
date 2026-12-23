@@ -91,6 +91,10 @@ export interface OrderingAgent extends Agent {
   setting: AgentSetting;
   /** At most one suggestion when the chat opens, or null. Deterministic, no model call. */
   nudge(customerId: string, now?: Date): Nudge | null;
+  /** Live conversation map, for the browser-only build to persist. Do not mutate. */
+  exportConversations(): ConversationState[];
+  /** Replaces all conversations (browser-only build, after a reload). */
+  importConversations(list: ConversationState[]): void;
 }
 
 export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}): OrderingAgent {
@@ -319,6 +323,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     handleTurn,
     conversation: (id) => conversations.get(id),
     nudge: (customerId, now) => proactiveNudge(orders, customerId, now),
+    exportConversations: () => [...conversations.values()],
+    importConversations(list) {
+      conversations.clear();
+      for (const c of list.slice(-maxConversations)) conversations.set(c.id, c);
+    },
   };
 }
 

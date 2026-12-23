@@ -23,6 +23,7 @@ export {
   isOpenAt,
   type OrdersServiceImpl,
   type OrdersServiceOptions,
+  type OrdersStateSnapshot,
 } from "./service.ts";
 export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, loadCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";

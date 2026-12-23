@@ -65,6 +65,13 @@ function meta(customerId: string): Meta {
 export function resetLearnedMeta(): void {
   g.__nwLearnedMeta?.clear();
 }
+/** Browser-only build: persist and restore the display-only facts (Map of Sets; caller serialises). */
+export function exportLearnedMeta(): Map<string, Meta> {
+  return (g.__nwLearnedMeta ??= new Map());
+}
+export function importLearnedMeta(m: Map<string, Meta>): void {
+  g.__nwLearnedMeta = m;
+}
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const roundTo = (paise: number, step = 5000) => Math.max(step, Math.round(paise / step) * step);

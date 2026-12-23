@@ -4,7 +4,7 @@
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { AgentReply, ChatInput, ConfirmationCard, Customer, OptionCard, Order, OrderStatus, Payment, TasteProfile, Usual } from "@newworld/orders/types";
-import { api, api2030, ApiFailure, type LearnedPatch, type LearnedProfile, type Nudge } from "../../lib/api";
+import { api, api2030, ApiFailure, BROWSER_BACKEND, type LearnedPatch, type LearnedProfile, type Nudge } from "../../lib/api";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { ConfirmationCardView, OptionCardView, TrackingView, type CardState, type ConfirmState } from "./parts";
 import { HelpSheet, TasteSheet, UpiSheet } from "./sheets";
@@ -18,6 +18,8 @@ const SLOW_MS = 8000;
 const GIVE_UP_MS = 20000;
 const LOW_CONFIDENCE = 0.5;
 const NUDGE_DISMISSED = "nw.nudge.dismissed";
+/** Browser-only build: the transcript survives a reload or the phone killing the app. */
+const UI_KEY = "nw.ui.v1";
 
 type Action =
   | { label: string; kind: "send"; text: string }
@@ -43,6 +45,15 @@ type Msg = { id: string; at: string } & (
   | { kind: "tracking"; orderId: string; group: number; step: number; status: string; detail: string; latest: boolean }
 );
 type NewMsg = Msg extends infer M ? (M extends Msg ? Omit<M, "id" | "at"> & { id?: string; at?: string } : never) : never;
+
+interface SavedUi {
+  customerId: string;
+  conversationId?: string;
+  msgs: Msg[];
+  chips: Action[];
+  activeOrders: string[];
+  tracked: [string, { group: number; delivered: boolean }][];
+}
 
 type SheetState = null | { type: "upi"; msgId: string; payment: Payment } | { type: "taste" } | { type: "help" } | { type: "learned" };
 
@@ -133,12 +144,55 @@ export default function Chat() {
     setMsgs((prev) => prev.map((m) => (m.id === id && m.kind === kind ? { ...m, ...f(m as Extract<Msg, { kind: K }>) } : m)));
   }, []);
 
+  // ---------- Browser-only build: keep the transcript across reloads ----------
+  function restoreUi(): boolean {
+    try {
+      const saved = JSON.parse(localStorage.getItem(UI_KEY) ?? "null") as SavedUi | null;
+      if (!saved || saved.customerId !== customerId.current || !saved.msgs?.length) return false;
+      // Anything mid-flight when the page died settles back to a tappable state.
+      const list = saved.msgs.map((m): Msg => {
+        if (m.kind === "you" && m.state === "sending") return { ...m, state: "failed" };
+        if (m.kind === "confirm" && m.state === "paying") return { ...m, state: "default" };
+        return m;
+      });
+      seq = Math.max(seq, ...list.map((m) => Number(m.id.slice(1)) || 0));
+      seen.current = list.length;
+      conversationId.current = saved.conversationId;
+      tracked.current = new Map(saved.tracked);
+      setMsgs(list);
+      setChips(saved.chips ?? []);
+      setActiveOrders(saved.activeOrders ?? []);
+      // Back where they left off: the newest turn, not the top of the transcript.
+      setTimeout(() => stageRef.current?.scrollTo({ top: stageRef.current.scrollHeight }), 50);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  useEffect(() => {
+    if (!BROWSER_BACKEND || !started.current) return;
+    const saved: SavedUi = {
+      customerId: customerId.current,
+      conversationId: conversationId.current,
+      msgs,
+      chips,
+      activeOrders,
+      tracked: [...tracked.current.entries()],
+    };
+    try {
+      localStorage.setItem(UI_KEY, JSON.stringify(saved));
+    } catch {
+      /* storage full: the transcript just won't survive a reload */
+    }
+  }, [msgs, chips, activeOrders]);
+
   // ---------- Open: customer + one proactive guess, in parallel ----------
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     const q = new URLSearchParams(window.location.search);
     if (q.get("customer")) customerId.current = q.get("customer")!;
+    const restored = BROWSER_BACKEND && restoreUi();
     api.customer(customerId.current).then(
       ({ customer: c, usuals: u }) => {
         setCustomer(c);
@@ -146,7 +200,7 @@ export default function Chat() {
       },
       () => {},
     );
-    if (sessionStorage.getItem(NUDGE_DISMISSED) === customerId.current) setNudge(null);
+    if (restored || sessionStorage.getItem(NUDGE_DISMISSED) === customerId.current) setNudge(null);
     else
       api2030.nudge(customerId.current, q.get("now") ?? undefined).then(
         (r) => setNudge(r.nudge),
@@ -554,7 +608,8 @@ export default function Chat() {
   }
   async function startOver() {
     sessionStorage.removeItem(NUDGE_DISMISSED);
-    await fetch("/api/dev/reset", { method: "POST" }).catch(() => {});
+    if (BROWSER_BACKEND) localStorage.removeItem(UI_KEY);
+    await api.reset().catch(() => {});
     window.location.reload();
   }
 
@@ -568,9 +623,9 @@ export default function Chat() {
     const missing = [...new Set(customer.orderHistory.map((h) => h.restaurantId))].filter((id) => !known[id]);
     setRestNames(known);
     for (const id of missing)
-      fetch(`/api/restaurants/${encodeURIComponent(id)}`)
-        .then((r) => r.json())
-        .then((j: { restaurant?: { name: string } }) => j.restaurant && setRestNames((n) => ({ ...n, [id]: j.restaurant!.name })))
+      api
+        .restaurant(id)
+        .then((j) => setRestNames((n) => ({ ...n, [id]: j.restaurant.name })))
         .catch(() => {});
   }
 

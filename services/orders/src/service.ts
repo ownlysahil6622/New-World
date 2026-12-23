@@ -73,7 +73,17 @@ export interface OrdersServiceImpl extends OrdersService {
   getQuote(quoteId: string): Quote | undefined;
   getCart(cartId: string): Cart | undefined;
   readonly trackingSpeed: number;
+  /**
+   * Live mutable state (everything except the seed catalogue), for the browser-only build to
+   * persist. Contains Maps; the caller serialises it. Do not mutate.
+   */
+  exportState(): OrdersStateSnapshot;
+  /** Replaces the mutable state with one from exportState(). The catalogue stays from the seed. */
+  importState(snapshot: OrdersStateSnapshot): void;
 }
+
+/** Opaque to callers: whatever exportState() returned, after a round trip through storage. */
+export type OrdersStateSnapshot = { readonly __ordersState: true };
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -755,6 +765,16 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     reset() {
       s = init();
+    },
+
+    exportState() {
+      const { cat: _cat, ...rest } = s;
+      return rest as unknown as OrdersStateSnapshot;
+    },
+
+    importState(snapshot) {
+      const fresh = init();
+      s = { ...fresh, ...(snapshot as unknown as Omit<State, "cat">), cat: fresh.cat };
     },
 
     stats() {
