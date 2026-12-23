@@ -33,7 +33,7 @@
 {"id":"r33","customerId":"cus_demo","turns":["dinner for two under 800","veg only"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":800,"people":2,"diet":"veg"}}
 {"id":"r34","customerId":"cus_demo","turns":["lunch for one","cheaper"],"expect":{"type":"options","minOptions":1,"people":1}}
 {"id":"r35","customerId":"cus_veg","turns":["healthy bowl"],"expect":{"type":"options","minOptions":1,"keywords":["bowl"]}}
-{"id":"r36","customerId":"cus_demo","turns":["thai food"],"expect":{"type":"none"}}
+{"id":"r36","customerId":"cus_demo","turns":["thai food"],"expect":{"type":"options","minOptions":1,"keywords":["thai"]},"note":"Lemongrass Lane (Hebbal) is 8.5 km away: inside the 10 km radius since the fake matched the real service."}
 {"id":"r37","customerId":"cus_demo","turns":["chinese for two under 700"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":700,"people":2,"keywords":["chinese"]}}
 {"id":"r38","customerId":"cus_veg","turns":["something light and not spicy"],"expect":{"type":"options","minOptions":2,"light":true,"spice":[0,1]}}
 {"id":"r39","customerId":"cus_demo","turns":["eggetarian dinner for one"],"expect":{"type":"options","minOptions":2,"people":1,"diet":"egg"}}

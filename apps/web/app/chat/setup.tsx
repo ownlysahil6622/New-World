@@ -77,7 +77,7 @@ function inputFrom(d: Draft): ProfileInput {
     allergens: d.allergens ?? [],
     spiceLevel: d.spice,
     area: d.area,
-    ...(typeof d.budget === "number" && { budgetRupees: d.budget }),
+    ...((typeof d.budget === "number" || d.budget === null) && { budgetRupees: d.budget }),
   };
 }
 

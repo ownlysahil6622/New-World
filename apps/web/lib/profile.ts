@@ -77,6 +77,8 @@ function tasteFrom(p: ProfileInput): Partial<TasteProfile> {
   if (p.allergens) t.allergens = p.allergens;
   if (p.spiceLevel !== undefined) t.spiceLevel = p.spiceLevel;
   if (typeof p.budgetRupees === "number") t.usualBudgetPerPersonPaise = p.budgetRupees * 100;
+  // null = "no usual budget": the service clears it (create ignores it).
+  else if (p.budgetRupees === null) t.usualBudgetPerPersonPaise = null as unknown as undefined;
   return t;
 }
 
@@ -106,7 +108,7 @@ export function createProfile(orders: OrdersServiceImpl, body: Record<string, un
     vegan: t.vegan,
     allergens: t.allergens ?? [],
     spiceLevel: t.spiceLevel ?? 2,
-    usualBudgetPerPersonPaise: t.usualBudgetPerPersonPaise,
+    usualBudgetPerPersonPaise: t.usualBudgetPerPersonPaise ?? undefined,
   });
   return { customer };
 }

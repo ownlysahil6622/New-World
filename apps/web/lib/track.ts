@@ -2,7 +2,7 @@
 // - Stored in localStorage on the device. Never sent anywhere by the app.
 // - The customer sends it themselves ("Send to Steve" opens the share sheet), or clears it.
 // - What is kept: what was typed or heard as text, what came back, taps, timings, feedback.
-//   No audio, no location, no name or phone, nothing from outside this app.
+//   No audio, no location or area, no name or phone, nothing from outside this app.
 // - Off switch under You. When off, nothing new is recorded.
 
 const KEY = "nw.events.v1";
@@ -39,18 +39,31 @@ function storage(): Storage | undefined {
 }
 
 export function trackingOn(): boolean {
-  return storage()?.getItem(PREF) !== "off";
+  try {
+    return storage()?.getItem(PREF) !== "off";
+  } catch {
+    return false;
+  }
 }
 
 export function setTrackingOn(on: boolean): void {
-  storage()?.setItem(PREF, on ? "on" : "off");
+  safely(() => storage()?.setItem(PREF, on ? "on" : "off"));
+}
+
+/** Storage can throw (Safari private mode, full quota): never let the log break the app. */
+function safely(f: () => void): void {
+  try {
+    f();
+  } catch {
+    /* ignore */
+  }
 }
 
 export function firstRunSeen(): boolean {
   return storage()?.getItem(FIRST_RUN) === "1";
 }
 export function markFirstRunSeen(): void {
-  storage()?.setItem(FIRST_RUN, "1");
+  safely(() => storage()?.setItem(FIRST_RUN, "1"));
 }
 
 export function events(): TrackEvent[] {
@@ -64,7 +77,7 @@ export function events(): TrackEvent[] {
 }
 
 export function clearEvents(): void {
-  storage()?.removeItem(KEY);
+  safely(() => storage()?.removeItem(KEY));
   firstRequestAt = undefined;
 }
 

@@ -590,3 +590,27 @@ test("createCustomer: empty history, honest filters (Jain, vegan) and a fast dem
   assert.equal(svc.getOrder(order.id, c.id)!.status, "delivered");
   assert.equal(svc.getCustomer(c.id)!.orderHistory.length, 1);
 });
+
+test("review r3: pay re-checks the profile; budget can be cleared; old snapshots gain new seed customers", () => {
+  const svc = createOrdersService({ now: () => T0 });
+  const c = svc.createCustomer({ area: "Indiranagar", diet: "non_veg", allergens: [], spiceLevel: 2, usualBudgetPerPersonPaise: 40000 });
+  const hit = svc.searchMenu({ customerId: c.id, limit: 50 }).find((h) => h.dish.allergens.includes("dairy"))!;
+  const q = svc.quote(svc.buildCart(c.id, hit.restaurant.id, [{ dishId: hit.dish.id, qty: 1 }]).id);
+  const { order } = svc.placeOrder(q.id);
+  // Dairy allergy added after the bill was shown: Pay must refuse.
+  svc.updateTasteProfile(c.id, { allergens: ["dairy"] });
+  assert.throws(() => svc.confirmOrder(order.id, c.id), (e: unknown) => e instanceof OrdersError && e.code === "allergen_conflict");
+
+  svc.updateTasteProfile(c.id, { usualBudgetPerPersonPaise: null as unknown as undefined });
+  assert.equal(svc.getCustomer(c.id)!.tasteProfile.usualBudgetPerPersonPaise, undefined);
+
+  // A snapshot from an older build without one seed customer still loads, and gains it back.
+  const snap = svc.exportState() as unknown as { customers: Map<string, unknown> };
+  const seedIds = [...snap.customers.keys()].filter((id) => !id.startsWith("cus_") || id !== c.id);
+  const dropped = seedIds.find((id) => id !== c.id)!;
+  const old = { ...snap, customers: new Map([...snap.customers].filter(([id]) => id !== dropped)) };
+  const svc2 = createOrdersService({ now: () => T0 });
+  svc2.importState(old as never);
+  assert.ok(svc2.getCustomer(dropped), "missing seed customer restored");
+  assert.ok(svc2.getCustomer(c.id), "own customer kept");
+});

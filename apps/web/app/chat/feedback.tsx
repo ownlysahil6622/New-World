@@ -169,6 +169,8 @@ export function UsageSection() {
               className="btn btn--danger"
               onClick={() => {
                 clearEvents();
+                // Steve: "Clear my data" means all of it, including 👍/👎 notes kept in the chat.
+                window.dispatchEvent(new Event("nw:clear-feedback"));
                 setCount(0);
                 setConfirmClear(false);
                 setSaid("Cleared.");
@@ -182,7 +184,7 @@ export function UsageSection() {
           </div>
         </div>
       ) : (
-        <button type="button" className="link learned__forget" onClick={() => setConfirmClear(true)} disabled={!count}>
+        <button type="button" className="link learned__forget" onClick={() => setConfirmClear(true)}>
           Clear my data
         </button>
       )}

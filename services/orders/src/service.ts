@@ -124,6 +124,8 @@ export type OrdersStateSnapshot = { readonly __ordersState: true };
 // Small helpers
 // ---------------------------------------------------------------------------
 
+const MAX_CUSTOMERS = 5000;
+
 const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
 
 /** A customer with diet `limit` may eat a dish with diet `dish`. */
@@ -594,7 +596,10 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           throw new OrdersError("bad_request", `${k} must be a short list of words.`);
         next[k] = v.map((x) => x.trim().toLowerCase()).filter(Boolean);
       }
-      if (patch.usualBudgetPerPersonPaise !== undefined) {
+      if ((patch.usualBudgetPerPersonPaise as number | null | undefined) === null) {
+        // "No usual budget" in the profile sheet.
+        delete next.usualBudgetPerPersonPaise;
+      } else if (patch.usualBudgetPerPersonPaise !== undefined) {
         if (!Number.isInteger(patch.usualBudgetPerPersonPaise) || patch.usualBudgetPerPersonPaise <= 0)
           throw new OrdersError("bad_request", "usualBudgetPerPersonPaise must be a positive whole number of paise.");
         next.usualBudgetPerPersonPaise = patch.usualBudgetPerPersonPaise;
@@ -786,6 +791,14 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           o.status === "cancelled" ? "This order was cancelled. Ask me again for fresh options." : "This order is already paid.",
         );
       }
+      // Last check before money moves: the profile may have changed since the card was made
+      // (an allergy added in "Your profile", a switch to Jain). The card stays unpaid.
+      const cust = mustCustomer(customerId);
+      for (const l of o.lines) {
+        const d = s.cat.dishes.get(l.dishId);
+        const conflict = d ? profileConflict(d, cust.tasteProfile) : undefined;
+        if (conflict) throw new OrdersError("allergen_conflict", `${conflict} Your profile changed since this bill was made, so I won't take payment for it.`);
+      }
       const payment: Payment = {
         id: newId("pay"),
         orderId: o.id,
@@ -849,6 +862,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     createCustomer(input) {
       if (!input || typeof input !== "object") throw new OrdersError("bad_request", "Send the profile.");
+      // In-memory prototype: a public POST must not grow memory without bound.
+      if (s.customers.size >= MAX_CUSTOMERS) throw new OrdersError("bad_request", "Too many profiles on this demo server. Try again after a restart.");
       const where = areas().find((a) => a.area === input.area);
       if (!where) throw new OrdersError("bad_request", `We don't deliver to "${String(input.area)}" yet.`);
       const name = typeof input.name === "string" ? input.name.trim().slice(0, 40) : "";
@@ -916,6 +931,13 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     importState(snapshot) {
       const fresh = init();
       s = { ...fresh, ...(snapshot as unknown as Omit<State, "cat">), cat: fresh.cat };
+      // A snapshot saved by an older build may predate a seed customer (Meera, round 3): add any
+      // seed customer it lacks, so the demo picker never points at a customer that isn't there.
+      // Anything that did not come back as a Map (hand-edited or corrupt storage) starts fresh.
+      for (const k of Object.keys(fresh) as (keyof State)[]) {
+        if (k !== "cat" && !(s[k] instanceof Map)) (s as unknown as Record<string, unknown>)[k] = fresh[k];
+      }
+      for (const [id, c] of fresh.customers) if (!s.customers.has(id)) s.customers.set(id, c);
     },
 
     stats() {

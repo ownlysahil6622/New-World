@@ -43,7 +43,9 @@ export class FakeOrdersError extends Error {
 }
 
 const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
-const RADIUS_KM = 7;
+// Matches SERVICE_RADIUS_KM in services/orders/src/pricing.ts (10 km). Was 7, which hid h21-style
+// matches the real service would return.
+const RADIUS_KM = 10;
 const QUOTE_TTL_MS = 10 * 60 * 1000;
 
 function haversineKm(a: LatLng, b: LatLng): number {

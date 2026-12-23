@@ -290,7 +290,14 @@ export default function Chat() {
       },
       async (e: unknown) => {
         const saved = loadMe();
-        if (!(e instanceof ApiFailure && e.code === "not_found" && saved?.kind === "own" && saved.customerId === id)) return;
+        if (!(e instanceof ApiFailure && e.code === "not_found")) return;
+        if (!(saved?.kind === "own" && saved.customerId === id)) {
+          // A demo (or ?customer=) this phone's saved state doesn't know: ask again, don't hang.
+          if (saved?.customerId === id) saveMe(null);
+          clearLocal();
+          setNeedsSetup(true);
+          return;
+        }
         try {
           const { customer: c } = await profileApi.create(saved.input);
           saveMe({ ...saved, customerId: c.id });
@@ -315,7 +322,7 @@ export default function Chat() {
     const next: Me = { kind: "own", customerId: c.id, input };
     saveMe(next);
     setMe(next);
-    track({ type: "tap", name: "setup_done", detail: `${input.diet} · ${input.area} · ${input.allergens?.length ?? 0} allergies` });
+    track({ type: "tap", name: "setup_done", detail: `${input.diet} · ${input.allergens?.length ?? 0} allergies` });
     clearLocal();
     setNeedsSetup(false);
     setCustomer(c);
@@ -346,7 +353,7 @@ export default function Chat() {
       saveMe(next);
       setMe(next);
     }
-    track({ type: "tap", name: "profile_saved", detail: `${input.diet} · ${input.area}` });
+    track({ type: "tap", name: "profile_saved", detail: input.diet });
     const r = await api2030.learned(customerId.current);
     setLearned(r.learned);
     api.customer(customerId.current).then((x) => setUsuals(x.usuals), () => {});
@@ -783,6 +790,13 @@ export default function Chat() {
     track({ type: "request", text, via: "card" });
     sendText(text);
   }
+
+  useEffect(() => {
+    const wipe = () =>
+      setMsgs((all) => all.map((m) => (m.kind === "agent" && "fb" in m && m.fb ? { ...m, fb: undefined } : m)));
+    window.addEventListener("nw:clear-feedback", wipe);
+    return () => window.removeEventListener("nw:clear-feedback", wipe);
+  }, []);
 
   function rate(msgId: string, r: Rating) {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "agent" }> => x.id === msgId && x.kind === "agent");
