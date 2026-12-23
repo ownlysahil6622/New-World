@@ -69,8 +69,8 @@ export const api = {
     call<ChatResponse>("/api/chat", { ...post({ customerId, conversationId, input }), timeoutMs }),
   confirm: (orderId: string, customerId: string) =>
     call<ConfirmOrderResponse>(`/api/orders/${encodeURIComponent(orderId)}/confirm`, post({ customerId })),
-  simulate: (paymentId: string, customerId: string, outcome: "success" | "failure") =>
-    call<SimulatePaymentResponse>(`/api/payments/${encodeURIComponent(paymentId)}/simulate`, post({ customerId, outcome })),
+  simulate: (paymentId: string, customerId: string, outcome: "success" | "failure", demoSpeed?: "fast" | "real") =>
+    call<SimulatePaymentResponse>(`/api/payments/${encodeURIComponent(paymentId)}/simulate`, post({ customerId, outcome, demoSpeed })),
   order: (orderId: string, customerId: string) =>
     call<GetOrderResponse>(`/api/orders/${encodeURIComponent(orderId)}?customerId=${encodeURIComponent(customerId)}`),
   customer: (customerId: string) => call<GetCustomerResponse>(`/api/customers/${encodeURIComponent(customerId)}`),
@@ -104,4 +104,29 @@ export const api2030 = {
     }),
   forget: (customerId: string) =>
     call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned/forget`, { method: "POST", body: "{}" }),
+};
+
+// ---------- Explore, cart and "Your orders" (lib/shop.ts) ----------
+import type { CartLine } from "@newworld/orders/types";
+import type { CartQuoteResponse, CatalogueResponse, CheckoutResponse, OrdersListResponse } from "./shop";
+export type { CatalogueRestaurant, MenuDish, PastOrder } from "./shop";
+
+export const shopApi = {
+  catalogue: (customerId: string) => call<CatalogueResponse>(`/api/catalogue?customerId=${encodeURIComponent(customerId)}`),
+  quote: (customerId: string, restaurantId: string, lines: CartLine[]) =>
+    call<CartQuoteResponse>("/api/cart/quote", post({ customerId, restaurantId, lines })),
+  checkout: (customerId: string, restaurantId: string, lines: CartLine[]) =>
+    call<CheckoutResponse>("/api/cart/checkout", post({ customerId, restaurantId, lines })),
+  orders: (customerId: string) => call<OrdersListResponse>(`/api/customers/${encodeURIComponent(customerId)}/orders`),
+};
+
+// ---------- First-run setup and "Your profile" (lib/profile.ts) ----------
+import type { ProfileInput, ProfileResponse, SetupResponse } from "./profile";
+export type { DemoCustomer, DietChoice, ProfileInput } from "./profile";
+
+export const profileApi = {
+  setup: () => call<SetupResponse>("/api/setup"),
+  create: (input: ProfileInput) => call<ProfileResponse>("/api/customers", post(input)),
+  update: (customerId: string, input: ProfileInput) =>
+    call<ProfileResponse>(`/api/customers/${encodeURIComponent(customerId)}`, { method: "PATCH", body: JSON.stringify(input) }),
 };

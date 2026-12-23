@@ -20,6 +20,16 @@ const res = await agent.handleTurn({ customerId, conversationId, input }); // Ch
   for the rules text if they contain a rupee amount not on a card, "paid/placed", or discounts.
 - **Cost per turn** is logged in ₹ (`TurnLog.calls`, per model call). Prices: Haiku 5.5 $0.10 in / $0.50 out /
   $0.01 cache read / $0.125 cache write per MTok; Sonnet 5.5 $2 / $10 / $0.10 / $2.50; ₹88 per $ (`AGENT_USD_INR`).
+- **Language layer** (`src/language/`, free, offline, browser-safe): `normalise.ts` (lowercase, punctuation, repeats,
+  Devanagari -> Roman, "8 sau"/"1.5k"), `lexicon.ts` (data: Hinglish/slang phrases, spellings, number and group words;
+  extend it there), `fuzzy.ts` (typos vs the live menu: "biryni", "panner"), `understand.ts` (negation, groups with mixed
+  needs, exact dishes, usual scaling, off-limits, one clarifying question with 2-3 chips). Rules mode reads it directly;
+  the hybrid merges it with Haiku's intent (`mergeWithLocal`: allergies union, diet tighter, exclusions, parts, exact items).
+  Eval: `npm run eval -- --set language`. Hard readings (2026-12-23): a negated heat word is a spice cap ("not too hot",
+  "teekha na ho"); a children's party is mild; a named dish form (`DISH_FORMS`: biryani, pizza...) is required on every
+  card; "biwi veg, main non veg" splits the order by diet; "chatpata" / tea-time means chaat; a vague order for someone
+  else, or "make it bigger" with no order, gets one question with chips. A budget read from words ("1k", "8 sau") is
+  stated back as the figure ("under ₹1,000"); `allowedAmounts` allows it, nothing else.
 - **Hard rules in code** (`src/guard.ts`): customerId is injected; diet/allergens are re-checked on every
   cart and card; only dish ids returned by the menu tools can be carted; cards are hydrated from stored quotes;
   there is no confirm or pay tool. A meal for 2+ always has bread, rice or a complete dish (`mealMissingBase`).
@@ -38,6 +48,8 @@ npm test -w @newworld/agent
 npm run eval -w @newworld/agent                    # rules, fake service, free
 npm run eval -w @newworld/agent -- --service real  # rules, Werner's service
 npm run eval -w @newworld/agent -- --set holdout                      # Julie's holdout (25 cases), rules, free
+npm run eval -w @newworld/agent -- --set sealed-v1                    # Julie's first sealed set (30), unsealed: now dev data
+npm run eval -w @newworld/agent -- --set sealed-v2                    # Julie's second sealed set (30), unsealed: now dev data
 npm run eval -w @newworld/agent -- --set holdout --mode claude --mock  # Claude path plumbing, free, NOT a quality number
 npm run eval -w @newworld/agent -- --set holdout --mode claude         # PAID (about ₹2), needs a key
 npm run eval:live                                  # same, key read from apps/web/.env.local

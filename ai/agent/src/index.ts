@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, OrdersService } from "@newworld/orders/types";
 import { GuardedTools, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
-import { rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
+import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
 import { llmTurn } from "./llm.ts";
 import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
 import { proactiveNudge, type Nudge } from "./nudge.ts";
@@ -127,6 +127,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     return orders.getRestaurant(rid)?.restaurant.packagingFeePaise ?? 0;
   }
 
+  function prepMinutes(rid: string): number | undefined {
+    return orders.getRestaurant(rid)?.restaurant.prepTimeMinutes;
+  }
+
   function confirmationReply(tools: GuardedTools, quoteId: string, lead: string): AgentReply {
     const confirmation = tools.placeOrder(quoteId);
     return {
@@ -230,7 +234,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const before = state.lastRequest as ParsedRequest | undefined;
         try {
           client ??= new Anthropic();
-          const r = await hybridTurn(client, { tools, packagingPaise }, text, {
+          const r = await hybridTurn(client, { tools, packagingPaise, prepMinutes }, text, {
             lastOrderCuisine: lastOrderCuisine(customer.orderHistory[0]?.restaurantId),
             onPick: (n) => {
               const o = state.options.get(state.lastOptionIds[n - 1] ?? "");
@@ -249,14 +253,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           fellBack = true;
           fallbackReason = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
           state.lastRequest = before;
-          reply = rulesReply({ tools, packagingPaise }, text);
+          reply = rulesReply({ tools, packagingPaise, prepMinutes }, text);
           signal = signalFor(true, mergeFollowUp(before, parseRequest(text, customer.tasteProfile.spiceLevel), text));
         }
       } else if (setting === "llm") {
         try {
           client ??= new Anthropic();
           const r = await llmTurn(client, model, tools, text);
-          reply = r.reply;
+          // The model is told budgets are hard caps; code makes sure (see capToBudget).
+          reply = capToBudget(tools, r.reply, parsed.budgetPaise);
           usage = r.usage;
           turnMode = "llm";
           engine = "llm";
@@ -264,11 +269,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         } catch (e) {
           fellBack = true;
           fallbackReason = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-          reply = rulesReply({ tools, packagingPaise }, text);
+          reply = rulesReply({ tools, packagingPaise, prepMinutes }, text);
         }
       } else {
         const before = state.lastRequest as ParsedRequest | undefined;
-        reply = rulesReply({ tools, packagingPaise }, text);
+        reply = rulesReply({ tools, packagingPaise, prepMinutes }, text);
         signal = signalFor(true, mergeFollowUp(before, parseRequest(text, customer.tasteProfile.spiceLevel), text));
       }
     } else {

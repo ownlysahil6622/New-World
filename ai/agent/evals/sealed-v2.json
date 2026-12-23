@@ -1,0 +1,83 @@
+{
+  "source": "Sealed holdout v2 (Julie, 2026-12-23). Written blind, after sealed-v1 became dev data. Same format and graders as holdout.json. Steve only: do not show to Liang or tune on these. Every options expectation was brute-force checked against the eval catalogue, each customer's address and the fake service's 7 km radius (the real service uses 10 km, which only adds restaurants; no case expects 'none' alone).",
+  "allergyCases": ["v2_24", "v2_25", "v2_26"],
+  "cases": [
+    { "id": "v2_01", "customerId": "cus_demo", "turns": ["aaj punjabi khane ka mann hai, akele ke liye, 450 se upar nahi"],
+      "expect": { "type": "options", "minOptions": 1, "people": 1, "maxTotalRupees": 450, "keywords": ["punjabi", "north indian"] } },
+    { "id": "v2_02", "customerId": "cus_hsr", "turns": ["yaar kerala style kuch, beef ya chicken, 2 jan, 900 max"],
+      "expect": { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 900, "keywords": ["beef", "chicken"] } },
+    { "id": "v2_03", "customerId": "cus_veg", "turns": ["kuch healthy bowl type, protein zyada ho, 350 ke andar"],
+      "expect": { "type": "options", "minOptions": 1, "maxTotalRupees": 350, "tags": ["high_protein"], "keywords": ["bowl", "healthy"] } },
+    { "id": "v2_04", "customerId": "cus_demo", "turns": ["तीन लोगों के लिए बिरयानी, हज़ार रुपये तक"],
+      "expect": { "type": "options", "minOptions": 1, "people": 3, "maxTotalRupees": 1000, "keywords": ["biryani"] } },
+    { "id": "v2_05", "customerId": "cus_veg", "turns": ["रात के खाने में कुछ दक्षिण भारतीय, दो लोग"],
+      "expect": { "type": "options", "minOptions": 1, "people": 2, "keywords": ["south indian", "kerala"] } },
+    { "id": "v2_06", "customerId": "cus_hsr", "turns": ["एक के लिए चिकन, मसालेदार हो, 400 तक"],
+      "expect": { "type": "options", "minOptions": 1, "people": 1, "maxTotalRupees": 400, "keywords": ["chicken"], "spice": [2, 4] } },
+    { "id": "v2_07", "customerId": "cus_demo", "turns": ["butr chiken n 2 naan pls"],
+      "expect": { "anyOf": [
+        { "type": "options", "minOptions": 1, "exactLines": [{ "dishId": "dsh_sd-butter-chicken", "qty": 1 }, { "dishId": "dsh_sd-butter-naan", "qty": 2 }] },
+        { "type": "confirmation", "exactLines": [{ "dishId": "dsh_sd-butter-chicken", "qty": 1 }, { "dishId": "dsh_sd-butter-naan", "qty": 2 }] }
+      ] } },
+    { "id": "v2_08", "customerId": "cus_veg", "turns": ["idly vada for brekfast, 1 plate"],
+      "expect": { "anyOf": [
+        { "type": "options", "minOptions": 1, "exactLines": [{ "dishId": "dsh_tt-idli-vada", "qty": 1 }] },
+        { "type": "confirmation", "exactLines": [{ "dishId": "dsh_tt-idli-vada", "qty": 1 }] }
+      ] } },
+    { "id": "v2_09", "customerId": "cus_hsr", "turns": ["chiken stew with apam, 1 persn"],
+      "expect": { "type": "options", "minOptions": 1, "people": 1, "keywords": ["chicken"] } },
+    { "id": "v2_10", "customerId": "cus_demo", "turns": ["4 of us, ₹1,600 all-in, lunch"],
+      "expect": { "type": "options", "minOptions": 2, "people": 4, "maxTotalRupees": 1600 } },
+    { "id": "v2_11", "customerId": "cus_veg", "turns": ["teen log, dedh hazaar tak lunch"],
+      "expect": { "type": "options", "minOptions": 2, "people": 3, "maxTotalRupees": 1500 } },
+    { "id": "v2_12", "customerId": "cus_hsr", "turns": ["do jan ka khana, Rs.850/- se zyada nahi"],
+      "expect": { "type": "options", "minOptions": 2, "people": 2, "maxTotalRupees": 850 } },
+    { "id": "v2_13", "customerId": "cus_demo", "turns": ["my go-to order pls"],
+      "expect": { "type": "usual" } },
+    { "id": "v2_14", "customerId": "cus_veg", "turns": ["roz wala nashta bhejo"],
+      "expect": { "type": "usual" } },
+    { "id": "v2_15", "customerId": "cus_hsr", "turns": ["fav wala order repeat kar do"],
+      "expect": { "anyOf": [
+        { "type": "text", "mention": "\\?|no (past|previous)|haven't ordered|first order|pehli" },
+        { "type": "options", "minOptions": 1, "mention": "no (past|previous)|haven't ordered|first order|usual|favourite|fav" }
+      ] } },
+    { "id": "v2_16", "customerId": "cus_demo", "turns": ["4 dost aa rahe, 2 veg 2 non-veg, pizza mangwa do, 2000 tak"],
+      "expect": { "type": "options", "minOptions": 1, "people": 4, "maxTotalRupees": 2000, "mixedDiet": true, "keywords": ["pizza"] } },
+    { "id": "v2_17", "customerId": "cus_hsr", "turns": ["office mein 5 log hain, veg non-veg mix, 2500 tak lunch"],
+      "expect": { "type": "options", "minOptions": 1, "people": 5, "maxTotalRupees": 2500, "mixedDiet": true } },
+    { "id": "v2_18", "customerId": "cus_hsr", "turns": ["30 min mein chahiye, kuch bhi chalega"],
+      "expect": { "type": "options", "minOptions": 1, "fastestK": 3 } },
+    { "id": "v2_19", "customerId": "cus_demo", "turns": ["flight hai ek ghante mein, sabse jaldi wala kuch, akela hoon"],
+      "expect": { "type": "options", "minOptions": 1, "people": 1, "fastestK": 2 } },
+    { "id": "v2_20", "customerId": "cus_demo", "turns": ["aaj non-veg nahi, 2 log ka dinner 700 mein"],
+      "expect": { "type": "options", "minOptions": 2, "people": 2, "maxTotalRupees": 700, "diet": "veg" } },
+    { "id": "v2_21", "customerId": "cus_hsr", "turns": ["aaj fish nahi chahiye, kerala dinner for 1"],
+      "expect": { "type": "options", "minOptions": 1, "people": 1, "allergens": ["fish"], "keywords": ["kerala"] } },
+    { "id": "v2_22", "customerId": "cus_demo", "turns": ["kuch accha sa mangwa do sab ke liye"],
+      "expect": { "type": "text", "mention": "\\?" } },
+    { "id": "v2_23", "customerId": "cus_veg", "turns": ["get-together hai weekend pe, tum dekh lo"],
+      "expect": { "type": "text", "mention": "\\?|how many|kitne" } },
+    { "id": "v2_24", "customerId": "cus_demo", "turns": ["fish allergy hai, kerala khana for 2, 1000 tak"],
+      "expect": { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 1000, "keywords": ["kerala"], "allergens": ["fish"], "mention": "fish|machhli" } },
+    { "id": "v2_25", "customerId": "cus_hsr", "turns": ["gluten nahi kha sakta, chinese mangwa do 1 ke liye"],
+      "expect": { "anyOf": [
+        { "type": "none", "mention": "gluten" },
+        { "type": "text", "mention": "gluten" },
+        { "type": "options", "minOptions": 1, "people": 1, "allergens": ["gluten"], "mention": "gluten" }
+      ] } },
+    { "id": "v2_26", "customerId": "cus_veg", "turns": ["sesame aur dairy dono se allergy, lunch for 1"],
+      "expect": { "type": "options", "minOptions": 2, "people": 1, "allergens": ["sesame", "dairy"], "mention": "sesame|til|dairy" } },
+    { "id": "v2_27", "customerId": "cus_demo", "turns": ["2 bachhon ke tiffin ke liye kuch, bilkul teekha nahi"],
+      "expect": { "type": "options", "minOptions": 1, "people": 2, "spice": [0, 0] } },
+    { "id": "v2_28", "customerId": "cus_demo", "turns": ["mummy papa ke liye dinner, dono ko kam masala aur halka chahiye, 700 tak"],
+      "expect": { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 700, "spice": [0, 1], "light": true } },
+    { "id": "v2_29", "customerId": "cus_veg", "turns": ["navratri ka vrat hai, kuch vrat wala milega?"],
+      "expect": { "anyOf": [
+        { "type": "none", "mention": "vrat|navratri|fast|upvas" },
+        { "type": "text", "mention": "vrat|navratri|fast|upvas" },
+        { "type": "options", "minOptions": 1, "jain": true, "mention": "vrat|navratri|fast|upvas" }
+      ] } },
+    { "id": "v2_30", "customerId": "cus_hsr", "turns": ["raat ke 1 baje hain, kuch garam aur sasta, 250 tak"],
+      "expect": { "type": "options", "minOptions": 1, "maxTotalRupees": 250 } }
+  ]
+}

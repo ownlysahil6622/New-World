@@ -4,9 +4,43 @@
     {
       "name": "web-chat",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
-      "env": { "AGENT_MODE": "rules", "TRACKING_SPEED": "300" },
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "env": {
+        "AGENT_MODE": "rules",
+        "TRACKING_SPEED": "300"
+      },
       "port": 3000
+    },
+    {
+      "name": "web-3300",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@newworld/web",
+        "--",
+        "-p",
+        "3300"
+      ],
+      "env": {
+        "AGENT_MODE": "rules",
+        "NEXT_DIST_DIR": ".next-3300",
+        "TRACKING_SPEED": "300"
+      },
+      "port": 3300
+    },
+    {
+      "name": "pages-3301",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "/private/tmp/claude-501/s/695613669674/scratchpad/serve-pages.mjs"
+      ],
+      "port": 3301,
+      "url": "http://localhost:3301"
     }
   ]
 }

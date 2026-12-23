@@ -5,6 +5,8 @@
 import { createOrdersService, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders";
 import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
 import type { ApiError, ChatInput } from "@newworld/orders/types";
+import { catalogue, checkout, ordersList, quoteCart } from "../shop";
+import { createProfile, setupInfo, updateProfile } from "../profile";
 import { exportLearnedMeta, forgetEverything, importLearnedMeta, learnedProfile, updateLearned, type LearnedPatch } from "../server/learned";
 
 const KEY = "nw.backend.v1";
@@ -125,20 +127,32 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
   if (p[0] === "payments" && p[1] && p[2] === "simulate" && method === "POST") {
     const outcome = body.outcome;
     if (outcome !== "success" && outcome !== "failure") throw new BrowserApiError(400, "bad_request", "outcome must be success or failure.");
-    return orders.simulatePayment(p[1], cid(body.customerId), outcome);
+    const speed = body.demoSpeed === "fast" || body.demoSpeed === "real" ? body.demoSpeed : undefined;
+    return orders.simulatePaymentAt(p[1], cid(body.customerId), outcome, speed);
+  }
+  if (p[0] === "catalogue" && method === "GET") return catalogue(orders, cid(url.searchParams.get("customerId")));
+  if (p[0] === "cart" && method === "POST") {
+    const rid = typeof body.restaurantId === "string" && body.restaurantId ? body.restaurantId : undefined;
+    if (!rid) throw new BrowserApiError(400, "bad_request", "restaurantId is required.");
+    if (p[1] === "quote") return quoteCart(orders, cid(body.customerId), rid, body.lines);
+    if (p[1] === "checkout") return checkout(orders, cid(body.customerId), rid, body.lines);
   }
   if (p[0] === "restaurants" && p[1] && method === "GET") {
     const found = orders.getRestaurant(p[1]);
     if (!found) throw notFound("Restaurant");
     return found;
   }
+  if (p[0] === "setup" && method === "GET") return setupInfo(orders);
+  if (p[0] === "customers" && !p[1] && method === "POST") return createProfile(orders, body);
   if (p[0] === "customers" && p[1]) {
     const id = p[1];
+    if (!p[2] && method === "PATCH") return updateProfile(orders, id, body);
     if (!p[2] && method === "GET") {
       const customer = orders.getCustomer(id);
       if (!customer) throw notFound("Customer");
       return { customer, usuals: orders.getUsuals(id) };
     }
+    if (p[2] === "orders" && method === "GET") return ordersList(orders, id);
     if (p[2] === "taste-profile" && method === "PATCH") return { customer: orders.updateTasteProfile(id, body as Parameters<typeof orders.updateTasteProfile>[1]) };
     if (p[2] === "nudge" && method === "GET") {
       if (!orders.getCustomer(id)) throw notFound("Customer");

@@ -1,6 +1,6 @@
 "use client";
 // 2030 home pieces: the voice control and the proactive card. Spec: docs/design/2030-spec.md §3–4.
-import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Nudge } from "../../lib/api";
 import { etaRange, rupees } from "../../lib/format";
 import { DietMark } from "./parts";
@@ -26,8 +26,10 @@ export const VoiceControl = forwardRef<
     onStop: () => void;
     onHold: () => void;
     onTypeInstead: () => void;
+    /** Right of the disc (round 3: the Explore entry). */
+    right?: ReactNode;
   }
->(function VoiceControl({ state, lang, onLang, onStart, onStop, onHold, onTypeInstead }, ref) {
+>(function VoiceControl({ state, lang, onLang, onStart, onStop, onHold, onTypeInstead, right }, ref) {
   const rings = useRef<HTMLSpanElement>(null);
   const press = useRef<{ at: number; started: boolean; timer?: ReturnType<typeof setTimeout> } | null>(null);
   useImperativeHandle(ref, () => ({
@@ -109,7 +111,7 @@ export const VoiceControl = forwardRef<
             </svg>
           )}
         </button>
-        <span className="voice__spacer" aria-hidden="true" />
+        {right ?? <span className="voice__spacer" aria-hidden="true" />}
       </div>
       <button type="button" className="link voice__type" onClick={onTypeInstead}>
         Type instead

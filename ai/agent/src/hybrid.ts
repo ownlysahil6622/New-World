@@ -11,7 +11,60 @@ import type { AgentReply } from "@newworld/orders/types";
 import { allowedAmounts, moneyIsBacked, moneyMentions, rupees, formatEta, emptyUsage, type UsageTotals } from "./guard.ts";
 import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT, describePrevious, escalationReason, intentToRequest, validateIntent, type Intent } from "./intent.ts";
 import { costUsd, LlmFallback } from "./llm.ts";
-import { replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { languageContext, mergeFollowUp, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+
+/**
+ * Haiku's reading, checked against the free language layer's. The local reading wins on what must
+ * never depend on a model: allergies (union), Jain and diet (tighter wins), exclusions ("no paneer"),
+ * group parts, exact dishes, usual scaling, off-limits requests, and answers to our own question.
+ */
+export function mergeWithLocal(model: ParsedRequest, local: ParsedRequest, prev: ParsedRequest | undefined): ParsedRequest {
+  if (local.offTopic) return local;
+  if (prev?.clarify && !local.clarify) return local;
+  // A head count alone is not content when we asked "what do they like?" (vague order for someone else).
+  const modelHasContent = model.keywords.length || model.meal || (model.people && local.clarify !== "food") || model.budgetPaise || model.spice || model.diet || model.light;
+  if (local.clarify && !modelHasContent && model.kind !== "usual" && model.kind !== "pick") return local;
+  if (local.clarify === "people" && !model.people) return local;
+  if (model.kind === "pick" || model.kind === "greeting") return model;
+  const allergens = [...new Set([...model.allergens, ...local.allergens])];
+  const out: ParsedRequest = { ...model, allergens };
+  // Fill what the model left empty from the local reading (menu words, typos, follow-ups it missed).
+  if (out.kind === "order" || (out.kind === "unknown" && local.kind === "order")) {
+    out.kind = "order";
+    if (!out.keywords.length && local.keywords.length) out.keywords = local.keywords;
+    if (!out.people && local.people) out.people = local.people;
+    if (!out.budgetPaise && local.budgetPaise) out.budgetPaise = local.budgetPaise;
+    out.spice ??= local.spice;
+    out.meal ??= local.meal;
+    out.light ??= local.light;
+  }
+  if (local.jain) (out.jain = true), (out.diet = "veg");
+  if (local.diet === "veg" || (local.diet === "egg" && !out.diet)) out.diet = out.diet === "veg" ? "veg" : local.diet;
+  if (local.vegan) out.vegan = true;
+  if (local.excludeKeywords?.length) {
+    out.excludeKeywords = [...new Set([...(model.excludeKeywords ?? []), ...local.excludeKeywords])];
+    out.keywords = out.keywords.filter((k) => !out.excludeKeywords!.some((x) => k.includes(x) || x.includes(k)));
+  }
+  if (local.parts?.length) {
+    out.parts = local.parts;
+    out.people = Math.max(out.people ?? 0, local.people ?? 0) || undefined;
+    if (!local.jain) out.jain = undefined;
+  }
+  if (local.exact?.length) out.exact = local.exact;
+  // Spice caps and named dish forms are hard: the tighter reading wins ("not too hot" never becomes "hot").
+  if (local.spice?.source === "said" && (!out.spice || local.spice.max < out.spice.max)) out.spice = local.spice;
+  if (local.dishForms?.length) out.dishForms = local.dishForms;
+  if (out.kind === "usual" && (local.usualScale || (local.kind === "usual" && local.people))) {
+    out.usualScale = local.usualScale;
+    out.people = local.people ?? out.people;
+  }
+  if (local.budgetPaise && local.budgetPaise === out.budgetPaise) out.budgetInWords = local.budgetInWords;
+  else if (out.budgetPaise) out.budgetInWords = true; // the model's figure: never echo a number the customer did not type
+  out.cheapest = out.cheapest || local.cheapest || undefined;
+  out.fastest = out.fastest || local.fastest || undefined;
+  if (local.meal === "breakfast" && !out.meal) out.meal = "breakfast";
+  return out;
+}
 
 export const HYBRID_MODELS = {
   intent: process.env.AGENT_MODEL_INTENT ?? "claude-haiku-5-5",
@@ -132,9 +185,13 @@ function notesFor(ctx: PlanContext, parsed: ParsedRequest, reply: AgentReply): s
   if (parsed.jain) notes.push("Jain dishes only.");
   else if (s.dietOverride === "veg" || ctx.tools.customer.tasteProfile.diet === "veg") notes.push("Veg only.");
   if (!reply.options?.length) notes.push("Nothing fits what they asked.");
+  const dietNote = reply.text.match(/^You're set to [^.;]+/)?.[0];
+  if (dietNote) notes.push(`Say first: ${dietNote}.`);
+  if (NO_USUAL.test(reply.text)) notes.push("Say first: they have no usual with us yet.");
   return notes;
 }
 
+const NO_USUAL = /^You don't have a usual with us yet\./;
 const BANNED_WORDS = /\b(?:paid|payment (?:done|successful)|order (?:is )?placed|discount|free (?:food|delivery)|% off|offer)\b/i;
 
 /** Haiku's words, kept only if they pass the same money and honesty checks as the cards. */
@@ -158,9 +215,15 @@ async function writeReply(client: Anthropic, model: string, ctx: PlanContext, te
     const said = moneyMentions(words);
     if (!moneyMentions(reply.text).every((p) => said.includes(p))) return undefined;
   }
+  // A veg customer asked for chicken: that sentence is code's and must survive the rewrite.
+  const dietNote = reply.text.match(/^You're set to [^.;]+/)?.[0];
+  let said = dietNote && !/\bveg|eggetarian/i.test(words) ? `${dietNote}. ${words}` : words;
+  // "the usual" with no past orders: code's sentence survives the rewrite, so the customer is never left guessing.
+  const noUsual = reply.text.match(NO_USUAL)?.[0];
+  if (noUsual && !/\busual\b|no (?:past|previous)|first order/i.test(said)) said = `${noUsual} ${said}`;
   // Rule (a): the allergy/diet line is code's, appended verbatim unless the words already carry it.
-  if (reply.filtered && !words.includes(reply.filtered)) return `${words} ${reply.filtered}`;
-  return words;
+  if (reply.filtered && !said.includes(reply.filtered)) return `${said} ${reply.filtered}`;
+  return said;
 }
 
 export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: string, opts: HybridOptions = {}): Promise<HybridResult> {
@@ -178,11 +241,16 @@ export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: stri
     }
   }
 
-  const parsed = intentToRequest(intent, {
-    profileSpice: ctx.tools.customer.tasteProfile.spiceLevel,
-    previous: ctx.tools.state.lastRequest as ParsedRequest | undefined,
-    lastOrderCuisine: opts.lastOrderCuisine,
-  });
+  const previous = ctx.tools.state.lastRequest as ParsedRequest | undefined;
+  const lang = ctx.lang ?? languageContext(ctx.tools);
+  const spice = ctx.tools.customer.tasteProfile.spiceLevel;
+  const local = mergeFollowUp(previous, parseRequest(text, spice, lang), text);
+  const parsed = mergeWithLocal(
+    intentToRequest(intent, { profileSpice: spice, previous, lastOrderCuisine: opts.lastOrderCuisine }),
+    local,
+    previous,
+  );
+  ctx = { ...ctx, lang };
 
   if (parsed.kind === "pick") {
     const picked = opts.onPick?.(parsed.pick ?? 1);
@@ -191,7 +259,7 @@ export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: stri
 
   const reply = replyForRequest(ctx, parsed);
   let writer: HybridResult["writer"] = "skipped";
-  if (parsed.kind === "order" || parsed.kind === "usual") {
+  if ((parsed.kind === "order" || parsed.kind === "usual") && !parsed.clarify && !parsed.offTopic) {
     writer = "rules";
     try {
       const words = await writeReply(client, models.writer, ctx, text, parsed, reply, calls, usage);

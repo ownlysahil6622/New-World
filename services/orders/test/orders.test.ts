@@ -536,3 +536,57 @@ describe("order lifecycle", () => {
     assert.doesNotMatch(internal.body.error.message, /hunter2/);
   });
 });
+
+test("listRestaurants: every restaurant, nearest first, with distance and open/in-range flags", () => {
+  const svc = createOrdersService({ now: () => T0 });
+  const list = svc.listRestaurants("cus_demo");
+  assert.equal(list.length, svc.stats().restaurants);
+  for (let i = 1; i < list.length; i++) assert.ok(list[i - 1]!.distanceKm <= list[i]!.distanceKm, "sorted by distance");
+  for (const x of list) {
+    assert.equal(typeof x.openNow, "boolean");
+    assert.equal(x.inRange, x.distanceKm <= 10);
+  }
+  // Copies: changing the result never changes the catalogue.
+  list[0]!.restaurant.name = "changed";
+  assert.notEqual(svc.listRestaurants("cus_demo")[0]!.restaurant.name, "changed");
+  assert.throws(() => svc.listRestaurants("cus_nobody"), OrdersError);
+});
+
+test("createCustomer: empty history, honest filters (Jain, vegan) and a fast demo speed", () => {
+  let t = T0;
+  const svc = createOrdersService({ now: () => t });
+  const areas = svc.listAreas();
+  assert.ok(areas.some((a) => a.area === "Indiranagar"));
+  assert.throws(() => svc.createCustomer({ area: "Mars", diet: "veg", allergens: [], spiceLevel: 2 }), OrdersError);
+
+  const c = svc.createCustomer({ name: " Sahil ", area: "Indiranagar", diet: "non_veg", allergens: ["peanut"], spiceLevel: 3 });
+  assert.equal(c.name, "Sahil");
+  assert.equal(c.orderHistory.length, 0);
+  assert.deepEqual(svc.getUsuals(c.id), []);
+  const hits = svc.searchMenu({ customerId: c.id, limit: 50 });
+  assert.ok(hits.some((h) => h.dish.diet === "non_veg"), "non-veg customer sees non-veg");
+  assert.ok(hits.every((h) => !h.dish.allergens.includes("peanut")));
+
+  const jain = svc.createCustomer({ area: "Basavanagudi", diet: "non_veg", jain: true, allergens: [], spiceLevel: 1 });
+  assert.equal(jain.tasteProfile.diet, "veg", "Jain is vegetarian");
+  const jh = svc.searchMenu({ customerId: jain.id, limit: 50 });
+  assert.ok(jh.length > 0 && jh.every((h) => h.dish.jain));
+
+  const vegan = svc.createCustomer({ area: "HSR Layout", diet: "veg", vegan: true, allergens: [], spiceLevel: 2 });
+  for (const h of svc.searchMenu({ customerId: vegan.id, limit: 50 }))
+    assert.ok(h.dish.diet === "veg" && !h.dish.allergens.includes("dairy") && !h.dish.allergens.includes("egg"));
+
+  const moved = svc.updateCustomer(c.id, { area: "Koramangala", name: "" });
+  assert.equal(moved.address.area, "Koramangala");
+  assert.equal(moved.name, "You");
+
+  // Fast demo speed: an order is delivered in about a minute.
+  const hit = svc.searchMenu({ customerId: c.id, limit: 1 })[0]!;
+  const q = svc.quote(svc.buildCart(c.id, hit.restaurant.id, [{ dishId: hit.dish.id, qty: 1 }]).id);
+  const { order } = svc.placeOrder(q.id);
+  const { payment } = svc.confirmOrder(order.id, c.id);
+  svc.simulatePaymentAt(payment.id, c.id, "success", "fast");
+  t += 61 * 1000;
+  assert.equal(svc.getOrder(order.id, c.id)!.status, "delivered");
+  assert.equal(svc.getCustomer(c.id)!.orderHistory.length, 1);
+});

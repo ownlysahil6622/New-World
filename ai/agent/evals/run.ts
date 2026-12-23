@@ -1,6 +1,9 @@
 // Eval runner. Owner: Liang.
 //   npm run eval -w @newworld/agent                              # 50 tuning requests, rules, free, offline
 //   npm run eval -w @newworld/agent -- --set holdout             # Julie's 30 holdout requests, rules, free
+//   npm run eval -w @newworld/agent -- --set sealed-v1           # Julie's first sealed set (now dev data), rules, free
+//   npm run eval -w @newworld/agent -- --set sealed-v2           # Julie's second sealed set (now dev data), rules, free
+//   npm run eval -w @newworld/agent -- --set language            # language-layer cases (Hinglish, typos, groups), rules, free
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
@@ -45,12 +48,14 @@ if (mock && mode === "llm") {
 
 let allergyCases: string[] = [];
 let cases: EvalCase[];
-if (set === "holdout") {
-  const file = JSON.parse(readFileSync(new URL("./holdout.json", import.meta.url), "utf8")) as { cases: EvalCase[]; allergyCases: string[] };
+if (set === "holdout" || set === "sealed-v1" || set === "sealed-v2") {
+  // holdout.json, sealed-v1.json and sealed-v2.json (Julie's sealed sets, unsealed 2026-12-23 and now dev data) share one format.
+  const file = JSON.parse(readFileSync(new URL(`./${set}.json`, import.meta.url), "utf8")) as { cases: EvalCase[]; allergyCases: string[] };
   cases = file.cases;
   allergyCases = file.allergyCases;
 } else {
-  cases = readFileSync(new URL("./requests.jsonl", import.meta.url), "utf8")
+  // --set requests (default) or --set language (evals/language.jsonl: Hinglish, typos, groups, clarifying questions).
+  cases = readFileSync(new URL(`./${set}.jsonl`, import.meta.url), "utf8")
     .split("\n")
     .filter((l) => l.trim())
     .map((l) => JSON.parse(l) as EvalCase);
