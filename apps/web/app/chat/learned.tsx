@@ -40,6 +40,7 @@ export function LearnedSheet({
   lang,
   onLang,
   onOrders,
+  walletPaise = 0,
   onClose,
 }: {
   learned: LearnedProfile | null;
@@ -61,6 +62,8 @@ export function LearnedSheet({
   onLang: (l: Lang) => void;
   /** Past orders live here only (review r3 fix 8, Steve's call). */
   onOrders: () => void;
+  /** Credit from "Something wrong?" (round 4). Shown only above 0. */
+  walletPaise?: number;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -137,6 +140,13 @@ export function LearnedSheet({
             <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
+
+        {walletPaise > 0 && (
+          <p className="wallet-row">
+            <strong className="num">{rupees(walletPaise)} credit</strong>
+            <span className="caption">Comes off your next order by itself.</span>
+          </p>
+        )}
 
         <section className="learned__allergy allergy" aria-label="Allergies, always filtered">
           <p>

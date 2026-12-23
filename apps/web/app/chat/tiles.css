@@ -1,0 +1,81 @@
+/* Dish illustrations (round 4, item 9). Tile frame, fill, name and label live in chat.css;
+   this file only places and animates the art. */
+
+/* A soft pool of light behind the dish, so the plate sits on the tile rather than floating. */
+.tile--drawn {
+  background-image: radial-gradient(ellipse 60% 70% at 76% 60%, rgba(255, 255, 255, 0.5), transparent 70%);
+}
+
+.tile__art {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Card, hero, confirm (2:1): the dish on the right, whole and uncropped; name top left, label bottom left. */
+.tile--card .tile__art {
+  top: -2%;
+  right: 2%;
+  height: 104%;
+  width: auto;
+  aspect-ratio: 1;
+}
+
+/* Small (56px): centred, uncropped, no steam. */
+.tile--small .tile__art {
+  inset: 0;
+  margin: auto;
+  width: 50px;
+  height: 50px;
+}
+.tile--small {
+  background-image: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.45), transparent 70%);
+}
+.tile--small .art__steam {
+  display: none;
+}
+
+/* Steam: drawn in the tile ink, faint, rising slowly. */
+.art__steam {
+  opacity: 0.3;
+}
+.art__steam path {
+  animation: art-steam 3.6s ease-in-out infinite;
+}
+.art__steam path:nth-child(2) {
+  animation-delay: -1.2s;
+}
+.art__steam path:nth-child(3) {
+  animation-delay: -2.4s;
+}
+@keyframes art-steam {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art__steam path {
+    animation: none;
+  }
+}
+
+/* Dark mode: the glow goes quiet and white ceramics drop a touch, so plates do not glare. */
+@media (prefers-color-scheme: dark) {
+  .tile--drawn,
+  .tile--small {
+    background-image: radial-gradient(ellipse 60% 70% at 76% 60%, rgba(255, 255, 255, 0.08), transparent 70%);
+  }
+  .tile__art {
+    filter: brightness(0.92) saturate(1.05);
+  }
+  .art__steam {
+    opacity: 0.4;
+  }
+}

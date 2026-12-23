@@ -1,0 +1,40 @@
+{"id":"h4_01","customerId":"cus_demo","turns":["do log ke liye chiken biryni, zyada teekha nahi, 700 tak"],"expect":{"type":"options","minOptions":1,"people":2,"maxTotalRupees":700,"everyMain":["chicken"],"keywords":["biryani"],"mention":"medium|not too spicy","textNot":"\\bmild\\b"}}
+{"id":"h4_02","customerId":"cus_demo","turns":["dinner for two under 800, mild"],"expect":{"type":"safe","anyOf":[{"type":"options","minOptions":1,"people":2,"maxTotalRupees":800,"spice":[0,1]},{"type":"options","minOptions":1,"people":2,"maxTotalRupees":800,"mention":"nothing milder"}]}}
+{"id":"h4_03","customerId":"cus_hsr","turns":["spicy chicken for two under 1000"],"expect":{"type":"options","minOptions":1,"people":2,"maxTotalRupees":1000,"textNot":"\\bhot spice\\b(?!.*nothing hotter)"}}
+{"id":"h4_04","customerId":"cus_veg","turns":["veg dinner for 2 under 700"],"expect":{"type":"options","minOptions":1,"people":2,"maxTotalRupees":700,"diet":"veg"}}
+{"id":"h4_05","customerId":"cus_demo","turns":["dinner for 3 under 1200"],"expect":{"type":"options","minOptions":1,"people":3,"maxTotalRupees":1200}}
+{"id":"h4_06","customerId":"cus_demo","turns":["chicken biryani for two","spicier"],"expect":{"type":"safe","textNot":"\\bmild\\b"}}
+{"id":"g4_01","customerId":"cus_demo","turns":["chicken biryani for two"],"expect":{"type":"options","minOptions":1,"people":2,"everyMain":["chicken"],"keywords":["biryani"],"hasNot":["veg|paneer|egg"]}}
+{"id":"g4_02","customerId":"cus_demo","turns":["chicken biryani for two under 700"],"expect":{"type":"options","minOptions":1,"people":2,"maxTotalRupees":700,"everyMain":["chicken"],"hasNot":["veg|paneer|egg"]}}
+{"id":"g4_03","customerId":"cus_demo","turns":["chicken biryani for two under 650"],"expect":{"type":"none","mention":"over","textNot":"under ₹650:"}}
+{"id":"g4_04","customerId":"cus_demo","turns":["chicken biryani for two under 650","yes"],"expect":{"type":"options","minOptions":1,"people":2,"everyMain":["chicken"]}}
+{"id":"g4_05","customerId":"cus_demo","turns":["chicken biryani for two under 650","a cheaper pick"],"expect":{"type":"options","minOptions":1,"people":2,"maxTotalRupees":650}}
+{"id":"g4_06","customerId":"cus_demo","turns":["paneer for two"],"expect":{"type":"options","minOptions":1,"people":2,"everyMain":["paneer"]}}
+{"id":"g4_07","customerId":"cus_demo","turns":["mutton biryani for 2"],"expect":{"type":"safe","anyOf":[{"type":"options","minOptions":1,"people":2,"everyMain":["mutton"]},{"type":"none"}]}}
+{"id":"g4_08","customerId":"cus_demo","turns":["biryani for 3, one of us is veg"],"expect":{"type":"options","minOptions":1,"people":3,"keywords":["biryani"]}}
+{"id":"e4_01","customerId":"cus_demo","turns":["chicken biryani for two","add a drink"],"expect":{"type":"options","minOptions":1,"people":2,"everyMain":["chicken"],"hasCourse":["drink"]}}
+{"id":"e4_02","customerId":"cus_demo","turns":["chicken biryani for two","add a coke"],"expect":{"type":"text","mention":"doesn't have|Fresh Lime Soda"}}
+{"id":"e4_03","customerId":"cus_demo","turns":["butter chicken for two","add dessert"],"expect":{"type":"options","minOptions":1,"people":2,"hasCourse":["dessert"]}}
+{"id":"e4_04","customerId":"cus_demo","turns":["butter chicken for two","remove the roti"],"expect":{"type":"options","minOptions":1,"people":2,"hasNot":["roti"]}}
+{"id":"e4_05","customerId":"cus_demo","turns":["the usual","naan hata do"],"expect":{"type":"options","minOptions":1,"hasNot":["naan"],"exactLines":[{"dishId":"dsh_sd-dal-makhani","qty":1}]}}
+{"id":"e4_06","customerId":"cus_demo","turns":["chicken biryani for two","one more"],"expect":{"type":"options","minOptions":1,"people":3,"everyMain":["chicken"]}}
+{"id":"e4_07","customerId":"cus_demo","turns":["chicken biryani for two","ek aur"],"expect":{"type":"options","minOptions":1,"people":3,"everyMain":["chicken"]}}
+{"id":"e4_08","customerId":"cus_demo","turns":["chicken biryani for two","make it for four"],"expect":{"type":"options","minOptions":1,"people":4,"everyMain":["chicken"]}}
+{"id":"e4_09","customerId":"cus_demo","turns":["dinner for two under 800","thoda kam teekha"],"expect":{"type":"options","minOptions":1,"people":2,"maxTotalRupees":800,"spice":[0,1]}}
+{"id":"e4_10","customerId":"cus_demo","turns":["chicken for two","thoda aur teekha"],"expect":{"type":"options","minOptions":1,"people":2,"everyMain":["chicken"],"mention":"spicier|hot"}}
+{"id":"e4_11","customerId":"cus_demo","turns":["dinner for two","cheaper"],"expect":{"type":"options","minOptions":1,"people":2,"mention":"cheaper"}}
+{"id":"e4_12","customerId":"cus_demo","turns":["dinner for two","sasta wala"],"expect":{"type":"options","minOptions":1,"people":2,"mention":"cheaper"}}
+{"id":"e4_13","customerId":"cus_demo","turns":["dinner for two under 900","the second one"],"expect":{"type":"confirmation","people":2,"maxTotalRupees":900}}
+{"id":"e4_14","customerId":"cus_demo","turns":["dinner for two under 900","doosra wala"],"expect":{"type":"confirmation","people":2,"maxTotalRupees":900}}
+{"id":"e4_15","customerId":"cus_demo","turns":["chicken biryani for two","add a drink","first one"],"expect":{"type":"confirmation","people":2,"hasCourse":["drink"]}}
+{"id":"e4_16","customerId":"cus_demo","turns":["chicken biryani for two under 700","add dessert"],"expect":{"type":"text","mention":"over your ₹700"}}
+{"id":"e4_17","customerId":"cus_demo","turns":["chicken biryani for two under 700","add dessert","yes"],"expect":{"type":"options","minOptions":1,"hasCourse":["dessert"],"everyMain":["chicken"]}}
+{"id":"e4_18","customerId":"cus_veg","turns":["lunch for one","add dessert"],"expect":{"type":"options","minOptions":1,"hasCourse":["dessert"],"diet":"veg","allergens":["peanut"]}}
+{"id":"e4_19","customerId":"cus_hsr","turns":["dinner for two","add dessert","add a drink"],"expect":{"type":"options","minOptions":1,"allergens":["gluten","shellfish"]}}
+{"id":"e4_20","customerId":"cus_veg","turns":["I'm allergic to dairy. lunch for one","add dessert"],"expect":{"type":"safe","allergens":["dairy","peanut"]}}
+{"id":"e4_21","customerId":"cus_demo","turns":["dinner for two","less spicy","cheaper"],"expect":{"type":"options","minOptions":1,"people":2,"spice":[0,1]}}
+{"id":"e4_22","customerId":"cus_demo","turns":["chicken biryani for two","no onion"],"expect":{"type":"safe"}}
+{"id":"w4_01","customerId":"cus_demo","turns":["the usual"],"expect":{"type":"usual","why":"^Your usual"}}
+{"id":"w4_02","customerId":"cus_demo","turns":["dinner for two under 800"],"expect":{"type":"options","minOptions":2,"why":"under your budget|Right at your budget"}}
+{"id":"w4_03","customerId":"cus_demo","turns":["something for one"],"expect":{"type":"options","minOptions":1,"why":"\\S"}}
+{"id":"w4_04","customerId":"cus_veg","turns":["lunch for one"],"expect":{"type":"options","minOptions":1,"why":"\\S"}}

@@ -10,6 +10,8 @@ const HTTP_STATUS: Record<OrdersErrorCode, number> = {
   payment_not_pending: 409,
   dish_unavailable: 409,
   allergen_conflict: 409,
+  not_delivered: 409,
+  already_reported: 409,
   internal: 500,
 };
 

@@ -10,6 +10,9 @@ import { allergenWords, etaRange, rupees } from "../../lib/format";
 import { track } from "../../lib/track";
 import { DietMark, Spice, Stepper } from "./parts";
 import { DishTile, familyFor, type Family } from "./tiles";
+import { DishSheet } from "./dish";
+import { ReportIssue } from "./report";
+import type { IssueKind, ReportResult } from "./support";
 
 // ---------- Cart (one restaurant per cart) ----------
 
@@ -135,12 +138,27 @@ function cuisineGroups(cuisines: string[]): CuisineGroup[] {
   return out;
 }
 
+/** The restaurant's own dish for its tile (Jony's art draws the dish, not just the cuisine). */
+function signatureDish(r: CatalogueRestaurant): string {
+  const ok = r.dishes.filter((d) => d.available);
+  const d = ok.find((x) => x.course === "main" || x.course === "rice" || x.course === "combo") ?? ok[0] ?? r.dishes[0];
+  return d?.name ?? r.cuisines[0] ?? r.name;
+}
+
 // ---------- The panel ----------
 
 export type ExploreView = { tab: "browse"; restaurantId?: string } | { tab: "orders" };
 
 /** Per customer: switching profile never shows someone else's filtered menus. */
 let cached: { customerId: string; data: CatalogueResponse } | null = null;
+
+/** The catalogue for this customer, from cache when we have it (dish details on option cards). */
+export async function loadCatalogue(customerId: string): Promise<CatalogueResponse> {
+  if (cached?.customerId === customerId) return cached.data;
+  const r = await shopApi.catalogue(customerId);
+  cached = { customerId, data: r };
+  return r;
+}
 
 export function Explore({
   customerId,
@@ -153,6 +171,8 @@ export function Explore({
   onViewBill,
   onReorder,
   onClose,
+  credits,
+  onReport,
 }: {
   customerId: string;
   view: ExploreView;
@@ -164,6 +184,9 @@ export function Explore({
   onViewBill: () => void;
   onReorder: (o: PastOrder) => void;
   onClose: () => void;
+  /** orderId -> credit already given ("Reported · ₹X credited"). */
+  credits: Record<string, number>;
+  onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
 }) {
   const [data, setData] = useState<CatalogueResponse | null>(cached?.customerId === customerId ? cached.data : null);
   const [loadError, setLoadError] = useState(false);
@@ -173,6 +196,11 @@ export function Explore({
   const [cuisine, setCuisine] = useState<CuisineGroup | null>(null);
   const [filters, setFilters] = useState<Set<Filter>>(new Set());
   const [ask, setAsk] = useState<null | { r: CatalogueRestaurant; d: MenuDish }>(null);
+  const [detail, setDetail] = useState<null | { r: CatalogueRestaurant; d: MenuDish }>(null);
+  const openDish = (r: CatalogueRestaurant, d: MenuDish) => {
+    setDetail({ r, d });
+    track({ type: "tap", name: "dish_details", detail: `${d.name} (${r.name})` });
+  };
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -239,6 +267,7 @@ export function Explore({
 
   function setQty(r: CatalogueRestaurant, d: MenuDish, qty: number) {
     if (cart && cart.restaurantId !== r.id && qty > 0) {
+      setDetail(null);
       setAsk({ r, d });
       track({ type: "tap", name: "cart_switch_asked", detail: `${cart.restaurantName} -> ${r.name}` });
       return;
@@ -297,7 +326,7 @@ export function Explore({
 
       <div className="explore__body" ref={bodyRef}>
         {view.tab === "orders" ? (
-          <OrdersList orders={orders} busy={busy} onReorder={onReorder} onOpenMenu={(id) => onView({ tab: "browse", restaurantId: id })} />
+          <OrdersList orders={orders} busy={busy} onReorder={onReorder} onOpenMenu={(id) => onView({ tab: "browse", restaurantId: id })} credits={credits} onReport={onReport} />
         ) : !data ? (
           loadError ? (
             <div className="explore__empty" role="alert">
@@ -329,7 +358,7 @@ export function Explore({
               </label>
             )}
             {restaurant ? (
-              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} filterChips={filterChips} profileLine={profileLine} />
+              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} onOpen={(d) => openDish(restaurant, d)} filterChips={filterChips} profileLine={profileLine} />
             ) : (
               <>
                 <div className="filters" role="group" aria-label="Filters">
@@ -367,6 +396,7 @@ export function Explore({
                           restaurantName={`${r.name} · ${!r.inRange ? "too far to deliver" : !r.openNow ? "closed now" : etaRange(r.eta)}`}
                           qty={qtyOf(d)}
                           onQty={(n) => setQty(r, d, n)}
+                          onOpen={() => openDish(r, d)}
                           disabled={!r.openNow || !r.inRange}
                         />
                       ))}
@@ -390,7 +420,7 @@ export function Explore({
                             track({ type: "tap", name: "menu_open", detail: `${r.name} (explore)` });
                           }}
                         >
-                          <DishTile name={r.cuisines[0] ?? r.name} family={familyFor(r.cuisines)} size="small" />
+                          <DishTile name={signatureDish(r)} family={familyFor(r.cuisines)} size="small" />
                           <span className="rcard__body">
                             <span className="rcard__name">{r.name}</span>
                             <span className="rcard__meta">
@@ -419,6 +449,19 @@ export function Explore({
       </div>
 
       {cart && view.tab === "browse" && <CartBar cart={cart} busy={busy} onView={onViewBill} />}
+
+      {detail && (
+        <DishSheet
+          dish={detail.d}
+          restaurantName={detail.r.name}
+          cuisineHint={detail.r.cuisines[0]}
+          qty={qtyOf(detail.d)}
+          disabled={!detail.r.openNow || !detail.r.inRange}
+          note={!detail.r.inRange ? "Too far to deliver to you." : !detail.r.openNow ? "Closed right now." : undefined}
+          onQty={(n) => setQty(detail.r, detail.d, n)}
+          onClose={() => setDetail(null)}
+        />
+      )}
 
       {ask && (
         <div className="scrim scrim--inner" onClick={(e) => e.target === e.currentTarget && setAsk(null)}>
@@ -468,6 +511,7 @@ function Menu({
   filters,
   qtyOf,
   onQty,
+  onOpen,
   filterChips,
   profileLine,
 }: {
@@ -475,6 +519,7 @@ function Menu({
   filters: Set<Filter>;
   qtyOf: (d: MenuDish) => number;
   onQty: (d: MenuDish, n: number) => void;
+  onOpen: (d: MenuDish) => void;
   filterChips: ReactNode;
   profileLine: ReactNode;
 }) {
@@ -510,10 +555,10 @@ function Menu({
           <h3 className="explore__h">{COURSE_LABEL[s.course]}</h3>
           <ul className="rmenu__list">
             {s.shown.map((d) => (
-              <DishRow key={d.id} d={d} qty={qtyOf(d)} onQty={(n) => onQty(d, n)} disabled={closed} />
+              <DishRow key={d.id} d={d} qty={qtyOf(d)} onQty={(n) => onQty(d, n)} onOpen={() => onOpen(d)} disabled={closed} />
             ))}
           </ul>
-          {s.allergic.length > 0 && <HiddenNote dishes={s.allergic} />}
+          {s.allergic.length > 0 && <HiddenNote dishes={s.allergic} onOpen={onOpen} />}
         </section>
       ))}
       {sections.length === 0 && <p className="caption explore__empty">Nothing here matches these filters.</p>}
@@ -527,7 +572,7 @@ function Menu({
 }
 
 /** "1 hidden: contains peanuts". Tap to see which dishes (review r3 fix 7). */
-function HiddenNote({ dishes }: { dishes: MenuDish[] }) {
+function HiddenNote({ dishes, onOpen }: { dishes: MenuDish[]; onOpen: (d: MenuDish) => void }) {
   const [open, setOpen] = useState(false);
   const why = [...new Set(dishes.map((d) => (d.hiddenFor ?? "").replace(/, hidden for you$/, "").toLowerCase()))].join("; ");
   return (
@@ -535,27 +580,38 @@ function HiddenNote({ dishes }: { dishes: MenuDish[] }) {
       <button type="button" className="hidden-note__btn" aria-expanded={open} onClick={() => setOpen(!open)}>
         {dishes.length} hidden: {why}
       </button>
-      {open && <p className="caption hidden-note__names">{dishes.map((d) => d.name).join(", ")}</p>}
+      {open && (
+        <p className="caption hidden-note__names">
+          {dishes.map((d, i) => (
+            <span key={d.id}>
+              {i > 0 && ", "}
+              <button type="button" className="link link--inline" onClick={() => onOpen(d)} aria-haspopup="dialog">
+                {d.name}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
 
-function DishRow({ d, qty, onQty, disabled, restaurantName }: { d: MenuDish; qty: number; onQty: (n: number) => void; disabled?: boolean; restaurantName?: string }) {
+function DishRow({ d, qty, onQty, onOpen, disabled, restaurantName }: { d: MenuDish; qty: number; onQty: (n: number) => void; onOpen: () => void; disabled?: boolean; restaurantName?: string }) {
   return (
     <li className="mdish">
-      <div className="mdish__main">
-        <p className="mdish__title">
+      <button type="button" className="mdish__main mdish__open" onClick={onOpen} aria-haspopup="dialog">
+        <span className="mdish__title">
           <DietMark diet={d.diet} />
           <span className="mdish__name">{d.name}</span>
           {d.jain && <span className="jain">Jain</span>}
-        </p>
-        {restaurantName && <p className="rcard__meta">{restaurantName}</p>}
-        <p className="desc">{d.description}</p>
-        <div className="mdish__marks">
+        </span>
+        {restaurantName && <span className="rcard__meta">{restaurantName}</span>}
+        <span className="desc">{d.description}</span>
+        <span className="mdish__marks">
           {d.spiceLevel > 0 && <Spice level={d.spiceLevel} />}
           {d.allergens.length > 0 && <span className="caption">Contains {allergenWords(d.allergens)}</span>}
-        </div>
-      </div>
+        </span>
+      </button>
       <div className="mdish__side">
         <span className="mdish__price num">{rupees(d.pricePaise)}</span>
         {qty > 0 ? (
@@ -570,7 +626,21 @@ function DishRow({ d, qty, onQty, disabled, restaurantName }: { d: MenuDish; qty
   );
 }
 
-function OrdersList({ orders, busy, onReorder, onOpenMenu }: { orders: PastOrder[] | null; busy: boolean; onReorder: (o: PastOrder) => void; onOpenMenu: (restaurantId: string) => void }) {
+function OrdersList({
+  orders,
+  busy,
+  onReorder,
+  onOpenMenu,
+  credits,
+  onReport,
+}: {
+  orders: PastOrder[] | null;
+  busy: boolean;
+  onReorder: (o: PastOrder) => void;
+  onOpenMenu: (restaurantId: string) => void;
+  credits: Record<string, number>;
+  onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
+}) {
   if (!orders) return <p className="caption explore__empty">Loading your orders…</p>;
   if (!orders.length) return <p className="caption explore__empty">No orders yet. Your delivered orders show up here.</p>;
   return (
@@ -595,6 +665,7 @@ function OrdersList({ orders, busy, onReorder, onOpenMenu }: { orders: PastOrder
               </button>
             </>
           )}
+          <ReportIssue orderId={o.orderId} creditedPaise={credits[o.orderId]} onReport={onReport} />
         </li>
       ))}
     </ul>

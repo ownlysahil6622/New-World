@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../../../docs/design/tokens.css";
 import "./chat/chat.css";
+import "./chat/round4.css";
 import { RegisterServiceWorker } from "./pwa";
 
 // The static GitHub Pages build is an installable web app (manifest, icons and service worker
@@ -31,7 +32,12 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#FFFFFF",
+  // Follows the phone (decision 0003, item 10): the browser bar matches the light or dark paper.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F6F1E8" },
+    { media: "(prefers-color-scheme: dark)", color: "#14110E" },
+  ],
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

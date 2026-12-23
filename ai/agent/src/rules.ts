@@ -6,6 +6,7 @@ import { GuardedTools, GuardError, effectiveDiet, formatEta, rupees } from "./gu
 import { understand, canonicalise, type LanguageContext } from "./language/understand.ts";
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
+import { annotateWhy, cardSummary } from "./why.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -71,6 +72,11 @@ export interface ParsedRequest {
   thanks?: boolean;
   /** Key info is missing: ask one short question instead of guessing. */
   clarify?: "food" | "people" | "resize";
+  /**
+   * Round 4: a named dish ("chicken biryani for two") means every main on the card is that dish.
+   * Set only when the customer accepts a mix ("a cheaper pick" after an over-budget offer).
+   */
+  mixOk?: boolean;
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -404,6 +410,15 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const fullForm = (h: DishHit) => formMatches(h, forms) && (!qualifiers.length || nameMatches(h, qualifiers) || matchesKeywords(h, qualifiers));
   const needFull = forms.length > 0 && qualifiers.length > 0 && hits.some((h) => !(req.jain && !isJain(h)) && !excludedBy(h, req.excludeKeywords) && anchorOk(h) && fullForm(h));
   const formOk = (lines: Lines) => !forms.length || lines.some((l) => !l.side && (needFull ? fullForm(l.hit) : formMatches(l.hit, forms)));
+  // You get what you asked for: "chicken biryani for two" is chicken biryani for both, never one
+  // chicken + one veg. A mix only for a group with its own needs (parts) or when the customer accepts one.
+  const namedDish = !parts.length && !req.mixOk && (forms.length > 0 || req.keywords.some((k) => NONVEG_WORDS.includes(k) || k in FOOD_ALIASES));
+  const isSideLine = (l: Lines[number]) => l.side || ["bread", "drink", "side", "dessert"].includes(l.hit.dish.course);
+  // The form must be in the dish's own name when the menu names it ("Chicken 65" at a biryani house is tagged biryani, but is not one).
+  const formByName = forms.length > 0 && hits.some((h) => nameMatches(h, forms));
+  const isForm = (h: DishHit) => (formByName ? nameMatches(h, forms) : formMatches(h, forms)) && (!needFull || fullForm(h));
+  const everyMainAsked = (lines: Lines) =>
+    !namedDish || lines.every((l) => isSideLine(l) || (forms.length ? isForm(l.hit) : matchesKeywords(l.hit, req.keywords)));
 
   const candidates: Candidate[] = [];
   for (const [rid, rh] of byRest) {
@@ -496,6 +511,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       if (mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
       if (req.keywords.length && !lines.some((l) => matchesKeywords(l.hit, req.keywords))) continue;
       if (!formOk(lines)) continue;
+      if (!everyMainAsked(lines)) continue;
       const items = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
       const est = estimateTotal(items, pack, km);
       if (req.budgetPaise && est > req.budgetPaise) continue;
@@ -576,7 +592,9 @@ export function headlineFor(c: { lines: Array<{ name: string; qty: number }> }, 
   const [a, b] = c.lines;
   if (!a) return "Your order";
   if (c.lines.length === 1) return a.qty > 1 && people > 1 ? `${a.name} x${a.qty}` : `${a.name}${people > 1 && !/two|2\)/i.test(a.name) ? ` ${peopleWords(people)}` : ""}`;
-  return `${a.name} + ${b!.name}${c.lines.length > 2 ? " + more" : ""}`;
+  // Counts are part of the truth: "Chicken Dum Biryani x2 + Fresh Lime Soda", never a hidden x2.
+  const n = (l: { name: string; qty: number }) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name);
+  return `${n(a)} + ${n(b!)}${c.lines.length > 2 ? " + more" : ""}`;
 }
 
 function whyFor(q: Quote, spice: number, extra: string[], saidSpice: boolean): string {
@@ -633,6 +651,18 @@ export function usualCard(tools: GuardedTools, u: Usual, scale = 1): OptionCard 
   }
 }
 
+/** Group needs and exclusions: the planner enforces these on every card, so they may be said back. */
+function askExtras(req: ParsedRequest): string[] {
+  const bits: string[] = [];
+  for (const p of req.parts ?? []) {
+    const need = [p.jain ? "Jain" : p.vegan ? "vegan" : p.diet === "non_veg" ? "non-veg" : p.diet === "veg" ? "veg" : "", p.maxSpice !== undefined && p.maxSpice <= 1 ? "mild" : "", ...(p.keywords ?? [])].filter(Boolean).join(" ");
+    if (need) bits.push(`${need} for ${/^(?:you|your |the )/.test(p.label) ? p.label : p.count > 1 ? `${p.count}` : `1`}`);
+  }
+  if (req.excludeKeywords?.length) bits.push(`no ${orList(req.excludeKeywords)}`);
+  return bits;
+}
+
+/** What was asked, in words (for "nothing fits", where there is no card to describe). */
 function describeAsk(req: ParsedRequest, people: number): string {
   const bits = [peopleWords(people)];
   // "1k" or "8 sau" is stated back as the figure we read ("under ₹1,000"), so the customer can see what we understood.
@@ -640,11 +670,7 @@ function describeAsk(req: ParsedRequest, people: number): string {
   if (req.jain) bits.push("Jain");
   else if (req.vegan) bits.push("vegan");
   else if (req.diet === "veg") bits.push("veg");
-  for (const p of req.parts ?? []) {
-    const need = [p.jain ? "Jain" : p.vegan ? "vegan" : p.diet === "non_veg" ? "non-veg" : p.diet === "veg" ? "veg" : "", p.maxSpice !== undefined && p.maxSpice <= 1 ? "mild" : "", ...(p.keywords ?? [])].filter(Boolean).join(" ");
-    if (need) bits.push(`${need} for ${/^(?:you|your |the )/.test(p.label) ? p.label : p.count > 1 ? `${p.count}` : `1`}`);
-  }
-  if (req.excludeKeywords?.length) bits.push(`no ${orList(req.excludeKeywords)}`);
+  bits.push(...askExtras(req));
   if (req.meal === "breakfast") bits.push("breakfast");
   if (req.light) bits.push("light");
   if (req.spice) bits.push(req.spice.source === "usual" ? "your usual spice" : SPICE_WORD[req.spice.target]!);
@@ -693,7 +719,15 @@ export function clarifyReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
  * (request from Haiku's intent), so both paths get the same hard rules and the same carts.
  */
 export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
-  return capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), parsed.kind === "order" || parsed.kind === "usual" ? parsed.budgetPaise : undefined);
+  const budget = parsed.kind === "order" || parsed.kind === "usual" ? parsed.budgetPaise : undefined;
+  ctx.tools.state.pending = undefined;
+  const reply = capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), budget);
+  // "Why this" on every card, from facts only (round 4).
+  if (reply.options?.length) {
+    const people = Math.max(parsed.people ?? 1, (parsed.parts ?? []).reduce((n, p) => n + p.count, 0));
+    annotateWhy(ctx.tools, reply.options, { budgetPaise: budget, spice: parsed.kind === "order" ? parsed.spice : undefined, people: parsed.kind === "usual" ? 1 : people });
+  }
+  return reply;
 }
 
 /**
@@ -755,6 +789,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     };
   }
   if (parsed.kind === "pick") {
+    if (tools.state.lastOptionIds.length === 1) return { text: "There's just one option now. Tap it to see the bill.", suggestions: ["Something else"] };
     return { text: "Tap the card you want and I'll get the order ready for you to confirm.", suggestions: [] };
   }
 
@@ -874,22 +909,35 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
   }
 
   tools.state.lastOptionIds = options.map((c) => c.optionId);
-  const ask = describeAsk(parsed, plan.people);
   const filtered = filterLine(tools.ruledOut(plan.restaurantIds));
   if (!options.length) {
-    const r = nothingFits(ctx, parsed, plan, ask);
+    const r = nothingFits(ctx, parsed, plan, describeAsk(parsed, plan.people));
     if (dietNote) r.text = `${dietNote.replace(/; here's.*$/, ".")} ${r.text}`;
     return withFiltered(r, filtered);
   }
+  // Round 4, honest replies: the summary describes the cards that were chosen, never the request.
+  // Spice is the real spice of the dishes ("medium spice, nothing milder" when the ask was milder).
+  void spiceNote;
+  const ask = cardSummary(tools, options, {
+    people: plan.people,
+    budgetPaise: parsed.budgetPaise,
+    spice: parsed.spice,
+    veg: parsed.diet === "veg",
+    jain: parsed.jain,
+    vegan: parsed.vegan,
+    light: parsed.light,
+    breakfast: parsed.meal === "breakfast",
+    extra: askExtras(parsed),
+  });
   const exactly = parsed.exact?.length && plan.candidates[0]?.score !== undefined && plan.candidates[0].score > 50;
   const lead = exactly
     ? "Here's exactly what you asked for:"
     : options.length === 2
-      ? `Two good fits ${ask}${parsed.fastest ? ", fastest first" : parsed.cheapest ? ", cheapest first" : ""}:`
-      : `Only one thing fits ${ask}:`;
+      ? `Two good fits${ask ? ` ${ask}` : ""}${parsed.fastest ? ", fastest first" : parsed.cheapest ? ", cheapest first" : ""}:`
+      : `Only one thing fits${ask ? ` ${ask}` : ""}:`;
   return withFiltered(
     {
-      text: `${dietNote ? `${dietNote} ` : ""}${lead} every fee is included in the total.${spiceNote} Tap one to order.`,
+      text: `${dietNote ? `${dietNote} ` : ""}${lead} every fee is included in the total. Tap one to order.`,
       options,
       suggestions: options.length === 2 ? ["Less spicy", "Cheaper", "Something else"] : ["Raise the budget", "Something else"],
     },
@@ -960,7 +1008,9 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
 
   // Relax one thing at a time, in the order a customer would most likely give it up.
   const tries: Array<{ req: ParsedRequest; change: "budget" | "dish" | "spice" | "light" | "all" }> = [];
-  if (req.budgetPaise) tries.push({ req: { ...req, budgetPaise: undefined }, change: "budget" });
+  if (req.budgetPaise && !req.mixOk) tries.push({ req: { ...req, budgetPaise: undefined }, change: "budget" });
+  // "A cheaper pick" after an over-budget offer: a mix within the budget first, then any dish.
+  if (req.budgetPaise && req.mixOk && kws.length) tries.push({ req: { ...req, keywords: [], dishForms: undefined, named: undefined }, change: "dish" });
   if (req.spice && kws.length) tries.push({ req: { ...req, spice: undefined }, change: "spice" });
   if (kws.length) tries.push({ req: { ...req, keywords: [] }, change: "dish" });
   if (req.spice && !kws.length) tries.push({ req: { ...req, spice: undefined }, change: "spice" });
@@ -983,10 +1033,21 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       const total = q.bill.grandTotalPaise;
       const what = headlineFor({ lines: q.lines }, p.people);
       const chips: string[] = [];
+      // A "yes" next turn shows exactly this cart (the customer chooses to go over; see edit.ts).
+      tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people: p.people };
       // "Under ₹250" refines the last request, so it keeps everything else that was asked.
       if (t.change === "budget") chips.push(`Under ${rupees(Math.ceil(total / 5000) * 5000)}`);
       const kw = Object.keys(FOOD_ALIASES).find((k) => q.lines.some((l) => l.name.toLowerCase().includes(k)));
       if (t.change !== "budget" && kw) chips.push(`${cap(kw)} ${peopleWords(p.people)}`);
+      if (t.change === "budget" && req.budgetPaise) {
+        // Round 4: say how far over, and offer the cheaper way (a mix, or the nearest dish) within budget.
+        const over = Math.ceil((total - req.budgetPaise) / 100) * 100;
+        chips.push(kws.length && !req.mixOk ? "A cheaper pick" : "Something light");
+        return {
+          text: `${why}; the closest is ${what} at ${c.restaurantName}, ${rupees(total)} all in, ${rupees(over)} over. Want it${kws.length && !req.mixOk ? ", or a cheaper pick" : ""}?`,
+          suggestions: [...new Set([...chips, "Yes, show it"])].slice(0, 3),
+        };
+      }
       chips.push("Something light", "The usual");
       return {
         text: `${why}; the closest is ${what} at ${c.restaurantName}, ${rupees(total)} all in. Want that instead?`,
