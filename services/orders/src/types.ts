@@ -94,6 +94,8 @@ export interface SeedDish {
   description: string;
   priceRupees: number; // integer, menu price for one portion
   diet: Diet;
+  /** Optional (additive). Jain: no onion, garlic or root vegetables. Missing means false. */
+  jain?: boolean;
   spiceLevel: SpiceLevel;
   /** REQUIRED. Empty array means "contains none of the listed allergens". */
   allergens: Allergen[];
@@ -154,6 +156,8 @@ export interface Dish {
   description: string;
   pricePaise: number;
   diet: Diet;
+  /** Optional (additive). Always set by the service; true for Jain dishes. */
+  jain?: boolean;
   spiceLevel: SpiceLevel;
   allergens: Allergen[];
   serves: number;
@@ -496,6 +500,8 @@ export interface MenuSearchQuery {
   cuisines?: string[];
   courses?: Course[];
   diet?: Diet; // can only be stricter than the profile
+  jain?: boolean; // additive: true returns only Jain dishes
+  tags?: string[]; // additive: dish must have at least one of these tags (lowercase)
   minSpice?: SpiceLevel;
   maxSpice?: SpiceLevel;
   maxPricePaise?: number; // per dish

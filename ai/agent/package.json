@@ -6,6 +6,11 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "node --test --experimental-strip-types --no-warnings \"test/**/*.test.ts\"",
+    "eval": "node --experimental-strip-types --no-warnings evals/run.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@newworld/orders": "*"

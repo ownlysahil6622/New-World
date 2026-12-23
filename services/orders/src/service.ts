@@ -1,0 +1,678 @@
+// In-memory OrdersService (docs/decisions/0002). No network, no real money.
+//
+// Design notes:
+// - Every read returns a copy, so callers can never mutate the store.
+// - Tracking is derived from the clock on every read (status = f(paidAt, now)).
+// - Retries are safe: placeOrder on the same quote, confirmOrder on an order already
+//   awaiting payment, and replaying the same payment outcome all return the current state.
+// - The agent's last possible step is placeOrder. Only confirmOrder creates a payment,
+//   and only simulatePayment can mark it paid. Neither is exposed as an agent tool.
+import { OrdersError } from "./errors.ts";
+import {
+  CONFIRM_TTL_MS,
+  QUOTE_TTL_MS,
+  SERVICE_RADIUS_KM,
+  computeBill,
+  computeEta,
+  distanceKm,
+  formatRupees,
+  travelMinutes,
+} from "./pricing.ts";
+import { ALLERGENS, DIETS, loadCatalogue, type Catalogue } from "./seed.ts";
+import type {
+  Allergen,
+  Cart,
+  CartLine,
+  ConfirmationCard,
+  ConfirmOrderResponse,
+  Customer,
+  Diet,
+  Dish,
+  DishHit,
+  MenuSearchQuery,
+  Order,
+  OrderEvent,
+  OrderHistoryEntry,
+  OrdersService,
+  OrderStatus,
+  Payment,
+  Quote,
+  QuoteLine,
+  Restaurant,
+  Rider,
+  SeedCustomersFile,
+  SeedRestaurantsFile,
+  SimulatePaymentResponse,
+  TasteProfile,
+  Usual,
+} from "./types.ts";
+
+export const BUSINESS_NAME = "New World Foods (placeholder)" as const;
+export const PAYEE_VPA = "newworldfoods.placeholder@upi" as const;
+export const MAX_QTY_PER_LINE = 20;
+const IST_OFFSET_MS = 330 * 60_000;
+
+export interface OrdersServiceOptions {
+  restaurants: SeedRestaurantsFile;
+  customers: SeedCustomersFile;
+  /** Clock in epoch ms. Injected in tests. Default Date.now. */
+  now?: () => number;
+  /** Demo speed-up for tracking. Default: TRACKING_SPEED env, else 10. */
+  trackingSpeed?: number;
+  /** Default SERVICE_RADIUS_KM (7). */
+  serviceRadiusKm?: number;
+}
+
+/** The contract interface plus read helpers the agent and routes may use. */
+export interface OrdersServiceImpl extends OrdersService {
+  /** Stored quote (copy), or undefined if unknown. Use it to hydrate option cards. */
+  getQuote(quoteId: string): Quote | undefined;
+  getCart(cartId: string): Cart | undefined;
+  readonly trackingSpeed: number;
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
+
+/** A customer with diet `limit` may eat a dish with diet `dish`. */
+export function dietAllows(limit: Diet, dish: Diet): boolean {
+  return DIET_RANK[dish] <= DIET_RANK[limit];
+}
+
+function stricterDiet(a: Diet, b: Diet | undefined): Diet {
+  if (!b) return a;
+  return DIET_RANK[b] < DIET_RANK[a] ? b : a;
+}
+
+function newId(prefix: string): string {
+  return `${prefix}_${globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+
+/** FNV-1a, stable across runs. */
+function stableHash(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function normaliseLines(lines: CartLine[]): CartLine[] {
+  if (!Array.isArray(lines) || lines.length === 0) throw new OrdersError("bad_request", "The cart is empty.");
+  const merged = new Map<string, number>();
+  for (const l of lines) {
+    if (!l || typeof l.dishId !== "string") throw new OrdersError("bad_request", "Each line needs a dishId.");
+    if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > MAX_QTY_PER_LINE)
+      throw new OrdersError("bad_request", `Quantity for ${l.dishId} must be a whole number from 1 to ${MAX_QTY_PER_LINE}.`);
+    merged.set(l.dishId, (merged.get(l.dishId) ?? 0) + l.qty);
+  }
+  return [...merged].map(([dishId, qty]) => ({ dishId, qty })).sort((a, b) => a.dishId.localeCompare(b.dishId));
+}
+
+function linesKey(restaurantId: string, lines: CartLine[]): string {
+  const sorted = [...lines].sort((a, b) => a.dishId.localeCompare(b.dishId));
+  return restaurantId + "|" + sorted.map((l) => `${l.dishId}x${l.qty}`).join(",");
+}
+
+/** Open now, in Bengaluru time. open === close means open all day. close < open wraps midnight. */
+export function isOpenAt(openHours: { open: string; close: string }, nowMs: number): boolean {
+  if (openHours.open === openHours.close) return true;
+  const ist = new Date(nowMs + IST_OFFSET_MS);
+  const t = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  const o = toMin(openHours.open);
+  const c = toMin(openHours.close);
+  return o < c ? t >= o && t < c : t >= o || t < c;
+}
+
+function tokens(s: string): string[] {
+  return s
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 1)
+    .map((t) => (t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t));
+}
+
+const RIDERS: Rider[] = [
+  { name: "Ravi", vehicle: "Scooter KA 01 AB 1234 (fake)" },
+  { name: "Imran", vehicle: "Scooter KA 03 MN 4521 (fake)" },
+  { name: "Lakshmi", vehicle: "E-bike KA 05 EV 7788 (fake)" },
+  { name: "Suresh", vehicle: "Scooter KA 51 HX 3090 (fake)" },
+];
+
+// ---------------------------------------------------------------------------
+// Internal state
+// ---------------------------------------------------------------------------
+
+interface OrderRecord {
+  order: Order;
+  paidAtMs?: number;
+  prepTimeMinutes: number;
+  distanceKm: number;
+  addedToHistory: boolean;
+}
+
+interface State {
+  cat: Catalogue;
+  customers: Map<string, Customer>;
+  carts: Map<string, Cart>;
+  quotes: Map<string, Quote>;
+  orders: Map<string, OrderRecord>;
+  orderByQuote: Map<string, string>;
+  payments: Map<string, Payment>;
+}
+
+function trackingSpeedFromEnv(): number {
+  const raw = globalThis.process?.env?.TRACKING_SPEED;
+  const n = raw === undefined ? NaN : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 10;
+}
+
+// ---------------------------------------------------------------------------
+// Factory
+// ---------------------------------------------------------------------------
+
+export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServiceImpl {
+  const now = opts.now ?? Date.now;
+  const speed = opts.trackingSpeed ?? trackingSpeedFromEnv();
+  if (!(speed > 0)) throw new Error("trackingSpeed must be > 0");
+  const radiusKm = opts.serviceRadiusKm ?? SERVICE_RADIUS_KM;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  let s: State = init();
+
+  function init(): State {
+    const cat = loadCatalogue(opts.restaurants, opts.customers);
+    const customers = new Map<string, Customer>();
+    for (const sc of cat.seedCustomers) {
+      const history: OrderHistoryEntry[] = sc.pastOrders
+        .map((po, i) => {
+          const r = cat.restaurants.get(po.restaurantId)!;
+          const km = distanceKm(r.location, sc.address.location);
+          const itemTotal = po.lines.reduce((sum, l) => sum + cat.dishes.get(l.dishId)!.pricePaise * l.qty, 0);
+          return {
+            orderId: `ord_seed_${stableHash(sc.id + i + po.placedAt)}`,
+            restaurantId: po.restaurantId,
+            lines: po.lines.map((l) => ({ ...l })),
+            grandTotalPaise: computeBill({ itemTotalPaise: itemTotal, packagingFeePaise: r.packagingFeePaise, distanceKm: km })
+              .grandTotalPaise,
+            placedAt: po.placedAt,
+          };
+        })
+        .sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+      customers.set(sc.id, {
+        id: sc.id,
+        name: sc.name,
+        phone: sc.phone,
+        address: structuredClone(sc.address),
+        tasteProfile: structuredClone(sc.tasteProfile),
+        orderHistory: history,
+      });
+    }
+    return {
+      cat,
+      customers,
+      carts: new Map(),
+      quotes: new Map(),
+      orders: new Map(),
+      orderByQuote: new Map(),
+      payments: new Map(),
+    };
+  }
+
+  function mustCustomer(id: string): Customer {
+    const c = s.customers.get(id);
+    if (!c) throw new OrdersError("not_found", `No customer ${id}.`);
+    return c;
+  }
+
+  function mustRestaurant(id: string): Restaurant {
+    const r = s.cat.restaurants.get(id);
+    if (!r) throw new OrdersError("not_found", `No restaurant ${id}.`);
+    return r;
+  }
+
+  /** Diet + allergen check against the customer's profile (and any extra exclusions). */
+  function dishConflict(dish: Dish, diet: Diet, allergens: readonly Allergen[]): string | undefined {
+    if (!dietAllows(diet, dish.diet)) return `${dish.name} is ${dish.diet.replace("_", "-")}, which does not fit a ${diet.replace("_", "-")} diet.`;
+    const hit = dish.allergens.filter((a) => allergens.includes(a));
+    if (hit.length) return `${dish.name} contains ${hit.join(", ")}.`;
+    return undefined;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Order lifecycle (derived from the clock)
+  // ---------------------------------------------------------------------------
+
+  function event(status: OrderStatus, atMs: number, message: string): OrderEvent {
+    return { status, at: iso(atMs), message };
+  }
+
+  /** Tracking schedule in real minutes after payment, compressed by `speed`. */
+  function trackingPlan(rec: OrderRecord): Array<{ status: OrderStatus; afterMin: number; message: string }> {
+    const o = rec.order;
+    const rider = o.rider?.name ?? "Your rider";
+    const deliveredAt = o.eta.minMinutes;
+    const pickedUp = 2 + rec.prepTimeMinutes;
+    const arriving = Math.max(pickedUp + 1, deliveredAt - Math.max(2, Math.round(travelMinutes(rec.distanceKm) / 3)));
+    return [
+      { status: "accepted", afterMin: 1, message: `${o.restaurantName} accepted your order.` },
+      { status: "preparing", afterMin: 2, message: `${o.restaurantName} is cooking your food.` },
+      { status: "picked_up", afterMin: pickedUp, message: `${rider} picked up your order and is on the way.` },
+      {
+        status: "arriving",
+        afterMin: arriving,
+        message: `${rider} is almost there, about ${Math.max(1, deliveredAt - arriving)} min away.`,
+      },
+      { status: "delivered", afterMin: deliveredAt, message: "Delivered. Enjoy your meal." },
+    ];
+  }
+
+  /** Bring one order up to date with the clock. Idempotent. */
+  function sync(rec: OrderRecord): void {
+    const o = rec.order;
+    const t = now();
+    const confirmBy = Date.parse(o.confirmBy);
+    if (
+      (o.status === "awaiting_confirmation" || o.status === "awaiting_payment" || o.status === "payment_failed") &&
+      t > confirmBy
+    ) {
+      o.status = "cancelled";
+      o.timeline.push(event("cancelled", confirmBy, "Not paid within 10 minutes, so we cancelled it. Nothing was charged."));
+      if (o.paymentId) {
+        const p = s.payments.get(o.paymentId);
+        if (p && p.status === "pending") {
+          p.status = "failed";
+          p.completedAt = iso(confirmBy);
+        }
+      }
+      return;
+    }
+    if (rec.paidAtMs === undefined) return;
+    const have = new Set(o.timeline.map((e) => e.status));
+    for (const step of trackingPlan(rec)) {
+      const at = rec.paidAtMs + (step.afterMin * 60_000) / speed;
+      if (at > t) break;
+      if (!have.has(step.status)) o.timeline.push(event(step.status, at, step.message));
+      o.status = step.status;
+    }
+    if (o.status === "delivered" && !rec.addedToHistory) {
+      rec.addedToHistory = true;
+      const c = s.customers.get(o.customerId);
+      c?.orderHistory.unshift({
+        orderId: o.id,
+        restaurantId: o.restaurantId,
+        lines: o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+        grandTotalPaise: o.bill.grandTotalPaise,
+        placedAt: o.createdAt,
+      });
+      c?.orderHistory.sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+    }
+  }
+
+  function syncCustomer(customerId: string): void {
+    for (const rec of s.orders.values()) if (rec.order.customerId === customerId) sync(rec);
+  }
+
+  function mustOrderFor(orderId: string, customerId: string): OrderRecord {
+    const rec = s.orders.get(orderId);
+    // Same answer for "no such order" and "not yours": do not leak other customers' ids.
+    if (!rec || rec.order.customerId !== customerId) throw new OrdersError("not_found", `No order ${orderId}.`);
+    sync(rec);
+    return rec;
+  }
+
+  function confirmationCard(o: Order): ConfirmationCard {
+    const r = s.cat.restaurants.get(o.restaurantId)!;
+    return structuredClone({
+      orderId: o.id,
+      restaurant: { id: r.id, name: r.name, area: r.area },
+      lines: o.lines,
+      bill: o.bill,
+      eta: o.eta,
+      deliverTo: o.deliverTo,
+      confirmBy: o.confirmBy,
+      businessName: BUSINESS_NAME,
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // The service
+  // ---------------------------------------------------------------------------
+
+  const service: OrdersServiceImpl = {
+    trackingSpeed: speed,
+
+    searchMenu(q: MenuSearchQuery): DishHit[] {
+      if (!q || typeof q.customerId !== "string") throw new OrdersError("bad_request", "customerId is required.");
+      const c = mustCustomer(q.customerId);
+      const tp = c.tasteProfile;
+      // Hard rules from the profile; the query can only tighten them.
+      const diet = stricterDiet(tp.diet, q.diet);
+      const excluded = new Set<Allergen>([...tp.allergens, ...(q.excludeAllergens ?? [])]);
+      const exclList = [...excluded];
+      const openNow = q.openNow ?? true;
+      const limit = Math.max(1, Math.min(50, Math.floor(q.limit ?? 20)));
+      const qTokens = q.text ? tokens(q.text) : [];
+      const cuisines = q.cuisines?.map((x) => x.toLowerCase());
+      const tags = q.tags?.map((x) => x.toLowerCase());
+      const likes = tp.likes.flatMap(tokens);
+      const dislikes = tp.dislikes.flatMap(tokens);
+      const t = now();
+
+      const scored: Array<{ hit: DishHit; score: number }> = [];
+      for (const r of s.cat.restaurants.values()) {
+        const km = distanceKm(r.location, c.address.location);
+        if (km > radiusKm) continue;
+        if (openNow && !isOpenAt(r.openHours, t)) continue;
+        if (cuisines?.length && !r.cuisines.some((x) => cuisines.includes(x))) continue;
+        for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
+          if (!d.available) continue;
+          if (dishConflict(d, diet, exclList)) continue;
+          if (q.jain && !d.jain) continue;
+          if (q.courses?.length && !q.courses.includes(d.course)) continue;
+          if (tags?.length && !d.tags.some((x) => tags.includes(x))) continue;
+          if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
+          if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
+          if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
+
+          const hay = new Set(tokens([d.name, d.tags.join(" "), r.cuisines.join(" "), r.name, d.description].join(" ")));
+          let score = 0;
+          if (qTokens.length) {
+            const nameToks = new Set(tokens(d.name + " " + d.tags.join(" ")));
+            let matched = 0;
+            for (const tk of qTokens) {
+              if (nameToks.has(tk)) (matched++, (score += 10));
+              else if (hay.has(tk)) (matched++, (score += 4));
+            }
+            if (matched === 0) continue;
+          }
+          if (likes.some((l) => hay.has(l))) score += 3;
+          if (dislikes.some((l) => hay.has(l))) score -= 5;
+          score -= Math.abs(d.spiceLevel - tp.spiceLevel);
+          score -= km * 0.3;
+          scored.push({
+            hit: { dish: d, restaurant: { id: r.id, name: r.name, area: r.area, cuisines: r.cuisines }, distanceKm: km },
+            score,
+          });
+        }
+      }
+      scored.sort((a, b) => b.score - a.score || a.hit.dish.id.localeCompare(b.hit.dish.id));
+      return structuredClone(scored.slice(0, limit).map((x) => x.hit));
+    },
+
+    getRestaurant(id) {
+      const r = s.cat.restaurants.get(id);
+      if (!r) return undefined;
+      return structuredClone({ restaurant: r, dishes: s.cat.dishesByRestaurant.get(id) ?? [] });
+    },
+
+    getDish(id) {
+      const d = s.cat.dishes.get(id);
+      return d ? structuredClone(d) : undefined;
+    },
+
+    getCustomer(id) {
+      if (!s.customers.has(id)) return undefined;
+      syncCustomer(id);
+      return structuredClone(s.customers.get(id));
+    },
+
+    getUsuals(customerId): Usual[] {
+      const c = mustCustomer(customerId);
+      syncCustomer(customerId);
+      const groups = new Map<string, { entries: OrderHistoryEntry[] }>();
+      for (const h of c.orderHistory) {
+        const key = linesKey(h.restaurantId, h.lines);
+        const g = groups.get(key) ?? { entries: [] };
+        g.entries.push(h);
+        groups.set(key, g);
+      }
+      const usuals: Usual[] = [];
+      for (const [key, g] of groups) {
+        if (g.entries.length < 2) continue;
+        const first = g.entries[0]!;
+        const r = s.cat.restaurants.get(first.restaurantId);
+        if (!r) continue;
+        // Only offer what can actually be ordered now: available and still fits the profile.
+        const dishes = first.lines.map((l) => s.cat.dishes.get(l.dishId));
+        if (dishes.some((d) => !d || !d.available || dishConflict(d, c.tasteProfile.diet, c.tasteProfile.allergens))) continue;
+        const lastOrderedAt = g.entries.map((e) => e.placedAt).sort().at(-1)!;
+        usuals.push({
+          id: `usl_${stableHash(key)}`,
+          restaurantId: r.id,
+          restaurantName: r.name,
+          lines: [...first.lines]
+            .sort((a, b) => a.dishId.localeCompare(b.dishId))
+            .map((l) => ({ dishId: l.dishId, qty: l.qty, name: s.cat.dishes.get(l.dishId)!.name })),
+          timesOrdered: g.entries.length,
+          lastOrderedAt,
+        });
+      }
+      usuals.sort((a, b) => b.timesOrdered - a.timesOrdered || b.lastOrderedAt.localeCompare(a.lastOrderedAt));
+      return structuredClone(usuals);
+    },
+
+    updateTasteProfile(customerId, patch: Partial<TasteProfile>) {
+      const c = mustCustomer(customerId);
+      if (!patch || typeof patch !== "object") throw new OrdersError("bad_request", "Send the fields to change.");
+      const next: TasteProfile = { ...c.tasteProfile };
+      if (patch.diet !== undefined) {
+        if (!DIETS.includes(patch.diet)) throw new OrdersError("bad_request", `Unknown diet "${patch.diet}".`);
+        next.diet = patch.diet;
+      }
+      if (patch.allergens !== undefined) {
+        if (!Array.isArray(patch.allergens) || patch.allergens.some((a) => !ALLERGENS.includes(a)))
+          throw new OrdersError("bad_request", `Allergens must come from: ${ALLERGENS.join(", ")}.`);
+        next.allergens = [...new Set(patch.allergens)];
+      }
+      if (patch.spiceLevel !== undefined) {
+        if (!(Number.isInteger(patch.spiceLevel) && patch.spiceLevel >= 0 && patch.spiceLevel <= 4))
+          throw new OrdersError("bad_request", "spiceLevel must be 0 to 4.");
+        next.spiceLevel = patch.spiceLevel;
+      }
+      for (const k of ["likes", "dislikes"] as const) {
+        const v = patch[k];
+        if (v === undefined) continue;
+        if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 40) || v.length > 30)
+          throw new OrdersError("bad_request", `${k} must be a short list of words.`);
+        next[k] = v.map((x) => x.trim().toLowerCase()).filter(Boolean);
+      }
+      if (patch.usualBudgetPerPersonPaise !== undefined) {
+        if (!Number.isInteger(patch.usualBudgetPerPersonPaise) || patch.usualBudgetPerPersonPaise <= 0)
+          throw new OrdersError("bad_request", "usualBudgetPerPersonPaise must be a positive whole number of paise.");
+        next.usualBudgetPerPersonPaise = patch.usualBudgetPerPersonPaise;
+      }
+      c.tasteProfile = next;
+      syncCustomer(customerId);
+      return structuredClone(c);
+    },
+
+    buildCart(customerId, restaurantId, lines) {
+      const c = mustCustomer(customerId);
+      const r = mustRestaurant(restaurantId);
+      const norm = normaliseLines(lines);
+      for (const l of norm) {
+        const d = s.cat.dishes.get(l.dishId);
+        if (!d) throw new OrdersError("bad_request", `Dish ${l.dishId} is not on any menu.`);
+        if (d.restaurantId !== r.id) throw new OrdersError("bad_request", `${d.name} is not from ${r.name}. One cart is one restaurant.`);
+        if (!d.available) throw new OrdersError("dish_unavailable", `${d.name} is not available right now.`);
+        const conflict = dishConflict(d, c.tasteProfile.diet, c.tasteProfile.allergens);
+        if (conflict) throw new OrdersError("allergen_conflict", conflict);
+      }
+      const km = distanceKm(r.location, c.address.location);
+      if (km > radiusKm)
+        throw new OrdersError("bad_request", `${r.name} is ${km} km away. We deliver up to ${radiusKm} km.`);
+      if (!isOpenAt(r.openHours, now())) throw new OrdersError("bad_request", `${r.name} is closed right now.`);
+      const cart: Cart = { id: newId("crt"), customerId, restaurantId, lines: norm, createdAt: iso(now()) };
+      s.carts.set(cart.id, cart);
+      return structuredClone(cart);
+    },
+
+    quote(cartId) {
+      const cart = s.carts.get(cartId);
+      if (!cart) throw new OrdersError("not_found", `No cart ${cartId}.`);
+      const c = mustCustomer(cart.customerId);
+      const r = mustRestaurant(cart.restaurantId);
+      const qLines: QuoteLine[] = cart.lines.map((l) => {
+        const d = s.cat.dishes.get(l.dishId)!;
+        // Re-check at pricing time: availability or the profile may have changed since the cart.
+        if (!d.available) throw new OrdersError("dish_unavailable", `${d.name} is not available right now.`);
+        const conflict = dishConflict(d, c.tasteProfile.diet, c.tasteProfile.allergens);
+        if (conflict) throw new OrdersError("allergen_conflict", conflict);
+        return { dishId: d.id, name: d.name, qty: l.qty, unitPricePaise: d.pricePaise, lineTotalPaise: d.pricePaise * l.qty };
+      });
+      const km = distanceKm(r.location, c.address.location);
+      const itemTotal = qLines.reduce((sum, l) => sum + l.lineTotalPaise, 0);
+      const t = now();
+      const q: Quote = {
+        id: newId("qte"),
+        cartId: cart.id,
+        customerId: c.id,
+        restaurantId: r.id,
+        lines: qLines,
+        bill: computeBill({ itemTotalPaise: itemTotal, packagingFeePaise: r.packagingFeePaise, distanceKm: km }),
+        eta: computeEta(r.prepTimeMinutes, km),
+        deliverTo: structuredClone(c.address),
+        createdAt: iso(t),
+        expiresAt: iso(t + QUOTE_TTL_MS),
+      };
+      s.quotes.set(q.id, q);
+      return structuredClone(q);
+    },
+
+    getQuote(quoteId) {
+      const q = s.quotes.get(quoteId);
+      return q ? structuredClone(q) : undefined;
+    },
+
+    getCart(cartId) {
+      const c = s.carts.get(cartId);
+      return c ? structuredClone(c) : undefined;
+    },
+
+    placeOrder(quoteId) {
+      const q = s.quotes.get(quoteId);
+      if (!q) throw new OrdersError("not_found", `No quote ${quoteId}.`);
+      // Retry-safe: the same quote always gives the same order.
+      const existing = s.orderByQuote.get(quoteId);
+      if (existing) {
+        const rec = s.orders.get(existing)!;
+        sync(rec);
+        return { order: structuredClone(rec.order), confirmation: confirmationCard(rec.order) };
+      }
+      const t = now();
+      if (t > Date.parse(q.expiresAt)) throw new OrdersError("quote_expired", "Those prices are more than 10 minutes old. Let me get fresh ones.");
+      const r = mustRestaurant(q.restaurantId);
+      const order: Order = {
+        id: newId("ord"),
+        customerId: q.customerId,
+        quoteId: q.id,
+        restaurantId: r.id,
+        restaurantName: r.name,
+        lines: structuredClone(q.lines),
+        bill: structuredClone(q.bill),
+        eta: structuredClone(q.eta),
+        deliverTo: structuredClone(q.deliverTo),
+        status: "awaiting_confirmation",
+        timeline: [event("awaiting_confirmation", t, `Ready when you are: ${formatRupees(q.bill.grandTotalPaise)} all in. Tap Pay with UPI to confirm.`)],
+        createdAt: iso(t),
+        confirmBy: iso(t + CONFIRM_TTL_MS),
+      };
+      const c = mustCustomer(q.customerId);
+      s.orders.set(order.id, {
+        order,
+        prepTimeMinutes: r.prepTimeMinutes,
+        distanceKm: distanceKm(r.location, c.address.location),
+        addedToHistory: false,
+      });
+      s.orderByQuote.set(q.id, order.id);
+      return { order: structuredClone(order), confirmation: confirmationCard(order) };
+    },
+
+    confirmOrder(orderId, customerId): ConfirmOrderResponse {
+      const rec = mustOrderFor(orderId, customerId);
+      const o = rec.order;
+      const t = now();
+      if (o.status === "awaiting_payment") {
+        // Retry-safe: the customer tapped Pay again; give back the same pending payment.
+        const p = s.payments.get(o.paymentId!)!;
+        return structuredClone({ order: o, payment: p });
+      }
+      if (o.status !== "awaiting_confirmation" && o.status !== "payment_failed") {
+        throw new OrdersError(
+          "order_not_confirmable",
+          o.status === "cancelled" ? "This order was cancelled. Ask me again for fresh options." : "This order is already paid.",
+        );
+      }
+      const payment: Payment = {
+        id: newId("pay"),
+        orderId: o.id,
+        method: "upi_simulated",
+        amountPaise: o.bill.grandTotalPaise,
+        payeeVpa: PAYEE_VPA,
+        payeeName: BUSINESS_NAME,
+        status: "pending",
+        createdAt: iso(t),
+      };
+      s.payments.set(payment.id, payment);
+      o.paymentId = payment.id;
+      o.status = "awaiting_payment";
+      o.confirmBy = iso(Math.max(Date.parse(o.confirmBy), t + CONFIRM_TTL_MS));
+      o.timeline.push(event("awaiting_payment", t, `Waiting for your UPI payment of ${formatRupees(payment.amountPaise)}.`));
+      return structuredClone({ order: o, payment });
+    },
+
+    simulatePayment(paymentId, customerId, outcome): SimulatePaymentResponse {
+      if (outcome !== "success" && outcome !== "failure") throw new OrdersError("bad_request", 'outcome must be "success" or "failure".');
+      const p = s.payments.get(paymentId);
+      if (!p) throw new OrdersError("not_found", `No payment ${paymentId}.`);
+      const rec = mustOrderFor(p.orderId, customerId); // also checks ownership, syncs expiry
+      const o = rec.order;
+      const want = outcome === "success" ? "succeeded" : "failed";
+      if (p.status !== "pending") {
+        // Retry-safe: replaying the outcome that already happened returns the current state.
+        if (p.status === want && o.paymentId === p.id) return structuredClone({ order: o, payment: p });
+        throw new OrdersError("payment_not_pending", "This payment is already finished.");
+      }
+      if (o.status !== "awaiting_payment" || o.paymentId !== p.id)
+        throw new OrdersError("order_not_confirmable", "This order cannot take a payment now.");
+      const t = now();
+      p.completedAt = iso(t);
+      if (outcome === "failure") {
+        p.status = "failed";
+        o.status = "payment_failed";
+        o.confirmBy = iso(t + CONFIRM_TTL_MS);
+        o.timeline.push(event("payment_failed", t, "The payment did not go through. No money was taken. You can try again."));
+        return structuredClone({ order: o, payment: p });
+      }
+      p.status = "succeeded";
+      o.status = "paid";
+      rec.paidAtMs = t;
+      o.rider = { ...RIDERS[parseInt(stableHash(o.id), 36) % RIDERS.length]! };
+      o.timeline.push(event("paid", t, `Paid ${formatRupees(p.amountPaise)} to ${BUSINESS_NAME} (simulated, no real money).`));
+      sync(rec);
+      return structuredClone({ order: o, payment: p });
+    },
+
+    getOrder(orderId, customerId) {
+      const rec = s.orders.get(orderId);
+      if (!rec || rec.order.customerId !== customerId) return undefined;
+      sync(rec);
+      return structuredClone(rec.order);
+    },
+
+    reset() {
+      s = init();
+    },
+
+    stats() {
+      return { restaurants: s.cat.restaurants.size, dishes: s.cat.dishes.size };
+    },
+  };
+  return service;
+}

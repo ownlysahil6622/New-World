@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "customers": [
+    {
+      "id": "cus_demo",
+      "name": "Arjun (fake)",
+      "phone": "+91 90000 00001",
+      "address": { "label": "Home", "line": "12, 4th Cross, HAL 2nd Stage", "area": "Indiranagar", "location": { "lat": 12.9719, "lng": 77.6412 } },
+      "tasteProfile": { "diet": "non_veg", "allergens": [], "spiceLevel": 2, "likes": ["north indian", "biryani"], "dislikes": [], "usualBudgetPerPersonPaise": 40000 },
+      "pastOrders": [
+        { "restaurantId": "rst_sarson-dhaba", "lines": [{ "dishId": "dsh_sd-dal-makhani", "qty": 1 }, { "dishId": "dsh_sd-butter-naan", "qty": 2 }], "placedAt": "2026-12-18T19:40:00.000Z" },
+        { "restaurantId": "rst_saffron-handi", "lines": [{ "dishId": "dsh_sh-chicken-dum", "qty": 1 }], "placedAt": "2026-12-12T20:05:00.000Z" },
+        { "restaurantId": "rst_sarson-dhaba", "lines": [{ "dishId": "dsh_sd-dal-makhani", "qty": 1 }, { "dishId": "dsh_sd-butter-naan", "qty": 2 }], "placedAt": "2026-12-05T19:30:00.000Z" },
+        { "restaurantId": "rst_sarson-dhaba", "lines": [{ "dishId": "dsh_sd-dal-makhani", "qty": 1 }, { "dishId": "dsh_sd-butter-naan", "qty": 2 }], "placedAt": "2026-11-28T19:50:00.000Z" }
+      ]
+    },
+    {
+      "id": "cus_veg",
+      "name": "Meera (fake)",
+      "phone": "+91 90000 00002",
+      "address": { "label": "Home", "line": "45, 5th Block", "area": "Koramangala", "location": { "lat": 12.9352, "lng": 77.6245 } },
+      "tasteProfile": { "diet": "veg", "allergens": ["peanut"], "spiceLevel": 1, "likes": ["south indian", "healthy"], "dislikes": [], "usualBudgetPerPersonPaise": 30000 },
+      "pastOrders": [
+        { "restaurantId": "rst_tulsi-tiffin-room", "lines": [{ "dishId": "dsh_tt-masala-dosa", "qty": 1 }, { "dishId": "dsh_tt-filter-coffee", "qty": 1 }], "placedAt": "2026-12-20T08:30:00.000Z" },
+        { "restaurantId": "rst_tulsi-tiffin-room", "lines": [{ "dishId": "dsh_tt-masala-dosa", "qty": 1 }, { "dishId": "dsh_tt-filter-coffee", "qty": 1 }], "placedAt": "2026-12-13T08:40:00.000Z" },
+        { "restaurantId": "rst_field-and-fork", "lines": [{ "dishId": "dsh_ff-paneer-tikka-bowl", "qty": 1 }], "placedAt": "2026-12-09T13:10:00.000Z" }
+      ]
+    },
+    {
+      "id": "cus_hsr",
+      "name": "Kabir (fake)",
+      "phone": "+91 90000 00003",
+      "address": { "label": "Office", "line": "3rd Floor, 27th Main, Sector 2", "area": "HSR Layout", "location": { "lat": 12.9116, "lng": 77.6474 } },
+      "tasteProfile": { "diet": "non_veg", "allergens": ["shellfish", "gluten"], "spiceLevel": 3, "likes": ["kerala", "andhra"], "dislikes": [], "usualBudgetPerPersonPaise": 45000 },
+      "pastOrders": []
+    }
+  ]
+}

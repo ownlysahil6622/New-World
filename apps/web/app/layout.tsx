@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import "../../../docs/design/tokens.css";
+import "./chat/chat.css";
 
 export const metadata: Metadata = {
   title: "New World Foods (placeholder)",
@@ -8,13 +10,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#075E54",
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#FFFFFF",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN">
-      <body style={{ margin: 0, fontFamily: "system-ui, sans-serif" }}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
