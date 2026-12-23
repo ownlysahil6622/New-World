@@ -199,7 +199,7 @@ export function Tracker({
           <p className="caption tracker__sub">
             {p.delivered
               ? `${clock(new Date(at(order, "delivered") ?? now))} · ${rupees(order.bill.grandTotalPaise)} paid (test)`
-              : `${order.lines.reduce((n, l) => n + l.qty, 0)} items · ${rupees(order.bill.grandTotalPaise)} paid (test)${fastGuess ? " · demo speed" : ""}`}
+              : `${((n) => `${n} ${n === 1 ? "item" : "items"}`)(order.lines.reduce((n, l) => n + l.qty, 0))} · ${rupees(order.bill.grandTotalPaise)} paid (test)${fastGuess ? " · demo speed" : ""}`}
           </p>
 
           <ol className="tsteps">
