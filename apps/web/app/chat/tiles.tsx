@@ -724,9 +724,9 @@ const ART: Array<[RegExp, (n: string) => ReactNode]> = [
   [/soup|tom yum|tom kha|rasam|manchow/, (n) => curry(/tomato/.test(n) ? "#C9402B" : "#E07A3A", "soup")],
   [/omelette|egg|toast|sandwich|benedict|breakfast/, () => breakfast()],
   [/kebab|kabab|seekh|tikka|tandoori|satay|chaap|sigri/, (n) => (VEG_PIECE.test(n) ? kebab("#F1C27A", "#B5651D") : kebab("#B4501F", "#5E2410"))],
-  [/\(gravy\)/, () => curry(ORANGE, "curry", "#B4501F")],
+  [/\(gravy\)/, (n) => curry(ORANGE, "curry", VEG_PIECE.test(n) ? "#FBEFD6" : "#B4501F")],
   [/manchurian|chilli|dragon|65|vepudu|starter/, (n) => kebab(VEG_PIECE.test(n) ? "#D98A3A" : "#A23A1A", "#5E2410", false)],
-  [/karimeen|bangude|anjal|pomfret|fish|seafood|coastal|mangalorean|fry\b/, () => fish()],
+  [/karimeen|bangude|anjal|pomfret|fish|seafood|coastal|mangalorean|fry\b/, () => fish()], // = FISH_ART
   [/pani ?puri|puri|sev|bhel|chaat|pav bhaji|vada pav|dabeli|samosa|street food/, () => chaat()],
   [/idli|vada|dhokla|khandvi|idiyappam/, () => idli()],
   [/dosa|pesarattu|uttapam|appam|chilla|crepe/, () => dosa()],
@@ -756,17 +756,28 @@ const FAMILY_ART: Record<Family, () => ReactNode> = {
   neutral: cloche,
 };
 
-function artFor(family: Family, name?: string): ReactNode {
+const FISH_ART = /karimeen|bangude|anjal|pomfret|fish|seafood|coastal|mangalorean|fry\b/;
+
+/**
+ * Review r4: a veg dish is never drawn with meat or fish, whatever its name ("Aloo Fry", "Hara Bhara
+ * Kebab", "Kathal Roast"): with `veg`, the name is read as veg (light pieces) and the fish art is skipped.
+ */
+export function artKey(name: string | undefined, veg?: boolean): { hay: string; skipFish: boolean } {
   const hay = (name ?? "").toLowerCase();
-  if (hay) for (const [re, draw] of ART) if (re.test(hay)) return draw(hay);
+  return { hay: veg && hay ? `${hay.replace(new RegExp(MEAT.source, "g"), "")} (veg)` : hay, skipFish: !!veg };
+}
+
+function artFor(family: Family, name?: string, veg?: boolean): ReactNode {
+  const { hay, skipFish } = artKey(name, veg);
+  if (hay) for (const [re, draw] of ART) if (re.test(hay) && !(skipFish && re.source === FISH_ART.source)) return draw(hay);
   return FAMILY_ART[family]();
 }
 
 /** The dish illustration on its own. `name` refines the art within the family (a naan, not a curry). */
-export function Motif({ family, name }: { family: Family; name?: string }) {
+export function Motif({ family, name, veg }: { family: Family; name?: string; veg?: boolean }) {
   return (
     <svg className="tile__art" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-      {artFor(family, name)}
+      {artFor(family, name, veg)}
     </svg>
   );
 }
@@ -778,9 +789,12 @@ export function DishTile({
   restaurantName,
   badge,
   size = "card",
+  veg,
 }: {
   name: string;
   family: Family;
+  /** A veg dish: never drawn with meat or fish. */
+  veg?: boolean;
   photo?: Photo;
   restaurantName?: string;
   badge?: ReactNode;
@@ -810,7 +824,7 @@ export function DishTile({
           {name}
         </span>
       )}
-      <Motif family={family} name={name} />
+      <Motif family={family} name={name} veg={veg} />
       {size === "card" && (
         <span className="tile__label" aria-hidden="true">
           Illustration

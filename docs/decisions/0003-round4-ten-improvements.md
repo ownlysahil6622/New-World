@@ -57,3 +57,9 @@ supportApi.wallet(customerId)
 </invoke>
 <invoke name="mcp__ccd_turn__update_plan">
 <parameter name="advance">true
+## Later calls (Steve, after Carmack's review)
+
+- **Budget with credit = what you pay.** "Under ₹500" with ₹300 credit can show an ₹800 meal that costs you ₹500.
+  The card says "₹300 credit off", so nothing is hidden. The money is the customer's; their budget is their cash.
+- **A bill fully covered by credit** says "Place order · paid by credit" and skips the UPI screen. Never "Pay ₹0".
+- **Veg dishes are never drawn with meat or fish**, whatever the dish name says.

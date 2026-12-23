@@ -503,7 +503,11 @@ export default function Chat() {
       // At most one agent line above a card set.
       const hasCards = !!(reply.options?.length || reply.confirmation);
       // The agent's "Left out anything with peanuts." line is shown as the allergy line, not in the bubble.
-      const words = reply.filtered && hasCards ? reply.text.replace(reply.filtered, "").trim() : reply.text;
+      const said = reply.filtered && hasCards ? reply.text.replace(reply.filtered, "").trim() : reply.text;
+      // Review r4: "You're set to veg, so I can't add chicken; ..." is its own note line, so the honest
+      // summary ("One fits: under ₹400.") stays the line above the cards instead of being pushed out.
+      const dietNote = hasCards ? said.match(/^You're set to [^.]+\.\s*/)?.[0] : undefined;
+      const words = dietNote && said.slice(dietNote.length).trim() ? said.slice(dietNote.length).trim() : said;
       const kind: ReplyKind = reply.confirmation
         ? "confirmation"
         : reply.options?.length
@@ -524,6 +528,7 @@ export default function Chat() {
         replyId: rid,
       });
       if (words) out.push({ kind: "agent", text: firstSentence(words, hasCards), rid, request: requestLabel.current });
+      if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
       if (reply.filtered && hasCards) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length) {
         out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined });
@@ -542,10 +547,11 @@ export default function Chat() {
         });
         track({ type: "order", phase: "bill_opened", source: sourceNext.current, totalPaise: total, ...orderTimes() });
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
-          setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${rupees(total)} total, all in. Tap to pay.`, "en-IN", () => setSpeaking(false)));
+          const say = total === 0 ? "Your credit covers it. Tap to place the order." : `${rupees(total)} total, all in. Tap to pay.`;
+          setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${say}`, "en-IN", () => setSpeaking(false)));
         }
       } else if (spokeToUs && words) {
-        const line = firstSentence(words, hasCards);
+        const line = `${dietNote && words !== said ? dietNote : ""}${firstSentence(words, hasCards)}`;
         const extra = reply.options?.length ? ` ${reply.options.length === 1 ? "One option" : `${reply.options.length} options`} on screen.` : "";
         setSpeaking(speak(`${line}${extra}`, "en-IN", () => setSpeaking(false)));
       }
@@ -891,7 +897,12 @@ export default function Chat() {
 
   async function settlePayment(msgId: string, payment: Payment, outcome: "success" | "failure") {
     const failed = () =>
-      push({ kind: "agent", tone: "error", text: "Payment didn't go through. No money was taken.", action: { label: "Try again", kind: "pay", msgId } });
+      push({
+        kind: "agent",
+        tone: "error",
+        text: payment.amountPaise === 0 ? "Couldn't place the order. Your credit wasn't used." : "Payment didn't go through. No money was taken.",
+        action: { label: "Try again", kind: "pay", msgId },
+      });
     try {
       const res = await api.simulate(payment.id, customerId.current, outcome, demoSpeed());
       setSheet(null);
@@ -1015,7 +1026,12 @@ export default function Chat() {
     setPending(null);
     lowTries.current = 0;
     const list = msgsRef.current;
-    const lastCard = [...list].reverse().find((m) => m.kind === "options" || m.kind === "confirm");
+    let cardAt = list.length - 1;
+    while (cardAt >= 0 && list[cardAt]!.kind !== "options" && list[cardAt]!.kind !== "confirm") cardAt--;
+    // Review r4: the agent asked something after the cards ("₹99 over your ₹700. Want it anyway?"):
+    // a yes answers that question (the agent shows the new card), it never picks an older card.
+    const askedSince = list.slice(cardAt + 1).some((m) => m.kind === "agent" && !!m.rid && /\?\s*$/.test(m.text));
+    const lastCard = cardAt >= 0 && !askedSince ? list[cardAt] : undefined;
     const yes = isYes(t);
 
     // Proactive card on screen.

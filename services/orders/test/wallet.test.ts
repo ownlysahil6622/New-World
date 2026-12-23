@@ -303,3 +303,34 @@ test("old saved state (before round 4) loads: empty wallet, masked phone and del
   assert.equal(svc2.reportIssue(ME, delivered.id, "missing_item").creditPaise, 7800);
   assert.equal(svc2.quote(svc2.buildCart(ME, "rst_tulsi-tiffin-room", [{ dishId: "dsh_tt-masala-dosa", qty: 1 }]).id).bill.creditPaise, 7800);
 });
+
+// Review r4 (Carmack): a bill fully covered by credit is a ₹0 payment that succeeds like any other.
+test("credit covers the whole bill: ₹0 payment, wallet debited on success, history keeps what it was worth", () => {
+  const { svc, clock } = setup();
+  const big = svc.quote(
+    svc.buildCart(ME, "rst_tulsi-tiffin-room", [
+      { dishId: "dsh_tt-masala-dosa", qty: 4 },
+      { dishId: "dsh_tt-filter-coffee", qty: 4 },
+    ]).id,
+  );
+  const first = pay(svc, big.id).order;
+  clock.t += 30 * MIN;
+  const r = svc.reportIssue(ME, first.id, "missing_item");
+  assert.ok(r.creditPaise > 20300, `credit ${r.creditPaise} covers the ₹203 usual`);
+
+  const q = quoteUsual(svc);
+  assert.equal(q.bill.creditPaise, 20300);
+  assert.equal(q.bill.grandTotalPaise, 0);
+  assertCreditedBill(q.bill);
+  const { order } = svc.placeOrder(q.id);
+  const { payment } = svc.confirmOrder(order.id, ME);
+  assert.equal(payment.amountPaise, 0);
+  const paid = svc.simulatePayment(payment.id, ME, "success");
+  assert.equal(paid.payment.status, "succeeded");
+  assert.equal(svc.getWallet(ME).balancePaise, r.creditPaise - 20300);
+
+  clock.t += 30 * MIN;
+  assert.equal(svc.getOrder(order.id, ME)!.status, "delivered");
+  const hist = svc.getCustomer(ME)!.orderHistory.find((h) => h.orderId === order.id);
+  assert.equal(hist?.grandTotalPaise, 20300, "history and Order again show what it was worth, not ₹0");
+});

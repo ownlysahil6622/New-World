@@ -111,7 +111,7 @@ export function DishSheet({
           </div>
         ) : (
           <div className="dsheet__body">
-            <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} />
+            <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} veg={dish.diet === "veg"} />
             <div className="dsheet__head">
               <h2 className="dsheet__name">
                 <DietMark diet={dish.diet} />

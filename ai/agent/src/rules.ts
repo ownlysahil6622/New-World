@@ -1033,6 +1033,16 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       const total = q.bill.grandTotalPaise;
       const what = headlineFor({ lines: q.lines }, p.people);
       const chips: string[] = [];
+      // Review r4: "A cheaper pick" that fits the budget is shown as a card, never "nothing fits ... want it?".
+      if (t.change === "dish" && req.mixOk && req.budgetPaise && total <= req.budgetPaise) {
+        const card = tools.hydrateOption(q.id, what, "");
+        tools.state.lastOptionIds = [card.optionId];
+        return {
+          text: `A cheaper pick under ${rupees(req.budgetPaise)}: ${what} at ${c.restaurantName}, ${rupees(total)} all in.`,
+          options: [card],
+          suggestions: ["Add a drink", "Something else"],
+        };
+      }
       // A "yes" next turn shows exactly this cart (the customer chooses to go over; see edit.ts).
       tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people: p.people };
       // "Under ₹250" refines the last request, so it keeps everything else that was asked.

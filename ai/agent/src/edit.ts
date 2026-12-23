@@ -7,7 +7,7 @@
 // tools, so diet, allergens and "totals only from quotes" hold exactly as for a new search.
 // Free, deterministic, offline: the same in rules mode, the Claude hybrid and the browser build.
 import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
-import { rupees, formatEta, type GuardedTools } from "./guard.ts";
+import { effectiveDiet, rupees, formatEta, type GuardedTools } from "./guard.ts";
 import { canonicalise } from "./language/understand.ts";
 import { NONVEG_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
@@ -30,6 +30,7 @@ const SIDE: Course[] = ["bread", "drink", "side", "dessert"];
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 const YES = /^(?:yes|yeah|yep|yup|ok|okay|sure|haan|han|haa|ha|ji|haan ji|ji haan|theek hai|thik hai|chalega|go ahead|do it|want it|i want it|show it|show me|yes,? show it|yes please|haan dikhao|dikhao|fine)(?: please| pls| show it| go ahead)?[.! ]*$/;
+const NO = /^(?:no|nope|nah|nahi|na|no thanks|no thank you|no keep it|keep it|leave it|no leave it|no change|rehne do|nahi chahiye|no need)(?: please| pls| as it is| as it was| thanks)?$/;
 const CHEAPER_PICK = /^(?:a |something )?(?:cheaper|sasta|sasti|cheapest)(?: pick| one| option| wala| wali)?(?: please)?$/;
 
 /** Reads a follow-up as an edit of the cards on screen, or undefined. */
@@ -102,7 +103,8 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
   const { tools } = ctx;
   const st = tools.state;
   const req = (st.lastRequest as ParsedRequest | undefined) ?? { kind: "order", keywords: [], allergens: [] };
-  const words = canonicalise(text).words.trim();
+  // Chips arrive with punctuation ("Yes, show it", "No, keep it"); canonicalise spaces it out.
+  const words = canonicalise(text).words.replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim();
 
   // A yes (or "a cheaper pick") to the offer we made last turn.
   const pending = st.pending;
@@ -124,6 +126,10 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
 
   const shown = shownCards(tools);
   if (!shown.length) return undefined;
+  // "No, keep it" / "No thanks" to an offer: nothing changes, the cards on screen stay as they are.
+  if (NO.test(words)) {
+    return { reply: { text: "Okay, no change. The cards above are as they were.", suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+  }
   const edit = parseEdit(text);
   if (!edit) return undefined;
 
@@ -257,6 +263,18 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
     added.push(hit.dish.name);
   }
   if (!edited.length) {
+    // Review r4: a veg (or egg) profile asking to add chicken hears why, not "this place doesn't have it".
+    const diet = effectiveDiet(ctx.tools.customer, ctx.tools.state);
+    const said = edit.what.toLowerCase().split(/\s+/);
+    const blocked = diet !== "non_veg" && ["chicken", "mutton", "fish", "prawn", "beef", "pork", "seafood", "meen", "crab", "keema", "meat", "lamb", "shrimp", ...(diet === "veg" ? ["egg"] : [])].find((w) => said.includes(w));
+    if (blocked) {
+      return {
+        reply: {
+          text: `You're set to ${diet === "veg" ? "veg" : "eggetarian"}, so I can't add ${blocked}.`,
+          suggestions: ["Add a drink", "Add dessert"],
+        },
+      };
+    }
     const m = missing[0]!;
     const alt = missing.find((x) => x.alt)?.alt;
     return {

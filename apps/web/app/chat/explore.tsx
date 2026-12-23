@@ -139,10 +139,10 @@ function cuisineGroups(cuisines: string[]): CuisineGroup[] {
 }
 
 /** The restaurant's own dish for its tile (Jony's art draws the dish, not just the cuisine). */
-function signatureDish(r: CatalogueRestaurant): string {
+function signatureDish(r: CatalogueRestaurant): { name: string; veg: boolean } {
   const ok = r.dishes.filter((d) => d.available);
   const d = ok.find((x) => x.course === "main" || x.course === "rice" || x.course === "combo") ?? ok[0] ?? r.dishes[0];
-  return d?.name ?? r.cuisines[0] ?? r.name;
+  return { name: d?.name ?? r.cuisines[0] ?? r.name, veg: d?.diet === "veg" };
 }
 
 // ---------- The panel ----------
@@ -420,7 +420,7 @@ export function Explore({
                             track({ type: "tap", name: "menu_open", detail: `${r.name} (explore)` });
                           }}
                         >
-                          <DishTile name={signatureDish(r)} family={familyFor(r.cuisines)} size="small" />
+                          <DishTile name={signatureDish(r).name} veg={signatureDish(r).veg} family={familyFor(r.cuisines)} size="small" />
                           <span className="rcard__body">
                             <span className="rcard__name">{r.name}</span>
                             <span className="rcard__meta">
@@ -652,7 +652,7 @@ function OrdersList({
             <span className="caption num">{new Date(o.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
           </div>
           <p className="ocard__lines">{o.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</p>
-          <p className="caption num">{rupees(o.grandTotalPaise)} paid</p>
+          <p className="caption num">{rupees(o.grandTotalPaise)} total</p>
           {o.canReorder ? (
             <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => onReorder(o)}>
               Reorder

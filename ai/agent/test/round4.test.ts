@@ -70,3 +70,38 @@ test("parseEdit reads English and Hinglish follow-ups", () => {
   assert.deepEqual(parseEdit("add a coke"), { kind: "add", what: "coke", qty: 1 });
   assert.equal(parseEdit("chicken biryani for two under 700"), undefined);
 });
+
+// ---------- Review round 4 (Carmack): the suggested chips must work when tapped ----------
+
+test("review r4: the 'Yes, show it' and 'No, keep it' chips do what they say", async () => {
+  const yes = setup();
+  await yes.say("chicken biryani for two under 700");
+  await yes.say("add dessert");
+  const shown = await yes.say("Yes, show it");
+  assert.equal(shown.options?.length, 1, shown.text);
+
+  const no = setup();
+  await no.say("chicken biryani for two under 700");
+  await no.say("add dessert");
+  const kept = await no.say("No, keep it");
+  assert.equal(kept.options, undefined);
+  assert.match(kept.text, /no change/i);
+});
+
+test("review r4: 'A cheaper pick' within the budget is a card, never 'nothing fits'", async () => {
+  const { orders, say } = setup();
+  await say("paneer biryani for two under 500");
+  const r = await say("A cheaper pick");
+  assert.equal(r.options?.length, 1, r.text);
+  assert.doesNotMatch(r.text, /nothing fits/i);
+  assert.ok(r.options![0]!.bill.grandTotalPaise <= 50000);
+  assert.deepEqual(honesty(orders, r), []);
+});
+
+test("review r4: a veg customer asking to add chicken hears why, and nothing non-veg is added", async () => {
+  const { say } = setup();
+  await say("paneer biryani", "cus_veg");
+  const r = await say("add chicken tikka", "cus_veg");
+  assert.match(r.text, /set to veg/);
+  assert.equal(r.options, undefined);
+});

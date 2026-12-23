@@ -149,6 +149,7 @@ export function ProactiveCard({
         <DishTile
           name={main.name}
           family={familyFor(main.name, nudge.restaurant.cuisines)}
+          veg={main.diet === "veg"}
           restaurantName={nudge.restaurant.name}
         />
       )}

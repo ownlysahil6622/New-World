@@ -487,7 +487,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         orderId: o.id,
         restaurantId: o.restaurantId,
         lines: o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
-        grandTotalPaise: o.bill.grandTotalPaise,
+        // What the order was worth (credit is a payment, not a cheaper meal): "Order again" and usuals stay honest.
+        grandTotalPaise: preCreditTotalPaise(o.bill),
         placedAt: o.createdAt,
       });
       c?.orderHistory.sort((a, b) => b.placedAt.localeCompare(a.placedAt));

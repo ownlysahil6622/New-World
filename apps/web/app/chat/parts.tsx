@@ -121,6 +121,7 @@ export function OptionCardView({
         <DishTile
           name={first.name}
           family={familyFor(first.name, card.headline)}
+          veg={first.diet === "veg"}
           photo={first.photo}
           restaurantName={card.restaurant.name}
           badge={

@@ -135,10 +135,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
   function confirmationReply(tools: GuardedTools, quoteId: string, lead: string): AgentReply {
     const confirmation = tools.placeOrder(quoteId);
-    return {
-      text: `${lead} ${rupees(confirmation.bill.grandTotalPaise)} all in, arriving in ${formatEta(confirmation)}. Tap Pay with UPI to confirm. Nothing is charged until you do.`,
-      confirmation,
-    };
+    const total = confirmation.bill.grandTotalPaise;
+    // Fully covered by wallet credit: the button says "Place order", there is no UPI step (review r4).
+    const text =
+      total === 0
+        ? `${lead} Your credit covers it all, arriving in ${formatEta(confirmation)}. Tap Place order to confirm. Nothing is used until you do.`
+        : `${lead} ${rupees(total)} all in, arriving in ${formatEta(confirmation)}. Tap Pay with UPI to confirm. Nothing is charged until you do.`;
+    return { text, confirmation };
   }
 
   function noteTap(state: ConversationState, what: string) {
