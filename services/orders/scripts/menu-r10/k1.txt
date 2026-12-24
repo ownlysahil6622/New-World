@@ -1,0 +1,220 @@
+# Round 10 Koramangala, file 1
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@mlc|morning-ledger-cafe|Morning Ledger Café|Koramangala|12.9352|77.6245|cafe,breakfast,continental|15|15|07:00|23:00|Eggs, good bread and proper coffee from seven in the morning, plus easy dinners till late.
+Akuri on Sourdough|Parsi-style soft scrambled eggs with tomato, green chilli and coriander, piled on toasted sourdough.|210|e|2|G,E|1|mn|b,h|1 plate
+Mushroom and Thyme Omelette|Three-egg omelette folded over buttery mushrooms and thyme, with a handful of dressed greens.|220|e|0|D,E|1|mn|b,h,l|1 plate
+Chicken Ham Benedict|Two poached eggs and smoked chicken ham on a toasted English muffin, with butter hollandaise.|340|n|0|G,D,E|1|mn|b,h|2 halves
+Spinach and Feta Benedict|Two poached eggs on wilted spinach and crumbled feta over an English muffin, with butter hollandaise.|310|e|0|G,D,E|1|mn|b,h|2 halves
+Ragi Banana Pancakes|Three eggless pancakes of ragi, wheat and ripe banana, with jaggery syrup and salted butter.|230|v|0|G,D|1|mn|b,s|3 pancakes
+Buttermilk Pancake Stack|Three fluffy buttermilk pancakes with maple syrup, whipped butter and fresh berries.|260|e|0|G,D,E|1|mn|b,s|3 pancakes
+Avocado Toast with Chilli Crunch|Smashed avocado on sourdough with lime, chilli crunch and toasted sesame and pumpkin seeds. Vegan.|290|v|2|G,Z|1|mn|b,l|2 slices
+Masala Cheese Toastie|Grilled white-bread sandwich of cheese, onion, capsicum and green chutney, cut in four.|180|v|2|G,D|1|mn|b|1 sandwich
+Chilli Cheese Toast|Thick toast under molten cheese, green chilli and garlic, grilled till it bubbles.|170|v|2|G,D|1|st|b|4 pieces
+The Full Ledger Breakfast|Two eggs your way, chicken sausages, hash brown, baked beans, grilled tomato and buttered toast.|420|n|1|G,D,E|1|cb|b,h|full plate
+Vegan Morning Plate|Turmeric tofu scramble, hash brown, baked beans, sautéed mushrooms, grilled tomato and sourdough.|360|v|1|G,S|1|cb|b,h|full plate
+Granola Bowl with Curd|House oat granola with almonds, thick curd, sliced banana and a drizzle of honey.|220|v|0|D,T|1|mn|b,l|1 bowl
+Mango Chia Overnight Oats|Oats soaked overnight in almond milk with chia and Alphonso mango pulp, topped with pumpkin seeds. Vegan.|240|v|0|T|1|mn|b,l|1 jar
+Croque Monsieur|Toasted sandwich of chicken ham and gruyère, topped with béchamel and baked until golden.|370|n|0|G,D|1|mn|n|1 sandwich
+Pesto Paneer Panini|Pressed panini with paneer, basil-cashew pesto, roasted peppers and mozzarella.|300|v|1|G,D,T|1|mn|-|1 panini
+Chicken Club Sandwich|Triple-decker of grilled chicken, fried egg, lettuce, tomato and mayo on toasted bread, with fries.|360|n|1|G,E|1|mn|h|1 sandwich
+Shakshuka|Two eggs baked in a spiced tomato and red pepper sauce, served in the pan with garlic butter toast.|280|e|2|G,D,E|1|mn|b,h,n|1 skillet
+Truffle Mushroom Penne|Penne in a cream sauce with sautéed mushrooms, a little truffle oil and aged cheese.|380|v|0|G,D|1|mn|n,c|1 bowl
+Chicken Pesto Rice Bowl|Grilled chicken over herbed brown rice with basil-cashew pesto, cherry tomatoes and greens.|340|n|1|D,T|1|mn|h,l,n|1 bowl
+Quinoa Harvest Salad|Quinoa with roasted pumpkin, feta, pomegranate and rocket in a lemon and mustard dressing.|300|v|0|D,M|1|mn|l|1 bowl
+Hash Brown Stack|Two crisp potato hash browns with sour cream and spring onion.|150|v|0|D|1|sd|b|2 pieces
+Cream Cheese Cinnamon Roll|Soft yeasted roll swirled with cinnamon sugar and glazed with cream cheese frosting.|160|e|0|G,D,E|1|ds|s,b|1 roll
+Banana Walnut Bread|Two thick slices of eggless banana bread, toasted, with salted butter.|150|v|0|G,D,T|1|ds|s,b|2 slices
+Basque Burnt Cheesecake|Creamy cheesecake with a deeply caramelised top. One generous slice.|290|e|0|G,D,E|1|ds|s|1 slice
+Flat White|Double espresso with silky steamed milk.|170|v|0|D|1|dr|b|200 ml
+Cold Brew Tonic|Eighteen-hour cold brew poured over tonic water with orange peel. Vegan.|190|v|0|-|1|dr|l|300 ml
+Chikmagalur Filter Coffee|Strong decoction with hot milk and a little sugar, poured from a height for the froth.|90|v|0|D|1|dr|b|150 ml
+Oat Milk Iced Latte|Espresso over ice with oat milk. Dairy-free and vegan.|220|v|0|G|1|dr|l|350 ml
+Dark Hot Chocolate|Seventy per cent dark chocolate whisked into hot milk. Rich, not too sweet.|210|v|0|D,S|1|dr|s|250 ml
+Masala Chai Kettle for Two|Ginger, cardamom and black pepper chai brewed in milk, served in a small kettle with two cups.|160|v|1|D|2|dr|b|2 cups
+
+@ccb|crumb-and-crust-bakehouse|Crumb & Crust Bakehouse|Koramangala|12.9338|77.6198|bakery,desserts,cafe|10|10|07:30|22:30|A neighbourhood bakery: laminated pastry at dawn, eggless cakes all day, and bread worth queueing for.
+Butter Croissant|All-butter croissant, baked every morning. Flaky outside, honeycomb inside.|120|e|0|G,D,E|1|ds|b,s|1 piece
+Almond Croissant|Twice-baked croissant filled with almond frangipane and topped with flaked almonds.|170|e|0|G,D,E,T|1|ds|b,s|1 piece
+Pain au Chocolat|Laminated pastry rolled around two bars of dark chocolate.|150|e|0|G,D,E,S|1|ds|b,s|1 piece
+Cheese and Jalapeño Danish|Flaky pastry with cheddar, cream cheese and pickled jalapeño.|140|e|2|G,D,E|1|st|b|1 piece
+Chicken Puff|Bakery-style puff pastry filled with spiced shredded chicken and onion masala.|70|n|2|G,D|1|st|b|1 piece
+Veg Puff|Puff pastry with potato, peas and carrot masala, the tea-time classic.|60|v|2|G,D|1|st|b|1 piece
+Egg Puff|Puff pastry wrapped around half a boiled egg in onion-tomato masala.|60|e|2|G,D,E|1|st|b|1 piece
+Paneer Tikka Puff|Puff pastry filled with tandoori paneer and capsicum.|80|v|2|G,D|1|st|-|1 piece
+Sourdough Loaf|Naturally leavened country loaf with a dark, crackling crust. Flour, water, salt. Vegan.|260|v|0|G|4|br|-|500 g loaf
+Multigrain Sandwich Bread|Soft sliced loaf with oats, flax, sesame and sunflower seeds. Eggless.|120|v|0|G,D,Z|4|br|b|400 g loaf
+Garlic Butter Pull-Apart|Soft rolls baked together and brushed with garlic, parsley and butter.|180|v|0|G,D|2|br|-|8 pieces
+Focaccia with Rosemary and Olives|Olive-oil focaccia with sea salt, rosemary and black olives. Vegan.|190|v|0|G|2|br|-|1 slab
+Classic Chocolate Truffle Cake|Eggless chocolate sponge layered with dark ganache. Half-kilo cake for celebrations.|650|v|0|G,D,S|6|ds|s,p|500 g
+Pineapple Pastry|Light sponge with whipped cream and pineapple, the old bakery favourite. Eggless.|90|v|0|G,D|1|ds|s|1 slice
+Red Velvet Pastry|Eggless red velvet layers with cream cheese frosting.|130|v|0|G,D|1|ds|s|1 slice
+Lemon Tart|Crisp butter pastry filled with sharp lemon curd and a torched meringue cap.|160|e|0|G,D,E|1|ds|s|1 tart
+Fudgy Walnut Brownie|Dense dark chocolate brownie with toasted walnuts.|120|e|0|G,D,E,T,S|1|ds|s|1 piece
+Eggless Choco Chip Cookies|Chewy brown-butter cookies with dark chocolate chunks.|140|v|0|G,D,S|1|ds|s|4 cookies
+Osmania Biscuits|Hyderabadi tea biscuits, buttery and faintly salty. Eggless.|110|v|0|G,D|2|ds|b,s|200 g
+Coconut Macaroons|Chewy coconut and egg-white macaroons, Kolkata bakery style.|130|e|0|E|1|ds|s|6 pieces
+Dilkhush|Sweet bread stuffed with tutti-frutti, coconut and sugar, a Bengaluru bakery classic. Eggless.|80|v|0|G,D|1|ds|s,b|1 piece
+Honey Cake|Soft sponge soaked in honey syrup with jam and desiccated coconut. Eggless.|70|v|0|G,D|1|ds|s|1 slice
+Plum Cake Slice|Rich Christmas-style fruit cake with raisins, orange peel and cashews.|110|e|0|G,D,E,T|1|ds|s|1 slice
+Mushroom and Cheese Quiche|Butter pastry filled with egg custard, mushrooms, cheese and thyme.|220|e|0|G,D,E|1|mn|b|1 slice
+Chicken Sausage Roll|Flaky pastry wrapped around a herbed chicken sausage.|150|n|1|G,D|1|st|b|1 roll
+Bakery Breakfast Box|Butter croissant, a fruit cup, a small curd pot and filter coffee.|260|e|0|G,D,E|1|cb|b|box
+Cold Coffee|Blended coffee with milk, sugar and ice.|150|v|0|D|1|dr|-|350 ml
+Iced Lemon Tea|Black tea with lemon and a little sugar, over ice. Vegan.|100|v|0|-|1|dr|l|350 ml
+
+@kfg|kulfi-and-falooda-gali|Kulfi & Falooda Gali|Koramangala|12.9305|77.6271|desserts,ice cream,indian sweets|10|15|12:00|00:30|Slow-reduced kulfi, falooda and warm Indian sweets, open late for after-dinner cravings.
+Malai Kulfi|Milk reduced slowly with cardamom until thick, set on a stick.|90|v|0|D|1|ds|s|1 stick
+Kesar Pista Kulfi|Saffron and pistachio kulfi, dense and creamy.|110|v|0|D,T|1|ds|s|1 stick
+Mango Kulfi|Alphonso mango folded into reduced milk.|110|v|0|D|1|ds|s|1 stick
+Paan Kulfi|Betel leaf, gulkand and fennel kulfi. Cool and fragrant.|120|v|0|D|1|ds|s|1 stick
+Chocolate Kulfi|Reduced milk with dark cocoa. A favourite with children.|110|v|0|D,S|1|ds|s|1 stick
+Kulfi Falooda|Malai kulfi over rose syrup, falooda vermicelli, sabja seeds and chilled milk.|180|v|0|G,D|1|ds|s|1 glass
+Royal Falooda|Rose milk, vermicelli, sabja, jelly, fruit, ice cream and chopped nuts in a tall glass.|220|v|0|G,D,T|1|ds|s|1 tall glass
+Mango Falooda|Mango pulp, mango ice cream, vermicelli and sabja seeds in chilled milk.|200|v|0|G,D|1|ds|s|1 glass
+Rabri Jalebi|Two hot, crisp jalebis with a bowl of chilled rabri.|150|v|0|G,D|1|ds|s|2 jalebis
+Gulab Jamun|Two khoa dumplings, soaked warm in cardamom syrup.|90|v|0|G,D|1|ds|s|2 pieces
+Rasmalai|Two soft chhena patties in saffron milk with pistachio.|130|v|0|D,T|1|ds|s|2 pieces
+Moong Dal Halwa|Lentils slow-cooked in ghee and sugar until grainy and golden, with almonds.|160|v|0|D,T|1|ds|s|200 g
+Gajar Halwa|Grated carrots cooked down with milk, ghee and cardamom. Topped with cashews.|150|v|0|D,T|1|ds|s|200 g
+Shahi Tukda|Ghee-fried bread soaked in syrup and covered with rabri and pistachio.|170|v|0|G,D,T|1|ds|s|2 pieces
+Phirni|Ground rice set in milk with saffron, served cold in a clay pot.|120|v|0|D,T|1|ds|s|1 pot
+Jain Kesar Shrikhand|Hung curd sweetened with sugar, saffron and cardamom. Jain friendly.|120|vj|0|D|1|ds|s,jain|150 g
+Jain Dry Fruit Kulfi|Malai kulfi loaded with almonds, cashews and pistachios. Jain friendly.|130|vj|0|D,T|1|ds|s,jain|1 stick
+Coconut Jaggery Sorbet|Coconut milk and palm jaggery churned into a dairy-free sorbet. Vegan.|130|v|0|-|1|ds|s|1 scoop
+Sitaphal Ice Cream|Custard apple ice cream made in season with real fruit pulp.|140|v|0|D|1|ds|s|2 scoops
+Tender Coconut Ice Cream|Ice cream with soft tender coconut flesh folded through.|140|v|0|D|1|ds|s|2 scoops
+Gulab Jamun with Vanilla Ice Cream|Two warm jamuns with a scoop of vanilla ice cream.|160|v|0|G,D|1|ds|s|2 pieces and 1 scoop
+Kulfi Party Box|Twelve kulfis: four malai, four mango, four kesar pista.|1100|v|0|D,T|8|ds|s,p|12 sticks
+Thandai|Chilled milk with almonds, fennel, rose and black pepper.|130|v|0|D,T|1|dr|s|300 ml
+Rose Milk|Cold milk with rose syrup and sabja seeds.|90|v|0|D|1|dr|s|300 ml
+Badam Milk|Warm milk with ground almonds, saffron and cardamom.|110|v|0|D,T|1|dr|s|250 ml
+
+@rab|ruchi-andhra-bhojanam|Ruchi Andhra Bhojanam|Koramangala|12.9289|77.6182|andhra,south indian,biryani|25|15|11:30|23:00|Fiery Andhra meals on banana leaf: gongura, pappu, podi and ghee, the way Guntur eats.
+Andhra Veg Meals|Rice, pappu, two vegetable curries, sambar, rasam, curd, pickle, podi and ghee, packed generously.|220|v|3|D,M|1|cb|c,n|full meal
+Andhra Non-Veg Meals|The veg meal plus chicken curry and a piece of fish fry.|330|n|3|D,M,F|1|cb|c,n,h|full meal
+Gongura Pappu|Toor dal cooked sour with gongura leaves and a garlic and red chilli tempering.|160|v|3|M|1|mn|c|300 ml
+Tomato Pappu|Toor dal with tomatoes, green chilli and a mustard seed tempering.|140|v|2|M|1|mn|c,l|300 ml
+Gongura Chicken|Chicken cooked with tart sorrel leaves and red chilli. A Guntur classic.|320|n|4|M|1|mn|h,n|350 g
+Gongura Mutton|Bone-in mutton slow-cooked with gongura and onions.|420|n|4|M|1|mn|h,n|350 g
+Kodi Kura|Home-style Andhra chicken curry with poppy seed and coconut.|300|n|3|M|1|mn|h,n,c|350 g
+Chicken Vepudu|Boneless chicken dry-fried with curry leaves, green chilli and cashews.|290|n|4|T|1|st|h,p|250 g
+Mutton Fry Andhra Style|Mutton cubes roasted dry with pepper, coriander and curry leaves.|390|n|4|-|1|st|h,p|250 g
+Royyala Iguru|Prawns in a thick onion-tomato masala with Andhra chilli.|380|n|4|H,M|1|mn|h,n|300 g
+Chepala Pulusu|Fish simmered in a tangy tamarind gravy with fenugreek and mustard tempering.|360|n|3|F,M|1|mn|h,n|350 g
+Apollo Fish|Boneless fish tossed with green chilli, curry leaves and yoghurt. Hyderabad bar favourite.|340|n|3|F,D|1|st|h,p|250 g
+Egg Masala Andhra Style|Two boiled eggs in a red, spicy onion gravy.|190|e|3|E,M|1|mn|h|2 eggs
+Gutti Vankaya|Small brinjals stuffed with peanut, sesame and coconut masala, cooked whole.|200|v|3|P,Z|1|mn|n|250 g
+Bendakaya Fry|Okra stir-fried crisp with onion and red chilli powder.|150|v|2|-|1|sd|-|200 g
+Dondakaya Kobbari Vepudu|Ivy gourd stir-fried with grated coconut and mustard seeds.|150|v|2|M|1|sd|l|200 g
+Pesarattu Upma|Crisp green moong dosa filled with rava upma, with ginger chutney.|150|v|2|G,M|1|mn|b|1 dosa
+Plain Pesarattu|Green gram dosa with onion and green chilli, served with ginger chutney.|120|v|2|M|1|mn|b,l|1 dosa
+Punugulu|Crisp dosa-batter fritters with peanut chutney.|110|v|1|P|1|st|-|10 pieces
+Ghee Podi Idli|Six mini idlis tossed in gunpowder podi and ghee.|130|v|2|D|1|mn|b|6 mini idlis
+Ulavacharu|Thick horse gram soup, smoky and peppery, poured over rice with a dab of cream.|170|v|2|D|1|mn|c|300 ml
+Gongura Pickle Rice|Rice mixed with gongura pickle and ghee, with a raw onion and a papad.|150|v|3|D|1|ri|c|350 g
+Chicken Pulao Andhra Style|Short-grain rice cooked with chicken, mint and whole spices. Served with raita.|300|n|3|D|1|ri|h,n|500 g
+Ulavacharu Chicken Biryani|Chicken biryani finished with smoky horse gram ulavacharu. Comes with salan and raita.|340|n|3|D,P,Z|1|ri|h,n|500 g
+Natu Kodi Biryani Family Pack|Country chicken biryani for four, with salan and raita.|1200|n|3|D,P,Z|4|ri|h,p|serves 4
+Curd Rice with Pickle|Soft rice and curd tempered with mustard, curry leaves and green chilli. Mango pickle on the side.|120|v|1|D,M|1|ri|l,c|350 g
+Majjiga Pulusu|Buttermilk curry with ash gourd, tempered with mustard and red chilli.|140|v|1|D,M|1|mn|l|300 ml
+Bobbatlu|Two flatbreads stuffed with chana dal and jaggery, with a pot of ghee.|120|v|0|G,D|1|ds|s|2 pieces
+Semiya Payasam|Vermicelli cooked in milk with cardamom, cashews and raisins.|90|v|0|G,D,T|1|ds|s|200 ml
+Majjiga|Spiced buttermilk with ginger, green chilli and coriander.|60|v|1|D|1|dr|l|300 ml
+
+@kki|karaikudi-chettinad-kitchen|Karaikudi Chettinad Kitchen|Koramangala|12.9364|77.6151|chettinad,tamil,south indian|25|15|11:30|23:00|Chettinad cooking with freshly roasted spice: black pepper, kalpasi and star anise, ground in house daily.
+Chettinad Chicken Curry|Chicken in a dark gravy of roasted coconut, black pepper, fennel and kalpasi.|320|n|4|M|1|mn|h,n|350 g
+Chicken Chettinad Pepper Fry|Boneless chicken roasted dry with crushed black pepper and curry leaves.|310|n|4|-|1|st|h,p|250 g
+Mutton Sukka|Bone-in mutton cooked dry with roasted spice, shallots and coconut.|420|n|4|-|1|mn|h,n|300 g
+Mutton Kola Urundai|Minced mutton balls with fried gram and spice, deep-fried.|360|n|3|-|1|st|h,p|8 pieces
+Nattu Kozhi Rasam|Country chicken rasam with pepper and garlic. Good for a cold.|180|n|3|-|1|mn|l,c|300 ml
+Vanjaram Fish Fry|Seer fish steak marinated in Chettinad masala and pan-fried.|420|n|3|F|1|st|h|1 steak
+Nethili Fry|Crisp-fried anchovies with chilli and curry leaves.|300|n|3|F|1|st|h,p|200 g
+Eral Thokku|Prawns cooked down into a thick, spicy onion-tomato masala.|390|n|4|H,M|1|mn|h,n|300 g
+Nandu Masala|Mud crab in a peppery Chettinad gravy. Messy and worth it.|520|n|4|H,M|1|mn|h,n|2 crab halves
+Kadai Kozhi|Chicken with shallots and spice in an iron kadai.|330|n|4|M|1|mn|h,n|350 g
+Egg Kalakki|Soft, half-set omelette folded with onions and pepper, Madurai street style.|120|e|2|E|1|st|h|1 piece
+Mushroom Pepper Fry|Button mushrooms tossed with black pepper, fennel and shallots.|230|v|3|-|1|st|-|250 g
+Paneer Chettinad|Paneer in the house roasted-spice and coconut gravy.|280|v|3|D,M|1|mn|n|300 g
+Vazhakkai Varuval|Raw banana slices coated in spice and shallow-fried.|180|v|2|-|1|sd|-|200 g
+Kathirikai Kara Kuzhambu|Brinjal in a tamarind and shallot gravy tempered with mustard and fenugreek.|190|v|3|M|1|mn|c|300 ml
+Vendakkai Mandi|Okra in a rice-water and tamarind gravy, a Chettinad home dish.|180|v|2|M|1|mn|-|300 ml
+Paal Paniyaram|Soft rice-and-urad dumplings soaked in sweet cardamom coconut milk.|140|v|0|-|1|ds|s|6 pieces
+Kuzhi Paniyaram|Crisp-edged savoury dumplings with onion and green chilli, with tomato and coconut chutneys.|130|v|2|M|1|st|b|8 pieces
+Idiyappam with Veg Kurma|Four string hoppers with a coconut vegetable kurma.|170|v|1|T,M|1|mn|b|4 idiyappam
+Kothu Parotta Chicken|Shredded parotta tossed on the tawa with egg, chicken salna and onions.|280|n|3|G,E|1|mn|n,c|1 plate
+Veg Kothu Parotta|Shredded parotta tossed with vegetables, salna and onions.|220|v|3|G|1|mn|n|1 plate
+Malabar Parotta|Two layered flaky parottas.|70|v|0|G,D|1|br|-|2 pieces
+Chicken Biryani Seeraga Samba|Short-grain seeraga samba rice cooked with chicken, mint and spice. Raita and brinjal curry on the side.|320|n|3|D|1|ri|h,n|500 g
+Mutton Biryani Seeraga Samba|Seeraga samba biryani with tender mutton, Dindigul style.|420|n|3|D|1|ri|h,n|500 g
+Chettinad Feast for Two|Chicken curry, pepper fry, kara kuzhambu, rasam, rice, two parottas, poriyal and payasam.|780|n|3|G,D,M,T|2|cb|h,n,p|serves 2
+Lemon Rice|Rice with lemon, turmeric, peanuts and a mustard and urad tempering.|120|v|1|P,M|1|ri|l|350 g
+Kavuni Arisi|Black rice pudding with coconut and palm sugar. A Chettiar wedding sweet.|150|v|0|-|1|ds|s|150 g
+Elaneer Payasam|Tender coconut and coconut milk payasam, served cold.|150|v|0|-|1|ds|s|200 ml
+Panakam|Jaggery water with dry ginger, cardamom and pepper.|70|v|1|-|1|dr|l|300 ml
+
+@ttk|thattukada-koramangala|Thattukada Koramangala|Koramangala|12.9271|77.6232|kerala,seafood,south indian|20|15|08:00|23:30|Kerala street-cart and home cooking: appam and stew at breakfast, beef fry and porotta at night.
+Appam with Vegetable Stew|Two lacy appams with a mild stew of vegetables in coconut milk, tempered with mustard.|170|v|0|M|1|mn|b,l|2 appams
+Appam with Chicken Stew|Two appams with chicken, potato and black pepper in coconut milk.|240|n|1|M|1|mn|b,h|2 appams
+Puttu and Kadala Curry|Steamed rice and coconut puttu with black chickpea curry.|150|v|2|M|1|mn|b,c|1 puttu
+Egg Roast with Appam|Two boiled eggs in a slow-cooked onion and tomato roast, with two appams.|210|e|2|E,M|1|mn|b,h|2 eggs
+Idiyappam and Egg Curry|Four string hoppers with a coconut egg curry.|190|e|2|E,M|1|mn|b|4 idiyappam
+Kerala Beef Fry|Beef slow-roasted dark with coconut slivers, pepper and curry leaves.|330|n|3|-|1|mn|h,n|300 g
+Beef Porotta Combo|Two Kerala porottas with a bowl of beef fry.|360|n|3|G,D|1|cb|h,n,c|2 porottas
+Chicken Ularthiyathu|Chicken roasted with shallots, pepper and coconut slivers until nearly dry.|310|n|3|-|1|mn|h,n|300 g
+Kozhi Curry Nadan|Village-style chicken curry in roasted coconut gravy.|300|n|3|M|1|mn|h,n,c|350 g
+Karimeen Pollichathu|Pearl spot fish smeared with masala, wrapped in banana leaf and roasted.|480|n|3|F|1|mn|h,n|1 fish
+Kerala Fish Curry|Fish in a red curry soured with kudampuli, Kottayam style.|360|n|3|F,M|1|mn|h,n|350 g
+Prawn Moilee|Prawns in a mild turmeric and coconut milk curry.|390|n|1|H,M|1|mn|h,n|300 g
+Kappa and Meen Curry|Boiled tapioca mashed with coconut, with red fish curry.|280|n|3|F,M|1|cb|c,h|1 plate
+Kappa Puzhukku|Tapioca mashed with coconut, green chilli and a mustard tempering.|140|v|1|M|1|sd|c|300 g
+Avial|Mixed vegetables in coconut and curd, finished with raw coconut oil and curry leaves.|170|v|1|D|1|mn|l|300 g
+Thoran of the Day|Finely chopped beans or cabbage stir-fried with coconut and mustard seed.|120|v|1|M|1|sd|l|200 g
+Olan|Ash gourd and black-eyed beans in thin coconut milk. Gentle and soothing.|140|v|0|-|1|mn|l|300 ml
+Kerala Sadya Mini|Matta rice, sambar, avial, thoran, olan, pachadi, pickle, papadam and payasam on a banana leaf.|320|v|1|D,M|1|cb|c,n|full meal
+Kerala Porotta|Two soft, layered porottas.|70|v|0|G,D|1|br|-|2 pieces
+Matta Rice|Red Kerala rice, boiled.|80|v|0|-|1|ri|l|350 g
+Ghee Rice|Kaima rice cooked in ghee with cashews and fried onion.|160|v|0|D,T|1|ri|c|350 g
+Thalassery Chicken Biryani|Short-grain kaima rice layered with chicken masala, cashews and raisins. Raita and pickle on the side.|330|n|2|D,T|1|ri|h,n|500 g
+Pazham Pori|Ripe plantain slices in a sweet batter, fried. Tea-time favourite.|90|v|0|G|1|st|s|3 pieces
+Parippu Vada|Crisp chana dal fritters with shallots and green chilli.|80|v|2|-|1|st|-|4 pieces
+Unniyappam|Little rice, jaggery and banana fritters with coconut bits.|110|v|0|-|1|ds|s|8 pieces
+Ada Pradhaman|Rice ada in jaggery and coconut milk with cashews.|140|v|0|T|1|ds|s|200 ml
+Sulaimani|Light black tea with lemon, mint and spices.|60|v|0|-|1|dr|l|200 ml
+Kerala Tea|Strong milky chai, pulled for froth.|60|v|0|D|1|dr|b|150 ml
+Sambharam|Kerala spiced buttermilk with ginger, shallots and curry leaves.|60|v|1|D|1|dr|l|300 ml
+Thattukada Night Feast|Beef fry, chicken ularthiyathu, four porottas, kappa and two sulaimanis.|900|n|3|G,D|3|cb|h,n,p|serves 3
+
+@kud|kudla-coast-kitchen|Kudla Coast Kitchen|Koramangala|12.9393|77.6213|mangalorean,coastal,seafood|25|20|12:00|23:30|Mangalore on a plate: ghee roast, kori rotti, neer dosa and the day's fish, cooked in coconut oil.
+Chicken Ghee Roast|Chicken roasted in Byadgi chilli paste, tamarind and a lot of ghee. The Kundapur original.|360|n|3|D|1|mn|h,n|350 g
+Prawn Ghee Roast|Prawns in the same fiery, tangy ghee roast masala.|420|n|3|D,H|1|mn|h,n|300 g
+Paneer Ghee Roast|Paneer cubes in Byadgi chilli and ghee roast masala.|300|v|3|D|1|mn|n|300 g
+Mushroom Ghee Roast|Mushrooms in ghee roast masala, tangy and red.|270|v|3|D|1|mn|n|300 g
+Kori Rotti|Chicken curry in coconut gravy poured over crisp, dry rice wafers.|340|n|3|M|1|mn|h,n,c|1 plate
+Kori Sukka|Chicken cooked dry with roasted coconut and Mangalorean masala.|330|n|3|-|1|mn|h,n|300 g
+Kane Rava Fry|Ladyfish coated in semolina and spice, pan-fried crisp.|380|n|3|F,G|1|st|h|2 fish
+Pomfret Tawa Fry|Whole pomfret in red masala, fried on the tawa.|460|n|3|F|1|st|h|1 fish
+Bangude Masala Fry|Mackerel stuffed with red masala and shallow-fried.|300|n|3|F|1|st|h|2 fish
+Anjal Gassi|Kingfish in a coconut and red chilli gravy with tamarind.|420|n|3|F|1|mn|h,n|350 g
+Prawn Sukka|Prawns tossed with grated coconut, chilli and curry leaves.|400|n|3|H|1|mn|h|250 g
+Squid Pepper Fry|Squid rings stir-fried with crushed pepper, onion and curry leaves.|380|n|3|H|1|st|h,p|250 g
+Crab Sukka|Crab cooked dry with roasted coconut masala.|520|n|3|H|1|mn|h,n|2 crab halves
+Neer Dosa|Four thin, soft rice crêpes.|90|v|0|-|1|br|b,l|4 dosas
+Kadubu|Steamed rice dumplings in jackfruit leaf, Udupi style. Good with gassi.|100|v|0|-|1|br|-|3 pieces
+Kundapura Chicken Curry with Neer Dosa|Kundapur chicken curry with four neer dosas.|330|n|3|M|1|cb|h,c|4 dosas
+Kadle Manoli|Bengal gram and ivy gourd in a coconut masala, tempered with mustard.|170|v|2|M|1|mn|-|300 g
+Pathrode|Colocasia leaves rolled with spiced rice batter, steamed and pan-fried.|160|v|2|-|1|st|-|6 slices
+Mangalore Buns|Sweet, fluffy banana puris. With coconut chutney.|110|v|0|G,D|1|mn|b,s|2 buns
+Goli Baje|Soft, airy maida fritters with green chilli and coriander, with chutney.|100|v|1|G,D|1|st|-|8 pieces
+Bangude Pulimunchi|Mackerel in a sour, hot tamarind and chilli gravy.|320|n|4|F|1|mn|h,n|2 fish
+Fish Thali|Boiled rice, fish fry, fish curry, sukka, rasam, pickle and buttermilk.|420|n|3|D,F,M|1|cb|h,n|full meal
+Veg Mangalorean Thali|Boiled rice, kadle manoli, sambar, rasam, two vegetables, buttermilk and payasa.|260|v|2|D,M|1|cb|c,n|full meal
+Kundapur Chicken Biryani|Spiced rice and chicken cooked with coconut and coastal masala.|320|n|3|-|1|ri|h,n|500 g
+Seafood Platter for Two|Pomfret fry, prawn ghee roast, squid pepper fry and four neer dosas.|1300|n|3|D,F,H|2|cb|h,p|serves 2
+Boiled Rice|Thick-grained Kerala and coastal red rice.|70|v|0|-|1|ri|-|350 g
+Gadbad Ice Cream|Mangalore's layered sundae: ice cream, jelly, fruit, nuts and falooda vermicelli.|190|v|0|D,G,T|1|ds|s|1 tall glass
+Kesari Bath|Semolina halwa with ghee, saffron, pineapple and cashews.|90|v|0|G,D,T|1|ds|s|150 g
+Kokum Kadi|Chilled kokum and coconut drink, sharp and cooling.|80|v|0|-|1|dr|l|250 ml

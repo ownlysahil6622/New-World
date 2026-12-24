@@ -1,0 +1,204 @@
+# Round 10 Koramangala, file 3
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+
+@hsb|hansik-bapsang|Hansik Bapsang|Koramangala|12.9361|77.6279|korean,asian|20|20|12:00|23:30|Korean comfort food: bibimbap in hot stone bowls, crisp fried chicken and gochujang everything.
+Dolsot Bibimbap Beef|Rice in a hot stone bowl with bulgogi beef, five vegetables, a fried egg and gochujang.|420|n|2|E,G,S,Z|1|mn|h,n|1 bowl
+Vegetable Bibimbap|Rice with spinach, bean sprouts, carrot, zucchini, mushroom and tofu, with gochujang and sesame oil. Vegan.|320|v|2|G,S,Z|1|mn|l|1 bowl
+Chicken Bulgogi Rice Bowl|Soy and pear marinated chicken, grilled, over rice with pickles.|360|n|1|G,S,Z|1|mn|h,n|1 bowl
+Korean Fried Chicken Yangnyeom|Double-fried chicken in a sticky sweet-spicy gochujang glaze with sesame.|420|n|3|G,S,Z|2|st|h,p|8 pieces
+Soy Garlic Fried Chicken|Double-fried chicken in a soy, garlic and honey glaze.|420|n|1|G,S,Z|2|st|h,p|8 pieces
+Tteokbokki|Chewy rice cakes in a sweet-hot gochujang sauce with spring onion and sesame.|280|v|3|G,S,Z|1|st|c|250 g
+Cheese Tteokbokki|Rice cakes in gochujang sauce under melted mozzarella.|320|v|3|G,S,Z,D|1|st|c|250 g
+Kimchi Fried Rice|Rice fried with vegan kimchi, spring onion and gochujang, topped with a fried egg.|300|e|2|G,S,Z,E|1|ri|c|1 bowl
+Japchae|Sweet potato glass noodles stir-fried with vegetables, soy and sesame oil. Vegan.|300|v|1|S,Z,G|1|mn|-|1 plate
+Kimchi Jjigae with Pork|Bubbling kimchi stew with pork belly and tofu. Served with rice.|380|n|3|S,G,Z,F|1|mn|h,c,n|1 pot
+Sundubu Jjigae|Silken tofu stew with vegetables and an egg cracked in at the end. With rice.|320|e|3|S,E,G,Z|1|mn|c,n|1 pot
+Doenjang Jjigae|Soybean paste stew with tofu, zucchini and potato. With rice. Vegan.|300|v|1|S,G|1|mn|c,l|1 pot
+Pork Belly Samgyeopsal Set|Grilled pork belly slices with lettuce wraps, ssamjang, garlic and kimchi.|560|n|2|S,G,Z,F|2|cb|h,p|serves 2
+Dakgangjeong|Crisp boneless chicken bites in a sweet garlic soy glaze with peanuts.|360|n|1|G,S,P|1|st|h,p|250 g
+Kimbap Vegetable|Seaweed rice rolls with pickled radish, spinach, carrot, egg and sesame.|240|e|0|E,Z|1|mn|-|10 pieces
+Tuna Mayo Kimbap|Rice rolls with tuna mayo, pickled radish and cucumber.|290|n|0|E,F,Z|1|mn|h|10 pieces
+Haemul Pajeon|Seafood and spring onion pancake with soy dipping sauce.|380|n|1|G,E,H,S|2|st|p|1 pancake
+Kimchi Pancake|Crisp pancake of vegan kimchi and spring onion, with soy dip.|260|v|2|G,S|1|st|-|1 pancake
+Gochujang Glazed Tofu|Crisp tofu cubes in a sweet-hot gochujang glaze with sesame. Vegan.|260|v|2|G,S,Z|1|st|-|250 g
+Mandu Pork|Pan-fried Korean dumplings with pork and chives.|260|n|1|G,S,Z|1|st|h|6 pieces
+Vegetable Mandu|Pan-fried dumplings with glass noodles, tofu and cabbage.|220|v|1|G,S,Z|1|st|-|6 pieces
+Ramyeon with Egg|Spicy Korean instant-style noodle soup with egg, spring onion and cheese slice.|240|e|3|G,S,E,D|1|mn|c|1 bowl
+House Vegan Kimchi|Napa cabbage, radish, garlic and gochugaru, fermented with soy and rice paste. Vegan.|120|v|2|S|1|sd|-|150 g
+Korean Corn Cheese|Sweet corn baked with mozzarella and a little mayo.|220|e|0|D,E|1|sd|-|1 skillet
+Bingsu Mango|Shaved milk ice with fresh mango, condensed milk and cheesecake bits.|320|e|0|D,G,E|2|ds|s|1 bowl
+Hotteok|Korean pancake filled with brown sugar, cinnamon and crushed peanuts.|150|v|0|G,P|1|ds|s|2 pieces
+Banana Milk|Korean-style sweet banana milk.|130|v|0|D|1|dr|s|300 ml
+Yuja Tea|Citron preserve with hot water. Vegan.|120|v|0|-|1|dr|l|300 ml
+
+@slr|slurp-lane-ramen|Slurp Lane Ramen|Koramangala|12.9327|77.6227|japanese,ramen,asian|20|20|12:00|23:30|Japanese ramen with broths simmered for hours, gyoza from scratch and rice bowls done simply.
+Tonkotsu Ramen|Rich, opaque pork-bone broth, thin noodles, chashu pork, a soft egg, nori and spring onion.|480|n|1|G,S,E,Z|1|mn|h,c,n|1 bowl
+Chicken Shoyu Ramen|Clear chicken and soy broth, noodles, chicken chashu, menma and a soft egg.|420|n|0|G,S,E|1|mn|h,c,n|1 bowl
+Spicy Miso Ramen|Miso broth with chilli oil, minced chicken, corn, bean sprouts and noodles.|440|n|3|G,S,Z|1|mn|h,c,n|1 bowl
+Vegan Shiitake Ramen|Kombu and shiitake broth with miso, tofu, corn, bok choy and noodles.|380|v|1|G,S,Z|1|mn|c|1 bowl
+Tantanmen Veg|Sesame and chilli broth with noodles, tofu crumble and bok choy. Vegan.|400|v|3|G,S,Z|1|mn|c|1 bowl
+Chicken Gyoza|Pan-fried dumplings with chicken and cabbage, with ponzu dip.|280|n|0|G,S,Z|1|st|h|6 pieces
+Vegetable Gyoza|Pan-fried dumplings with cabbage, mushroom and tofu.|250|v|0|G,S,Z|1|st|-|6 pieces
+Chicken Karaage|Japanese fried chicken thighs with lemon and kewpie mayo.|340|n|0|G,S,E|1|st|h,p|250 g
+Agedashi Tofu|Silken tofu, lightly fried, in a warm kombu and soy broth. Vegan.|260|v|0|G,S|1|st|-|6 pieces
+Edamame with Sea Salt|Steamed young soybeans in the pod with flaky salt.|200|v|0|S|1|sd|l|200 g
+Chicken Katsu Curry|Panko chicken cutlet with Japanese curry and rice.|420|n|1|G,E,S,D|1|mn|h,c,n|1 plate
+Vegetable Katsu Curry|Panko-crumbed pumpkin and aubergine with Japanese curry and rice.|340|v|1|G,S,D|1|mn|c,n|1 plate
+Chicken Teriyaki Don|Grilled chicken thigh glazed with teriyaki over rice, with sesame and pickles.|380|n|0|G,S,Z|1|mn|h,n|1 bowl
+Salmon Teriyaki Don|Glazed salmon fillet over rice with spring onion and sesame.|560|n|0|G,S,Z,F|1|mn|h,n|1 bowl
+Oyakodon|Chicken and onion simmered in dashi and soy, set with egg over rice.|380|n|0|G,S,E,F|1|mn|h,c|1 bowl
+Yasai Yakisoba|Wok-fried noodles with cabbage, carrot and yakisoba sauce. Vegan.|300|v|1|G,S|1|mn|-|1 plate
+Chicken Yakitori|Charcoal-grilled chicken skewers with tare glaze.|300|n|0|G,S|1|st|h,p|4 skewers
+Prawn Tempura|Light, crisp battered prawns with tentsuyu dip.|440|n|0|G,E,H,S,F|1|st|p|5 prawns
+Vegetable Tempura|Sweet potato, aubergine, pumpkin and okra in crisp batter.|300|v|0|G,S|1|st|-|8 pieces
+Salmon Avocado Maki|Rice rolls with salmon and avocado, with soy sauce and pickled ginger.|520|n|0|F,G,S,Z|1|mn|h|8 pieces
+Cucumber Avocado Maki|Rice rolls with cucumber and avocado, sesame on top. Vegan.|320|v|0|Z,G,S|1|mn|l|8 pieces
+Miso Soup|Kombu and white miso broth with tofu, wakame and spring onion. Vegan.|140|v|0|S|1|st|l|250 ml
+Japanese Garlic Rice|Steamed rice tossed with garlic butter and soy.|180|v|0|D,G,S|1|ri|-|300 g
+Ramen Night for Two|Two ramen of your choice, six gyoza and two drinks.|1100|n|1|G,S,E,Z|2|cb|p|serves 2
+Matcha Cheesecake|Baked cheesecake with ceremonial-grade matcha.|300|e|0|D,E,G|1|ds|s|1 slice
+Mochi Ice Cream|Three soft rice-cake balls filled with ice cream: mango, matcha and strawberry.|300|v|0|D|1|ds|s|3 pieces
+Iced Matcha Latte|Whisked matcha over ice with milk.|240|v|0|D|1|dr|-|350 ml
+
+@bks|bangkok-soi-kitchen|Bangkok Soi Kitchen|Koramangala|12.9284|77.6301|thai,asian|20|20|12:00|23:00|Bangkok street food and Thai curries: pounded fresh pastes, lime, fish sauce and real heat.
+Thai Green Curry Chicken|Chicken and Thai aubergine in green curry with coconut milk and basil. With jasmine rice.|380|n|3|F,H|1|mn|h,n|1 bowl
+Thai Green Curry Vegetable|Vegetables and tofu in house vegan green curry paste and coconut milk. With jasmine rice.|330|v|3|S|1|mn|n|1 bowl
+Thai Red Curry Prawn|Prawns and bamboo shoot in red curry with coconut milk. With jasmine rice.|440|n|3|F,H|1|mn|h,n|1 bowl
+Thai Red Curry Vegetable|Pumpkin, beans and tofu in vegan red curry paste with coconut milk. With rice.|330|v|3|S|1|mn|n|1 bowl
+Massaman Curry Chicken|Chicken and potato in a mild, nutty massaman curry with peanuts. With rice.|390|n|1|F,H,P|1|mn|h,c,n|1 bowl
+Panang Curry Tofu|Tofu in a thick, rich panang curry with peanuts and lime leaf. With rice. Vegan.|340|v|2|S,P|1|mn|n|1 bowl
+Pad Thai Chicken|Rice noodles with chicken, egg, tamarind, bean sprouts, crushed peanuts and fish sauce.|360|n|1|E,P,F|1|mn|h,n|1 plate
+Pad Thai Tofu|Rice noodles with tofu, tamarind, bean sprouts, peanuts and soy. Egg-free and vegan.|320|v|1|P,S|1|mn|-|1 plate
+Pad See Ew|Wide rice noodles with kai lan, egg and dark soy, smoky from the wok.|330|e|0|E,S,G|1|mn|-|1 plate
+Drunken Noodles Chicken|Wide rice noodles with chicken, holy basil, chilli and fish sauce.|360|n|4|F,S,G|1|mn|h|1 plate
+Pad Kra Pao Chicken|Minced chicken stir-fried with holy basil and chilli, over rice with a fried egg.|340|n|4|F,E,S,G|1|mn|h,n|1 plate
+Thai Basil Tofu Rice|Tofu and beans with holy basil and chilli over rice. Vegan.|290|v|3|S,G|1|mn|-|1 plate
+Tom Yum Goong|Hot and sour prawn soup with lemongrass, galangal and lime leaf.|300|n|3|F,H|1|st|l|300 ml
+Tom Kha Vegetable|Coconut milk soup with galangal, mushroom and lime. Vegan.|260|v|1|S|1|st|l|300 ml
+Som Tam|Pounded raw papaya salad with lime, chilli, peanuts and fish sauce.|240|n|3|F,P,H|1|st|l|1 plate
+Som Tam Jay|Vegan raw papaya salad with lime, chilli, peanuts and soy.|220|v|3|P,S|1|st|l|1 plate
+Chicken Satay|Grilled chicken skewers with peanut sauce and cucumber relish.|320|n|1|P,F|1|st|h,p|4 skewers
+Thai Fish Cakes|Red curry fish cakes with long beans and a sweet chilli dip.|340|n|2|F,H,E|1|st|p|6 pieces
+Vegetable Spring Rolls|Crisp rolls of glass noodles, cabbage and carrot with sweet chilli sauce.|220|v|1|G,S|1|st|-|6 pieces
+Larb Gai|Minced chicken salad with lime, mint, toasted rice and chilli.|320|n|3|F|1|st|h,l|1 plate
+Jasmine Rice|Steamed Thai jasmine rice.|100|v|0|-|1|ri|l|300 g
+Thai Pineapple Fried Rice|Jasmine rice fried with pineapple, cashews, raisins and curry powder. Vegan.|300|v|1|T,S|1|ri|-|1 plate
+Thai Feast for Two|Green curry chicken, pad thai tofu, som tam, spring rolls and rice.|1150|n|3|F,H,P,G,S,E|2|cb|p|serves 2
+Mango Sticky Rice|Sweet coconut sticky rice with ripe mango and toasted mung beans.|260|v|0|-|1|ds|s|1 plate
+Thai Iced Tea|Strong spiced tea with condensed milk over ice.|180|v|0|D|1|dr|s|350 ml
+Lemongrass Cooler|Lemongrass, lime and soda. Vegan.|130|v|0|-|1|dr|l|350 ml
+
+@cdb|cedar-table-mezze|Cedar Table Mezze|Koramangala|12.9302|77.6342|lebanese,middle eastern,mediterranean|20|15|12:00|23:30|Lebanese mezze, charcoal grills and warm pita, with olive oil, lemon and sumac at every turn.
+Classic Hummus|Chickpeas whipped with tahini, lemon and garlic, with olive oil and warm pita.|220|v|0|Z,G|1|st|l|200 g
+Hummus with Spiced Lamb|Hummus topped with minced lamb, pine nuts and paprika butter.|340|n|1|Z,T,D,G|1|st|h|200 g
+Baba Ganoush|Smoked aubergine with tahini, pomegranate and parsley, with pita.|230|v|0|Z,G|1|st|l|200 g
+Muhammara|Roasted red pepper and walnut dip with pomegranate molasses.|240|v|1|T,G|1|st|-|150 g
+Labneh with Za'atar|Strained yoghurt with olive oil and za'atar, with pita.|220|v|0|D,Z,G|1|st|l|150 g
+Falafel Plate|Six crisp falafel with tahini sauce, pickles and salad. Vegan.|260|v|1|Z|1|st|h|6 pieces
+Fattoush|Crisp salad with toasted pita, sumac and pomegranate dressing.|240|v|0|G|1|st|l|1 bowl
+Tabbouleh|Parsley, mint, tomato and bulgur with lemon and olive oil. Vegan.|220|v|0|G|1|st|l|1 bowl
+Mezze Platter|Hummus, baba ganoush, muhammara, labneh, falafel, pickles and pita.|620|v|1|Z,T,D,G|3|cb|p|serves 3
+Chicken Shish Tawook|Garlic and yoghurt chicken skewers off the charcoal, with toum and pita.|380|n|1|D,G|1|mn|h,n|2 skewers
+Lamb Kofta Kebab|Minced lamb with parsley and onion on skewers, with tahini and pita.|440|n|1|Z,G|1|mn|h,n|2 skewers
+Mixed Grill for Two|Shish tawook, lamb kofta, chicken wings, toum, rice, salad and pita.|1250|n|1|D,Z,G|2|cb|h,p|serves 2
+Chicken Shawarma Plate|Sliced spit-roasted chicken with garlic toum, pickles, fries and pita.|340|n|1|G|1|mn|h,n|1 plate
+Chicken Shawarma Wrap|Chicken shawarma, toum, pickles and fries rolled in thin bread.|220|n|1|G|1|mn|h|1 wrap
+Falafel Wrap|Falafel, tahini, pickles, tomato and parsley in pita. Vegan.|200|v|1|Z,G|1|mn|-|1 wrap
+Halloumi Wrap|Grilled halloumi with tomato, mint and olives in pita.|260|v|0|D,G|1|mn|-|1 wrap
+Manakish Za'atar|Flatbread baked with za'atar and olive oil. Vegan.|180|v|0|G,Z|1|br|b|1 piece
+Cheese Manakish|Flatbread baked with akkawi and mozzarella.|220|v|0|G,D|1|br|b|1 piece
+Lahm bi Ajeen|Thin flatbread topped with spiced minced lamb, tomato and pine nuts.|320|n|1|G,T|1|mn|h|1 piece
+Mujaddara|Lentils and rice with deeply caramelised onions. Vegan.|240|v|0|-|1|mn|c|1 bowl
+Vermicelli Rice|Lebanese rice cooked with toasted vermicelli.|150|v|0|G,D|1|ri|-|300 g
+Batata Harra|Potato cubes with coriander, garlic and chilli.|190|v|2|-|1|sd|-|200 g
+Toum|Lebanese whipped garlic sauce, egg-free.|60|v|0|-|1|sd|-|60 g
+Baklava|Filo layered with pistachio and walnut in syrup.|240|v|0|G,D,T|1|ds|s|4 pieces
+Kunafa|Shredded pastry with melted cheese, orange-blossom syrup and pistachio. Served warm.|320|v|0|G,D,T|1|ds|s|1 piece
+Mint Lemonade|Lemon, fresh mint and ice, blended. Vegan.|120|v|0|-|1|dr|l|350 ml
+Ayran|Salted yoghurt drink.|100|v|0|D|1|dr|l|300 ml
+
+@frn|forno-ottanta|Forno Ottanta|Koramangala|12.9368|77.6188|pizza,italian|20|20|12:00|23:30|Wood-fired Neapolitan pizza and handmade pasta from 80 Feet Road, with 48-hour dough.
+Margherita|San Marzano tomato, fior di latte, basil and olive oil.|380|v|0|G,D|1|mn|n|10 inch
+Marinara|Tomato, garlic, oregano and olive oil, the original Naples pie. Vegan.|320|v|0|G|1|mn|-|10 inch
+Burrata and Cherry Tomato|Margherita topped with a whole burrata after baking.|560|v|0|G,D|1|mn|n|10 inch
+Funghi e Tartufo|Mushrooms, mozzarella, thyme and truffle oil, no tomato.|480|v|0|G,D|1|mn|n|10 inch
+Quattro Formaggi|Mozzarella, gorgonzola, parmesan and provolone.|520|v|0|G,D|1|mn|n|10 inch
+Diavola|Tomato, mozzarella and spicy pork salami, with chilli oil.|540|n|3|G,D|1|mn|h,n|10 inch
+Pollo Pesto|Basil pesto, grilled chicken, mozzarella and cherry tomato.|520|n|0|G,D,T|1|mn|h,n|10 inch
+Chicken Pepperoni|Tomato, mozzarella and chicken pepperoni.|500|n|1|G,D|1|mn|h,n|10 inch
+Paneer Tikka Pizza|Tomato, mozzarella, tandoori paneer, onion and capsicum.|440|v|2|G,D|1|mn|n|10 inch
+Jain Garden Pizza|Tomato, mozzarella, capsicum, olives, sweet corn and basil, made without onion or garlic.|420|vj|0|G,D|1|mn|jain|10 inch
+Ortolana|Roasted aubergine, zucchini, peppers and mozzarella.|440|v|0|G,D|1|mn|-|10 inch
+Prawn Aglio Olio Spaghetti|Spaghetti with prawns, garlic, chilli flakes and olive oil.|520|n|2|G,H|1|mn|h,n|1 plate
+Spaghetti Aglio Olio|Spaghetti with garlic, chilli flakes, parsley and olive oil. Vegan.|340|v|2|G|1|mn|-|1 plate
+Penne Arrabbiata|Penne in a spicy tomato and garlic sauce. Vegan.|340|v|2|G|1|mn|-|1 plate
+Fettuccine Alfredo|Fresh egg fettuccine in a parmesan and butter sauce.|420|e|0|G,D,E|1|mn|c|1 plate
+Chicken Alfredo|Fettuccine in parmesan cream with grilled chicken.|480|n|0|G,D,E|1|mn|c,h|1 plate
+Lasagne alla Bolognese|Layered pasta with slow-cooked lamb ragù and béchamel.|520|n|0|G,D,E|1|mn|c,h,n|1 portion
+Spinach Ricotta Ravioli|Handmade ravioli with ricotta and spinach in sage butter.|460|e|0|G,D,E|1|mn|-|10 pieces
+Pesto Gnocchi|Potato gnocchi with basil pesto and parmesan.|420|v|0|G,D,T|1|mn|-|1 plate
+Mushroom Risotto|Arborio rice with mushrooms, parmesan and butter.|440|v|0|D|1|mn|c,n|1 plate
+Garlic Bread with Cheese|Wood-fired garlic bread with mozzarella.|220|v|0|G,D|2|br|-|6 pieces
+Bruschetta Pomodoro|Toasted bread with tomato, basil, garlic and olive oil. Vegan.|220|v|0|G|1|st|-|4 pieces
+Caprese Salad|Tomato, fresh mozzarella, basil and olive oil.|320|v|0|D|1|st|l|1 plate
+Arancini|Fried risotto balls with mozzarella in an egg and crumb coat, with tomato sauce.|280|e|0|G,D,E|1|st|-|4 pieces
+Pizza Party Box|Four 10-inch pizzas: Margherita, Diavola, Paneer Tikka and Funghi.|1400|n|2|G,D|4|cb|p|4 pizzas
+Tiramisu|Espresso-soaked sponge with mascarpone and cocoa.|320|e|0|G,D,E|1|ds|s|1 portion
+Panna Cotta|Vanilla cream set with a berry compote.|260|v|0|D|1|ds|s|1 portion
+Affogato|Vanilla gelato drowned in a hot espresso shot.|220|v|0|D|1|dr|s|1 cup
+
+@ggb|griddle-and-grind-burgers|Griddle & Grind Burgers|Koramangala|12.9259|77.6178|burgers,american|15|15|12:00|02:00|Smash burgers on a hot griddle, crisp fries and thick shakes, open till two.
+Classic Smash Burger|Two smashed lamb patties, cheese, pickles, onion and house sauce in a potato bun.|340|n|1|G,D,E|1|mn|h|1 burger
+Chicken Smash Burger|Two smashed chicken patties, cheese, pickles and house sauce.|300|n|1|G,D,E|1|mn|h|1 burger
+Crispy Chicken Burger|Buttermilk fried chicken thigh with slaw and pickles.|300|n|1|G,D,E|1|mn|h|1 burger
+Nashville Hot Chicken Burger|Fried chicken in fiery cayenne oil with pickles and slaw.|330|n|4|G,D,E|1|mn|h|1 burger
+Mushroom Swiss Burger|Two lamb patties with sautéed mushrooms and Swiss cheese.|380|n|0|G,D,E|1|mn|h|1 burger
+Aloo Tikki Burger|Spiced potato patty with tomato, onion and eggless mint mayo.|160|v|2|G|1|mn|-|1 burger
+Paneer Crunch Burger|Crumbed paneer slab with lettuce, tomato and eggless chipotle mayo.|240|v|2|G,D|1|mn|-|1 burger
+Plant Patty Burger|Pea-protein patty, a plant-based slice, lettuce and vegan mayo. Vegan.|320|v|1|G,S|1|mn|h|1 burger
+Jain Corn Cheese Burger|Sweet corn and paneer patty with cheese and tomato, made without onion, garlic or potato.|220|vj|0|G,D|1|mn|jain|1 burger
+Egg and Cheese Breakfast Burger|Fried egg, cheese and hash brown in a toasted bun.|220|e|0|G,D,E|1|mn|b|1 burger
+Classic Fries|Skin-on potato fries with sea salt. Vegan.|130|v|0|-|1|sd|-|200 g
+Peri Peri Fries|Fries dusted with peri peri.|150|v|2|-|1|sd|-|200 g
+Loaded Cheese Fries|Fries with cheese sauce, jalapeños and spring onion.|220|v|1|D|1|sd|-|250 g
+Onion Rings|Beer-batter onion rings with dip.|160|v|0|G|1|sd|-|8 rings
+Chicken Wings Buffalo|Fried wings in buffalo hot sauce with blue cheese dip.|320|n|3|D|1|st|h,p|8 wings
+Chicken Tenders|Crumbed chicken strips with honey mustard.|280|n|1|G,E,M|1|st|h,p|5 strips
+Coleslaw|Cabbage and carrot in an eggless yoghurt dressing.|90|v|0|D|1|sd|-|150 g
+Burger Combo|Any classic burger, fries and a soft drink.|420|n|1|G,D,E|1|cb|h|combo
+Veg Burger Combo|Aloo tikki or paneer burger, fries and a soft drink.|300|v|1|G,D|1|cb|-|combo
+Burger Party Box|Six burgers of your choice with three large fries.|1400|n|1|G,D,E|6|cb|p|serves 6
+Smoky BBQ Chicken Burger|Grilled chicken thigh, smoky barbecue sauce, cheddar and crisp onions.|320|n|1|G,D|1|mn|h|1 burger
+Masala Egg Burger|Masala omelette, cheese and pickled onion in a toasted bun. Breakfast all day.|180|e|2|G,D,E|1|mn|b|1 burger
+Cookie Dough Shake|Vanilla shake blended with eggless chocolate-chip cookie dough.|240|v|0|D,G,S|1|dr|s|400 ml
+Oreo Shake|Thick vanilla shake with crushed chocolate cookies.|220|v|0|D,G,S|1|dr|s|400 ml
+Salted Caramel Shake|Vanilla ice cream with salted caramel.|220|v|0|D|1|dr|s|400 ml
+Peanut Butter Banana Shake|Banana, peanut butter and milk, blended thick.|240|v|0|D,P|1|dr|s|400 ml
+Brownie Sundae|Warm brownie with vanilla ice cream and chocolate sauce.|240|e|0|G,D,E,S|1|ds|s|1 bowl
+
+@tqc|taqueria-cinco|Taqueria Cinco|Koramangala|12.9348|77.6321|mexican,tex-mex|20|15|12:00|23:30|Soft corn tacos, burritos and salsas made every morning, with lime and smoke.
+Chicken Tinga Tacos|Shredded chicken in chipotle-tomato sauce on corn tortillas with onion and coriander.|300|n|2|-|1|mn|h|3 tacos
+Carnitas Tacos|Slow-cooked pork with pickled onion and salsa verde on corn tortillas.|340|n|2|-|1|mn|h|3 tacos
+Fish Tacos Baja|Battered fish, cabbage slaw and chipotle mayo in flour tortillas.|360|n|2|F,G,E|1|mn|h|3 tacos
+Mushroom Rajas Tacos|Mushrooms and roasted poblano strips with crema on corn tortillas.|260|v|1|D|1|mn|-|3 tacos
+Black Bean and Sweet Potato Tacos|Smoky beans and roasted sweet potato with pickled onion on corn tortillas. Vegan.|260|v|1|-|1|mn|l|3 tacos
+Paneer Tikka Tacos|Charred paneer in a chipotle marinade with slaw on corn tortillas.|280|v|2|D|1|mn|-|3 tacos
+Chicken Burrito|Flour tortilla rolled around chicken, rice, beans, cheese and salsa.|340|n|2|G,D|1|mn|h,n|1 burrito
+Veg Burrito|Rice, black beans, grilled vegetables, cheese and salsa in a flour tortilla.|280|v|2|G,D|1|mn|n|1 burrito
+Burrito Bowl Chicken|Chicken, rice, beans, corn, salsa, lettuce and sour cream in a bowl.|340|n|2|D|1|mn|h,n|1 bowl
+Burrito Bowl Vegan|Rice, black beans, corn, fajita peppers, guacamole and salsa. Vegan.|300|v|1|-|1|mn|l|1 bowl
+Chicken Quesadilla|Flour tortilla grilled with chicken, cheese and peppers.|320|n|1|G,D|1|mn|h|4 wedges
+Cheese and Jalapeño Quesadilla|Melted cheese and pickled jalapeño in a grilled flour tortilla.|260|v|2|G,D|1|mn|-|4 wedges
+Loaded Nachos|Corn chips with beans, cheese sauce, jalapeño, salsa and sour cream.|300|v|2|D|2|st|p|1 tray
+Chicken Nachos|Nachos with chicken tinga, cheese sauce and pico de gallo.|360|n|2|D|2|st|p,h|1 tray
+Guacamole and Chips|Avocado mashed with lime, onion and coriander, with corn chips. Vegan.|260|v|1|-|1|st|l|150 g
+Elote|Grilled corn with mayo, cotija-style cheese, lime and chilli.|180|e|2|D,E|1|sd|-|1 cob
+Mexican Rice|Rice cooked with tomato, garlic and peppers. Vegan.|150|v|1|-|1|ri|-|300 g
+Refried Beans|Pinto beans cooked down with onion and cumin. Vegan.|130|v|0|-|1|sd|-|200 g
+Chicken Fajitas|Sizzling chicken with peppers and onion, with tortillas, salsa and sour cream.|440|n|2|G,D|1|mn|h,n|1 skillet
+Prawn Enchiladas|Rolled tortillas with prawns in red chilli sauce and cheese, baked.|460|n|2|H,D|1|mn|h,n|3 pieces
+Taco Party Box|Twelve tacos: chicken, pork, mushroom and bean, with chips and salsas.|1250|n|2|D|4|cb|p|12 tacos
+Churros with Chocolate|Cinnamon sugar churros with dark chocolate sauce.|220|v|0|G,D,S|1|ds|s|6 pieces
+Tres Leches Cake|Sponge soaked in three milks with whipped cream.|260|e|0|G,D,E|1|ds|s|1 slice
+Horchata|Rice and cinnamon drink, chilled.|150|v|0|D|1|dr|s|350 ml
+Agua Fresca Watermelon|Watermelon, lime and mint. Vegan.|130|v|0|-|1|dr|l|350 ml

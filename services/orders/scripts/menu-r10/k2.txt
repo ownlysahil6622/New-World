@@ -1,0 +1,213 @@
+# Round 10 Koramangala, file 2
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+
+@pdt|punjab-di-tandoor|Punjab Di Tandoor|Koramangala|12.9318|77.6290|north indian,punjabi,mughlai|25|20|12:00|23:30|Clay-oven breads, slow dal and Punjabi curries with a proper hand on the butter.
+Dal Makhani|Whole black urad and rajma simmered overnight, finished with butter and cream.|260|v|1|D|1|mn|c,n|350 ml
+Yellow Dal Tadka|Toor and moong dal with a cumin, garlic and red chilli tempering in ghee.|190|v|2|D|1|mn|c,l|350 ml
+Jain Dal Tadka|Toor and moong dal tempered with cumin, tomato and hing, made without onion, garlic or ginger.|200|vj|1|D|1|mn|c,l|350 ml
+Paneer Butter Masala|Paneer in a tomato, cashew and butter gravy, gently sweet.|300|v|1|D,T|1|mn|c,n|300 g
+Kadai Paneer|Paneer, capsicum and onion in a coarse kadai masala.|300|v|3|D|1|mn|n|300 g
+Palak Paneer|Paneer in puréed spinach with garlic and a spoon of cream.|290|v|1|D|1|mn|n|300 g
+Jain Paneer Lababdar|Paneer in a tomato and cashew gravy, made without onion or garlic.|310|vj|1|D,T|1|mn|n|300 g
+Chana Masala Amritsari|Chickpeas in a dark, tangy masala with dried pomegranate and tea leaves for colour.|220|v|2|-|1|mn|c|300 g
+Rajma Chawal|Kidney beans in onion-tomato gravy with steamed basmati.|230|v|2|D|1|cb|c,n|1 bowl
+Malai Kofta|Paneer and potato dumplings in a cashew cream gravy.|310|v|1|D,T|1|mn|n|4 koftas
+Mix Veg Jalfrezi|Seasonal vegetables tossed with peppers, onion and tomato. Dry and tangy.|240|v|2|-|1|mn|l|300 g
+Butter Chicken|Tandoori chicken in a velvety tomato, butter and cashew gravy.|360|n|1|D,T|1|mn|h,c,n|350 g
+Chicken Tikka Masala|Charred chicken tikka in a spiced onion-tomato masala.|350|n|2|D|1|mn|h,n|350 g
+Dhaba Chicken Curry|Bone-in chicken in a rustic onion and whole-spice gravy.|330|n|3|-|1|mn|h,n,c|350 g
+Rogan Josh|Mutton in a Kashmiri chilli and yoghurt gravy with fennel and dry ginger.|440|n|2|D|1|mn|h,n|350 g
+Paneer Tikka|Paneer, peppers and onion marinated in yoghurt and spice, charred in the tandoor.|290|v|2|D,M|1|st|h,p|8 pieces
+Tandoori Chicken Half|Half a chicken marinated overnight in yoghurt, chilli and mustard oil, roasted in the clay oven.|340|n|3|D,M|1|st|h,p|half bird
+Chicken Malai Tikka|Boneless chicken in cream, cheese and cardamom, mild and juicy.|340|n|0|D|1|st|h,p|8 pieces
+Tandoori Gobhi|Whole cauliflower florets in a yoghurt and chilli marinade, roasted.|220|v|2|D,M|1|st|-|250 g
+Butter Naan|Leavened tandoor bread brushed with butter.|70|v|0|G,D|1|br|-|1 piece
+Garlic Naan|Naan with chopped garlic and coriander, brushed with butter.|80|v|0|G,D|1|br|-|1 piece
+Tandoori Roti|Whole-wheat bread from the clay oven. Vegan.|60|v|0|G|1|br|l|1 piece
+Lachha Paratha|Flaky, layered whole-wheat paratha.|70|v|0|G,D|1|br|-|1 piece
+Amritsari Kulcha with Chole|Stuffed potato kulcha from the tandoor with chole, onion and butter.|220|v|2|G,D|1|cb|c|1 kulcha
+Jeera Rice|Basmati tempered with cumin and ghee.|150|v|0|D|1|ri|-|350 g
+Veg Dum Pulao|Basmati with vegetables and whole spices, cooked on dum.|200|v|1|D|1|ri|-|400 g
+Punjabi Thali|Dal makhani, paneer, seasonal sabzi, jeera rice, two rotis, salad, raita and gulab jamun.|340|v|2|G,D|1|cb|c,n|full meal
+Chicken Thali|Butter chicken, dal, sabzi, rice, two rotis, raita and a gulab jamun.|420|n|2|G,D,T|1|cb|h,n|full meal
+Tandoori Party Platter|Paneer tikka, tandoori chicken, malai tikka and mint chutney.|1250|n|2|D,M|4|cb|h,p|serves 4
+Boondi Raita|Whisked curd with crisp boondi and roasted cumin.|80|v|0|D|1|sd|l|200 g
+Sweet Lassi|Thick churned curd with sugar and a malai top.|110|v|0|D|1|dr|s|350 ml
+
+@nok|night-owl-kebab-and-roll|Night Owl Kebab & Roll|Koramangala|12.9345|77.6168|kebabs,rolls,mughlai|20|15|18:00|04:00|Charcoal kebabs and Kolkata-style rolls for the late shift, open till four in the morning.
+Chicken Seekh Kebab|Minced chicken with green chilli and coriander on skewers over charcoal.|300|n|2|-|1|st|h,p|4 seekh
+Mutton Seekh Kebab|Hand-minced mutton with fat, mint and spice, grilled on skewers.|380|n|2|-|1|st|h,p|4 seekh
+Galouti Kebab|Melt-in-the-mouth minced mutton patties on mini ulte tawe ka parathas.|420|n|1|G,D|1|st|h,p|6 pieces
+Chicken Reshmi Kebab|Chicken in cashew, cream and white pepper, cooked gently over coals.|330|n|0|D,T|1|st|h,p|8 pieces
+Hariyali Chicken Tikka|Chicken in a mint, coriander and green chilli marinade with yoghurt.|320|n|2|D|1|st|h,p|8 pieces
+Fish Amritsari|Basa in a gram-flour and ajwain batter, deep-fried.|340|n|2|F|1|st|h,p|8 pieces
+Dahi Ke Kebab|Hung curd and paneer patties with green chilli, crisp outside and soft inside.|260|v|1|D,G|1|st|-|6 pieces
+Hara Bhara Kebab|Spinach, peas and potato patties with a cashew in the middle.|220|v|1|T|1|st|-|6 pieces
+Soya Chaap Tikka|Soya chaap in a smoky tandoori marinade.|250|v|2|D,S,G|1|st|h|6 pieces
+Kolkata Chicken Kathi Roll|Chicken tikka with onion and chilli in a flaky egg paratha.|200|n|2|G,E|1|mn|h,n|1 roll
+Double Egg Double Chicken Roll|Two eggs, double chicken tikka, onion and green chutney in a flaky paratha.|260|n|2|G,E|1|mn|h,n|1 roll
+Mutton Seekh Roll|Mutton seekh with onions, lemon and mint chutney in a rumali.|260|n|2|G|1|mn|h,n|1 roll
+Paneer Tikka Roll|Charred paneer and peppers in a paratha with mint mayo.|190|e|2|G,D,E|1|mn|n|1 roll
+Aloo Masala Roll|Spiced potato, onion and green chutney in a flaky paratha. Vegan.|130|v|2|G|1|mn|-|1 roll
+Egg Roll|One egg cooked onto a paratha with onion, chilli and ketchup.|110|e|2|G,E|1|mn|-|1 roll
+Chicken Shawarma Roll|Spit-roasted chicken, pickled vegetables and toum in a rumali.|190|n|1|G|1|mn|h,n|1 roll
+Mutton Nihari|Mutton shank slow-cooked overnight in a silky spiced broth. Have it with sheermal.|460|n|2|G|1|mn|h,n,c|350 g
+Chicken Changezi|Tandoori chicken in a rich, buttery cream gravy. Old Delhi style.|360|n|2|D,T|1|mn|h,n|350 g
+Rumali Roti|Paper-thin handkerchief bread.|60|v|0|G|1|br|-|1 piece
+Sheermal|Saffron-scented sweet flatbread.|70|v|0|G,D|1|br|-|1 piece
+Chicken Dum Biryani|Basmati and chicken sealed and cooked on dum, with salan and raita.|320|n|3|D,P,Z|1|ri|h,n|500 g
+Egg Biryani|Biryani rice with two masala-roasted eggs, salan and raita.|230|e|3|D,E,P,Z|1|ri|n|450 g
+Kebab Platter for Four|Chicken seekh, mutton seekh, reshmi kebab, hariyali tikka, rumalis and chutneys.|1400|n|2|G,D,T|4|cb|h,p|serves 4
+Midnight Combo|Any one chicken roll, a small fries and a cola.|260|n|2|G,E|1|cb|n|combo
+Masala Fries|Fries with chaat masala and chilli powder.|120|v|2|-|1|sd|-|200 g
+Mint Chutney and Onion Rings|Sliced onions with lemon, chaat masala and a pot of mint chutney.|60|v|1|D|1|sd|l|1 pot
+Phirni Cup|Chilled rice-and-milk pudding with pistachio.|100|v|0|D,T|1|ds|s|1 cup
+Salted Lassi|Cold churned curd with salt and roasted cumin.|90|v|0|D|1|dr|l|350 ml
+
+@wsk|wok-street-koramangala|Wok Street Koramangala|Koramangala|12.9298|77.6215|indo-chinese,chinese|20|15|12:00|00:00|Hakka noodles, Manchurian and chilli everything, tossed in a roaring wok. Desi Chinese, done properly.
+Veg Hakka Noodles|Wheat noodles tossed with cabbage, carrot, capsicum and soy sauce over high flame.|200|v|1|G,S|1|mn|-|1 box
+Chicken Hakka Noodles|Hakka noodles with shredded chicken, vegetables and soy sauce.|240|n|1|G,S|1|mn|h|1 box
+Egg Hakka Noodles|Noodles tossed with scrambled egg, spring onion and soy sauce.|220|e|1|G,S,E|1|mn|-|1 box
+Schezwan Noodles|Noodles in a hot schezwan sauce with garlic and dried red chilli.|220|v|3|G,S|1|mn|-|1 box
+Burnt Garlic Fried Rice|Fried rice with charred garlic, spring onion and white pepper.|210|v|1|S|1|ri|-|1 box
+Chicken Fried Rice|Wok-fried rice with chicken, egg, spring onion and soy.|250|n|1|E,S,G|1|ri|h|1 box
+Prawn Fried Rice|Fried rice with prawns, egg and spring onion.|300|n|1|E,S,G,H|1|ri|h|1 box
+Jain Veg Fried Rice|Rice tossed with cabbage, capsicum, beans and white pepper in soy sauce, made without onion or garlic.|220|vj|1|G,S|1|ri|jain|1 box
+Jain Hakka Noodles|Noodles with cabbage, capsicum and beans in soy sauce, made without onion, garlic or ginger.|220|vj|1|G,S|1|mn|jain|1 box
+Gobi Manchurian Dry|Crisp cauliflower tossed in a garlic, ginger and soy glaze.|210|v|2|G,S|1|st|p|250 g
+Veg Manchurian Gravy|Vegetable balls in a dark garlic and soy gravy.|220|v|2|G,S|1|mn|-|8 balls
+Chilli Paneer Dry|Paneer cubes, peppers and onion in a sweet-hot chilli sauce.|260|v|3|G,S,D|1|st|p|250 g
+Chilli Chicken Dry|Batter-fried chicken tossed with green chilli, capsicum and soy.|280|n|3|G,S,E|1|st|h,p|250 g
+Dragon Chicken|Crisp chicken strips in a red chilli and cashew sauce.|300|n|3|G,S,T|1|st|h,p|250 g
+Chicken Lollipop|Frenched wings in a spiced batter, fried, with schezwan dip.|290|n|3|G,S,E|1|st|h,p|6 pieces
+Honey Chilli Potato|Crisp potato fingers in a sticky honey, chilli and sesame glaze.|200|v|2|G,S,Z|1|st|p|250 g
+Crispy Corn Salt and Pepper|Sweet corn kernels fried crisp with pepper, spring onion and chilli.|200|v|2|G|1|st|-|200 g
+Chilli Garlic Mushroom|Button mushrooms in a chilli-garlic sauce.|230|v|3|G,S|1|st|-|250 g
+Fish in Hot Garlic Sauce|Basa strips in a hot garlic and soy sauce.|330|n|3|F,G,S|1|mn|h|300 g
+Chilli Prawns|Batter-fried prawns tossed with chilli, onion and capsicum.|360|n|3|H,G,S,E|1|st|h,p|250 g
+Hot and Sour Veg Soup|Peppery, sour soup with vegetables and tofu.|140|v|3|S,G|1|st|l|300 ml
+Chicken Manchow Soup|Dark, garlicky soup with chicken, topped with fried noodles.|160|n|2|G,S|1|st|l|300 ml
+Lemon Coriander Soup|Clear vegetable broth with lemon and fresh coriander. Vegan.|130|v|0|-|1|st|l|300 ml
+Triple Schezwan Fried Rice|Fried rice and noodles in schezwan sauce with vegetable gravy on top.|280|v|3|G,S|1|cb|c|1 box
+Chicken Triple Schezwan|Fried rice, noodles and chilli chicken gravy in one big box.|330|n|3|G,S,E|1|cb|c,h|1 box
+Veg Combo Box|Veg fried rice and veg Manchurian gravy.|240|v|2|G,S|1|cb|-|1 box
+Chicken Combo Box|Chicken fried rice and chilli chicken gravy.|290|n|2|G,S,E|1|cb|h|1 box
+Wok Party Box|Two fried rice, two noodles, chilli chicken, gobi Manchurian and chilli paneer.|1300|n|3|G,S,E,D|5|cb|p|serves 5
+Date Pancake with Ice Cream|Thin pancake folded around date paste, fried, with vanilla ice cream.|170|v|0|G,D|1|ds|s|1 pancake
+Darsaan|Honey-glazed fried flat noodles with sesame and vanilla ice cream.|180|v|0|G,D,Z|1|ds|s|1 plate
+
+@kok|kohima-kitchen|Kohima Kitchen|Koramangala|12.9265|77.6262|northeast,naga,assamese|25|15|12:00|23:00|Naga and Assamese home food: smoked pork, bamboo shoot, axone and king chilli, cooked by a Kohima family.
+Smoked Pork with Bamboo Shoot|Smoked pork belly braised with fermented bamboo shoot and raja mircha.|420|n|4|-|1|mn|h,n|300 g
+Pork with Axone|Pork cooked with axone, fermented soybean, and ginger. Pungent and deep.|400|n|3|S|1|mn|h,n|300 g
+Pork Ribs Naga Style|Pork ribs slow-cooked with ginger, garlic and king chilli.|460|n|4|-|1|mn|h,n|350 g
+Chicken with Bamboo Shoot|Country chicken stewed with fermented bamboo shoot and green chilli.|340|n|3|-|1|mn|h,n|350 g
+Naga Chicken Curry with Raja Mircha|Chicken in a thin, fiery curry with king chilli and ginger.|340|n|4|-|1|mn|h,n|350 g
+Assamese Fish Tenga|Rohu in a light, sour tomato and lemon curry, mustard oil tempered.|330|n|1|F,M|1|mn|h,n,l|350 g
+Masor Tenga with Ou Tenga|Fish in a tangy elephant apple curry, a summer dish from Assam.|340|n|1|F,M|1|mn|h,n|350 g
+Duck Curry Assamese Style|Duck cooked with ash gourd and black sesame paste.|480|n|2|Z,M|1|mn|h,n|350 g
+Galho|Naga rice porridge with greens, vegetables and smoked pork.|290|n|2|-|1|mn|c,h|1 bowl
+Veg Galho|Rice porridge with mustard greens, pumpkin and fermented soybean.|200|v|1|S,M|1|mn|c,l|1 bowl
+Aloo Pitika|Mashed potato with mustard oil, raw onion, green chilli and coriander.|110|v|2|M|1|sd|c|200 g
+Bengena Pitika|Smoked brinjal mash with mustard oil and onion.|120|v|2|M|1|sd|l|200 g
+Khar|Raw papaya and lentils cooked with traditional alkaline khar. Assamese first course.|160|v|0|-|1|mn|l|300 ml
+Joha Rice|Short-grain aromatic Assamese rice, steamed.|120|v|0|-|1|ri|l|350 g
+Assamese Thali|Joha rice, dal, khar, aloo pitika, bengena pitika, fish tenga, saag and pickle.|360|n|2|F,M|1|cb|c,n|full meal
+Veg Assamese Thali|Joha rice, dal, khar, two pitikas, saag, mixed vegetables and pickle.|270|v|1|M|1|cb|c,n|full meal
+Chicken Thukpa|Tibetan-Naga noodle soup with chicken and vegetables.|240|n|2|G,S|1|mn|c|1 bowl
+Veg Thukpa|Noodle soup with greens, carrot and cabbage in a ginger broth.|200|v|2|G,S|1|mn|c|1 bowl
+Raja Mircha Chutney|Naga king chilli and tomato chutney, smoky and very hot.|80|v|4|-|1|sd|-|60 g
+Fermented Soybean Chutney|Axone with tomato, chilli and coriander.|80|v|3|S|1|sd|-|60 g
+Black Rice Kheer|Purple-black sticky rice cooked with milk and jaggery.|140|v|0|D|1|ds|s|200 ml
+Til Pitha|Rice-flour rolls filled with black sesame and jaggery. A Bihu sweet.|130|v|0|Z|1|ds|s|4 pieces
+Lal Saah|Assamese red tea, brewed black and served plain.|60|v|0|-|1|dr|l|200 ml
+Naga Family Feast|Smoked pork, chicken bamboo shoot, two pitikas, joha rice and chutneys.|1250|n|4|S,M|4|cb|h,p|serves 4
+Smoked Pork Fried Rice|Rice tossed with smoked pork, garlic and spring onion.|300|n|2|-|1|ri|h|1 box
+
+@mmd|momo-mandi|Momo Mandi|Koramangala|12.9332|77.6339|momos,tibetan,himalayan|15|10|12:00|23:30|Thirty kinds of momo, steamed, fried or pan-fried, with three chutneys and a bowl of hot broth.
+Veg Steamed Momos|Cabbage, carrot, onion and coriander in thin wrappers.|130|v|1|G|1|st|l|8 pieces
+Paneer Steamed Momos|Paneer, spring onion and black pepper.|160|v|1|G,D|1|st|l|8 pieces
+Chicken Steamed Momos|Juicy minced chicken with onion, ginger and garlic.|170|n|1|G|1|st|h,l|8 pieces
+Pork Steamed Momos|Minced pork with spring onion, the Darjeeling favourite.|200|n|1|G|1|st|h|8 pieces
+Corn and Cheese Momos|Sweet corn and mozzarella in steamed dumplings.|170|v|0|G,D|1|st|-|8 pieces
+Jain Cabbage Momos|Cabbage, capsicum and paneer momos, made without onion, garlic or ginger.|160|vj|1|G,D|1|st|l,jain|8 pieces
+Spinach Tofu Momos|Spinach and tofu in green wrappers. Vegan.|160|v|1|G,S|1|st|l|8 pieces
+Chicken Fried Momos|Chicken momos deep-fried until crisp.|190|n|1|G|1|st|h,p|8 pieces
+Veg Pan-Fried Momos|Steamed then seared on one side for a crisp base.|150|v|1|G|1|st|-|8 pieces
+Chicken Kothey|Pan-fried half-moon dumplings with chicken and spring onion.|200|n|1|G|1|st|h|8 pieces
+Jhol Momo Chicken|Chicken momos in a spiced sesame and tomato broth, Nepali style.|210|n|3|G,Z|1|mn|h,c|8 pieces
+Jhol Momo Veg|Veg momos swimming in a sesame-tomato broth.|180|v|3|G,Z|1|mn|c|8 pieces
+Chilli Chicken Momos|Fried chicken momos tossed in chilli sauce with peppers.|220|n|3|G,S|1|st|p|8 pieces
+Tandoori Momos|Veg momos in a tandoori yoghurt marinade, charred.|190|v|2|G,D|1|st|p|8 pieces
+Chocolate Momos|Dark chocolate filling in fried wrappers, with powdered sugar.|160|v|0|G,D,S|1|ds|s|6 pieces
+Shapaley|Tibetan fried pie with spiced minced pork and cabbage.|220|n|1|G|1|st|h|2 pieces
+Laphing|Cold mung bean jelly noodles in chilli oil, garlic and soy.|150|v|3|S,G|1|st|-|1 plate
+Thenthuk|Hand-pulled noodle soup with vegetables.|200|v|1|G|1|mn|c|1 bowl
+Chicken Thenthuk|Hand-pulled flat noodle soup with chicken.|230|n|1|G|1|mn|c,h|1 bowl
+Tingmo with Beef Shapta|Steamed Tibetan bread with stir-fried beef, chilli and onion.|300|n|3|G|1|cb|h|2 tingmo
+Tingmo with Potato Curry|Two steamed spiral breads with a mild potato curry.|180|v|1|G|1|cb|c|2 tingmo
+Momo Platter|Twelve momos: four veg, four chicken, four pork, with chutneys.|420|n|1|G|2|cb|p|12 pieces
+Momo Party Box|Forty momos, mixed steamed and fried, with chutneys.|1100|n|1|G,D|5|cb|p|40 pieces
+Butter Tea|Tibetan salted tea churned with butter.|80|v|0|D|1|dr|-|200 ml
+Hot Lemon Ginger Honey|Hot water with lemon, ginger and honey.|70|v|0|-|1|dr|l|250 ml
+
+@kcb|kolkata-cabin|Kolkata Cabin|Koramangala|12.9381|77.6305|bengali,kolkata|25|15|11:30|23:00|Bengali home food and Kolkata cabin snacks: mustard, posto, fish and luchi, cooked in mustard oil.
+Luchi Alur Dom|Five puffed luchis with slow-cooked baby potatoes in a light gravy.|170|v|1|G,M|1|mn|b,c|5 luchis
+Radhaballavi with Cholar Dal|Lentil-stuffed puris with sweet chana dal and coconut.|180|v|1|G,D|1|mn|b|4 pieces
+Shorshe Ilish|Hilsa steaks in a sharp mustard paste with green chilli, steamed.|560|n|2|F,M|1|mn|h,n|2 pieces
+Bhetki Paturi|Bhetki fillet in mustard and coconut, steamed in banana leaf.|440|n|2|F,M|1|mn|h,n|2 pieces
+Chingri Malai Curry|Prawns in a coconut milk and ghee curry, gently sweet.|480|n|1|H,D|1|mn|h,n|300 g
+Doi Maach|Rohu in a yoghurt and onion gravy with whole spices.|340|n|1|F,D,M|1|mn|h,n|2 pieces
+Macher Jhol|Thin rohu curry with potato and tomato, everyday comfort.|300|n|1|F,M|1|mn|h,c|2 pieces
+Kosha Mangsho|Mutton slow-cooked dark and dry with onion and spice, the Sunday lunch of Kolkata.|460|n|2|M|1|mn|h,n|350 g
+Chicken Kosha|Chicken braised in a thick, dark onion masala.|340|n|2|M|1|mn|h,n|350 g
+Dim Kosha|Two boiled eggs in kosha masala.|180|e|2|E,M|1|mn|h|2 eggs
+Aloo Posto|Potatoes in a poppy seed paste with green chilli and mustard oil.|180|v|1|M|1|mn|c|250 g
+Shukto|A slightly bitter medley of vegetables in a milk and mustard sauce. Starts a Bengali meal.|180|v|0|D,M|1|mn|l|250 g
+Begun Bhaja|Two brinjal slices fried in mustard oil.|90|v|1|M|1|sd|-|2 slices
+Cholar Dal|Bengal gram dal with coconut, raisins and a ghee tempering.|160|v|0|D,T|1|mn|c|300 ml
+Moong Dal Bengali|Roasted yellow moong with ginger and a little ghee.|150|v|0|D|1|mn|l,c|300 ml
+Mochar Ghonto|Banana flower cooked with potato, coconut and spice.|200|v|1|M|1|mn|-|250 g
+Basanti Pulao|Sweet yellow rice with ghee, cashews and raisins.|190|v|0|D,T|1|ri|c|400 g
+Gobindobhog Rice|Fragrant short-grain Bengal rice, steamed.|100|v|0|-|1|ri|l|350 g
+Bengali Fish Thali|Rice, dal, begun bhaja, shukto, macher jhol, chutney, papad and mishti doi.|380|n|2|D,F,M|1|cb|c,n|full meal
+Bengali Veg Thali|Rice, luchi, cholar dal, aloo posto, shukto, begun bhaja, chutney and mishti doi.|300|v|1|G,D,M,T|1|cb|c,n|full meal
+Kolkata Mutton Biryani|Light biryani with mutton, a whole potato and a boiled egg.|440|n|2|D,E|1|ri|h,n|500 g
+Fish Kabiraji|Fish fillet in a lacy egg crust, Kolkata cabin style, with kasundi.|300|n|1|F,E,G,M|1|st|h|1 piece
+Chicken Cutlet|Crumbed chicken cutlet with kasundi and onion salad.|260|n|1|G,E,M|1|st|h|1 piece
+Mughlai Paratha|Egg and minced chicken stuffed into a crisp square paratha, with potato curry.|280|n|2|G,E|1|mn|h|1 paratha
+Veg Chop|Beetroot and carrot croquettes in breadcrumbs, with kasundi.|110|v|1|G,M|1|st|-|2 pieces
+Ghugni|Yellow peas curry with tamarind, onion and chilli on top.|100|v|2|-|1|st|-|250 g
+Mishti Doi|Caramel-sweet set curd in a clay pot.|90|v|0|D|1|ds|s|1 pot
+Rosogolla|Two spongy chhena balls in light syrup.|80|v|0|D|1|ds|s|2 pieces
+Nolen Gur Sandesh|Chhena fudge with date-palm jaggery.|120|v|0|D|1|ds|s|3 pieces
+Aam Pora Sharbat|Charred raw mango drink with roasted cumin and black salt.|90|v|0|-|1|dr|l|300 ml
+
+@gsk|goa-saudade-kitchen|Goa Saudade Kitchen|Koramangala|12.9256|77.6311|goan,seafood,konkani|25|20|12:00|23:30|Goan Catholic and Saraswat home food: vindaloo, xacuti, recheado and fish curry rice.
+Goan Fish Curry Rice|Kingfish in a coconut and kokum curry with red rice and a fried mackerel.|420|n|3|F|1|cb|h,n,c|full plate
+Prawn Balchão|Prawns in a hot, sour pickle-style masala with toddy vinegar.|420|n|4|H|1|mn|h,n|250 g
+Pork Vindaloo|Pork shoulder in a vinegar, garlic and Kashmiri chilli masala. Better the next day.|420|n|4|-|1|mn|h,n|350 g
+Chicken Xacuti|Chicken in a gravy of roasted coconut, poppy seed and nineteen spices.|360|n|3|-|1|mn|h,n|350 g
+Chicken Cafreal|Chicken in a green coriander and chilli marinade, pan-roasted.|360|n|3|-|1|mn|h,n|350 g
+Mushroom Xacuti|Mushrooms and green peas in xacuti masala.|270|v|3|-|1|mn|n|300 g
+Pomfret Recheado|Whole pomfret stuffed with red recheado masala and fried.|480|n|3|F|1|st|h|1 fish
+Rawa Fried Prawns|Prawns in semolina and spice, pan-fried.|420|n|2|H,G|1|st|h,p|8 prawns
+Goan Sausage Pulao|Rice cooked with spicy chorizo, potatoes and onion.|380|n|3|-|1|ri|h,n|450 g
+Goan Chorizo Pão|Spicy pork chorizo with onions, in a soft pão.|220|n|3|G|1|mn|h|2 pão
+Mushroom Chilli Fry Pão|Mushrooms tossed with onions and green chilli, stuffed in pão.|180|v|2|G|1|mn|-|2 pão
+Pork Sorpotel|Pork and liver in a spiced vinegar gravy. A feast dish.|440|n|3|-|1|mn|h,n|300 g
+Beef Croquettes|Minced beef rolled in breadcrumbs and fried.|260|n|2|G,E|1|st|h,p|4 pieces
+Crab Xec Xec|Crab in a dark roasted coconut gravy.|520|n|3|H|1|mn|h,n|2 crab halves
+Clams Sukhem|Clams cooked dry with coconut and green chilli.|380|n|2|H|1|mn|h|250 g
+Squid Butter Garlic|Squid tossed in butter, garlic and parsley.|380|n|1|H,D|1|st|h|250 g
+Tondak|Mixed beans and cashew curry, a Saraswat dish.|240|v|2|T|1|mn|-|300 g
+Khatkhate|Mixed vegetables in coconut with tirphal, a Konkani feast dish.|220|v|2|-|1|mn|-|300 g
+Alsande Tonak|Black-eyed peas in coconut gravy.|210|v|2|-|1|mn|c|300 g
+Goan Red Rice|Ukde rice, the parboiled Goan red grain.|90|v|0|-|1|ri|l|350 g
+Goan Veg Thali|Red rice, tondak, khatkhate, solkadhi, vegetable fry and kokum.|300|v|2|-|1|cb|c,n|full meal
+Goan Seafood Thali|Red rice, fish curry, prawn sukhem, fried mackerel, vegetable and solkadhi.|480|n|3|F,H|1|cb|h,n|full meal
+Poi Bread|Goan wholewheat pocket bread.|60|v|0|G|1|br|-|1 piece
+Bebinca|Layered Goan coconut and egg cake with nutmeg.|180|e|0|E,D|1|ds|s|2 slices
+Serradura|Whipped cream and crushed Marie biscuit pudding.|170|v|0|G,D|1|ds|s|1 cup
+Dodol|Dense jaggery and coconut milk sweet with cashews.|140|v|0|T|1|ds|s|3 pieces
+Solkadhi|Kokum and coconut milk drink with green chilli and garlic.|80|v|1|-|1|dr|l|250 ml
+Goan Feast for Four|Pork vindaloo, chicken xacuti, fish curry, prawn balchão, red rice and poi.|1400|n|3|F,H,G|4|cb|h,p|serves 4

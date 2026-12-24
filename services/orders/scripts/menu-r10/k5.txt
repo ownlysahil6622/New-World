@@ -1,0 +1,237 @@
+# Round 10 Koramangala, file 5
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+
+@wcc|whisk-and-crepe-co|Whisk & Crêpe Co|Koramangala|12.9322|77.6175|desserts,waffles,crepes|15|15|11:00|01:00|Belgian waffles, French crêpes and pancakes, sweet and savoury, made to order till one.
+Classic Belgian Waffle|Crisp-edged waffle with maple syrup and whipped butter.|180|e|0|G,D,E|1|ds|s,b|1 waffle
+Triple Chocolate Waffle|Chocolate waffle with milk, dark and white chocolate sauces.|240|e|0|G,D,E,S|1|ds|s|1 waffle
+Nutella Strawberry Waffle|Waffle with hazelnut spread and fresh strawberries.|260|e|0|G,D,E,T,S|1|ds|s|1 waffle
+Eggless Red Velvet Waffle|Red velvet waffle with cream cheese drizzle. Eggless.|230|v|0|G,D|1|ds|s|1 waffle
+Lotus Biscoff Waffle|Waffle with caramelised biscuit spread and crumbs.|260|e|0|G,D,E,S|1|ds|s|1 waffle
+Banana Caramel Waffle|Waffle with caramelised banana and salted caramel.|230|e|0|G,D,E|1|ds|s|1 waffle
+Vegan Berry Waffle|Eggless, dairy-free waffle with mixed berry compote and coconut cream. Vegan.|260|v|0|G|1|ds|s|1 waffle
+Chicken and Waffle|Buttermilk fried chicken on a waffle with hot honey.|340|n|2|G,D,E|1|mn|h|1 plate
+Savoury Cheese Herb Waffle|Cheddar and herb waffle with sour cream and chives.|220|e|0|G,D,E|1|mn|b|1 waffle
+Crêpe Suzette|Thin crêpes in orange and caramel butter sauce.|240|e|0|G,D,E|1|ds|s|2 crêpes
+Lemon Sugar Crêpe|Classic Paris street crêpe with lemon and sugar.|160|e|0|G,D,E|1|ds|s,b|1 crêpe
+Banana Nutella Crêpe|Crêpe with sliced banana and hazelnut spread.|220|e|0|G,D,E,T,S|1|ds|s|1 crêpe
+Ham and Cheese Galette|Buckwheat crêpe with chicken ham, gruyère and a sunny egg.|320|n|0|G,D,E|1|mn|b,h|1 galette
+Mushroom Spinach Galette|Buckwheat crêpe with mushrooms, spinach and cheese.|280|e|0|G,D,E|1|mn|b|1 galette
+Mini Pancake Poffertjes|Dutch mini pancakes with butter and powdered sugar.|180|e|0|G,D,E|1|ds|s|12 pieces
+Japanese Soufflé Pancakes|Two tall, wobbly soufflé pancakes with cream and berries.|320|e|0|G,D,E|1|ds|s|2 pancakes
+Waffle Ice Cream Sandwich|Two waffle halves with vanilla ice cream and chocolate sauce.|220|e|0|G,D,E,S|1|ds|s|1 sandwich
+Brownie Waffle Sundae|Waffle, brownie, vanilla ice cream and hot fudge.|300|e|0|G,D,E,S|1|ds|s|1 bowl
+Waffle Party Box|Six waffles of your choice with three sauces.|1100|e|0|G,D,E,T,S|6|ds|s,p|6 waffles
+Waffle Stick Trio|Three waffles on sticks: chocolate, caramel and berry.|240|e|0|G,D,E,S|1|ds|s|3 sticks
+Mango Cream Crêpe|Crêpe folded around fresh Alphonso mango and lightly sweetened whipped cream.|240|e|0|G,D,E|1|ds|s|1 crêpe
+Cinnamon Apple Waffle|Waffle topped with warm cinnamon apples and a spoon of vanilla custard.|230|e|0|G,D,E|1|ds|s|1 waffle
+Strawberry Thickshake|Fresh strawberries churned with vanilla ice cream and milk.|190|v|0|D|1|dr|s|400 ml
+Vanilla Bean Ice Cream|Two scoops of real vanilla bean ice cream.|150|v|0|D|1|ds|s|2 scoops
+Belgian Hot Chocolate|Thick Belgian chocolate melted into milk.|220|v|0|D,S|1|dr|s|250 ml
+Iced Caramel Latte|Espresso, caramel and cold milk over ice.|220|v|0|D|1|dr|s|350 ml
+Hazelnut Cold Coffee|Blended coffee with hazelnut syrup and milk.|200|v|0|D|1|dr|s|350 ml
+
+@irc|iris-irani-cafe|Iris Irani Café|Koramangala|12.9278|77.6290|irani,parsi,cafe|15|10|07:00|23:00|An old Bombay Irani café in Bengaluru: bun maska, chai, akuri and Parsi Sunday lunch.
+Bun Maska|Soft bun sliced and slathered with salted butter.|60|v|0|G,D|1|mn|b|1 bun
+Bun Maska Jam|Bun maska with mixed fruit jam.|70|v|0|G,D|1|mn|b,s|1 bun
+Brun Maska|Crusty brun pav with butter, to dunk in chai.|70|v|0|G,D|1|mn|b|1 brun
+Irani Chai|Slow-brewed sweet milky tea with mawa.|60|v|0|D|1|dr|b|150 ml
+Akuri on Toast|Parsi spiced scrambled eggs on buttered toast.|180|e|2|E,G,D|1|mn|b,h|2 slices
+Kheema Pav|Spiced minced mutton with peas, with two buttered pavs.|260|n|2|G,D|1|mn|b,h|2 pavs
+Kheema Ghotala|Minced mutton scrambled with eggs, with pav.|290|n|2|G,D,E|1|mn|b,h|2 pavs
+Egg Kejriwal|Fried egg on cheese and green chilli toast, a Bombay club classic.|190|e|2|G,D,E|1|mn|b|1 plate
+Parsi Omelette|Fluffy omelette with onion, tomato, chilli and coriander, with bread.|160|e|2|E,G|1|mn|b,h|1 plate
+Chicken Farcha|Parsi wedding-style fried chicken in an egg and spice coat.|300|n|2|E,G|1|st|h,p|4 pieces
+Salli Boti|Mutton in a sweet-sour tomato gravy topped with crisp potato straws.|420|n|2|-|1|mn|h,n|300 g
+Chicken Dhansak|Chicken in lentils and vegetables with caramelised brown rice.|360|n|2|-|1|cb|h,c,n|full plate
+Veg Dhansak|Lentils and vegetables with Parsi masala and caramelised brown rice.|280|v|2|-|1|cb|c,n|full plate
+Patra ni Machhi|Pomfret in green coconut chutney, steamed in banana leaf.|440|n|2|F|1|mn|h|1 piece
+Sali Par Eedu|Eggs baked over crisp potato straws.|180|e|1|E|1|mn|b|1 skillet
+Mutton Berry Pulao|Basmati with mutton, barberries and fried onion.|440|n|2|D|1|ri|h,n|450 g
+Veg Berry Pulao|Basmati with vegetables, paneer, barberries and cashews.|300|v|1|D,T|1|ri|n|450 g
+Chicken Mayo Sandwich|Chicken and mayo in soft white bread.|160|n|0|G,E|1|mn|-|1 sandwich
+Cheese Chutney Sandwich|Green chutney and cheese in buttered bread.|120|v|1|G,D|1|mn|b|1 sandwich
+Bombay Masala Toast|Toasted sandwich with spiced potato, onion and chutney.|130|v|2|G,D|1|mn|b|1 sandwich
+Mutton Cutlets|Two minced mutton cutlets in egg and crumbs, with ketchup.|260|n|1|G,E|1|st|h|2 pieces
+Veg Cutlets|Two vegetable cutlets with mint chutney.|130|v|1|G|1|st|-|2 pieces
+Lagan nu Custard|Baked Parsi wedding custard with nutmeg and almonds.|160|e|0|D,E,T|1|ds|s|1 portion
+Caramel Custard|Classic caramel pudding.|130|e|0|D,E|1|ds|s|1 portion
+Mawa Cake|Cardamom mawa cake, Pune style.|80|e|0|G,D,E|1|ds|s,b|1 cake
+Khari Biscuit|Flaky puff pastry biscuits, for chai.|80|v|0|G,D|1|ds|b|150 g
+Nankhatai|Cardamom shortbread cookies. Eggless.|90|v|0|G,D|1|ds|s|6 pieces
+Raspberry Soda|Pink Bombay raspberry soda, fizzy and sweet.|70|v|0|-|1|dr|-|300 ml
+Parsi Sunday Lunch for Two|Chicken dhansak, salli boti, berry pulao, two caramel custards.|1200|n|2|D,E|2|cb|p,h|serves 2
+Irani Breakfast Box|Bun maska, akuri, two chais.|240|e|1|G,D,E|1|cb|b|box
+
+@shp|saigon-house-pho|Saigon House Pho|Koramangala|12.9389|77.6258|vietnamese,pan-asian,asian|20|15|12:00|23:00|Vietnamese pho, banh mi and fresh rolls: bright herbs, slow broth and lime.
+Chicken Pho|Rice noodles in a clear spiced chicken broth with herbs, lime and bean sprouts.|360|n|1|F|1|mn|h,c,l|1 bowl
+Beef Pho|Rice noodles in a star anise beef broth with thin slices of beef.|420|n|1|F|1|mn|h,c|1 bowl
+Vegan Pho|Rice noodles in a charred onion and mushroom broth with tofu and herbs.|320|v|1|S|1|mn|c,l|1 bowl
+Bun Bo Hue|Spicy lemongrass beef broth from Hue with thick rice noodles and shrimp paste.|440|n|3|F,H|1|mn|h|1 bowl
+Banh Mi Chicken|Toasted baguette with lemongrass chicken, pickled carrot, pâté, herbs and chilli.|300|n|2|G,E|1|mn|h|1 roll
+Banh Mi Tofu|Baguette with soy-glazed tofu, pickles, coriander and vegan mayo. Vegan.|260|v|2|G,S|1|mn|-|1 roll
+Fresh Rice Paper Rolls Prawn|Rice paper rolls with prawns, herbs and rice vermicelli, with peanut sauce.|300|n|0|H,P|1|st|l|4 rolls
+Fresh Rice Paper Rolls Tofu|Rice paper rolls with tofu, mango and herbs, with peanut sauce. Vegan.|260|v|0|P,S|1|st|l|4 rolls
+Crispy Spring Rolls Cha Gio|Fried rolls with pork and glass noodles, with nuoc cham.|300|n|1|F,G|1|st|p|4 rolls
+Lemongrass Chicken Rice|Grilled lemongrass chicken over broken rice with pickles and fish sauce dressing.|340|n|1|F|1|mn|h,n|1 plate
+Caramel Pork Clay Pot|Pork belly braised in caramel and fish sauce, with rice.|420|n|1|F|1|mn|h,n|1 pot
+Lemongrass Tofu Rice|Crisp tofu with lemongrass and chilli over rice. Vegan.|280|v|2|S|1|mn|-|1 plate
+Bun Cha|Grilled pork patties with rice vermicelli, herbs and dipping sauce.|380|n|1|F|1|mn|h|1 bowl
+Rice Vermicelli Bowl Chicken|Rice vermicelli, grilled chicken, herbs, peanuts and nuoc cham.|340|n|1|F,P|1|mn|h,l|1 bowl
+Rice Vermicelli Bowl Tofu|Rice vermicelli, tofu, herbs, peanuts and a soy-lime dressing. Vegan.|300|v|1|P,S|1|mn|l|1 bowl
+Shaking Beef|Seared beef cubes with pepper, onion and watercress.|480|n|1|S,G|1|mn|h,n|1 plate
+Morning Glory Garlic Stir-Fry|Water spinach stir-fried with garlic. Vegan.|220|v|1|S|1|sd|l|200 g
+Vietnamese Chicken Wings|Fish sauce and garlic glazed wings.|300|n|1|F|1|st|h,p|8 wings
+Steamed Bao Pork Belly|Two soft bao with pork belly, pickles and peanuts.|300|n|1|G,P,S|1|st|h|2 bao
+Steamed Bao Mushroom|Two soft bao with soy-glazed mushrooms and pickled cucumber.|260|v|1|G,S|1|st|-|2 bao
+Asian Greens with Oyster Sauce|Bok choy and broccoli with oyster sauce.|240|n|0|H,S,G|1|sd|l|200 g
+Pan-Asian Feast for Two|Two phos, four fresh rolls, two banh mi.|1150|n|1|F,G,H,P,E|2|cb|p|serves 2
+Che Ba Mau|Three-colour dessert of beans, jelly and coconut milk over ice.|200|v|0|-|1|ds|s|1 glass
+Coconut Pandan Pudding|Pandan coconut jelly. Vegan.|180|v|0|-|1|ds|s|1 cup
+Vietnamese Iced Coffee|Strong drip coffee over condensed milk and ice.|200|v|0|D|1|dr|-|250 ml
+Egg Coffee|Hanoi-style coffee topped with whipped egg yolk cream.|240|e|0|E,D|1|dr|s|200 ml
+Salted Lime Soda|Preserved lime with soda.|120|v|0|-|1|dr|l|300 ml
+Jasmine Iced Tea|Cold-brewed jasmine tea. Vegan.|120|v|0|-|1|dr|l|350 ml
+
+@nmh|nati-military-hotel|Nati Military Hotel|Koramangala|12.9262|77.6214|karnataka,military hotel,biryani|20|10|06:00|16:00|Old Bengaluru military hotel: donne biryani, mutton chops and ragi mudde from six in the morning.
+Mutton Donne Biryani|Jeera samba rice cooked green with mint and coriander, with tender mutton, in a leaf cup.|340|n|3|D|1|ri|h,n|500 g
+Chicken Donne Biryani|Green, herby donne biryani with chicken, onion raita on the side.|280|n|3|D|1|ri|h,n|500 g
+Kushka|Donne biryani rice cooked in mutton stock with mint, served with onion raita and a boiled egg.|150|n|2|D,E|1|ri|c|400 g
+Mutton Chops|Bone-in mutton chops braised slowly in a dark, peppery onion and coriander gravy.|360|n|3|-|1|mn|h,n|300 g
+Mutton Pepper Dry|Mutton tossed dry with crushed pepper and curry leaves.|380|n|3|-|1|st|h,p|250 g
+Boti Gojju|Goat intestines cooked in spicy masala. A military hotel specialty.|260|n|3|-|1|mn|h|250 g
+Kheema Unde|Soft balls of spiced minced mutton simmered in a rich onion and poppy seed gravy.|320|n|3|-|1|mn|h,n|8 pieces
+Nati Chicken Sukka|Chicken cooked dry with roasted coconut, byadgi chilli and curry leaves until it clings.|300|n|3|-|1|mn|h|300 g
+Nati Koli Saaru|Country chicken in a thin, fiery curry with pepper and coriander. Pour it over ragi mudde.|320|n|4|-|1|mn|h,c|350 g
+Ragi Mudde with Mutton Saaru|Two steamed ragi balls with a peppery mutton curry, the way Bengaluru labourers ate at dawn.|300|n|3|-|1|cb|h,c|2 mudde
+Ragi Mudde with Soppu Saaru|Two ragi balls with greens and lentil curry, mustard tempered.|140|v|2|M|1|cb|c,l|2 mudde
+Thatte Idli with Mutton Curry|One soft plate-sized idli with a ladle of mutton curry. The military hotel breakfast.|220|n|3|-|1|cb|b,h|1 idli
+Egg Dosa|Dosa with egg spread over, chilli powder and onion.|100|e|2|E|1|mn|b|1 dosa
+Kaal Soup|Mutton trotters soup with pepper. Morning tonic.|180|n|3|-|1|st|c|300 ml
+Chicken Kabab Bengaluru Style|Red, deep-fried chicken kabab with curry leaves.|260|n|3|-|1|st|h,p|250 g
+Military Seer Fish Fry|Two seer fish slices rubbed with red masala and fried crisp at the edges.|360|n|3|F|1|st|h|2 pieces
+Mutton Liver Fry|Mutton liver tossed quickly with onions, pepper and curry leaves so it stays tender.|280|n|3|-|1|st|h|200 g
+Chapati with Mutton Curry|Two soft wheat chapatis with a bowl of home-style mutton curry.|260|n|3|G|1|cb|h|2 chapatis
+Plain Rice and Rasam|Steamed rice with a thin, peppery tomato rasam tempered with mustard. Simple and soothing.|90|v|2|M|1|cb|l,c|1 plate
+Avarekalu Saaru|Field beans in a spicy coconut and coriander gravy, a winter favourite in Bengaluru.|170|v|3|M|1|mn|c|300 ml
+Vegetable Palya|Beans and carrot stir-fried with mustard seed, curry leaves and fresh coconut.|90|v|1|M|1|sd|l|150 g
+Motte Saaru|Two boiled eggs in a thick, peppery onion and coconut gravy.|160|e|3|E|1|mn|h|2 eggs
+Biryani Party Bucket|Mutton donne biryani for five in one bucket, with onion raita.|1400|n|3|D|5|ri|h,p|serves 5
+Mutton Bone Saaru|Mutton bones simmered for hours into a thin, spicy curry. Rich and warming.|300|n|3|-|1|mn|h|350 g
+Akki Payasa|Rice cooked slowly in milk with jaggery and cardamom.|80|v|0|D|1|ds|s|150 ml
+Pineapple Kesari|Semolina sweet with ghee, saffron and bits of pineapple.|60|v|0|G,D|1|ds|s|150 g
+Lemon Soda|Lime with salted soda.|60|v|0|-|1|dr|l|300 ml
+Neer Majjige|Thin buttermilk with green chilli, ginger and curry leaves.|60|v|1|D|1|dr|l|300 ml
+
+@hhk|hopper-house-kitchen|Hopper House Kitchen|Koramangala|12.9399|77.6292|sri lankan,coastal|25|15|08:00|23:00|Sri Lankan hoppers, kottu and devilled curries, with coconut sambol and lunu miris.
+Plain Hoppers|Three bowl-shaped rice and coconut hoppers with coconut sambol.|150|v|1|-|1|mn|b,l|3 hoppers
+Egg Hoppers|Three hoppers, one with an egg cracked in, with lunu miris.|180|e|2|E|1|mn|b,h|3 hoppers
+String Hoppers with Dal Curry|Ten string hoppers with parippu and coconut sambol.|170|v|1|M|1|mn|b,l|10 pieces
+Chicken Kottu Roti|Godhamba roti chopped on the griddle with chicken, egg and vegetables.|320|n|3|G,E|1|mn|h,c|1 plate
+Veg Kottu Roti|Chopped roti with vegetables and curry sauce.|260|v|3|G|1|mn|c|1 plate
+Cheese Kottu|Chopped roti with vegetables and melted cheese.|300|v|2|G,D|1|mn|c|1 plate
+Devilled Chicken|Fried chicken in a sweet-hot chilli, onion and capsicum sauce.|340|n|3|S,G|1|st|h,p|250 g
+Devilled Prawns|Prawns tossed with onion, capsicum and a sweet-hot chilli and soy sauce.|420|n|3|H,S,G|1|st|h,p|250 g
+Black Pork Curry|Pork in a dark curry of deeply roasted spices and goraka. Sri Lanka's Sunday curry.|440|n|3|-|1|mn|h,n|300 g
+Sri Lankan Chicken Curry|Chicken in a roasted curry powder and coconut milk.|340|n|3|M|1|mn|h,n|350 g
+Fish Ambul Thiyal|Tuna in a sour, dry goraka and pepper curry.|380|n|3|F|1|mn|h|300 g
+Jaffna Crab Curry|Mud crab in a fiery, red Jaffna curry with murungai leaves and tamarind.|540|n|4|H|1|mn|h,n|2 crab halves
+Parippu|Red lentils simmered with coconut milk and a curry leaf tempering.|150|v|1|M|1|mn|c,l|300 ml
+Polos Curry|Young jackfruit simmered in roasted curry powder and coconut milk until meaty-soft.|220|v|2|M|1|mn|n|300 g
+Beetroot Curry|Beetroot simmered in coconut milk with curry leaves. Sweet, mild and bright pink.|150|v|1|-|1|mn|l|250 g
+Pol Sambol|Fresh grated coconut pounded with red chilli, shallot and lime. Vegan.|80|v|3|-|1|sd|-|80 g
+Lamprais|Rice, chicken curry, egg, frikkadels and sambol baked in banana leaf.|420|n|2|E,F,G|1|cb|h,n|1 parcel
+Rice and Curry Veg|Rice with parippu, polos, beetroot curry, mallung and papadam.|280|v|2|M|1|cb|c,n|full meal
+Rice and Curry Chicken|Rice with chicken curry, parippu, mallung and papadam.|340|n|3|M|1|cb|h,n|full meal
+Godamba Roti|Thin, stretchy wheat flatbread.|60|v|0|G|1|br|-|1 piece
+Coconut Roti|Coconut and wheat flatbread with lunu miris.|80|v|2|G|1|br|b|2 pieces
+Watalappan|Jaggery and coconut custard with cardamom and cashews.|180|e|0|E,T|1|ds|s|1 cup
+Love Cake|Sri Lankan celebration cake of semolina, cashews, rosewater and nutmeg.|160|e|0|G,E,T,D|1|ds|s|1 slice
+Ceylon Tea|Strong black tea with milk.|60|v|0|D|1|dr|b|150 ml
+King Coconut Water|Orange king coconut water.|110|v|0|-|1|dr|l|1 coconut
+Hopper Night for Two|Six hoppers, devilled chicken, parippu, sambol and two teas.|820|n|3|E,S,G,D,M|2|cb|p|serves 2
+
+@aml|arabian-mandi-lounge|Arabian Mandi Lounge|Koramangala|12.9313|77.6331|arabian,hyderabadi,mandi|25|20|12:00|01:00|Yemeni-style mandi in big platters, Hyderabadi haleem and grills, made for sharing.
+Chicken Mandi Single|Smoked basmati with a quarter of slow-roasted chicken, with tomato chutney and mayo.|360|n|1|E|1|mn|h,n|1 plate
+Chicken Mandi for Two|Half chicken on mandi rice with chutney, mayo and soup.|720|n|1|E|2|cb|h,p|serves 2
+Mutton Mandi for Four|Whole mutton leg on smoked mandi rice for sharing.|1400|n|1|E|4|cb|h,p|serves 4
+Al Faham Chicken|Charcoal-grilled chicken with Arabian spice, with garlic dip.|380|n|2|E|1|mn|h,n|half bird
+Peri Peri Al Faham|Half a chicken grilled over charcoal and brushed with hot peri peri, with garlic dip.|400|n|3|E|1|mn|h,n|half bird
+Fish Mandi|A whole fried seer fish steak on smoked mandi rice, with tomato chutney and mayo.|440|n|1|F,E|1|mn|h,n|1 plate
+Paneer Mandi|Charred paneer tikka over smoky mandi rice with tomato chutney.|320|v|1|D|1|mn|n|1 plate
+Veg Mandi|Smoked mandi rice with roasted vegetables, chickpeas and fried onion.|260|v|1|-|1|mn|n|1 plate
+Mutton Haleem|Mutton, wheat and lentils pounded overnight, with fried onion, lime and ghee.|300|n|2|G,D,T|1|mn|h,c|400 g
+Chicken Haleem|Chicken, wheat and lentils pounded overnight, topped with fried onion, cashews and lime.|260|n|2|G,D,T|1|mn|h,c|400 g
+Harees|Soft Arabian porridge of wheat and chicken, slow-cooked and finished with ghee.|240|n|0|G,D|1|mn|c,h|1 bowl
+Mutton Marag|Clear mutton broth with black lime, cardamom and pepper.|220|n|1|-|1|st|h|300 ml
+Chicken 555|Hyderabadi fried chicken with curd and spice.|300|n|3|D|1|st|h,p|250 g
+Lukhmi|Hyderabadi square pastries filled with spiced minced mutton, crisp and flaky.|200|n|1|G|1|st|h|4 pieces
+Mirchi ka Salan|Long green chillies in a peanut, sesame and tamarind gravy. Made for biryani.|160|v|3|P,Z|1|sd|-|200 g
+Bagara Rice|Basmati cooked with ghee, whole spices, mint and fried onion.|160|v|1|D|1|ri|-|350 g
+Kubbus|Two soft Arabic flatbreads, warm from the oven.|60|v|0|G|1|br|-|2 pieces
+Khubani ka Meetha|Dried apricots stewed in syrup, topped with fresh cream and almonds.|160|v|0|D,T|1|ds|s|150 g
+Double ka Meetha|Hyderabadi bread pudding: fried bread soaked in saffron milk with ghee and nuts.|150|v|0|G,D,T|1|ds|s|150 g
+Qubani Shake|Apricot pulp blended with cold milk.|160|v|0|D|1|dr|s|350 ml
+Sulaimani Tea|Spiced black tea with lemon.|60|v|0|-|1|dr|l|200 ml
+Arabian Grill Platter|Al faham, shish tawook, mutton kebabs and kubbus.|1300|n|2|G,E,D|4|cb|h,p|serves 4
+Hummus Side|A tub of tahini hummus with olive oil and paprika.|120|v|0|Z|1|sd|-|100 g
+Garlic Toum|Whipped garlic dip, egg-free.|60|v|0|-|1|sd|-|50 g
+Pickled Vegetables|Pink Arabic pickled turnip and cucumber, sharp and crunchy.|60|v|0|-|1|sd|l|60 g
+Mandi Soup|Light chicken stock soup with spices, served with every mandi.|80|n|1|-|1|st|l|200 ml
+Osmania Tea|Hyderabadi chai with milk.|60|v|0|D|1|dr|b|150 ml
+Irani Samosa|Six small, crisp samosas filled with spiced onion. Perfect with chai.|80|v|1|G|1|st|-|6 pieces
+
+@3am|three-am-shawarma-grill|3AM Shawarma & Grill|Koramangala|12.9348|77.6195|shawarma,grill,late night|15|15|00:00|00:00|Twenty-four-hour shawarma, grilled chicken and loaded fries. Always open.
+Chicken Shawarma Classic|Spit-roasted chicken, garlic toum, pickles and fries in a khubz.|160|n|1|G|1|mn|h|1 roll
+Chicken Shawarma Plate|Chicken shawarma with fries, salad, toum and khubz.|280|n|1|G|1|mn|h,n|1 plate
+Mexican Shawarma|Chicken shawarma with jalapeño, cheese and chipotle mayo.|200|n|2|G,D,E|1|mn|h|1 roll
+Paneer Shawarma|Grilled spiced paneer with garlic toum, pickles and fries in khubz.|170|v|1|G,D|1|mn|-|1 roll
+Falafel Shawarma|Falafel, tahini and pickles in khubz. Vegan.|150|v|1|G,Z|1|mn|-|1 roll
+Grilled Chicken Full|Charcoal grilled whole chicken with toum and khubz.|540|n|2|G|3|mn|h,p|1 bird
+Grilled Chicken Half|Half a charcoal-grilled chicken with garlic toum and two khubz.|300|n|2|G|1|mn|h|half bird
+Loaded Shawarma Fries|Fries with chicken shawarma, cheese sauce and toum.|260|n|1|D|1|st|h|1 tray
+Peri Peri Fries|Skin-on fries tossed in hot peri peri seasoning.|130|v|2|-|1|sd|-|200 g
+Garlic Herb Grilled Wings|Eight chicken wings grilled over charcoal with a garlic and herb glaze.|280|n|1|-|1|st|h,p|8 wings
+Chicken Seekh Plate|Two chicken seekh kebabs over buttery rice with salad and toum.|300|n|2|-|1|mn|h|1 plate
+Shawarma Rice Bowl|Chicken shawarma over rice with toum and pickles.|260|n|1|-|1|mn|h,n|1 bowl
+Falafel Rice Bowl|Falafel over rice with tahini and salad. Vegan.|220|v|1|Z|1|mn|-|1 bowl
+Hummus Pita Plate|Tahini hummus with olive oil, warm pita and pickles.|180|v|0|Z,G|1|st|l|1 plate
+Late Night Combo|Two chicken shawarmas, a large fries and two colas.|420|n|1|G|2|cb|h|serves 2
+Shawarma Party Pack|Ten chicken shawarma rolls with extra toum and pickles.|1300|n|1|G|5|cb|p|10 rolls
+Chicken Tikka Shawarma|Tandoori-marinated chicken off the spit with mint chutney, onion and toum in khubz.|180|n|2|G,D|1|mn|h|1 roll
+Turkish Chicken Doner Box|Shaved chicken over buttered rice with grilled tomato, chilli and yoghurt-garlic sauce.|290|n|1|D|1|mn|h,n|1 box
+Mushroom Cheese Shawarma|Garlic-sautéed mushrooms and melted cheese with pickles in khubz.|170|v|1|G,D|1|mn|-|1 roll
+Egg Shawarma|Two fried eggs, fries, pickles and ketchup rolled in khubz. A 4 a.m. favourite.|130|e|1|G,E|1|mn|-|1 roll
+Arabic Lentil Soup|Red lentils simmered with cumin and lemon, served hot all night. Vegan.|130|v|1|-|1|st|l,c|300 ml
+Watermelon Feta Salad|Cold watermelon, feta, mint and olive oil, for the hot nights.|200|v|0|D|1|st|l|1 bowl
+Kunafa Cup|Warm shredded pastry over melted cheese with orange-blossom syrup and pistachio.|200|v|0|G,D,T|1|ds|s|1 cup
+Chocolate Lava Cake|Warm chocolate cake that spills a molten centre when you cut it.|150|e|0|G,D,E,S|1|ds|s|1 cake
+Mint Lime Cooler|Fresh lime, crushed mint and soda over ice.|90|v|0|-|1|dr|l|300 ml
+Iced Coffee|Strong iced coffee with milk and a little sugar.|120|v|0|D|1|dr|-|300 ml
+
+@lvk|leafy-vegan-kitchen|Leafy Vegan Kitchen|Koramangala|12.9287|77.6326|vegan,healthy,continental|20|15|09:00|22:30|Fully plant-based kitchen: no dairy, eggs or honey. Indian and global plates that just happen to be vegan.
+Tofu Tikka Masala|Charred tofu in a smoky tomato and cashew gravy, rich without any dairy.|300|v|1|T,S|1|mn|n|300 g
+Jackfruit Dum Biryani|Young jackfruit and basmati cooked on dum with mint and fried onion. Vegan.|300|v|2|-|1|ri|n|450 g
+Vegan Mac and Cashew Sauce|Macaroni in a silky cashew and nutritional yeast sauce, baked with breadcrumbs. Dairy-free.|320|v|0|G,T|1|mn|c|1 bowl
+Vegan Buddha Bowl|Brown rice, roasted chickpeas, avocado, greens and tahini.|340|v|0|Z|1|mn|h,l|1 bowl
+Vegan Pad Thai|Rice noodles with tofu, peanuts and tamarind.|320|v|1|P,S|1|mn|-|1 plate
+Lentil Shepherd's Pie|Lentil and vegetable ragù under sweet potato mash.|320|v|0|-|1|mn|c,n|1 portion
+Vegan Burger|Black bean and beet patty with vegan mayo in a whole-wheat bun.|300|v|1|G,S|1|mn|-|1 burger
+Tofu Scramble Toast|Turmeric tofu scramble with spinach on toasted sourdough. Vegan.|240|v|1|G,S|1|mn|b,h|2 slices
+Vegan Pancakes|Three banana and oat pancakes with maple syrup and berries. Egg-free and dairy-free.|240|v|0|G|1|mn|b,s|3 pancakes
+Vegan Smoothie Bowl|Banana and berries blended with coconut cream, topped with seeds and fruit.|300|v|0|-|1|mn|b,l|1 bowl
+Vegan Mushroom Stroganoff|Mushrooms in a coconut cream and paprika sauce with rice.|320|v|0|-|1|mn|n|1 bowl
+Vegan Thai Curry|Vegetables in coconut curry with jasmine rice.|320|v|2|S|1|mn|n|1 bowl
+Kale and Quinoa Salad|Kale, quinoa, apple, walnuts and lemon dressing.|300|v|0|T|1|mn|l|1 bowl
+Roasted Cauliflower Steak|Cauliflower steak with chimichurri and lentils.|320|v|1|-|1|mn|n|1 plate
+Vegan Dal Tadka|Toor dal tempered in cold-pressed oil with cumin.|180|v|1|-|1|mn|c,l|300 ml
+Brown Rice|Steamed brown rice. Vegan.|90|v|0|-|1|ri|l|300 g
+Jowar Rotis|Two hand-patted jowar rotis. Vegan.|70|v|0|-|1|br|l|2 pieces
+Baked Sweet Potato Fries|Sweet potato fries baked with smoked paprika and sea salt. Vegan.|160|v|0|-|1|sd|-|200 g
+Vegan Chocolate Mousse|Silky avocado and dark chocolate mousse. Nobody guesses.|200|v|0|S|1|ds|s|1 cup
+Vegan Carrot Cake|Spiced carrot cake with a lemony cashew frosting. Vegan.|200|v|0|G,T|1|ds|s|1 slice
+Raw Cacao Energy Balls|Dates, raw cacao, almonds and coconut rolled into four bites. Vegan.|150|v|0|T|1|ds|s|4 pieces
+Coconut Chia Pudding|Chia seeds set overnight in coconut milk, topped with mango. Vegan.|180|v|0|-|1|ds|b,l|1 cup
+Almond Milk Latte|Espresso with steamed almond milk. Vegan.|200|v|0|T|1|dr|-|250 ml
+Green Detox Smoothie|Spinach, banana, apple and coconut water.|200|v|0|-|1|dr|l|350 ml
+Vegan Family Box|Jackfruit biryani, tofu masala, dal and four rotis.|1100|v|1|S,T|4|cb|p|serves 4
+Turmeric Oat Latte|Turmeric, ginger and black pepper with steamed oat milk. Vegan.|180|v|0|G|1|dr|-|250 ml

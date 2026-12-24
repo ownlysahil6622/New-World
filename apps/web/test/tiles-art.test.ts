@@ -12,7 +12,7 @@ const seed = JSON.parse(readFileSync(new URL("../../../services/orders/seed/rest
 const dishes = seed.restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, cuisines: r.cuisines, restaurant: r.name })));
 
 test("the seed has the full menu", () => {
-  assert.ok(dishes.length >= 1203, `expected at least 1,203 dishes, got ${dishes.length}`);
+  assert.ok(dishes.length >= 2203, `expected at least 2,203 dishes, got ${dishes.length}`);
 });
 
 test("no veg dish is drawn with egg, meat or fish; no egg dish with meat or fish", () => {
