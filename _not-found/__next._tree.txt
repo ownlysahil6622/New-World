@@ -1,4 +1,4 @@
 :HL["/New-World/_next/static/chunks/1opey_8c449l8.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"ng1Xbo7DuMIcHhiqCfQ8s","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"AGTUzkFuBX6soCzHqJoZp","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
