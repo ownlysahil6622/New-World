@@ -382,6 +382,7 @@ export function LearnedSheet({
         </section>
 
         <UsageSection />
+        <p className="t-caption ink3 learned__sample">Ratings and reviews are sample data in this prototype.</p>
 
         <VoiceCheck />
 

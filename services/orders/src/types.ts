@@ -83,6 +83,16 @@ export interface SeedRestaurant {
   openHours: { open: string; close: string };
   /** One honest line about the place, max 120 chars. */
   blurb: string;
+  /**
+   * Demo trust data (decision 0004), written by services/orders/scripts/trust-data.mjs.
+   * Sample numbers for the prototype, not real reviews. All optional.
+   */
+  rating?: number; // 1.0-5.0, one decimal
+  ratingCount?: number; // whole number >= 0
+  onTimePct?: number; // whole number 0-100
+  hygiene?: "A" | "B";
+  /** At most 5. Each dishId must be a dish of this restaurant. */
+  reviews?: RestaurantReview[];
   dishes: SeedDish[];
 }
 
@@ -108,6 +118,10 @@ export interface SeedDish {
   tags: string[];
   photo: Photo;
   available: boolean;
+  /** Demo trust data (decision 0004). rating 1.0-5.0 one decimal; counts whole numbers >= 0. */
+  rating?: number;
+  ratingCount?: number;
+  ordersThisWeek?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +161,19 @@ export interface Restaurant {
   packagingFeePaise: number;
   openHours: { open: string; close: string };
   blurb: string;
+  /** Demo data (decision 0004): sample ratings, reliability and reviews in the prototype. */
+  rating?: number;
+  ratingCount?: number;
+  onTimePct?: number;
+  hygiene?: "A" | "B";
+  reviews?: RestaurantReview[];
+}
+
+export interface RestaurantReview {
+  dishId?: string;
+  name: string;
+  stars: number;
+  text: string;
 }
 
 export interface Dish {
@@ -166,6 +193,10 @@ export interface Dish {
   tags: string[];
   photo: Photo;
   available: boolean;
+  /** Demo data (decision 0004): sample ratings in the prototype. */
+  rating?: number;
+  ratingCount?: number;
+  ordersThisWeek?: number;
 }
 
 export interface Address {
@@ -463,6 +494,31 @@ export interface OptionCard {
   bill: Bill;
   eta: Eta;
   isUsual: boolean;
+  /** Real checks against the customer's profile (decision 0004). Never demo data. */
+  match?: {
+    score: number;
+    checks: MatchCheck[];
+    /** How the score is worked out: parts that sum exactly to score (decision 0004, Steve). */
+    parts?: { label: string; points: number; max: number }[];
+    /** One short, checkable reason for the list row, e.g. "₹76 under budget". Never vague ("Quick and mild"). */
+    reason?: string;
+  };
+  /** Demo data, labelled once in the UI as sample data. */
+  social?: {
+    rating?: number;
+    ratingCount?: number;
+    ordersThisWeek?: number;
+    restaurantRating?: number;
+    onTimePct?: number;
+    hygiene?: "A" | "B";
+  };
+  history?: { timesOrdered?: number };
+}
+
+export interface MatchCheck {
+  label: string;
+  ok: boolean;
+  kind: "diet" | "allergy" | "spice" | "budget" | "history";
 }
 
 /** Shown after the customer picks an option. Only a customer tap moves it forward. */
@@ -654,7 +710,8 @@ export interface MenuSearchQuery {
 
 export interface DishHit {
   dish: Dish;
-  restaurant: Pick<Restaurant, "id" | "name" | "area" | "cuisines">;
+  /** Demo trust fields (rating, ratingCount, onTimePct, hygiene) are included when the seed has them. */
+  restaurant: Pick<Restaurant, "id" | "name" | "area" | "cuisines" | "rating" | "ratingCount" | "onTimePct" | "hygiene">;
   distanceKm: number;
 }
 

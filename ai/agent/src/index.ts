@@ -11,6 +11,7 @@ import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
 import { proactiveNudge, type Nudge } from "./nudge.ts";
 import { editReply } from "./edit.ts";
 import { annotateWhy } from "./why.ts";
+import { annotateTrust, refreshReasons } from "./trust.ts";
 
 export const MODELS = {
   /** Legacy tool loop (AGENT_MODE=llm): Sonnet searches, builds carts and shows options itself. */
@@ -295,6 +296,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       throw new AgentError("bad_request", "unknown input type");
     }
 
+    // Trust markers (decision 0004) on every card any path returns (edits, usuals, taps, the
+    // Claude paths). Cards the rules engine already checked keep their checks and order.
+    if (reply.options?.length) {
+      const last = state.lastRequest as ParsedRequest | undefined;
+      const people = Math.max(last?.people ?? 1, (last?.parts ?? []).reduce((n, p) => n + p.count, 0), 1);
+      const todo = reply.options.filter((o) => !o.match);
+      if (todo.length) {
+        annotateTrust(tools, todo, { budgetPaise: last?.budgetPaise, spice: last?.spice, people, jain: last?.jain, vegan: last?.vegan });
+        refreshReasons(reply.options);
+      }
+    }
+
     // Taste learning: card edits ("less spicy", "cheaper") go to the order service, which
     // decides with its own small rules whether the profile changes.
     if (signal) {
@@ -360,6 +373,7 @@ function signalFor(isRefinement: boolean, p: ParsedRequest): TasteEditSignal | u
 }
 
 export { parseRequest } from "./rules.ts";
+export { annotateTrust, rankOptions, matchFor, socialFor, reasonFor, PART_MAX, type TrustContext, type RankBy } from "./trust.ts";
 export { proactiveNudge, type Nudge, type MealSlot } from "./nudge.ts";
 export { hybridTurn, HYBRID_MODELS, WRITER_SYSTEM_PROMPT, type ModelCall } from "./hybrid.ts";
 export { INTENT_SYSTEM_PROMPT, INTENT_SCHEMA } from "./intent.ts";

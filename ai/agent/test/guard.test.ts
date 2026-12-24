@@ -164,7 +164,7 @@ test("Claude loop: API error, refusal-free loop cap, and bad text all fall back 
   const a = createAgent(orders, { mode: "llm", client: boom, onTurn: () => {} });
   const r1 = await a.handleTurn({ customerId: "cus_demo", input: { type: "text", text: "dinner for two under 800" } });
   assert.equal(r1.mode, "rules");
-  assert.equal(r1.reply.options?.length, 2);
+  assert.ok((r1.reply.options?.length ?? 0) >= 2 && (r1.reply.options?.length ?? 0) <= 7);
 
   const loop = fakeClient([() => ({ stop_reason: "tool_use", content: [toolUse("x", "get_usuals", {})] })]);
   const b = createAgent(orders, { mode: "llm", client: loop.client, onTurn: () => {} });

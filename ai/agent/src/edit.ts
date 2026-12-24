@@ -80,7 +80,12 @@ export function parseEdit(text: string): Edit | undefined {
   return undefined;
 }
 
-/** The cards on screen, from conversation state. */
+/**
+ * The cards on screen, from conversation state. Round 7: a list shows up to seven rows. A cart edit
+ * ("add a coke", "no naan", "for 3") changes the hero only and answers with one card; "spicier" and
+ * "cheaper" keep their round 4 behaviour on the top two rows. Either way it stays fast and short.
+ */
+const EDIT_TOP = 1;
 function shownCards(tools: GuardedTools): Shown[] {
   const out: Shown[] = [];
   for (const id of tools.state.lastOptionIds) {
@@ -126,8 +131,9 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
     return { reply: replyForRequest(ctx, { ...req, mixOk: true, cheaper: true }), signal: { type: "cheaper" } };
   }
 
-  const shown = shownCards(tools);
-  if (!shown.length) return undefined;
+  const all = shownCards(tools);
+  if (!all.length) return undefined;
+  let shown = all.slice(0, EDIT_TOP);
   // "No, keep it" / "No thanks" to an offer: nothing changes, the cards on screen stay as they are.
   if (NO.test(words)) {
     return { reply: { text: "Okay, no change. The cards above are as they were.", suggestions: ["Cheaper", "Add a drink", "Something else"] } };
@@ -150,16 +156,30 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
   };
 
   switch (edit.kind) {
-    case "add":
-      return addItem(ctx, shown, menu, edit, req, people);
-    case "remove":
+    case "add": {
+      // The hero first. If its kitchen has no such thing, the next row down that does (top three),
+      // so "add a drink" is not a dead end when the best place sells no drinks.
+      let first: EditResult | undefined;
+      for (const row of all.slice(0, 3)) {
+        const r = addItem(ctx, [row], menu, edit, req, people);
+        first ??= r;
+        if (r.reply.options?.length || st.pending) return r;
+      }
+      return first!;
+    }
+    case "remove": {
+      // "Remove the roti" means the rows that have roti, even when they are lower in the list.
+      const w = edit.what.replace(/^(?:a|an|the|some)\s+/, "").replace(/s$/, "");
+      const withIt = all.filter((s) => s.quote.lines.some((l) => l.name.toLowerCase().includes(w)));
+      if (withIt.length) shown = withIt.slice(0, EDIT_TOP);
       return removeItem(ctx, shown, edit, req, people);
+    }
     case "people":
       return resize(ctx, shown, menu, edit, req, people);
     case "spice":
-      return changeSpice(ctx, shown, menu, edit.dir, req, people);
+      return changeSpice(ctx, all.slice(0, 2), menu, edit.dir, req, people);
     case "cheaper":
-      return makeCheaper(ctx, shown, menu, req, people);
+      return makeCheaper(ctx, all.slice(0, 2), menu, req, people);
   }
 }
 

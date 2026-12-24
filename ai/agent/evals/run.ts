@@ -5,6 +5,7 @@
 //   npm run eval -w @newworld/agent -- --set sealed-v2           # Julie's second sealed set (now dev data), rules, free
 //   npm run eval -w @newworld/agent -- --set language            # language-layer cases (Hinglish, typos, groups), rules, free
 //   npm run eval -w @newworld/agent -- --set round4              # round 4: honest replies, asked-for dish, edits by talking, why this
+//   npm run eval -w @newworld/agent -- --set round5              # round 7 trust: ranked list, diversity, true checks, no demo data in match
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
@@ -73,7 +74,10 @@ if (serviceKind === "real") {
   orders = mod.createOrdersService();
   for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
 } else {
-  orders = createFakeOrdersService();
+  // Round 7: the trust set (round5) runs with sample ratings in the catalogue, as the seed has them.
+  // --demo turns them on for any set; --no-demo turns them off for round5.
+  const demo = args.includes("--demo") || (set === "round5" && !args.includes("--no-demo"));
+  orders = createFakeOrdersService({ demoData: demo });
 }
 const logs: TurnLog[] = [];
 // "Nothing is ordered without a tap": count any attempt by the agent to confirm or pay.
@@ -224,6 +228,7 @@ const summary = {
   unbackedTotals: sum("unbackedTotals"),
   unbackedMoneyInText: sum("unbackedMoneyText"),
   honestyViolations: sum("honestyViolations"),
+  trustViolations: sum("trustViolations"),
   latencyMs: { median: quantile(allMs, 0.5), p95: quantile(allMs, 0.95), max: Math.max(0, ...allMs) },
   timeToFirstReplyMs: { median: quantile(firstMs, 0.5), p95: quantile(firstMs, 0.95) },
   modelCalls: rows.reduce((n, r) => n + r.modelCalls, 0),

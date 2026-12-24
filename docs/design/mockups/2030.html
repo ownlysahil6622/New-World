@@ -284,6 +284,99 @@ body.solo .phone { border-radius: 0; box-shadow: none; }
 .place { margin-top: 12px; display: flex; gap: 12px; align-items: center; }
 .place__art { position: relative; width: 56px; height: 56px; border-radius: 16px; overflow: hidden; flex: none; }
 
+/* ============== Screen: Results (round 7, trust) ============== */
+.res__head { display: flex; flex-direction: column; gap: 6px; }
+.res__say { display: flex; gap: 10px; align-items: center; }
+.res__say .t-headline { font-size: 22px; font-weight: 660; letter-spacing: -.02em; }
+.ok-line { display: flex; align-items: center; gap: 6px; color: var(--nw-ok-ink); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.ok-line svg, .tick { width: 13px; height: 13px; flex: none; }
+.sorts { margin-top: 14px; height: 44px; padding: 4px; border-radius: 22px; background: var(--nw-bg-3); display: grid; grid-template-columns: 1.18fr 1fr 1fr 1.05fr; gap: 2px; }
+.sort { height: 36px; padding: 0; border-radius: 18px; color: var(--nw-ink-2); font-size: 14px; font-weight: 620; letter-spacing: -.01em; white-space: nowrap; transition: background var(--nw-dur-fade) var(--nw-ease-out), color var(--nw-dur-fade) var(--nw-ease-out); }
+.sort[aria-checked="true"] { background: var(--nw-ink); color: var(--nw-bg); box-shadow: 0 4px 12px -4px rgba(0,0,0,.4); }
+
+.hero { position: relative; display: block; width: 100%; margin-top: 12px; min-height: 244px; border-radius: 28px; overflow: hidden; background: var(--nw-bg-2); box-shadow: var(--nw-edge), var(--nw-shadow-float); text-align: left; transition: transform var(--nw-dur-press) var(--nw-ease-out); }
+.hero:active, .row:active { transform: scale(.985); }
+.hero__art { position: relative; height: 116px; }
+.hero__art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,0) 45%); }
+.hero__tag { position: absolute; z-index: 2; top: 10px; left: 10px; height: 28px; padding: 0 11px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.hero__match { position: absolute; z-index: 2; top: 10px; right: 10px; height: 28px; padding: 0 10px 0 5px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hero__art .art-label { left: auto; right: 10px; bottom: 8px; font-size: 10px; padding: 3px 7px; }
+.hero__body { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 5px; }
+.hero__top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.hero__name { text-wrap: balance; font-size: 23px; line-height: 1.08; font-weight: 680; letter-spacing: -.03em; display: flex; gap: 8px; align-items: center; }
+.hero__meta { margin-top: 4px; font-size: 13px; color: var(--nw-ink-3); font-weight: 540; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hero__price { text-align: right; flex: none; }
+.hero__price b { display: block; font-size: 32px; line-height: .95; font-weight: 720; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.hero__price span { display: block; margin-top: 4px; font-size: 13px; color: var(--nw-ink-3); font-weight: 540; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hero__checks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.hero__hist { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 560; color: var(--nw-ink-2); }
+.near-line { color: var(--nw-near-ink); }
+.ring { flex: none; display: block; transform: rotate(-90deg); }
+
+.rows { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; align-items: center; gap: 11px; width: 100%; height: 64px; text-align: left; border-radius: 18px; transition: transform var(--nw-dur-press) var(--nw-ease-out); }
+.row__art { position: relative; width: 56px; height: 56px; border-radius: 15px; overflow: hidden; flex: none; box-shadow: var(--nw-edge); }
+.row__mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.row__name { display: flex; gap: 6px; align-items: center; font-size: 16px; line-height: 1.2; font-weight: 640; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row__name .veg { width: 12px; height: 12px; }
+.row__name .veg::after { width: 5px; height: 5px; }
+.row__meta { font-size: 13px; line-height: 1.3; color: var(--nw-ink-3); font-weight: 520; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.row__why { font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--nw-ok-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.row__why.near-line { color: var(--nw-near-ink); }
+.row__right { flex: none; text-align: right; min-width: 52px; }
+.row__right b { display: block; font-size: 21px; line-height: 1; font-weight: 720; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.row__right span { display: block; margin-top: 5px; font-size: 13px; color: var(--nw-ink-3); font-weight: 520; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.more { margin-top: 8px; width: 100%; height: 44px; border-radius: 22px; color: var(--nw-ink-2); font-size: 15px; font-weight: 620; }
+.rows.flip > * { animation: row-in var(--nw-dur-snappy) var(--nw-spring-snappy) both; }
+.hero.flip { animation: hero-in var(--nw-dur-gentle) var(--nw-spring-gentle) both; }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes hero-in { from { opacity: .3; transform: scale(.985); } }
+
+.topfade { position: absolute; z-index: 24; top: 0; left: 0; right: 0; height: 58px; pointer-events: none; background: linear-gradient(180deg, var(--nw-bg) 62%, transparent); }
+.orderbar { position: absolute; z-index: 25; left: 0; right: 0; bottom: 0; padding: 26px var(--nw-gutter) 28px; background: linear-gradient(180deg, transparent 0, var(--nw-bg) 24px); }
+.orderbar__row { display: flex; gap: 10px; align-items: center; }
+.orderbar__orb { width: 56px; height: 56px; display: grid; place-items: center; flex: none; border-radius: 50%; }
+.orderbar .btn { flex: 1; min-width: 0; white-space: nowrap; }
+.orderbar__note { margin-top: 8px; text-align: center; font-size: 13px; color: var(--nw-ink-3); font-weight: 520; }
+.orderbar__note b { color: var(--nw-ink-2); font-weight: 620; }
+
+/* ============== Sheet: Dish + trust ============== */
+.tsheet { top: 44px; }
+.tsheet__scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 120px; }
+.tsheet__scroll::-webkit-scrollbar { display: none; }
+.tsheet__art { position: relative; height: 172px; }
+.tsheet__body { padding: 18px var(--nw-gutter) 0; }
+.tsheet__price { margin-top: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.tsheet__price b { font-size: 44px; line-height: .9; font-weight: 720; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.well { margin-top: 18px; border-radius: 24px; background: var(--nw-bg-3); padding: 16px; }
+.well__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.checks { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; }
+.check { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; font-size: 15px; line-height: 1.3; min-height: 22px; }
+.check svg { width: 16px; height: 16px; color: var(--nw-ok-ink); }
+.check b { font-weight: 640; }
+.check small { font-size: 13px; color: var(--nw-ink-3); font-weight: 520; text-align: right; font-variant-numeric: tabular-nums; }
+.check.near svg { color: var(--nw-near-ink); }
+.score { margin-top: 14px; padding-top: 14px; box-shadow: inset 0 1px 0 var(--nw-ink-faint); display: flex; flex-direction: column; gap: 9px; }
+.score__row { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-size: 13px; font-weight: 560; color: var(--nw-ink-2); font-variant-numeric: tabular-nums; }
+.score__bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--nw-ink-faint); overflow: hidden; }
+.score__bar i { display: block; height: 100%; border-radius: 2px; background: var(--nw-ok-ink); }
+.sec { margin-top: 26px; }
+.sample { margin-top: 4px; font-size: 13px; color: var(--nw-ink-3); font-weight: 520; }
+.rate { margin-top: 12px; display: flex; align-items: center; gap: 14px; }
+.rate b { font-size: 40px; line-height: 1; font-weight: 720; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.stars { color: var(--nw-saffron); letter-spacing: 1px; font-size: 14px; }
+[data-theme="light"] .stars { color: #B86A00; }
+.reviews { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.review { border-radius: 18px; background: var(--nw-bg-3); padding: 12px 14px; }
+.review p { font-size: 15px; line-height: 1.35; margin-top: 4px; }
+.review small { font-size: 13px; color: var(--nw-ink-3); font-weight: 560; }
+.tiles2 { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.promise { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
+.promise div { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; font-size: 15px; line-height: 1.35; }
+.promise svg { width: 20px; height: 20px; margin-top: 1px; color: var(--nw-ink); }
+.promise b { font-weight: 660; }
+.promise span { grid-column: 2; font-size: 13px; color: var(--nw-ink-3); font-weight: 520; }
+
 /* ---------- Motion off ---------- */
 html.calm *, html.calm *::before, html.calm *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 @media (prefers-reduced-motion: reduce) {
@@ -299,7 +392,7 @@ html.calm .orb[data-state="listening"] .orb__body, html.calm .orb[data-state="th
 <header class="gallery-head">
   <div>
     <h1>New World 2030 · “Ember”</h1>
-    <p>Nine screens at 375×812. Click anything with a purpose (Next, Yes, Something else, the orb, a card, This one, Pay, the live pill, Browse) to follow the flow. Open one screen alone with <code>?s=setup</code>, <code>home</code>, <code>listen</code>, <code>think</code>, <code>answer</code>, <code>dish</code>, <code>bill</code>, <code>track</code>, <code>browse</code>. Add <code>&amp;theme=light</code> for day. Prototype rules hold: brand is a placeholder, art is illustration, payment is a test.</p>
+    <p>Eleven screens at 375×812. Click anything with a purpose (Next, Yes, Something else, the orb, a card, This one, Pay, the live pill, Browse) to follow the flow. Open one screen alone with <code>?s=setup</code>, <code>home</code>, <code>listen</code>, <code>think</code>, <code>answer</code>, <code>results</code>, <code>trust</code>, <code>dish</code>, <code>bill</code>, <code>track</code>, <code>browse</code>. Add <code>&amp;theme=light</code> for day. Prototype rules hold: brand is a placeholder, art is illustration, payment is a test.</p>
   </div>
   <div class="toggles" role="group" aria-label="View">
     <button id="tDark" aria-pressed="true">Night</button>
@@ -483,6 +576,121 @@ html.calm .orb[data-state="listening"] .orb__body, html.calm .orb[data-state="th
       <button class="dock__side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h1M10 10h1M13.5 10h1M17 10h1M8 14h8" stroke-linecap="round"/></svg>Type</button>
     </nav>
     <div class="homebar"></div>
+  </div>
+</section>
+
+<!-- ===================== 4b RESULTS (round 7: replaces the two big cards) ===================== -->
+<section class="stage" id="results">
+  <div class="stage__cap"><i>04b</i><b>Results</b> One best pick, six ranked rows, four sorts. Five choices before you scroll, all seven after one short flick. Tap a sort: it re-ranks instantly.</div>
+  <div class="phone">
+    <div class="status"><span>8:11</span><span data-icons></span></div>
+    <div class="scroller" style="padding-top:56px;--actionbar-space:150px">
+      <div class="res__head">
+        <div class="res__say"><div data-orb style="--size:var(--nw-orb-mini)"></div><p class="t-headline">7 light dinners for you</p></div>
+        <p class="ok-line"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg>All 7 are veg and peanut-free. Checked.</p>
+      </div>
+      <div class="sorts" role="radiogroup" aria-label="Sort the results">
+        <button class="sort" role="radio" aria-checked="true" data-sort="best">Best match</button>
+        <button class="sort" role="radio" aria-checked="false" data-sort="cheap">Cheapest</button>
+        <button class="sort" role="radio" aria-checked="false" data-sort="fast">Fastest</button>
+        <button class="sort" role="radio" aria-checked="false" data-sort="top">Top rated</button>
+      </div>
+      <div data-results></div>
+      <button class="more">Show 6 more</button>
+    </div>
+    <div class="topfade"></div>
+    <div class="orderbar">
+      <div class="orderbar__row">
+        <button class="orderbar__orb" data-go="listen" aria-label="Talk to change it, for example cheaper or spicier"><div data-orb style="--size:48px"></div></button>
+        <button class="btn btn--solid" data-go="bill" data-order>Order Masala Dosa · <span class="num">₹156</span></button>
+      </div>
+      <p class="orderbar__note"><b>All-in price.</b> Not right? Credit in one tap.</p>
+    </div>
+    <div class="homebar"></div>
+  </div>
+</section>
+
+<!-- ===================== 4c DISH + TRUST SHEET ===================== -->
+<section class="stage" id="trust">
+  <div class="stage__cap"><i>04c</i><b>Dish + trust</b> Everything that makes “right for me” believable, in two honest groups: what we checked (real) and what others say (sample data, said once).</div>
+  <div class="phone">
+    <div class="status" style="color:#F8F2EA"><span>8:11</span><span data-icons></span></div>
+    <div class="under"><div class="art" data-art="dosa"></div></div>
+    <div class="scrim"></div>
+    <div class="sheet tsheet" role="dialog" aria-label="Masala Dosa, details and checks">
+      <div class="tsheet__scroll">
+        <div class="tsheet__art"><div class="art" data-art="dosa"></div><span class="grabber"></span><span class="art-label glass-dark">Illustration · photo coming soon</span>
+          <button class="btn btn--sm glass-dark dish__close" data-go="results">Close</button>
+        </div>
+        <div class="tsheet__body">
+          <p class="t-eyebrow ink3">Tulsi Tiffin Room · Jayanagar · 0.1 km</p>
+          <h2 class="t-title" style="margin-top:8px;display:flex;gap:10px;align-items:center"><span class="veg" aria-label="Veg"></span>Masala Dosa</h2>
+          <p class="t-body ink2" style="margin-top:6px;font-size:16px">Crisp, ghee-roasted, spiced potato inside. Coconut chutney and sambar on the side.</p>
+          <div class="tsheet__price">
+            <div><b>₹156</b><p class="t-label ink2" style="margin-top:6px">all-in · 20–30 min</p></div>
+            <p class="t-caption ink3 num" style="text-align:right">Food ₹110 · packing ₹10<br>delivery ₹25 · GST ₹11</p>
+          </div>
+
+          <!-- REAL: computed from your profile and this kitchen's ingredient list -->
+          <div class="well">
+            <div class="well__head">
+              <div><p class="t-headline">Checked for you</p><p class="t-caption ink3" style="margin-top:2px">Against your profile and<br>this kitchen's ingredient list</p></div>
+              <span data-ring="97" data-ring-size="48"></span>
+            </div>
+            <div class="checks">
+              <div class="check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg><b>Veg</b><small>how you eat</small></div>
+              <div class="check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg><b>No peanuts</b><small>not in this dish</small></div>
+              <div class="check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg><b>Mild, as you like</b><small>spice 1 of 4</small></div>
+              <div class="check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg><b>₹144 under budget</b><small>₹156 of your ₹300</small></div>
+              <div class="check"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg><b>Ordered 4 times</b><small>last on 13 Dec</small></div>
+              <p class="t-caption ink2" style="padding-left:28px">Contains dairy.</p>
+            </div>
+            <div class="score" aria-label="How the 97 percent match is worked out">
+              <p class="t-caption" style="font-weight:640;color:var(--nw-ink)">How 97% is worked out</p>
+              <div class="score__row"><span>Spice fit</span><span>30 of 30</span><div class="score__bar"><i style="width:100%"></i></div></div>
+              <div class="score__row"><span>Budget</span><span>25 of 25</span><div class="score__bar"><i style="width:100%"></i></div></div>
+              <div class="score__row"><span>Your history</span><span>25 of 25</span><div class="score__bar"><i style="width:100%"></i></div></div>
+              <div class="score__row"><span>What you asked for (“light”)</span><span>17 of 20</span><div class="score__bar"><i style="width:85%"></i></div></div>
+              <p class="t-caption ink3">Veg and no peanuts are rules, not points. A dish that breaks them is never shown.</p>
+            </div>
+          </div>
+
+          <!-- REAL: promises the code keeps -->
+          <div class="sec">
+            <p class="t-headline">Our promise</p>
+            <div class="promise">
+              <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><b>₹156 is the whole bill</b><span>All-in. The bill matches this to the rupee.</span></div>
+              <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg><b>Not right? Credit in one tap</b><span>Wrong, missing or spilled: half the food back. Late: the delivery fee plus ₹50. No chat, no waiting.</span></div>
+            </div>
+          </div>
+          <!-- DEMO: sample data, said once, kept apart from the checks -->
+          <div class="sec">
+            <p class="t-headline">What others say</p>
+            <p class="sample">Ratings and reviews are sample data in this prototype.</p>
+            <div class="rate">
+              <b>4.1</b>
+              <div><p class="stars" aria-label="4.1 out of 5 stars">★★★★<span style="opacity:.3">★</span></p><p class="t-caption ink3 num" style="margin-top:2px">320 ratings · 42 ordered this week</p></div>
+            </div>
+            <div class="tiles2">
+              <div class="fact"><b class="num">93%</b><span>on time, last 30 days</span></div>
+              <div class="fact"><b>A</b><span>hygiene grade</span></div>
+            </div>
+            <p class="t-label" style="margin-top:18px">About this kitchen</p>
+            <div class="reviews" style="margin-top:8px">
+              <div class="review"><small>Tanvi K. · ★ 5 · Mini Meals</small><p>Reminded me of the one back home. Simple and done right.</p></div>
+              <div class="review"><small>Imran T. · ★ 4 · Bisi Bele Bath</small><p>Took about ten minutes longer than shown, otherwise fine.</p></div>
+              <div class="review"><small>Kavya R. · ★ 4 · Rava Idli</small><p>Tasted good, but the portion felt a little small for the price.</p></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <div class="sheet__foot">
+        <div class="stepper"><button aria-label="One fewer">−</button><b>1</b><button aria-label="One more">+</button></div>
+        <button class="btn btn--solid" style="flex:1" data-go="bill">Order this · <span class="num">₹156</span></button>
+      </div>
+    </div>
+    <div class="homebar" style="z-index:40"></div>
   </div>
 </section>
 
@@ -760,14 +968,130 @@ const ART = {
       body: `${shadow(200, 205, 184, .6)}<circle cx="200" cy="200" r="184" fill="url(#pl${u})"/>${puri(130, 140)}${puri(220, 120)}${puri(290, 196)}${puri(120, 236)}${puri(206, 214)}${puri(250, 290)}<circle cx="132" cy="318" r="34" fill="#7DBE55"/>${specks(rand, 10, 132, 318, 24, ["#A8D87A", "#5D9A3A"], 1.5, 3)}`
     };
   },
+  /* Round 7 families: roll, kootu (steel bowl dal), appam + stew, pav bhaji. Same top-down language. */
+  roll(u, rand) {
+    const roll = (y, rot) => `<g transform="rotate(${rot} 200 ${y})"><ellipse cx="206" cy="${y + 8}" rx="150" ry="40" fill="#000" opacity=".35" filter="url(#blur${u})"/>
+      <rect x="54" y="${y - 38}" width="292" height="76" rx="38" fill="url(#pr${u})"/>
+      ${specks(rand, 26, 200, y, 34, ["#8A4A1A", "#A8642A"], 2, 5).replace(/cy="([\d.]+)"/g, (m, v) => `cy="${(y + (v - y) * .9).toFixed(1)}"`)}
+      <ellipse cx="342" cy="${y}" rx="16" ry="36" fill="#F3E1BC"/><ellipse cx="342" cy="${y}" rx="11" ry="27" fill="#E8C98A"/>
+      ${specks(rand, 6, 342, y, 16, ["#E86E4E", "#3E9A4C", "#F7F0DE"], 2, 3.5)}</g>`;
+    return { bg: "#2B170D", defs: L(`pr${u}`, [[0, "#F2CB86"], [.5, "#E3A75A"], [1, "#C07A35"]]) + R(`pp${u}`, [[0, "#F4EFE6"], [1, "#D8CFC1"]]),
+      body: `<rect x="0" y="0" width="400" height="400" fill="url(#pp${u})" opacity=".08"/>${roll(150, -12)}${roll(262, -12)}
+      <circle cx="78" cy="340" r="34" fill="#3E7D3A"/>${specks(rand, 10, 78, 340, 24, ["#7FBF66", "#2E5E2A"], 2, 3.4)}`
+    };
+  },
+  kootu(u, rand) {
+    return { bg: "#1E1A0C", defs: steelDefs(u) + R(`kt${u}`, [[0, "#F3DE8E"], [.7, "#DDBF5E"], [1, "#B89536"]]),
+      body: `${shadow(200, 205, 172, .6)}${steelBowl(u, 200, 200, 172)}<circle cx="200" cy="200" r="132" fill="url(#kt${u})"/>
+      ${specks(rand, 30, 200, 200, 110, ["#CFE3A8", "#A8C977", "#F7EED2"], 4, 7)}${specks(rand, 30, 200, 200, 115, ["#FFF7E2"], 1.4, 2.6)}
+      ${specks(rand, 8, 200, 200, 90, ["#2A1A0A"], 1.5, 2.4)}${leaf(176, 170, -30, 1.4)}${leaf(226, 226, 120, 1.2)}`
+    };
+  },
+  appam(u, rand) {
+    let lace = "";
+    for (let i = 0; i < 90; i++) { const a = rand() * 6.28, d = 60 + rand() * 66; lace += `<circle cx="${(150 + Math.cos(a) * d).toFixed(1)}" cy="${(170 + Math.sin(a) * d).toFixed(1)}" r="${(1.5 + rand() * 3).toFixed(1)}" fill="#C88A42" opacity="${(.2 + rand() * .35).toFixed(2)}"/>`; }
+    return { bg: "#13201A", defs: steelDefs(u) + R(`ap${u}`, [[0, "#FFFFFF"], [.42, "#FBF4E4"], [.6, "#F1D9A8"], [1, "#D9A660"]]) + R(`sw${u}`, [[0, "#FBF5E8"], [1, "#E7D9BC"]]),
+      body: `${shadow(150, 170, 128, .5)}<circle cx="150" cy="170" r="128" fill="url(#ap${u})"/>${lace}
+      ${shadow(286, 290, 88, .5)}${steelBowl(u, 286, 290, 88)}<circle cx="286" cy="290" r="72" fill="url(#sw${u})"/>
+      ${specks(rand, 14, 286, 290, 54, ["#F2A12E", "#7FB24E", "#E86E4E", "#FFFFFF"], 3, 6)}${leaf(270, 270, -40, 1.1)}`
+    };
+  },
+  pav(u, rand) {
+    return { bg: "#2E120A", defs: R(`pb${u}`, [[0, "#E2622F"], [.7, "#C0441F"], [1, "#8E2C12"]]) + R(`pa${u}`, [[0, "#F9D79A"], [.7, "#E9AF5E"], [1, "#C98232"]], "40%", "35%", "65%") + R(`pl${u}`, [[0, "#3A3430"], [1, "#1F1B18"]]),
+      body: `${shadow(200, 205, 184, .6)}<circle cx="200" cy="200" r="184" fill="url(#pl${u})"/>
+      <ellipse cx="160" cy="176" rx="104" ry="92" fill="url(#pb${u})"/>${specks(rand, 30, 160, 176, 80, ["#F2C14E", "#7FB24E", "#F7E7C4"], 2, 4)}
+      <ellipse cx="150" cy="160" rx="22" ry="12" fill="#FFE9A8" opacity=".85"/>
+      ${shadow(270, 290, 46, .35)}<rect x="222" y="246" width="96" height="88" rx="30" fill="url(#pa${u})"/><path d="M270 248v84" stroke="#B9782E" stroke-width="2" opacity=".6"/>
+      <rect x="120" y="282" width="88" height="80" rx="28" fill="url(#pa${u})"/><path d="M164 284v76" stroke="#B9782E" stroke-width="2" opacity=".6"/>
+      <path d="M300 130 a26 26 0 0 1 0 52z" fill="#E9E36A"/>`
+    };
+  },
 };
-const NAMES = { dosa: "Masala Dosa", thali: "a thali", pasta: "Pink Sauce Pasta", bisi: "Bisi Bele Bath", rasmalai: "Rasmalai", coffee: "Filter Coffee", momo: "momos", chaat: "pani puri" };
+const NAMES = { dosa: "Masala Dosa", thali: "a thali", pasta: "Pink Sauce Pasta", bisi: "Bisi Bele Bath", rasmalai: "Rasmalai", coffee: "Filter Coffee", momo: "momos", chaat: "pani puri", roll: "Jain Paneer Roll", kootu: "Jain Paruppu Kootu", appam: "Appam with Veg Stew", pav: "Jain Pav Bhaji" };
 function renderArt(el) {
   const kind = el.dataset.art; const u = ++uid; const rand = rng(kind.length * 977 + 13);
   const a = ART[kind](u, rand);
   el.innerHTML = `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustration of ${NAMES[kind]}. Photo coming soon."><defs><filter id="blur${u}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>${a.defs}</defs><rect width="400" height="400" fill="${a.bg}"/>${a.body}</svg>`;
 }
 document.querySelectorAll("[data-art]").forEach(renderArt);
+
+/* ---------------- Match ring (real score) ---------------- */
+function ring(score, size = 18, stroke = 2.6, col = "var(--nw-ok-ink)") {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - score / 100)).toFixed(2)}"/></svg>`;
+}
+document.querySelectorAll("[data-ring]").forEach((el) => {
+  const s = +el.dataset.ring, z = +(el.dataset.ringSize || 48);
+  el.style.cssText = `position:relative;display:grid;place-items:center;width:${z}px;height:${z}px;flex:none`;
+  el.setAttribute("role", "img"); el.setAttribute("aria-label", `${s} percent match`);
+  el.innerHTML = ring(s, z, 4) + `<b style="position:absolute;font-size:15px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums">${s}%</b>`;
+});
+
+/* ---------------- Results: real seed dishes, all-in prices from the pricing rules, demo customer (veg, no peanuts, spice 1, ₹300) ---------------- */
+const TICK = '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3L13 4.5"/></svg>';
+const NEAR = '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h10"/></svg>';
+const LOOP = '<svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M12 2v3H9"/></svg>';
+const DISHES = [
+  { art: "dosa",  name: "Masala Dosa",         short: "Masala Dosa", rst: "Tulsi Tiffin Room", km: "0.1 km", price: 156, eta: [20, 30], r: 4.1, rc: 320, wk: 42,  match: 97, why: "Your usual, 4 times", checks: [[1, "Mild, as you like"], [1, "₹144 under budget"]], hist: "Your usual · ordered 4 times, last on 13 Dec" },
+  { art: "kootu", name: "Jain Paruppu Kootu",  short: "the Kootu",   rst: "Kalpasi House",     km: "0.5 km", price: 240, eta: [32, 42], r: 4.5, rc: 382, wk: 18,  match: 86, why: "Lightest pick", checks: [[1, "Mild, as you like"], [1, "₹60 under budget"]] },
+  { art: "roll",  name: "Jain Paneer Roll",    short: "the Roll",    rst: "Roll Cabin",        km: "0.4 km", price: 240, eta: [22, 32], r: 3.8, rc: 1614, wk: 185, match: 83, why: "Quick and mild", checks: [[1, "Mild, as you like"], [1, "₹60 under budget"]] },
+  { art: "pav",   name: "Jain Pav Bhaji",      short: "Pav Bhaji",   rst: "Chatpata Gali",     km: "2.6 km", price: 224, eta: [31, 41], r: 4.0, rc: 948, wk: 71,  match: 81, why: "₹76 under budget", checks: [[1, "Mild, as you like"], [1, "₹76 under budget"]] },
+  { art: "appam", name: "Appam with Veg Stew", short: "the Appam",   rst: "Backwater Spoon",   km: "4.2 km", price: 279, eta: [47, 57], r: 4.4, rc: 159, wk: 9,   match: 80, why: "Milder than usual", checks: [[1, "Milder than usual"], [1, "₹21 under budget"]] },
+  { art: "thali", name: "Jain Thali",          short: "the Thali",   rst: "Saatvik Thali Ghar", km: "1.6 km", price: 340, eta: [32, 42], r: 4.5, rc: 271, wk: 43, match: 70, why: "₹40 over budget", near: 1, checks: [[1, "Mild, as you like"], [0, "₹40 over your budget"]] },
+  { art: "bisi",  name: "Bisi Bele Bath",      short: "Bisi Bele Bath", rst: "Ragi Mudde Mane", km: "1.9 km", price: 198, eta: [33, 43], r: 3.9, rc: 140, wk: 14,  match: 69, why: "Slightly spicier", near: 1, checks: [[0, "Slightly spicier than you like"], [1, "₹102 under budget"]] },
+];
+const SORTS = {
+  best:  { tag: "Best for you",        fn: (a, b) => b.match - a.match },
+  cheap: { tag: "Cheapest that fits",  fn: (a, b) => a.price - b.price || b.match - a.match },
+  fast:  { tag: "Fastest that fits",   fn: (a, b) => a.eta[0] - b.eta[0] || b.match - a.match },
+  top:   { tag: "Top rated that fits", fn: (a, b) => b.r - a.r || b.rc - a.rc },
+};
+const fmtK = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "") + "k" : String(n));
+function renderResults(host, key, animate) {
+  const list = [...DISHES].sort(SORTS[key].fn), h = list[0];
+  const heroHTML = `
+    <button class="hero${animate ? " flip" : ""}" data-go="trust" aria-label="${SORTS[key].tag}: ${h.name} from ${h.rst}, ₹${h.price} all-in, ${h.eta[0]} to ${h.eta[1]} minutes, ${h.match} percent match. Opens details and checks.">
+      <div class="hero__art"><div class="art" data-art="${h.art}"></div>
+        <span class="hero__tag glass-dark">${SORTS[key].tag}</span>
+        <span class="hero__match glass-dark">${ring(h.match, 18, 2.6, "#6FE39A")}${h.match}% match</span>
+        <span class="art-label glass-dark">Illustration</span></div>
+      <div class="hero__body">
+        <div class="hero__top">
+          <div style="min-width:0"><p class="hero__name"><span class="veg"></span>${h.name}</p><p class="hero__meta">${h.rst} · ${h.eta[0]}–${h.eta[1]} min</p></div>
+          <p class="hero__price"><b>₹${h.price}</b><span>★ ${h.r.toFixed(1)} (${fmtK(h.rc)})</span></p>
+        </div>
+        <div class="hero__checks">${h.checks.map(([ok, t]) => `<span class="ok-line${ok ? "" : " near-line"}">${ok ? TICK : NEAR}${t}</span>`).join("")}</div>
+        <p class="hero__hist">${h.hist ? LOOP + h.hist : `New to you · ${h.wk} nearby ordered it this week`}</p>
+      </div>
+    </button>`;
+  const rowsHTML = list.slice(1).map((d, i) => `
+    <button class="row" data-go="trust" style="animation-delay:${i * 30}ms" aria-label="${d.name} from ${d.rst}, ₹${d.price} all-in, ${d.eta[0]} to ${d.eta[1]} minutes, rated ${d.r.toFixed(1)}, ${d.match} percent match, ${d.why}. Opens details and checks.">
+      <div class="row__art"><div class="art" data-art="${d.art}"></div></div>
+      <div class="row__mid">
+        <p class="row__name"><span class="veg"></span>${d.name}</p>
+        <p class="row__meta">${d.rst} · ${d.eta[0]}–${d.eta[1]} min</p>
+        <p class="row__why${d.near ? " near-line" : ""}">${d.match}% match · ${d.why}</p>
+      </div>
+      <div class="row__right"><b>₹${d.price}</b><span>★ ${d.r.toFixed(1)}</span></div>
+    </button>`).join("");
+  host.innerHTML = heroHTML + `<div class="rows${animate ? " flip" : ""}">${rowsHTML}</div>`;
+  host.querySelectorAll("[data-art]").forEach(renderArt);
+  const order = host.closest(".phone").querySelector("[data-order]");
+  order.innerHTML = `Order ${h.short.length <= 16 ? h.short : "this"} · <span class="num">₹${h.price}</span>`;
+}
+document.querySelectorAll("[data-results]").forEach((host) => {
+  const phone = host.closest(".phone");
+  renderResults(host, qs0("sort") || "best", false);
+  phone.querySelectorAll("[data-sort]").forEach((b) => {
+    b.setAttribute("aria-checked", b.dataset.sort === (qs0("sort") || "best"));
+    b.onclick = () => {
+      phone.querySelectorAll("[data-sort]").forEach((x) => x.setAttribute("aria-checked", x === b));
+      renderResults(host, b.dataset.sort, true);
+    };
+  });
+});
+const sc = +qs0("scroll"); if (sc) requestAnimationFrame(() => document.querySelectorAll(".stage.on .scroller, .stage.on .tsheet__scroll").forEach((e) => (e.scrollTop = sc)));
+function qs0(k) { return new URLSearchParams(location.search).get(k); }
 
 /* ---------------- Drawn map (placeholder, not GPS) ---------------- */
 document.querySelectorAll("[data-map]").forEach((m) => {

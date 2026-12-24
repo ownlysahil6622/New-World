@@ -32,13 +32,16 @@ function allDishIds(r: AgentReply): string[] {
   return [...(r.options ?? []).flatMap((o) => o.dishes.map((d) => d.dishId)), ...(r.confirmation?.lines.map((l) => l.dishId) ?? [])];
 }
 
-test("dinner for two under ₹800, medium spicy: two quoted options from different restaurants", async () => {
+test("dinner for two under ₹800, medium spicy: a ranked list of quoted options, at most two per restaurant", async () => {
   const { orders, agent } = setup();
   const res = await say(agent, "cus_demo", "Dinner for two under ₹800, medium spicy");
   assert.equal(res.mode, "rules");
   const opts = res.reply.options ?? [];
-  assert.equal(opts.length, 2);
+  assert.ok(opts.length >= 2 && opts.length <= 7, `got ${opts.length}`);
   assert.notEqual(opts[0]!.restaurant.id, opts[1]!.restaurant.id);
+  const per = new Map<string, number>();
+  for (const o of opts) per.set(o.restaurant.id, (per.get(o.restaurant.id) ?? 0) + 1);
+  assert.ok([...per.values()].every((n) => n <= 2), "never more than two from one restaurant");
   for (const o of opts) {
     const q = orders._quotes.get(o.quoteId);
     assert.ok(q, "card comes from a stored quote");

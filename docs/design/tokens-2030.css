@@ -101,6 +101,7 @@
   --nw-allergy-bg: rgba(255, 79, 123, 0.16);
   --nw-allergy-ink: #FF9DB4;     /* 10.2:1 on bg */
   --nw-ok-ink: #6FE39A;
+  --nw-near-ink: #FFC56B;        /* near-miss, said honestly ("A bit spicier than you like"). 11.6:1. Calm, never red. */
   --nw-focus: 0 0 0 3px #0B0908, 0 0 0 5px #FFC25A;
 }
 
@@ -127,6 +128,7 @@
   --nw-allergy-bg: rgba(214, 31, 80, 0.10);
   --nw-allergy-ink: #A3123C;     /* 6.8:1 */
   --nw-ok-ink: #12703A;
+  --nw-near-ink: #8A4A00;        /* 6.9:1 on bg */
   --nw-focus: 0 0 0 3px #F5F0E8, 0 0 0 5px #C2410C;
 }
 
@@ -140,7 +142,7 @@
     --nw-shadow-float: 0 18px 40px -14px rgba(60, 35, 10, 0.28); --nw-shadow-sheet: 0 -20px 60px rgba(60, 35, 10, 0.22);
     --nw-scrim: rgba(40, 28, 18, 0.32);
     --nw-art-fade: linear-gradient(180deg, rgba(245, 240, 232, 0) 0%, rgba(245, 240, 232, 0.4) 45%, #F5F0E8 100%);
-    --nw-allergy-bg: rgba(214, 31, 80, 0.10); --nw-allergy-ink: #A3123C; --nw-ok-ink: #12703A;
+    --nw-allergy-bg: rgba(214, 31, 80, 0.10); --nw-allergy-ink: #A3123C; --nw-ok-ink: #12703A; --nw-near-ink: #8A4A00;
     --nw-focus: 0 0 0 3px #F5F0E8, 0 0 0 5px #C2410C;
   }
 }

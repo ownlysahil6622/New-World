@@ -178,7 +178,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
       <div className="prose">
         <p>Tap the orb and say what you feel like, for example &ldquo;dinner for two under ₹800, medium spicy&rdquo;. Hindi and Hinglish work too. Or tap Type.</p>
         <p>The mic is on only while the orb is listening. No audio is stored.</p>
-        <p>I show two options with every fee included. Saying &ldquo;yes&rdquo; never pays: payment is always your tap.</p>
+        <p>I show my best pick and a short ranked list, each with every fee included. Tap one to see what I checked; sort by cheapest, fastest or top rated. Saying &ldquo;yes&rdquo; never pays: payment is always your tap.</p>
         <p>Food pictures are illustrations until we have real photos of that exact dish.</p>
         <p>
           This is a prototype. Restaurants, riders and the business name are placeholders, and payments are simulated:

@@ -16,6 +16,7 @@ import type {
   OptionCard,
   OrdersService,
   Quote,
+  Restaurant,
   Usual,
 } from "@newworld/orders/types";
 
@@ -187,6 +188,11 @@ export class GuardedTools {
   /** Read-only catalogue lookup (for words about a card, never for carting). */
   dish(dishId: string): Dish | undefined {
     return this.orders.getDish(dishId);
+  }
+
+  /** Read-only restaurant lookup (for trust facts on a card, never for carting). */
+  restaurant(restaurantId: string): Restaurant | undefined {
+    return this.orders.getRestaurant(restaurantId)?.restaurant;
   }
 
   restaurantName(restaurantId: string): string {

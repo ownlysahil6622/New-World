@@ -61,3 +61,18 @@ Steve's product rules; listed in `holdout.json` under `movedToTuning`). Julie ow
 
 `evals/fixtures/catalogue.json` is a contract-format snapshot of the first seed menu, so the eval is stable
 while the real seed changes. `evals/fake-orders.ts` implements the contract's pricing rules for tests.
+
+## Round 7: ranked list and trust markers (decision 0004)
+
+- A request that allows choice returns up to 7 options, best first (`options[0]` is the hero); at most two from
+  one restaurant, and the cheapest and closest near-the-cut carts are kept in so the client-side sorts mean
+  something. Exact orders keep at most two; "the usual" and cart edits ("add a drink", "no naan") keep one card;
+  "spicier" / "cheaper" still edit the top two. Every option is quoted; every guard is unchanged.
+- `src/trust.ts`: `match.checks` are real checks (diet, each allergy, spice, budget, history) computed in code;
+  `match.parts` are Spice 30 + Budget 25 + History 25 + Asked-for 20 and sum exactly to `match.score`;
+  `match.reason` is one checkable fact for the row (a near-miss always wins). `social` copies the catalogue's
+  sample ratings; `history.timesOrdered` is the real count. Demo data never enters `match`.
+- Sorts for the UI, no new request: Best match = order as returned; Cheapest = `bill.grandTotalPaise`;
+  Fastest = `eta.maxMinutes`; Top rated = `social.rating`.
+- Evals: `--set round5` (trust; runs with sample ratings on), `--demo` turns sample ratings on for any set.
+  The trust grader (`evals/grade.ts`, `trust()`) runs on every case of every set.
