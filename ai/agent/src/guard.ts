@@ -381,6 +381,7 @@ export class GuardedTools {
         spiceLevel: d.spiceLevel,
         allergens: d.allergens,
         photo: d.photo,
+        ...(Number.isInteger(d.serves) && d.serves > 0 ? { serves: d.serves } : {}),
       };
     });
     const optionId = newId("opt");

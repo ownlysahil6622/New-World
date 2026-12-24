@@ -42,6 +42,7 @@ import type {
 } from "@newworld/orders/types";
 // Round 8: the same hard group gate the real service runs (single source of truth).
 import { checkGroupAssignments } from "@newworld/orders/group";
+import { ist, openAt } from "../src/nudge.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "@newworld/orders/taste";
 
 export class FakeOrdersError extends Error {
@@ -229,6 +230,9 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
         if (!d.available) continue;
         if (!dishAllowed(d, c.tasteProfile, q.excludeAllergens, q.diet)) continue;
         const r = restaurants.get(d.restaurantId)!;
+        // Round 12: the full seed catalogue keeps its opening hours (like the real service), so
+        // "closed now, opens at" can be evaluated. Only with an explicit clock; the fixture set stays clock-free.
+        if (full && opts.now && (q.openNow ?? true) && r.openHours && !openAt(r.openHours, ist(now()).minutes)) continue;
         const km = distance(r, c.address);
         if (km > RADIUS_KM) continue;
         if (q.courses?.length && !q.courses.includes(d.course)) continue;

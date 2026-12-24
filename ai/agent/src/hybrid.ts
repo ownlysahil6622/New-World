@@ -237,6 +237,9 @@ async function writeReply(client: Anthropic, model: string, ctx: PlanContext, te
     const said = moneyMentions(words);
     if (!moneyMentions(reply.text).every((p) => said.includes(p))) return undefined;
   }
+  // Round 12: "closed now, opens at 11:30" is code's fact. A rewrite that drops it, or says "couldn't find", is not kept.
+  const opens = reply.text.match(/closed now\. The earliest opens at (\d{2}:\d{2})/);
+  if (opens && (!/\bclosed\b/i.test(words) || !words.includes(opens[1]!) || /couldn'?t find|can'?t find|no .* near you/i.test(words))) return undefined;
   // A veg customer asked for chicken: that sentence is code's and must survive the rewrite.
   const dietNote = reply.text.match(/^You're set to [^.;]+/)?.[0];
   let said = dietNote && !/\bveg|eggetarian/i.test(words) ? `${dietNote}. ${words}` : words;

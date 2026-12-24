@@ -45,7 +45,7 @@ function sourceOf(a?: DishAnswer): string {
   return "From the kitchen's menu";
 }
 
-export function DishQuestions({ short, busy, current, onAsk }: { short?: boolean; busy?: boolean; current?: string; onAsk: (text: string) => void }) {
+export function DishQuestions({ short, busy, current, onAsk, onMic, micLabel }: { short?: boolean; busy?: boolean; current?: string; onAsk: (text: string) => void; onMic?: () => void; micLabel?: string }) {
   return (
     <div className="askchips" role="group" aria-label="Ask about this dish">
       {QUICK_QUESTIONS.map((q) => (
@@ -53,26 +53,32 @@ export function DishQuestions({ short, busy, current, onAsk }: { short?: boolean
           {short ? q.short : q.label}
         </button>
       ))}
+      {/* Round 12 §4.5: a 44 round mic chip replaces the full-width ask field. */}
+      {onMic && (
+        <button type="button" className="chip chip--btn askchip askchip--mic" disabled={busy} onClick={onMic} aria-label={micLabel ?? "Ask about this dish by voice"}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }
 
-/** The answer well (spec §7): orb + serif answer, the source, then small inline actions and Close. */
-export function AnswerWell({
-  a,
-  onAction,
-  onAsk,
-  onClose,
-}: {
-  a: AnswerState;
-  onAction: (x: ReplyAction) => void;
-  /** Re-ask one of the other quick questions in place. */
-  onAsk?: (text: string) => void;
-  onClose: () => void;
-}) {
-  const others = onAsk ? QUICK_QUESTIONS.filter((q) => q.text !== a.q) : [];
+/** The answer's one follow-up: a tweak the agent offered ("Something spicier"), never Order (that is pinned). */
+export function followUpOf(actions?: ReplyAction[]): ReplyAction | undefined {
+  return actions?.find((x) => x.input && x.input.type !== "order_dish");
+}
+
+/**
+ * The answer well (round 12 §4.7): orb + serif answer with the direct answer bold first, the source, then one
+ * row: one follow-up tweak (if the agent has one) left, Close right. The asked chip above stays selected.
+ */
+export function AnswerWell({ a, onAction, onClose }: { a: AnswerState; onAction: (x: ReplyAction) => void; onClose: () => void }) {
   const allergy = a.state === "done" && a.answer?.kind === "allergen" && a.answer.verdict === "yes";
   const [b, rest] = a.state === "done" ? lead(a.text) : ["", ""];
+  const next = a.state === "done" ? followUpOf(a.actions) : undefined;
   // The answer opens where the eye is: scrolled just clear of the pinned stack, never under it.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -97,17 +103,11 @@ export function AnswerWell({
       {a.state === "done" && <p className="answer__src">{sourceOf(a.answer)}</p>}
       {a.state !== "thinking" && (
         <div className="answer__actions">
-          {a.state === "done" &&
-            (a.actions ?? []).slice(0, 3).map((x) => (
-              <button key={x.label} type="button" className="answer__act" onClick={() => onAction(x)}>
-                {x.label}
-              </button>
-            ))}
-          {others.map((q) => (
-            <button key={q.key} type="button" className="answer__act" onClick={() => onAsk!(q.text)}>
-              {q.label}
+          {next && (
+            <button type="button" className="answer__act" onClick={() => onAction(next)}>
+              {next.label}
             </button>
-          ))}
+          )}
           <button type="button" className="answer__act answer__close" onClick={onClose}>
             Close
           </button>

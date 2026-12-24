@@ -105,11 +105,15 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
 }
 
 /** You panel: "Usage tracking: on", "Send to Steve", "Clear my data". */
-export function UsageSection() {
+export function UsageSection({ withClear = true }: { withClear?: boolean } = {}) {
   const [on, setOn] = useState(trackingOn);
   const [count, setCount] = useState(() => events().length);
   const [said, setSaid] = useState("");
-  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    const wiped = () => setCount(0);
+    window.addEventListener("nw:clear-feedback", wiped);
+    return () => window.removeEventListener("nw:clear-feedback", wiped);
+  }, []);
 
   async function send() {
     const text = buildReport();
@@ -160,6 +164,17 @@ export function UsageSection() {
       <p className="t-caption ink3" role="status">
         {said || `${count} ${count === 1 ? "event" : "events"} recorded.`}
       </p>
+      {withClear && <ClearMyData onCleared={() => (setCount(0), setSaid("Cleared."))} />}
+    </section>
+  );
+}
+
+/** "Clear my data": everything recorded on this phone, after a confirm. */
+export function ClearMyData({ onCleared }: { onCleared?: () => void }) {
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <>
       {confirmClear ? (
         <div className="forget" role="alertdialog" aria-label="Clear usage data?">
           <p>Delete everything recorded on this phone? This can't be undone.</p>
@@ -171,9 +186,9 @@ export function UsageSection() {
                 clearEvents();
                 // Steve: "Clear my data" means all of it, including 👍/👎 notes kept in the chat.
                 window.dispatchEvent(new Event("nw:clear-feedback"));
-                setCount(0);
                 setConfirmClear(false);
-                setSaid("Cleared.");
+                setDone(true);
+                onCleared?.();
               }}
             >
               Clear
@@ -188,18 +203,12 @@ export function UsageSection() {
           Clear my data
         </button>
       )}
-    </section>
+      {done && (
+        <p className="t-caption ink3" role="status">
+          Cleared.
+        </p>
+      )}
+    </>
   );
 }
 
-/** One line above the dock, once. Any tap dismisses it (Chat.tsx). */
-export function FirstRunNote({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="firstrun" role="status">
-      <p className="t-caption">Prototype: we record taps to improve it. Change under You.</p>
-      <button type="button" className="btn btn--sm btn--quiet" onClick={onClose}>
-        OK
-      </button>
-    </div>
-  );
-}

@@ -10,6 +10,7 @@ import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
 import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
+import { ist, openAt } from "./nudge.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -335,6 +336,8 @@ export interface PlanContext {
   prepMinutes?: (restaurantId: string) => number | undefined;
   /** Menu-aware language context, built once per turn. */
   lang?: LanguageContext;
+  /** The agent's clock (round 12: "closed now, opens at"). Defaults to the real time. */
+  clock?: () => Date;
 }
 
 export interface Plan {
@@ -1257,13 +1260,17 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
   const { tools } = ctx;
   const kws = req.keywords;
   let why = `Nothing fits ${ask} near you right now`;
+  let closed: { what: string; opensAt: string } | undefined;
   if (kws.length) {
     const what = kws[0]!;
     // The dish itself must carry the word: a ramen at a kitchen whose cuisines list "sushi" is not sushi.
     const safeKw = collectHits(tools, req).some((h) => `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase().includes(what));
     // Never "Nothing fits under ₹250 ... the closest is ₹125": say which asked-for food did not fit.
     if (safeKw) why = `Nothing with ${what} fits ${ask} near you right now`;
-    if (!safeKw) {
+    // Round 12: the dish exists, the kitchens are just closed. Say so, with the earliest opening time.
+    const shut = !safeKw ? closedNow(ctx, req, what) : undefined;
+    if (shut) closed = shut;
+    else if (!safeKw) {
       const blocked = tools.ruledOut(plan.restaurantIds).filter((r) => `${r.dish.name} ${r.dish.tags.join(" ")}`.toLowerCase().includes(what));
       if (blocked.length) {
         const allergens = [...new Set(blocked.flatMap((r) => r.allergens))].map((a) => ALLERGEN_SAY[a]);
@@ -1289,6 +1296,15 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
   const keepParts = hasDietNeed(req.parts);
   if (req.parts?.length && !keepParts) tries.push({ req: { ...req, parts: undefined }, change: "all" });
   if (tries.length > 1) tries.push({ req: { ...req, budgetPaise: undefined, keywords: [], spice: undefined, light: undefined, meal: undefined, parts: keepParts ? req.parts : undefined, exact: undefined }, change: "all" });
+  // Round 12: the dish exists but its kitchens are closed. Only the dish is dropped: the closest is
+  // something open now that keeps every other ask (diet, allergies, budget, spice, group).
+  const dishless: ParsedRequest = { ...req, keywords: [], dishForms: undefined, named: undefined, exact: undefined };
+  if (closed) {
+    why = `${cap(closed.what)} kitchens near you are closed now. The earliest opens at ${closed.opensAt}.`;
+    tries.splice(0, tries.length, { req: dishless, change: "dish" });
+    // "Something else" or "Something light" next refines this, never the closed dish again.
+    tools.state.lastRequest = { ...dishless, kind: "order" };
+  }
 
   for (const t of tries) {
     const p = planCandidates(ctx, t.req);
@@ -1335,6 +1351,12 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
           suggestions: [...new Set([...chips, "Yes, show it"])].slice(0, 3),
         };
       }
+      if (closed) {
+        return {
+          text: `${why} Open now nearby: ${what} at ${c.restaurantName}, ${rupees(total)} all in. Want that instead?`,
+          suggestions: ["Yes, show it", "Something else", "Something light"],
+        };
+      }
       chips.push("Something light", "The usual");
       return {
         text: `${why}; the closest is ${what} at ${c.restaurantName}, ${rupees(total)} all in. Want that instead?`,
@@ -1342,10 +1364,44 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       };
     }
   }
+  if (closed) return { text: `${why} Nothing else that suits you is open right now.`, suggestions: ["Try something else", "The usual"] };
   return {
     text: `${why}, and nothing close either. Try a different dish or a bigger budget.`,
     suggestions: ["Something light", "The usual", "Dinner for two under ₹800"],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Round 12: closed, not missing. Late at night "momos" must not say "I couldn't find momos" when
+// momo kitchens exist and are only closed. Same diet and allergy filters as every search (the
+// guarded searchMenu applies them); Jain and "not X" tweaks too. Nothing closed is ever carted.
+// ---------------------------------------------------------------------------
+
+function closedNow(ctx: PlanContext, req: ParsedRequest, what: string): { what: string; opensAt: string } | undefined {
+  const { tools } = ctx;
+  const nowMin = ist(ctx.clock?.() ?? new Date()).minutes;
+  const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
+  const exD = new Set(req.excludeDishIds ?? []);
+  let best: { wait: number; opensAt: string } | undefined;
+  const seen = new Set<string>();
+  // "sushi" is also maki and nigiri; the dish itself must carry the word (a ramen is not sushi).
+  const words = [...new Set([what, ...(FOOD_ALIASES[what] ?? [])])];
+  for (const text of words) for (const course of ALL_COURSES) {
+    for (const h of tools.searchMenu({ diet: req.diet, excludeAllergens: req.allergens, courses: [course], text, openNow: false, limit: 50 })) {
+      if (seen.has(h.restaurant.id)) continue;
+      const name = `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase();
+      if (!words.some((w) => name.includes(w))) continue;
+      if ((req.jain && !isJain(h)) || excludedBy(h, req.excludeKeywords) || exD.has(h.dish.id) || h.restaurant.cuisines.some((x) => exC.has(x.toLowerCase()))) continue;
+      if (req.vegan && h.dish.allergens.some((a) => a === "dairy" || a === "egg")) continue;
+      const hours = tools.restaurant(h.restaurant.id)?.openHours;
+      if (!hours || openAt(hours, nowMin)) continue;
+      seen.add(h.restaurant.id);
+      const [hh, mm] = hours.open.split(":").map(Number);
+      const wait = ((hh ?? 0) * 60 + (mm ?? 0) - nowMin + 1440) % 1440;
+      if (!best || wait < best.wait) best = { wait, opensAt: hours.open };
+    }
+  }
+  return best ? { what, opensAt: best.opensAt } : undefined;
 }
 
 // ---------------------------------------------------------------------------

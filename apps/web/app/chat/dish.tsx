@@ -167,12 +167,12 @@ export function DishSheet({
               <div className="actionbar__row">
                 <Stepper qty={qty} name={dish.name} min={min} onChange={onQty!} />
                 <button type="button" className="btn btn--solid" onClick={onClose}>
-                  Done · <span className="num">{rupees(dish.pricePaise! * qty)}</span>
+                  <span className="num">Done · {rupees(dish.pricePaise! * qty)}</span>
                 </button>
               </div>
             ) : (
               <button type="button" className="btn btn--solid" onClick={() => onQty!(1)}>
-                Add · <span className="num">{rupees(dish.pricePaise!)}</span>
+                <span className="num">Add · {rupees(dish.pricePaise!)}</span>
               </button>
             )
           ) : (

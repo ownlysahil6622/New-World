@@ -201,14 +201,7 @@ export function Tracker({
           </p>
         ) : (
           <>
-            {p.delivered && (
-              <p className="t-headline trackcard__arrived" role="alert">
-                Your food is at the door. Enjoy your meal.
-              </p>
-            )}
-            <p className="t-eyebrow ink3">
-              {order.restaurantName} · {p.delivered ? `Delivered ${clock(new Date(at(order, "delivered") ?? now))}` : rider && p.step >= 2 ? `${rider.name} has it` : cur}
-            </p>
+            {/* Round 12 §4.10: the minutes lead; the status says it once, in the assistant's voice. */}
             <div className="trackcard__big">
               <p className="t-hero num" aria-live="polite" aria-atomic="true">
                 {p.delivered ? (
@@ -220,18 +213,24 @@ export function Tracker({
                   </>
                 )}
               </p>
-              {!p.delivered && (
-                <p className="t-label ink2 num trackcard__when">
-                  at your door
-                  <br />
-                  about {clock(new Date(p.dueAt))}
-                </p>
-              )}
+              <p className="t-caption ink3 num trackcard__when">
+                {p.delivered ? `at ${clock(new Date(at(order, "delivered") ?? now))}` : `at your door about ${clock(new Date(p.dueAt))}`}
+              </p>
             </div>
-            <p className="t-caption ink3 num">
-              {items} {items === 1 ? "item" : "items"} · {rupees(order.bill.grandTotalPaise)} paid (test){fastGuess && !p.delivered ? " · demo speed" : ""}
+            <p className="t-voice trackcard__status" role={p.delivered ? "alert" : undefined}>
+              {p.delivered
+                ? "Your food is at the door. Enjoy your meal."
+                : p.step <= 0
+                  ? `${order.restaurantName} has your order.`
+                  : p.step === 1
+                    ? `${order.restaurantName} is cooking it.`
+                    : rider
+                      ? p.step === 2
+                        ? `${rider.name} has picked it up.`
+                        : `${rider.name} is almost there.`
+                      : "It's on the way."}
             </p>
-            <ol className="steps steps--labelled">
+            <ol className="steps steps--labelled" aria-label={`Step ${Math.min(p.step, 4) + 1} of 5: ${cur}`}>
               {TRACK_STEPS.map((label, i) => {
                 const state = i < p.step || p.delivered ? "done" : i === p.step ? "now" : "todo";
                 const s: OrderStatus[] = [["paid", "accepted"], ["preparing"], ["picked_up"], ["arriving"], ["delivered"]][i] as OrderStatus[];
@@ -239,7 +238,8 @@ export function Tracker({
                 return (
                   <li key={label} data-state={state} aria-current={state === "now" ? "step" : undefined}>
                     <i aria-hidden="true" />
-                    <span>{label}</span>
+                    {/* Only the current step is named (the status line says the rest). */}
+                    {state === "now" && <span>{label}</span>}
                     {state !== "todo" && t !== undefined && <time className="sr-only">{clock(new Date(t))}</time>}
                   </li>
                 );
@@ -281,6 +281,9 @@ export function Tracker({
                       : "We'll buzz and show it here when it arrives."}
                 </p>
               ))}
+            <p className="t-caption ink3 num trackcard__meta">
+              {items} {items === 1 ? "item" : "items"} · {rupees(order.bill.grandTotalPaise)} paid (test){fastGuess && !p.delivered ? " · demo speed" : ""}
+            </p>
             {p.delivered && (
               <div className="trackcard__done">
                 <ReportIssue orderId={order.id} creditedPaise={creditedPaise} onReport={onReport} />

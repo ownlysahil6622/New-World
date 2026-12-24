@@ -11,11 +11,11 @@ export const TWEAK_WORDS: Record<Tweak, string> = {
   cheaper: "Cheaper",
   milder: "Milder",
   lighter: "Lighter",
-  different_cuisine: "Different cuisine",
+  different_cuisine: "Other cuisine",
 };
 const TWEAK_ORDER: Tweak[] = ["cheaper", "milder", "lighter", "different_cuisine"];
 
-/** Cheaper · Milder · Lighter · Different cuisine: only the ones the agent says can still change something. */
+/** Cheaper · Milder · Lighter · Other cuisine: only the ones the agent says can still change something. */
 export function TweakChips({ tweaks, busy, onTweak }: { tweaks: Tweak[]; busy: boolean; onTweak: (t: Tweak) => void }) {
   const list = TWEAK_ORDER.filter((t) => tweaks.includes(t));
   if (!list.length) return null;
@@ -151,7 +151,8 @@ export function TookSheet({
 export function FirstBill({ lines }: { lines: FirstBillLines }) {
   return (
     <ul className="firstbill" aria-label="Checked for your first order">
-      {[lines.allIn, lines.allergies, lines.promise].map((t) => (
+      {/* The tick is drawn once: the service's "✓" at the end of a line is not repeated. */}
+      {[lines.allergies, lines.allIn, lines.promise].map((x) => x.replace(/\s*✓\s*$/, "")).map((t) => (
         <li key={t}>
           <svg className="res-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 8.5l3 3L13 4.5" />

@@ -41,6 +41,44 @@
       ],
       "port": 3301,
       "url": "http://localhost:3301"
+    },
+    {
+      "name": "web-3420",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@newworld/web",
+        "--",
+        "-p",
+        "3420"
+      ],
+      "env": {
+        "AGENT_MODE": "rules",
+        "NEXT_DIST_DIR": ".next-3420",
+        "TRACKING_SPEED": "300"
+      },
+      "port": 3420
+    },
+    {
+      "name": "web-3440",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@newworld/web",
+        "--",
+        "-p",
+        "3440"
+      ],
+      "env": {
+        "AGENT_MODE": "rules",
+        "NEXT_DIST_DIR": ".next-3440",
+        "TRACKING_SPEED": "300"
+      },
+      "port": 3440
     }
   ]
 }

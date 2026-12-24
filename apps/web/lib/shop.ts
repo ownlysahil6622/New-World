@@ -1,7 +1,7 @@
 // Explore, cart and orders history: the "browse and tap" path next to talking.
 // Shared by the API routes (server) and lib/browser/backend.ts (GitHub Pages build), so both
 // modes return the same shapes. Pure functions over the order service; no state of its own.
-import { computeEta, dietAllows, type OrdersServiceImpl } from "@newworld/orders";
+import { computeEta, dietAllows, reviewsForProfile, type OrdersServiceImpl } from "@newworld/orders";
 import type { Bill, CartLine, ConfirmationCard, Dish, Eta, QuoteLine, RestaurantReview } from "@newworld/orders/types";
 import { allergenWords } from "./format";
 
@@ -109,7 +109,8 @@ export function catalogue(orders: OrdersServiceImpl, customerId: string): Catalo
       ratingCount: r.ratingCount,
       onTimePct: r.onTimePct,
       hygiene: r.hygiene,
-      reviews: r.reviews,
+      // Round 12: only reviews of dishes this customer can eat (server side; none left means none shown).
+      reviews: reviewsForProfile(r.reviews, dishes, { diet, allergens, ...strict }),
       dishes,
     };
   });

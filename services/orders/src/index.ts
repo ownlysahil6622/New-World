@@ -32,6 +32,7 @@ export {
   type NewCustomerInput,
   type ServiceArea,
 } from "./service.ts";
+export { dishFitsProfile, reviewsForProfile, type ReviewProfile } from "./reviews.ts";
 export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, lightTagProblems, loadCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";
 export { GROUP_MAX, GROUP_MIN, GROUP_SHARED_LABEL, checkGroupAssignments, validateGroup } from "./group.ts";
