@@ -3,9 +3,9 @@
 // Real things first (price, what we checked, what we promise), then what others say, which is sample
 // data and says so once. Every number comes from the reply, the quote or the catalogue; a missing
 // marker renders nothing.
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Bill, MatchCheck, OptionCard } from "@newworld/orders/types";
+import type { Bill, MatchCheck, OptionCard, ReplyAction } from "@newworld/orders/types";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { allergenWords, etaRange, rupees } from "../../lib/format";
 import { useDialog } from "./a11y";
@@ -15,6 +15,55 @@ import { DishTile, familyFor } from "./tiles";
 import { creditOf } from "./support";
 import { CheckMark, MatchRing, etaOf, fmtCount, nameOf, totalOf } from "./results";
 import { forWords, groupOf, mealOf, partyLine } from "./round8";
+import { AnswerWell, DishQuestions, type AnswerState } from "./answers";
+import { MicIcon, SendIcon } from "./composer";
+
+/** Round 11: asking about this dish from inside the sheet. Text and voice carry `focus` (decision 0007 §1.6). */
+export interface SheetAsk {
+  answer?: AnswerState;
+  busy: boolean;
+  onAsk: (text: string) => void;
+  /** Mic pressed inside the sheet: the spoken question is about this dish. Absent without voice. */
+  onMic?: () => void;
+  onAnswerClose: () => void;
+  onAction: (a: ReplyAction) => void;
+}
+
+function SheetAskBlock({ ask, name }: { ask: SheetAsk; name: string }) {
+  const [q, setQ] = useState("");
+  const has = q.trim().length > 0;
+  return (
+    <div className="tr__ask">
+      <DishQuestions busy={ask.busy || ask.answer?.state === "thinking"} current={ask.answer?.q} onAsk={ask.onAsk} />
+      {ask.answer && <AnswerWell a={ask.answer} onAction={ask.onAction} onClose={ask.onAnswerClose} />}
+      <form
+        className="composer composer--inline"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!has) return;
+          ask.onAsk(q.trim());
+          setQ("");
+        }}
+      >
+        <div className="composer__box">
+          <label htmlFor="tr-ask" className="sr-only">
+            Ask about {name}
+          </label>
+          <input id="tr-ask" className="composer__field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this dish" autoComplete="off" enterKeyHint="send" />
+          {has || !ask.onMic ? (
+            <button type="submit" className="composer__btn composer__btn--quiet" aria-label="Ask" disabled={!has || ask.busy}>
+              <SendIcon />
+            </button>
+          ) : (
+            <button type="button" className="composer__btn composer__btn--quiet" aria-label={`Ask about ${name} by voice`} onClick={ask.onMic}>
+              <MicIcon />
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
 
 export const SAMPLE_LINE = "Ratings and reviews are sample data in this prototype.";
 
@@ -83,7 +132,9 @@ export function TrustSheet({
   onMenu,
   onOrder,
   onClose,
+  dishAsk,
 }: {
+  dishAsk?: SheetAsk;
   card: OptionCard;
   quote?: CardQuote;
   qtys?: Record<string, number>;
@@ -146,7 +197,7 @@ export function TrustSheet({
           <div className="tr__art">
             {first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
             <span className="grabber grabber--on-art" aria-hidden="true" />
-            <button type="button" className="btn btn--sm btn--glass-dark dish__close" onClick={onClose} aria-label="Close details">
+            <button type="button" className="btn btn--sm btn--secondary dish__close" onClick={onClose} aria-label="Close details">
               Close
             </button>
           </div>
@@ -157,6 +208,7 @@ export function TrustSheet({
               <span>{name}</span>
             </h2>
             {description && <p className="tr__desc ink2">{description}</p>}
+            {dishAsk && <SheetAskBlock ask={dishAsk} name={name} />}
             {(!single || group) && (
               <ul className="tr__dishes" aria-label={group ? "What's in it and who it's for" : "What's in it"}>
                 {card.dishes.map((d) => (

@@ -78,6 +78,11 @@ npm run eval -w @newworld/agent -- --set holdout --mode claude         # PAID (a
 npm run eval:live                                  # same, key read from apps/web/.env.local
 ```
 
+Every set runs on a fixed clock (Wednesday 19:30 in Bengaluru) unless a case sets its own `now`, so opening
+hours and meal slots never depend on when you run it; `--now <ISO>` overrides. On `--service real` a case may carry
+`real: { expect, why }` when the seed catalogue makes the fake-catalogue expectation impossible (for example the seed
+has sushi). The `why` says what differs; safety graders are never relaxed. The summary lists them as `seedExpectations`.
+
 `evals/holdout.json` turns `holdout-requests.md` into checks. Do not tune on it: a case used for tuning moves to
 `requests.jsonl` and Julie writes a fresh one. **Moved to tuning (2026-12-23): h04, h05, h06, h22, h27** (used for
 Steve's product rules; listed in `holdout.json` under `movedToTuning`). Julie owes 5 replacement allergy cases.
@@ -99,3 +104,15 @@ while the real seed changes. `evals/fake-orders.ts` implements the contract's pr
   Fastest = `eta.maxMinutes`; Top rated = `social.rating`.
 - Evals: `--set round5` (trust; runs with sample ratings on), `--demo` turns sample ratings on for any set.
   The trust grader (`evals/grade.ts`, `trust()`) runs on every case of every set.
+
+## Round 11: dish answers and "Not this" (decisions 0007, 0008)
+
+- `src/answer.ts`: "Is dal makhani spicy?" runs first in the text branch, in every mode, before picks and edits.
+  Templates over dish fields only; description text word for word; "the menu doesn't say" for unknowns;
+  every answer checks diet, profile and chat allergens; blocked dishes get no "Order this". Also `order_dish`
+  (opens the bill, never pays) and `similar` (2 cards, usual checks).
+- `src/dismiss.ts`: `dismiss` puts one fresh card in the same slot (never a dish shown or dismissed in this
+  conversation), `undo_dismiss` restores the latest one. Reason row (Too spicy / Too pricey / Different cuisine)
+  after 2 dismissals in a row. Conversation only: no taste signal, note or profile change.
+- `src/language/ingredients.ts`: the ingredient words the A3 grader checks.
+- Evals: `--set round11` (38 cases) runs on `evals/fixtures/catalogue-seed.json`, a snapshot of the full seed.

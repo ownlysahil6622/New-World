@@ -12,6 +12,10 @@ const COUNT_WORDS: Partial<Record<keyof MetricsSummary["counts"], string>> = {
   paid: "Orders paid",
   reorder: "Orders again",
   door_answer: "Answers at the door",
+  // Round 11 (decision 0007 G10): counts only.
+  dish_question: "Questions about a dish",
+  dismissed: "Picks removed (Not this)",
+  undo_dismiss: "Removals undone",
 };
 
 /** Round 9 (decision 0006): the first-order funnel, step by step. */

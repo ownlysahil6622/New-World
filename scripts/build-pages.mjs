@@ -16,8 +16,9 @@ const web = join(root, "apps/web");
 const out = join(web, "out");
 const base = process.env.PAGES_BASE_PATH ?? "/New-World";
 
-const BRAND = "#A8401F"; // --nw-brand (terracotta), docs/design/tokens.css
-const PAPER = "#F6F1E8"; // --nw-bg-chat
+// Round 11 (docs/design/round11-light-spec.md): one light theme. Canvas and accent from tokens-2030.css.
+const BRAND = "#B5532C"; // --accent (clay); white on it 4.95:1
+const PAPER = "#FAF7F2"; // --bg (ivory canvas)
 const ON_BRAND = "#FFFFFF"; // --nw-on-brand
 
 // ---------- 1. Static export (build folder is the output, so a running dev server's .next is untouched) ----------
@@ -135,7 +136,7 @@ const manifest = {
   display: "standalone",
   orientation: "portrait",
   background_color: PAPER,
-  theme_color: BRAND,
+  theme_color: PAPER, // matches the page and the meta theme-color in layout.tsx
   lang: "en-IN",
   icons: [
     { src: `${base}/icons/icon-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },

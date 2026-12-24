@@ -1,13 +1,15 @@
 // Validates ChatInput from the wire. Shared by POST /api/chat and the browser backend, so both
 // builds accept exactly the same inputs. Unknown fields are dropped: in particular a `took` input
 // can never carry allergens into the agent (build plan 0006 §6, rule 2).
-import type { ChatInput, DietChoice, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
+import type { ChatFocus, ChatInput, DietChoice, SimilarTweak, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
 
 export const TWEAKS: readonly Tweak[] = ["cheaper", "milder", "lighter", "different_cuisine"];
 const DIET_CHOICES: readonly DietChoice[] = ["veg", "non_veg", "egg", "jain", "vegan"];
 const MAX_BUDGET_PAISE = 10_000_000; // ₹1,00,000
 const MAX_PEOPLE = 20;
 const MAX_ID = 100;
+const MAX_QTY = 20; // same cap as MAX_QTY_PER_LINE in services/orders
+const SIMILAR_TWEAKS: readonly SimilarTweak[] = [...TWEAKS, "without_allergen", "veg"];
 
 export class ChatInputError extends Error {
   readonly code = "bad_request" as const;
@@ -47,13 +49,45 @@ function tookFields(v: unknown): TookLine["fields"] {
   return out;
 }
 
+/**
+ * Round 11: `focus` is a hint from the open trust sheet. A malformed one is dropped, never an
+ * error, so the question still gets answered (decision 0007 §1.6). Ids are checked by the agent.
+ */
+function focus(v: unknown): ChatFocus | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const f = v as Record<string, unknown>;
+  const ok = (x: unknown): x is string => typeof x === "string" && x.trim() !== "" && x.length <= MAX_ID;
+  const out: ChatFocus = {};
+  if (ok(f.optionId)) out.optionId = f.optionId;
+  if (ok(f.dishId)) out.dishId = f.dishId;
+  return out.optionId || out.dishId ? out : undefined;
+}
+
 export function parseChatInput(v: unknown): ChatInput {
   const i = (v ?? {}) as Record<string, unknown>;
   switch (i.type) {
     case "text": {
       if (typeof i.text !== "string" || i.text.trim() === "") throw bad("input.text is required.");
-      return { type: "text", text: i.text.slice(0, 1000) };
+      const f = focus(i.focus);
+      return f ? { type: "text", text: i.text.slice(0, 1000), focus: f } : { type: "text", text: i.text.slice(0, 1000) };
     }
+    // Round 11 (decision 0007 §1.5, §2.1)
+    case "order_dish": {
+      const dishId = id(i.dishId, "input.dishId");
+      if (i.qty === undefined || i.qty === null) return { type: "order_dish", dishId };
+      if (typeof i.qty !== "number" || !Number.isInteger(i.qty) || i.qty < 1 || i.qty > MAX_QTY) throw bad(`input.qty must be 1 to ${MAX_QTY}.`);
+      return { type: "order_dish", dishId, qty: i.qty };
+    }
+    case "similar": {
+      const dishId = id(i.dishId, "input.dishId");
+      if (i.tweak === undefined || i.tweak === null) return { type: "similar", dishId };
+      if (!SIMILAR_TWEAKS.includes(i.tweak as SimilarTweak)) throw bad(`input.tweak must be one of: ${SIMILAR_TWEAKS.join(", ")}.`);
+      return { type: "similar", dishId, tweak: i.tweak as SimilarTweak };
+    }
+    case "dismiss":
+      return { type: "dismiss", optionId: id(i.optionId, "input.optionId") };
+    case "undo_dismiss":
+      return { type: "undo_dismiss", optionId: id(i.optionId, "input.optionId") };
     case "choose_option":
       return { type: "choose_option", optionId: id(i.optionId, "input.optionId") };
     case "reorder_usual":
@@ -70,6 +104,6 @@ export function parseChatInput(v: unknown): ChatInput {
         ? { type: "first_picks" }
         : { type: "first_picks", excludeDishId: id(i.excludeDishId, "input.excludeDishId") };
     default:
-      throw bad("input.type must be text, choose_option, reorder_usual, remove_dish, tweak, took or first_picks.");
+      throw bad("input.type must be text, choose_option, reorder_usual, remove_dish, tweak, took, first_picks, order_dish, similar, dismiss or undo_dismiss.");
   }
 }

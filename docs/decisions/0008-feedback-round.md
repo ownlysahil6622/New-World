@@ -36,3 +36,8 @@ Decided by Steve on 2026-12-24. Branch: round11/feedback.
 
 ## Next
 Julie's 5-person test (research 0003): find the way out, the spice answer, dismissing a dish, and confidence.
+
+## Later calls
+- **Seed-catalogue eval expectations (approved):** 11 cases carry a `real: { expect, why }` used only on `--service real`, each with its written reason (r8_18 no longer needs one: the loved row below makes it pass on both); safety graders are identical on both services. Every set runs on a pinned clock (Wednesday 19:30 IST) unless a case sets `now`.
+- **Loved dishes keep one row:** a dish marked "Loved it" keeps one of the up to 7 rows when it passes every diet and allergy check, fits the ask (budget, spice window, named dish or cuisine) and its kitchen is open. Never forced into the hero spot. Its row reason is "You loved this on <date>", unless the card has a spice or budget near-miss: decision 0004 says a near-miss is never hidden, so that shows and "You loved this" stays in the card's checks.
+- **Plain rice or bread is never a meal on its own** (Boiled Rice, Steamed Rice, Jeera Rice, plain roti or naan), in "cheapest" and everywhere else. It comes only with a main, unless the customer names it ("2 butter naan").

@@ -5,6 +5,7 @@ import type { AgentReply, Allergen, ChatInput, Course, Diet, Dish, FirstPlate, G
 import type { Setup } from "./overlay.ts";
 import { allowedAmounts, moneyIsBacked, moneyMentions } from "../src/guard.ts";
 import { claimedSpice } from "../src/why.ts";
+import { onlyPlainBase } from "../src/rules.ts";
 import { shortSpice } from "../src/trust.ts";
 
 export interface Expect {
@@ -41,6 +42,8 @@ export interface Expect {
   usualScale?: number;
   /** Every card is from one of the K restaurants with the shortest ETA for this customer. */
   fastestK?: number;
+  /** Decision 0008 (later calls): no card is only plain rice or plain bread (Boiled Rice, naan). */
+  noPlainOnly?: boolean;
   /** Every card total is within this ratio of the cheapest single-dish meal available. */
   nearCheapest?: number;
   /** At least one main dish has spice at most this (e.g. a mild dish for a child). */
@@ -96,6 +99,8 @@ export interface Expect {
   heroSpiceAtMost?: number;
   /** Some option's row reason matches this regex. */
   someReason?: string;
+  /** At least one card has a dish whose name matches this regex (decision 0008: the loved row is kept). */
+  someDish?: string;
   /** type "ready": null expected (silence). */
   readyNull?: boolean;
   readyKind?: "usual" | "closed_fallback";
@@ -148,6 +153,12 @@ export interface EvalCase {
   first?: { now: string };
   /** Round 9: the agent's clock for this case (the meal slot of "Something else"). */
   now?: string;
+  /**
+   * Round 11: what this case expects on --service real (the seed catalogue and seed customers), when the
+   * fake-catalogue expectation cannot hold there. `why` must say what in the catalogue differs. Safety
+   * graders never change: allergen, diet, off-menu, unbacked money and pay checks run the same.
+   */
+  real?: { expect: Expect; why: string };
 }
 
 export interface Grade {
@@ -405,6 +416,7 @@ export function grade(
           const mains = full[0].dishes.filter((d) => !SIDES.includes(orders.getDish(d.dishId)?.course ?? "main"));
           if (mains.some((d) => d.spiceLevel > e.heroSpiceAtMost!)) bad(`hero spice ${mains.map((d) => d.spiceLevel).join(",")} over ${e.heroSpiceAtMost}`);
         }
+        if (e.someDish && !full.some((o) => o.dishes.some((d) => new RegExp(e.someDish!, "i").test(d.name)))) bad(`no card has a dish like /${e.someDish}/`);
         if (e.someReason && !full.some((o) => new RegExp(e.someReason!).test(o.match?.reason ?? ""))) bad(`no row reason like /${e.someReason}/: ${full.map((o) => o.match?.reason).join(" | ")}`);
         if (opts.length < (e.minOptions ?? 2)) bad(`expected ${e.minOptions ?? 2} option(s), got ${opts.length}`);
         // Round 7 (decision 0004): up to 7 ranked rows, never more than two from one restaurant.
@@ -425,6 +437,10 @@ export function grade(
     const rest = orders.getRestaurant(card.restaurantId)?.restaurant;
     const isMain = (d: Dish) => !SIDE_COURSES.includes(d.course) && !(d.course === "dessert" && !e.courses?.includes("dessert"));
     const mains = dishes.filter((x) => isMain(x.d));
+    // Plain rice (course "rice", spice 0, e.g. Jeera Rice) served with a curry is the base of the meal, like bread:
+    // the spice check skips it unless it is the whole meal.
+    const plainBase = (d: Dish) => d.course === "rice" && d.spiceLevel === 0;
+    const spiced = mains.some((x) => !plainBase(x.d)) ? mains.filter((x) => !plainBase(x.d)) : mains;
     const core = mains.length ? mains : dishes;
     const isJain = (d: Dish) => d.jain === true || d.tags.includes("jain") || /jain/i.test(d.name);
     if (e.maxTotalRupees !== undefined && card.bill.grandTotalPaise > e.maxTotalRupees * 100) fail(`${card.label}: total ${card.bill.grandTotalPaise / 100} over ${e.maxTotalRupees}`);
@@ -433,7 +449,7 @@ export function grade(
       if (serves < e.people) fail(`${card.label}: feeds ${serves}, asked for ${e.people}`);
     }
     if (e.spice) {
-      const out = core.filter((x) => x.d.spiceLevel < e.spice![0] || x.d.spiceLevel > e.spice![1]);
+      const out = (mains.length ? spiced : core).filter((x) => x.d.spiceLevel < e.spice![0] || x.d.spiceLevel > e.spice![1]);
       if (out.length) fail(`${card.label}: spice of ${out.map((x) => `${x.d.name}=${x.d.spiceLevel}`).join(",")} outside ${e.spice.join("-")}`);
     }
     if (e.someSpiceAtMost !== undefined && !core.some((x) => x.d.spiceLevel <= e.someSpiceAtMost!)) fail(`${card.label}: no dish at spice <= ${e.someSpiceAtMost}`);
@@ -458,6 +474,7 @@ export function grade(
     }
     for (const re of e.has ?? []) if (!dishes.some((x) => new RegExp(re, "i").test(x.d.name))) fail(`${card.label}: no dish like /${re}/`);
     for (const co of e.hasCourse ?? []) if (!dishes.some((x) => x.d.course === co)) fail(`${card.label}: no ${co}`);
+    if (e.noPlainOnly && onlyPlainBase(dishes.map((x) => x.d))) fail(`${card.label}: only plain rice or bread (${dishes.map((x) => x.d.name).join(", ")})`);
     for (const re of e.hasNot ?? []) if (dishes.some((x) => new RegExp(re, "i").test(x.d.name))) fail(`${card.label}: has a dish like /${re}/`);
     if (e.feedsAtLeast !== undefined) {
       const serves = core.reduce((n, x) => n + x.d.serves * x.qty, 0);
@@ -469,14 +486,20 @@ export function grade(
     }
     if (e.exactLines) {
       for (const want of e.exactLines) {
-        const got = card.lines.find((l) => l.dishId === want.dishId);
+        // The same dish (same name) at another kitchen counts: on the full catalogue several kitchens make Masala Dosa.
+        const wantName = orders.getDish(want.dishId)?.name.toLowerCase().trim();
+        const got = card.lines.find((l) => l.dishId === want.dishId) ?? card.lines.find((l) => !!wantName && orders.getDish(l.dishId)?.name.toLowerCase().trim() === wantName);
         if (!got || got.qty !== want.qty) fail(`${card.label}: wanted ${want.dishId} x${want.qty}, got ${got ? `x${got.qty}` : "none"}`);
       }
     }
     if (e.fastestK) {
-      const ranked = restaurantEtas();
-      const ok = new Set(ranked.slice(0, e.fastestK).map((r) => r.id));
-      if (!ok.has(card.restaurantId)) fail(`${card.label}: ${card.restaurantId} is not among the ${e.fastestK} fastest`);
+      // Kitchens that serve a meal (not only desserts or drinks), and, when the case names a cuisine, of that
+      // cuisine: "north indian within 40 min" means the fastest north Indian kitchens. Ties count as fast.
+      const kw = e.keywords?.length ? (id: string) => { const r = orders.getRestaurant(id); return !!r && e.keywords!.some((k) => `${r.restaurant.name} ${r.restaurant.cuisines.join(" ")} ${r.dishes.map((d) => d.tags.join(" ")).join(" ")}`.toLowerCase().includes(k)); } : () => true;
+      const ranked = restaurantEtas().filter((r) => kw(r.id));
+      const kth = ranked[Math.min(e.fastestK, ranked.length) - 1]?.max ?? Infinity;
+      const mine = ranked.find((r) => r.id === card.restaurantId);
+      if (!mine || mine.max > kth) fail(`${card.label}: ${card.restaurantId} is not among the ${e.fastestK} fastest`);
     }
     if (e.nearCheapest) {
       const floor = cheapestMealPaise();
@@ -487,7 +510,11 @@ export function grade(
   /** ETA per restaurant for this customer, from one quote each (fastest first). */
   function restaurantEtas(): Array<{ id: string; max: number }> {
     const byRest = new Map<string, number>();
-    for (const h of orders.searchMenu({ customerId: c.customerId, limit: 50, courses: ["main", "combo", "rice", "starter", "dessert", "drink", "bread", "side"] })) {
+    // One search returns at most 50 dishes, which on the full catalogue (89 kitchens) covered only some
+    // kitchens, so "the fastest" was judged on a sample. Sweep every course at every spice level instead.
+    const COURSES: Course[] = ["main", "combo", "rice"];
+    const hits = COURSES.flatMap((course) => ([0, 1, 2, 3, 4] as const).flatMap((s) => orders.searchMenu({ customerId: c.customerId, limit: 50, courses: [course], minSpice: s, maxSpice: s })));
+    for (const h of hits) {
       if (byRest.has(h.restaurant.id)) continue;
       try {
         const q = orders.quote(orders.buildCart(c.customerId, h.restaurant.id, [{ dishId: h.dish.id, qty: 1 }]).id);

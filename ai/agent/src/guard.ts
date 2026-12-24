@@ -12,6 +12,7 @@ import type {
   Diet,
   Dish,
   DishHit,
+  DishLookupHit,
   GroupAssignment,
   GroupCardInfo,
   GroupRequest,
@@ -79,6 +80,26 @@ export interface ConversationState {
   tweaksSpent?: string[];
   /** Round 9: the cards of the last option reply, so a tweak that changes nothing can keep them on screen. */
   lastCards?: unknown[];
+  /**
+   * Round 11 ("Not this", decision 0007 §2). Conversation only: never written to the profile or notes.
+   * Optional so conversations saved before round 11 still load.
+   */
+  /** Normalised main-dish names of every card shown in this conversation. */
+  shownDishIds?: Set<string>;
+  /** Normalised main-dish names the customer dismissed in this conversation. */
+  dismissed?: Set<string>;
+  /** Dismissals per kitchen; two or more move that kitchen down the ranking (never out). */
+  dismissedKitchens?: Map<string, number>;
+  /** Dismissals in a row with no other input (the reason row shows from 2). */
+  dismissStreak?: number;
+  /** The latest dismissal, undoable until the next input of any other type. */
+  lastDismissal?: { optionId: string; slot: number; card: unknown; option: { quoteId: string; isUsual: boolean; group?: GroupCardInfo }; replacementId?: string; name: string; restaurantId: string };
+  /** Round 11: the last reply offered the dismiss reason row; a tweak on the next turn is a reason tap (no taste signal). */
+  reasonRowOffered?: boolean;
+  /** Round 11: where the cards on screen came from, so a replacement re-runs the same search. */
+  cardSource?: { kind: "request" } | { kind: "first" } | { kind: "similar"; dishId: string; tweak?: string };
+  /** Round 11 (§1.3 rule 4): the dish the last answer was about, until the next non-question turn. */
+  lastAsked?: { dishId: string; restaurantId: string };
   /** Claude message history (opaque here). */
   llmMessages: unknown[];
   usage: UsageTotals;
@@ -219,6 +240,46 @@ export class GuardedTools {
       }
     }
     return out;
+  }
+
+  /**
+   * Names of every available dish at these kitchens that the customer may eat (diet and allergies,
+   * profile and chat). For understanding words only ("2 butter naan and dal makhani" names two real
+   * dishes): never adds to seenDishIds, so nothing here can be carted without a search that clears it.
+   */
+  menuNames(restaurantIds: Iterable<string>): string[] {
+    const out = new Set<string>();
+    for (const rid of new Set(restaurantIds)) {
+      for (const d of this.orders.getRestaurant(rid)?.dishes ?? []) {
+        if (!d.available) continue;
+        try {
+          assertSafe(d, this.customer, this.state);
+        } catch {
+          continue;
+        }
+        out.add(d.name);
+      }
+    }
+    return [...out];
+  }
+
+  /**
+   * Round 11 (§1.3 rule 5): dishes by name, INCLUDING ones this customer can't eat, so a question
+   * like "does butter chicken have nuts?" gets an honest answer. Never adds to seenDishIds: nothing
+   * returned here can be carted unless it passes assertSafe later (orderDish).
+   */
+  lookupDish(name: string, opts: { openNow?: boolean; limit?: number } = {}): DishLookupHit[] {
+    try {
+      return this.orders.lookupDish({ customerId: this.customer.id, name, openNow: opts.openNow ?? true, limit: opts.limit ?? 20 });
+    } catch {
+      return [];
+    }
+  }
+
+  /** Round 11: a dish the customer asked to order after an answer. Checked here, then it may be carted. */
+  allowDish(d: Dish): void {
+    assertSafe(d, this.customer, this.state);
+    this.state.seenDishIds.add(d.id);
   }
 
   /** Read-only catalogue lookup (for words about a card, never for carting). */

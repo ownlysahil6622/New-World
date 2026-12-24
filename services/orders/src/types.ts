@@ -593,7 +593,49 @@ export interface AgentReply {
   tweaks?: Tweak[];
   /** Round 9: "I took: veg · under ₹500 · mild". Never holds allergens. */
   took?: TookLine;
+  /** Round 11 (decision 0007 §1.5): set when this reply answers a question about one dish. `text` holds the full answer. */
+  answer?: DishAnswer;
+  /** Round 11: at most 3 structured chips, shown in the same row as `suggestions`. */
+  actions?: ReplyAction[];
+  /** Round 11 (§2.2): the optionId whose slot this reply's single card (or nothing) replaces. */
+  replaces?: string;
+  /** Round 11 (§2.4): undo for the latest dismissal. Valid until the next input of any other type. */
+  undo?: { optionId: string; label: string };
 }
+
+// ---------- Round 11: dish answers and "Not this" (decision 0007) ----------
+
+export type QuestionKind =
+  | "spice" | "diet" | "jain" | "vegan" | "allergen" | "ingredient"
+  | "serves" | "price" | "eta" | "rating" | "unknown";
+
+export interface DishAnswer {
+  kind: QuestionKind;
+  dishId: string;
+  restaurantId: string;
+  verdict: "yes" | "no" | "info" | "unknown";
+  /** True when the dish breaks the customer's diet or allergies. The UI shows no Order button. */
+  blocked?: boolean;
+}
+
+/** A chip that sends structured input, so a tap is never re-parsed as text. */
+export interface ReplyAction {
+  /** "Order this", "Something milder", "See dish details". */
+  label: string;
+  /** Sent as-is on tap. */
+  input?: ChatInput;
+  /** UI-only: open the trust sheet for this dish. */
+  open?: { dishId: string; restaurantId: string };
+}
+
+/** What a text input is about while the trust sheet is open (§1.6). Unknown ids are ignored, never an error. */
+export interface ChatFocus {
+  optionId?: string;
+  dishId?: string;
+}
+
+/** `similar` tweak: an ordinary tweak, or "without the allergen that blocked it", or "a veg one like it". */
+export type SimilarTweak = Tweak | "without_allergen" | "veg";
 
 export type AgentMode = "llm" | "rules";
 
@@ -699,7 +741,11 @@ export type MetricEvent =
   | { type: "setup_done"; answer: "nothing" | "chose"; allergenCount: number }
   | { type: "first_food_shown"; via: "hero" | "chat" }
   | { type: "tweak_used"; tweak: Tweak | "took_edit" }
-  | { type: "bill_opened"; first: boolean };
+  | { type: "bill_opened"; first: boolean }
+  // Round 11 (decision 0007 G10): counts only. No dish text, no allergen names.
+  | { type: "dish_question"; kind: QuestionKind; resolved: boolean }
+  | { type: "dismissed"; replaced: boolean }
+  | { type: "undo_dismiss" };
 
 /** Round 9: the seven funnel steps, in order. */
 /** Six steps, each a subset of the one before. Tweaks are optional, so they are a side count, not a step. */
@@ -825,7 +871,8 @@ export interface WalletResponse {
 
 // POST /api/chat
 export type ChatInput =
-  | { type: "text"; text: string }
+  /** Round 11: `focus` is set while a trust sheet is open (decision 0007 §1.6). Old clients omit it. */
+  | { type: "text"; text: string; focus?: ChatFocus }
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }
   /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
@@ -837,7 +884,15 @@ export type ChatInput =
   /** Round 9: "I took" Edit -> Done. Re-runs the last request with these fields overriding. */
   | { type: "took"; fields: TookLine["fields"] }
   /** Round 9: "Something else" on the first plate. Ranked picks for the current slot. */
-  | { type: "first_picks"; excludeDishId?: string };
+  | { type: "first_picks"; excludeDishId?: string }
+  /** Round 11: "Order this" after an answer. assertSafe, cart, quote, ConfirmationCard. Never pays. */
+  | { type: "order_dish"; dishId: string; qty?: number }
+  /** Round 11: "Something milder" / "A veg one like it": 2 option cards, all the usual checks. */
+  | { type: "similar"; dishId: string; tweak?: SimilarTweak }
+  /** Round 11: "Not this" button or swipe left. Handled in code, no model. */
+  | { type: "dismiss"; optionId: string }
+  /** Round 11: Undo on "Removed · Undo". Only the latest dismissal, until the next other input. */
+  | { type: "undo_dismiss"; optionId: string };
 
 export interface ChatRequest {
   customerId: string;
@@ -937,11 +992,38 @@ export interface DishHit {
   distanceKm: number;
 }
 
+/**
+ * Round 11: read-only catalogue lookup by dish name (decision 0007 §1.3 rule 5).
+ * For honest answers only: it also returns dishes the customer can't eat, so it must never feed
+ * carting. Anything carted still goes through the agent's safety checks.
+ */
+export interface DishLookupQuery {
+  customerId: string; // for distance, range and the `conflict` line; never used to hide dishes
+  name: string;
+  /** Default true: only kitchens open now. false also returns closed kitchens (for "closed now, opens at"). */
+  openNow?: boolean;
+  limit?: number; // default 10, max 50
+}
+
+export interface DishLookupHit extends DishHit {
+  /** "exact": normalised name equals the query. "close": every query word matched a name word (typos allowed). */
+  match: "exact" | "close";
+  openNow: boolean;
+  /** Set when the dish breaks the customer's PROFILE diet, Jain/vegan flag or allergens, e.g. "Butter Chicken is non-veg, ...". Chat-only allergens are the agent's job. */
+  conflict?: string;
+}
+
 export interface OrdersService {
   // Catalogue
   searchMenu(q: MenuSearchQuery): DishHit[];
   getRestaurant(id: string): { restaurant: Restaurant; dishes: Dish[] } | undefined;
   getDish(id: string): Dish | undefined;
+  /**
+   * Round 11: dishes by name in kitchens in range. Exact name matches only when any exist, else
+   * close matches. Includes dishes the customer can't eat (with `conflict`). Order: open first,
+   * exact first, nearest first. Never mutates anything. Throws bad_request / not_found.
+   */
+  lookupDish(q: DishLookupQuery): DishLookupHit[];
 
   // Customer
   getCustomer(id: string): Customer | undefined;

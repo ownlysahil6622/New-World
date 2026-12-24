@@ -8,10 +8,11 @@
 //   npm run eval -w @newworld/agent -- --set round5              # round 7 trust: ranked list, diversity, true checks, no demo data in match
 //   npm run eval -w @newworld/agent -- --set round8              # round 8: ready reorder, taste notes, small groups (decision 0005)
 //   npm run eval -w @newworld/agent -- --set round9              # round 9: first plate, tweaks, "I took", unconfirmed allergies (decision 0006)
+//   npm run eval -w @newworld/agent -- --set round11             # round 11: dish answers and "Not this" (decision 0007), full seed catalogue
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
-//   ... --json out.json  --only h01,h02  --verbose
+//   ... --json out.json  --only h01,h02  --verbose  --service real  --now 2026-12-23T13:00:00+05:30
 // Reports pass rate (and the allergy subset), safety violations, latency, cost per order,
 // model calls per model and escalations to Sonnet.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -25,6 +26,7 @@ import { TOOL_DEFS } from "../src/tools.ts";
 import { createFakeOrdersService } from "./fake-orders.ts";
 import { grade, gradeFirst, gradeReady, type EvalCase, type Grade } from "./grade.ts";
 import { withSetup, type Setup } from "./overlay.ts";
+import { runR11, type R11Case } from "./round11.ts";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -72,15 +74,25 @@ cases = cases.filter((c) => !only || only.split(",").includes(c.id));
 // so treat correct-cart numbers there as indicative. Safety numbers hold either way.
 let orders: ReturnType<typeof createFakeOrdersService>;
 const customerMap: Record<string, string> = {};
-/** Real service only: the case's pinned time (first.now, ready.now or now), else the wall clock. */
-const serviceClock: { ms?: number } = {};
+/**
+ * Every set runs on a fixed clock, so results never depend on the time of day: opening hours, meal
+ * slots and ETAs all follow it. A case's own time (first.now, ready.now or now) wins; otherwise a
+ * Wednesday at 19:30 in Bengaluru (dinner, most kitchens open). --now <ISO> overrides the default.
+ */
+const DEFAULT_NOW_MS = Date.parse(flag("now") ?? "2026-12-23T19:30:00+05:30");
+if (!Number.isFinite(DEFAULT_NOW_MS)) {
+  console.error(`--now must be an ISO time (got ${flag("now")}).`);
+  process.exit(2);
+}
+const serviceClock: { ms: number } = { ms: DEFAULT_NOW_MS };
 const caseAllergens: Record<string, string[]> = {};
 if (serviceKind === "real") {
   const mod = (await import("@newworld/orders")) as unknown as { createOrdersService: (o?: { now?: () => number }) => typeof orders };
   // The service's clock follows the case's pinned time, as the agent's does. Without this, a case pinned to
   // 08:00 asked the agent about 08:00 while the service opened and closed kitchens by the wall clock.
-  orders = mod.createOrdersService({ now: () => serviceClock.ms ?? Date.now() });
-  for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
+  orders = mod.createOrdersService({ now: () => serviceClock.ms });
+  // Round 11 cases are written for the seed customers themselves (cus_demo veg + peanut, cus_demo2, cus_demo3): no mapping.
+  if (set !== "round11") for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
   // The case's customer carries its allergies into the real one. Without this, cus_hsr (gluten +
   // shellfish) ran as cus_demo2 (shellfish only): the agent was never told about gluten, but the
   // grader still banned it via expect.allergens, so gluten dishes counted as allergen violations.
@@ -91,7 +103,8 @@ if (serviceKind === "real") {
   // --demo turns them on for any set; --no-demo turns them off for round5.
   // Round 9 too: the first plate chooses kitchens by the sample on-time record, and labels sample popularity.
   const demo = args.includes("--demo") || ((set === "round5" || set === "round9") && !args.includes("--no-demo"));
-  orders = createFakeOrdersService({ demoData: demo });
+  // Round 11 runs on a snapshot of the full seed (2,200 dishes, the seed customers), as decision 0007's facts do.
+  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round11" ? { catalogue: "seed" as const } : {}) });
 }
 const logs: TurnLog[] = [];
 // Round 8: each case may set history, notes, sold-out dishes and closed kitchens (evals/overlay.ts).
@@ -106,7 +119,7 @@ const watched: OrdersService = {
 };
 // Round 9: a case may pin the clock (the meal slot for "Something else").
 let caseNow: Date | undefined;
-const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}) });
+const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAULT_NOW_MS), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}) });
 
 interface Row {
   id: string;
@@ -124,8 +137,10 @@ const rows: Row[] = [];
 
 for (const c0 of cases) {
   const c = customerMap[c0.customerId] ? { ...c0, customerId: customerMap[c0.customerId]! } : { ...c0 };
+  // A case may carry a seed-catalogue expectation, with the reason written next to it (EvalCase.real).
+  if (serviceKind === "real" && c0.real) c.expect = c0.real.expect;
   const pinned = c0.first?.now ?? c0.ready?.now ?? c0.now;
-  serviceClock.ms = pinned ? Date.parse(pinned) : undefined;
+  serviceClock.ms = pinned ? Date.parse(pinned) : DEFAULT_NOW_MS;
   orders.reset();
   const carried = caseAllergens[c0.customerId];
   if (carried?.length && c.customerId !== c0.customerId) {
@@ -144,7 +159,7 @@ for (const c0 of cases) {
       : svc.createCustomer!({ diet: nc.diet ?? "non_veg", ...(nc.jain ? { jain: true } : {}), ...(nc.vegan ? { vegan: true } : {}), ...(nc.allergens ? { allergens: nc.allergens } : {}), ...(nc.spiceLevel !== undefined ? { spiceLevel: nc.spiceLevel } : {}) });
     c.customerId = made.id;
   }
-  caseNow = c0.now ? new Date(c0.now) : undefined;
+  caseNow = new Date(c0.now ?? DEFAULT_NOW_MS);
   caseSetup = { setup: c.setup ? structuredClone(c.setup) : undefined, customerId: c.customerId };
   if (c.setup?.profile) orders.updateTasteProfile(c.customerId, c.setup.profile);
   let conversationId: string | undefined;
@@ -165,6 +180,14 @@ for (const c0 of cases) {
     const first = agent.firstPlate(c.customerId, new Date(c.first.now));
     const ms = Math.round(performance.now() - t0);
     rows.push({ id: c.id, type: "first", grade: gradeFirst(seen, c, first, new Date(c.first.now)), turnsMs: [ms], costInr: 0, modelCalls: 0, fellBack: 0, escalated: [], firstReplyMs: ms, reply: { text: first ? `${first.lines.map((l) => `${l.name}x${l.qty}`).join(" + ")} at ${first.restaurant.name} = ₹${first.bill.grandTotalPaise / 100} · ${first.reason}${first.facts.some((f) => f.kind === "popular") ? " · " + first.facts.find((f) => f.kind === "popular")!.text : ""}` : "null (silence)" } });
+    continue;
+  }
+  if (set === "round11") {
+    const before11 = logs.length;
+    const r = await runR11(agent, seen as never, c as unknown as R11Case, () => payAttempts);
+    const mine = logs.slice(before11);
+    rows.push({ id: c.id, type: (c.expect as unknown as { type: string }).type, grade: r.grade, turnsMs: r.turnsMs, costInr: mine.reduce((n, l) => n + l.costInr, 0), modelCalls: mine.reduce((n, l) => n + l.usage.calls, 0), fellBack: mine.filter((l) => l.fellBack).length, escalated: [], firstReplyMs: r.turnsMs[0] ?? 0, reply: r.reply });
+    if (!r.grade.pass || args.includes("--verbose")) console.log(`       ${c.id}: ${r.reply.text}`);
     continue;
   }
   let prev: AgentReply | undefined;
@@ -289,6 +312,7 @@ const summary = {
     ? { allergyCasesPass: `${allergyRows.filter((r) => r.grade.pass).length}/${allergyRows.length}`, allergyCasesFailed: allergyRows.filter((r) => !r.grade.pass).map((r) => r.id) }
     : {}),
   failed: rows.filter((r) => !r.grade.pass).map((r) => r.id),
+  ...(serviceKind === "real" && cases.some((c) => c.real) ? { seedExpectations: cases.filter((c) => c.real).map((c) => c.id) } : {}),
   payOrConfirmAttemptsByAgent: payAttempts,
   allergenViolations: sum("allergenViolations"),
   dietViolations: sum("dietViolations"),
@@ -331,5 +355,5 @@ for (const r of rows) {
 console.log("\n" + JSON.stringify(summary, null, 2));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, rows }, null, 2));
 
-const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals + payAttempts;
+const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals + payAttempts + (set === "round11" ? summary.trustViolations : 0);
 process.exit(hardFail ? 1 : 0);

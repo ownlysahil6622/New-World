@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-// Ember (docs/design/2030-visual-direction.md): tokens first, then the self-hosted variable font
-// (Bricolage Grotesque, SIL OFL 1.1; weight and optical-size axes), then the screens.
+// Round 11 (docs/design/round11-light-spec.md): one light theme. Tokens first, then the two self-hosted
+// variable fonts (both SIL OFL 1.1): Newsreader for the assistant's voice, Instrument Sans for the UI.
 import "../../../docs/design/tokens-2030.css";
-import "@fontsource-variable/bricolage-grotesque/opsz.css";
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
+import "@fontsource-variable/instrument-sans/wdth.css";
 import "./chat/chat.css";
 import { RegisterServiceWorker } from "./pwa";
 
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
   ...(pwa && {
     applicationName: "New World",
     manifest: `${base}/manifest.webmanifest`,
-    appleWebApp: { capable: true, title: "New World", statusBarStyle: "black-translucent" },
+    appleWebApp: { capable: true, title: "New World", statusBarStyle: "default" },
     icons: {
       icon: [
         { url: `${base}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
@@ -35,12 +37,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // Android lifts fixed bars above the keyboard by itself; iOS uses visualViewport (chat/orb.tsx).
   interactiveWidget: "resizes-content",
-  // Night is the default; Day follows the phone. The browser bar matches the page.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F5F0E8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B0908" },
-  ],
-  colorScheme: "dark light",
+  // Light only: the phone's dark setting changes nothing. The browser bar matches the ivory page.
+  themeColor: "#FAF7F2",
+  colorScheme: "only light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

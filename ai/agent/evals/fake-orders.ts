@@ -16,6 +16,8 @@ import type {
   Diet,
   Dish,
   DishHit,
+  DishLookupHit,
+  DishLookupQuery,
   DoorAnswer,
   DoorAnswerResponse,
   GroupAssignment,
@@ -78,6 +80,12 @@ export interface FakeOrdersOptions {
    * (hash of the id), so evals are stable. Off by default: the agent must work without it.
    */
   demoData?: boolean;
+  /**
+   * Round 11: "seed" loads fixtures/catalogue-seed.json and customers-seed.json, a snapshot of the full
+   * seed (89 kitchens, 2,200 dishes; cus_demo veg + peanut, cus_demo2, cus_demo3), for the dish-answer evals
+   * and the p95 on the real catalogue size. Default "fixture" (the 203-dish set every older eval uses).
+   */
+  catalogue?: "fixture" | "seed";
 }
 
 /** Deterministic 0..1 from a string (FNV-1a). */
@@ -102,8 +110,9 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   _addNote(customerId: string, note: Omit<TasteNote, "id" | "source"> & { id?: string; orderId?: string }): TasteNote;
 } {
   const now = opts.now ?? (() => new Date());
-  const seedR = readJson<SeedRestaurantsFile>("./fixtures/catalogue.json");
-  const seedC = readJson<SeedCustomersFile>("./fixtures/customers.json");
+  const full = opts.catalogue === "seed";
+  const seedR = readJson<SeedRestaurantsFile>(full ? "./fixtures/catalogue-seed.json" : "./fixtures/catalogue.json");
+  const seedC = readJson<SeedCustomersFile>(full ? "./fixtures/customers-seed.json" : "./fixtures/customers.json");
 
   let restaurants = new Map<string, Restaurant>();
   let dishes = new Map<string, Dish>();
@@ -237,6 +246,41 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       }
       hits.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm || a.dish.id.localeCompare(b.dish.id));
       return hits.slice(0, limit).map(({ score: _s, ...h }) => h);
+    },
+
+    // Round 11 (Werner): mirror of the real lookupDish. Read-only, includes dishes the customer
+    // can't eat (with `conflict`), exact names only when any exist. The fake has no clock, so
+    // every kitchen counts as open.
+    lookupDish(q: DishLookupQuery): DishLookupHit[] {
+      const c = mustCustomer(q.customerId);
+      const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+      const qw = words(q.name ?? "");
+      if (!qw.length) return [];
+      const key = qw.join(" ");
+      const limit = Math.min(Math.max(q.limit ?? 10, 1), 50);
+      const exact: DishLookupHit[] = [];
+      const close: DishLookupHit[] = [];
+      for (const d of dishes.values()) {
+        if (!d.available) continue;
+        const r = restaurants.get(d.restaurantId)!;
+        const km = distance(r, c.address);
+        if (km > RADIUS_KM) continue;
+        const nw = words(d.name);
+        const isExact = nw.join(" ") === key;
+        if (!isExact && !qw.every((w) => nw.includes(w))) continue;
+        const hit: DishLookupHit = {
+          dish: d,
+          restaurant: { ...pickDisplay(r), cuisines: r.cuisines },
+          distanceKm: Math.round(km * 10) / 10,
+          match: isExact ? "exact" : "close",
+          openNow: true,
+          ...(dishAllowed(d, c.tasteProfile) ? {} : { conflict: `${d.name} does not fit this customer's diet or allergies.` }),
+        };
+        (isExact ? exact : close).push(hit);
+      }
+      const pool = exact.length ? exact : close;
+      pool.sort((a, b) => words(a.dish.name).length - words(b.dish.name).length || a.distanceKm - b.distanceKm || a.dish.id.localeCompare(b.dish.id));
+      return pool.slice(0, limit);
     },
 
     getRestaurant(rid: string) {

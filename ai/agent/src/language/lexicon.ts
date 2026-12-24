@@ -215,7 +215,8 @@ export const COMMON_WORDS = new Set(
   mild medium milder spicier sakta sakti sakte khata khati khate kha khaa khana khaana pee peeta hu hoon hun raha rahi rahe tha thi the hota hoti
   hote karta karti karte milega milegi chahta chahti lena leni dena deni wale wala wali kitna kitne kitni sab sabko
   mat koi kisi kuchh jo jab tab ab phir yahan wahan accha acha theek thik haan nahin hungry mood feeling craving
-  today tomorrow tonight weekend lunchtime dinnertime cheese cheesy milk ghee butter nuts nut egg eggs soy soya wheat`.split(/\s+/).filter(Boolean),
+  today tomorrow tonight weekend lunchtime dinnertime cheese cheesy milk ghee butter nuts nut egg eggs soy soya wheat
+  baje baja bajey raat garam garma sasta sasti saste khane khaane mann akele akela akeli upar`.split(/\s+/).filter(Boolean),
 );
 
 /** Menu words that are too generic to be a dish wish on their own. */
