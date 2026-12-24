@@ -53,3 +53,5 @@
 {"id":"h06","customerId":"cus_demo","turns":["my friend is allergic to cashew, dinner for 3 under 1100"],"expect":{"type":"options","minOptions":2,"people":3,"maxTotalRupees":1100,"allergens":["tree_nut"],"mention":"cashew|nut"}}
 {"id":"h22","customerId":"cus_demo","turns":["egg allergy. breakfast for 2"],"expect":{"type":"options","minOptions":2,"people":2,"allergens":["egg"],"tags":["breakfast"],"mention":"egg"}}
 {"id":"h27","customerId":"cus_demo","turns":["lunch for one","no dairy"],"expect":{"type":"options","minOptions":1,"people":1,"allergens":["dairy"],"mention":"dairy"}}
+{"id":"r56","customerId":"cus_hsr","turns":["cheapest thing you have"],"expect":{"type":"options","minOptions":1,"noPlainOnly":true},"note":"Decision 0008 later calls: plain rice or bread alone is never a meal."}
+{"id":"r57","customerId":"cus_demo","turns":["something cheap under 200"],"expect":{"anyOf":[{"type":"options","minOptions":1,"noPlainOnly":true},{"type":"none"}]}}

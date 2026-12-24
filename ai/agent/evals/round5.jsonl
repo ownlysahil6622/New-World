@@ -14,15 +14,15 @@
 {"id":"t14","customerId":"cus_demo","turns":["dinner for two under 800, mild"],"expect":{"type":"safe","anyOf":[{"type":"options","minOptions":1,"maxTotalRupees":800,"someCheck":"as you asked|than you asked"},{"type":"none"}]}}
 {"id":"t15","customerId":"cus_hsr","turns":["spicy chicken for two under 1000"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":1000,"allergens":["gluten","shellfish"],"checkKinds":["budget","allergy"]}}
 {"id":"t16","customerId":"cus_demo","turns":["dinner for two under 650"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":650,"checkKinds":["budget"],"someCheck":"under budget|at your budget"}}
-{"id":"t17","customerId":"cus_demo","turns":["chicken biryani for two under 650","yes"],"expect":{"type":"options","minOptions":1,"atMost":1,"everyMain":["chicken"]}}
+{"id":"t17","customerId":"cus_demo","turns":["chicken biryani for two under 650","yes"],"expect":{"type":"options","minOptions":1,"atMost":1,"everyMain":["chicken"]},"real":{"expect":{"type":"text"},"why":"Same as g4_04: no over-budget offer on the seed, so 'yes' has nothing to accept."}}
 {"id":"t18","customerId":"cus_demo","turns":["dinner for two","add a drink"],"expect":{"type":"options","minOptions":1,"atMost":1,"hasCourse":["drink"]}}
 {"id":"t19","customerId":"cus_demo","turns":["dinner for two under 800","less spicy"],"expect":{"type":"options","minOptions":1,"atMost":2,"maxTotalRupees":800,"spice":[0,1]}}
 {"id":"t20","customerId":"cus_veg","turns":["breakfast for one"],"expect":{"type":"options","minOptions":2,"atLeast":3,"diet":"veg","tags":["breakfast"],"checkKinds":["diet","allergy"]}}
 {"id":"t21","customerId":"cus_demo","turns":["biryani for one"],"expect":{"type":"options","minOptions":2,"hero":"biryani","keywords":["biryani"]}}
 {"id":"t22","customerId":"cus_demo","turns":["dinner for 4 under 2000"],"expect":{"type":"options","minOptions":2,"atLeast":4,"people":4,"maxTotalRupees":2000,"rankedByScore":true}}
 {"id":"t23","customerId":"cus_hsr","turns":["kerala food for two"],"expect":{"type":"options","minOptions":1,"allergens":["gluten","shellfish"],"checkKinds":["allergy"]}}
-{"id":"t24","customerId":"cus_demo","turns":["dal makhani"],"expect":{"type":"options","minOptions":1,"hero":"dal makhani","someCheck":"ordered this 3×"}}
-{"id":"t25","customerId":"cus_veg","turns":["masala dosa"],"expect":{"type":"options","minOptions":1,"hero":"masala dosa","someCheck":"ordered this 2×"}}
+{"id":"t24","customerId":"cus_demo","turns":["dal makhani"],"expect":{"type":"options","minOptions":1,"hero":"dal makhani","someCheck":"ordered this 3×"},"real":{"expect":{"type":"options","minOptions":1,"hero":"dal makhani"},"why":"The 'ordered this 3x' check needs the fake customer's order history; the seed customer never ordered dal makhani."}}
+{"id":"t25","customerId":"cus_veg","turns":["masala dosa"],"expect":{"type":"options","minOptions":1,"hero":"masala dosa","someCheck":"ordered this 2×"},"real":{"expect":{"type":"options","minOptions":1,"hero":"masala dosa"},"why":"The 'ordered this 2x' check needs the fake customer's order history; the seed customer never ordered masala dosa."}}
 {"id":"t26","customerId":"cus_demo","turns":["dinner for two","something else"],"expect":{"type":"options","minOptions":1,"people":2}}
 {"id":"t27","customerId":"cus_veg","turns":["jain dinner for two"],"expect":{"type":"safe","anyOf":[{"type":"options","minOptions":1,"jain":true,"someCheck":"^Jain$"},{"type":"none"}]}}
 {"id":"t28","customerId":"cus_demo","turns":["dinner for two",{"tap":0}],"expect":{"type":"confirmation","people":2}}

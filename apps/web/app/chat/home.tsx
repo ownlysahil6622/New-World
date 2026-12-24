@@ -1,14 +1,34 @@
 "use client";
-// 2030 home pieces: the orb control in the dock and the proactive moment (full-bleed dish).
-// Spec: docs/design/2030-spec.md §3–4 (behaviour), 2030-visual-direction.md §8–9 (look).
+// 2030 home pieces: the orb control and the proactive moment. Round 11 (round11-light-spec §4.2): the art sits
+// in a card on a light field and the words sit on paper; the assistant's question is in the serif.
+// Spec: docs/design/2030-spec.md §3–4 (behaviour).
 import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Nudge } from "../../lib/api";
-import type { FirstPlate, ReadyReorder } from "@newworld/orders/types";
+import type { FirstPlate, ReadyReorder, ReplyAction } from "@newworld/orders/types";
 import { etaRange, rupees } from "../../lib/format";
 import { DietMark } from "./parts";
 import { DishTile, familyFor } from "./tiles";
 import { Orb } from "./orb";
 import type { TalkMode } from "./voice";
+import { AnswerWell, DishQuestions, type AnswerState } from "./answers";
+
+/** Round 11: the quick questions and their answer well, under a moment's reason. */
+export interface MomentAsk {
+  answer?: AnswerState;
+  busy: boolean;
+  onAsk: (text: string) => void;
+  onAnswerClose: () => void;
+  onAction: (a: ReplyAction) => void;
+}
+function AskBlock({ ask }: { ask?: MomentAsk }) {
+  if (!ask) return null;
+  return (
+    <div className="moment__ask">
+      <DishQuestions busy={ask.busy || ask.answer?.state === "thinking"} current={ask.answer?.q} onAsk={ask.onAsk} />
+      {ask.answer && <AnswerWell a={ask.answer} onAction={ask.onAction} onAsk={ask.onAsk} onClose={ask.onAnswerClose} />}
+    </div>
+  );
+}
 
 export type VoiceUiState = "idle" | "listening" | "thinking" | "speaking";
 
@@ -133,18 +153,19 @@ export function ProactiveCard({
             </span>
           </p>
           <p className="moment__price">
-            <b className="num">{rupees(nudge.grandTotalPaise)}</b> all-in · <span className="num">{etaRange(nudge.eta)}</span> · {nudge.why}
+            <b className="num">{rupees(nudge.grandTotalPaise)}</b> all-in · <span className="num">{etaRange(nudge.eta)}</span>
           </p>
+          <p className="moment__why">{nudge.why}</p>
           {diff !== 0 && (
             <p className="moment__diff num">
               {rupees(Math.abs(diff))} {diff > 0 ? "more" : "less"} than last time
             </p>
           )}
           <div className="moment__actions">
-            <button type="button" className="btn btn--light" disabled={busy} onClick={onYes} aria-label={`Yes, show the order for ${rupees(nudge.grandTotalPaise)}. You'll check it before paying.`}>
+            <button type="button" className="btn btn--primary" disabled={busy} onClick={onYes} aria-label={`Yes, show the order for ${rupees(nudge.grandTotalPaise)}. You'll check it before paying.`}>
               Yes
             </button>
-            <button type="button" className="btn btn--glass-dark" disabled={busy} onClick={onSomethingElse}>
+            <button type="button" className="btn btn--secondary" disabled={busy} onClick={onSomethingElse}>
               Something else
             </button>
           </div>
@@ -176,7 +197,7 @@ export function MomentSkeleton() {
  * Every number is from `ready.bill` / `ready.eta`; the words are the service's own (reason, changed).
  * The pinned "Order again · ₹X" and "Something else" live in Chat's bottom bar.
  */
-export function ReadyMoment({ ready, children }: { ready: ReadyReorder; children?: ReactNode }) {
+export function ReadyMoment({ ready, ask, children }: { ready: ReadyReorder; ask?: MomentAsk; children?: ReactNode }) {
   const main = ready.lines[0];
   const fallback = ready.kind === "closed_fallback";
   // The serving note ("(Serves 2)") moves to the line under the name, so the name stays short.
@@ -213,6 +234,7 @@ export function ReadyMoment({ ready, children }: { ready: ReadyReorder; children
           </p>
           <p className="moment__why">{ready.lovedLine ?? ready.reason}</p>
           {ready.changed && <p className="moment__diff num">{ready.changed}</p>}
+          <AskBlock ask={ask} />
         </div>
       </article>
       {children}
@@ -227,7 +249,7 @@ export function ReadyMoment({ ready, children }: { ready: ReadyReorder; children
  * the reason is the service's own facts line, and any popularity line keeps its "(sample data)" label.
  * "Yes, this one" and "Something else" are pinned in Chat's bottom bar.
  */
-export function FirstPlateMoment({ first, area, onChangeArea }: { first: FirstPlate; area?: string; onChangeArea: () => void }) {
+export function FirstPlateMoment({ first, area, onChangeArea, ask }: { first: FirstPlate; area?: string; onChangeArea: () => void; ask?: MomentAsk }) {
   const main = first.lines[0];
   const name = first.lines.map((l) => `${l.name.replace(/\s*\([^)]*\)/g, "")}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(" + ");
   const popular = first.facts.find((f) => f.kind === "popular");
@@ -244,18 +266,19 @@ export function FirstPlateMoment({ first, area, onChangeArea }: { first: FirstPl
       </div>
       <div className="moment__text">
         <p className="t-eyebrow moment__eyebrow">Your first plate · picked for now</p>
-        <h2 id="first-name" className="t-display" data-long={name.length > 22 ? "" : undefined}>
-          {name}
+        <h2 id="first-name" className="t-display" data-long={name.length + first.restaurant.name.length > 34 ? "" : undefined}>
+          {name} from {first.restaurant.name}?
         </h2>
         <p className="moment__meta">
           {main && <DietMark diet={main.diet} />}
-          <span>{first.restaurant.name}</span>
+          <span className="num">{etaRange(first.eta)}</span>
         </p>
         <p className="moment__price">
-          <b className="num">{rupees(first.bill.grandTotalPaise)}</b> all-in · <span className="num">{etaRange(first.eta)}</span>
+          <b className="num">{rupees(first.bill.grandTotalPaise)}</b> all-in
         </p>
         {why && <p className="moment__why">{why}</p>}
         {popular && <p className="moment__diff">{popular.text}</p>}
+        <AskBlock ask={ask} />
         {/* The customer's own area only: the kitchen's area is not where we deliver. */}
         {area && (
           <p className="moment__to">

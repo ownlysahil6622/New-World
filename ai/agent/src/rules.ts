@@ -194,7 +194,12 @@ function pickDefined(r: ParsedRequest): Partial<ParsedRequest> {
 export function languageContext(tools: GuardedTools): LanguageContext {
   const hits = collectHits(tools, { kind: "order", keywords: [], allergens: [] });
   const vocab = menuVocabulary(hits.map((h) => ({ name: h.dish.name, tags: h.dish.tags, cuisines: h.restaurant.cuisines, restaurantName: h.restaurant.name })));
-  return { matcher: new FuzzyMatcher(vocab), dishNames: [...new Set(hits.map((h) => h.dish.name))] };
+  // The nearest-first pages above hold at most 50 dishes per course and spice, so on the full catalogue a
+  // dish like Dal Makhani could be missing from the names, and "2 butter naan and dal makhani" lost half
+  // the order. Every dish name at the kitchens in range (that the customer may eat) counts as a dish name.
+  const names = new Set(hits.map((h) => h.dish.name));
+  for (const n of tools.menuNames(new Set(hits.map((h) => h.restaurant.id)))) names.add(n);
+  return { matcher: new FuzzyMatcher(vocab), dishNames: [...names] };
 }
 
 // ---------------------------------------------------------------------------
@@ -245,7 +250,26 @@ export function isDryDish(d: DishShape): boolean {
  * dishes (Chicken Ghee Roast + Prawn Sukka) or a dry dish and a curry. Snacks, desserts and
  * chaat are exempt.
  */
-export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords">): boolean {
+/**
+ * Plain rice or plain bread (Boiled Rice, Steamed Rice, Jeera Rice, roti, naan): a base that only comes
+ * with a main, never a meal on its own (decision 0008, later calls).
+ */
+const PLAIN_RICE_RE = /^(?:plain |steamed |boiled |white |brown |red |matta |kerala matta |sticky |jeera |basmati |ghee |sona masoori )*rice(?: \([^)]*\))?$/i;
+export function isPlainBase(d: DishShape): boolean {
+  return d.course === "bread" || (d.course === "rice" && PLAIN_RICE_RE.test(d.name.trim()));
+}
+
+/** True when every food on the card is a plain base, unless the customer named it ("2 naan", "jeera rice"). */
+export function onlyPlainBase(dishes: DishShape[], req?: Pick<ParsedRequest, "keywords" | "exact" | "named">): boolean {
+  const food = dishes.filter((d) => d.course !== "drink" && d.course !== "dessert");
+  if (!food.length || !food.every(isPlainBase)) return false;
+  if (req?.exact?.length || req?.named?.length) return false;
+  const words = (req?.keywords ?? []).filter((k) => k.length > 2);
+  return !food.some((d) => words.some((k) => d.name.toLowerCase().includes(k)));
+}
+
+export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords" | "exact" | "named">): boolean {
+  if (onlyPlainBase(dishes, req)) return true;
   if (people < 2 || req?.meal === "snack" || req?.meal === "dessert") return false;
   if (req?.keywords.some((k) => k === "chaat" || k === "street food")) return false;
   const core = dishes.filter((d) => d.course !== "drink" && d.course !== "dessert");
@@ -271,7 +295,8 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // kitchens appear. When the customer names something, also ask the menu for those words directly
   // (it matches dish names, tags, descriptions and the kitchen's cuisines). Same diet and allergy
   // filters: this only adds hits the service has already cleared.
-  const asked = [...new Set([...(req.keywords ?? []), ...(req.dishForms ?? [])])].filter((k) => k.length > 2);
+  // Named dishes too ("dal makhani" in "2 butter naan and dal makhani"), so every kitchen that has them is seen.
+  const asked = [...new Set([...(req.keywords ?? []), ...(req.dishForms ?? []), ...(req.exact ?? []).map((e) => e.name), ...(req.named ?? [])])].filter((k) => k.length > 2);
   for (const text of asked) {
     for (const course of ALL_COURSES) tools.searchMenu({ ...base, courses: [course], text }).forEach((h) => seen.set(h.dish.id, h));
   }
@@ -318,6 +343,14 @@ export interface Plan {
   candidates: Candidate[];
   /** Restaurants the menu tools returned anything from (open, in range). */
   restaurantIds: string[];
+  /**
+   * Decision 0008 (later calls): the best meal with a dish the customer marked "Loved it". It passed every
+   * check the other candidates passed (diet, allergies, budget, spice window, named dish or cuisine, open
+   * kitchen), so the list keeps one row for it. It is never moved to the hero spot.
+   */
+  loved?: Candidate;
+  /** Set by quoteTopOptions: the card that holds the loved row, so later trimming keeps it. */
+  lovedOptionId?: string;
   /** Round 7: at most one runner-up per restaurant, with a different main dish. Fills a longer list. */
   alternates?: Candidate[];
   /** The customer named exact dishes and quantities: no list, at most two places that have them. */
@@ -461,6 +494,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const sharedOk = (h: DishHit) => parts.every((p) => (!(p.diet === "veg" || p.jain || p.vegan) || h.dish.diet === "veg") && (!p.jain || isJain(h)) && (!p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg")));
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
+  let loved: Candidate | undefined;
   const askWords = [...new Set([...req.keywords, ...forms])].filter((k) => k.length > 2);
   const linesFit = (lines: Lines) =>
     Math.max(0, ...lines.filter((l) => !isSideLine(l)).map((l) => (req.named?.includes(cleanName(l.hit.dish.name)) ? 10 : 0) + askWords.filter((k) => l.hit.dish.name.toLowerCase().includes(k)).length));
@@ -609,6 +643,10 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       scored.push(cand);
       if (!best || score > best.score) best = cand;
     }
+    for (const c of scored) {
+      if (!c.lines.some((l) => !l.side && lovedNote(notes, l.hit.dish.id))) continue;
+      if (!loved || c.score > loved.score) loved = c;
+    }
     if (best) {
       candidates.push(best);
       const key = mainKey(best);
@@ -625,9 +663,9 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   if (req.fastest) {
     const fast = fastestOnly(ctx, hits, candidates);
     const ids = new Set(fast.map((c) => c.restaurantId));
-    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds };
+    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds, loved: loved && ids.has(loved.restaurantId) ? loved : undefined };
   }
-  return { req, people, candidates, alternates, restaurantIds };
+  return { req, people, candidates, alternates, restaurantIds, loved };
 }
 
 /**
@@ -728,23 +766,18 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
     const alts = (plan.alternates ?? []).filter((c) => !exclude.has(c.restaurantId));
     order = [...chosen, ...pool.filter((c) => !chosen.includes(c)), ...alts];
   }
-  for (const c of order) {
-    if (cards.length >= max) break;
-    const n = used.get(c.restaurantId) ?? 0;
-    // A second row from one place only once every first row is in, and never a third.
-    if (max <= 2 ? n >= 1 : n >= 2 || (n === 1 && !plan.alternates?.includes(c))) continue;
-    if (n === 0 && plan.alternates?.includes(c)) continue;
+  /** Quote one candidate into a card, or undefined when any last check fails. */
+  const make = (c: Candidate, n: number): OptionCard | undefined => {
     // Last check before a card exists, whatever produced the candidate.
-    if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) continue;
+    if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) return undefined;
     let q: Quote;
     try {
       const cart = tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })));
       q = tools.quote(cart.id);
-    } catch (e) {
-      if (e instanceof GuardError) continue;
-      continue;
+    } catch {
+      return undefined;
     }
-    if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) continue;
+    if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) return undefined;
     // Round 8: a group card says who each dish is for, and passes the service's hard gate first.
     let group: OptionCard["group"];
     const parts = plan.req.parts ?? [];
@@ -752,8 +785,8 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
       const { diners } = groupDiners(parts, plan.people);
       group = buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, plan.people, q, plan.req.budgetPaise);
       // A diet need makes the gate mandatory; spice-only parts ("mild for the kids") show without it.
-      if (!group && hasDietNeed(parts)) continue;
-    } else if (hasDietNeed(parts)) continue; // a diet need outside 2-6 is never shown unchecked
+      if (!group && hasDietNeed(parts)) return undefined;
+    } else if (hasDietNeed(parts)) return undefined; // a diet need outside 2-6 is never shown unchecked
     used.set(c.restaurantId, n + 1);
     const mains = c.lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
     const spice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / Math.max(1, mains.length);
@@ -765,7 +798,39 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
       card.group = group;
       tools.state.options.get(card.optionId)!.group = group;
     }
-    cards.push(card);
+    return card;
+  };
+  for (const c of order) {
+    if (cards.length >= max) break;
+    const n = used.get(c.restaurantId) ?? 0;
+    // A second row from one place only once every first row is in, and never a third.
+    if (max <= 2 ? n >= 1 : n >= 2 || (n === 1 && !plan.alternates?.includes(c))) continue;
+    if (n === 0 && plan.alternates?.includes(c)) continue;
+    const card = make(c, n);
+    if (card) cards.push(card);
+  }
+  // Decision 0008 (later calls): a dish the customer loved keeps one row when it fits the ask. Never the hero.
+  const lovedIds = new Set((plan.loved?.lines ?? []).filter((l) => !l.side).map((l) => l.hit.dish.id));
+  const hasLoved = (card: OptionCard) => card.dishes.some((d) => lovedIds.has(d.dishId));
+  const already = cards.find(hasLoved);
+  if (already) plan.lovedOptionId = already.optionId;
+  else if (plan.loved && max > 2 && cards.length >= 1 && !exclude.has(plan.loved.restaurantId)) {
+    const n = used.get(plan.loved.restaurantId) ?? 0;
+    // A full list gives up its last row; a kitchen never gets a third row.
+    const drop = cards.length >= max ? cards[cards.length - 1]! : undefined;
+    const freed = drop && drop.restaurant.id === plan.loved.restaurantId ? 1 : 0;
+    if (n - freed < 2) {
+      const card = make(plan.loved, n - freed);
+      if (card) {
+        if (drop) {
+          cards.pop();
+          tools.state.options.delete(drop.optionId);
+          if (!freed) used.set(drop.restaurant.id, Math.max(0, (used.get(drop.restaurant.id) ?? 1) - 1));
+        }
+        cards.push(card);
+        plan.lovedOptionId = card.optionId;
+      }
+    }
   }
   return cards;
 }
@@ -1052,7 +1117,14 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
         return !parsed.spice || side || (d.spiceLevel >= parsed.spice.min && d.spiceLevel <= parsed.spice.max);
       }) &&
       (!parsed.jain || card.dishes.every((d) => /jain/i.test(d.name)));
-    if (card && fits) options = [card, ...options.filter((o) => o.restaurant.id !== card.restaurant.id)].slice(0, max);
+    if (card && fits) {
+      const rest = options.filter((o) => o.restaurant.id !== card.restaurant.id);
+      let next = [card, ...rest].slice(0, max);
+      // The loved row is never the one cut to make room for the usual (decision 0008, later calls).
+      const loved = rest.find((o) => o.optionId === plan.lovedOptionId);
+      if (loved && !next.includes(loved)) next = [...next.slice(0, max - 1), loved];
+      options = next;
+    }
   }
 
   // A named dish only comes a notch hotter (or milder) than asked: show it and say so, rather than "nothing fits".
@@ -1187,7 +1259,10 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
   let why = `Nothing fits ${ask} near you right now`;
   if (kws.length) {
     const what = kws[0]!;
-    const safeKw = collectHits(tools, req).some((h) => matchesKeywords(h, [what]));
+    // The dish itself must carry the word: a ramen at a kitchen whose cuisines list "sushi" is not sushi.
+    const safeKw = collectHits(tools, req).some((h) => `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase().includes(what));
+    // Never "Nothing fits under ₹250 ... the closest is ₹125": say which asked-for food did not fit.
+    if (safeKw) why = `Nothing with ${what} fits ${ask} near you right now`;
     if (!safeKw) {
       const blocked = tools.ruledOut(plan.restaurantIds).filter((r) => `${r.dish.name} ${r.dish.tags.join(" ")}`.toLowerCase().includes(what));
       if (blocked.length) {

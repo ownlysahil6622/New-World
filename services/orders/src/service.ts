@@ -31,6 +31,8 @@ import { checkGroupAssignments } from "./group.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
   Allergen,
+  DishLookupHit,
+  DishLookupQuery,
   AllergyCheck,
   Bill,
   Cart,
@@ -272,6 +274,30 @@ function tokens(s: string): string[] {
     .filter((t) => t.length > 1)
     .map((t) => (t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t));
 }
+
+/** Round 11: small edit distance for typo-tolerant name lookup. Stops early past `max`. */
+function within(a: string, b: string, max: number): boolean {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]!);
+    }
+    if (best > max) return false;
+    prev = cur;
+  }
+  return prev[b.length]! <= max;
+}
+
+/** A query word matches a name word exactly, or within 1 edit (words of 5+ letters). */
+function wordMatches(q: string, nameWords: readonly string[]): boolean {
+  return nameWords.some((w) => w === q || (q.length >= 5 && w.length >= 4 && within(q, w, 1)));
+}
+
+const MAX_LOOKUP_NAME = 100;
 
 // Fake riders. Phone numbers are masked and fake: the app never shows or stores a real one.
 const RIDERS: Rider[] = [
@@ -813,6 +839,60 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       }
       scored.sort((a, b) => b.score - a.score || a.hit.dish.id.localeCompare(b.hit.dish.id));
       return structuredClone(scored.slice(0, limit).map((x) => x.hit));
+    },
+
+    lookupDish(q: DishLookupQuery): DishLookupHit[] {
+      // Read-only by design (decision 0007 §1.3 rule 5): no state is touched, nothing is hidden for
+      // diet or allergies. Callers must never cart from these hits without the agent's safety checks.
+      if (!q || typeof q.customerId !== "string") throw new OrdersError("bad_request", "customerId is required.");
+      if (typeof q.name !== "string" || q.name.trim() === "") throw new OrdersError("bad_request", "name is required.");
+      if (q.name.length > MAX_LOOKUP_NAME) throw new OrdersError("bad_request", "name is too long.");
+      const c = mustCustomer(q.customerId);
+      const tp = c.tasteProfile;
+      const qWords = tokens(q.name);
+      if (!qWords.length) return [];
+      const qKey = qWords.join(" ");
+      const onlyOpen = q.openNow ?? true;
+      const limit = Math.max(1, Math.min(50, Math.floor(q.limit ?? 10)));
+      const t = now();
+
+      const exact: DishLookupHit[] = [];
+      const close: DishLookupHit[] = [];
+      for (const r of s.cat.restaurants.values()) {
+        const km = distanceKm(r.location, c.address.location);
+        if (km > radiusKm) continue;
+        const open = isOpenAt(r.openHours, t);
+        if (onlyOpen && !open) continue;
+        for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
+          if (!d.available) continue;
+          const nWords = tokens(d.name);
+          const isExact = nWords.join(" ") === qKey;
+          if (!isExact && !qWords.every((w) => wordMatches(w, nWords))) continue;
+          const conflict = profileConflict(d, tp);
+          const hit: DishLookupHit = {
+            dish: d,
+            restaurant: {
+              id: r.id, name: r.name, area: r.area, cuisines: r.cuisines,
+              rating: r.rating, ratingCount: r.ratingCount, onTimePct: r.onTimePct, hygiene: r.hygiene,
+            },
+            distanceKm: km,
+            match: isExact ? "exact" : "close",
+            openNow: open,
+            ...(conflict ? { conflict } : {}),
+          };
+          (isExact ? exact : close).push(hit);
+        }
+      }
+      const pool = exact.length ? exact : close;
+      pool.sort(
+        (a, b) =>
+          Number(b.openNow) - Number(a.openNow) ||
+          // Close matches: fewer extra words first ("Dal Makhani" before "Dal Makhani Thali").
+          tokens(a.dish.name).length - tokens(b.dish.name).length ||
+          a.distanceKm - b.distanceKm ||
+          a.dish.id.localeCompare(b.dish.id),
+      );
+      return structuredClone(pool.slice(0, limit));
     },
 
     getRestaurant(id) {

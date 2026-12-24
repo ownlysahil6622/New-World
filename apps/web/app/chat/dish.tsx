@@ -106,7 +106,7 @@ export function DishSheet({
               <i className="sk sk--fill" />
             )}
             <span className="grabber grabber--on-art" aria-hidden="true" />
-            <button type="button" className="btn btn--sm btn--glass-dark dish__close" onClick={onClose} aria-label="Close dish details">
+            <button type="button" className="btn btn--sm btn--secondary dish__close" onClick={onClose} aria-label="Close dish details">
               Close
             </button>
           </div>

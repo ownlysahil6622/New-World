@@ -3,13 +3,13 @@
 // every rupee is on the card, and only your tap pays.
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { AgentReply, CartLine, ChatInput, ConfirmationCard, Customer, FirstPlate, OptionCard, Order, Payment, TookLine, Tweak, Usual } from "@newworld/orders/types";
+import type { AgentReply, CartLine, ChatFocus, ChatInput, ConfirmationCard, Customer, FirstPlate, OptionCard, Order, Payment, ReplyAction, TookLine, Tweak, Usual } from "@newworld/orders/types";
 import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type Nudge, type PastOrder, type ProfileInput } from "../../lib/api";
 import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
 import { firstRunSeen, markFirstRunSeen, msFromFirstOpen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { BillSheet, Spinner, TrackingView, type CardQuote, type ConfirmState } from "./parts";
-import { ResultsList, orderWord, promiseLine, sortCards, type SortKey } from "./results";
+import { ResultsList, nameOf, orderWord, promiseLine, sortCards, type DismissVia, type ResultsLive, type SortKey } from "./results";
 import { TrustSheet } from "./trust";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
@@ -19,11 +19,13 @@ import { creditsByOrder, support, type IssueKind, type ReportResult } from "./su
 import { FeedbackRow, FirstRunNote, type Rating } from "./feedback";
 import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
-import { FirstPlateMoment, MomentSkeleton, ProactiveCard, ReadyMoment, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
+import { FirstPlateMoment, MomentSkeleton, ProactiveCard, ReadyMoment, type MomentAsk, type VoiceControlHandle, type VoiceUiState } from "./home";
 import { isYes, LANG_LABEL, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
-import { ActionBar, BrowseIcon, Dock, LivePill, Lock, Orb, useKeyboardInset } from "./orb";
+import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
+import { ActionRow, Composer, FitLabel, autosize } from "./composer";
+import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
 import { AreaSheet, DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
-import { TookRow, TookSheet, TweakChips, TWEAK_WORDS } from "./first";
+import { TookRow, TookSheet, TWEAK_WORDS } from "./first";
 import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
 import { DoorMoment, punctuality } from "./door";
 import { metric, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
@@ -57,7 +59,7 @@ type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" |
 
 type Msg = { id: string; at: string } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
-  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; fb?: Rating }
+  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; fb?: Rating; replyActions?: ReplyAction[] }
   | { kind: "allergy"; text: string }
   | {
       kind: "options";
@@ -79,6 +81,17 @@ type Msg = { id: string; at: string } & (
       took?: TookLine;
       /** Round 9: these picks came from "Something else" on the first plate. */
       via?: "first_picks";
+      /** Round 11: the pick that just took a refused one's slot ("New" for 4s). */
+      fresh?: string;
+      /** Round 11: the pick a typed or spoken question was about (clay hairline for 2s). */
+      flash?: string;
+      /** Round 11: "Another good fit" once the best pick was refused. */
+      heroNote?: string;
+      /** Round 11: a "Not this" found nothing left that fits, and what the agent offers instead. */
+      ended?: boolean;
+      endActions?: ReplyAction[];
+      /** Round 11: the agent's suggestions for these picks, shown as small chips under the header (not pinned). */
+      suggest?: string[];
     }
   | {
       kind: "confirm";
@@ -228,6 +241,13 @@ export default function Chat() {
   /** Dish names and diets from the catalogue: names for notes, a safe diet for the door art. */
   const [dishIndex, setDishIndex] = useState<Record<string, { name: string; diet: Diet }>>({});
   const firstMessageSent = useRef(false);
+  // Round 11: quick answers (keyed "opt:<optionId>", "sheet:<optionId>", "first:<dishId>"), "Not this" and Undo.
+  const [answers, setAnswers] = useState<Record<string, AnswerState | undefined>>({});
+  const [undo, setUndo] = useState<null | { key: number; msgId: string; card: OptionCard; replacementId?: string; heroNote?: string; text: string }>(null);
+  const [dismissStreak, setDismissStreak] = useState(0);
+  const [micPulse, setMicPulse] = useState(false);
+  /** The mic was pressed inside a trust sheet: the spoken question is about that dish. */
+  const [liveSaid, setLiveSaid] = useState("");
 
   const customerId = useRef("");
   const conversationId = useRef<string | undefined>(undefined);
@@ -862,7 +882,8 @@ export default function Chat() {
         ms: sentAt.current ? Date.now() - sentAt.current : 0,
         replyId: rid,
       });
-      if (words) out.push({ kind: "agent", text: firstSentence(words, hasCards), rid, request: requestLabel.current });
+      if (words) out.push({ kind: "agent", text: reply.answer ? words : firstSentence(words, hasCards), rid, request: requestLabel.current, replyActions: !hasCards && reply.actions?.length ? reply.actions.slice(0, 3) : undefined });
+      if (reply.answer) metric({ type: "dish_question", kind: reply.answer.kind, resolved: true });
       if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
       // The results' own promise line ("All 7 are veg and peanut-free. Checked.") says it for every option.
       if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options))) out.push({ kind: "allergy", text: reply.filtered });
@@ -875,6 +896,7 @@ export default function Chat() {
           tweaks: reply.tweaks,
           took: reply.took,
           via: viaNext.current,
+          suggest: reply.tweaks?.length ? undefined : reply.suggestions?.filter((x) => !/^something else$/i.test(x)).slice(0, 3),
         });
         firstFoodShown("chat");
       }
@@ -908,7 +930,8 @@ export default function Chat() {
       sourceNext.current = "chat";
       push(...out);
       // Round 9: the tweak chips under the picks already offer the one-tap changes; no second row of them.
-      const next: Action[] = (reply.tweaks?.length && reply.options?.length ? [] : (reply.suggestions ?? [])).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t }));
+      // Round 11: with picks on screen, the suggestions live under the results header, so the pinned stack stays short.
+      const next: Action[] = (reply.options?.length ? [] : (reply.suggestions ?? [])).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t }));
       // Nothing to pick from: offer the menus instead of a dead end.
       if (!hasCards) next.push({ label: "Browse menus", kind: "explore" });
       setChips(next);
@@ -941,9 +964,16 @@ export default function Chat() {
                   ? "(edited I took)"
                   : input.type === "first_picks"
                     ? "(Something else on the first plate)"
-                    : "(removed a dish from a card)";
+                    : input.type === "order_dish"
+                      ? "(Order this, after an answer)"
+                      : input.type === "similar"
+                        ? `(similar: ${input.tweak ?? "like it"})`
+                        : "(removed a dish from a card)";
       sentAt.current = Date.now();
       setChips([]);
+      // Round 11: any other input ends the undo window and the run of "Not this".
+      setUndo(null);
+      setDismissStreak(0);
       setBusy(true);
       const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
       try {
@@ -1005,6 +1035,201 @@ export default function Chat() {
     const f = lastFailed.current;
     if (f) void send(f.input, undefined, f.userMsgId);
   }, [send]);
+
+  // ---------- Round 11: quick answers to dish questions (decision 0007 §1, spec §7) ----------
+  /** A voice question is answered out loud too: the short first sentence only (decision 0008). */
+  function speakAnswer(text: string) {
+    const line = text.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() || text;
+    setSpeaking(speak(line, "en-IN", () => setSpeaking(false)));
+  }
+  /** Where an answer about this dish shows: the open sheet, its pick on screen, or the home moment. */
+  function answerSpot(dishId: string): { key: string; msgId?: string; optionId?: string } | null {
+    const list = msgsRef.current;
+    if (trust) {
+      const m = list.find((x): x is Extract<Msg, { kind: "options" }> => x.id === trust.msgId && x.kind === "options");
+      const c = m?.cards.find((x) => x.optionId === trust.optionId);
+      if (c?.dishes.some((d) => d.dishId === dishId)) return { key: `sheet:${c.optionId}` };
+    }
+    if (live) {
+      const c = live.cards.find((x) => x.dishes.some((d) => d.dishId === dishId));
+      if (c) return { key: `opt:${c.optionId}`, msgId: live.id, optionId: c.optionId };
+    }
+    if (home && (firstNow?.lines.some((l) => l.dishId === dishId) || readyNow?.lines.some((l) => l.dishId === dishId))) return { key: `first:${dishId}` };
+    return null;
+  }
+  /**
+   * Ask about a dish. `key` is the well that shows "thinking" (a chip, the sheet, the first plate); the answer
+   * goes next to the dish it turned out to be about. Not a dish answer (a request): it joins the conversation.
+   */
+  async function askDish(text: string, opts: { key?: string; focus?: ChatFocus; viaVoice?: boolean; via: "chip" | "typed" | "voice" }) {
+    const { key, focus, viaVoice = false } = opts;
+    if (opts.via === "chip") track({ type: "request", text, via: "chip" });
+    setUndo(null);
+    setDismissStreak(0);
+    if (key) setAnswers((a) => ({ ...a, [key]: { state: "thinking", q: text } }));
+    else {
+      setBusy(true);
+      if (viaVoice) setVoiceTurn(true);
+    }
+    requestLabel.current = text;
+    sentAt.current = Date.now();
+    try {
+      const input: ChatInput = { type: "text", text, ...(focus && { focus }) };
+      const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
+      conversationId.current = res.conversationId;
+      const r = res.reply;
+      const spot = r.answer ? answerSpot(r.answer.dishId) : null;
+      // Counted here when it stays next to the dish or found no dish; renderReply counts the rest.
+      if (!r.answer || spot) metric({ type: "dish_question", kind: r.answer?.kind ?? "unknown", resolved: !!r.answer });
+      if (key && spot?.key !== key) setAnswers((a) => ({ ...a, [key]: undefined }));
+      if (r.answer && spot) {
+        track({ type: "reply", kind: "text", options: 0, text: r.text, request: text, ms: Date.now() - sentAt.current, replyId: "" });
+        setAnswers((a) => ({ ...a, [spot.key]: { state: "done", q: text, text: r.text, answer: r.answer, actions: r.actions } }));
+        if (spot.msgId && spot.optionId && spot.key !== key) {
+          // Typed or spoken: bring that pick into view and mark it for a moment so the eye finds it.
+          const { msgId, optionId } = spot;
+          patch(msgId, "options", () => ({ flash: optionId }));
+          setTimeout(() => patch(msgId, "options", (o) => (o.flash === optionId ? { flash: undefined } : {})), 2000);
+          requestAnimationFrame(() =>
+            document.querySelector(`[data-option="${optionId}"]`)?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+          );
+        }
+        if (viaVoice) speakAnswer(r.text);
+        return;
+      }
+      // Not on screen (or not an answer): the conversation, like any other turn.
+      push({ kind: "you", text, state: "sent" });
+      byVoiceNext.current = viaVoice;
+      renderReply(r, true);
+    } catch {
+      if (key) setAnswers((a) => ({ ...a, [key]: { state: "error", q: text } }));
+      else push({ kind: "you", text, state: "sent" }, { kind: "agent", tone: "error", text: "I can't reach the kitchen right now.", action: { label: "Try again", kind: "send", text } });
+    } finally {
+      if (!key) {
+        setBusy(false);
+        setVoiceTurn(false);
+        voice.clear();
+        if (restoreVoice.current) {
+          restoreVoice.current = false;
+          setTypeMode(false);
+        }
+      }
+    }
+  }
+  const closeAnswer = (key: string) => setAnswers((a) => ({ ...a, [key]: undefined }));
+  /** An answer's chip: structured input goes as is (a tap is never re-parsed); "See dish details" opens it. */
+  function runReplyAction(a: ReplyAction) {
+    track({ type: "tap", name: "reply_action", detail: a.label });
+    if (a.open) {
+      const c = live?.cards.find((x) => x.dishes.some((d) => d.dishId === a.open!.dishId));
+      if (live && c) return openTrust(live.id, c);
+      setTrust(null);
+      return openExplore({ tab: "browse", restaurantId: a.open.restaurantId }, "answer");
+    }
+    if (a.input) {
+      setTrust(null);
+      if (a.input.type === "order_dish") sourceNext.current = "chat";
+      void send(a.input, a.label);
+    }
+  }
+
+  // ---------- Round 11: "Not this", a fresh pick in the same slot, and Undo (decision 0007 §2, spec §5) ----------
+  async function dismissPick(msgId: string, card: OptionCard, via: DismissVia, wasHero: boolean) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
+    if (!m) return;
+    track({ type: "tap", name: "pick_dismissed", detail: `${via} · ${wasHero ? "hero" : "row"}` });
+    closeAnswer(`opt:${card.optionId}`);
+    const el = document.querySelector<HTMLElement>(`[data-option="${card.optionId}"]`);
+    if (el && via !== "swipe") el.dataset.leaving = "";
+    const slot = m.cards.findIndex((c) => c.optionId === card.optionId);
+    const started = Date.now();
+    let r: AgentReply;
+    try {
+      const res = await api.chat(customerId.current, conversationId.current, { type: "dismiss", optionId: card.optionId }, GIVE_UP_MS);
+      conversationId.current = res.conversationId;
+      r = res.reply;
+    } catch {
+      // Nothing changed: the pick comes back where it was.
+      if (el) {
+        delete el.dataset.leaving;
+        const body = el.querySelector<HTMLElement>(".res-hero, .res-row");
+        if (body) {
+          body.style.transform = "";
+          body.style.opacity = "";
+        }
+      }
+      setLiveSaid("Couldn't remove that just now. Try again.");
+      return;
+    }
+    // Let the slide-out finish before the new pick slides into the same slot.
+    const wait = 200 - (Date.now() - started);
+    if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+    const next = r.options?.[0];
+    patch(msgId, "options", (o) => {
+      const cards = [...o.cards];
+      const i = cards.findIndex((c) => c.optionId === (r.replaces ?? card.optionId));
+      if (i < 0) return {};
+      if (next) cards[i] = next;
+      else cards.splice(i, 1);
+      return {
+        cards,
+        fresh: next?.optionId,
+        heroNote: wasHero && (o.sort ?? "best") === "best" ? "Another good fit" : o.heroNote,
+        ended: !next || o.ended,
+        endActions: !next ? r.actions : o.endActions,
+      };
+    });
+    metric({ type: "dismissed", replaced: !!next });
+    if (!next) track({ type: "tap", name: "pool_exhausted" });
+    setDismissStreak((n) => n + 1);
+    const name = nameOf(card);
+    setUndo({ key: Date.now(), msgId, card, replacementId: next?.optionId, heroNote: m.heroNote, text: `Removed ${name}` });
+    undoSlot.current = slot;
+    setLiveSaid(`Removed ${name}.${next ? ` Showing ${nameOf(next)} instead.` : ""} Undo is available.`);
+    if (!next && m.cards.length <= 1) {
+      // Every pick refused: the way forward is to say what they'd like (the mic pulses once).
+      setMicPulse(true);
+      setTimeout(() => setMicPulse(false), 1400);
+    }
+  }
+  const undoSlot = useRef(0);
+  async function undoDismiss() {
+    const u = undo;
+    if (!u) return;
+    setUndo(null);
+    track({ type: "tap", name: "pick_dismiss_undone" });
+    let r: AgentReply;
+    try {
+      const res = await api.chat(customerId.current, conversationId.current, { type: "undo_dismiss", optionId: u.card.optionId }, GIVE_UP_MS);
+      conversationId.current = res.conversationId;
+      r = res.reply;
+    } catch {
+      setLiveSaid("Couldn't undo that just now.");
+      return;
+    }
+    const back = r.options?.[0];
+    if (!back) {
+      setLiveSaid(r.text);
+      return;
+    }
+    patch(u.msgId, "options", (o) => {
+      const cards = o.cards.filter((c) => c.optionId !== back.optionId);
+      const gone = r.replaces ?? u.replacementId;
+      const i = gone ? cards.findIndex((c) => c.optionId === gone) : -1;
+      if (i >= 0) cards[i] = back;
+      else cards.splice(Math.min(undoSlot.current, cards.length), 0, back);
+      return { cards, fresh: undefined, heroNote: u.heroNote, ended: false, endActions: undefined };
+    });
+    metric({ type: "undo_dismiss" });
+    setDismissStreak((n) => Math.max(0, n - 1));
+    setLiveSaid(`${nameOf(back)} is back.`);
+  }
+  /** "Something else" on the results: a different set under the same rules. */
+  function resultsSomethingElse() {
+    track({ type: "tap", name: "results_something_else" });
+    track({ type: "request", text: "Something else", via: "chip" });
+    sendText("Something else");
+  }
 
   // ---------- Proactive card ----------
   const hideNudge = () => {
@@ -1460,6 +1685,28 @@ export default function Chat() {
     if (!list.length && first && yes) return void acceptFirst();
     if (!list.length && nudge && nudge !== "loading" && yes) return acceptNudge(viaVoice);
 
+    // Round 11: "not this one" / "hatao" refuses the pick in view (the open sheet's, else the best one);
+    // "undo" / "wapas" brings the last one back while Undo is on screen.
+    const bare = t.toLowerCase().replace(/[.!?।,]/g, "").replace(/\s+/g, " ").trim();
+    if (undo && /^(undo|wapas|wapas lao|bring it back|put it back)$/.test(bare)) return void undoDismiss();
+    if (live && !explore && /^(no )?(not this( one)?|not that( one)?|hatao( isko| ye| yeh| ise)?|ye nahi|yeh nahi|remove (it|this( one)?))$/.test(bare)) {
+      const sheetCard = trust?.msgId === live.id ? live.cards.find((c) => c.optionId === trust.optionId) : undefined;
+      const target = sheetCard ?? liveCard;
+      if (target) {
+        setTrust(null);
+        voice.clear();
+        return void dismissPick(live.id, target, "voice", target.optionId === liveCard?.optionId);
+      }
+    }
+    // Round 11: a question about a dish on screen is answered next to that dish, not as a new request.
+    const homeDish = home ? (firstNow ?? readyNow)?.lines[0]?.dishId : undefined;
+    if ((trust || (live && !explore) || homeDish) && looksLikeQuestion(t)) {
+      voice.clear();
+      const focus: ChatFocus | undefined = trust ? { optionId: trust.optionId } : homeDish ? { dishId: homeDish } : undefined;
+      const key = trust ? `sheet:${trust.optionId}` : homeDish ? `first:${homeDish}` : undefined;
+      return void askDish(t, { key, focus, viaVoice, via: viaVoice ? "voice" : "typed" });
+    }
+
     if (lastCard?.kind === "confirm" && lastCard.state === "default" && yes) {
       // Spoken yes on the confirmation card: pulse Pay once. Payment is always a tap.
       push({ kind: "you", text: t, state: "sent" });
@@ -1688,7 +1935,8 @@ export default function Chat() {
       ? lastMsg
       : null;
   const closedBillLive = !!closedBill && !resultsLive && !readyLive && !firstLive;
-  const showDock = showBigControl && !cartBarInBrowse && !resultsLive && !readyLive && !firstLive && !closedBillLive;
+  // Round 11 (spec §3): one rounded composer replaces the dock on every conversational screen.
+  const showComposer = !cartBarInBrowse;
   const browseTap = () => {
     if (explore) {
       track({ type: "tap", name: "explore_close" });
@@ -1707,6 +1955,36 @@ export default function Chat() {
     if (speaking) window.speechSynthesis?.cancel();
     voice.start(mode);
   };
+
+  // Round 11: what the live results and the home moment can do (quick answers, "Not this").
+  const resultsLiveProps = live
+    ? {
+        busy,
+        tweaks: liveTweaks,
+        onTweak: tweak,
+        suggestions: live.suggest ?? [],
+        onSuggest: (t: string) => {
+          track({ type: "request", text: t, via: "chip" });
+          sendText(t);
+        },
+        onDismiss: (c: OptionCard, via: DismissVia, wasHero: boolean) => void dismissPick(live.id, c, via, wasHero),
+        onAsk: (c: OptionCard, text: string) => void askDish(text, { key: `opt:${c.optionId}`, focus: { optionId: c.optionId }, via: "chip" }),
+        onAnswerClose: (c: OptionCard) => closeAnswer(`opt:${c.optionId}`),
+        onAction: runReplyAction,
+        answers: Object.fromEntries(live.cards.map((c) => [c.optionId, answers[`opt:${c.optionId}`]])),
+        showReasons: dismissStreak >= 2,
+      }
+    : undefined;
+  const momentAsk = (dishId: string | undefined): MomentAsk | undefined =>
+    dishId
+      ? {
+          answer: answers[`first:${dishId}`],
+          busy,
+          onAsk: (text) => void askDish(text, { key: `first:${dishId}`, focus: { dishId }, via: "chip" }),
+          onAnswerClose: () => closeAnswer(`first:${dishId}`),
+          onAction: runReplyAction,
+        }
+      : undefined;
 
   const doorShownOf = (orderId: string): DoorShown | undefined => doorAnswers[orderId] ?? (orders[orderId]?.doorAnswer ? { kind: orders[orderId]!.doorAnswer!.kind } : undefined);
 
@@ -1737,9 +2015,9 @@ export default function Chat() {
                 <MomentSkeleton />
               )
             ) : readyNow ? (
-              <ReadyMoment ready={readyNow} />
+              <ReadyMoment ready={readyNow} ask={momentAsk(readyNow.lines[0]?.dishId)} />
             ) : firstNow ? (
-              <FirstPlateMoment first={firstNow} area={customer?.address.area} onChangeArea={() => setSheet({ type: "area" })} />
+              <FirstPlateMoment first={firstNow} area={customer?.address.area} onChangeArea={() => setSheet({ type: "area" })} ask={momentAsk(firstNow.lines[0]?.dishId)} />
             ) : nudge ? (
               <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse}>
                 {customer && <IdeasRail customer={customer} busy={busy} onPick={pickStarter} now={nowParam()} />}
@@ -1786,6 +2064,8 @@ export default function Chat() {
               punctual={m.kind === "tracking" && orders[m.orderId] ? punctuality(orders[m.orderId]!) : null}
               onDoor={m.kind === "tracking" ? () => openDoor(m.orderId) : undefined}
               onEditTook={() => setSheet({ type: "took", msgId: m.id })}
+              resultsLive={i === liveOptions && !explore ? resultsLiveProps : undefined}
+              onReplyAction={runReplyAction}
             />
             {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
@@ -1794,13 +2074,20 @@ export default function Chat() {
         {busy && !voiceTurn && (
           <div className="turn thinking" role="status" aria-label="Working on it">
             <Orb state="thinking" size="mini" />
-            <p className="t-label shimmer">{slow ? "Still looking…" : "Checking what's open near you"}</p>
+            <p className="thinking__text shimmer">{slow ? "Still looking…" : "Checking what's open near you"}</p>
           </div>
         )}
       </main>
 
-      <div ref={aboveRef} className="above">
-        {firstRun && !needsSetup && (
+      {undo && !explore && (
+        <UndoToast key={undo.key} text={undo.text} onUndo={() => void undoDismiss()} onDone={() => setUndo((u) => (u?.key === undo.key ? null : u))} />
+      )}
+      <p className="sr-only" aria-live="polite">
+        {liveSaid}
+      </p>
+
+      <div ref={aboveRef} className="above glass-fade" data-explore={explore ? "" : undefined}>
+        {firstRun && !needsSetup && !explore && (
           <FirstRunNote
             onClose={() => {
               markFirstRunSeen();
@@ -1809,257 +2096,146 @@ export default function Chat() {
           />
         )}
         {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
-        {(chips.length > 0 || (resultsLive && showBigControl) || liveTweaks.length > 0) && !voice.listening && !explore && (
-          <div className="quick" role="group" aria-label={liveTweaks.length ? "Change the picks in one tap" : "Quick replies"}>
-            {/* Round 9: Cheaper · Milder · Lighter · Different cuisine, pinned right under the picks. */}
-            <TweakChips tweaks={liveTweaks} busy={busy} onTweak={tweak} />
+        {chips.length > 0 && !voice.listening && !explore && (
+          <div className="quick" role="group" aria-label="Quick replies">
             {chips.map((c) => (
-              <button key={c.label} type="button" className="pick pick--glass" onClick={() => run(c)}>
+              <button key={c.label} type="button" className="chip chip--btn" onClick={() => run(c)}>
                 {c.label}
               </button>
             ))}
-            {/* The results screen has no dock: typing a change stays one tap away. */}
-            {resultsLive && showBigControl && (
-              <button type="button" className="pick pick--glass" onClick={() => typeInstead()}>
-                Type a change
-              </button>
-            )}
           </div>
         )}
-        {homeHint && showBigControl && !chips.length && !firstRun && !readyLive && !firstLive && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
         {readyLive && readyNow && !voice.listening && (
-          <ActionBar className="pickbar orderbar readybar">
-            <div className="actionbar__row">
-              {showBigControl && (
-                <button type="button" className="orderbar__orb" aria-label="Talk to order something else" onClick={() => (readySomethingElse(), startVoice("tap"))}>
-                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn--solid pickbar__btn"
-                disabled={busy || shopBusy || offline}
-                onClick={() => void orderReady()}
-                aria-label={
-                  offline
-                    ? "Offline, can't order"
-                    : `${readyNow.kind === "closed_fallback" ? "Order this" : "Order again"}: ${readyNow.lines.map((l) => l.name).join(" and ")} from ${readyNow.restaurant.name}, ${rupees(readyNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
-                }
-              >
-                {offline ? (
-                  "Offline, can't order"
-                ) : shopBusy ? (
-                  <>
-                    <Spinner /> Getting the bill…
-                  </>
-                ) : (
-                  <>
-                    {readyNow.kind === "closed_fallback" ? "Order this" : "Order again"}
-                    <span className="pickbar__sep" aria-hidden="true">·</span>
-                    <span className="num">{rupees(readyNow.bill.grandTotalPaise)}</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <button type="button" className="btn--text readybar__else" onClick={readySomethingElse}>
-              Something else
-            </button>
-          </ActionBar>
-        )}
-        {firstLive && firstNow && !voice.listening && (
-          <ActionBar className="pickbar orderbar readybar">
-            <div className="actionbar__row">
-              {showBigControl && (
-                <button type="button" className="orderbar__orb" aria-label="Talk to order something else" onClick={() => (hideReady(), startVoice("tap"))}>
-                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn--solid pickbar__btn"
-                disabled={busy || shopBusy || offline}
-                onClick={() => void acceptFirst()}
-                aria-label={
-                  offline
-                    ? "Offline, can't order"
-                    : `Yes, this one: ${firstNow.lines.map((l) => l.name).join(" and ")} from ${firstNow.restaurant.name}, ${rupees(firstNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
-                }
-              >
-                {offline ? (
-                  "Offline, can't order"
-                ) : shopBusy ? (
-                  <>
-                    <Spinner /> Getting the bill…
-                  </>
-                ) : (
-                  <>
-                    Yes, this one
-                    <span className="pickbar__sep" aria-hidden="true">·</span>
-                    <span className="num">{rupees(firstNow.bill.grandTotalPaise)}</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <button type="button" className="btn--text readybar__else" disabled={busy} onClick={firstSomethingElse}>
-              Something else
-            </button>
-          </ActionBar>
-        )}
-        {closedBillLive && closedBill && !voice.listening && (
-          <ActionBar className="pickbar orderbar readybar">
-            <div className="actionbar__row">
-              {showBigControl && (
-                <button type="button" className="orderbar__orb" aria-label="Talk to order something else" onClick={() => startVoice("tap")}>
-                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn--solid pickbar__btn"
-                disabled={busy || shopBusy || offline}
-                onClick={() => {
-                  track({ type: "tap", name: "closed_bill_back" });
-                  void reopenBill(closedBill.id);
-                }}
-                aria-label={offline ? "Offline, can't order" : `Back to the bill from ${closedBill.card.restaurant.name}, ${rupees(closedBill.card.bill.grandTotalPaise)} all-in. Nothing is paid until you tap Pay.`}
-              >
-                {offline ? (
-                  "Offline, can't order"
-                ) : shopBusy ? (
-                  <>
-                    <Spinner /> Getting the bill…
-                  </>
-                ) : (
-                  <>
-                    Back to the bill
-                    <span className="pickbar__sep" aria-hidden="true">·</span>
-                    <span className="num">{rupees(closedBill.card.bill.grandTotalPaise)}</span>
-                  </>
-                )}
-              </button>
-            </div>
+          <ActionRow onElse={readySomethingElse}>
             <button
               type="button"
-              className="btn--text readybar__else"
-              disabled={busy}
-              onClick={() => {
-                track({ type: "tap", name: "closed_bill_something_else" });
-                viaNext.current = "first_picks";
-                void send({ type: "first_picks", excludeDishId: closedBill.card.lines[0]?.dishId }, "Something else");
-              }}
+              className="btn btn--primary actionrow__go"
+              disabled={busy || shopBusy || offline}
+              onClick={() => void orderReady()}
+              aria-label={
+                offline
+                  ? "Offline, can't order"
+                  : `${readyNow.kind === "closed_fallback" ? "Order this" : "Order again"}: ${readyNow.lines.map((l) => l.name).join(" and ")} from ${readyNow.restaurant.name}, ${rupees(readyNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
+              }
             >
-              Something else
+              {offline ? (
+                "Offline"
+              ) : shopBusy ? (
+                <>
+                  <Spinner /> Getting the bill…
+                </>
+              ) : (
+                <FitLabel
+                  long={`${readyNow.kind === "closed_fallback" ? "Order this" : "Order again"} · ${rupees(readyNow.bill.grandTotalPaise)}`}
+                  short={`Order · ${rupees(readyNow.bill.grandTotalPaise)}`}
+                />
+              )}
             </button>
-          </ActionBar>
+          </ActionRow>
+        )}
+        {firstLive && firstNow && !voice.listening && (
+          <ActionRow onElse={firstSomethingElse} elseDisabled={busy}>
+            <button
+              type="button"
+              className="btn btn--primary actionrow__go"
+              disabled={busy || shopBusy || offline}
+              onClick={() => void acceptFirst()}
+              aria-label={
+                offline
+                  ? "Offline, can't order"
+                  : `Yes, this one: ${firstNow.lines.map((l) => l.name).join(" and ")} from ${firstNow.restaurant.name}, ${rupees(firstNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
+              }
+            >
+              {offline ? (
+                "Offline"
+              ) : shopBusy ? (
+                <>
+                  <Spinner /> Getting the bill…
+                </>
+              ) : (
+                <FitLabel long={`Yes, this one · ${rupees(firstNow.bill.grandTotalPaise)}`} short={`Yes · ${rupees(firstNow.bill.grandTotalPaise)}`} />
+              )}
+            </button>
+          </ActionRow>
+        )}
+        {closedBillLive && closedBill && !voice.listening && (
+          <ActionRow
+            elseDisabled={busy}
+            onElse={() => {
+              track({ type: "tap", name: "closed_bill_something_else" });
+              viaNext.current = "first_picks";
+              void send({ type: "first_picks", excludeDishId: closedBill.card.lines[0]?.dishId }, "Something else");
+            }}
+          >
+            <button
+              type="button"
+              className="btn btn--primary actionrow__go"
+              disabled={busy || shopBusy || offline}
+              onClick={() => {
+                track({ type: "tap", name: "closed_bill_back" });
+                void reopenBill(closedBill.id);
+              }}
+              aria-label={offline ? "Offline, can't order" : `Back to the bill from ${closedBill.card.restaurant.name}, ${rupees(closedBill.card.bill.grandTotalPaise)} all-in. Nothing is paid until you tap Pay.`}
+            >
+              {offline ? (
+                "Offline"
+              ) : shopBusy ? (
+                <>
+                  <Spinner /> Getting the bill…
+                </>
+              ) : (
+                <FitLabel long={`Back to the bill · ${rupees(closedBill.card.bill.grandTotalPaise)}`} short={`Bill · ${rupees(closedBill.card.bill.grandTotalPaise)}`} />
+              )}
+            </button>
+          </ActionRow>
         )}
         {resultsLive && live && liveCard && !voice.listening && (
-          <ActionBar className="pickbar orderbar">
-            <div className="actionbar__row">
-              {showBigControl && (
-                <button type="button" className="orderbar__orb" aria-label="Talk to change it, for example cheaper or spicier" onClick={() => startVoice("tap")}>
-                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
-                </button>
+          <ActionRow onElse={resultsSomethingElse} elseDisabled={busy}>
+            <button
+              type="button"
+              className="btn btn--primary actionrow__go"
+              disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error" || offline}
+              onClick={() => choose(live.id, liveCard)}
+              aria-label={offline ? "Offline, can't order" : liveSoldOut ? `${liveCard.headline} sold out just now` : `Order ${liveCard.headline} from ${liveCard.restaurant.name}, ${rupees(liveTotal)} all-in. You'll see the bill before paying.`}
+            >
+              {offline ? (
+                "Offline"
+              ) : liveSoldOut ? (
+                "Sold out just now"
+              ) : liveQuote?.state === "loading" ? (
+                <>
+                  <Spinner /> Updating…
+                </>
+              ) : (
+                <FitLabel long={`Order ${orderWord(liveCard)} · ${rupees(liveTotal)}`} short={`Order · ${rupees(liveTotal)}`} />
               )}
-              <button
-                type="button"
-                className="btn btn--solid pickbar__btn"
-                disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error" || offline}
-                onClick={() => choose(live.id, liveCard)}
-                aria-label={offline ? "Offline, can't order" : liveSoldOut ? `${liveCard.headline} sold out just now` : `Order ${liveCard.headline} from ${liveCard.restaurant.name}, ${rupees(liveTotal)} all-in`}
-              >
-                {offline ? (
-                  "Offline, can't order"
-                ) : liveSoldOut ? (
-                  "Sold out just now"
-                ) : liveQuote?.state === "loading" ? (
-                  <>
-                    <Spinner /> Updating the total…
-                  </>
-                ) : (
-                  <>
-                    Order {orderWord(liveCard)}
-                    <span className="pickbar__sep" aria-hidden="true">·</span>
-                    <span className="num">{rupees(liveTotal)}</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="orderbar__note">
-              <b>All-in price.</b> Not right? Credit in one tap.
-            </p>
-          </ActionBar>
+            </button>
+          </ActionRow>
+        )}
+        {showComposer && !voice.listening && (
+          <Composer
+            ref={fieldRef}
+            value={draft}
+            onChange={setDraft}
+            onSubmit={submit}
+            onKeyDown={onKey}
+            onMic={voiceOk ? () => startVoice("tap") : undefined}
+            micPulse={micPulse}
+            onBrowse={browseTap}
+            browseOn={inBrowse}
+            placeholder={resultsLive ? "Ask about a dish, or say what you'd like" : undefined}
+            note={
+              voice.support === "denied"
+                ? "Mic is off. Type, or allow it in browser settings."
+                : voice.support === "unsupported" && homeHint
+                  ? typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true
+                    ? "Voice doesn't work in iPhone home-screen apps yet. Open the link in Safari to talk, or type here."
+                    : "Voice isn't available in this browser, so type here."
+                  : undefined
+            }
+          />
         )}
       </div>
-
-      {showDock && (
-        <Dock browseOn={inBrowse} onBrowse={browseTap} onType={typeTap}>
-          <VoiceControl
-            ref={voiceRef}
-            state={voiceState}
-            look={busy && voiceState === "idle" ? "thinking" : voiceState}
-            onStart={startVoice}
-            onStop={voice.stop}
-            onHold={() => voice.setMode("hold")}
-          />
-        </Dock>
-      )}
-      {!showBigControl && (
-        <form
-          ref={typebarRef}
-          className="typebar glass"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          {voice.support === "denied" && (
-            <p className="t-caption ink2 typebar__note" role="status">
-              Mic is off. Type, or allow it in browser settings.
-            </p>
-          )}
-          {voice.support === "unsupported" && (
-            <p className="t-caption ink2 typebar__note" role="status">
-              {typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true
-                ? "Voice doesn't work in iPhone home-screen apps yet. Open the link in Safari to talk, or type here."
-                : "Voice isn't available in this browser, so type here."}
-            </p>
-          )}
-          <div className="typebar__row">
-            {!voiceOk && (
-              <button type="button" className="typebar__icon" aria-label={explore ? "Close Browse" : "Browse menus"} onClick={browseTap}>
-                <BrowseIcon filled={inBrowse} />
-              </button>
-            )}
-            <label htmlFor="msg" className="sr-only">
-              Message
-            </label>
-            <textarea
-              id="msg"
-              ref={fieldRef}
-              className="typebar__field"
-              rows={1}
-              placeholder="Tell me what you feel like eating"
-              value={draft}
-              enterKeyHint="send"
-              autoComplete="off"
-              onChange={(e) => {
-                setDraft(e.target.value);
-                autosize(e.target);
-              }}
-              onKeyDown={onKey}
-            />
-            {draft.trim() ? (
-              <button type="submit" className="typebar__send typebar__send--word">
-                Send
-              </button>
-            ) : voiceOk ? (
-              <button type="button" className="typebar__send typebar__send--orb" aria-label="Talk instead" onClick={() => backToVoice(true)}>
-                <Orb size="mini" />
-              </button>
-            ) : null}
-          </div>
-        </form>
-      )}
 
       {onStage && (
         <div className="listen" data-state={stageState}>
@@ -2280,6 +2456,14 @@ export default function Chat() {
               void choose(m.id, card);
             }}
             onClose={() => setTrust(null)}
+            dishAsk={{
+              answer: answers[`sheet:${card.optionId}`],
+              busy,
+              onAsk: (text) => void askDish(text, { key: `sheet:${card.optionId}`, focus: { optionId: card.optionId }, via: "chip" }),
+              onMic: voiceOk ? () => startVoice("tap") : undefined,
+              onAnswerClose: () => closeAnswer(`sheet:${card.optionId}`),
+              onAction: runReplyAction,
+            }}
           />
         );
       })()}
@@ -2394,11 +2578,6 @@ function fitsLine(text: string): string | null {
   return `${lead}${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
 }
 
-function autosize(el: HTMLTextAreaElement | null) {
-  if (!el) return;
-  el.style.height = "auto";
-  el.style.height = `${Math.min(el.scrollHeight + 2, 132)}px`;
-}
 
 /** "You loved it", "Not for me · too oily", "You reported a problem". */
 function doorWords(d: DoorShown): string {
@@ -2427,8 +2606,13 @@ function MessageBody({
   punctual,
   onDoor,
   onEditTook,
+  resultsLive,
+  onReplyAction,
 }: {
   m: Msg;
+  /** Round 11: the live list's quick answers and "Not this". */
+  resultsLive?: ResultsLive;
+  onReplyAction: (a: ReplyAction) => void;
   /** Round 9: Edit on "I took: …". */
   onEditTook: () => void;
   /** The newest agent line: title size, with the orb as its speaker mark. */
@@ -2475,9 +2659,18 @@ function MessageBody({
           <div className="say__body">
             <p aria-live={m.tone === "error" ? undefined : "polite"}>{m.text}</p>
             {m.action && (
-              <button type="button" className="btn btn--sm btn--solid" onClick={() => onAction(m.action!, m.id)}>
+              <button type="button" className="btn btn--sm btn--secondary" onClick={() => onAction(m.action!, m.id)}>
                 {m.action.label}
               </button>
+            )}
+            {m.replyActions && m.replyActions.length > 0 && (
+              <div className="say__actions">
+                {m.replyActions.map((a) => (
+                  <button key={a.label} type="button" className="chip chip--btn" disabled={busy} onClick={() => onReplyAction(a)}>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -2503,9 +2696,24 @@ function MessageBody({
       return (
         <>
           {m.took && liveHere && <TookRow took={m.took} busy={busy} onEdit={onEditTook} />}
-          <ResultsList ask={m.ask} cards={m.cards} sort={m.sort ?? "best"} onSort={onSort} quotes={m.quotes} chosenId={m.chosenId} soldOutId={m.soldOutId} onOpen={onOpen} />
+          <ResultsList
+            ask={m.ask}
+            cards={m.cards}
+            sort={m.sort ?? "best"}
+            onSort={onSort}
+            quotes={m.quotes}
+            chosenId={m.chosenId}
+            soldOutId={m.soldOutId}
+            onOpen={onOpen}
+            live={liveHere ? resultsLive : undefined}
+            fresh={m.fresh}
+            flash={m.flash}
+            heroNote={m.heroNote}
+            ended={m.ended}
+            endActions={m.endActions}
+          />
           {/* A full page (7) can ask for more; a shorter answer is already everything that fits. */}
-          {isLastOptions && !m.chosenId && m.cards.length >= 7 && (
+          {isLastOptions && !m.chosenId && !m.ended && m.cards.length >= 7 && (
             <button type="button" className="res-more" disabled={busy} onClick={onShowMore}>
               Show more
             </button>

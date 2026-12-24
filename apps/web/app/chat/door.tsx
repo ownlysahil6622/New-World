@@ -125,7 +125,7 @@ export function DoorMoment({
       <div className="moment__art door__art" aria-hidden="true">
         {main && <DishTile name={main.name} family={familyFor(main.name, order.restaurantName)} diet={diet} restaurantName={order.restaurantName} />}
       </div>
-      <button type="button" className="btn btn--sm btn--glass-dark door__close" onClick={onClose} aria-label="Close. You can answer later from the order.">
+      <button type="button" className="btn btn--sm btn--secondary door__close" onClick={onClose} aria-label="Close. You can answer later from the order.">
         {step === "done" ? "Close" : "Later"}
       </button>
       <div className="door__text">

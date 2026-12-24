@@ -704,3 +704,46 @@ test("old saved customer: no question, orders straight away; the demo profile li
   assert.ok(youSrc.includes("Try the demo profile"), "the demo profile under You");
   await req("POST", "/api/dev/reset");
 });
+
+test("round 11: Not this replaces the pick in the same slot; Undo brings it back", async () => {
+  await req("POST", "/api/dev/reset");
+  const r = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "light veg dinner under 300" } });
+  const opts = r.reply.options ?? [];
+  assert.ok(opts.length >= 2, "ranked picks to dismiss from");
+  const gone = opts[0]!;
+  const d = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: r.conversationId, input: { type: "dismiss", optionId: gone.optionId } });
+  assert.equal(d.reply.replaces, gone.optionId, "the reply names the pick it replaces, so the new one takes the same slot");
+  const fresh = d.reply.options?.[0];
+  assert.ok(fresh, "a fresh pick comes back");
+  assert.notEqual(fresh.optionId, gone.optionId);
+  assert.ok(!opts.some((o) => o.optionId === fresh.optionId), "the fresh pick is not one already on screen");
+  assert.ok(d.reply.undo, "the reply offers Undo");
+  for (const k of fresh.match?.checks ?? []) if (k.kind === "diet" || k.kind === "allergy") assert.ok(k.ok, "a replacement never relaxes diet or allergies");
+  assertBill(fresh.bill);
+
+  const u = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: r.conversationId, input: { type: "undo_dismiss", optionId: gone.optionId } });
+  assert.equal(u.reply.options?.[0]?.optionId, gone.optionId, "Undo brings the same pick back");
+  assert.equal(u.reply.replaces, fresh.optionId, "and puts it back where the fresh pick is");
+});
+
+test("round 11: a dish question from an open sheet gets a direct answer about that dish", async () => {
+  await req("POST", "/api/dev/reset");
+  const r = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "light veg dinner under 300" } });
+  const card = r.reply.options?.[0];
+  assert.ok(card, "a pick to ask about");
+  const dishId = card.dishes[0]!.dishId;
+  const a = await ok<ChatResponse>("POST", "/api/chat", {
+    customerId: CUSTOMER,
+    conversationId: r.conversationId,
+    input: { type: "text", text: "is it spicy?", focus: { optionId: card.optionId, dishId } },
+  });
+  const ans = a.reply.answer;
+  assert.ok(ans, `an answer, not a new list: ${a.reply.text}`);
+  assert.equal(ans.kind, "spice");
+  assert.equal(ans.dishId, dishId, "about the dish in focus");
+  assert.ok(!a.reply.options?.length, "a question never replaces the picks");
+  assert.match(a.reply.text, /^(yes|no|a little|mild|medium|hot|very|not)/i, `leads with the direct answer: ${a.reply.text}`);
+
+  const named = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: r.conversationId, input: { type: "text", text: "is dal makhani spicy?" } });
+  assert.ok(named.reply.answer || named.reply.text.length > 0, "a named dish question gets an answer");
+});

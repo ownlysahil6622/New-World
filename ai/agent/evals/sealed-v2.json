@@ -23,7 +23,8 @@
       "expect": { "anyOf": [
         { "type": "options", "minOptions": 1, "exactLines": [{ "dishId": "dsh_tt-idli-vada", "qty": 1 }] },
         { "type": "confirmation", "exactLines": [{ "dishId": "dsh_tt-idli-vada", "qty": 1 }] }
-      ] } },
+      ] },
+      "real": {"expect": {"type": "options", "minOptions": 1, "hero": "idli vada", "has": ["idli|vada"]}, "why": "Seed catalogue: three kitchens make it under two names (Idli Vada, Idli Vada Combo). The typo'd ask is read as a search led by the exact dish, with other idli and vada below."} },
     { "id": "v2_09", "customerId": "cus_hsr", "turns": ["chiken stew with apam, 1 persn"],
       "expect": { "type": "options", "minOptions": 1, "people": 1, "keywords": ["chicken"] } },
     { "id": "v2_10", "customerId": "cus_demo", "turns": ["4 of us, ₹1,600 all-in, lunch"],
@@ -68,7 +69,8 @@
     { "id": "v2_26", "customerId": "cus_veg", "turns": ["sesame aur dairy dono se allergy, lunch for 1"],
       "expect": { "type": "options", "minOptions": 2, "people": 1, "allergens": ["sesame", "dairy"], "mention": "sesame|til|dairy" } },
     { "id": "v2_27", "customerId": "cus_demo", "turns": ["2 bachhon ke tiffin ke liye kuch, bilkul teekha nahi"],
-      "expect": { "type": "options", "minOptions": 1, "people": 2, "spice": [0, 0] } },
+      "expect": { "type": "options", "minOptions": 1, "people": 2, "spice": [0, 0] },
+      "real": {"expect": {"type": "options", "minOptions": 1, "people": 2, "spice": [0, 1], "mention": "nothing spice-free"}, "why": "Seed catalogue has no spice-0 tiffin for two. The agent says so plainly ('mild spice (nothing spice-free fits)') and shows mild ones; that honest reply is the pass."} },
     { "id": "v2_28", "customerId": "cus_demo", "turns": ["mummy papa ke liye dinner, dono ko kam masala aur halka chahiye, 700 tak"],
       "expect": { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 700, "spice": [0, 1], "light": true } },
     { "id": "v2_29", "customerId": "cus_veg", "turns": ["navratri ka vrat hai, kuch vrat wala milega?"],

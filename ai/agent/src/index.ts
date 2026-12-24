@@ -14,6 +14,8 @@ import { annotateWhy } from "./why.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { readyReorder } from "./ready.ts";
 import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
+import { isOrderIt, questionReply, similarReply, defaultQty } from "./answer.ts";
+import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 export const MODELS = {
@@ -178,6 +180,27 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     );
   }
 
+  /** Round 11: order one dish after an answer. assertSafe first (G6: a blocked dish is bad_request), then the bill. */
+  function orderDish(tools: GuardedTools, dishId: string, qty?: number): AgentReply {
+    const d = typeof dishId === "string" ? tools.dish(dishId) : undefined;
+    if (!d) throw new AgentError("bad_request", "unknown dish");
+    try {
+      tools.allowDish(d);
+    } catch (e) {
+      throw new AgentError("bad_request", `That dish doesn't fit your diet or allergies (${(e as Error).message}).`);
+    }
+    if (!d.available) return { text: `${d.name} is sold out right now. Want something like it?`, suggestions: DEFAULT_SUGGESTIONS };
+    const n = Number.isInteger(qty) && qty! >= 1 && qty! <= 20 ? qty! : defaultQty(tools, d);
+    try {
+      const q = tools.quote(tools.buildCart(d.restaurantId, [{ dishId: d.id, qty: n }]).id);
+      const r = confirmationReply(tools, q.id, "Good choice.");
+      noteTap(tools.state, `order dish ${d.id}`);
+      return r;
+    } catch (e) {
+      return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+    }
+  }
+
   async function handleTurn(input: AgentTurnInput): Promise<ChatResponse> {
     const started = performance.now();
     const customer = orders.getCustomer(input.customerId);
@@ -195,6 +218,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let writer: TurnLog["writer"];
     let signal: TasteEditSignal | undefined;
     let planned = false;
+    let answered: AgentReply | undefined;
 
     const inp = input.input;
     const ctx = { tools, packagingPaise, prepMinutes };
@@ -207,7 +231,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (!TWEAKS.includes(inp.tweak)) throw new AgentError("bad_request", "unknown tweak");
       const r = tweakReply(ctx, inp.tweak, state.lastCards as OptionCard[] | undefined);
       reply = r.reply;
-      signal = r.signal;
+      // Round 11 (decision 0008 §4): a reason chip after "Not this" re-ranks this request only. It never
+      // teaches the profile, so its taste signal is dropped. Regular tweak chips keep learning as before.
+      signal = state.reasonRowOffered ? undefined : r.signal;
     } else if (inp.type === "took") {
       reply = tookReply(ctx, inp.fields);
       state.tookShown = true;
@@ -271,6 +297,31 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           }
         }
       }
+    } else if (inp.type === "order_dish") {
+      // Round 11: "Order this" after an answer. Like tapping a card: opens the bill, never pays (G5).
+      reply = orderDish(tools, inp.dishId, inp.qty);
+    } else if (inp.type === "similar") {
+      reply = similarReply(ctx, inp.dishId, inp.tweak);
+    } else if (inp.type === "dismiss") {
+      reply = dismissReply(ctx, inp.optionId, now());
+    } else if (inp.type === "undo_dismiss") {
+      reply = undoReply(ctx, inp.optionId);
+    } else if (inp.type === "text" && state.lastAsked && isOrderIt(inp.text)) {
+      // "order it" / "ye mangao" right after an answer: the dish answered about, same checks as the chip.
+      // A dish the customer can't eat is never carted; typed words get a plain answer, not an error (G6).
+      const d = tools.dish(state.lastAsked.dishId);
+      try {
+        reply = orderDish(tools, state.lastAsked.dishId);
+      } catch (e) {
+        if (!(e instanceof AgentError) || !d) throw e;
+        reply = {
+          text: `I can't order ${d.name} for you: it doesn't fit your diet or allergies. Want something like it that does?`,
+          actions: [{ label: "Something similar", input: { type: "similar", dishId: d.id, tweak: customer.tasteProfile.diet === "veg" && d.diet !== "veg" ? "veg" : "without_allergen" } }],
+        };
+      }
+    } else if (inp.type === "text" && (answered = questionReply({ ...ctx, now: now() }, inp.text, inp.focus))) {
+      // Round 11: dish answers run first, before picks, edits and every engine. ₹0, no model.
+      reply = answered;
     } else if (inp.type === "text") {
       const text = inp.text.slice(0, 1000);
       // "1" / "the first one" picks a shown option in code in both modes.
@@ -350,6 +401,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
     if (inp.type !== "tweak" && inp.type !== "choose_option") state.tweaksSpent = [];
+    // Round 11: undo lives until the next input of any other type; the reason row counts dismissals in a row;
+    // "the dish we just talked about" lasts until the next non-question turn.
+    if (inp.type !== "dismiss" && inp.type !== "undo_dismiss") {
+      state.lastDismissal = undefined;
+      state.dismissStreak = 0;
+    }
+    if (!reply.answer) state.lastAsked = undefined;
+    state.reasonRowOffered = inp.type === "dismiss" && !!reply.actions?.some((a) => a.label === "Too spicy");
+    const slotReply = inp.type === "dismiss" || inp.type === "undo_dismiss";
+    // "Something else" picks re-run the slot's picks on a dismiss, never an older typed request.
+    if (reply.options?.length && !slotReply && inp.type !== "similar") state.cardSource = inp.type === "first_picks" ? { kind: "first" } : { kind: "request" };
 
     // Trust markers (decision 0004) on every card any path returns (edits, usuals, taps, the
     // Claude paths). Cards the rules engine already checked keep their checks and order.
@@ -376,8 +438,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
     // Round 9: tweak chips on option replies while the customer has no history; the cards are kept for the next tweak.
     if (reply.options?.length) {
-      state.lastCards = reply.options;
-      if (firstTimer) {
+      // A dismiss or undo changes one slot; the list on screen (kept in dismiss.ts) stays the source of truth.
+      if (!slotReply) state.lastCards = reply.options;
+      recordShown(tools, reply.options);
+      // The reason row replaces the tweak chips on that reply, so a tap there is always a reason tap.
+      if (firstTimer && !reply.actions?.some((a) => a.input?.type === "tweak")) {
         const tweaks = availableTweaks(tools, reply.options);
         if (tweaks.length) reply = { ...reply, tweaks };
       }

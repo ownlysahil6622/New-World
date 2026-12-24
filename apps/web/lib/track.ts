@@ -5,7 +5,7 @@
 //   No audio, no location or area, no name or phone, nothing from outside this app.
 // - Off switch under You. When off, nothing new is recorded.
 
-import type { FirstOrderFunnel, FunnelStep, MetricEvent, MetricsSummary, Tweak } from "@newworld/orders/types";
+import type { FirstOrderFunnel, FunnelStep, MetricEvent, MetricsSummary, QuestionKind, Tweak } from "@newworld/orders/types";
 
 const KEY = "nw.events.v1";
 const PREF = "nw.tracking.v1";
@@ -135,6 +135,7 @@ export function orderTimes(): { msSinceOpen: number; msSinceFirstRequest?: numbe
 // ---------- Launch metrics (round 8, decision 0005). On this phone only. ----------
 
 const TWEAK_NAMES: ReadonlyArray<Tweak | "took_edit"> = ["cheaper", "milder", "lighter", "different_cuisine", "took_edit"];
+const QUESTION_KINDS: readonly QuestionKind[] = ["spice", "diet", "jain", "vegan", "allergen", "ingredient", "serves", "price", "eta", "rating", "unknown"];
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /**
@@ -158,6 +159,13 @@ export function cleanMetric(e: MetricEvent): MetricEvent | undefined {
       return TWEAK_NAMES.includes(x.tweak as Tweak) ? { type: "tweak_used", tweak: x.tweak as Tweak | "took_edit" } : undefined;
     case "bill_opened":
       return { type: "bill_opened", first: x.first === true };
+    // Round 11 (decision 0007 G10): the kind enum and booleans only. No dish text, no allergen names.
+    case "dish_question":
+      return QUESTION_KINDS.includes(x.kind as QuestionKind) ? { type: "dish_question", kind: x.kind as QuestionKind, resolved: x.resolved === true } : undefined;
+    case "dismissed":
+      return { type: "dismissed", replaced: x.replaced === true };
+    case "undo_dismiss":
+      return { type: "undo_dismiss" };
     default:
       return e;
   }
@@ -203,6 +211,9 @@ const METRIC_TYPES: MetricEvent["type"][] = [
   "first_food_shown",
   "tweak_used",
   "bill_opened",
+  "dish_question",
+  "dismissed",
+  "undo_dismiss",
 ];
 
 /** Round 9: the first-order funnel steps, in order. */
@@ -337,6 +348,10 @@ export function buildReport(list: TrackEvent[] = events()): string {
     out.push(
       `Launch metrics: median time to order ${ms.medianSecondsToOrder ?? "-"} s (target < 60), first pick accepted ${ms.firstPickAcceptedPct ?? "-"}% (target >= 50), reorder within 30 days ${ms.reorderWithin30dPct ?? "-"}% (target >= 40)`,
     );
+  // Round 11: the three new counts (decision 0007 G10), so the report shows them too.
+  const answered = list.filter((e) => e.type === "metric" && e.m.type === "dish_question" && e.m.resolved).length;
+  if (ms.counts.dish_question || ms.counts.dismissed || ms.counts.undo_dismiss)
+    out.push(`Dish questions: ${ms.counts.dish_question} (${answered} answered) · Not this: ${ms.counts.dismissed} · Undo: ${ms.counts.undo_dismiss}`);
   if (taps.size)
     out.push(
       `Taps: ${[...taps]

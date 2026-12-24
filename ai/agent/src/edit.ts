@@ -9,7 +9,7 @@
 import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
 import { effectiveDiet, rupees, formatEta, type GuardedTools } from "./guard.ts";
 import { canonicalise } from "./language/understand.ts";
-import { NONVEG_WORDS } from "./language/lexicon.ts";
+import { NONVEG_WORDS, SIDE_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
 
@@ -48,7 +48,10 @@ export function parseEdit(text: string): Edit | undefined {
     return { kind: "spice", dir: 1 };
   }
   if (/^(?:something |kuch |make it |thoda )?(?:cheaper|cheapest|sasta|sasti|saste|less expensive|lower price|kam price|kam daam|budget friendly)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai| version)*$/.test(w) ||
-      /^(?:something |kuch )?(?:cheaper|cheapest)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai)*$/.test(c)) {
+      /^(?:something |kuch )?(?:cheaper|cheapest)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai)*$/.test(c) ||
+      // "A cheaper pick" (our own chip) with cards on screen: cheaper than those cards, never a fresh search
+      // that drops the budget (it used to show ₹676+ after ₹515 cards for "under 650").
+      CHEAPER_PICK.test(w)) {
     return { kind: "cheaper" };
   }
 
@@ -347,7 +350,11 @@ function removeItem(ctx: PlanContext, shown: Shown[], edit: { what: string }, re
     changed++;
     edited.push({ restaurantId: s.quote.restaurantId, lines: rest });
   }
-  // Nothing on the cards has that word: not an edit (e.g. "no onion" is a new ask).
+  // Nothing on the cards has that word. A bread or drink ("naan hata do" on a biryani) is simply not there:
+  // say so and keep the card, rather than starting a new search. Anything else ("no onion") is a new ask.
+  if (!removed.length && new RegExp(`^(?:${SIDE_WORDS})$`).test(w)) {
+    return { reply: { text: `There's no ${w} on it, so nothing changed. The card above is as it was.`, suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+  }
   if (!removed.length) return undefined;
   if (!changed) {
     return { reply: { text: `That would leave nothing to eat. Want something else instead?`, suggestions: ["Something else", "Cheaper"] } };

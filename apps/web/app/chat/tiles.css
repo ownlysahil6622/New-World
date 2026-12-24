@@ -1,33 +1,33 @@
-/* Dish illustrations, "Ember" (docs/design/2030-visual-direction.md §8).
-   A deep cuisine field in both themes (food reads best on a dark table), the dish drawn from above and
-   cropped edge to edge, cream text on a scrim, and an honest "Illustration" label.
+/* Dish illustrations, round 11 "Ember Day" (docs/design/round11-light-spec.md §4.9).
+   A light cuisine field (food is the most colourful thing on the page), the dish drawn from above and lifted off
+   the field by a soft shadow, and an honest "Illustration" label. No text ever sits on the art.
    Selectors carry [data-family] so they win over older tile rules without !important. */
 
 .tile.tile--drawn[data-family] {
-  --art-field: #1E1A17;
-  --ink: #F8F2EA;
+  --art-field: #EEE8DF;
   isolation: isolate;
-  background: radial-gradient(ellipse 70% 90% at 72% 50%, rgba(255, 196, 120, 0.12), transparent 70%), var(--art-field);
-  color: #F8F2EA;
+  background: radial-gradient(ellipse 70% 90% at 72% 50%, rgba(255, 255, 255, 0.55), transparent 70%), var(--art-field);
+  color: var(--nw-ink-2);
   filter: none;
 }
-.tile.tile--drawn[data-family="biryani"] { --art-field: #3A1A0E; }
-.tile.tile--drawn[data-family="south"] { --art-field: #0F2416; }
-.tile.tile--drawn[data-family="tandoor"] { --art-field: #3A1510; }
-.tile.tile--drawn[data-family="wok"] { --art-field: #2E1210; }
-.tile.tile--drawn[data-family="italian"] { --art-field: #3B1610; }
-.tile.tile--drawn[data-family="healthy"] { --art-field: #13241A; }
-.tile.tile--drawn[data-family="thali"] { --art-field: #2A170C; }
-.tile.tile--drawn[data-family="chaat"] { --art-field: #2D190A; }
-.tile.tile--drawn[data-family="cafe"] { --art-field: #1D120C; }
-.tile.tile--drawn[data-family="sweet"] { --art-field: #2A1E33; }
-.tile.tile--drawn[data-family="neutral"] { --art-field: #1E1A17; }
+.tile.tile--drawn[data-family="biryani"] { --art-field: #F3E1CC; }
+.tile.tile--drawn[data-family="south"] { --art-field: #DFEBDC; }
+.tile.tile--drawn[data-family="tandoor"] { --art-field: #F2D9CF; }
+.tile.tile--drawn[data-family="wok"] { --art-field: #F0DAD3; }
+.tile.tile--drawn[data-family="italian"] { --art-field: #F3DCD2; }
+.tile.tile--drawn[data-family="healthy"] { --art-field: #E0EBDD; }
+.tile.tile--drawn[data-family="thali"] { --art-field: #F1E3CF; }
+.tile.tile--drawn[data-family="chaat"] { --art-field: #F2E4CC; }
+.tile.tile--drawn[data-family="cafe"] { --art-field: #EBDFD3; }
+.tile.tile--drawn[data-family="sweet"] { --art-field: #E9DFEC; }
+.tile.tile--drawn[data-family="neutral"] { --art-field: #EEE8DF; }
 
 .tile__art {
   position: absolute;
   display: block;
   pointer-events: none;
   overflow: visible;
+  filter: drop-shadow(0 8px 16px rgba(60, 40, 20, 0.18));
 }
 
 /* Card, hero, dish sheet (2:1): the dish is the hero, large and cropped by the right and bottom edges. */
@@ -39,38 +39,19 @@
   aspect-ratio: 1;
   transform: translateY(-46%);
 }
-/* A scrim on the left keeps the name readable wherever the dish sits. */
-.tile.tile--drawn.tile--card[data-family]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgba(8, 6, 5, 0.72) 0%, rgba(8, 6, 5, 0.35) 38%, transparent 62%);
-}
 .tile.tile--drawn[data-family] .tile__name,
 .tile.tile--drawn[data-family] .tile__label,
 .tile.tile--drawn[data-family] .tile__choice,
 .tile.tile--drawn[data-family] .tile__badge {
   z-index: 2;
 }
-.tile.tile--drawn[data-family] .tile__name {
-  color: #F8F2EA;
-  font-weight: 680;
-  letter-spacing: -0.02em;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
-}
 .tile.tile--drawn[data-family] .tile__label {
   padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(10, 8, 7, 0.5);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #F8F2EA;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--nw-ink-2);
   font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 /* Small (56px): the dish fills the square, just cropped at the edges. */
