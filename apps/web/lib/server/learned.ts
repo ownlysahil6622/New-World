@@ -6,6 +6,7 @@
 // aloud" is a UI preference, also kept here.
 // Diet and allergens are shown, never changed here.
 import type { Allergen, Customer, NotForMeReason, OrdersService, SpiceLevel, TasteInsight, TasteInsights, TasteNote } from "@newworld/orders/types";
+import { allergiesConfirmed } from "@newworld/orders";
 
 export type Source = string; // "from 6 orders" | "you told me" | "from your profile" | "You asked for less spicy 2 times."
 
@@ -17,6 +18,8 @@ export interface LearnedItem {
 
 export interface LearnedProfile {
   allergens: Allergen[];
+  /** Round 9: false = never answered "Anything you can't eat?" (an empty list then is NOT "none"). */
+  allergiesConfirmed: boolean;
   diet: Customer["tasteProfile"]["diet"];
   spice: { level: SpiceLevel; source: Source };
   favourites: LearnedItem[];
@@ -131,6 +134,7 @@ export function learnedProfile(orders: OrdersService, customerId: string): Learn
 
   return {
     allergens: tp.allergens,
+    allergiesConfirmed: allergiesConfirmed(c),
     diet: tp.diet,
     spice: { level: tp.spiceLevel, source: m.told.has("spice") ? "you told me" : latest(t, "spiceLevel")?.because ?? "from your profile" },
     favourites,

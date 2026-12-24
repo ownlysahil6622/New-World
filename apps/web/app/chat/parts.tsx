@@ -7,6 +7,7 @@ import { DishTile, familyFor } from "./tiles";
 import { creditOf } from "./support";
 import { useDialog } from "./a11y";
 import { ActionBar } from "./orb";
+import { FirstBill } from "./first";
 import type { Bill, ConfirmationCard, Diet, OptionCard, SpiceLevel } from "@newworld/orders/types";
 import { clock, etaRange, rupees, SPICE_LABEL } from "../../lib/format";
 
@@ -97,8 +98,11 @@ export function BillSheet({
   onChange,
   onRefresh,
   onClose,
+  onChangeArea,
 }: {
   card: ConfirmationCard;
+  /** Round 9: the first bill's "To: <area> · Change". */
+  onChangeArea?: () => void;
   /** Re-opened from a collapsed line: Pay waits for the fresh total. */
   requoting?: boolean;
   state: ConfirmState;
@@ -140,7 +144,7 @@ export function BillSheet({
           <div className="bill__total">
             <div>
               <p className="t-hero num">{rupees(total)}</p>
-              <p className="t-label ink2 bill__allin">All-in. Nothing is added later.</p>
+              {!card.firstBill && <p className="t-label ink2 bill__allin">All-in. Nothing is added later.</p>}
             </div>
             {first && (
               <span className="bill__art" aria-hidden="true">
@@ -158,6 +162,7 @@ export function BillSheet({
               Total changed: {rupees(previousTotalPaise)} → {rupees(total)}
             </p>
           )}
+          {card.firstBill && <FirstBill lines={card.firstBill} />}
           <ul className="bill__rows">
             {card.lines.map((l) => (
               <li key={l.dishId} data-item="true">
@@ -174,7 +179,16 @@ export function BillSheet({
             </li>
           </ul>
           <div className="bill__where">
-            <b>To {card.deliverTo.label}</b>
+            {card.firstBill && onChangeArea ? (
+              <b>
+                To: {card.deliverTo.area} <span aria-hidden="true">·</span>{" "}
+                <button type="button" className="bill__change" disabled={state === "paying"} onClick={onChangeArea} aria-label={`Delivering to ${card.deliverTo.area}. Change the area`}>
+                  Change
+                </button>
+              </b>
+            ) : (
+              <b>To {card.deliverTo.label}</b>
+            )}
             <span className="ink2 num">{etaRange(card.eta)}</span>
             <span className="t-caption ink3">{where}</span>
             <span className="t-caption ink3">{card.restaurant.name}</span>

@@ -13,15 +13,15 @@ const STATUS: Record<Code, number> = {
   allergen_conflict: 409,
   not_delivered: 409,
   already_reported: 409,
+  allergies_unconfirmed: 409,
   internal: 500,
 };
 
 export class HttpError extends Error {
-  constructor(
-    readonly code: Code,
-    message: string,
-  ) {
+  readonly code: Code;
+  constructor(code: Code, message: string) {
     super(message);
+    this.code = code;
   }
 }
 

@@ -1410,7 +1410,6 @@
           "serves": 1,
           "course": "rice",
           "tags": [
-            "light",
             "jain"
           ],
           "photo": {
@@ -4608,8 +4607,7 @@
           "course": "starter",
           "tags": [
             "high_protein",
-            "party",
-            "light"
+            "party"
           ],
           "photo": {
             "placeholder": true,
@@ -4688,7 +4686,6 @@
           "course": "starter",
           "tags": [
             "high_protein",
-            "light",
             "party"
           ],
           "photo": {
@@ -16388,7 +16385,6 @@
           "serves": 1,
           "course": "starter",
           "tags": [
-            "light",
             "party"
           ],
           "photo": {
@@ -23263,8 +23259,7 @@
           "serves": 4,
           "course": "combo",
           "tags": [
-            "party",
-            "light"
+            "party"
           ],
           "photo": {
             "placeholder": true,
@@ -30199,8 +30194,7 @@
           "serves": 4,
           "course": "combo",
           "tags": [
-            "high_protein",
-            "light"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,

@@ -1,6 +1,6 @@
 "use client";
-// First-run setup (three quick screens, skippable) and the same answers as one sheet under You.
-// Diet, allergies and area are what the app filters on, so they are asked, never guessed.
+// First run: one question ("Anything you can't eat?"), then food. The full answers live in one sheet under You.
+// Diet and allergies are what the app filters on, so they are asked, never guessed (decision 0006).
 import { useEffect, useState } from "react";
 import type { Allergen, SpiceLevel, TasteProfile } from "@newworld/orders/types";
 import { profileApi, type DemoCustomer, type DietChoice, type ProfileInput } from "../../lib/api";
@@ -8,6 +8,7 @@ import type { SetupResponse } from "../../lib/profile";
 import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
 import { ActionBar } from "./orb";
+import { metric } from "./round8";
 
 export const DIET_CHOICES: Array<[DietChoice, string]> = [
   ["veg", "Veg"],
@@ -75,7 +76,8 @@ function inputFrom(d: Draft): ProfileInput {
   return {
     name: d.name.trim() || undefined,
     diet: d.diet,
-    allergens: d.allergens ?? [],
+    // Only an answer the customer gave: never "no allergies" by default (decision 0006).
+    ...(d.allergens && { allergens: d.allergens }),
     spiceLevel: d.spice,
     area: d.area,
     ...((typeof d.budget === "number" || d.budget === null) && { budgetRupees: d.budget }),
@@ -198,28 +200,54 @@ function NameQ({ d, set }: { d: Draft; set: (d: Draft) => void }) {
   );
 }
 
-// ---------- First run: three quick screens ----------
+// ---------- First run: one question, then food (decision 0006) ----------
 
-export function FirstRunSetup({
-  onDone,
-  onDemo,
-}: {
-  onDone: (input: ProfileInput) => Promise<void>;
-  onDemo: (demo: DemoCustomer) => void;
-}) {
-  const { info, failed } = useSetupInfo();
-  const [step, setStep] = useState<0 | 1 | 2 | "demo">(0);
-  const [d, set] = useState<Draft>(draftFrom());
+/** The diets on the one screen. None picked = eats everything (non_veg). */
+const FIRST_DIETS: Array<[DietChoice, string]> = [
+  ["veg", "Veg"],
+  ["jain", "Jain"],
+  ["vegan", "Vegan"],
+  ["egg", "Eggetarian"],
+];
+
+/** What the one screen sends. Both are always explicit: the tap on the pinned button is the answer. */
+export interface FirstAnswer {
+  diet: DietChoice;
+  allergens: Allergen[];
+}
+
+/** "Veg · no peanuts, dairy" / "No allergies": what the pinned button will save, shown above it. */
+export function answerLine(diet: DietChoice | null, allergens: Allergen[]): string {
+  const d = diet ? FIRST_DIETS.find(([v]) => v === diet)?.[1] : undefined;
+  const a = allergens.length ? `no ${allergenWords(allergens)}` : "no allergies";
+  return d ? `${d} · ${a}` : a.charAt(0).toUpperCase() + a.slice(1);
+}
+
+let setupShownOnce = false;
+
+/**
+ * "Anything you can't eat?" Diet and allergy chips together; one pinned button. With nothing picked it
+ * reads "Nothing, show me food": that tap IS the answer. Nothing is ever sent until a tap.
+ * `confirm`: an existing customer who was never asked (a deep link) answers the same question.
+ */
+export function FirstRunSetup({ onDone, confirm }: { onDone: (a: FirstAnswer) => Promise<void>; confirm?: boolean }) {
+  const [diet, setDiet] = useState<DietChoice | null>(null);
+  const [allergens, setAllergens] = useState<Allergen[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const canNext = step === 0 ? !!d.diet : step === 1 ? d.allergens !== undefined : step === 2 ? !!d.area : false;
+  useEffect(() => {
+    if (setupShownOnce || confirm) return;
+    setupShownOnce = true;
+    metric({ type: "setup_shown" });
+  }, [confirm]);
+  const picked = !!diet || allergens.length > 0;
 
   async function finish() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await onDone(inputFrom(d));
+      await onDone({ diet: diet ?? "non_veg", allergens: [...allergens] });
     } catch {
       setError("Couldn't save that. Try again.");
       setBusy(false);
@@ -227,86 +255,110 @@ export function FirstRunSetup({
   }
 
   return (
-    <div className="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div className="setup q1" role="dialog" aria-modal="true" aria-labelledby="setup-title">
       <div className="setup__scroll">
         <p className="t-caption ink3 setup__brand">New World Foods (placeholder)</p>
-        {step === "demo" ? (
-          <>
-            <h2 id="setup-title" className="t-display setup__title">
-              Look around as a demo customer
-            </h2>
-            <p className="t-body ink2 setup__lead">They have a past and a usual already. You can make it yours any time under You.</p>
-            <DemoList info={info} onPick={onDemo} />
-          </>
-        ) : (
-          <>
-            <p className="t-eyebrow ink3 setup__step" aria-live="polite">
-              {step + 1} of 3 · Takes 20 seconds
+        <h2 id="setup-title" className="t-display setup__title">
+          Anything you can&apos;t eat?
+        </h2>
+        <p className="t-body ink2 setup__lead">I&apos;ll leave it out of everything, every time. I never guess this.</p>
+
+        <fieldset className="setup__q">
+          <legend className="t-headline">I eat</legend>
+          <div className="opts opts--diet">
+            {FIRST_DIETS.map(([v, label]) => (
+              <label key={v} className="choice">
+                <input type="checkbox" checked={diet === v} onChange={(e) => setDiet(e.target.checked ? v : null)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          {(diet === "jain" || diet === "vegan") && (
+            <p className="t-caption ink3 setup__note q1__note">
+              {diet === "jain" ? "Only dishes the kitchen marks as Jain." : "Veg dishes with no dairy and no egg."}
             </p>
-            {step === 0 && (
-              <>
-                <h2 id="setup-title" className="t-display setup__title">
-                  Let&apos;s make this yours
-                </h2>
-                <p className="t-body ink2 setup__lead">I use these to filter honestly: what you can&apos;t eat never shows up.</p>
-                <NameQ d={d} set={set} />
-                <DietQ d={d} set={set} />
-              </>
-            )}
-            {step === 1 && (
-              <>
-                <h2 id="setup-title" className="t-display setup__title">
-                  {d.name.trim() ? `Thanks, ${d.name.trim()}.` : "What should I always keep in mind?"}
-                </h2>
-                <AllergyQ d={d} set={set} />
-                <SpiceQ d={d} set={set} />
-              </>
-            )}
-            {step === 2 && (
-              <>
-                <h2 id="setup-title" className="t-display setup__title">
-                  Where and how much
-                </h2>
-                <AreaQ d={d} set={set} info={info} />
-                <BudgetQ d={d} set={set} />
-              </>
-            )}
-            {failed && !info && (
-              <p className="note note--warn" role="alert">
-                Can&apos;t reach the kitchen right now. Check your connection.
-              </p>
-            )}
-            {error && (
-              <p className="note note--warn" role="alert">
-                {error}
-              </p>
-            )}
-          </>
+          )}
+        </fieldset>
+
+        <fieldset className="setup__q">
+          <legend className="t-headline">Allergies</legend>
+          <div className="opts opts--picks">
+            {ALLERGEN_CHOICES.map(([v, label]) => (
+              <label key={v} className="choice">
+                <input
+                  type="checkbox"
+                  checked={allergens.includes(v)}
+                  onChange={(e) => setAllergens((l) => (e.target.checked ? [...l, v] : l.filter((x) => x !== v)))}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {error && (
+          <p className="note note--warn" role="alert">
+            {error}
+          </p>
         )}
       </div>
       <ActionBar>
-        {step === "demo" ? (
-          <button type="button" className="btn btn--glass" onClick={() => setStep(0)}>
-            Back to setup
-          </button>
-        ) : (
-          <>
-            <button type="button" className="btn btn--solid" disabled={!canNext || busy} onClick={() => (step === 2 ? void finish() : setStep((step + 1) as 1 | 2))}>
-              {step === 2 ? (busy ? "Setting up…" : "Start ordering") : "Next"}
-            </button>
-            {step === 0 ? (
-              <button type="button" className="btn--text" onClick={() => setStep("demo")}>
-                Skip, use a demo
-              </button>
-            ) : (
-              <button type="button" className="btn--text" onClick={() => setStep((step - 1) as 0 | 1)}>
-                Back
-              </button>
-            )}
-          </>
+        {picked && (
+          <p className="t-label q1__answer" role="status" aria-live="polite">
+            {answerLine(diet, allergens)}
+          </p>
         )}
+        <button type="button" className="btn btn--solid" disabled={busy} onClick={() => void finish()}>
+          {busy ? "Finding your food…" : picked ? "Show me food" : "Nothing, show me food"}
+        </button>
       </ActionBar>
     </div>
+  );
+}
+
+/** "Change" on the first plate and the first bill: where to deliver. */
+export function AreaSheet({ current, onPick, onClose }: { current?: string; onPick: (area: string) => Promise<void>; onClose: () => void }) {
+  const { info, failed } = useSetupInfo();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  return (
+    <Sheet title="Deliver to" onClose={onClose} closeLabel="Keep it">
+      <p className="t-caption ink3">Areas in Bengaluru our kitchens cover.</p>
+      {info ? (
+        <ul className="areas">
+          {info.areas.map((a) => (
+            <li key={a.area}>
+              <button
+                type="button"
+                className="area"
+                aria-pressed={current === a.area}
+                disabled={!!busy}
+                onClick={async () => {
+                  if (a.area === current) return onClose();
+                  setBusy(a.area);
+                  setError("");
+                  try {
+                    await onPick(a.area);
+                  } catch {
+                    setError("Couldn't change it. Try again.");
+                    setBusy(null);
+                  }
+                }}
+              >
+                <strong>{a.area}</strong>
+                <span className="t-caption ink3 num">{busy === a.area ? "Checking…" : `${a.kitchensInRange} kitchens in range`}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="t-caption ink3">{failed ? "Can't load areas right now." : "Loading areas…"}</p>
+      )}
+      {error && (
+        <p className="note note--warn" role="alert">
+          {error}
+        </p>
+      )}
+    </Sheet>
   );
 }
 

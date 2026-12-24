@@ -901,3 +901,45 @@ a { color: inherit; }
 /* The drawn plate is square: on the taller door screen its lower edge would show, so it fades into the field. */
 .door__art .tile--card .tile__art { right: -30%; width: 140%; }
 .door__art .tile__art { -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 98%); mask-image: linear-gradient(180deg, #000 72%, transparent 98%); }
+
+/* ---------- Round 9 (decision 0006): one question, first plate, tweaks, "I took", first bill, funnel ---------- */
+/* The one question: diet chips are ink when picked (a diet), allergy chips rose (something left out). */
+.opts--diet { grid-template-columns: repeat(2, 1fr); }
+.q1 .setup__title { margin-top: 4px; }
+.q1__note { margin-top: 10px; }
+.q1__answer { text-align: center; color: var(--nw-ink-2); padding-bottom: 4px; }
+.q1 .actionbar { gap: 8px; }
+/* "To: <area> · Change" on the first plate */
+.moment__to { margin-top: 10px; font-size: 0.9375rem; font-weight: 560; color: rgba(248, 242, 234, 0.85); display: flex; align-items: center; flex-wrap: wrap; }
+.moment__change, .bill__change { min-height: var(--nw-target); padding: 0 6px; margin: -10px 0; font: inherit; font-weight: 680; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+.moment__change { color: #F8F2EA; }
+.bill__change { color: var(--nw-ink); }
+/* "I took: …" over the picks */
+.took { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: 0 0 12px; padding: 8px 8px 8px 14px; border-radius: 16px; background: var(--nw-ink-faint); font-size: 0.9375rem; font-weight: 580; line-height: 1.35; }
+.took__text { min-width: 0; }
+.took__edit { flex: none; }
+.took__people { display: flex; align-items: center; gap: 16px; }
+.took__people b { min-width: 6.5rem; text-align: center; font-size: 1.0625rem; }
+.took__people .btn { min-width: var(--nw-target); font-size: 1.25rem; }
+/* Tweak chips under the picks: one tap each, wrap on a phone, never scroll sideways */
+.tweaks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.tweak[disabled] { opacity: 0.5; }
+/* The first bill's three checked lines */
+.firstbill { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.firstbill li { display: flex; align-items: flex-start; gap: 10px; font-size: 0.9375rem; font-weight: 580; line-height: 1.35; }
+.firstbill .res-tick { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--nw-ok-ink); }
+/* Area list */
+.areas { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.area { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-radius: var(--nw-r-md); background: var(--nw-bg-3); text-align: left; font-size: 1rem; }
+.area[aria-pressed="true"] { background: var(--nw-ink); color: var(--nw-bg); }
+.area[aria-pressed="true"] .ink3 { color: inherit; opacity: 0.7; }
+/* /metrics funnel */
+.funnel { margin-top: 28px; }
+.funnel__tops { margin-top: 12px; }
+.funnel__table { width: 100%; margin: 16px 0 8px; border-collapse: collapse; font-size: 0.9375rem; }
+.funnel__table th, .funnel__table td { padding: 8px 0; text-align: right; font-weight: 560; }
+.funnel__table th:first-child { text-align: left; }
+.funnel__table thead th { font-size: 0.8125rem; color: var(--nw-ink-3); font-weight: 680; }
+.funnel__table tbody tr + tr > * { box-shadow: inset 0 0.5px 0 var(--nw-ink-faint); }
+/* The first plate fills exactly the room above whatever is pinned (the bar, and the first-run note), so "To: · Change" is never under it. */
+.moment--first { min-height: calc(100dvh - var(--pinned-h, 150px) - var(--safe-bottom)); padding-bottom: 44px; }

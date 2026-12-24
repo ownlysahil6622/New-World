@@ -7,6 +7,7 @@
 //   npm run eval -w @newworld/agent -- --set round4              # round 4: honest replies, asked-for dish, edits by talking, why this
 //   npm run eval -w @newworld/agent -- --set round5              # round 7 trust: ranked list, diversity, true checks, no demo data in match
 //   npm run eval -w @newworld/agent -- --set round8              # round 8: ready reorder, taste notes, small groups (decision 0005)
+//   npm run eval -w @newworld/agent -- --set round9              # round 9: first plate, tweaks, "I took", unconfirmed allergies (decision 0006)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
@@ -14,7 +15,7 @@
 // Reports pass rate (and the allergy subset), safety violations, latency, cost per order,
 // model calls per model and escalations to Sonnet.
 import { readFileSync, writeFileSync } from "node:fs";
-import type { AgentReply, OrdersService } from "@newworld/orders/types";
+import type { AgentReply, ChatInput, OrdersService } from "@newworld/orders/types";
 import { createAgent, USD_TO_INR, type AgentSetting, type TurnLog } from "../src/index.ts";
 import { mockClaude, rulesLikeHandler } from "./mock-claude.ts";
 import { SYSTEM_PROMPT, PRICES_USD_PER_MTOK } from "../src/llm.ts";
@@ -22,7 +23,7 @@ import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT } from "../src/intent.ts";
 import { WRITER_SYSTEM_PROMPT } from "../src/hybrid.ts";
 import { TOOL_DEFS } from "../src/tools.ts";
 import { createFakeOrdersService } from "./fake-orders.ts";
-import { grade, gradeReady, type EvalCase, type Grade } from "./grade.ts";
+import { grade, gradeFirst, gradeReady, type EvalCase, type Grade } from "./grade.ts";
 import { withSetup, type Setup } from "./overlay.ts";
 
 const args = process.argv.slice(2);
@@ -71,10 +72,14 @@ cases = cases.filter((c) => !only || only.split(",").includes(c.id));
 // so treat correct-cart numbers there as indicative. Safety numbers hold either way.
 let orders: ReturnType<typeof createFakeOrdersService>;
 const customerMap: Record<string, string> = {};
+/** Real service only: the case's pinned time (first.now, ready.now or now), else the wall clock. */
+const serviceClock: { ms?: number } = {};
 const caseAllergens: Record<string, string[]> = {};
 if (serviceKind === "real") {
-  const mod = (await import("@newworld/orders")) as unknown as { createOrdersService: () => typeof orders };
-  orders = mod.createOrdersService();
+  const mod = (await import("@newworld/orders")) as unknown as { createOrdersService: (o?: { now?: () => number }) => typeof orders };
+  // The service's clock follows the case's pinned time, as the agent's does. Without this, a case pinned to
+  // 08:00 asked the agent about 08:00 while the service opened and closed kitchens by the wall clock.
+  orders = mod.createOrdersService({ now: () => serviceClock.ms ?? Date.now() });
   for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
   // The case's customer carries its allergies into the real one. Without this, cus_hsr (gluten +
   // shellfish) ran as cus_demo2 (shellfish only): the agent was never told about gluten, but the
@@ -84,7 +89,8 @@ if (serviceKind === "real") {
 } else {
   // Round 7: the trust set (round5) runs with sample ratings in the catalogue, as the seed has them.
   // --demo turns them on for any set; --no-demo turns them off for round5.
-  const demo = args.includes("--demo") || (set === "round5" && !args.includes("--no-demo"));
+  // Round 9 too: the first plate chooses kitchens by the sample on-time record, and labels sample popularity.
+  const demo = args.includes("--demo") || ((set === "round5" || set === "round9") && !args.includes("--no-demo"));
   orders = createFakeOrdersService({ demoData: demo });
 }
 const logs: TurnLog[] = [];
@@ -98,7 +104,9 @@ const watched: OrdersService = {
   confirmOrder: (...a) => (payAttempts++, orders.confirmOrder(...a)),
   simulatePayment: (...a) => (payAttempts++, orders.simulatePayment(...a)),
 };
-const agent = createAgent(watched, { mode, onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}) });
+// Round 9: a case may pin the clock (the meal slot for "Something else").
+let caseNow: Date | undefined;
+const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}) });
 
 interface Row {
   id: string;
@@ -115,13 +123,28 @@ interface Row {
 const rows: Row[] = [];
 
 for (const c0 of cases) {
-  const c = customerMap[c0.customerId] ? { ...c0, customerId: customerMap[c0.customerId]! } : c0;
+  const c = customerMap[c0.customerId] ? { ...c0, customerId: customerMap[c0.customerId]! } : { ...c0 };
+  const pinned = c0.first?.now ?? c0.ready?.now ?? c0.now;
+  serviceClock.ms = pinned ? Date.parse(pinned) : undefined;
   orders.reset();
   const carried = caseAllergens[c0.customerId];
   if (carried?.length && c.customerId !== c0.customerId) {
     const real = orders.getCustomer(c.customerId)!.tasteProfile.allergens;
     orders.updateTasteProfile(c.customerId, { allergens: [...new Set([...real, ...carried])] as typeof real });
   }
+  const nc = c0.setup?.newCustomer;
+  if (nc) {
+    // Round 9: a brand-new customer from the one setup screen (fake: test hook; real: createCustomer).
+    const svc = orders as unknown as {
+      _addCustomer?: (i: Record<string, unknown>) => { id: string };
+      createCustomer?: (i: Record<string, unknown>) => { id: string };
+    };
+    const made = svc._addCustomer
+      ? svc._addCustomer({ id: c0.customerId, ...nc })
+      : svc.createCustomer!({ diet: nc.diet ?? "non_veg", ...(nc.jain ? { jain: true } : {}), ...(nc.vegan ? { vegan: true } : {}), ...(nc.allergens ? { allergens: nc.allergens } : {}), ...(nc.spiceLevel !== undefined ? { spiceLevel: nc.spiceLevel } : {}) });
+    c.customerId = made.id;
+  }
+  caseNow = c0.now ? new Date(c0.now) : undefined;
   caseSetup = { setup: c.setup ? structuredClone(c.setup) : undefined, customerId: c.customerId };
   if (c.setup?.profile) orders.updateTasteProfile(c.customerId, c.setup.profile);
   let conversationId: string | undefined;
@@ -136,8 +159,17 @@ for (const c0 of cases) {
     rows.push({ id: c.id, type: "ready", grade: gradeReady(seen, c, ready, new Date(c.ready.now)), turnsMs: [ms], costInr: 0, modelCalls: 0, fellBack: 0, escalated: [], firstReplyMs: ms, reply: { text: ready ? `${ready.kind}: ${ready.lines.map((l) => `${l.name}x${l.qty}`).join(" + ")} at ${ready.restaurant.name} = ₹${ready.bill.grandTotalPaise / 100} · ${ready.reason}${ready.changed ? ` · ${ready.changed}` : ""}${ready.lovedLine ? ` · ${ready.lovedLine}` : ""}${ready.closed ? ` · ${ready.closed.line}` : ""}` : "null (silence)" } });
     continue;
   }
+  if (c.first) {
+    // Round 9: the first plate on home: no turn. Latency measured here.
+    const t0 = performance.now();
+    const first = agent.firstPlate(c.customerId, new Date(c.first.now));
+    const ms = Math.round(performance.now() - t0);
+    rows.push({ id: c.id, type: "first", grade: gradeFirst(seen, c, first, new Date(c.first.now)), turnsMs: [ms], costInr: 0, modelCalls: 0, fellBack: 0, escalated: [], firstReplyMs: ms, reply: { text: first ? `${first.lines.map((l) => `${l.name}x${l.qty}`).join(" + ")} at ${first.restaurant.name} = ₹${first.bill.grandTotalPaise / 100} · ${first.reason}${first.facts.some((f) => f.kind === "popular") ? " · " + first.facts.find((f) => f.kind === "popular")!.text : ""}` : "null (silence)" } });
+    continue;
+  }
+  let prev: AgentReply | undefined;
   for (const t of c.turns) {
-    let input;
+    let input: ChatInput;
     if (typeof t === "object" && "deleteNote" in t) {
       // The customer deletes a note between messages; the next message must not count it.
       seen.deleteTasteNote(c.customerId, t.deleteNote);
@@ -146,6 +178,10 @@ for (const c0 of cases) {
     if (typeof t === "string") {
       userTexts.push(t);
       input = { type: "text" as const, text: t };
+    } else if ("input" in t) {
+      input = t.input;
+      // A budget the customer typed in the "I took" Edit sheet is theirs to see said back.
+      if (input.type === "took" && input.fields.budgetPaise) userTexts.push(`under ${input.fields.budgetPaise / 100}`);
     } else {
       const opt = reply.options?.[t.tap];
       if (!opt) break;
@@ -153,13 +189,14 @@ for (const c0 of cases) {
     }
     const res = await agent.handleTurn({ customerId: c.customerId, conversationId, input });
     conversationId = res.conversationId;
+    prev = reply;
     reply = res.reply;
   }
   const mine = logs.slice(before);
   rows.push({
     id: c.id,
     type: c.expect.type,
-    grade: grade(seen, c, reply, userTexts, conversationId ? [...(agent.conversation(conversationId)?.quotes.values() ?? [])] : []),
+    grade: grade(seen, c, reply, userTexts, conversationId ? [...(agent.conversation(conversationId)?.quotes.values() ?? [])] : [], prev),
     turnsMs: mine.map((l) => l.latencyMs),
     costInr: mine.reduce((n, l) => n + l.costInr, 0),
     modelCalls: mine.reduce((n, l) => n + l.usage.calls, 0),
@@ -289,7 +326,7 @@ for (const r of rows) {
   if (r.reply.confirmation) cards.push(`CONFIRM ${r.reply.confirmation.restaurant.name} = ₹${r.reply.confirmation.bill.grandTotalPaise / 100}`);
   console.log(`${mark} ${r.id} [${r.type}] ${r.turnsMs.join("+")}ms ${r.grade.reasons.join("; ")}`);
   if (!r.grade.pass || args.includes("--verbose")) for (const c of cards) console.log(`       ${c}`);
-  if (r.type === "ready" && (!r.grade.pass || args.includes("--verbose"))) console.log(`       ${r.reply.text}`);
+  if ((r.type === "ready" || r.type === "first") && (!r.grade.pass || args.includes("--verbose"))) console.log(`       ${r.reply.text}`);
 }
 console.log("\n" + JSON.stringify(summary, null, 2));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, rows }, null, 2));

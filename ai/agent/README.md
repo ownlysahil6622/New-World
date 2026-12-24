@@ -55,6 +55,15 @@ const res = await agent.handleTurn({ customerId, conversationId, input }); // Ch
   `OptionCard.group` (who each dish is for, checks per dish) and `ConfirmationCard.group`. Every group card passes
   `orders.checkGroupCart` (the one hard gate) first. 2 to 6 people when someone has a diet need (more -> one question).
   When nothing fits a diner's need, the reply says so; the planner never retries without the group.
+- **First order** (round 9, `src/first.ts`, decision 0006): `agent.firstPlate(customerId, now?)` (and `agent.home()`:
+  ready wins) picks one main or combo for a new customer: safe, open now, no hotter than the profile, slot tag first, a
+  kitchen with sample on-time >= 90 when one is open (used only to choose, never stated). Fresh quote. `reason` is only
+  checkable facts ("Fits veg · no peanuts · ₹233 all-in · 28 min"); popularity is a separate fact labelled "(sample
+  data)". Null when unconfirmed, any history, or late night (no meal slot). Inputs: `tweak` (Cheaper -> top total
+  drops, Milder -> max main spice drops, Lighter -> every main tagged `light`, Different cuisine -> `excludeCuisines`;
+  otherwise the cards stay with a plain reason), `took` (re-run with the Edit fields), `first_picks`. `reply.tweaks`
+  only while there is no history; `reply.took` once per conversation, never allergens, never a looser diet. A customer
+  who never answered the allergy question gets only "Anything you can't eat?". Eval: `--set round9`. No model, ₹0.
 
 ```
 npm test -w @newworld/agent

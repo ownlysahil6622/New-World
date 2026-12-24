@@ -4,14 +4,60 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { metricsSummary, type MetricsSummary } from "../chat/round8";
+import type { FirstOrderFunnel, FunnelStep } from "@newworld/orders/types";
 
-const COUNT_WORDS: Record<keyof MetricsSummary["counts"], string> = {
+const COUNT_WORDS: Partial<Record<keyof MetricsSummary["counts"], string>> = {
   first_message: "First messages",
   first_pick_accepted: "Top pick taken",
   paid: "Orders paid",
   reorder: "Orders again",
   door_answer: "Answers at the door",
 };
+
+/** Round 9 (decision 0006): the first-order funnel, step by step. */
+const STEP_WORDS: Record<FunnelStep, string> = {
+  setup_shown: "Saw the one question",
+  setup_done: "Answered it",
+  first_food_shown: "Saw their first food",
+  first_pick_accepted: "Took a pick",
+  bill_opened: "Opened the bill",
+  paid: "Paid a first order",
+};
+
+function Funnel({ f }: { f: FirstOrderFunnel }) {
+  return (
+    <section className="funnel" aria-labelledby="funnel-h">
+      <h2 id="funnel-h" className="t-headline">
+        First order
+      </h2>
+      <div className="metrics__list funnel__tops">
+        <Target name="New to first paid" value={f.newToFirstPaidPct} unit="%" target="as high as we can" ok={(f.newToFirstPaidPct ?? 0) > 0} />
+        <Target name="Open to first paid (middle value)" value={f.medianSecondsToFirstPaid} unit=" s" target="under 60 s" ok={f.medianSecondsToFirstPaid !== undefined && f.medianSecondsToFirstPaid < 60} />
+      </div>
+      <table className="funnel__table num">
+        <thead>
+          <tr>
+            <th scope="col">Step</th>
+            <th scope="col">People</th>
+            <th scope="col">Lost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {f.steps.map((s) => (
+            <tr key={s.step}>
+              <th scope="row">{STEP_WORDS[s.step] ?? s.step}</th>
+              <td>{s.count}</td>
+              <td className="ink3">{s.dropPct === undefined ? "–" : `${Math.round(s.dropPct)}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="t-caption ink2 num funnel__side">
+        Tweaks used: <b>{f.tweaksUsed ?? 0}</b> <span className="ink3">(optional, so not a step)</span>
+      </p>
+    </section>
+  );
+}
 
 function Target({ name, value, unit, target, ok }: { name: string; value?: number; unit: string; target: string; ok?: boolean }) {
   const has = value !== undefined && Number.isFinite(value);
@@ -49,6 +95,7 @@ export default function MetricsPage() {
             <Target name="Top pick taken" value={sum.firstPickAcceptedPct} unit="%" target="50% or more" ok={sum.firstPickAcceptedPct !== undefined && sum.firstPickAcceptedPct >= 50} />
             <Target name="Ordered again within 30 days" value={sum.reorderWithin30dPct} unit="%" target="40% or more" ok={sum.reorderWithin30dPct !== undefined && sum.reorderWithin30dPct >= 40} />
           </div>
+          {sum.funnel && <Funnel f={sum.funnel} />}
           <div className="metrics__counts num" aria-label="Counts">
             {(Object.keys(COUNT_WORDS) as Array<keyof MetricsSummary["counts"]>).map((k) => (
               <span key={k} style={{ display: "contents" }}>

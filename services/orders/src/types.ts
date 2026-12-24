@@ -320,6 +320,19 @@ export interface Customer {
   tasteProfile: TasteProfile;
   /** Newest first. Seeded past orders plus orders delivered in this session. */
   orderHistory: OrderHistoryEntry[];
+  /**
+   * Round 9 (additive, decision 0006): set once the customer has ANSWERED the allergy question,
+   * even with "nothing". Undefined means "never asked", whatever `allergens` holds. Silence is
+   * never "no allergies": buildCart, quote, placeOrder and confirmOrder refuse an unconfirmed
+   * customer with `allergies_unconfirmed` (409). Check with allergiesConfirmed(c).
+   */
+  allergyCheck?: AllergyCheck;
+}
+
+/** Round 9: when and how the allergy answer was given. "legacy" = saved before round 9. */
+export interface AllergyCheck {
+  confirmedAt: ISODateTime;
+  via: "setup" | "profile" | "legacy";
 }
 
 /** A repeat pattern derived from orderHistory (same restaurant + same lines). */
@@ -451,6 +464,11 @@ export interface Order {
   doorAnswer?: { kind: DoorAnswer["kind"]; at: ISODateTime };
   /** Round 8 (additive): set on delivery. Minutes before the ETA's latest minute; negative = late. */
   minutesEarly?: number;
+  /**
+   * Round 9: true on the customer's first order (no history and no other paid order when placed).
+   * Optional (additive) so test doubles keep compiling; the service always sets it.
+   */
+  firstOrder?: boolean;
   createdAt: ISODateTime;
   /** Order must be confirmed before this, else it becomes "cancelled". */
   confirmBy: ISODateTime;
@@ -541,6 +559,21 @@ export interface ConfirmationCard {
   businessName: "New World Foods (placeholder)";
   /** Round 8 (additive): carried from the chosen group card. */
   group?: GroupCardInfo;
+  /**
+   * Round 9 (additive): only on the customer's first order (no history, no paid order). Three
+   * lines the service has checked; the UI shows them verbatim.
+   */
+  firstBill?: FirstBillLines;
+}
+
+/** Round 9: the three first-bill lines. Each one a fact the code checked. */
+export interface FirstBillLines {
+  /** "Every rupee shown, nothing added later." Asserted: grand total = sum of its parts. */
+  allIn: string;
+  /** "Allergies checked: peanuts ✓" after re-checking every line, or "You told us: nothing to avoid". */
+  allergies: string;
+  /** "Late or wrong? Credit in one tap." The existing report-issue promise (decisions 0003, 0004). */
+  promise: string;
 }
 
 export interface AgentReply {
@@ -556,6 +589,10 @@ export interface AgentReply {
    * "Left out anything with peanuts." Also part of `text`; the UI shows it as the allergy line.
    */
   filtered?: string;
+  /** Round 9: one-tap tweaks still able to change something. Set while the customer has no history. */
+  tweaks?: Tweak[];
+  /** Round 9: "I took: veg · under ₹500 · mild". Never holds allergens. */
+  took?: TookLine;
 }
 
 export type AgentMode = "llm" | "rules";
@@ -584,6 +621,12 @@ export interface ReadyReorder {
 /** GET /api/customers/:customerId/ready[?now=] */
 export interface ReadyResponse {
   ready: ReadyReorder | null;
+  /**
+   * Round 9: the first plate for a brand-new customer. Computed only when `ready` is null (ready
+   * wins). null for unknown/unconfirmed customers, anyone with history, or when nothing is open.
+   * Absent on builds whose agent has no firstPlate() yet.
+   */
+  first?: FirstPlate | null;
 }
 
 // ---------- Round 8: door moment + taste notes ----------
@@ -644,17 +687,79 @@ export interface GroupCardInfo {
 }
 
 // ---------- Round 8: local metrics (device only) ----------
+// Round 9 adds the first-order funnel. Counts only: no allergen names, no text, nothing leaves the phone.
 export type MetricEvent =
   | { type: "first_message" }
-  | { type: "first_pick_accepted"; source: "chat" | "ready" | "nudge" }
-  | { type: "paid"; source: string; msFromFirstMessage?: number; totalPaise: number }
+  | { type: "first_pick_accepted"; source: "chat" | "ready" | "nudge" | "hero" | "first_picks" }
+  | { type: "paid"; source: string; msFromFirstMessage?: number; totalPaise: number; firstOrder?: boolean; msFromFirstOpen?: number }
   | { type: "reorder"; via: "ready" | "fallback" | "orders_list" | "delivered" }
-  | { type: "door_answer"; kind: DoorAnswer["kind"]; reason?: NotForMeReason };
+  | { type: "door_answer"; kind: DoorAnswer["kind"]; reason?: NotForMeReason }
+  // Round 9: first-order funnel
+  | { type: "setup_shown" }
+  | { type: "setup_done"; answer: "nothing" | "chose"; allergenCount: number }
+  | { type: "first_food_shown"; via: "hero" | "chat" }
+  | { type: "tweak_used"; tweak: Tweak | "took_edit" }
+  | { type: "bill_opened"; first: boolean };
+
+/** Round 9: the seven funnel steps, in order. */
+/** Six steps, each a subset of the one before. Tweaks are optional, so they are a side count, not a step. */
+export type FunnelStep = "setup_shown" | "setup_done" | "first_food_shown" | "first_pick_accepted" | "bill_opened" | "paid";
+
+export interface FirstOrderFunnel {
+  /** Count at each step (paid counts only paid events tagged firstOrder). */
+  steps: Array<{ step: FunnelStep; count: number; /** % lost from the previous step; undefined for the first or when the previous is 0. */ dropPct?: number }>;
+  /** paid(firstOrder) / setup_shown, whole %. Undefined until setup_shown > 0. */
+  newToFirstPaidPct?: number;
+  /** Median of paid(firstOrder).msFromFirstOpen, in whole seconds. */
+  medianSecondsToFirstPaid?: number;
+  /** Side count: tweak_used events (incl. "I took" edits). Not a step, so it never distorts the drop. */
+  tweaksUsed: number;
+}
+
 export interface MetricsSummary {
   medianSecondsToOrder?: number; // target < 60
   firstPickAcceptedPct?: number; // target >= 50
   reorderWithin30dPct?: number; // target >= 40 (this phone)
   counts: Record<MetricEvent["type"], number>;
+  /** Round 9: first-order funnel. */
+  funnel: FirstOrderFunnel;
+}
+
+// ---------- Round 9: first plate, tweaks, "I took" (decision 0006, build plan 0006) ----------
+
+/** What the customer picks on the one setup screen. "jain" and "vegan" are diets on screen, flags in the profile. */
+export type DietChoice = "veg" | "non_veg" | "egg" | "jain" | "vegan";
+
+/** One-tap re-rank under the picks. Never relaxes diet or allergies. */
+export type Tweak = "cheaper" | "milder" | "lighter" | "different_cuisine";
+
+/** One checkable fact behind the first plate. Every one re-derives from dish, profile, quote or kitchen. */
+export type FirstReasonFact =
+  | { kind: "diet"; text: string } // "Fits veg"
+  | { kind: "allergens"; text: string; avoided: Allergen[] } // "no peanuts"
+  | { kind: "price"; text: string; totalPaise: number } // "₹233 all-in" (= bill.grandTotalPaise)
+  | { kind: "eta"; text: string; minutes: number } // "28 min" (= eta.maxMinutes)
+  | { kind: "slot"; text: string; tag: "breakfast" | "dinner" } // "Good for breakfast"
+  | { kind: "popular"; text: string; sample: true }; // "Popular this week (sample data)"; always labelled
+
+/** The one dish a new customer sees first. Priced from a fresh quote. */
+export interface FirstPlate {
+  restaurant: { id: string; name: string; area: string };
+  lines: Array<{ dishId: string; name: string; qty: number; diet: Diet }>;
+  quoteId: string;
+  bill: Bill;
+  eta: Eta;
+  facts: FirstReasonFact[];
+  /** facts (minus popular) joined with " · ": "Fits veg · no peanuts · ₹233 all-in · 28 min". */
+  reason: string;
+}
+
+/** "I took: veg · under ₹500 · mild · for 2". Never contains allergens or a diet looser than the profile. */
+export interface TookLine {
+  text: string;
+  fields: { diet?: DietChoice; budgetPaise?: number; spice?: SpiceLevel; people?: number };
+  /** What accepting a card from this reply saves. Budget per person; party size never saved. */
+  save: { diet?: DietChoice; spiceLevel?: SpiceLevel; usualBudgetPerPersonPaise?: number };
 }
 
 // ---------------------------------------------------------------------------
@@ -674,6 +779,8 @@ export interface ApiError {
       // Round 4 support ("Fix it in one tap")
       | "not_delivered"
       | "already_reported"
+      // Round 9: the customer has not answered "Anything you can't eat?" (409)
+      | "allergies_unconfirmed"
       | "internal";
     message: string;
   };
@@ -724,7 +831,13 @@ export type ChatInput =
   /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
   | { type: "reorder_usual"; usualId: string }
   /** Customer removed one dish from an option card. Re-quotes the rest; also a taste signal. */
-  | { type: "remove_dish"; optionId: string; dishId: string };
+  | { type: "remove_dish"; optionId: string; dishId: string }
+  /** Round 9: one-tap tweak chip. Never goes through text parsing. */
+  | { type: "tweak"; tweak: Tweak }
+  /** Round 9: "I took" Edit -> Done. Re-runs the last request with these fields overriding. */
+  | { type: "took"; fields: TookLine["fields"] }
+  /** Round 9: "Something else" on the first plate. Ranked picks for the current slot. */
+  | { type: "first_picks"; excludeDishId?: string };
 
 export interface ChatRequest {
   customerId: string;
@@ -746,6 +859,8 @@ export interface ConfirmOrderRequest {
 export interface ConfirmOrderResponse {
   order: Order; // status "awaiting_payment"
   payment: Payment; // status "pending"
+  /** Round 9: true when this is the customer's first order (no history, no other paid order). */
+  firstOrder: boolean;
 }
 
 // POST /api/payments/:paymentId/simulate   (buttons on the fake UPI screen)
@@ -842,6 +957,8 @@ export interface OrdersService {
   forgetTaste(customerId: string): TasteInsights;
 
   // Ordering. Throws OrdersError (code as in ApiError) on failure.
+  // Round 9: buildCart, quote, placeOrder and confirmOrder throw allergies_unconfirmed when the
+  // customer has never answered the allergy question.
   buildCart(customerId: string, restaurantId: string, lines: CartLine[]): Cart;
   quote(cartId: string): Quote;
   /** Creates an Order in "awaiting_confirmation". The agent's last possible step. */
@@ -855,6 +972,8 @@ export interface OrdersService {
     outcome: "success" | "failure",
   ): SimulatePaymentResponse;
   getOrder(orderId: string, customerId: string): Order | undefined;
+  /** Round 9: true when the customer has ANY paid order, whatever its status now (paid, on the way, delivered, refunded). */
+  hasPaidOrder(customerId: string): boolean;
 
   // Round 8: door moment + taste notes. Notes never change diet or allergens.
   /** Newest first. */

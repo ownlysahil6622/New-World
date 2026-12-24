@@ -2,8 +2,8 @@
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import Anthropic from "@anthropic-ai/sdk";
-import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
-import { GuardedTools, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
+import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
+import { GuardedTools, allergiesConfirmed, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
 import { llmTurn } from "./llm.ts";
@@ -14,6 +14,7 @@ import { annotateWhy } from "./why.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { readyReorder } from "./ready.ts";
 import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
+import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 export const MODELS = {
   /** Legacy tool loop (AGENT_MODE=llm): Sonnet searches, builds carts and shows options itself. */
@@ -79,6 +80,8 @@ export interface CreateAgentOptions {
   onTurn?: (log: TurnLog) => void;
   /** Max conversations kept in memory. */
   maxConversations?: number;
+  /** Round 9: the clock for the meal slot of "Something else" (first_picks). Default: the real time. */
+  now?: () => Date;
 }
 
 export class AgentError extends Error {
@@ -101,6 +104,13 @@ export interface OrderingAgent extends Agent {
    * diet/allergens re-checked. When it is not null it replaces the nudge. Deterministic, no model call.
    */
   ready(customerId: string, now?: Date): ReadyReorder | null;
+  /**
+   * Round 9: the first plate for a brand-new customer, or null (unknown or unconfirmed customer, any
+   * history, late night, nothing open). The route calls it only when ready() is null: ready wins.
+   */
+  firstPlate(customerId: string, now?: Date): FirstPlate | null;
+  /** Round 9: ready, and the first plate only when ready is null. One call, one precedence rule. */
+  home(customerId: string, now?: Date): { ready: ReadyReorder | null; first: FirstPlate | null };
   /** Live conversation map, for the browser-only build to persist. Do not mutate. */
   exportConversations(): ConversationState[];
   /** Replaces all conversations (browser-only build, after a reload). */
@@ -114,6 +124,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
   let client: Anthropic | undefined = opts.client;
   const conversations = new Map<string, ConversationState>();
   const maxConversations = opts.maxConversations ?? 2000;
+  const now = opts.now ?? (() => new Date());
   const onTurn =
     opts.onTurn ??
     ((log: TurnLog) => {
@@ -183,9 +194,26 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let calls: ModelCall[] | undefined;
     let writer: TurnLog["writer"];
     let signal: TasteEditSignal | undefined;
+    let planned = false;
 
     const inp = input.input;
-    if (inp.type === "choose_option") {
+    const ctx = { tools, packagingPaise, prepMinutes };
+    const firstTimer = !hasOrdered(orders, customer);
+    if (!allergiesConfirmed(customer)) {
+      // Round 9: never asked about allergies -> no cards, no carts, only the question. Silence is never "none".
+      state.lastOptionIds = [];
+      reply = { text: ALLERGY_QUESTION };
+    } else if (inp.type === "tweak") {
+      if (!TWEAKS.includes(inp.tweak)) throw new AgentError("bad_request", "unknown tweak");
+      const r = tweakReply(ctx, inp.tweak, state.lastCards as OptionCard[] | undefined);
+      reply = r.reply;
+      signal = r.signal;
+    } else if (inp.type === "took") {
+      reply = tookReply(ctx, inp.fields);
+      state.tookShown = true;
+    } else if (inp.type === "first_picks") {
+      reply = firstPicksReply(ctx, now(), typeof inp.excludeDishId === "string" ? inp.excludeDishId : undefined);
+    } else if (inp.type === "choose_option") {
       // Taps never touch the model.
       const opt = state.options.get(inp.optionId);
       if (!opt) {
@@ -252,6 +280,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // Round 4: "spicier", "add a coke", "no naan", "one more", "cheaper" edit the cards on screen,
       // in code, in every mode (free, no model call). Picks only open the bill; nothing here pays.
       const edit = pick ? undefined : editReply({ tools, packagingPaise, prepMinutes }, text);
+      planned = !pick && !edit;
       if (pick) {
         state.pending = undefined;
         reply = confirmationReply(tools, pick.quoteId, "Done.", pick.group);
@@ -310,6 +339,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       throw new AgentError("bad_request", "unknown input type");
     }
 
+    // Round 9, "I took:": once per conversation, on the first order turn of a customer with no history, when the
+    // sentence itself set something. Read by the language layer; allergens are never in it and never saved.
+    if (planned && firstTimer && !state.tookShown && !reply.confirmation && allergiesConfirmed(customer)) {
+      const parsed = parseRequest((inp as { text: string }).text.slice(0, 1000), customer.tasteProfile.spiceLevel);
+      const took = planned ? tookFromRequest(parsed, customer.tasteProfile) : undefined;
+      if (took && (reply.options?.length || /fits|closest/i.test(reply.text))) {
+        reply = { ...reply, took };
+        state.tookShown = true;
+      }
+    }
+    if (inp.type !== "tweak" && inp.type !== "choose_option") state.tweaksSpent = [];
+
     // Trust markers (decision 0004) on every card any path returns (edits, usuals, taps, the
     // Claude paths). Cards the rules engine already checked keep their checks and order.
     if (reply.options?.length) {
@@ -330,6 +371,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (todo.length) {
         annotateTrust(tools, todo, { budgetPaise: last?.budgetPaise, spice: last?.spice, people, jain: last?.jain, vegan: last?.vegan });
         refreshReasons(reply.options);
+      }
+    }
+
+    // Round 9: tweak chips on option replies while the customer has no history; the cards are kept for the next tweak.
+    if (reply.options?.length) {
+      state.lastCards = reply.options;
+      if (firstTimer) {
+        const tweaks = availableTweaks(tools, reply.options);
+        if (tweaks.length) reply = { ...reply, tweaks };
       }
     }
 
@@ -380,8 +430,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     setting,
     handleTurn,
     conversation: (id) => conversations.get(id),
-    nudge: (customerId, now) => proactiveNudge(orders, customerId, now),
-    ready: (customerId, now) => readyReorder(orders, customerId, now),
+    nudge: (customerId, at) => proactiveNudge(orders, customerId, at),
+    ready: (customerId, at) => readyReorder(orders, customerId, at),
+    firstPlate: (customerId, at) => firstPlate(orders, customerId, at),
+    home(customerId, at) {
+      const ready = readyReorder(orders, customerId, at);
+      return { ready, first: ready ? null : firstPlate(orders, customerId, at) };
+    },
     exportConversations: () => [...conversations.values()],
     importConversations(list) {
       conversations.clear();
@@ -431,6 +486,8 @@ export { parseRequest } from "./rules.ts";
 export { annotateTrust, rankOptions, matchFor, socialFor, reasonFor, PART_MAX, type TrustContext, type RankBy } from "./trust.ts";
 export { proactiveNudge, type Nudge, type MealSlot } from "./nudge.ts";
 export { readyReorder, READY_MIN_TIMES } from "./ready.ts";
+export { firstPlate, hasOrdered, FIRST_ETA_MAX, firstSlotOf, firstFacts, reasonOf, tookLine, tookFromRequest, dietAllowed, availableTweaks, maxMainSpice, ALLERGY_QUESTION, TWEAKS, FIRST_ONTIME_MIN, POPULAR_MIN } from "./first.ts";
+export { allergiesConfirmed } from "./guard.ts";
 export { GROUP_MIN, GROUP_MAX, GROUP_SHARED } from "./group.ts";
 export { hybridTurn, HYBRID_MODELS, WRITER_SYSTEM_PROMPT, type ModelCall } from "./hybrid.ts";
 export { INTENT_SYSTEM_PROMPT, INTENT_SCHEMA } from "./intent.ts";

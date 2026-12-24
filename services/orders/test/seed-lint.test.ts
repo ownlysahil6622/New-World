@@ -10,6 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Allergen, SeedDish, SeedRestaurantsFile } from "../src/types.ts";
+import { lightTagProblems } from "../src/seed.ts";
 
 const file = JSON.parse(
   readFileSync(new URL("../seed/restaurants.json", import.meta.url), "utf8"),
@@ -131,4 +132,9 @@ test("the lint's own word matching does not misfire", () => {
   const fake = { name: "Eggless Cake", description: "Made with eggless mayo." } as SeedDish;
   assert.ok(!egg.test(textFor(fake, "egg")));
   assert.ok(!JAIN_BAD.test("Plain dosa, no onion, garlic or potato.".replace(JAIN_NEGATED, " ")));
+});
+
+test("a dish tagged light is not a party pack, feeds at most 2 and is not fried (round 9)", () => {
+  assert.deepEqual(dishes.flatMap(({ d }) => lightTagProblems(d)), []);
+  assert.ok(dishes.filter(({ d }) => d.tags.includes("light")).length > 200, "the Lighter tweak needs light dishes");
 });

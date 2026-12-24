@@ -82,6 +82,10 @@ export interface ParsedRequest {
   mixOk?: boolean;
   /** Round 8: a group with its own needs bigger than GROUP_MAX: ask for a size we can do. */
   groupTooBig?: number;
+  /** Round 9: the "Different cuisine" tweak. Restaurants serving any of these cuisines are left out (collectHits). */
+  excludeCuisines?: string[];
+  /** Round 9: "Something else" on the first plate leaves that dish out (collectHits). */
+  excludeDishIds?: string[];
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -263,7 +267,11 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
       }
     }
   }
-  return [...seen.values()];
+  // Round 9: tweaks only ever remove hits; the diet and allergy filters above are untouched.
+  const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
+  const exD = new Set(req.excludeDishIds ?? []);
+  if (!exC.size && !exD.size) return [...seen.values()];
+  return [...seen.values()].filter((h) => !exD.has(h.dish.id) && !h.restaurant.cuisines.some((x) => exC.has(x.toLowerCase())));
 }
 
 function dishText(h: DishHit): string {
@@ -1020,7 +1028,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
-  if (usual && options.length && !different && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
+  if (usual && options.length && !different && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
     const card = usualCard(tools, usual);
     const fits =
       card &&

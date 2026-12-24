@@ -73,6 +73,12 @@ export interface ConversationState {
    * show as a card. "Yes" shows it (the customer has chosen to go over); anything else clears it.
    */
   pending?: { restaurantId: string; lines: Array<{ dishId: string; qty: number }>; people: number; text?: string };
+  /** Round 9: "I took:" was already shown in this conversation (it shows once, on the first order turn). */
+  tookShown?: boolean;
+  /** Round 9: tweaks that just failed to change anything ("That's the cheapest that fits"); cleared by a new request. */
+  tweaksSpent?: string[];
+  /** Round 9: the cards of the last option reply, so a tweak that changes nothing can keep them on screen. */
+  lastCards?: unknown[];
   /** Claude message history (opaque here). */
   llmMessages: unknown[];
   usage: UsageTotals;
@@ -131,6 +137,15 @@ export function assertSafe(d: Dish, c: Customer, s: ConversationState): void {
   const banned = bannedAllergens(c, s);
   const hit = d.allergens.find((a) => banned.has(a));
   if (hit) throw new GuardError("allergen", `${d.name} contains ${hit}`);
+  // Round 9: the profile's Jain and vegan flags are hard rules here too (the service checks them; this is belt and braces).
+  const p = c.tasteProfile;
+  if (p.jain && !(d.jain === true || d.tags.includes("jain"))) throw new GuardError("diet", `${d.name} is not marked Jain`);
+  if (p.vegan && (d.diet !== "veg" || d.allergens.some((a) => a === "dairy" || a === "egg"))) throw new GuardError("diet", `${d.name} is not vegan`);
+}
+
+/** Round 9: the customer has answered "Anything you can't eat?" (even with "nothing"). Silence is never "no allergies". */
+export function allergiesConfirmed(c: Customer): boolean {
+  return c.allergyCheck !== undefined;
 }
 
 /**

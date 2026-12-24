@@ -1,4 +1,4 @@
-// POST /api/customers { name?, area, diet, allergens, spiceLevel, budgetRupees? } -> { customer }
+// POST /api/customers { allergens (required, [] = nothing), diet?, area?, name?, spiceLevel?, budgetRupees? } -> { customer }
 // First-run setup: a new customer with an empty history (lib/profile.ts).
 import { createProfile } from "../../../lib/profile";
 import { backend } from "../../../lib/server/backend";

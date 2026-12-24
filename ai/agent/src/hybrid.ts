@@ -14,6 +14,8 @@ import { costUsd, LlmFallback } from "./llm.ts";
 import { groupCap, languageContext, mergeFollowUp, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardFacts, claimedSpice, SPICE_WORDS } from "./why.ts";
 
+const SPICE_LEVEL_OF: Record<string, number> = { "no spice": 0, "spice-free": 0, mild: 1, medium: 2, "medium spice": 2, hot: 3, "very hot": 4 };
+
 /**
  * Haiku's reading, checked against the free language layer's. The local reading wins on what must
  * never depend on a model: allergies (union), Jain and diet (tighter wins), exclusions ("no paneer"),
@@ -220,8 +222,14 @@ async function writeReply(client: Anthropic, model: string, ctx: PlanContext, te
     const hi = Math.max(...facts.map((f) => f.hottest));
     let bare = words;
     for (const o of reply.options) for (const d of o.dishes) bare = bare.split(d.name).join(" ");
+    const lo = Math.min(...facts.map((f) => f.mildest));
+    // "(nothing mild fits)" names what is NOT on the cards: it is not a claim about them, so it is checked apart.
+    const absent = [...bare.matchAll(/nothing (no spice|spice-free|mild|medium(?: spice)?|hot|very hot) fits/gi)].map((m) => SPICE_LEVEL_OF[m[1]!.toLowerCase()]!);
+    if (absent.some((l) => facts.some((f) => f.hottest === l))) return undefined;
+    bare = bare.replace(/\(?nothing (?:no spice|spice-free|mild|medium(?: spice)?|hot|very hot) fits\)?/gi, " ");
     const claims = claimedSpice(bare);
-    if (claims.length && (Math.max(...claims) < hi || Math.min(...claims) > hi)) return undefined;
+    // A spice word below the mildest main on any card (e.g. "mild" over all-medium cards) is a wrong claim.
+    if (claims.length && (Math.max(...claims) < hi || Math.min(...claims) > hi || Math.min(...claims) < lo)) return undefined;
     if (/nothing (?:milder|hotter)/.test(reply.text) && !bare.toLowerCase().includes(SPICE_WORDS[hi]!)) return undefined;
   }
   // Rule (b): with no cards, the closest alternative's price must survive the rewrite.

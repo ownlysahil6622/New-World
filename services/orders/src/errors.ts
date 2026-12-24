@@ -12,6 +12,7 @@ const HTTP_STATUS: Record<OrdersErrorCode, number> = {
   allergen_conflict: 409,
   not_delivered: 409,
   already_reported: 409,
+  allergies_unconfirmed: 409,
   internal: 500,
 };
 

@@ -7,6 +7,15 @@ import { rupees, formatEta, type GuardedTools } from "./guard.ts";
 
 export const SPICE_WORDS = ["no spice", "mild", "medium", "hot", "very hot"] as const;
 
+/**
+ * Round 9: the one word for a spice the customer ASKED for. "I took: mild" and the reply's "(nothing mild fits)"
+ * both use it, so the two lines can never disagree.
+ */
+export function askedSpiceWord(level: number): string {
+  const l = Math.max(0, Math.min(4, Math.round(level)));
+  return l === 2 ? "medium spice" : SPICE_WORDS[l]!;
+}
+
 const SIDE: Course[] = ["bread", "drink", "side", "dessert"];
 
 export interface CardFacts {
@@ -47,7 +56,7 @@ export function spiceSpan(facts: CardFacts[]): string {
 export interface SummaryAsk {
   people: number;
   budgetPaise?: number;
-  spice?: { min: number; max: number; source: "said" | "usual" };
+  spice?: { min: number; max: number; target?: number; source: "said" | "usual" };
   veg?: boolean;
   jain?: boolean;
   vegan?: boolean;
@@ -78,7 +87,13 @@ export function cardSummary(tools: GuardedTools, cards: OptionCard[], ask: Summa
     const hi = Math.max(...facts.map((f) => f.hottest));
     const lo = Math.min(...facts.map((f) => f.mildest));
     let s = spiceSpan(facts);
-    if (hi > ask.spice.max) s += ", nothing milder";
+    // Said back in the words "I took" uses for the ask (askedSpiceWord), so the two lines agree. Only when NO card
+    // sits inside the asked window: with one mild card on screen, "(nothing mild fits)" would be a lie.
+    const fitsAsk = (f: CardFacts) => f.hottest <= ask.spice!.max && f.mildest >= ask.spice!.min;
+    if (ask.spice.source === "said" && (hi > ask.spice.max || lo < ask.spice.min) && !facts.some(fitsAsk)) {
+      const asked = askedSpiceWord(ask.spice.target ?? (hi > ask.spice.max ? ask.spice.max : ask.spice.min));
+      s += ` (nothing ${asked === "no spice" ? "spice-free" : asked} fits)`;
+    } else if (hi > ask.spice.max) s += ", nothing milder";
     else if (lo < ask.spice.min) s += ", nothing hotter";
     bits.push(s);
   }

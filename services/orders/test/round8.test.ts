@@ -286,7 +286,9 @@ describe("local launch metrics", () => {
 
   test("empty log: counts only", () => {
     const sum = summarizeMetrics([], T0);
-    assert.deepEqual(sum, { counts: { first_message: 0, first_pick_accepted: 0, paid: 0, reorder: 0, door_answer: 0 } });
+    const zero = { setup_shown: 0, setup_done: 0, first_food_shown: 0, tweak_used: 0, bill_opened: 0 };
+    assert.deepEqual(sum.counts, { first_message: 0, first_pick_accepted: 0, paid: 0, reorder: 0, door_answer: 0, ...zero });
+    assert.deepEqual(Object.keys(sum).sort(), ["counts", "funnel"]); // round 9 adds the funnel; no figures yet
   });
 
   test("median time, first pick accepted, reorder within 30 days", () => {
@@ -309,7 +311,10 @@ describe("local launch metrics", () => {
     assert.equal(sum.firstPickAcceptedPct, 67); // sessions a, c of a, b, c
     // Paid d0 -> d10 (yes), d10 -> d12 (yes), d12 has no follow-up and is only 8 days old: left out.
     assert.equal(sum.reorderWithin30dPct, 100);
-    assert.deepEqual(sum.counts, { first_message: 2, first_pick_accepted: 2, paid: 3, reorder: 1, door_answer: 1 });
+    assert.deepEqual(sum.counts, {
+      first_message: 2, first_pick_accepted: 2, paid: 3, reorder: 1, door_answer: 1,
+      setup_shown: 0, setup_done: 0, first_food_shown: 0, tweak_used: 0, bill_opened: 0,
+    });
     // 40 days later the last order counts as "no reorder".
     assert.equal(summarizeMetrics(list, Date.parse(d(60))).reorderWithin30dPct, 67);
   });

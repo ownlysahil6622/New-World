@@ -562,3 +562,145 @@ test("ready reorder: the usual kitchen is closed -> the closest safe match elsew
   assert.notEqual(shut.status, 200);
   await req("POST", "/api/dev/reset");
 });
+
+// ---------- Round 9 (decision 0006): one question, the first plate, tweaks, "I took", the first bill ----------
+import type { Tweak } from "@newworld/orders/types";
+import { readFileSync } from "node:fs";
+
+const LUNCH = "2026-12-26T07:30:00.000Z"; // 13:00 IST
+async function created201(body: unknown): Promise<ProfileResponse> {
+  const r = await req<ProfileResponse | ApiError>("POST", "/api/customers", body);
+  assert.equal(r.status, 201, `POST /api/customers -> ${r.status} ${JSON.stringify(r.json)}`);
+  return r.json as ProfileResponse;
+}
+const dishKey = (r: ChatResponse) => (r.reply.options ?? []).map((o) => o.dishes.map((d) => `${d.dishId}x${d.qty}`).join("+")).join("|");
+
+test("brand-new customer: one question -> first plate -> first bill (3 lines) -> Pay tap -> paid; the second bill has none", async () => {
+  await req("POST", "/api/dev/reset");
+  const setup = await ok<SetupResponse>("GET", "/api/setup");
+  assert.ok(setup.defaultArea && setup.areas.some((a) => a.area === setup.defaultArea), "a default area we deliver to");
+
+  // Silence is never "no allergies": no allergens -> 400. "Nothing, show me food" sends [] explicitly.
+  const silent = await req<ApiError>("POST", "/api/customers", { diet: "non_veg" });
+  assert.equal(silent.status, 400, "a missing allergy answer is refused");
+  const created = await req<ProfileResponse>("POST", "/api/customers", { diet: "non_veg", allergens: [] });
+  assert.equal(created.status, 201);
+  const me = created.json.customer;
+  assert.ok(me.allergyCheck, "the answer 'nothing' is recorded as an answer");
+  assert.equal(me.address.area, setup.defaultArea, "To: the area with the most kitchens in range");
+  assert.equal(me.tasteProfile.spiceLevel, 2, "spice starts at medium");
+
+  // Home opens on one dish, fully priced from a quote, with its reason.
+  const home = await ok<ReadyResponse>("GET", `/api/customers/${me.id}/ready?now=${LUNCH}`);
+  assert.equal(home.ready, null, "no history, no reorder");
+  const first = home.first;
+  assert.ok(first, "the first plate");
+  assertBill(first.bill);
+  assert.ok(first.reason.includes(`₹${first.bill.grandTotalPaise / 100}`), "the reason's price is the quote's total");
+  for (const f of first.facts) if (f.kind === "popular") assert.match(f.text, /\(sample data\)/, "popularity is labelled");
+
+  // "Yes, this one" -> the bill. Nothing is paid without the Pay tap.
+  const { confirmation: bill } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", {
+    customerId: me.id,
+    restaurantId: first.restaurant.id,
+    lines: first.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+  });
+  assertBill(bill.bill);
+  assert.equal(bill.bill.grandTotalPaise, first.bill.grandTotalPaise, "the bill shows the hero's all-in total");
+  assert.ok(bill.firstBill, "the first bill carries its three lines");
+  assert.ok(bill.firstBill.allIn && bill.firstBill.promise, "all-in and the promise");
+  assert.equal(bill.firstBill.allergies, "You told us: nothing to avoid");
+  const before = await ok<GetOrderResponse>("GET", `/api/orders/${bill.orderId}?customerId=${me.id}`);
+  assert.equal(before.order.status, "awaiting_confirmation", "no paid state without the Pay tap");
+
+  const c = await ok<ConfirmOrderResponse>("POST", `/api/orders/${bill.orderId}/confirm`, { customerId: me.id });
+  assert.equal(c.payment.amountPaise, bill.bill.grandTotalPaise, "the amount is bill.grandTotalPaise");
+  assert.equal(c.firstOrder, true);
+  const paid = await ok<SimulatePaymentResponse>("POST", `/api/payments/${c.payment.id}/simulate`, { customerId: me.id, outcome: "success" });
+  assert.equal(paid.payment.status, "succeeded");
+  assert.equal(paid.order.firstOrder, true, "tagged first order");
+
+  // A second bill: no first-bill lines, not a first order.
+  const { confirmation: second } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", {
+    customerId: me.id,
+    restaurantId: first.restaurant.id,
+    lines: first.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+  });
+  assert.equal(second.firstBill, undefined, "the three lines are for the first bill only");
+  const c2 = await ok<ConfirmOrderResponse>("POST", `/api/orders/${second.orderId}/confirm`, { customerId: me.id });
+  assert.equal(c2.firstOrder, false);
+  const again = await ok<ReadyResponse>("GET", `/api/customers/${me.id}/ready?now=${LUNCH}`);
+  assert.ok(!again.first, "no first plate after a paid order");
+});
+
+test("first plate: Something else -> ranked picks; each tweak changes the cards; allergies stay out", async () => {
+  await req("POST", "/api/dev/reset");
+  const me = (await created201({ diet: "veg", allergens: ["peanut"] })).customer;
+  const first = (await ok<ReadyResponse>("GET", `/api/customers/${me.id}/ready?now=${LUNCH}`)).first;
+  assert.ok(first, "a first plate for a veg, no-peanut customer");
+  assert.ok(first.reason.length > 0);
+  const { confirmation } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", {
+    customerId: me.id,
+    restaurantId: first.restaurant.id,
+    lines: first.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+  });
+  assert.equal(confirmation.firstBill?.allergies, "Allergies checked: peanuts ✓", "the allergy line names what was checked");
+
+  const picks = await ok<ChatResponse>("POST", "/api/chat", { customerId: me.id, input: { type: "first_picks", excludeDishId: first.lines[0]!.dishId } });
+  const opts = picks.reply.options ?? [];
+  assert.ok(opts.length >= 2, "ranked picks");
+  assert.ok(!opts.some((o) => o.dishes.length === 1 && o.dishes[0]!.dishId === first.lines[0]!.dishId), "Something else leaves out the hero dish");
+  const tweaks = picks.reply.tweaks ?? [];
+  assert.ok(tweaks.length >= 1, "tweak chips for a customer with no history");
+
+  for (const t of ["cheaper", "milder", "lighter", "different_cuisine"] as Tweak[]) {
+    if (!tweaks.includes(t)) continue;
+    const base = await ok<ChatResponse>("POST", "/api/chat", { customerId: me.id, input: { type: "first_picks" } });
+    const r = await ok<ChatResponse>("POST", "/api/chat", { customerId: me.id, conversationId: base.conversationId, input: { type: "tweak", tweak: t } });
+    const changed = dishKey(r) !== dishKey(base);
+    assert.ok(changed || /cheapest|mildest|lightest|nothing else|no other/i.test(r.reply.text), `${t}: the cards change (or it says why not): ${r.reply.text}`);
+    if (t === "cheaper" && changed && r.reply.options?.length && base.reply.options?.length)
+      assert.ok(r.reply.options[0]!.bill.grandTotalPaise < base.reply.options[0]!.bill.grandTotalPaise, "cheaper: the top total drops");
+    for (const o of r.reply.options ?? []) for (const k of o.match?.checks ?? []) if (k.kind === "diet" || k.kind === "allergy") assert.ok(k.ok, `${t}: never relaxes diet or allergies (${o.headline})`);
+  }
+});
+
+test("I took: read from the first sentence, Edit re-runs it, nothing is saved before a card is taken", async () => {
+  await req("POST", "/api/dev/reset");
+  const me = (await created201({ diet: "non_veg", allergens: [] })).customer;
+  const r = await ok<ChatResponse>("POST", "/api/chat", { customerId: me.id, input: { type: "text", text: "veg biryani for 2 under 600, not too spicy, no peanuts" } });
+  const took = r.reply.took;
+  assert.ok(took, "I took: for a first order with fields from the sentence");
+  assert.match(took.text, /^I took:/);
+  assert.equal(took.fields.diet, "veg");
+  assert.equal(took.fields.budgetPaise, 60000);
+  assert.equal(took.fields.people, 2);
+  assert.ok(!/peanut/i.test(JSON.stringify(took)), "allergies are never in took");
+
+  const edited = await ok<ChatResponse>("POST", "/api/chat", { customerId: me.id, conversationId: r.conversationId, input: { type: "took", fields: { ...took.fields, people: 1 } } });
+  assert.ok((edited.reply.options ?? []).length >= 1, "Edit -> Done re-runs the request");
+  const still = await ok<GetCustomerResponse>("GET", `/api/customers/${me.id}`);
+  assert.equal(still.customer.tasteProfile.diet, "non_veg", "nothing saved before accept");
+  assert.deepEqual(still.customer.tasteProfile.allergens, []);
+  assert.equal(still.customer.tasteProfile.usualBudgetPerPersonPaise, undefined, "no budget saved before accept");
+});
+
+test("old saved customer: no question, orders straight away; the demo profile lives under You", async () => {
+  await req("POST", "/api/dev/reset");
+  const { customer } = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  assert.ok(customer.allergyCheck, "saved before round 9 counts as answered (legacy)");
+  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "Dinner for two under ₹800" } });
+  const pick = chat.reply.options?.[0];
+  assert.ok(pick, "options without the question");
+  const chosen = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: chat.conversationId, input: { type: "choose_option", optionId: pick.optionId } });
+  assert.ok(chosen.reply.confirmation, "a bill without the question");
+  assert.equal(chosen.reply.confirmation.firstBill, undefined, "not a first bill");
+
+  // The first run is one screen with no demo shortcut; the demo profile is reached from You.
+  const setupSrc = readFileSync(new URL("../app/chat/setup.tsx", import.meta.url), "utf8");
+  const youSrc = readFileSync(new URL("../app/chat/learned.tsx", import.meta.url), "utf8");
+  assert.ok(!setupSrc.includes("Skip, use a demo"), "no demo shortcut on the first run");
+  assert.ok(setupSrc.includes("Nothing, show me food"), "the pinned answer");
+  assert.ok(youSrc.includes("Try the demo profile"), "the demo profile under You");
+  await req("POST", "/api/dev/reset");
+});

@@ -3,7 +3,7 @@
 // Spec: docs/design/2030-spec.md §3–4 (behaviour), 2030-visual-direction.md §8–9 (look).
 import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Nudge } from "../../lib/api";
-import type { ReadyReorder } from "@newworld/orders/types";
+import type { FirstPlate, ReadyReorder } from "@newworld/orders/types";
 import { etaRange, rupees } from "../../lib/format";
 import { DietMark } from "./parts";
 import { DishTile, familyFor } from "./tiles";
@@ -217,5 +217,56 @@ export function ReadyMoment({ ready, children }: { ready: ReadyReorder; children
       </article>
       {children}
     </>
+  );
+}
+
+// ---------- Your first plate, already picked (decision 0006, feature 2) ----------
+
+/**
+ * A brand-new customer's home: one dish for right now. Every number is from `first.bill` / `first.eta`;
+ * the reason is the service's own facts line, and any popularity line keeps its "(sample data)" label.
+ * "Yes, this one" and "Something else" are pinned in Chat's bottom bar.
+ */
+export function FirstPlateMoment({ first, area, onChangeArea }: { first: FirstPlate; area?: string; onChangeArea: () => void }) {
+  const main = first.lines[0];
+  const name = first.lines.map((l) => `${l.name.replace(/\s*\([^)]*\)/g, "")}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(" + ");
+  const popular = first.facts.find((f) => f.kind === "popular");
+  // The price and the ETA are on the line above (from the bill and the quote), so the reason shows the
+  // other checked facts: "Fits veg · no peanuts". Same words as first.reason, never new ones.
+  const why = first.facts
+    .filter((f) => f.kind !== "price" && f.kind !== "eta" && f.kind !== "popular")
+    .map((f) => f.text)
+    .join(" · ");
+  return (
+    <article className="moment moment--ready moment--first" aria-labelledby="first-name">
+      <div className="moment__art">
+        {main && <DishTile name={main.name} family={familyFor(main.name, first.restaurant.name)} diet={main.diet} restaurantName={first.restaurant.name} />}
+      </div>
+      <div className="moment__text">
+        <p className="t-eyebrow moment__eyebrow">Your first plate · picked for now</p>
+        <h2 id="first-name" className="t-display" data-long={name.length > 22 ? "" : undefined}>
+          {name}
+        </h2>
+        <p className="moment__meta">
+          {main && <DietMark diet={main.diet} />}
+          <span>{first.restaurant.name}</span>
+        </p>
+        <p className="moment__price">
+          <b className="num">{rupees(first.bill.grandTotalPaise)}</b> all-in · <span className="num">{etaRange(first.eta)}</span>
+        </p>
+        {why && <p className="moment__why">{why}</p>}
+        {popular && <p className="moment__diff">{popular.text}</p>}
+        {/* The customer's own area only: the kitchen's area is not where we deliver. */}
+        {area && (
+          <p className="moment__to">
+            <span>To: {area}</span>
+            <span aria-hidden="true">&nbsp;·&nbsp;</span>
+            <button type="button" className="moment__change" onClick={onChangeArea} aria-label={`Delivering to ${area}. Change the area`}>
+              Change
+            </button>
+          </p>
+        )}
+      </div>
+    </article>
   );
 }

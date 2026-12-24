@@ -2,7 +2,7 @@
 // Wraps any OrdersService (the fake or Werner's real one) so a case can set the order history,
 // taste notes, sold-out dishes and closed kitchens without touching the service itself. The agent
 // and the grader both see the wrapped service, so they agree on the facts.
-import type { CartLine, Customer, Dish, DishHit, NotForMeReason, OrderHistoryEntry, OrdersService, Restaurant, TasteNote, TasteProfile, Usual } from "@newworld/orders/types";
+import type { Allergen, CartLine, Customer, Dish, DishHit, NotForMeReason, OrderHistoryEntry, OrdersService, Restaurant, TasteNote, TasteProfile, Usual } from "@newworld/orders/types";
 
 export interface Setup {
   /** Replaces the customer's order history (newest first is not required). */
@@ -15,6 +15,11 @@ export interface Setup {
   unavailable?: string[];
   /** Restaurant ids that are closed all day. */
   closed?: string[];
+  /**
+   * Round 9: the case's customer is brand new, made by the one setup screen (no history). `allergens`
+   * omitted = never asked (unconfirmed); [] = "Nothing, show me food". The runner creates it after the reset.
+   */
+  newCustomer?: { diet?: "veg" | "egg" | "non_veg"; jain?: boolean; vegan?: boolean; allergens?: Allergen[]; spiceLevel?: TasteProfile["spiceLevel"]; addressFrom?: string };
 }
 
 const CLOSED_HOURS = { open: "03:00", close: "03:01" };

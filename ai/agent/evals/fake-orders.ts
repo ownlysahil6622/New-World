@@ -92,6 +92,12 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   _quotes: Map<string, Quote>;
   /** Test hook: feed the taste learner directly (e.g. a delivered order). */
   _learn(customerId: string, signal: LearnSignal): TasteInsight[];
+  /** Round 9: any paid order (any status). */
+  hasPaidOrder(customerId: string): boolean;
+  /** Test hook (round 9): mark a paid-but-undelivered order. */
+  _markPaid(customerId: string): void;
+  /** Test hook (round 9): add a first-time customer; omit allergens for "never asked". */
+  _addCustomer(input: { id: string; diet?: Diet; jain?: boolean; vegan?: boolean; allergens?: Allergen[]; spiceLevel?: TasteProfile["spiceLevel"]; addressFrom?: string }): Customer;
   /** Test hook (round 8): add a taste note as if the customer answered the door moment. */
   _addNote(customerId: string, note: Omit<TasteNote, "id" | "source"> & { id?: string; orderId?: string }): TasteNote;
 } {
@@ -108,6 +114,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   let taste = new Map<string, TasteMemory>();
   let notes = new Map<string, TasteNote[]>();
   const doorAnswered = new Set<string>();
+  const paidCustomers = new Set<string>();
   let seq = 0;
   const id = (p: string) => `${p}_${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -121,6 +128,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     taste = new Map();
     notes = new Map();
     doorAnswered.clear();
+    paidCustomers.clear();
     for (const r of seedR.restaurants) {
       const { dishes: ds, packagingFeeRupees, ...rest } = r;
       const demoR = opts.demoData
@@ -160,6 +168,8 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
           grandTotalPaise: 0,
           placedAt: o.placedAt,
         })),
+        // Round 9: customers saved before the allergy question count as answered (the service's legacy migration).
+        allergyCheck: { confirmedAt: "2026-12-01T00:00:00.000Z", via: "legacy" },
       });
     }
   }
@@ -175,7 +185,16 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     const strictest = diet && DIET_RANK[diet] < DIET_RANK[p.diet] ? diet : p.diet;
     if (DIET_RANK[d.diet] > DIET_RANK[strictest]) return false;
     const banned = new Set([...p.allergens, ...extraAllergens]);
-    return !d.allergens.some((a) => banned.has(a));
+    if (d.allergens.some((a) => banned.has(a))) return false;
+    // Same hard rules as the real service: the profile's Jain and vegan flags.
+    if (p.jain && !d.jain) return false;
+    if (p.vegan && (d.diet !== "veg" || d.allergens.some((a) => a === "dairy" || a === "egg"))) return false;
+    return true;
+  }
+
+  /** Round 9: never asked "Anything you can't eat?" -> no cart, no quote, no order (409 in the real service). */
+  function mustBeConfirmed(c: Customer) {
+    if (c.allergyCheck === undefined) throw new FakeOrdersError("allergies_unconfirmed", `customer ${c.id} has not answered the allergy question`);
   }
 
   function distance(r: Restaurant, a: Address) {
@@ -263,6 +282,46 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     updateTasteProfile(cid: string, patch: Partial<TasteProfile>) {
       const c = mustCustomer(cid);
       c.tasteProfile = { ...c.tasteProfile, ...patch };
+      // Jain and vegan are vegetarian diets (as in the service).
+      if (c.tasteProfile.jain || c.tasteProfile.vegan) c.tasteProfile.diet = "veg";
+      // Round 9: answering about allergies (even with none) confirms them.
+      if (patch.allergens) c.allergyCheck = { confirmedAt: now().toISOString(), via: "profile" };
+      return c;
+    },
+
+    /** Round 9 accessor (requested for the real service): any paid order, whatever its status. */
+    hasPaidOrder(cid: string): boolean {
+      return paidCustomers.has(cid);
+    },
+    /** Test hook (round 9): the customer paid an order that is not delivered yet (not in orderHistory). */
+    _markPaid(cid: string): void {
+      paidCustomers.add(cid);
+    },
+
+    /**
+     * Test hook (round 9): a brand-new customer as the one setup screen makes them. No history, spice medium,
+     * no usual budget. `allergens` omitted = never asked (unconfirmed); [] = "Nothing, show me food".
+     */
+    _addCustomer(input: { id: string; diet?: Diet; jain?: boolean; vegan?: boolean; allergens?: Allergen[]; spiceLevel?: TasteProfile["spiceLevel"]; addressFrom?: string }): Customer {
+      const from = mustCustomer(input.addressFrom ?? "cus_demo");
+      const c: Customer = {
+        id: input.id,
+        name: "You",
+        phone: "+91 90000 09999",
+        address: structuredClone(from.address),
+        tasteProfile: {
+          diet: input.jain || input.vegan ? "veg" : (input.diet ?? "non_veg"),
+          allergens: [...(input.allergens ?? [])],
+          spiceLevel: input.spiceLevel ?? 2,
+          likes: [],
+          dislikes: [],
+          ...(input.jain ? { jain: true } : {}),
+          ...(input.vegan ? { vegan: true } : {}),
+        },
+        orderHistory: [],
+        ...(Array.isArray(input.allergens) ? { allergyCheck: { confirmedAt: now().toISOString(), via: "setup" as const } } : {}),
+      };
+      customers.set(c.id, c);
       return c;
     },
 
@@ -303,6 +362,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
 
     buildCart(cid: string, rid: string, lines: CartLine[]): Cart {
       const c = mustCustomer(cid);
+      mustBeConfirmed(c);
       if (!restaurants.has(rid)) throw new FakeOrdersError("not_found", `restaurant ${rid}`);
       if (!lines.length) throw new FakeOrdersError("bad_request", "empty cart");
       for (const l of lines) {
@@ -321,6 +381,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       const cart = carts.get(cartId);
       if (!cart) throw new FakeOrdersError("not_found", `cart ${cartId}`);
       const c = mustCustomer(cart.customerId);
+      mustBeConfirmed(c);
       const r = restaurants.get(cart.restaurantId)!;
       const lines: QuoteLine[] = cart.lines.map((l) => {
         const d = dishes.get(l.dishId)!;
@@ -368,6 +429,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       const q = quotes.get(quoteId);
       if (!q) throw new FakeOrdersError("not_found", `quote ${quoteId}`);
       if (new Date(q.expiresAt) <= now()) throw new FakeOrdersError("quote_expired", quoteId);
+      mustBeConfirmed(mustCustomer(q.customerId));
       const r = restaurants.get(q.restaurantId)!;
       const t = now();
       const order: Order = {

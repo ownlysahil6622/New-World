@@ -131,15 +131,27 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
     return { reply: replyForRequest(ctx, { ...req, mixOk: true, cheaper: true }), signal: { type: "cheaper" } };
   }
 
-  const all = shownCards(tools);
-  if (!all.length) return undefined;
-  let shown = all.slice(0, EDIT_TOP);
+  if (!shownCards(tools).length) return undefined;
   // "No, keep it" / "No thanks" to an offer: nothing changes, the cards on screen stay as they are.
   if (NO.test(words)) {
     return { reply: { text: "Okay, no change. The cards above are as they were.", suggestions: ["Cheaper", "Add a drink", "Something else"] } };
   }
   const edit = parseEdit(text);
   if (!edit) return undefined;
+  return applyEdit(ctx, edit);
+}
+
+/**
+ * Applies one edit to the cards on screen (round 9: the tweak chips call this directly, with no text
+ * parse). Undefined when no cards are shown.
+ */
+export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined {
+  const { tools } = ctx;
+  const st = tools.state;
+  const req = (st.lastRequest as ParsedRequest | undefined) ?? { kind: "order", keywords: [], allergens: [] };
+  const all = shownCards(tools);
+  if (!all.length) return undefined;
+  let shown = all.slice(0, EDIT_TOP);
 
   const people = Math.max(req.people ?? 1, (req.parts ?? []).reduce((n, p) => n + p.count, 0), 1);
   const menuCache = new Map<string, DishHit[]>();

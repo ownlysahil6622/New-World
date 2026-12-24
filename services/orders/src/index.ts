@@ -18,8 +18,13 @@ export {
   BUSINESS_NAME,
   PAYEE_VPA,
   MAX_QTY_PER_LINE,
+  allergiesConfirmed,
+  billAddsUp,
   createOrdersServiceFrom,
   dietAllows,
+  FIRST_BILL_ALL_IN,
+  FIRST_BILL_NOTHING,
+  FIRST_BILL_PROMISE,
   isOpenAt,
   type OrdersServiceImpl,
   type OrdersServiceOptions,
@@ -27,7 +32,7 @@ export {
   type NewCustomerInput,
   type ServiceArea,
 } from "./service.ts";
-export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, loadCatalogue, validateSeed } from "./seed.ts";
+export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, lightTagProblems, loadCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";
 export { GROUP_MAX, GROUP_MIN, GROUP_SHARED_LABEL, checkGroupAssignments, validateGroup } from "./group.ts";
 export { learnTaste, emptyTasteMemory, forgetLearned, watchingNotes, TASTE_NOTE, SIGNALS_TO_LEARN, type TasteMemory, type LearnSignal } from "./taste.ts";
