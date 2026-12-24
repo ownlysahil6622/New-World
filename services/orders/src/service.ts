@@ -31,11 +31,14 @@ import { checkGroupAssignments } from "./group.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
   Allergen,
+  AllergyCheck,
+  Bill,
   Cart,
   CartLine,
   ConfirmationCard,
   ConfirmOrderResponse,
   Customer,
+  FirstBillLines,
   Diet,
   Dish,
   DoorAnswer,
@@ -99,7 +102,17 @@ export interface OrdersServiceImpl extends OrdersService {
   readonly trackingSpeed: number;
   /** Areas we deliver to (one per restaurant area), with a central point. For first-run setup. */
   listAreas(): ServiceArea[];
-  /** A new customer with an empty history (first-run setup). Diet and allergens as given. */
+  /**
+   * Round 9: the area a new customer starts in, so setup needs no area question: the area whose
+   * centre has the most kitchens within the delivery radius (ties: alphabetical). Shown as
+   * "To: <area> · Change".
+   */
+  defaultArea(): string;
+  /**
+   * A new customer with an empty history (first-run setup). Diet as given; area defaults to
+   * defaultArea(). Round 9: allergies count as answered ONLY when `allergens` is an array (an empty
+   * array is the answer "nothing"). Without it the customer is created unconfirmed and cannot order.
+   */
   createCustomer(input: NewCustomerInput): Customer;
   /** Name and area only; diet and taste go through updateTasteProfile. */
   updateCustomer(customerId: string, patch: { name?: string; area?: string }): Customer;
@@ -134,18 +147,60 @@ export interface ServiceArea {
   area: string;
   restaurants: number;
   location: LatLng;
+  /** Round 9: kitchens within the delivery radius of this area's centre. */
+  kitchensInRange: number;
 }
 
 export interface NewCustomerInput {
   name?: string;
-  area: string;
+  /** Round 9: optional; defaults to defaultArea(). */
+  area?: string;
   diet: Diet;
   jain?: boolean;
   vegan?: boolean;
-  allergens: Allergen[];
-  spiceLevel: SpiceLevel;
+  /** Round 9: the customer's answer. Omitted = never asked (unconfirmed); [] = "nothing". */
+  allergens?: Allergen[];
+  /** Default 2 (medium). */
+  spiceLevel?: SpiceLevel;
   usualBudgetPerPersonPaise?: number;
 }
+
+/**
+ * Round 9: has this customer answered "Anything you can't eat?" (even with "nothing")?
+ * Silence never equals "no allergies": `allergens: []` without allergyCheck is "never asked".
+ */
+export function allergiesConfirmed(c: Pick<Customer, "allergyCheck"> | undefined): boolean {
+  return !!c && c.allergyCheck !== undefined && c.allergyCheck !== null;
+}
+
+/** Plain words for the first-bill allergy line. */
+const ALLERGEN_WORDS: Record<Allergen, string> = {
+  gluten: "gluten",
+  dairy: "dairy",
+  egg: "egg",
+  peanut: "peanuts",
+  tree_nut: "tree nuts",
+  soy: "soy",
+  sesame: "sesame",
+  mustard: "mustard",
+  fish: "fish",
+  shellfish: "shellfish",
+};
+export const FIRST_BILL_ALL_IN = "Every rupee shown, nothing added later.";
+export const FIRST_BILL_PROMISE = "Late or wrong? Credit in one tap.";
+export const FIRST_BILL_NOTHING = "You told us: nothing to avoid";
+
+/** grandTotalPaise equals the sum of its parts (the Bill invariant in types.ts). */
+export function billAddsUp(b: Bill): boolean {
+  const taxes = b.taxLines.reduce((x, t) => x + t.amountPaise, 0);
+  return (
+    taxes === b.taxesPaise &&
+    b.grandTotalPaise === b.itemTotalPaise + b.deliveryFeePaise + b.packagingFeePaise + b.platformFeePaise + b.taxesPaise - (b.creditPaise ?? 0)
+  );
+}
+
+/** Snapshot key: set by round 9+ exportState (silence must survive a save and reload). */
+const ALLERGY_AWARE = "allergyAware";
 
 /** Opaque to callers: whatever exportState() returned, after a round trip through storage. */
 export type OrdersStateSnapshot = { readonly __ordersState: true };
@@ -344,6 +399,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         address: structuredClone(sc.address),
         tasteProfile: structuredClone(sc.tasteProfile),
         orderHistory: history,
+        // Round 9 migration: seeded (demo) customers were set up before the allergy question existed.
+        allergyCheck: { confirmedAt: iso(now()), via: "legacy" },
       });
     }
     return {
@@ -386,16 +443,58 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   function areas(): ServiceArea[] {
     const by = new Map<string, LatLng[]>();
     for (const r of s.cat.restaurants.values()) by.set(r.area, [...(by.get(r.area) ?? []), r.location]);
+    const all = [...s.cat.restaurants.values()];
     return [...by]
-      .map(([area, pts]) => ({
-        area,
-        restaurants: pts.length,
-        location: {
+      .map(([area, pts]) => {
+        const location = {
           lat: Math.round((pts.reduce((x, p) => x + p.lat, 0) / pts.length) * 1e4) / 1e4,
           lng: Math.round((pts.reduce((x, p) => x + p.lng, 0) / pts.length) * 1e4) / 1e4,
-        },
-      }))
+        };
+        return { area, restaurants: pts.length, location, kitchensInRange: all.filter((r) => distanceKm(r.location, location) <= radiusKm).length };
+      })
       .sort((a, b) => a.area.localeCompare(b.area));
+  }
+
+  function defaultAreaName(): string {
+    const list = areas();
+    // Most kitchens in range; ties go to the first alphabetically (areas() is sorted), so it is stable.
+    return list.reduce((best, a) => (a.kitchensInRange > best.kitchensInRange ? a : best), list[0]!).area;
+  }
+
+  /** Round 9 gate: no cart, quote, order or payment for a customer who never answered the allergy question. */
+  function mustConfirmAllergies(c: Customer): void {
+    if (!allergiesConfirmed(c))
+      throw new OrdersError("allergies_unconfirmed", "Before we order: anything you can't eat? Answer once (\"nothing\" is fine) and I'll keep you safe.");
+  }
+
+  /** Any of this customer's orders paid (now or before), other than `exceptOrderId`. */
+  function hasPaidOrder(customerId: string, exceptOrderId?: string): boolean {
+    for (const rec of s.orders.values())
+      if (rec.order.customerId === customerId && rec.order.id !== exceptOrderId && rec.paidAtMs !== undefined) return true;
+    return false;
+  }
+
+  /** First order = no history and no other paid order. */
+  function isFirstOrder(c: Customer, orderId?: string): boolean {
+    return c.orderHistory.length === 0 && !hasPaidOrder(c.id, orderId);
+  }
+
+  /**
+   * The three first-bill lines, each one checked here. Undefined if a check cannot be backed
+   * (we say nothing rather than claim something we did not check).
+   */
+  function firstBillFor(o: Order, c: Customer): FirstBillLines | undefined {
+    if (!billAddsUp(o.bill)) return undefined;
+    const avoid = c.tasteProfile.allergens;
+    for (const l of o.lines) {
+      const d = s.cat.dishes.get(l.dishId);
+      if (!d || d.allergens.some((a) => avoid.includes(a))) return undefined;
+    }
+    return {
+      allIn: FIRST_BILL_ALL_IN,
+      allergies: avoid.length ? `Allergies checked: ${avoid.map((a) => ALLERGEN_WORDS[a]).join(", ")} ✓` : FIRST_BILL_NOTHING,
+      promise: FIRST_BILL_PROMISE,
+    };
   }
 
   function mustCustomer(id: string): Customer {
@@ -579,6 +678,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
   function confirmationCard(o: Order): ConfirmationCard {
     const r = s.cat.restaurants.get(o.restaurantId)!;
+    const c = s.customers.get(o.customerId);
+    const firstBill = o.firstOrder && c && isFirstOrder(c, o.id) ? firstBillFor(o, c) : undefined;
     return structuredClone({
       orderId: o.id,
       restaurant: { id: r.id, name: r.name, area: r.area },
@@ -588,7 +689,58 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       deliverTo: o.deliverTo,
       confirmBy: o.confirmBy,
       businessName: BUSINESS_NAME,
+      ...(firstBill && { firstBill }),
     });
+  }
+
+  /** updateTasteProfile with the source of an allergy answer (setup or profile). */
+  function applyTaste(customerId: string, patch: Partial<TasteProfile>, via: AllergyCheck["via"]): Customer {
+    const c = mustCustomer(customerId);
+    if (!patch || typeof patch !== "object") throw new OrdersError("bad_request", "Send the fields to change.");
+    const next: TasteProfile = { ...c.tasteProfile };
+    if (patch.diet !== undefined) {
+      if (!DIETS.includes(patch.diet)) throw new OrdersError("bad_request", `Unknown diet "${patch.diet}".`);
+      next.diet = patch.diet;
+    }
+    if (patch.allergens !== undefined) {
+      if (!Array.isArray(patch.allergens) || patch.allergens.some((a) => !ALLERGENS.includes(a)))
+        throw new OrdersError("bad_request", `Allergens must come from: ${ALLERGENS.join(", ")}.`);
+      next.allergens = [...new Set(patch.allergens)];
+    }
+    if (patch.spiceLevel !== undefined) {
+      if (!(Number.isInteger(patch.spiceLevel) && patch.spiceLevel >= 0 && patch.spiceLevel <= 4))
+        throw new OrdersError("bad_request", "spiceLevel must be 0 to 4.");
+      next.spiceLevel = patch.spiceLevel;
+    }
+    for (const k of ["likes", "dislikes"] as const) {
+      const v = patch[k];
+      if (v === undefined) continue;
+      if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 40) || v.length > 30)
+        throw new OrdersError("bad_request", `${k} must be a short list of words.`);
+      next[k] = v.map((x) => x.trim().toLowerCase()).filter(Boolean);
+    }
+    if ((patch.usualBudgetPerPersonPaise as number | null | undefined) === null) {
+      // "No usual budget" in the profile sheet.
+      delete next.usualBudgetPerPersonPaise;
+    } else if (patch.usualBudgetPerPersonPaise !== undefined) {
+      if (!Number.isInteger(patch.usualBudgetPerPersonPaise) || patch.usualBudgetPerPersonPaise <= 0)
+        throw new OrdersError("bad_request", "usualBudgetPerPersonPaise must be a positive whole number of paise.");
+      next.usualBudgetPerPersonPaise = patch.usualBudgetPerPersonPaise;
+    }
+    for (const k of ["jain", "vegan"] as const) {
+      const v = patch[k];
+      if (v === undefined) continue;
+      if (typeof v !== "boolean") throw new OrdersError("bad_request", `${k} must be true or false.`);
+      if (v) next[k] = true;
+      else delete next[k];
+    }
+    // Jain and vegan are vegetarian diets.
+    if (next.jain || next.vegan) next.diet = "veg";
+    c.tasteProfile = next;
+    // Round 9: sending allergens (even []) is an answer to the allergy question.
+    if (patch.allergens !== undefined) c.allergyCheck = { confirmedAt: iso(now()), via };
+    syncCustomer(customerId);
+    return structuredClone(c);
   }
 
   // ---------------------------------------------------------------------------
@@ -680,6 +832,10 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       return structuredClone(s.customers.get(id));
     },
 
+    hasPaidOrder(customerId: string): boolean {
+      return hasPaidOrder(customerId);
+    },
+
     getUsuals(customerId): Usual[] {
       const c = mustCustomer(customerId);
       syncCustomer(customerId);
@@ -716,50 +872,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     },
 
     updateTasteProfile(customerId, patch: Partial<TasteProfile>) {
-      const c = mustCustomer(customerId);
-      if (!patch || typeof patch !== "object") throw new OrdersError("bad_request", "Send the fields to change.");
-      const next: TasteProfile = { ...c.tasteProfile };
-      if (patch.diet !== undefined) {
-        if (!DIETS.includes(patch.diet)) throw new OrdersError("bad_request", `Unknown diet "${patch.diet}".`);
-        next.diet = patch.diet;
-      }
-      if (patch.allergens !== undefined) {
-        if (!Array.isArray(patch.allergens) || patch.allergens.some((a) => !ALLERGENS.includes(a)))
-          throw new OrdersError("bad_request", `Allergens must come from: ${ALLERGENS.join(", ")}.`);
-        next.allergens = [...new Set(patch.allergens)];
-      }
-      if (patch.spiceLevel !== undefined) {
-        if (!(Number.isInteger(patch.spiceLevel) && patch.spiceLevel >= 0 && patch.spiceLevel <= 4))
-          throw new OrdersError("bad_request", "spiceLevel must be 0 to 4.");
-        next.spiceLevel = patch.spiceLevel;
-      }
-      for (const k of ["likes", "dislikes"] as const) {
-        const v = patch[k];
-        if (v === undefined) continue;
-        if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 40) || v.length > 30)
-          throw new OrdersError("bad_request", `${k} must be a short list of words.`);
-        next[k] = v.map((x) => x.trim().toLowerCase()).filter(Boolean);
-      }
-      if ((patch.usualBudgetPerPersonPaise as number | null | undefined) === null) {
-        // "No usual budget" in the profile sheet.
-        delete next.usualBudgetPerPersonPaise;
-      } else if (patch.usualBudgetPerPersonPaise !== undefined) {
-        if (!Number.isInteger(patch.usualBudgetPerPersonPaise) || patch.usualBudgetPerPersonPaise <= 0)
-          throw new OrdersError("bad_request", "usualBudgetPerPersonPaise must be a positive whole number of paise.");
-        next.usualBudgetPerPersonPaise = patch.usualBudgetPerPersonPaise;
-      }
-      for (const k of ["jain", "vegan"] as const) {
-        const v = patch[k];
-        if (v === undefined) continue;
-        if (typeof v !== "boolean") throw new OrdersError("bad_request", `${k} must be true or false.`);
-        if (v) next[k] = true;
-        else delete next[k];
-      }
-      // Jain and vegan are vegetarian diets.
-      if (next.jain || next.vegan) next.diet = "veg";
-      c.tasteProfile = next;
-      syncCustomer(customerId);
-      return structuredClone(c);
+      return applyTaste(customerId, patch, "profile");
     },
 
     recordTasteSignal(customerId, signal: TasteEditSignal) {
@@ -809,6 +922,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     buildCart(customerId, restaurantId, lines) {
       const c = mustCustomer(customerId);
+      mustConfirmAllergies(c);
       const r = mustRestaurant(restaurantId);
       const norm = normaliseLines(lines);
       for (const l of norm) {
@@ -832,6 +946,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const cart = s.carts.get(cartId);
       if (!cart) throw new OrdersError("not_found", `No cart ${cartId}.`);
       const c = mustCustomer(cart.customerId);
+      mustConfirmAllergies(c);
       const r = mustRestaurant(cart.restaurantId);
       const qLines: QuoteLine[] = cart.lines.map((l) => {
         const d = s.cat.dishes.get(l.dishId)!;
@@ -888,6 +1003,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     placeOrder(quoteId) {
       const q = s.quotes.get(quoteId);
       if (!q) throw new OrdersError("not_found", `No quote ${quoteId}.`);
+      const c = mustCustomer(q.customerId);
+      mustConfirmAllergies(c);
       // Retry-safe: the same quote always gives the same order.
       const existing = s.orderByQuote.get(quoteId);
       if (existing) {
@@ -898,6 +1015,12 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const t = now();
       if (t > Date.parse(q.expiresAt)) throw new OrdersError("quote_expired", "Those prices are more than 10 minutes old. Let me get fresh ones.");
       const r = mustRestaurant(q.restaurantId);
+      // Re-check the profile at the last step the agent can take (it may have changed since the quote).
+      for (const l of q.lines) {
+        const d = s.cat.dishes.get(l.dishId);
+        const conflict = d ? profileConflict(d, c.tasteProfile) : undefined;
+        if (conflict) throw new OrdersError("allergen_conflict", conflict);
+      }
       const order: Order = {
         id: newId("ord"),
         customerId: q.customerId,
@@ -910,10 +1033,10 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         deliverTo: structuredClone(q.deliverTo),
         status: "awaiting_confirmation",
         timeline: [event("awaiting_confirmation", t, `Ready when you are: ${formatRupees(q.bill.grandTotalPaise)} all in. Tap Pay with UPI to confirm.`)],
+        firstOrder: isFirstOrder(c),
         createdAt: iso(t),
         confirmBy: iso(t + CONFIRM_TTL_MS),
       };
-      const c = mustCustomer(q.customerId);
       s.orders.set(order.id, {
         order,
         prepTimeMinutes: r.prepTimeMinutes,
@@ -928,10 +1051,14 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const rec = mustOrderFor(orderId, customerId);
       const o = rec.order;
       const t = now();
+      const cust = mustCustomer(customerId);
+      mustConfirmAllergies(cust);
+      // Still the first? Another order may have been paid since this one was placed.
+      o.firstOrder = !!o.firstOrder && isFirstOrder(cust, o.id);
       if (o.status === "awaiting_payment") {
         // Retry-safe: the customer tapped Pay again; give back the same pending payment.
         const p = s.payments.get(o.paymentId!)!;
-        return structuredClone({ order: o, payment: p });
+        return structuredClone({ order: o, payment: p, firstOrder: o.firstOrder });
       }
       if (o.status !== "awaiting_confirmation" && o.status !== "payment_failed") {
         throw new OrdersError(
@@ -941,7 +1068,6 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       }
       // Last check before money moves: the profile may have changed since the card was made
       // (an allergy added in "Your profile", a switch to Jain). The card stays unpaid.
-      const cust = mustCustomer(customerId);
       for (const l of o.lines) {
         const d = s.cat.dishes.get(l.dishId);
         const conflict = d ? profileConflict(d, cust.tasteProfile) : undefined;
@@ -978,7 +1104,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       o.status = "awaiting_payment";
       o.confirmBy = iso(Math.max(Date.parse(o.confirmBy), t + CONFIRM_TTL_MS));
       o.timeline.push(event("awaiting_payment", t, `Waiting for your UPI payment of ${formatRupees(payment.amountPaise)}.`));
-      return structuredClone({ order: o, payment });
+      return structuredClone({ order: o, payment, firstOrder: o.firstOrder });
     },
 
     simulatePayment(paymentId, customerId, outcome): SimulatePaymentResponse {
@@ -1006,6 +1132,9 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       }
       p.status = "succeeded";
       o.status = "paid";
+      // First order is true once only: if another order was paid first, this one is not.
+      const payer = s.customers.get(o.customerId);
+      o.firstOrder = !!o.firstOrder && !!payer && isFirstOrder(payer, o.id);
       rec.paidAtMs = t;
       o.rider = { ...RIDERS[parseInt(stableHash(o.id), 36) % RIDERS.length]! };
       // The wallet is spent here and only here: a failed or expired payment spends nothing.
@@ -1035,12 +1164,19 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       return areas();
     },
 
+    defaultArea() {
+      return defaultAreaName();
+    },
+
     createCustomer(input) {
       if (!input || typeof input !== "object") throw new OrdersError("bad_request", "Send the profile.");
       // In-memory prototype: a public POST must not grow memory without bound.
       if (s.customers.size >= MAX_CUSTOMERS) throw new OrdersError("bad_request", "Too many profiles on this demo server. Try again after a restart.");
-      const where = areas().find((a) => a.area === input.area);
+      const areaName = input.area === undefined || input.area === null || input.area === "" ? defaultAreaName() : input.area;
+      const where = areas().find((a) => a.area === areaName);
       if (!where) throw new OrdersError("bad_request", `We don't deliver to "${String(input.area)}" yet.`);
+      if (input.allergens !== undefined && !Array.isArray(input.allergens))
+        throw new OrdersError("bad_request", "allergens must be a list (an empty list means nothing to avoid).");
       const name = typeof input.name === "string" ? input.name.trim().slice(0, 40) : "";
       const id = newId("cus");
       const c: Customer = {
@@ -1054,14 +1190,20 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       s.customers.set(id, c);
       try {
         // Same validation as any later edit.
-        service.updateTasteProfile(id, {
-          diet: input.diet,
-          allergens: input.allergens ?? [],
-          spiceLevel: input.spiceLevel ?? 2,
-          jain: input.jain ?? false,
-          vegan: input.vegan ?? false,
-          ...(input.usualBudgetPerPersonPaise !== undefined && { usualBudgetPerPersonPaise: input.usualBudgetPerPersonPaise }),
-        });
+        // Round 9: no silent default. Allergens are set (and the check recorded) only when the
+        // customer actually answered; otherwise the customer stays unconfirmed and cannot order.
+        applyTaste(
+          id,
+          {
+            diet: input.diet,
+            ...(Array.isArray(input.allergens) && { allergens: input.allergens }),
+            spiceLevel: input.spiceLevel ?? 2,
+            jain: input.jain ?? false,
+            vegan: input.vegan ?? false,
+            ...(input.usualBudgetPerPersonPaise !== undefined && { usualBudgetPerPersonPaise: input.usualBudgetPerPersonPaise }),
+          },
+          "setup",
+        );
       } catch (e) {
         s.customers.delete(id);
         throw e;
@@ -1198,12 +1340,15 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     exportState() {
       const { cat: _cat, ...rest } = s;
-      return rest as unknown as OrdersStateSnapshot;
+      // Round 9 marker: this snapshot knows about the allergy question, so a customer in it without
+      // allergyCheck truly never answered and must NOT be migrated as confirmed on the way back in.
+      return { ...rest, [ALLERGY_AWARE]: true } as unknown as OrdersStateSnapshot;
     },
 
     importState(snapshot) {
       const fresh = init();
-      s = { ...fresh, ...(snapshot as unknown as Omit<State, "cat">), cat: fresh.cat };
+      const { [ALLERGY_AWARE]: allergyAware, ...saved } = snapshot as unknown as Omit<State, "cat"> & { [ALLERGY_AWARE]?: boolean };
+      s = { ...fresh, ...saved, cat: fresh.cat };
       // A snapshot saved by an older build may predate a seed customer (Meera, round 3): add any
       // seed customer it lacks, so the demo picker never points at a customer that isn't there.
       // Anything that did not come back as a Map (hand-edited or corrupt storage) starts fresh.
@@ -1211,6 +1356,11 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         if (k !== "cat" && !(s[k] instanceof Map)) (s as unknown as Record<string, unknown>)[k] = fresh[k];
       }
       for (const [id, c] of fresh.customers) if (!s.customers.has(id)) s.customers.set(id, c);
+      // Round 9 migration (no VERSION bump): anyone saved before the allergy question existed went
+      // through the old setup, which always asked allergies, so they count as confirmed ("legacy").
+      // Only for snapshots from before round 9: in a newer one, no allergyCheck means never answered.
+      if (!allergyAware) for (const c of s.customers.values()) if (!c.allergyCheck) c.allergyCheck = { confirmedAt: iso(now()), via: "legacy" };
+      for (const rec of s.orders.values()) if (rec.order.firstOrder === undefined) rec.order.firstOrder = false;
     },
 
     stats() {

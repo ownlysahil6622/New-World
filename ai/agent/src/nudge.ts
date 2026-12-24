@@ -76,7 +76,7 @@ export function dishFits(d: Dish, c: Customer): boolean {
 /** At most one suggestion for right now, or null. */
 export function proactiveNudge(orders: OrdersService, customerId: string, now: Date | number = new Date()): Nudge | null {
   const c = orders.getCustomer(customerId);
-  if (!c) return null;
+  if (!c || c.allergyCheck === undefined) return null; // round 9: never before the allergy question
   const t = ist(typeof now === "number" ? new Date(now) : now);
   const slot = slotOf(t.hour);
   if (!slot) return null;

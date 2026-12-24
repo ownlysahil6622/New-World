@@ -103,7 +103,7 @@ function priceUsual(orders: OrdersService, customerId: string, p: Pattern): Quot
  */
 export function readyReorder(orders: OrdersService, customerId: string, now: Date | number = new Date()): ReadyReorder | null {
   const c = orders.getCustomer(customerId);
-  if (!c) return null;
+  if (!c || c.allergyCheck === undefined) return null; // round 9: never before the allergy question
   const t = ist(typeof now === "number" ? new Date(now) : now);
   // "Forget what you learned" also forgets the habits a guess is built from.
   const forgottenAt = orders.getTasteInsights(customerId).forgottenAt;

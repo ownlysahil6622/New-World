@@ -3,10 +3,10 @@
 // every rupee is on the card, and only your tap pays.
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { AgentReply, CartLine, ChatInput, ConfirmationCard, Customer, OptionCard, Order, Payment, Usual } from "@newworld/orders/types";
+import type { AgentReply, CartLine, ChatInput, ConfirmationCard, Customer, FirstPlate, OptionCard, Order, Payment, TookLine, Tweak, Usual } from "@newworld/orders/types";
 import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type Nudge, type PastOrder, type ProfileInput } from "../../lib/api";
 import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
-import { firstRunSeen, markFirstRunSeen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
+import { firstRunSeen, markFirstRunSeen, msFromFirstOpen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { BillSheet, Spinner, TrackingView, type CardQuote, type ConfirmState } from "./parts";
 import { ResultsList, orderWord, promiseLine, sortCards, type SortKey } from "./results";
@@ -19,10 +19,11 @@ import { creditsByOrder, support, type IssueKind, type ReportResult } from "./su
 import { FeedbackRow, FirstRunNote, type Rating } from "./feedback";
 import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
-import { MomentSkeleton, ProactiveCard, ReadyMoment, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
+import { FirstPlateMoment, MomentSkeleton, ProactiveCard, ReadyMoment, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
 import { isYes, LANG_LABEL, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
 import { ActionBar, BrowseIcon, Dock, LivePill, Lock, Orb, useKeyboardInset } from "./orb";
-import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf } from "./setup";
+import { AreaSheet, DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
+import { TookRow, TookSheet, TweakChips, TWEAK_WORDS } from "./first";
 import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
 import { DoorMoment, punctuality } from "./door";
 import { metric, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
@@ -41,6 +42,8 @@ const READY_DISMISSED = "nw.ready.dismissed";
 const UI_KEY = "nw.ui.v1";
 /** The Explore cart survives a reload (both builds). */
 const CART_KEY = "nw.cart.v1";
+/** Round 9: the customer whose first food (hero or picks) was already counted in the funnel. */
+const FIRST_FOOD = "nw.firstfood.v1";
 
 type Action =
   | { label: string; kind: "send"; text: string }
@@ -50,7 +53,7 @@ type Action =
   | { label: string; kind: "explore" };
 
 /** Where a confirmation card came from, for "Change" and for time-to-order in the usage log. */
-type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" | "door";
+type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" | "door" | "first_plate";
 
 type Msg = { id: string; at: string } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
@@ -70,6 +73,12 @@ type Msg = { id: string; at: string } & (
       sort?: SortKey;
       /** What the customer asked for these options (a group's "Dinner for 4"). */
       ask?: string;
+      /** Round 9: one-tap tweaks the agent says can still change something. */
+      tweaks?: Tweak[];
+      /** Round 9: "I took: …" from the customer's sentence; saved only when a card from here is taken. */
+      took?: TookLine;
+      /** Round 9: these picks came from "Something else" on the first plate. */
+      via?: "first_picks";
     }
   | {
       kind: "confirm";
@@ -114,13 +123,23 @@ interface SavedUi {
   tracked: [string, { group: number; delivered: boolean }][];
 }
 
-type SheetState = null | { type: "upi"; msgId: string; payment: Payment } | { type: "help" } | { type: "learned" } | { type: "profile" };
+type SheetState =
+  | null
+  | { type: "upi"; msgId: string; payment: Payment }
+  | { type: "help" }
+  | { type: "learned" }
+  | { type: "profile" }
+  /** Round 9: "To: <area> · Change" on the first plate (no msgId) or the first bill. */
+  | { type: "area"; billMsgId?: string }
+  /** Round 9: Edit on "I took: …". */
+  | { type: "took"; msgId: string };
 
 /** What the transcript area shows besides live words. */
 type Pending = null | { text: string; why: "low" | "offline"; tries: number };
 
 const nowIso = () => new Date().toISOString();
-let seq = 0;
+// Starts from the clock, so a hot reload (or a second tab) never reuses a live message id.
+let seq = Date.now() % 1_000_000_000;
 const mid = () => `m${++seq}`;
 
 const groupOf = (step: number) => (step <= 1 ? 0 : step <= 3 ? 1 : 2);
@@ -137,7 +156,8 @@ function inputOf(c: Customer): ProfileInput {
     name: c.name === "You" ? "" : c.name.replace(/\s*\(demo\)\s*$/i, ""),
     area: c.address.area,
     diet: dietChoiceOf(tp),
-    allergens: tp.allergens,
+    // Never answered: no allergens at all, so saving the sheet cannot turn silence into "nothing" (decision 0006).
+    ...(c.allergyCheck ? { allergens: tp.allergens } : {}),
     spiceLevel: tp.spiceLevel <= 1 ? 1 : tp.spiceLevel >= 3 ? 3 : 2,
     budgetRupees: tp.usualBudgetPerPersonPaise ? Math.round(tp.usualBudgetPerPersonPaise / 100) : null,
   };
@@ -197,6 +217,11 @@ export default function Chat() {
   const [trust, setTrust] = useState<null | { msgId: string; optionId: string; restaurant: CatalogueRestaurant | null | undefined }>(null);
   // Round 8: ready when you open, the door moment, taste notes.
   const [ready, setReady] = useState<ReadyReorder | null | "loading">("loading");
+  // Round 9: the first plate for a brand-new customer (ready wins), and the one question for a
+  // customer who was never asked (a deep link): silence is never "no allergies".
+  const [first, setFirst] = useState<FirstPlate | null>(null);
+  const [confirmNeeded, setConfirmNeeded] = useState(false);
+  const viaNext = useRef<"first_picks" | undefined>(undefined);
   const [door, setDoor] = useState<string | null>(null);
   const [doorAnswers, setDoorAnswers] = useState<Record<string, DoorShown>>({});
   const [notes, setNotes] = useState<TasteNote[] | null>(null);
@@ -388,6 +413,7 @@ export default function Chat() {
       ({ customer: c, usuals: u }) => {
         setCustomer(c);
         setUsuals(u);
+        if (!c.allergyCheck) setConfirmNeeded(true);
       },
       async (e: unknown) => {
         const saved = loadMe();
@@ -409,11 +435,7 @@ export default function Chat() {
       },
     );
     if (restored || sessionStorage.getItem(READY_DISMISSED) === id) setReady(null);
-    else
-      r8.ready(id, q.get("now") ?? undefined).then(
-        (r) => setReady(r.ready),
-        () => setReady(null),
-      );
+    else loadReady(id);
     if (restored || sessionStorage.getItem(NUDGE_DISMISSED) === id) setNudge(null);
     else
       api2030.nudge(id, q.get("now") ?? undefined).then(
@@ -423,6 +445,21 @@ export default function Chat() {
     api2030.learned(id).then((r) => setLearned(r.learned), () => {});
     loadWallet();
     shopApi.orders(id).then((r) => setLastOrder(r.orders.find((o) => o.canReorder) ?? null), () => setLastOrder(null));
+  }
+
+  /** Home's guess: the ready reorder, or for a brand-new customer the first plate (one call, ready wins). */
+  function loadReady(id: string) {
+    setReady("loading");
+    r8.ready(id, new URLSearchParams(window.location.search).get("now") ?? undefined).then(
+      (r) => {
+        setReady(r.ready);
+        setFirst(r.ready ? null : (r.first ?? null));
+      },
+      () => {
+        setReady(null);
+        setFirst(null);
+      },
+    );
   }
 
   function loadWallet() {
@@ -473,6 +510,69 @@ export default function Chat() {
       /* private mode */
     }
     setReady(null);
+    setFirst(null);
+  }
+
+  // ---------- Round 9: the first plate ----------
+  /** "Yes, this one": the same lines, priced again, to the bill. Paying is still the Pay tap. */
+  async function acceptFirst() {
+    if (!first) return;
+    const f = first;
+    track({ type: "tap", name: "first_yes", detail: f.restaurant.name });
+    const ok = await checkoutLines(f.restaurant.id, f.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), "first_plate", {
+      echo: "Yes, this one",
+      previousPaise: f.bill.grandTotalPaise,
+    });
+    if (!ok) return;
+    metric({ type: "first_pick_accepted", source: "hero" });
+    hideReady();
+  }
+  /** "Something else": the ranked picks for right now, with the tweak chips. */
+  function firstSomethingElse() {
+    const f = first;
+    track({ type: "tap", name: "first_something_else" });
+    hideReady();
+    hideNudge();
+    viaNext.current = "first_picks";
+    void send({ type: "first_picks", excludeDishId: f?.lines[0]?.dishId }, "Something else");
+  }
+  /** "To: <area> · Change": save the area, then price the plate (or the open bill) again for it. */
+  async function changeArea(area: string, billMsgId?: string) {
+    const { customer: c } = await profileApi.update(customerId.current, { area });
+    setCustomer(c);
+    if (me?.kind === "own") {
+      const next: Me = { ...me, input: { ...me.input, area } };
+      saveMe(next);
+      setMe(next);
+    }
+    track({ type: "tap", name: "area_changed", detail: billMsgId ? "bill" : "first_plate" });
+    setSheet(null);
+    if (billMsgId) void reopenBill(billMsgId);
+    else loadReady(customerId.current);
+  }
+  /** Taking a card from a reply that carried "I took": save those defaults now, never before. */
+  function saveTook(took?: TookLine) {
+    if (!took) return;
+    const s = took.save;
+    const input: ProfileInput = {
+      ...(s.diet && { diet: s.diet }),
+      ...(s.spiceLevel !== undefined && { spiceLevel: s.spiceLevel }),
+      ...(s.usualBudgetPerPersonPaise !== undefined && { budgetRupees: Math.round(s.usualBudgetPerPersonPaise / 100) }),
+    };
+    if (!Object.keys(input).length) return;
+    profileApi.update(customerId.current, input).then(
+      ({ customer: c }) => {
+        setCustomer(c);
+        if (me?.kind === "own") {
+          const next: Me = { ...me, input: { ...me.input, ...input } };
+          saveMe(next);
+          setMe(next);
+        }
+      },
+      () => {
+        /* a lost default, never a safety problem (build plan 0006, risk 2) */
+      },
+    );
   }
   /** "Something else": the normal home (the old nudge stays hidden too, one guess per visit). */
   function readySomethingElse() {
@@ -587,12 +687,15 @@ export default function Chat() {
   }
 
   // ---------- Setup, profile and switching customer ----------
-  async function finishSetup(input: ProfileInput) {
+  async function finishSetup(a: FirstAnswer) {
+    // The one question's answer, always explicit. Area defaults on the server (most kitchens in range).
+    const input: ProfileInput = { diet: a.diet, allergens: a.allergens };
     const { customer: c } = await profileApi.create(input);
-    const next: Me = { kind: "own", customerId: c.id, input };
+    const next: Me = { kind: "own", customerId: c.id, input: { ...input, area: c.address.area } };
     saveMe(next);
     setMe(next);
-    track({ type: "tap", name: "setup_done", detail: `${input.diet} · ${input.allergens?.length ?? 0} allergies` });
+    metric({ type: "setup_done", answer: a.diet === "non_veg" && !a.allergens.length ? "nothing" : "chose", allergenCount: a.allergens.length });
+    track({ type: "tap", name: "setup_done", detail: `${a.diet} · ${a.allergens.length} allergies` });
     clearLocal();
     setNeedsSetup(false);
     setCustomer(c);
@@ -609,6 +712,14 @@ export default function Chat() {
       /* ignore */
     }
     setCartState(null);
+  }
+  /** A customer who was never asked (a deep link): the same question, saved to their profile. */
+  async function confirmAllergies(a: FirstAnswer) {
+    const { customer: c } = await profileApi.update(customerId.current, { diet: a.diet, allergens: a.allergens });
+    track({ type: "tap", name: "allergies_confirmed", detail: `${a.allergens.length} allergies` });
+    setCustomer(c);
+    setConfirmNeeded(false);
+    loadReady(c.id);
   }
   function switchToDemo(d: DemoCustomer) {
     track({ type: "tap", name: "use_demo", detail: d.name });
@@ -699,6 +810,25 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [msgs]);
 
+  // ---------- Round 9: first food on screen (funnel step 3), once per customer on this phone ----------
+  const customerRef = useRef(customer);
+  customerRef.current = customer;
+  function firstFoodShown(via: "hero" | "chat") {
+    const c = customerRef.current;
+    if (!c || c.orderHistory.length > 0) return;
+    try {
+      if (localStorage.getItem(FIRST_FOOD) === c.id) return;
+      localStorage.setItem(FIRST_FOOD, c.id);
+    } catch {
+      /* private mode: may count twice, never breaks */
+    }
+    metric({ type: "first_food_shown", via });
+  }
+  useEffect(() => {
+    if (first && customer && msgs.length === 0 && !needsSetup && !confirmNeeded) firstFoodShown("hero");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first, customer, needsSetup, confirmNeeded]);
+
   // ---------- Agent turn ----------
   const renderReply = useCallback(
     (reply: AgentReply, fromText: boolean) => {
@@ -737,8 +867,18 @@ export default function Chat() {
       // The results' own promise line ("All 7 are veg and peanut-free. Checked.") says it for every option.
       if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options))) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length) {
-        out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined, ask: lastRequest.current || undefined });
+        out.push({
+          kind: "options",
+          cards: reply.options,
+          budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined,
+          ask: lastRequest.current || undefined,
+          tweaks: reply.tweaks,
+          took: reply.took,
+          via: viaNext.current,
+        });
+        firstFoodShown("chat");
       }
+      viaNext.current = undefined;
       if (reply.confirmation) {
         const total = reply.confirmation.bill.grandTotalPaise;
         const prev = expectTotal.current;
@@ -752,6 +892,7 @@ export default function Chat() {
           source: sourceNext.current,
         });
         track({ type: "order", phase: "bill_opened", source: sourceNext.current, totalPaise: total, ...orderTimes() });
+        metric({ type: "bill_opened", first: !!reply.confirmation.firstBill });
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           const say = total === 0 ? "Your credit covers it. Tap to place the order." : `${rupees(total)} total, all in. Tap to pay.`;
           setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${say}`, "en-IN", () => setSpeaking(false)));
@@ -766,7 +907,8 @@ export default function Chat() {
       byVoiceNext.current = false;
       sourceNext.current = "chat";
       push(...out);
-      const next: Action[] = (reply.suggestions ?? []).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t }));
+      // Round 9: the tweak chips under the picks already offer the one-tap changes; no second row of them.
+      const next: Action[] = (reply.tweaks?.length && reply.options?.length ? [] : (reply.suggestions ?? [])).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t }));
       // Nothing to pick from: offer the menus instead of a dead end.
       if (!hasCards) next.push({ label: "Browse menus", kind: "explore" });
       setChips(next);
@@ -793,7 +935,13 @@ export default function Chat() {
             ? "(tapped This one)"
             : input.type === "reorder_usual"
               ? "(Yes on the usual)"
-              : "(removed a dish from a card)";
+              : input.type === "tweak"
+                ? `(tweak: ${input.tweak})`
+                : input.type === "took"
+                  ? "(edited I took)"
+                  : input.type === "first_picks"
+                    ? "(Something else on the first plate)"
+                    : "(removed a dish from a card)";
       sentAt.current = Date.now();
       setChips([]);
       setBusy(true);
@@ -890,19 +1038,36 @@ export default function Chat() {
     const edits = m?.qtys?.[card.optionId];
     track({ type: "tap", name: "choose", detail: `${card.restaurant.name}${edits ? " (quantities changed)" : ""}${viaVoice ? " by voice" : ""}` });
     // The agent's best pick (its first option) taken as offered: the "first pick accepted" target.
-    if (m && m.cards[0]?.optionId === card.optionId) metric({ type: "first_pick_accepted", source: "chat" });
+    if (m && m.cards[0]?.optionId === card.optionId) metric({ type: "first_pick_accepted", source: m.via ?? "chat" });
     if (edits && card.dishes.some((d) => (edits[d.dishId] ?? d.qty) !== d.qty)) {
       // Quantities changed on the card: price this exact cart and open its confirmation card.
       patch(msgId, "options", () => ({ chosenId: card.optionId }));
       const lines = card.dishes.map((d) => ({ dishId: d.dishId, qty: edits[d.dishId] ?? d.qty }));
       const ok = await checkoutLines(card.restaurant.id, lines, "card_edit", { viaVoice });
       if (!ok) patch(msgId, "options", () => ({ chosenId: undefined }));
+      else saveTook(m?.took);
       return;
     }
     patch(msgId, "options", () => ({ chosenId: card.optionId }));
     byVoiceNext.current = viaVoice;
     const err = await send({ type: "choose_option", optionId: card.optionId });
     if (err) patch(msgId, "options", () => (err.code === "dish_unavailable" ? { chosenId: undefined, soldOutId: card.optionId } : { chosenId: undefined }));
+    else saveTook(m?.took);
+  }
+
+  /** One-tap tweak under the picks: re-ranked by the agent with the same safety checks. No typing. */
+  function tweak(t: Tweak) {
+    track({ type: "tap", name: "tweak", detail: t });
+    metric({ type: "tweak_used", tweak: t });
+    void send({ type: "tweak", tweak: t }, TWEAK_WORDS[t]);
+  }
+  /** "I took" Edit -> Done: the agent re-runs the last request with these fields. Nothing is saved. */
+  function editTook(msgId: string, fields: TookLine["fields"]) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
+    setSheet(null);
+    track({ type: "tap", name: "took_edit" });
+    metric({ type: "tweak_used", tweak: "took_edit" });
+    void send({ type: "took", fields }, "Use these instead");
   }
 
   /** Customer took one dish off an option card: the agent re-quotes the rest and learns from it. */
@@ -1017,6 +1182,7 @@ export default function Chat() {
         previousTotalPaise: opts.previousPaise !== undefined && opts.previousPaise !== total ? opts.previousPaise : undefined,
       });
       track({ type: "order", phase: "bill_opened", source, totalPaise: confirmation.bill.grandTotalPaise, ...orderTimes() });
+      metric({ type: "bill_opened", first: !!confirmation.firstBill });
       setChips([]);
       hideNudge();
       return true;
@@ -1143,7 +1309,16 @@ export default function Chat() {
       if (res.payment.status === "succeeded") {
         // Time to order: from the first message; a ready reorder or tap-only order has none, so from opening the app.
         const times = orderTimes();
-        metric({ type: "paid", source: cm?.source ?? "chat", msFromFirstMessage: times.msSinceFirstRequest ?? times.msSinceOpen, totalPaise: res.payment.amountPaise });
+        const firstOrder = res.order.firstOrder === true;
+        const fromOpen = firstOrder ? msFromFirstOpen() : undefined;
+        metric({
+          type: "paid",
+          source: cm?.source ?? "chat",
+          msFromFirstMessage: times.msSinceFirstRequest ?? times.msSinceOpen,
+          totalPaise: res.payment.amountPaise,
+          ...(firstOrder && { firstOrder: true }),
+          ...(fromOpen !== undefined && { msFromFirstOpen: fromOpen }),
+        });
         if (cm?.source === "explore") setCart(null);
         patch(msgId, "confirm", () => ({ state: "paid", payment: res.payment }));
         tracked.current.set(res.order.id, { group: -1, delivered: false });
@@ -1282,6 +1457,7 @@ export default function Chat() {
     // Proactive card on screen.
     // Ready reorder on screen: a yes opens its bill (never pays). It wins over the old nudge.
     if (!list.length && ready && ready !== "loading" && yes) return void orderReady();
+    if (!list.length && first && yes) return void acceptFirst();
     if (!list.length && nudge && nudge !== "loading" && yes) return acceptNudge(viaVoice);
 
     if (lastCard?.kind === "confirm" && lastCard.state === "default" && yes) {
@@ -1446,6 +1622,7 @@ export default function Chat() {
   const liveCard = live ? sortCards(live.cards, live.sort ?? "best", live.quotes)[0] : undefined;
   const liveQuote = live && liveCard ? live.quotes?.[liveCard.optionId] : undefined;
   const liveTotal = liveCard ? (liveQuote?.state === "ok" ? liveQuote.bill.grandTotalPaise : liveCard.bill.grandTotalPaise) : 0;
+  const liveTweaks: Tweak[] = live && !explore && !needsSetup ? (live.tweaks ?? []) : [];
   const liveSoldOut = !!live && !!liveCard && live.soldOutId === liveCard.optionId;
   // The live bill is a sheet over the conversation (Ember §8): the newest open, unpaid one.
   let billAt = -1;
@@ -1496,8 +1673,11 @@ export default function Chat() {
   // Round 8: home opens on the ready reorder; its pinned bar replaces the dock (the orb moves into it).
   const readyNow = ready && ready !== "loading" ? ready : null;
   const readyLive = !!(home && readyNow && !explore && !needsSetup);
+  // Round 9: a brand-new customer's first plate (ready wins). Its pinned bar replaces the dock too.
+  const firstNow = !readyNow ? first : null;
+  const firstLive = !!(home && firstNow && !explore && !needsSetup && !confirmNeeded);
   const homeLoading = ready === "loading" || nudge === "loading";
-  const showDock = showBigControl && !cartBarInBrowse && !resultsLive && !readyLive;
+  const showDock = showBigControl && !cartBarInBrowse && !resultsLive && !readyLive && !firstLive;
   const browseTap = () => {
     if (explore) {
       track({ type: "tap", name: "explore_close" });
@@ -1520,7 +1700,7 @@ export default function Chat() {
   const doorShownOf = (orderId: string): DoorShown | undefined => doorAnswers[orderId] ?? (orders[orderId]?.doorAnswer ? { kind: orders[orderId]!.doorAnswer!.kind } : undefined);
 
   return (
-    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || firstLive || undefined}>
       {!needsSetup && (
         <header className="top">
           <p className="top__brand">
@@ -1547,6 +1727,8 @@ export default function Chat() {
               )
             ) : readyNow ? (
               <ReadyMoment ready={readyNow} />
+            ) : firstNow ? (
+              <FirstPlateMoment first={firstNow} area={customer?.address.area} onChangeArea={() => setSheet({ type: "area" })} />
             ) : nudge ? (
               <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse}>
                 {customer && <IdeasRail customer={customer} busy={busy} onPick={pickStarter} now={nowParam()} />}
@@ -1592,6 +1774,7 @@ export default function Chat() {
               door={m.kind === "tracking" ? doorShownOf(m.orderId) : undefined}
               punctual={m.kind === "tracking" && orders[m.orderId] ? punctuality(orders[m.orderId]!) : null}
               onDoor={m.kind === "tracking" ? () => openDoor(m.orderId) : undefined}
+              onEditTook={() => setSheet({ type: "took", msgId: m.id })}
             />
             {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
@@ -1615,8 +1798,10 @@ export default function Chat() {
           />
         )}
         {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
-        {(chips.length > 0 || (resultsLive && showBigControl)) && !voice.listening && !explore && (
-          <div className="quick" role="group" aria-label="Quick replies">
+        {(chips.length > 0 || (resultsLive && showBigControl) || liveTweaks.length > 0) && !voice.listening && !explore && (
+          <div className="quick" role="group" aria-label={liveTweaks.length ? "Change the picks in one tap" : "Quick replies"}>
+            {/* Round 9: Cheaper · Milder · Lighter · Different cuisine, pinned right under the picks. */}
+            <TweakChips tweaks={liveTweaks} busy={busy} onTweak={tweak} />
             {chips.map((c) => (
               <button key={c.label} type="button" className="pick pick--glass" onClick={() => run(c)}>
                 {c.label}
@@ -1630,7 +1815,7 @@ export default function Chat() {
             )}
           </div>
         )}
-        {homeHint && showBigControl && !chips.length && !firstRun && !readyLive && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
+        {homeHint && showBigControl && !chips.length && !firstRun && !readyLive && !firstLive && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
         {readyLive && readyNow && !voice.listening && (
           <ActionBar className="pickbar orderbar readybar">
             <div className="actionbar__row">
@@ -1666,6 +1851,45 @@ export default function Chat() {
               </button>
             </div>
             <button type="button" className="btn--text readybar__else" onClick={readySomethingElse}>
+              Something else
+            </button>
+          </ActionBar>
+        )}
+        {firstLive && firstNow && !voice.listening && (
+          <ActionBar className="pickbar orderbar readybar">
+            <div className="actionbar__row">
+              {showBigControl && (
+                <button type="button" className="orderbar__orb" aria-label="Talk to order something else" onClick={() => (hideReady(), startVoice("tap"))}>
+                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn--solid pickbar__btn"
+                disabled={busy || shopBusy || offline}
+                onClick={() => void acceptFirst()}
+                aria-label={
+                  offline
+                    ? "Offline, can't order"
+                    : `Yes, this one: ${firstNow.lines.map((l) => l.name).join(" and ")} from ${firstNow.restaurant.name}, ${rupees(firstNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
+                }
+              >
+                {offline ? (
+                  "Offline, can't order"
+                ) : shopBusy ? (
+                  <>
+                    <Spinner /> Getting the bill…
+                  </>
+                ) : (
+                  <>
+                    Yes, this one
+                    <span className="pickbar__sep" aria-hidden="true">·</span>
+                    <span className="num">{rupees(firstNow.bill.grandTotalPaise)}</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <button type="button" className="btn--text readybar__else" disabled={busy} onClick={firstSomethingElse}>
               Something else
             </button>
           </ActionBar>
@@ -1962,6 +2186,7 @@ export default function Chat() {
           onPay={() => pay(bill.id)}
           onChange={() => changeOrder(bill.id)}
           onRefresh={() => sendText(lastRequest.current || "The usual")}
+          onChangeArea={bill.card.firstBill ? () => setSheet({ type: "area", billMsgId: bill.id }) : undefined}
           onClose={() => {
             track({ type: "tap", name: "bill_close" });
             patch(bill.id, "confirm", () => ({ dismissed: true, expanded: false }));
@@ -2035,10 +2260,21 @@ export default function Chat() {
         />
       )}
       {sheet?.type === "help" && <HelpSheet onClose={() => setSheet(null)} />}
+      {sheet?.type === "area" && (
+        <AreaSheet current={customer?.address.area} onPick={(a) => changeArea(a, sheet.billMsgId)} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.type === "took" &&
+        customer &&
+        (() => {
+          const m = msgs.find((x): x is Extract<Msg, { kind: "options" }> => x.id === sheet.msgId && x.kind === "options");
+          if (!m?.took) return null;
+          return <TookSheet took={m.took} profileDiet={dietChoiceOf(customer.tasteProfile)} onDone={(f) => editTook(m.id, f)} onClose={() => setSheet(null)} />;
+        })()}
       {sheet?.type === "profile" && customer && (
         <ProfileSheet initial={inputOf(customer)} onSave={saveProfile} onClose={() => setSheet({ type: "learned" })} />
       )}
-      {needsSetup && <FirstRunSetup onDone={finishSetup} onDemo={switchToDemo} />}
+      {needsSetup && <FirstRunSetup onDone={finishSetup} />}
+      {!needsSetup && confirmNeeded && <FirstRunSetup confirm onDone={confirmAllergies} />}
     </div>
   );
 }
@@ -2127,8 +2363,11 @@ function MessageBody({
   door,
   punctual,
   onDoor,
+  onEditTook,
 }: {
   m: Msg;
+  /** Round 9: Edit on "I took: …". */
+  onEditTook: () => void;
   /** The newest agent line: title size, with the orb as its speaker mark. */
   latest: boolean;
   /** This bill is open as the sheet right now. */
@@ -2197,8 +2436,10 @@ function MessageBody({
           </button>
         );
       }
+      const liveHere = isLastOptions && !m.chosenId;
       return (
         <>
+          {m.took && liveHere && <TookRow took={m.took} busy={busy} onEdit={onEditTook} />}
           <ResultsList ask={m.ask} cards={m.cards} sort={m.sort ?? "best"} onSort={onSort} quotes={m.quotes} chosenId={m.chosenId} soldOutId={m.soldOutId} onOpen={onOpen} />
           {/* A full page (7) can ask for more; a shorter answer is already everything that fits. */}
           {isLastOptions && !m.chosenId && m.cards.length >= 7 && (

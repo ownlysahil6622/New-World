@@ -2,15 +2,20 @@
 // Shared by the API routes (server) and lib/browser/backend.ts (GitHub Pages build).
 // Pure functions over the order service; the service validates and enforces every rule.
 import { ALLERGENS, seedCustomers, type OrdersServiceImpl, type ServiceArea } from "@newworld/orders";
-import type { Allergen, Customer, Diet, SpiceLevel, TasteProfile } from "@newworld/orders/types";
+import type { Allergen, Customer, Diet, DietChoice, SpiceLevel, TasteProfile } from "@newworld/orders/types";
 
 /** What the customer picks in setup. "jain" and "vegan" are diets on screen, flags in the profile. */
-export type DietChoice = "veg" | "non_veg" | "egg" | "jain" | "vegan";
+export type { DietChoice };
 
 export interface ProfileInput {
   name?: string;
+  /** Optional: create falls back to SetupResponse.defaultArea. */
   area?: string;
   diet?: DietChoice;
+  /**
+   * The answer to "Anything you can't eat?". REQUIRED on create (an empty list = "nothing").
+   * Never default it: silence is not "no allergies". Optional on update.
+   */
   allergens?: Allergen[];
   spiceLevel?: SpiceLevel;
   /** Whole rupees per person; null clears it. */
@@ -26,7 +31,10 @@ export interface DemoCustomer {
 }
 
 export interface SetupResponse {
+  /** Every area we deliver to, for "To: <area> · Change". Sorted by name. */
   areas: ServiceArea[];
+  /** Round 9: where a new customer starts: the area with the most kitchens in range. */
+  defaultArea: string;
   demos: DemoCustomer[];
 }
 
@@ -85,6 +93,7 @@ function tasteFrom(p: ProfileInput): Partial<TasteProfile> {
 export function setupInfo(orders: OrdersServiceImpl): SetupResponse {
   return {
     areas: orders.listAreas(),
+    defaultArea: orders.defaultArea(),
     demos: seedCustomers.customers.map((c) => ({
       id: c.id,
       name: c.name.replace(/\s*\(demo\)\s*$/i, ""),
@@ -96,17 +105,19 @@ export function setupInfo(orders: OrdersServiceImpl): SetupResponse {
 }
 
 export function createProfile(orders: OrdersServiceImpl, body: Record<string, unknown>): ProfileResponse {
+  // Round 9: the allergy answer is required, and checked before anything else. An empty list is
+  // the explicit answer "nothing"; a missing one is never read as "no allergies" (decision 0006).
+  if (!Array.isArray(body.allergens)) throw bad('Answer "Anything you can\'t eat?" first: send allergens as a list (empty means nothing).');
   const p = parse(body);
-  if (!p.area) throw bad("Pick an area.");
-  if (!p.diet) throw bad("Pick what you eat.");
-  const t = tasteFrom(p);
+  // "Nothing, show me food" with no diet chip picked means non-veg (build plan 0006 §1).
+  const t = tasteFrom({ ...p, diet: p.diet ?? "non_veg" });
   const customer = orders.createCustomer({
     name: p.name,
-    area: p.area,
+    area: p.area || orders.defaultArea(),
     diet: t.diet!,
     jain: t.jain,
     vegan: t.vegan,
-    allergens: t.allergens ?? [],
+    allergens: p.allergens!,
     spiceLevel: t.spiceLevel ?? 2,
     usualBudgetPerPersonPaise: t.usualBudgetPerPersonPaise ?? undefined,
   });

@@ -4,10 +4,11 @@
 // UI is identical in both modes. No API key, no network: Claude mode is server-only.
 import { createOrdersService, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders";
 import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
-import type { ApiError, ChatInput, DoorAnswer, IssueKind } from "@newworld/orders/types";
+import type { ApiError, DoorAnswer, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
 import { createProfile, setupInfo, updateProfile } from "../profile";
-import { readyFor } from "../server/ready";
+import { readyResponse } from "../server/ready";
+import { parseChatInput } from "../server/chat-input";
 import { exportLearnedMeta, forgetEverything, importLearnedMeta, learnedProfile, updateLearned, type LearnedPatch } from "../server/learned";
 
 const KEY = "nw.backend.v1";
@@ -87,12 +88,12 @@ export function resetBrowserBackend(): void {
 // ---------- The /api surface, path for path ----------
 
 export class BrowserApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ApiError["error"]["code"],
-    message: string,
-  ) {
+  readonly status: number;
+  readonly code: ApiError["error"]["code"];
+  constructor(status: number, code: ApiError["error"]["code"], message: string) {
     super(message);
+    this.status = status;
+    this.code = code;
   }
 }
 
@@ -106,6 +107,7 @@ const STATUS: Record<ApiError["error"]["code"], number> = {
   allergen_conflict: 409,
   not_delivered: 409,
   already_reported: 409,
+  allergies_unconfirmed: 409,
   internal: 500,
 };
 const notFound = (what: string) => new BrowserApiError(404, "not_found", `${what} not found.`);
@@ -122,7 +124,7 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
 
   if (p[0] === "chat" && method === "POST") {
     const conversationId = typeof body.conversationId === "string" ? body.conversationId : undefined;
-    return agent.handleTurn({ customerId: cid(body.customerId), conversationId, input: body.input as ChatInput });
+    return agent.handleTurn({ customerId: cid(body.customerId), conversationId, input: parseChatInput(body.input) });
   }
   if (p[0] === "orders" && p[1]) {
     if (p[2] === "confirm" && method === "POST") return orders.confirmOrder(p[1], cid(body.customerId));
@@ -172,9 +174,10 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
       return { nudge: agent.nudge(id, new Date(Number.isFinite(t) ? t : Date.now())) };
     }
     if (p[2] === "ready" && method === "GET") {
-      if (!orders.getCustomer(id)) throw notFound("Customer");
+      const customer = orders.getCustomer(id);
+      if (!customer) throw notFound("Customer");
       const t = Date.parse(url.searchParams.get("now") ?? "");
-      return { ready: readyFor(agent, id, new Date(Number.isFinite(t) ? t : Date.now())) };
+      return readyResponse(agent, customer, new Date(Number.isFinite(t) ? t : Date.now()));
     }
     if (p[2] === "notes") {
       if (!p[3] && method === "GET") return { notes: orders.getTasteNotes(id) };

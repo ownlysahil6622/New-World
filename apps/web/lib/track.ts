@@ -5,11 +5,13 @@
 //   No audio, no location or area, no name or phone, nothing from outside this app.
 // - Off switch under You. When off, nothing new is recorded.
 
-import type { MetricEvent, MetricsSummary } from "@newworld/orders/types";
+import type { FirstOrderFunnel, FunnelStep, MetricEvent, MetricsSummary, Tweak } from "@newworld/orders/types";
 
 const KEY = "nw.events.v1";
 const PREF = "nw.tracking.v1";
 const FIRST_RUN = "nw.firstrun.v1";
+/** Round 9: epoch ms of the first setup_shown on this phone (for "seconds from open to first paid order"). */
+const FIRST_OPEN = "nw.firstOpenAt";
 const MAX_EVENTS = 1500;
 const MAX_BYTES = 300_000;
 const MAX_TEXT = 300;
@@ -132,12 +134,115 @@ export function orderTimes(): { msSinceOpen: number; msSinceFirstRequest?: numbe
 
 // ---------- Launch metrics (round 8, decision 0005). On this phone only. ----------
 
-/** Records one launch-metric event in the same local log. Nothing when tracking is off. */
-export function metric(e: MetricEvent): void {
-  track({ type: "metric", m: e });
+const TWEAK_NAMES: ReadonlyArray<Tweak | "took_edit"> = ["cheaper", "milder", "lighter", "different_cuisine", "took_edit"];
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+/**
+ * Round 9: keeps only the fields each funnel event is allowed to hold. Counts and enums only:
+ * an allergen name, a dish or any free text can never reach the log, whatever the caller passes.
+ * Returns undefined for a malformed event (it is dropped, not guessed).
+ */
+export function cleanMetric(e: MetricEvent): MetricEvent | undefined {
+  const x = e as unknown as Record<string, unknown>;
+  switch (e.type) {
+    case "setup_shown":
+      return { type: "setup_shown" };
+    case "setup_done": {
+      const n = num(x.allergenCount);
+      if ((x.answer !== "nothing" && x.answer !== "chose") || n === undefined || n < 0) return undefined;
+      return { type: "setup_done", answer: x.answer, allergenCount: Math.floor(n) };
+    }
+    case "first_food_shown":
+      return x.via === "hero" || x.via === "chat" ? { type: "first_food_shown", via: x.via } : undefined;
+    case "tweak_used":
+      return TWEAK_NAMES.includes(x.tweak as Tweak) ? { type: "tweak_used", tweak: x.tweak as Tweak | "took_edit" } : undefined;
+    case "bill_opened":
+      return { type: "bill_opened", first: x.first === true };
+    default:
+      return e;
+  }
 }
 
-const METRIC_TYPES: MetricEvent["type"][] = ["first_message", "first_pick_accepted", "paid", "reorder", "door_answer"];
+/** Round 9: ms since the first setup_shown on this phone, or undefined if never shown. */
+export function msFromFirstOpen(nowMs: number = Date.now()): number | undefined {
+  try {
+    const t = Number(storage()?.getItem(FIRST_OPEN));
+    return Number.isFinite(t) && t > 0 && nowMs >= t ? nowMs - t : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Records one launch-metric event in the same local log. Nothing when tracking is off.
+ * Round 9: setup_shown stores nw.firstOpenAt once; a first-order paid event gets msFromFirstOpen
+ * filled in when the caller did not set it. Funnel events are cleaned to counts only.
+ */
+export function metric(e: MetricEvent): void {
+  const m = cleanMetric(e);
+  if (!m) return;
+  if (m.type === "setup_shown" && trackingOn()) safely(() => {
+    if (!storage()?.getItem(FIRST_OPEN)) storage()?.setItem(FIRST_OPEN, String(Date.now()));
+  });
+  if (m.type === "paid" && m.firstOrder && m.msFromFirstOpen === undefined) {
+    const ms = msFromFirstOpen();
+    track({ type: "metric", m: ms === undefined ? m : { ...m, msFromFirstOpen: ms } });
+    return;
+  }
+  track({ type: "metric", m });
+}
+
+const METRIC_TYPES: MetricEvent["type"][] = [
+  "first_message",
+  "first_pick_accepted",
+  "paid",
+  "reorder",
+  "door_answer",
+  "setup_shown",
+  "setup_done",
+  "first_food_shown",
+  "tweak_used",
+  "bill_opened",
+];
+
+/** Round 9: the first-order funnel steps, in order. */
+export const FUNNEL_STEPS: readonly FunnelStep[] = ["setup_shown", "setup_done", "first_food_shown", "first_pick_accepted", "bill_opened", "paid"];
+
+/**
+ * Round 9 first-order funnel. Pure, for tests. Counts events at each step; bill_opened counts
+ * only first bills and paid only orders tagged firstOrder. dropPct is the share lost from the
+ * step before. tweak_used is optional, so it is a side count (tweaksUsed), never a step.
+ */
+export function summarizeFunnel(ms: MetricEvent[]): FirstOrderFunnel {
+  const counts: Record<FunnelStep, number> = { setup_shown: 0, setup_done: 0, first_food_shown: 0, first_pick_accepted: 0, bill_opened: 0, paid: 0 };
+  let tweaksUsed = 0;
+  const secs: number[] = [];
+  for (const m of ms) {
+    if (m.type === "tweak_used") tweaksUsed++;
+    else if (m.type === "bill_opened") {
+      if (m.first) counts.bill_opened++;
+    } else if (m.type === "paid") {
+      if (m.firstOrder) {
+        counts.paid++;
+        if (typeof m.msFromFirstOpen === "number" && m.msFromFirstOpen >= 0) secs.push(m.msFromFirstOpen / 1000);
+      }
+    } else if ((FUNNEL_STEPS as readonly string[]).includes(m.type)) counts[m.type as FunnelStep]++;
+  }
+  const steps = FUNNEL_STEPS.map((step, i) => {
+    const prev = i > 0 ? counts[FUNNEL_STEPS[i - 1]!] : 0;
+    const count = counts[step];
+    return i > 0 && prev > 0 ? { step, count, dropPct: Math.max(0, Math.round(((prev - count) / prev) * 100)) } : { step, count };
+  });
+  secs.sort((a, b) => a - b);
+  const mid = secs.length >> 1;
+  const median = secs.length ? Math.round(secs.length % 2 ? secs[mid]! : (secs[mid - 1]! + secs[mid]!) / 2) : undefined;
+  return {
+    steps,
+    tweaksUsed,
+    ...(counts.setup_shown > 0 && { newToFirstPaidPct: Math.round((counts.paid / counts.setup_shown) * 100) }),
+    ...(median !== undefined && { medianSecondsToFirstPaid: median }),
+  };
+}
 const DAY_MS = 86_400_000;
 
 /**
@@ -185,6 +290,7 @@ export function summarizeMetrics(list: TrackEvent[], nowMs: number = Date.now())
     ...(firstPickAcceptedPct !== undefined && { firstPickAcceptedPct }),
     ...(reorderWithin30dPct !== undefined && { reorderWithin30dPct }),
     counts,
+    funnel: summarizeFunnel(ms.map((e) => e.m)),
   };
 }
 

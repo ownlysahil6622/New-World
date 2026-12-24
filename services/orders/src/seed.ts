@@ -8,6 +8,7 @@ import type {
   Restaurant,
   SeedCustomer,
   SeedCustomersFile,
+  SeedDish,
   SeedRestaurant,
   SeedRestaurantsFile,
 } from "./types.ts";
@@ -187,4 +188,18 @@ export function loadCatalogue(rf: SeedRestaurantsFile, cf: SeedCustomersFile): C
     dishesByRestaurant.set(r.id, list);
   }
   return { restaurants, dishes, dishesByRestaurant, seedCustomers: structuredClone(cf.customers) };
+}
+
+/**
+ * Round 9 (build plan 0006 §5): the "Lighter" tweak rests on the `light` seed tag, so the tag must
+ * not lie. A `light` dish is never a party pack, never feeds more than 2, and is not named "fried".
+ * Returns the problems for one dish; empty means fine. Copy never claims calories, only "lighter".
+ */
+export function lightTagProblems(d: Pick<SeedDish, "id" | "name" | "tags" | "serves">): string[] {
+  if (!d.tags?.includes("light")) return [];
+  const p: string[] = [];
+  if (d.tags.includes("party")) p.push(`${d.id}: tagged light and party`);
+  if (d.serves > 2) p.push(`${d.id}: tagged light but serves ${d.serves}`);
+  if (/\bfried\b/i.test(d.name)) p.push(`${d.id}: tagged light but named "${d.name}"`);
+  return p;
 }

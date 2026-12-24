@@ -22,7 +22,8 @@ test("live bug: 'zyada teekha nahi' never says mild when the card is medium, and
   const { orders, say } = setup();
   const r = await say("do log ke liye chiken biryni, zyada teekha nahi, 700 tak");
   assert.ok(r.options?.length);
-  assert.doesNotMatch(r.text, /\bmild\b/);
+  // Round 9: the asked spice may be said back only as what did not fit ("(nothing mild fits)", the "I took" word).
+  assert.doesNotMatch(r.text, /\bmild\b(?! fits\))/);
   assert.match(r.text, /medium/);
   for (const o of r.options!) for (const d of o.dishes) assert.match(d.name, /Chicken/);
   assert.deepEqual(honesty(orders, r), []);

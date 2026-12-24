@@ -134,7 +134,7 @@ export function LearnedSheet({
               <DemoPicker current={currentId} onPick={onUseDemo} />
             ) : (
               <button type="button" className="btn--text" onClick={() => setDemos(true)}>
-                {who.demo ? "Switch demo customer" : "Use a demo customer instead"}
+                {who.demo ? "Switch demo customer" : "Try the demo profile"}
               </button>
             )}
           </section>
@@ -161,7 +161,7 @@ export function LearnedSheet({
           <p>
             <span className="t-eyebrow">Allergies · always filtered</span>
             <br />
-            {L.allergens.length ? `No ${allergenWords(L.allergens)}.` : "None set."} {dietLabel}. Set by you, never learned.
+            {L.allergiesConfirmed === false ? "Not answered yet." : L.allergens.length ? `No ${allergenWords(L.allergens)}.` : "None."} {dietLabel}. Set by you, never learned.
           </p>
           <button type="button" className="btn btn--sm btn--quiet" onClick={onEditAllergies}>
             Change

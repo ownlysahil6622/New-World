@@ -105,7 +105,10 @@ export const api2030 = {
   forget: (customerId: string) =>
     call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned/forget`, { method: "POST", body: "{}" }),
   // Round 8 (decision 0005)
-  /** The usual, freshly quoted and safety re-checked, or { ready: null }. Same `now` rule as nudge. */
+  /**
+   * The usual, freshly quoted and safety re-checked, or { ready: null }. Same `now` rule as nudge.
+   * Round 9: when ready is null, `first` is the first plate for a new customer (or null).
+   */
   ready: (customerId: string, nowIso?: string) =>
     call<ReadyResponse>(
       `/api/customers/${encodeURIComponent(customerId)}/ready${nowIso ? `?now=${encodeURIComponent(nowIso)}` : ""}`,
