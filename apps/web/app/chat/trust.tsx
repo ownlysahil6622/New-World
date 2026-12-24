@@ -3,20 +3,20 @@
 // Real things first (price, what we checked, what we promise), then what others say, which is sample
 // data and says so once. Every number comes from the reply, the quote or the catalogue; a missing
 // marker renders nothing.
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { createPortal } from "react-dom";
 import type { Bill, MatchCheck, OptionCard, ReplyAction } from "@newworld/orders/types";
 import type { CatalogueRestaurant } from "../../lib/shop";
-import { allergenWords, etaRange, rupees } from "../../lib/format";
+import { allergenWords, rupees } from "../../lib/format";
 import { useDialog } from "./a11y";
 import { ActionBar } from "./orb";
 import { DietMark, Spinner, Stepper, type CardQuote } from "./parts";
 import { DishTile, familyFor } from "./tiles";
 import { creditOf } from "./support";
-import { CheckMark, MatchRing, etaOf, fmtCount, nameOf, totalOf } from "./results";
+import { CheckMark, FactLine, allergyLineOf, etaOf, fmtCount, nameOf, totalOf } from "./results";
+import { CLAUSE_MAX, cardDiet, foodLine } from "./foodline";
 import { forWords, groupOf, mealOf, partyLine } from "./round8";
 import { AnswerWell, DishQuestions, type AnswerState } from "./answers";
-import { MicIcon, SendIcon } from "./composer";
 
 /** Round 11: asking about this dish from inside the sheet. Text and voice carry `focus` (decision 0007 §1.6). */
 export interface SheetAsk {
@@ -27,42 +27,6 @@ export interface SheetAsk {
   onMic?: () => void;
   onAnswerClose: () => void;
   onAction: (a: ReplyAction) => void;
-}
-
-function SheetAskBlock({ ask, name }: { ask: SheetAsk; name: string }) {
-  const [q, setQ] = useState("");
-  const has = q.trim().length > 0;
-  return (
-    <div className="tr__ask">
-      <DishQuestions busy={ask.busy || ask.answer?.state === "thinking"} current={ask.answer?.q} onAsk={ask.onAsk} />
-      {ask.answer && <AnswerWell a={ask.answer} onAction={ask.onAction} onClose={ask.onAnswerClose} />}
-      <form
-        className="composer composer--inline"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!has) return;
-          ask.onAsk(q.trim());
-          setQ("");
-        }}
-      >
-        <div className="composer__box">
-          <label htmlFor="tr-ask" className="sr-only">
-            Ask about {name}
-          </label>
-          <input id="tr-ask" className="composer__field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this dish" autoComplete="off" enterKeyHint="send" />
-          {has || !ask.onMic ? (
-            <button type="submit" className="composer__btn composer__btn--quiet" aria-label="Ask" disabled={!has || ask.busy}>
-              <SendIcon />
-            </button>
-          ) : (
-            <button type="button" className="composer__btn composer__btn--quiet" aria-label={`Ask about ${name} by voice`} onClick={ask.onMic}>
-              <MicIcon />
-            </button>
-          )}
-        </div>
-      </form>
-    </div>
-  );
 }
 
 export const SAMPLE_LINE = "Ratings and reviews are sample data in this prototype.";
@@ -104,18 +68,6 @@ function rulesCaption(checks: MatchCheck[]): string | null {
   return `${list} ${rules.length === 1 ? "is a rule" : "are rules"}, not points. A dish that breaks ${rules.length === 1 ? "it" : "them"} is never shown.`;
 }
 
-function Stars({ value }: { value: number }) {
-  const full = Math.round(value);
-  return (
-    <span className="tr-stars" role="img" aria-label={`${value.toFixed(1)} out of 5 stars`}>
-      <span aria-hidden="true">
-        {"★".repeat(full)}
-        <span className="tr-stars__off">{"★".repeat(Math.max(0, 5 - full))}</span>
-      </span>
-    </span>
-  );
-}
-
 export function TrustSheet({
   card,
   quote,
@@ -133,8 +85,11 @@ export function TrustSheet({
   onOrder,
   onClose,
   dishAsk,
+  avoid,
 }: {
   dishAsk?: SheetAsk;
+  /** The customer's own allergens, for the allergy line. */
+  avoid?: string[];
   card: OptionCard;
   quote?: CardQuote;
   qtys?: Record<string, number>;
@@ -178,6 +133,14 @@ export function TrustSheet({
   const onTime = s?.onTimePct ?? restaurant?.onTimePct;
   const hygiene = s?.hygiene ?? restaurant?.hygiene;
   const others = s?.rating !== undefined || s?.restaurantRating !== undefined || onTime !== undefined || hygiene !== undefined || reviews.length > 0;
+  const food = foodLine(
+    card.dishes.map((d) => {
+      const c = catDish(d.dishId);
+      return { ...d, qty: qtyOf(d.dishId, d.qty), description: c?.description || d.description, serves: (d as { serves?: number }).serves ?? c?.serves };
+    }),
+    CLAUSE_MAX.card,
+  );
+  const allergy = allergyLineOf(card.dishes, avoid);
   const where = [card.restaurant.name, card.restaurant.area, restaurant ? `${restaurant.distanceKm < 0.1 ? "under 0.1" : restaurant.distanceKm.toFixed(1)} km` : null].filter(Boolean).join(" · ");
   const parts = m?.parts?.length ? m.parts : null;
   const caption = m ? rulesCaption(m.checks) : null;
@@ -197,18 +160,36 @@ export function TrustSheet({
           <div className="tr__art">
             {first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
             <span className="grabber grabber--on-art" aria-hidden="true" />
-            <button type="button" className="btn btn--sm btn--secondary dish__close" onClick={onClose} aria-label="Close details">
-              Close
+            <button type="button" className="xbtn tr__close" onClick={onClose} aria-label="Close details">
+              <span aria-hidden="true">✕</span>
             </button>
           </div>
           <div className="tr__body">
-            <p className="t-eyebrow ink3">{where}</p>
+            {/* Round 12 §4.5: the facts in the customer's order, then the proof. */}
             <h2 className="t-title tr__name">
-              {first && <DietMark diet={first.diet} />}
+              {card.dishes.length > 0 && <DietMark diet={cardDiet(card.dishes)!} />}
               <span>{name}</span>
             </h2>
+            <p className="t-caption ink3 tr__where">{where}</p>
+            {allergy && <p className="allergy-line">{allergy}</p>}
+            {food && <p className="food-line">{food}</p>}
+            <p className="tr__fact">
+              <FactLine total={total} loading={pricing} eta={eta} rating={s?.rating} forN={group?.size} />
+            </p>
+            {quote?.state === "error" && <p className="note note--warn">Couldn&apos;t update the total. Try again.</p>}
+            {over > 0 && (
+              <p className="tr__near">
+                <CheckMark ok={false} />
+                {rupees(over)} over your {rupees(budgetPaise!)}
+              </p>
+            )}
             {description && <p className="tr__desc ink2">{description}</p>}
-            {dishAsk && <SheetAskBlock ask={dishAsk} name={name} />}
+            {dishAsk && (
+              <div className="tr__ask">
+                <DishQuestions busy={dishAsk.busy || dishAsk.answer?.state === "thinking"} current={dishAsk.answer?.q} onAsk={dishAsk.onAsk} onMic={dishAsk.onMic} micLabel={`Ask about ${name} by voice`} />
+                {dishAsk.answer && <AnswerWell a={dishAsk.answer} onAction={dishAsk.onAction} onClose={dishAsk.onAnswerClose} />}
+              </div>
+            )}
             {(!single || group) && (
               <ul className="tr__dishes" aria-label={group ? "What's in it and who it's for" : "What's in it"}>
                 {card.dishes.map((d) => (
@@ -232,56 +213,32 @@ export function TrustSheet({
                 ))}
               </ul>
             )}
+            {!pricing && <p className="t-caption ink3 num tr__fees">{breakdown(bill).join(" · ")}</p>}
 
-            <div className="tr__price">
-              <div>
-                <b className="num" aria-live="polite">
-                  {pricing ? "…" : rupees(total)}
-                </b>
-                <p className="t-label ink2 num">
-                  all-in{group ? ` for ${group.size}` : ""} · {etaRange(eta)}
-                </p>
-              </div>
-              {!pricing && <p className="t-caption ink3 num tr__fees">{breakdown(bill).join(" · ")}</p>}
-            </div>
-            {quote?.state === "error" && <p className="note note--warn">Couldn&apos;t update the total. Try again.</p>}
-            {over > 0 && (
-              <p className="tr__near">
-                <CheckMark ok={false} />
-                {rupees(over)} over your {rupees(budgetPaise!)}
+            <section className="tr__well" aria-label="Checks and allergens">
+              <p className="tr__allergens">
+                <b>Allergens:</b> {allergens.length ? allergenWords(allergens) : "none listed"}
               </p>
-            )}
-
-            {m ? (
-              <section className="tr__well" aria-labelledby="tr-checked">
-                <div className="tr__wellhead">
-                  <div>
-                    <h3 id="tr-checked" className="t-headline">
-                      Checked for you
-                    </h3>
-                    <p className="t-caption ink3">Against your profile and this kitchen&apos;s ingredient list</p>
-                  </div>
-                  <MatchRing score={m.score} size={48} stroke={4} label />
-                </div>
-                {group && <p className="tr__party num">{partyLine(group, mealOf(ask))}</p>}
-                {group && (
-                  <ul className="tr__checks tr__checks--group" aria-label="Checked for each person">
-                    {group.assignments.map((a, i) => {
-                      const d = card.dishes.find((x) => x.dishId === a.dishId);
-                      const ok = a.checks.every((k) => k.ok);
-                      return (
-                        <li key={`${a.dishId}-${i}`} className="tr__check" data-near={!ok || undefined}>
-                          <CheckMark ok={ok} />
-                          <b>{forWords(a, group)}</b>
-                          <small>
-                            {d?.name ?? "A dish"}
-                            {a.checks.length ? ` · ${a.checks.map((k) => k.label).join(", ")}` : ""}
-                          </small>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+              {group && m && <p className="tr__party num">{partyLine(group, mealOf(ask))}</p>}
+              {group && m && (
+                <ul className="tr__checks tr__checks--group" aria-label="Checked for each person">
+                  {group.assignments.map((a, i) => {
+                    const d = card.dishes.find((x) => x.dishId === a.dishId);
+                    const ok = a.checks.every((k) => k.ok);
+                    return (
+                      <li key={`${a.dishId}-${i}`} className="tr__check" data-near={!ok || undefined}>
+                        <CheckMark ok={ok} />
+                        <b>{forWords(a, group)}</b>
+                        <small>
+                          {d?.name ?? "A dish"}
+                          {a.checks.length ? ` · ${a.checks.map((k) => k.label).join(", ")}` : ""}
+                        </small>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {m && (
                 <ul className="tr__checks">
                   {m.checks.map((k) => {
                     const fact = factFor(k, card, total, budgetPaise);
@@ -294,28 +251,9 @@ export function TrustSheet({
                     );
                   })}
                 </ul>
-                <p className="t-caption ink2 tr__contains">{allergens.length ? `Contains ${allergenWords(allergens)}.` : "No allergens listed by the restaurant."}</p>
-                {parts && (
-                  <div className="tr__score" aria-label={`How the ${m.score} percent match is worked out`}>
-                    <p className="tr__scorehead">How {m.score}% is worked out</p>
-                    {parts.map((p) => (
-                      <div key={p.label} className="tr__part">
-                        <span>{p.label}</span>
-                        <span className="num">
-                          {p.points} of {p.max}
-                        </span>
-                        <i aria-hidden="true">
-                          <i style={{ width: `${p.max > 0 ? Math.max(0, Math.min(100, (p.points / p.max) * 100)) : 0}%` }} />
-                        </i>
-                      </div>
-                    ))}
-                    {caption && <p className="t-caption ink3">{caption}</p>}
-                  </div>
-                )}
-              </section>
-            ) : (
-              <p className="t-caption ink2 tr__contains">{allergens.length ? `Contains ${allergenWords(allergens)}.` : "No allergens listed by the restaurant."}</p>
-            )}
+              )}
+              {m && <p className="t-caption ink3 tr__against">Checked against your profile and this kitchen&apos;s ingredient list.</p>}
+            </section>
 
             <section className="tr__sec" aria-labelledby="tr-promise">
               <h3 id="tr-promise" className="t-headline">
@@ -346,44 +284,25 @@ export function TrustSheet({
                 <h3 id="tr-others" className="t-headline">
                   What others say
                 </h3>
-                <p className="tr__sample">{SAMPLE_LINE}</p>
                 {s?.rating !== undefined ? (
                   <div className="tr__rate">
-                    <b className="num">{s.rating.toFixed(1)}</b>
-                    <div>
-                      <Stars value={s.rating} />
-                      <p className="t-caption ink3 num">
-                        {[s.ratingCount !== undefined ? `${fmtCount(s.ratingCount)} ratings` : null, s.ordersThisWeek !== undefined ? `${s.ordersThisWeek} ordered this week` : null].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
+                    <b className="num">{s.rating.toFixed(1)} ★</b>
+                    {s.ratingCount !== undefined && <span className="t-caption ink3 num">{fmtCount(s.ratingCount)} ratings</span>}
                   </div>
                 ) : (
                   s?.restaurantRating !== undefined && (
                     <div className="tr__rate">
-                      <b className="num">{s.restaurantRating.toFixed(1)}</b>
-                      <div>
-                        <Stars value={s.restaurantRating} />
-                        <p className="t-caption ink3">kitchen rating</p>
-                      </div>
+                      <b className="num">{s.restaurantRating.toFixed(1)} ★</b>
+                      <span className="t-caption ink3">kitchen rating</span>
                     </div>
                   )
                 )}
                 {(onTime !== undefined || hygiene !== undefined) && (
-                  <dl className="tr__tiles">
-                    {onTime !== undefined && (
-                      <div className="fact">
-                        <dt>on time, last 30 days</dt>
-                        <dd className="num">{onTime}%</dd>
-                      </div>
-                    )}
-                    {hygiene !== undefined && (
-                      <div className="fact">
-                        <dt>hygiene grade</dt>
-                        <dd>{hygiene}</dd>
-                      </div>
-                    )}
-                  </dl>
+                  <p className="t-caption ink2 num tr__ops">
+                    {[onTime !== undefined ? `${onTime}% on time, last 30 days` : null, hygiene !== undefined ? `hygiene grade ${hygiene}` : null].filter(Boolean).join(" · ")}
+                  </p>
                 )}
+                <p className="tr__sample">{SAMPLE_LINE}</p>
                 {reviews.length > 0 && (
                   <>
                     <p className="t-label tr__about">{aboutDish ? "About this dish" : "About this kitchen"}</p>
@@ -410,6 +329,32 @@ export function TrustSheet({
                 Loading what others say…
               </p>
             )}
+
+            {/* The only place a match % appears in the app (round 12 §4.5), collapsed. */}
+            {m && parts && (
+              <details className="tr__score">
+                <summary>
+                  How {m.score}% match is worked out
+                  <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </summary>
+                <div className="tr__scorebody">
+                  {parts.map((p) => (
+                    <div key={p.label} className="tr__part">
+                      <span>{p.label}</span>
+                      <span className="num">
+                        {p.points} of {p.max}
+                      </span>
+                      <i aria-hidden="true">
+                        <i style={{ width: `${p.max > 0 ? Math.max(0, Math.min(100, (p.points / p.max) * 100)) : 0}%` }} />
+                      </i>
+                    </div>
+                  ))}
+                  {caption && <p className="t-caption ink3">{caption}</p>}
+                </div>
+              </details>
+            )}
             <button type="button" className="btn--text tr__menu" onClick={onMenu}>
               Open {card.restaurant.name} menu
             </button>
@@ -429,7 +374,7 @@ export function TrustSheet({
                 </>
               ) : (
                 <>
-                  Order this · <span className="num">{rupees(total)}</span>
+                  <span className="num">Order this · {rupees(total)}</span>
                 </>
               )}
             </button>

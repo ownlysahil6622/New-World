@@ -1,9 +1,8 @@
 "use client";
 // Honest dish tiles (spec 2030 §5, Ember direction docs/design/2030-visual-direction.md): a deep cuisine
-// field, the dish drawn from above and cropped edge to edge, the dish name and an "Illustration" label.
-// It is drawn, never a fake photo. Sizes: card (2:1, also the hero and the dish sheet) and small (56px).
-// The "Illustration" pill shows only on large tiles (tiles.css, container query); every tile keeps the
-// accessible "Photo coming soon".
+// field, the dish drawn from above and cropped edge to edge. It is drawn, never a fake photo, and says so:
+// a corner brush glyph on large tiles (round 12) and "not a photo of this dish" in every tile's label.
+// Sizes: card (2:1, also the hero and the dish sheet) and small (56px).
 import { useId, useState, type ReactNode } from "react";
 import type { Photo } from "@newworld/orders/types";
 import "./tiles.css";
@@ -689,6 +688,152 @@ function rice(base: string, flecks?: Array<[string, Array<[number, number]>]>) {
   );
 }
 
+/** Burger from above: sesame bun with a lettuce frill, fries beside. The filling never shows, so it suits any diet. */
+function burger() {
+  return (
+    <>
+      <Plate r={53} />
+      {fryPile(84, 80)}
+      <Shadow x={52} y={52} r={32} />
+      <circle cx="52" cy="52" r="34" fill="#7DB04A" />
+      <path d="M22 60q4 6 10 4t10 6t12 2t12-2t10-4" fill="none" stroke="#5E9A33" strokeWidth="3" strokeLinecap="round" />
+      <Disc x={52} y={52} r={31} fill="#C9792F" />
+      <Disc x={50} y={49} r={25} fill="#D98E3F" rim={false} />
+      {specks(16, 50, 48, 20, ["#FBF0D2"], 1, 1.4)}
+    </>
+  );
+}
+
+/** A small heap of fries (used by burger and fries). */
+function fryPile(cx: number, cy: number) {
+  return (
+    <g>
+      {Array.from({ length: 9 }, (_, i) => {
+        const x = cx - 14 + (i % 5) * 7 + rnd() * 3, y = cy - 10 + Math.floor(i / 5) * 10 + rnd() * 3, r = Math.round(rnd() * 140 - 70);
+        return (
+          <g key={`f${i}`} transform={`rotate(${r} ${f1(x)} ${f1(y)})`}>
+            <rect x={f1(x - 2.6)} y={f1(y - 11)} width="5.2" height="22" rx="1.6" fill="#E9B23E" />
+            <rect x={f1(x - 2.6)} y={f1(y - 11)} width="2.2" height="22" rx="1.1" fill="#F6D57A" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Fries in a paper boat with a katori of ketchup. */
+function fries() {
+  return (
+    <>
+      <Plate r={53} />
+      <Shadow x={56} y={60} r={36} />
+      <rect x="22" y="28" width="68" height="64" rx="10" fill="#F3E6CC" />
+      <rect x="22" y="28" width="68" height="64" rx="10" fill={`url(#${P}l)`} />
+      {fryPile(50, 50)}
+      {fryPile(62, 66)}
+      <Katori x={96} y={88} r={12} fill="#C8301E" />
+    </>
+  );
+}
+
+/** Steamed dumplings (momos, gyoza, modak, kadubu) in a bamboo steamer. Pleats only, no filling shows. */
+function dumplings(fried = false) {
+  return (
+    <>
+      <Shadow r={53} />
+      <Disc r={53} fill="#C9A06A" />
+      <circle cx="60" cy="60" r="46" fill="#E4C793" />
+      <path d="M18 60h84M60 18v84" stroke="#B88E57" strokeWidth=".8" opacity=".5" />
+      {([
+        [42, 42],
+        [74, 40],
+        [36, 72],
+        [64, 66],
+        [86, 74],
+      ] as const).map(([x, y], i) => (
+        <g key={`d${i}`}>
+          <Shadow x={x} y={y} r={13} />
+          <Disc x={x} y={y} r={13} fill={fried ? "#E7B46A" : "#F8F1E2"} />
+          {fried && <path d={`M${x - 11} ${y + 5}a13 13 0 0 0 22 0`} fill="#B86A2A" opacity=".55" />}
+          <path d={`M${x} ${y}l-6-8M${x} ${y}l0-9M${x} ${y}l6-8M${x} ${y}l9-2M${x} ${y}l-9-2`} stroke="#D8CBB0" strokeWidth="1.3" strokeLinecap="round" />
+          <circle cx={x} cy={y} r="2" fill="#E6DAC0" />
+        </g>
+      ))}
+      <Katori x={96} y={34} r={11} fill="#C8301E" />
+    </>
+  );
+}
+
+/** A wrap, roll, taco or shawarma cut in half: flatbread spiral around a green and red filling (no meat drawn). */
+function wrap() {
+  return (
+    <>
+      <Plate r={53} />
+      {([
+        [44, 50, -20],
+        [76, 70, 25],
+      ] as const).map(([x, y, r], i) => (
+        <g key={`w${i}`} transform={`rotate(${r} ${x} ${y})`}>
+          <rect x={x - 30} y={y - 17} width="60" height="34" rx="16" fill="#000" opacity=".2" transform="translate(2 4)" />
+          <rect x={x - 30} y={y - 17} width="60" height="34" rx="16" fill="#E7C08A" />
+          <path d={`M${x - 26} ${y - 8}h44`} stroke="#C99456" strokeWidth="1.6" strokeLinecap="round" opacity=".7" />
+          <ellipse cx={x + 24} cy={y} rx="9" ry="15" fill="#F2DDB4" />
+          <ellipse cx={x + 24} cy={y} rx="6" ry="11" fill="#7DB04A" />
+          <circle cx={x + 23} cy={y - 4} r="2.6" fill="#D9622B" />
+          <circle cx={x + 25} cy={y + 4} r="2.2" fill="#F8F1E2" />
+        </g>
+      ))}
+      <Katori x={94} y={30} r={11} fill="#8FBF5C" />
+    </>
+  );
+}
+
+/** Maki rounds on a board: rice ringed in nori. The centre is fish only when the dish may show fish. */
+function sushi(fish = false) {
+  return (
+    <>
+      <Shadow r={50} />
+      <rect x="10" y="26" width="100" height="68" rx="10" fill="#C9A06A" />
+      <rect x="10" y="26" width="100" height="68" rx="10" fill={`url(#${P}l)`} />
+      {([
+        [30, 46],
+        [56, 44],
+        [82, 48],
+        [42, 74],
+        [70, 74],
+      ] as const).map(([x, y], i) => (
+        <g key={`m${i}`}>
+          <Shadow x={x} y={y} r={11} />
+          <circle cx={x} cy={y} r="12" fill="#1F2A22" />
+          <circle cx={x} cy={y} r="9.6" fill="#FBF8F0" />
+          <circle cx={x} cy={y} r="4.2" fill={fish ? "#F08A5D" : "#6DB85A"} />
+        </g>
+      ))}
+      <path d="M94 78q6-6 10 0q-4 6-10 0z" fill="#8DC04A" />
+    </>
+  );
+}
+
+/** A dip, chutney or pickle: a shallow bowl with a swirl and oil, flatbread or chips beside. */
+function dip(food: string) {
+  return (
+    <>
+      <Plate r={53} />
+      {([
+        [92, 36, 20],
+        [96, 64, -10],
+        [86, 88, 40],
+      ] as const).map(([x, y, r], i) => (
+        <path key={`c${i}`} d={`M${x} ${y - 12}l11 20h-22z`} fill="#E3B474" transform={`rotate(${r} ${x} ${y})`} />
+      ))}
+      <Bowl x={50} y={60} r={36} food={food} />
+      <path d="M36 60a14 12 0 1 0 14-12" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="50" cy="60" r="5" fill="#C99A2E" opacity=".55" />
+      {specks(6, 50, 60, 18, ["#B8361C", "#3E9A4C"], 0.8, 1.4)}
+    </>
+  );
+}
+
 /**
  * A generic idea ("Dinner near Koramangala", "A late-night bite"): a table spread of small bowls, never
  * an empty plate. All veg, so it is safe for any diet: dal, paneer curry, rice, raita, chutney and roti.
@@ -778,6 +923,18 @@ function draw(c: ArtChoice): ReactNode {
       return thali();
     case "spread":
       return spread();
+    case "burger":
+      return burger();
+    case "fries":
+      return fries();
+    case "dumplings":
+      return dumplings(c.fried);
+    case "wrap":
+      return wrap();
+    case "sushi":
+      return sushi(c.fish);
+    case "dip":
+      return dip(c.food);
   }
 }
 
@@ -833,7 +990,7 @@ export function DishTile({
       className={`tile tile--${size} tile--drawn`}
       data-family={family}
       role="img"
-      aria-label={`Illustration of ${name}. Photo coming soon.`}
+      aria-label={`Illustration of ${name}, not a photo of this dish`}
     >
       {size === "card" && (
         <span className="tile__name" aria-hidden="true">
@@ -841,9 +998,13 @@ export function DishTile({
         </span>
       )}
       <Motif family={family} name={name} veg={veg} diet={diet} />
+      {/* Round 12 §3: a quiet corner glyph instead of the "Illustration" pill (the label is on the art). */}
       {size === "card" && (
-        <span className="tile__label" aria-hidden="true">
-          Illustration
+        <span className="tile__glyph" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10.5 2.5l3 3-6.5 6.5-3.5.5.5-3.5z" />
+            <path d="M3 13.5c1 .2 2-.3 2.2-1.3" />
+          </svg>
         </span>
       )}
       {badge}

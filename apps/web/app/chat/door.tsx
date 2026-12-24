@@ -117,7 +117,7 @@ export function DoorMoment({
           : credit !== null
             ? "It comes off your next order by itself."
             : ""
-      : `${order.restaurantName} · ${dishes}`;
+      : `${dishes} from ${order.restaurantName}`;
 
   return (
     <div className="door" role="dialog" aria-modal="true" aria-labelledby="door-title" ref={ref} tabIndex={-1}>
@@ -129,18 +129,11 @@ export function DoorMoment({
         {step === "done" ? "Close" : "Later"}
       </button>
       <div className="door__text">
-        <p className="t-eyebrow door__eyebrow">
-          <span className="ordercard__tick" aria-hidden="true">
-            ✓
-          </span>
-          {step === "done" ? "Delivered" : "At your door"}
-        </p>
         <h2 id="door-title" className="t-display door__title num" aria-live="polite">
           {title}
         </h2>
         {sub && <p className="door__sub">{sub}</p>}
         {step === "done" && saved && <p className="t-caption door__saved">Saved to what I&apos;ve learned</p>}
-        {step !== "done" && step !== "reasons" && <p className="t-headline door__q">How was it?</p>}
         {step === "reasons" && <p className="t-headline door__q">What was off? (optional)</p>}
         {error && (
           <p className="note note--warn" role="alert">
@@ -153,22 +146,26 @@ export function DoorMoment({
       <ActionBar className="door__bar">
         {step === "ask" || step === "sending" ? (
           <>
-            <button type="button" className="btn btn--solid" disabled={step === "sending"} onClick={() => send({ kind: "loved" })}>
-              {step === "sending" && answer?.kind === "loved" ? <Spinner /> : null}
-              Loved it
-            </button>
-            <button
-              type="button"
-              className="btn btn--glass"
-              disabled={step === "sending"}
-              onClick={() => {
-                setError("");
-                setStep("reasons");
-                track({ type: "tap", name: "door_not_for_me" });
-              }}
-            >
-              Not for me
-            </button>
+            {/* Round 12 §4.9: no clay here. Two equal answers, so the rating is never nudged. */}
+            <p className="t-caption ink3 door__ask">How was it?</p>
+            <div className="door__answers">
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={step === "sending"}
+                onClick={() => {
+                  setError("");
+                  setStep("reasons");
+                  track({ type: "tap", name: "door_not_for_me" });
+                }}
+              >
+                Not for me
+              </button>
+              <button type="button" className="btn btn--secondary" disabled={step === "sending"} onClick={() => send({ kind: "loved" })}>
+                {step === "sending" && answer?.kind === "loved" ? <Spinner /> : null}
+                Loved it
+              </button>
+            </div>
             <button
               type="button"
               className="btn--text door__wrong"
@@ -228,8 +225,7 @@ export function DoorMoment({
                 </>
               ) : typeof again === "number" ? (
                 <>
-                  Order again<span className="pickbar__sep" aria-hidden="true"> · </span>
-                  <span className="num">{rupees(again)}</span>
+                  <span className="num">Order again · {rupees(again)}</span>
                 </>
               ) : (
                 "Can't reorder this right now"

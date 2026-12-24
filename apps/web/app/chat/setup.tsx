@@ -261,11 +261,12 @@ export function FirstRunSetup({ onDone, confirm }: { onDone: (a: FirstAnswer) =>
         <h2 id="setup-title" className="t-display setup__title">
           Anything you can&apos;t eat?
         </h2>
-        <p className="t-body ink2 setup__lead">I&apos;ll leave it out of everything, every time. I never guess this.</p>
+        <p className="t-voice-sm ink2 setup__lead">I&apos;ll leave it out of everything, every time. I never guess this.</p>
 
+        {/* Round 12 §4.1: diet is the same chip as allergies (wrapping), not a 2×2 grid of big buttons. */}
         <fieldset className="setup__q">
           <legend className="t-headline">I eat</legend>
-          <div className="opts opts--diet">
+          <div className="opts opts--picks opts--dietpicks">
             {FIRST_DIETS.map(([v, label]) => (
               <label key={v} className="choice">
                 <input type="checkbox" checked={diet === v} onChange={(e) => setDiet(e.target.checked ? v : null)} />
@@ -295,6 +296,8 @@ export function FirstRunSetup({ onDone, confirm }: { onDone: (a: FirstAnswer) =>
             ))}
           </div>
         </fieldset>
+        {/* The prototype notice lives here now (round 12 §3), never over the first plate. */}
+        {!confirm && <p className="t-caption ink3 setup__proto">Prototype: we record taps to improve it. Change under You.</p>}
         {error && (
           <p className="note note--warn" role="alert">
             {error}
@@ -303,7 +306,7 @@ export function FirstRunSetup({ onDone, confirm }: { onDone: (a: FirstAnswer) =>
       </div>
       <ActionBar>
         {picked && (
-          <p className="t-label q1__answer" role="status" aria-live="polite">
+          <p className="t-caption q1__answer" role="status" aria-live="polite">
             {answerLine(diet, allergens)}
           </p>
         )}

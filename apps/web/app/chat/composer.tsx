@@ -20,7 +20,8 @@ export function SendIcon() {
   );
 }
 
-export const COMPOSER_PLACEHOLDER = "Ask about a dish, or say what you want";
+/** Round 12 §3: 26 characters at most, so it never truncates at 375. */
+export const COMPOSER_PLACEHOLDER = "Ask, or say what you want";
 
 export const Composer = forwardRef<
   HTMLTextAreaElement,

@@ -503,6 +503,8 @@ export interface CardDish {
   spiceLevel: SpiceLevel;
   allergens: Allergen[];
   photo: Photo;
+  /** Round 12 (additive): how many one portion feeds, from Dish.serves. Undefined when unknown; never guessed. */
+  serves?: number;
 }
 
 /** One of the (usually two) suggestions. Every number is hydrated from a Quote, never from model text. */

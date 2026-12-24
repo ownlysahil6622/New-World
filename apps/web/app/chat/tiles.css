@@ -42,16 +42,23 @@
 .tile.tile--drawn[data-family] .tile__name,
 .tile.tile--drawn[data-family] .tile__label,
 .tile.tile--drawn[data-family] .tile__choice,
-.tile.tile--drawn[data-family] .tile__badge {
+.tile.tile--drawn[data-family] .tile__badge,
+.tile.tile--drawn[data-family] .tile__glyph {
   z-index: 2;
 }
-.tile.tile--drawn[data-family] .tile__label {
-  padding: 3px 8px;
-  border-radius: 8px;
+/* Round 12 §3: the corner glyph that replaced the "Illustration" pill. 24 round, white 92%, hairline, bottom-left 8. */
+.tile__glyph {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: var(--nw-art-glyph, 24px);
+  height: var(--nw-art-glyph, 24px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--nw-ink-2);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--nw-line);
+  color: var(--nw-ink-3);
 }
 
 /* Small (56px): the dish fills the square, just cropped at the edges. */
@@ -61,14 +68,14 @@
   height: 120%;
 }
 
-/* The "Illustration" pill is for large tiles only (hero, option card, dish sheet). A grid of small cards
+/* The corner glyph is for large tiles only (hero, option card, dish sheet). A grid of small cards
    (Browse) would repeat it eight times; there the accessible "Photo coming soon" is enough. The tile is
    its own size container (it is always sized by its parent: width 100% or inset 0). */
 .tile.tile--drawn.tile--card[data-family] {
   container-type: inline-size;
 }
 @container (max-width: 279px) {
-  .tile.tile--drawn[data-family] .tile__label {
+  .tile.tile--drawn[data-family] .tile__glyph {
     display: none;
   }
 }

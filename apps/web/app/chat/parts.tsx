@@ -3,7 +3,6 @@
 // Behaviour rules: docs/design/2030-spec.md §5–6.
 import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { DishTile, familyFor } from "./tiles";
 import { creditOf } from "./support";
 import { useDialog } from "./a11y";
 import { ActionBar } from "./orb";
@@ -61,20 +60,22 @@ export function Spinner() {
 
 export type ConfirmState = "default" | "paying" | "paid" | "expired";
 
-function FeeRows({ bill }: { bill: Bill }) {
-  const gstLabel = bill.taxLines.length === 1 && bill.taxLines[0] ? `Taxes (GST ${bill.taxLines[0].ratePct}%)` : "Taxes (GST)";
+function FeeRows({ bill, items }: { bill: Bill; items: number }) {
+  const gstLabel = bill.taxLines.length === 1 && bill.taxLines[0] ? `GST ${bill.taxLines[0].ratePct}%` : "GST";
   const row = (label: string, paise: number, key = label) => (
-    <li key={key} data-zero={paise === 0 || undefined}>
+    <li key={key}>
       <span>{label}</span>
       <span className="num">{rupees(paise)}</span>
     </li>
   );
+  // Round 12 §4.8: every rupee shown, nothing repeated. "Item total" only when it sums several items;
+  // a ₹0 platform fee is not a rupee.
   return (
     <>
-      {row("Item total", bill.itemTotalPaise)}
-      {row("Delivery fee", bill.deliveryFeePaise)}
+      {items > 1 && row("Item total", bill.itemTotalPaise)}
+      {row("Delivery", bill.deliveryFeePaise)}
       {row("Packaging", bill.packagingFeePaise)}
-      {row("Platform fee", bill.platformFeePaise)}
+      {bill.platformFeePaise > 0 && row("Platform fee", bill.platformFeePaise)}
       {bill.taxLines.length > 1 ? bill.taxLines.map((t) => row(t.label, t.amountPaise)) : row(gstLabel, bill.taxesPaise)}
       {creditOf(bill) > 0 && (
         <li data-credit="true">
@@ -94,6 +95,7 @@ export function BillSheet({
   byVoice,
   pulse,
   requoting,
+  dietOf,
   onPay,
   onChange,
   onRefresh,
@@ -101,10 +103,12 @@ export function BillSheet({
   onChangeArea,
 }: {
   card: ConfirmationCard;
-  /** Round 9: the first bill's "To: <area> · Change". */
+  /** Round 9: the first bill's "to <area> · Change". */
   onChangeArea?: () => void;
   /** Re-opened from a collapsed line: Pay waits for the fresh total. */
   requoting?: boolean;
+  /** A line's diet, from the catalogue: the mark before each item. */
+  dietOf?: (dishId: string) => Diet | undefined;
   state: ConfirmState;
   previousTotalPaise?: number;
   comparePaise?: number;
@@ -124,34 +128,32 @@ export function BillSheet({
   const total = card.bill.grandTotalPaise;
   // "₹20 more than last time" compares meal prices: both before wallet credit (comparePaise is pre-credit).
   const diff = comparePaise !== undefined ? total + (card.bill.creditPaise ?? 0) - comparePaise : 0;
-  const first = card.lines[0];
-  const where = card.deliverTo.line.includes(card.deliverTo.area) ? card.deliverTo.line : `${card.deliverTo.line}, ${card.deliverTo.area}`;
+  const items = card.lines.reduce((n, l) => n + l.qty, 0);
   return createPortal(
     <div className="scrim" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="sheet sheet--glass" role="dialog" aria-modal="true" aria-label={`Order summary from ${card.restaurant.name}, grand total ${rupees(total)}`} ref={ref} tabIndex={-1}>
+      <div className="sheet sheet--glass" role="dialog" aria-modal="true" aria-label={`Order summary from ${card.restaurant.name}, total ${rupees(total)}`} ref={ref} tabIndex={-1}>
         <span className="grabber" aria-hidden="true" />
         <div className="sheet__scroll bill">
           <div className="bill__top">
             <span className="testpay">Test payment · no real money moves</span>
-            <button type="button" className="btn btn--sm btn--quiet" onClick={close} disabled={state === "paying"}>
-              Close
+            <button type="button" className="xbtn" onClick={close} disabled={state === "paying"} aria-label="Close the bill">
+              <span aria-hidden="true">✕</span>
             </button>
           </div>
           {byVoice && <p className="t-label bill__voice">You said yes. Check and tap to pay.</p>}
-          <p className="t-eyebrow ink3 bill__eyebrow">
-            {card.restaurant.name} · check, then tap to pay
+          {/* Round 12 §4.8: the total once, big; then where; then what makes it up; then the proof. */}
+          <p className="t-caption ink3 num bill__from">
+            {card.restaurant.name} · {etaRange(card.eta)}
           </p>
-          <div className="bill__total">
-            <div>
-              <p className="t-hero num">{rupees(total)}</p>
-              {!card.firstBill && <p className="t-label ink2 bill__allin">All-in. Nothing is added later.</p>}
-            </div>
-            {first && (
-              <span className="bill__art" aria-hidden="true">
-                <DishTile name={first.name} family={familyFor(first.name, card.restaurant.name)} size="small" />
-              </span>
+          <p className="t-hero num bill__total">{rupees(total)}</p>
+          <p className="t-caption ink2 bill__to">
+            to {card.deliverTo.area}
+            {card.firstBill && onChangeArea && (
+              <button type="button" className="bill__change" disabled={state === "paying"} onClick={onChangeArea} aria-label={`Delivering to ${card.deliverTo.area}. Change the area`}>
+                Change
+              </button>
             )}
-          </div>
+          </p>
           {diff !== 0 && (
             <p className="t-caption ink3 num">
               {rupees(Math.abs(diff))} {diff > 0 ? "more" : "less"} than last time
@@ -162,42 +164,49 @@ export function BillSheet({
               Total changed: {rupees(previousTotalPaise)} → {rupees(total)}
             </p>
           )}
-          {card.firstBill && <FirstBill lines={card.firstBill} />}
-          <ul className="bill__rows">
-            {card.lines.map((l) => (
-              <li key={l.dishId} data-item="true">
-                <span>
-                  {l.name} <span className="ink3 num">× {l.qty}</span>
-                </span>
-                <span className="num">{rupees(l.lineTotalPaise)}</span>
-              </li>
-            ))}
-            <FeeRows bill={card.bill} />
-            <li data-grand="true">
-              <span>Grand total</span>
-              <span className="num">{rupees(total)}</span>
-            </li>
-          </ul>
-          <div className="bill__where">
-            {card.firstBill && onChangeArea ? (
-              <b>
-                To: {card.deliverTo.area} <span aria-hidden="true">·</span>{" "}
-                <button type="button" className="bill__change" disabled={state === "paying"} onClick={onChangeArea} aria-label={`Delivering to ${card.deliverTo.area}. Change the area`}>
-                  Change
-                </button>
-              </b>
-            ) : (
-              <b>To {card.deliverTo.label}</b>
-            )}
-            <span className="ink2 num">{etaRange(card.eta)}</span>
-            <span className="t-caption ink3">{where}</span>
-            <span className="t-caption ink3">{card.restaurant.name}</span>
+          <div className="bill__orderhead">
+            <h3 className="t-headline">Your order</h3>
+            <button type="button" className="btn--text" disabled={state === "paying"} onClick={onChange}>
+              Change items
+            </button>
           </div>
+          <ul className="bill__items">
+            {card.lines.map((l) => {
+              const d = dietOf?.(l.dishId);
+              return (
+                <li key={l.dishId}>
+                  {d && <DietMark diet={d} />}
+                  <span className="bill__item">
+                    {l.name} <span className="ink3 num">× {l.qty}</span>
+                  </span>
+                  <span className="num">{rupees(l.lineTotalPaise)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <ul className="bill__rows">
+            <FeeRows bill={card.bill} items={card.lines.length} />
+          </ul>
+          {card.firstBill ? (
+            <FirstBill lines={card.firstBill} />
+          ) : (
+            <ul className="firstbill" aria-label="Checked">
+              <li>
+                <svg className="res-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 8.5l3 3L13 4.5" />
+                </svg>
+                <span>All-in. Nothing is added later.</span>
+              </li>
+            </ul>
+          )}
           {state === "expired" && (
             <p className="note note--warn" role="status">
               Prices may have changed.
             </p>
           )}
+          <span className="sr-only">
+            {items} {items === 1 ? "item" : "items"}
+          </span>
         </div>
         <ActionBar inSheet>
           {state === "expired" ? (
@@ -229,19 +238,13 @@ export function BillSheet({
                   <>Place order · paid by credit</>
                 ) : (
                   <>
-                    Pay <span className="num">{rupees(total)}</span>
+                    <span className="num">Pay {rupees(total)}</span>
                   </>
                 )}
               </button>
-              {!!pulse && state === "default" ? (
-                <p className="t-caption actionbar__hint" role="status">
-                  {total === 0 ? "Tap to place the order" : `Tap to pay ${rupees(total)}`}
-                </p>
-              ) : (
-                <button type="button" className="btn--text" disabled={state === "paying"} onClick={onChange}>
-                  Change items
-                </button>
-              )}
+              <p className="t-caption actionbar__hint" role="status">
+                {pulse && state === "default" ? (total === 0 ? "Tap to place the order" : `Tap to pay ${rupees(total)}`) : "Nothing is paid until you tap Pay."}
+              </p>
             </>
           )}
         </ActionBar>
@@ -289,7 +292,7 @@ export function TrackingView({
   if (done)
     return (
       <section className="ordercard" data-done="true" aria-labelledby={`oc-${at}`}>
-        <p className="t-eyebrow ink3 ordercard__eyebrow">
+        <p className="t-caption ordercard__eyebrow">
           <span className="ordercard__tick" aria-hidden="true">
             ✓
           </span>
@@ -319,7 +322,7 @@ export function TrackingView({
   return (
     <section className="ordercard" aria-label={`${status}. ${detail}. Step ${step + 1} of 5.`}>
       <div className="ordercard__head">
-        <p className="t-eyebrow ink3">Your order · {STEP_LABELS[Math.max(0, Math.min(step, 4))]}</p>
+        <p className="t-caption ink3">Your order</p>
         <time className="t-caption ink3 num" dateTime={at}>
           {clock(at)}
         </time>

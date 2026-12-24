@@ -1,5 +1,6 @@
 "use client";
-// "What I've learned about you" (spec 2030 §7). Edits apply at once.
+// "You" (spec 2030 §7, round 12 §4.12): never shown · your orders · your taste · settings · prototype, then the
+// destructive actions last. Edits apply at once.
 import { useState } from "react";
 import type { SpiceLevel } from "@newworld/orders/types";
 import type { DemoCustomer, LearnedPatch, LearnedProfile } from "../../lib/api";
@@ -8,7 +9,7 @@ import { DemoList, useSetupInfo } from "./setup";
 import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
 import { primeSpeech, speak, type Lang } from "./voice";
-import { UsageSection } from "./feedback";
+import { ClearMyData, UsageSection } from "./feedback";
 import { noteLine, type TasteNote } from "./round8";
 
 const SPICE: Array<[SpiceLevel, string]> = [
@@ -96,7 +97,7 @@ export function LearnedSheet({
 
   if (!learned) {
     return (
-      <Sheet title="What I've learned about you" onClose={onClose} closeLabel="Done">
+      <Sheet title="You" onClose={onClose} closeLabel="Done">
         <p className="t-caption ink3">Loading…</p>
       </Sheet>
     );
@@ -104,9 +105,21 @@ export function LearnedSheet({
   const L = learned;
   const bucket = spiceBucket(L.spice.level);
 
+  const safety = L.allergiesConfirmed === false ? "Allergies not answered yet" : L.allergens.length ? `no ${allergenWords(L.allergens)}` : "no allergies";
+
+  // Round 12 §4.12: five cards. What we will never show you first; the destructive actions last.
   return (
-    <Sheet title="What I've learned about you" onClose={onClose} closeLabel="Done">
+    <Sheet title="You" onClose={onClose} closeLabel="Done">
       <div className="learned">
+        {who && (
+          <p className="t-caption ink3 you__who">
+            {who.demo ? `${who.name.replace(/\s*\(demo\)\s*$/i, "")} (demo) · ` : ""}
+            {who.area}
+            <button type="button" className="you__edit" onClick={onEditProfile} aria-label="Edit your profile: name, area and diet">
+              Edit
+            </button>
+          </p>
+        )}
         <p className="t-label learned__said" role="status" aria-live="polite">
           {said}
         </p>
@@ -116,249 +129,279 @@ export function LearnedSheet({
           </p>
         )}
 
-        {who && (
-          <section className="who" aria-labelledby="l-who">
-            <h3 id="l-who" className="learned__h">
-              {who.demo ? "Demo customer" : "Your profile"}
-            </h3>
-            <p className="learned__line">
-              <span>
-                <strong>{who.name.replace(/\s*\(demo\)\s*$/i, "")}</strong> · {who.diet} · {who.area}
-              </span>
-              <button type="button" className="btn btn--sm btn--quiet" onClick={onEditProfile}>
-                Edit
-              </button>
-            </p>
-            {who.demo && <p className="t-caption ink3">This is a demo customer with someone else&apos;s past orders. Start over to make it yours.</p>}
-            {demos ? (
-              <DemoPicker current={currentId} onPick={onUseDemo} />
-            ) : (
-              <button type="button" className="btn--text" onClick={() => setDemos(true)}>
-                {who.demo ? "Switch demo customer" : "Try the demo profile"}
-              </button>
-            )}
-          </section>
-        )}
-
-        <button type="button" className="orders-row" onClick={onOrders}>
-          <span>
-            <strong>Your orders</strong>
-            <span className="t-caption ink3">Past orders and one-tap reorder</span>
-          </span>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-
-        {walletPaise > 0 && (
-          <p className="wallet-row">
-            <strong className="num">{rupees(walletPaise)} credit</strong>
-            <span className="t-caption ink3">Comes off your next order by itself.</span>
-          </p>
-        )}
-
-        <section className="learned__allergy" aria-label="Allergies, always filtered">
+        <section className="learned__allergy" aria-labelledby="l-never">
           <p>
-            <span className="t-eyebrow">Allergies · always filtered</span>
+            <b id="l-never" className="learned__never">
+              Never shown
+            </b>
             <br />
-            {L.allergiesConfirmed === false ? "Not answered yet." : L.allergens.length ? `No ${allergenWords(L.allergens)}.` : "None."} {dietLabel}. Set by you, never learned.
+            {dietLabel ? `${dietLabel} · ` : ""}
+            {safety}. Set by you, never learned.
           </p>
           <button type="button" className="btn btn--sm btn--quiet" onClick={onEditAllergies}>
             Change
           </button>
         </section>
 
-        {onDeleteNote && (
-          <section className="learned__row" aria-labelledby="l-notes">
-            <h3 id="l-notes" className="learned__h">
-              What I&apos;ve learned
-            </h3>
-            {notes === null ? (
-              <p className="t-caption ink3">Loading…</p>
-            ) : notes.length ? (
-              <ul className="notes">
-                {notes.map((n) => {
-                  const dish = dishName?.(n.dishId);
-                  return (
-                    <li key={n.id} className="note-row" data-kind={n.kind}>
-                      <span className="note-row__text">
-                        <strong>{dish ?? (n.kind === "loved" ? "A dish you loved" : "A dish that wasn't for you")}</strong>
-                        <span className="t-caption ink3 num">{noteLine(n)}</span>
-                      </span>
-                      <button type="button" className="btn btn--sm btn--quiet" onClick={() => onDeleteNote(n.id)} aria-label={`Delete: ${dish ? `${dish}, ` : ""}${noteLine(n)}`}>
-                        Delete
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="t-caption ink3">Nothing yet. When food arrives, tell me how it was and I&apos;ll remember it here.</p>
-            )}
-            {notes && notes.length > 0 && <p className="t-caption ink3">These only change what I suggest. Your diet and allergies always win.</p>}
-          </section>
-        )}
-
-        <section className="learned__row" aria-labelledby="l-spice">
-          <h3 id="l-spice" className="learned__h">
-            Spice
-          </h3>
-          <div className="seg" role="radiogroup" aria-labelledby="l-spice">
-            {SPICE.map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={bucket === v}
-                disabled={busy}
-                onClick={() => bucket !== v && run(() => onPatch({ spiceLevel: v }))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="t-caption ink3">
-            {SPICE.find(([v]) => v === bucket)?.[1]} · {L.spice.source}
-          </p>
-        </section>
-
-        <section className="learned__row" aria-labelledby="l-fav">
-          <h3 id="l-fav" className="learned__h">
-            Favourites
-          </h3>
-          {L.favourites.length ? (
-            <ul className="tags">
-              {L.favourites.map((f) => (
-                <li key={f.id} className="tag">
-                  <span>
-                    {f.label} <small>{f.source}</small>
-                  </span>
-                  <button type="button" aria-label={`Remove ${f.label}`} disabled={busy} onClick={() => run(() => onPatch({ removeFavourite: f.id }))}>
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="t-caption ink3">Nothing yet. I'll learn from what you order.</p>
+        <div className="you__card you__card--bare">
+          <button type="button" className="orders-row" onClick={onOrders}>
+            <span>
+              <strong>Your orders</strong>
+              <span className="t-caption ink3">Past orders and one-tap reorder</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          {walletPaise > 0 && (
+            <p className="wallet-row">
+              <strong className="num">{rupees(walletPaise)} credit</strong>
+              <span className="t-caption ink3">Comes off your next order by itself.</span>
+            </p>
           )}
-        </section>
+        </div>
 
-        <section className="learned__row" aria-labelledby="l-budget">
-          <h3 id="l-budget" className="learned__h">
-            Budget
+        <section className="you__card" aria-labelledby="l-taste">
+          <h3 id="l-taste" className="learned__h">
+            Your taste
           </h3>
-          {budget ? (
+          {onDeleteNote && (
+            <div className="learned__row" aria-labelledby="l-notes">
+              <h4 id="l-notes" className="you__sub">
+                What I&apos;ve learned
+              </h4>
+              {notes === null ? (
+                <p className="t-caption ink3">Loading…</p>
+              ) : notes.length ? (
+                <ul className="notes">
+                  {notes.map((n) => {
+                    const dish = dishName?.(n.dishId);
+                    return (
+                      <li key={n.id} className="note-row" data-kind={n.kind}>
+                        <span className="note-row__text">
+                          <strong>{dish ?? (n.kind === "loved" ? "A dish you loved" : "A dish that wasn't for you")}</strong>
+                          <span className="t-caption ink3 num">{noteLine(n)}</span>
+                        </span>
+                        <button type="button" className="btn btn--sm btn--quiet" onClick={() => onDeleteNote(n.id)} aria-label={`Delete: ${dish ? `${dish}, ` : ""}${noteLine(n)}`}>
+                          Delete
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="t-caption ink3">Nothing yet. When food arrives, tell me how it was and I&apos;ll remember it here.</p>
+              )}
+              {notes && notes.length > 0 && <p className="t-caption ink3">These only change what I suggest. Your diet and allergies always win.</p>}
+            </div>
+          )}
+
+          <div className="learned__row">
+            <h4 id="l-spice" className="you__sub">
+              Spice
+            </h4>
+            <div className="seg" role="radiogroup" aria-labelledby="l-spice">
+              {SPICE.map(([v, label]) => (
+                <button key={v} type="button" role="radio" aria-checked={bucket === v} disabled={busy} onClick={() => bucket !== v && run(() => onPatch({ spiceLevel: v }))}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="t-caption ink3">
+              {SPICE.find(([v]) => v === bucket)?.[1]} · {L.spice.source}
+            </p>
+          </div>
+
+          <div className="learned__row">
+            <h4 className="you__sub">Budget</h4>
+            {budget ? (
+              <form
+                className="budget"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const min = Math.round(Number(budget.min));
+                  const max = Math.round(Number(budget.max));
+                  if (!(min > 0 && max > 0)) {
+                    setError("Enter two amounts in rupees.");
+                    return;
+                  }
+                  void run(async () => {
+                    await onPatch({ budget: { minPaise: min * 100, maxPaise: max * 100 } });
+                    setBudget(null);
+                  });
+                }}
+              >
+                <label>
+                  <span className="sr-only">From, in rupees</span>₹
+                  <input inputMode="numeric" pattern="[0-9]*" value={budget.min} onChange={(e) => setBudget({ ...budget, min: e.target.value.replace(/\D/g, "") })} />
+                </label>
+                <span aria-hidden="true">to</span>
+                <label>
+                  <span className="sr-only">To, in rupees</span>₹
+                  <input inputMode="numeric" pattern="[0-9]*" value={budget.max} onChange={(e) => setBudget({ ...budget, max: e.target.value.replace(/\D/g, "") })} />
+                </label>
+                <button type="submit" className="btn btn--sm btn--glass" disabled={busy}>
+                  Save
+                </button>
+              </form>
+            ) : (
+              <p className="learned__line">
+                <span>
+                  {L.budget ? `Usually ${rupees(L.budget.minPaise)}–${rupees(L.budget.maxPaise)} an order` : "Not set"}
+                  {L.budget && <small className="t-caption ink3"> · {L.budget.source}</small>}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--sm btn--quiet"
+                  onClick={() =>
+                    setBudget({
+                      min: L.budget ? String(L.budget.minPaise / 100) : "",
+                      max: L.budget ? String(L.budget.maxPaise / 100) : "",
+                    })
+                  }
+                >
+                  Edit
+                </button>
+              </p>
+            )}
+          </div>
+
+          <div className="learned__row">
+            <h4 className="you__sub">Avoid</h4>
+            {L.avoid.length > 0 && (
+              <ul className="tags">
+                {L.avoid.map((a) => (
+                  <li key={a.id} className="tag">
+                    <span>
+                      {a.label} <small>{a.source}</small>
+                    </span>
+                    <button type="button" aria-label={`Remove ${a.label}`} disabled={busy} onClick={() => run(() => onPatch({ removeAvoid: a.id }))}>
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <form
-              className="budget"
+              className="addrow"
               onSubmit={(e) => {
                 e.preventDefault();
-                const min = Math.round(Number(budget.min));
-                const max = Math.round(Number(budget.max));
-                if (!(min > 0 && max > 0)) {
-                  setError("Enter two amounts in rupees.");
-                  return;
-                }
+                const v = avoid.trim();
+                if (!v) return;
                 void run(async () => {
-                  await onPatch({ budget: { minPaise: min * 100, maxPaise: max * 100 } });
-                  setBudget(null);
+                  await onPatch({ addAvoid: v });
+                  setAvoid("");
                 });
               }}
             >
-              <label>
-                <span className="sr-only">From, in rupees</span>₹
-                <input inputMode="numeric" pattern="[0-9]*" value={budget.min} onChange={(e) => setBudget({ ...budget, min: e.target.value.replace(/\D/g, "") })} />
+              <label htmlFor="avoid-add" className="sr-only">
+                Something to avoid
               </label>
-              <span aria-hidden="true">to</span>
-              <label>
-                <span className="sr-only">To, in rupees</span>₹
-                <input inputMode="numeric" pattern="[0-9]*" value={budget.max} onChange={(e) => setBudget({ ...budget, max: e.target.value.replace(/\D/g, "") })} />
-              </label>
-              <button type="submit" className="btn btn--sm btn--glass" disabled={busy}>
-                Save
+              <input id="avoid-add" className="well" placeholder="e.g. mushrooms" value={avoid} maxLength={40} onChange={(e) => setAvoid(e.target.value)} />
+              <button type="submit" className="btn btn--sm btn--glass" disabled={busy || !avoid.trim()}>
+                Add
               </button>
             </form>
-          ) : (
-            <p className="learned__line">
-              <span>
-                {L.budget ? `Usually ${rupees(L.budget.minPaise)}–${rupees(L.budget.maxPaise)} an order` : "Not set"}
-                {L.budget && <small className="t-caption ink3"> · {L.budget.source}</small>}
-              </span>
-              <button
-                type="button"
-                className="btn btn--sm btn--quiet"
-                onClick={() =>
-                  setBudget({
-                    min: L.budget ? String(L.budget.minPaise / 100) : "",
-                    max: L.budget ? String(L.budget.maxPaise / 100) : "",
-                  })
-                }
-              >
-                Edit
-              </button>
-            </p>
-          )}
-        </section>
+          </div>
 
-        <section className="learned__row" aria-labelledby="l-avoid">
-          <h3 id="l-avoid" className="learned__h">
-            Avoid
-          </h3>
-          {L.avoid.length > 0 && (
-            <ul className="tags">
-              {L.avoid.map((a) => (
-                <li key={a.id} className="tag">
-                  <span>
-                    {a.label} <small>{a.source}</small>
-                  </span>
-                  <button type="button" aria-label={`Remove ${a.label}`} disabled={busy} onClick={() => run(() => onPatch({ removeAvoid: a.id }))}>
-                    ×
-                  </button>
-                </li>
+          <div className="learned__row">
+            <h4 className="you__sub">Favourites</h4>
+            {L.favourites.length ? (
+              <ul className="tags">
+                {L.favourites.map((f) => (
+                  <li key={f.id} className="tag">
+                    <span>
+                      {f.label} <small>{f.source}</small>
+                    </span>
+                    <button type="button" aria-label={`Remove ${f.label}`} disabled={busy} onClick={() => run(() => onPatch({ removeFavourite: f.id }))}>
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="t-caption ink3">Nothing yet. I&apos;ll learn from what you order.</p>
+            )}
+          </div>
+
+          {L.watching.length > 0 && (
+            <div className="learned__row">
+              <h4 className="you__sub">Noticing</h4>
+              {L.watching.map((w) => (
+                <p key={w} className="t-caption ink3">
+                  {w}
+                </p>
               ))}
-            </ul>
+            </div>
           )}
-          <form
-            className="addrow"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = avoid.trim();
-              if (!v) return;
-              void run(async () => {
-                await onPatch({ addAvoid: v });
-                setAvoid("");
-              });
-            }}
-          >
-            <label htmlFor="avoid-add" className="sr-only">
-              Something to avoid
-            </label>
-            <input id="avoid-add" className="well" placeholder="e.g. mushrooms" value={avoid} maxLength={40} onChange={(e) => setAvoid(e.target.value)} />
-            <button type="submit" className="btn btn--sm btn--glass" disabled={busy || !avoid.trim()}>
-              Add
-            </button>
-          </form>
+          <Switch label="Pause learning" checked={L.learningPaused} disabled={busy} onChange={(v) => run(() => onPatch({ learningPaused: v }))} />
         </section>
 
-        {L.watching.length > 0 && (
-          <section className="learned__row" aria-labelledby="l-watch">
-            <h3 id="l-watch" className="learned__h">
-              Noticing
-            </h3>
-            {L.watching.map((w) => (
-              <p key={w} className="t-caption ink3">
-                {w}
-              </p>
-            ))}
-          </section>
-        )}
-
-        <section className="learned__switches">
+        <section className="you__card" aria-labelledby="l-settings">
+          <h3 id="l-settings" className="learned__h">
+            Settings
+          </h3>
+          <div className="learned__row">
+            <h4 id="l-lang" className="you__sub">
+              Language
+            </h4>
+            <div className="seg" role="radiogroup" aria-labelledby="l-lang">
+              {LANGS.map(([v, label, name]) => (
+                <button key={v} type="button" role="radio" aria-checked={lang === v} aria-label={name} onClick={() => lang !== v && onLang(v)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="t-caption ink3">What I listen for when you talk. Pick हि if you speak Hindi.</p>
+          </div>
           <Switch label="Read totals aloud" checked={L.readTotalsAloud} disabled={busy} onChange={(v) => run(() => onPatch({ readTotalsAloud: v }))} />
-          <Switch label="Pause learning" checked={L.learningPaused} disabled={busy} onChange={(v) => run(() => onPatch({ learningPaused: v }))} />
+          <div className="learned__row">
+            <h4 id="l-speed" className="you__sub">
+              Demo speed
+            </h4>
+            <div className="seg seg--two" role="radiogroup" aria-labelledby="l-speed">
+              {(
+                [
+                  ["fast", "Fast"],
+                  ["real", "Real"],
+                ] as const
+              ).map(([v, label]) => (
+                <button key={v} type="button" role="radio" aria-checked={speed === v} onClick={() => speed !== v && onSpeed(v)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="t-caption ink3">
+              {speed === "fast" ? "Tracking plays out in about a minute, for trying the app." : "Tracking takes as long as real delivery, about 20 to 45 minutes."} Applies to the
+              next order you pay for.
+            </p>
+          </div>
+          <VoiceCheck />
+          <button type="button" className="btn--text you__link" onClick={onHelp}>
+            Help
+          </button>
+        </section>
+
+        <section className="you__card" aria-labelledby="l-proto">
+          <h3 id="l-proto" className="learned__h">
+            Prototype
+          </h3>
+          {who?.demo && <p className="t-caption ink3">This is a demo customer with someone else&apos;s past orders. Start over to make it yours.</p>}
+          {demos ? (
+            <DemoPicker current={currentId} onPick={onUseDemo} />
+          ) : (
+            <button type="button" className="btn--text you__link" onClick={() => setDemos(true)}>
+              {who?.demo ? "Switch demo customer" : "Try the demo profile"}
+            </button>
+          )}
+          <UsageSection withClear={false} />
+          <p className="t-caption ink3 learned__sample">Ratings and reviews are sample data in this prototype.</p>
+        </section>
+
+        <footer className="you__end">
           {confirmForget ? (
             <div className="forget" role="alertdialog" aria-label="Forget everything?">
-              <p>Forget everything I've learned? Allergies and diet stay.</p>
+              <p>Forget everything I&apos;ve learned? Allergies and diet stay.</p>
               <div>
                 <button
                   type="button"
@@ -383,54 +426,8 @@ export function LearnedSheet({
               Forget everything
             </button>
           )}
-        </section>
-
-        <section className="learned__row" aria-labelledby="l-lang">
-          <h3 id="l-lang" className="learned__h">
-            Language
-          </h3>
-          <div className="seg" role="radiogroup" aria-labelledby="l-lang">
-            {LANGS.map(([v, label, name]) => (
-              <button key={v} type="button" role="radio" aria-checked={lang === v} aria-label={name} onClick={() => lang !== v && onLang(v)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="t-caption ink3">What I listen for when you talk. Pick हि if you speak Hindi.</p>
-        </section>
-
-        <section className="learned__row" aria-labelledby="l-speed">
-          <h3 id="l-speed" className="learned__h">
-            Demo speed
-          </h3>
-          <div className="seg seg--two" role="radiogroup" aria-labelledby="l-speed">
-            {(
-              [
-                ["fast", "Fast (about 1 min)"],
-                ["real", "Real"],
-              ] as const
-            ).map(([v, label]) => (
-              <button key={v} type="button" role="radio" aria-checked={speed === v} onClick={() => speed !== v && onSpeed(v)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="t-caption ink3">
-            {speed === "fast" ? "Tracking plays out in about a minute, for trying the app." : "Tracking takes as long as real delivery, about 20 to 45 minutes."} Applies to the
-            next order you pay for.
-          </p>
-        </section>
-
-        <UsageSection />
-        <p className="t-caption ink3 learned__sample">Ratings and reviews are sample data in this prototype.</p>
-
-        <VoiceCheck />
-
-        <footer className="learned__foot">
-          <button type="button" className="btn--text" onClick={onHelp}>
-            Help
-          </button>
-          <button type="button" className="btn--text" onClick={onStartOver}>
+          <ClearMyData />
+          <button type="button" className="btn--text learned__forget" onClick={onStartOver}>
             Start over
           </button>
         </footer>

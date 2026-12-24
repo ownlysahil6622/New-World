@@ -221,7 +221,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let answered: AgentReply | undefined;
 
     const inp = input.input;
-    const ctx = { tools, packagingPaise, prepMinutes };
+    const ctx = { tools, packagingPaise, prepMinutes, clock: now };
     const firstTimer = !hasOrdered(orders, customer);
     if (!allergiesConfirmed(customer)) {
       // Round 9: never asked about allergies -> no cards, no carts, only the question. Silence is never "none".

@@ -4,14 +4,16 @@
 // trust-results-spec.md · Decisions 0004, 0007.
 // Rules: a tap always opens the trust sheet (never selects); every marker comes from the reply, and a
 // missing marker renders nothing (never a made-up number).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { MatchCheck, OptionCard, ReplyAction, Tweak } from "@newworld/orders/types";
-import { etaRange, rupees } from "../../lib/format";
+import { allergenWords, etaRange, rupees } from "../../lib/format";
 import { DishTile, familyFor } from "./tiles";
 import { DietMark, type CardQuote } from "./parts";
 import { prefersReducedMotion } from "./a11y";
-import { forWords, groupOf, mealOf, partyLine } from "./round8";
-import { AnswerWell, DishQuestions, type AnswerState } from "./answers";
+import { groupOf, mealOf, partyLine } from "./round8";
+import { AnswerWell, type AnswerState } from "./answers";
+import { Orb } from "./orb";
+import { CLAUSE_MAX, ROW_LINE_MAX, cardDiet, coverLine, foodLine } from "./foodline";
 import { useSwipeDismiss } from "./swipe";
 import { TweakChips } from "./first";
 
@@ -123,15 +125,6 @@ export function rowReason(card: OptionCard): string | undefined {
   return spice ? shortLabel(spice.label) : undefined;
 }
 
-/** "Your usual · ordered 4 times" (real), else "New to you · 18 nearby ordered it this week" (sample data). */
-export function historyLine(card: OptionCard): string | null {
-  const n = card.history?.timesOrdered ?? 0;
-  if (n > 0) return `${card.isUsual ? "Your usual · ordered" : "You've ordered it"} ${n === 1 ? "once" : `${n} times`}`;
-  const wk = card.social?.ordersThisWeek;
-  if (wk !== undefined && wk > 0) return `New to you · ${wk} nearby ordered it this week`;
-  return null;
-}
-
 export const fmtCount = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n));
 
 // ---------- Marks ----------
@@ -144,46 +137,11 @@ export function CheckMark({ ok }: { ok: boolean }) {
     </svg>
   );
 }
-function LoopMark() {
-  return (
-    <svg className="res-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M13 8a5 5 0 1 1-1.5-3.6" />
-      <path d="M12 2v3H9" />
-    </svg>
-  );
-}
 
-/** The match ring: a real score, drawn as an arc. */
-export function MatchRing({ score, size = 18, stroke = 2.6, label }: { score: number; size?: number; stroke?: number; label?: boolean }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, score));
-  const svg = (
-    <svg className="res-ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.22} strokeWidth={stroke} />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="var(--nw-ok-ink)"
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={c.toFixed(2)}
-        strokeDashoffset={(c * (1 - pct / 100)).toFixed(2)}
-      />
-    </svg>
-  );
-  if (!label) return svg;
-  return (
-    <span className="res-ring--big" role="img" aria-label={`${pct} percent match`} style={{ width: size, height: size }}>
-      {svg}
-      <b className="num">{pct}%</b>
-    </span>
-  );
-}
 
-// ---------- One pick: the hero or a row ----------
+// ---------- One pick: the hero or a row (round 12 §1, §4.4) ----------
+// Every pick answers in one order: diet mark · name · (allergy line) · food line · ₹ all-in · time · ★ ·
+// one reason · Not this. Proof (checks, reviews, the score) lives in the sheet only.
 
 export type RowState = "default" | "chosen" | "dimmed" | "soldout";
 export type DismissVia = "tap" | "swipe" | "voice" | "key";
@@ -196,7 +154,7 @@ interface PickLive {
   onAction: (a: ReplyAction) => void;
 }
 
-function NotThis({ name, onClick, row }: { name: string; onClick: () => void; row?: boolean }) {
+export function NotThis({ name, onClick, row }: { name: string; onClick: () => void; row?: boolean }) {
   return (
     <button type="button" className={`notthis${row ? " notthis--row" : ""}`} onClick={onClick} aria-label={`Not this: remove ${name} and show another`}>
       <span aria-hidden="true">✕</span> Not this
@@ -204,10 +162,50 @@ function NotThis({ name, onClick, row }: { name: string; onClick: () => void; ro
   );
 }
 
+/**
+ * The one reason (spec §1): a near-miss first (never hidden), then for a group the budget fact, then the
+ * agent's own checkable reason, then whyThis. One line.
+ */
+export function reasonOf(card: OptionCard): { text: string; near?: boolean } | undefined {
+  const miss = softChecks(card).find((k) => !k.ok);
+  if (miss) return { text: miss.label, near: true };
+  if (groupOf(card)) {
+    const b = card.match?.checks.find((k) => k.kind === "budget" && k.ok);
+    if (b) return { text: b.label };
+  }
+  const r = card.match?.reason || card.whyThis || rowReason(card);
+  return r ? { text: r } : undefined;
+}
+
+/** "Contains peanuts" when a pick touches the customer's own allergens (spec §1, the allergy line). */
+export function allergyLineOf(dishes: Array<{ allergens: string[] }>, avoid?: string[]): string | null {
+  if (!avoid?.length) return null;
+  const hit = [...new Set(dishes.flatMap((d) => d.allergens).filter((a) => avoid.includes(a)))];
+  return hit.length ? `Contains ${allergenWords(hit)}` : null;
+}
+
+/** "₹356 all-in · 32–42 min · ★ 4.5": the price leads, in ink; the rest is quiet. */
+export function FactLine({ total, loading, eta, rating, forN, allIn = true, size = "card" }: { total: number; loading?: boolean; eta: { minMinutes: number; maxMinutes: number }; rating?: number; forN?: number; allIn?: boolean; size?: "card" | "row" | "moment" }) {
+  return (
+    <span className={`fact-line fact-line--${size} num`}>
+      <b>{loading ? "…" : rupees(total)}</b>
+      <span>
+        {forN ? ` for ${forN}` : ""}
+        {allIn ? " all-in" : ""} · <span className="res-nowrap">{etaRange(eta)}</span>
+        {rating !== undefined && (
+          <>
+            {" · "}
+            <span className="res-star">★ {rating.toFixed(1)}</span>
+          </>
+        )}
+      </span>
+    </span>
+  );
+}
+
 function Pick({
   card,
   hero,
-  tag,
   quote,
   state,
   onOpen,
@@ -216,12 +214,11 @@ function Pick({
   answer,
   fresh,
   flash,
-  busy,
+  avoid,
   pickRef,
 }: {
   card: OptionCard;
   hero?: boolean;
-  tag?: string;
   quote?: CardQuote;
   state: RowState;
   onOpen: () => void;
@@ -233,17 +230,18 @@ function Pick({
   fresh?: boolean;
   /** Asked about by text or voice: a clay hairline for 2s. */
   flash?: boolean;
-  busy?: boolean;
+  /** The customer's own allergens: a pick that touches them shows the allergy line. */
+  avoid?: string[];
   pickRef?: (el: HTMLElement | null) => void;
 }) {
   const first = card.dishes[0];
+  const mark = cardDiet(card.dishes);
   const name = nameOf(card);
   const total = totalOf(card, quote);
   const eta = etaOf(card, quote);
-  const m = card.match;
-  const rating = card.social?.rating;
-  const soldOut = state === "soldout";
   const group = groupOf(card);
+  const rating = group ? undefined : card.social?.rating;
+  const soldOut = state === "soldout";
   const canDismiss = !!live && state !== "chosen";
   const swipe = useSwipeDismiss(() => live?.onDismiss("swipe"), canDismiss);
   const [isNew, setIsNew] = useState(!!fresh);
@@ -259,175 +257,101 @@ function Pick({
       live!.onDismiss("key");
     }
   };
-  const well = answer && live && (
-    <AnswerWell a={answer} onAction={live.onAction} onAsk={hero ? live.onAsk : undefined} onClose={live.onAnswerClose} />
+  const well = answer && live && <AnswerWell a={answer} onAction={live.onAction} onClose={live.onAnswerClose} />;
+  const food = hero ? foodLine(card.dishes, CLAUSE_MAX.card) : foodLine(card.dishes, CLAUSE_MAX.row, ROW_LINE_MAX);
+  const allergy = allergyLineOf(card.dishes, avoid);
+  // A group pick says at a glance that every diner is covered; who gets what is in the sheet.
+  const cover = group ? coverLine(group) : null;
+  const reason = reasonOf(card);
+  const loading = quote?.state === "loading";
+  const label = soldOut
+    ? `${name} from ${card.restaurant.name}: just sold out.`
+    : `${name}${group ? `, for ${group.size}` : ""} from ${card.restaurant.name}.${allergy ? ` ${allergy}.` : ""}${cover ? ` ${cover}.` : ""}${food ? ` ${food}.` : ""} ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes${rating !== undefined ? `, rated ${rating.toFixed(1)}` : ""}.${reason ? ` ${reason.text}.` : ""}${state === "chosen" ? " Chosen." : ""} Opens details and checks.`;
+  const slotRef = (el: HTMLElement | null) => {
+    (swipe.root as React.MutableRefObject<HTMLElement | null>).current = el;
+    pickRef?.(el);
+  };
+  const field = canDismiss && (
+    <div className="pick-slot__field" aria-hidden="true">
+      <span>✕ Not this</span>
+    </div>
   );
 
   if (hero) {
-    const soft = softChecks(card).slice(0, 2);
-    const hist = historyLine(card);
-    const label = soldOut
-      ? `${name} from ${card.restaurant.name}: just sold out.`
-      : `${tag}: ${name}${group ? `, for ${group.size}` : ""} from ${card.restaurant.name}, ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes${m ? `, ${m.score} percent match` : ""}${state === "chosen" ? ", chosen" : ""}. Opens details and checks.`;
     return (
-      <article
-        ref={(el) => {
-          (swipe.root as React.MutableRefObject<HTMLElement | null>).current = el;
-          pickRef?.(el);
-        }}
-        className="pick-slot"
-        data-kind="hero"
-        data-option={card.optionId}
-        data-fresh={fresh || undefined}
-        data-flash={flash || undefined}
-        data-swipe={canDismiss || undefined}
-        {...swipe.handlers}
-      >
-        {canDismiss && (
-          <div className="pick-slot__field" aria-hidden="true">
-            <span>✕ Not this</span>
-          </div>
-        )}
+      <article ref={slotRef} className="pick-slot" data-kind="hero" data-option={card.optionId} data-fresh={fresh || undefined} data-flash={flash || undefined} data-swipe={canDismiss || undefined} {...swipe.handlers}>
+        {field}
         <div ref={swipe.body} key={flip} className="res-hero" data-state={state} data-flip={(flip ?? 0) > 0 || undefined}>
           <button type="button" className="pick-open" onClick={onOpen} onKeyDown={onKey} disabled={soldOut} aria-haspopup="dialog" aria-label={label} />
           <span className="res-hero__art">
             {first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
-            <span className="res-hero__tag res-pill">{isNew ? "New" : tag}</span>
-            {m && (
-              <span className="res-hero__match res-pill num">
-                <MatchRing score={m.score} />
-                {m.score}% match
-              </span>
-            )}
+            {isNew && <span className="res-hero__tag res-pill">New</span>}
           </span>
           <span className="res-hero__body">
-            <span className="res-hero__top">
-              <span className="res-hero__id">
-                <span className="res-hero__name">
-                  {first && <DietMark diet={first.diet} />}
-                  <span>{name}</span>
-                </span>
-                <span className="res-hero__meta num">
-                  {card.restaurant.name} · <span className="res-nowrap">{etaRange(eta)}</span>
-                  {rating !== undefined && !group && (
-                    <>
-                      {" · "}
-                      <span className="res-star">★ {rating.toFixed(1)}</span>
-                      {card.social?.ratingCount !== undefined ? ` (${fmtCount(card.social.ratingCount)})` : ""}
-                    </>
-                  )}
-                </span>
-              </span>
-              <span className="res-hero__price">
-                <b className="num">{quote?.state === "loading" ? "…" : rupees(total)}</b>
-                {group && <span className="num res-hero__forall">for {group.size}</span>}
-              </span>
+            <span className="res-hero__name">
+              {mark && <DietMark diet={mark} />}
+              <span>{name}</span>
             </span>
+            <span className="res-hero__kitchen">{card.restaurant.name}</span>
+            {allergy && <span className="allergy-line">{allergy}</span>}
+            {cover && <span className="food-line res-cover">{cover}</span>}
+            {food && <span className="food-line">{food}</span>}
+            <FactLine total={total} loading={loading} eta={eta} rating={rating} forN={group?.size} />
+            {state === "chosen" && <span className="res-chosen">Chosen</span>}
+          </span>
+          <div className="res-hero__foot">
             {soldOut ? (
-              <span className="res-hero__checks ink3">Just sold out</span>
+              <span className="reason ink3">Just sold out</span>
             ) : (
-              soft.length > 0 && (
-                <span className="res-hero__checks">
-                  {soft.map((k) => (
-                    <span key={k.label} className="res-check" data-near={!k.ok || undefined}>
-                      <CheckMark ok={k.ok} />
-                      {k.label}
-                    </span>
-                  ))}
+              reason && (
+                <span className="reason" data-near={reason.near || undefined}>
+                  {reason.text}
                 </span>
               )
             )}
-            {group && !soldOut && (
-              <span className="res-hero__for">
-                {group.assignments.map((a, i) => {
-                  const d = card.dishes.find((x) => x.dishId === a.dishId);
-                  return (
-                    <span key={`${a.dishId}-${i}`} className="res-for">
-                      <span className="res-for__dish">
-                        {d?.name ?? "A dish"}
-                        {a.qty > 1 ? ` ×${a.qty}` : ""}
-                      </span>
-                      <span className="res-for__who">{forWords(a, group)}</span>
-                    </span>
-                  );
-                })}
-              </span>
-            )}
-            {hist && !group && (
-              <span className="res-hero__hist">
-                {(card.history?.timesOrdered ?? 0) > 0 && <LoopMark />}
-                {hist}
-              </span>
-            )}
-            {state === "chosen" && <span className="res-chosen">Chosen</span>}
-          </span>
-          {live && !soldOut && state !== "chosen" && (
-            <div className="res-hero__foot">
-              <DishQuestions short busy={busy || answer?.state === "thinking"} current={answer?.q} onAsk={live.onAsk} />
-              <NotThis name={name} onClick={() => live.onDismiss("tap")} />
-            </div>
-          )}
+            {canDismiss && !soldOut && <NotThis name={name} onClick={() => live!.onDismiss("tap")} />}
+          </div>
           {well && <div className="res-hero__answer">{well}</div>}
         </div>
       </article>
     );
   }
 
-  const reason = rowReason(card);
-  const near = isNear(card);
-  const label = soldOut
-    ? `${name} from ${card.restaurant.name}: just sold out.`
-    : `${name} from ${card.restaurant.name}, ${rupees(total)} all-in${group ? ` for ${group.size}` : ""}, ${eta.minMinutes} to ${eta.maxMinutes} minutes${rating !== undefined ? `, rated ${rating.toFixed(1)}` : ""}${m ? `, ${m.score} percent match` : ""}${reason ? `, ${reason}` : ""}${state === "chosen" ? ", chosen" : ""}. Opens details and checks.`;
   return (
-    <article
-      ref={(el) => {
-        (swipe.root as React.MutableRefObject<HTMLElement | null>).current = el;
-        pickRef?.(el);
-      }}
-      className="pick-slot"
-      data-kind="row"
-      data-option={card.optionId}
-      data-fresh={fresh || undefined}
-      data-flash={flash || undefined}
-      data-swipe={canDismiss || undefined}
-      {...swipe.handlers}
-    >
-      {canDismiss && (
-        <div className="pick-slot__field" aria-hidden="true">
-          <span>✕ Not this</span>
-        </div>
-      )}
+    <article ref={slotRef} className="pick-slot" data-kind="row" data-option={card.optionId} data-fresh={fresh || undefined} data-flash={flash || undefined} data-swipe={canDismiss || undefined} {...swipe.handlers}>
+      {field}
       <div ref={swipe.body} className="res-row" data-state={state}>
         <button type="button" className="pick-open" onClick={onOpen} onKeyDown={onKey} disabled={soldOut} aria-haspopup="dialog" aria-label={label} />
         <span className="res-row__art">{first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
         <span className="res-row__mid">
           <span className="res-row__name">
-            {first && <DietMark diet={first.diet} />}
+            {mark && <DietMark diet={mark} />}
             <span>{name}</span>
             {isNew && <span className="res-new">New</span>}
           </span>
-          <span className="res-row__meta num">
-            {card.restaurant.name} · <span className="res-nowrap">{etaRange(eta)}</span>
-            {rating !== undefined && !group && <> · ★ {rating.toFixed(1)}</>}
-          </span>
           {soldOut ? (
-            <span className="res-row__why ink3">Just sold out</span>
+            <span className="res-row__food ink3">Just sold out</span>
+          ) : allergy ? (
+            <span className="res-row__food allergy-line">{allergy}</span>
+          ) : reason?.near ? (
+            // The near-miss replaces the food line in near-ink ("A little spicier than you like · serves 2").
+            <span className="res-row__food" data-near data-cover={cover ? "" : undefined}>
+              {cover && <span className="res-cover__tick" role="img" aria-label={`${cover}.`} />}
+              {(() => {
+                const both = [reason.text, food.match(/serves \d+$/)?.[0]].filter(Boolean).join(" · ");
+                return both.length <= ROW_LINE_MAX ? both : reason.text;
+              })()}
+            </span>
           ) : state === "chosen" ? (
-            <span className="res-row__why">Chosen</span>
+            <span className="res-row__food">Chosen</span>
+          ) : cover ? (
+            <span className="res-row__food res-cover">{cover}</span>
           ) : (
-            m && (
-              <span className="res-row__why num" data-near={near || undefined}>
-                {m.score}% match
-                {reason ? ` · ${reason}` : ""}
-              </span>
-            )
+            food && <span className="res-row__food">{food}</span>
           )}
+          <FactLine size="row" allIn={false} total={total} loading={loading} eta={eta} rating={rating} forN={group?.size} />
         </span>
-        <span className="res-row__right">
-          <b className="num">{quote?.state === "loading" ? "…" : rupees(total)}</b>
-          {group && <span className="num res-row__for">for {group.size}</span>}
-          {canDismiss && !soldOut && <NotThis row name={name} onClick={() => live!.onDismiss("tap")} />}
-        </span>
+        <span className="res-row__right">{canDismiss && !soldOut && <NotThis row name={name} onClick={() => live!.onDismiss("tap")} />}</span>
       </div>
       {well && <div className="res-row__answer">{well}</div>}
     </article>
@@ -533,10 +457,18 @@ export function ResultsList({
   live,
   fresh,
   flash,
-  heroNote,
   ended,
   endActions,
+  headline,
+  avoid,
+  took,
 }: {
+  /** Round 12 §4.4: the agent's line ("7 picks for you."), on the header row with the sort. */
+  headline?: string;
+  /** The customer's own allergens, for the allergy line. */
+  avoid?: string[];
+  /** "I took: …" with Edit, under the header. */
+  took?: ReactNode;
   /** What the customer asked, for the group's party line ("dinner for 4" -> "Dinner for 4"). */
   ask?: string;
   cards: OptionCard[];
@@ -563,7 +495,6 @@ export function ResultsList({
   const party = heroGroup ? partyLine(heroGroup, mealOf(ask)) : null;
   const hasRatings = cards.some((c) => c.social?.rating !== undefined);
   const sorts = SORTS.filter((s) => s.key !== "top" || hasRatings);
-  const tag = sort === "best" && heroNote ? heroNote : SORTS.find((s) => s.key === sort)!.tag;
   const stateOf = (c: OptionCard): RowState => (soldOutId === c.optionId ? "soldout" : chosenId === c.optionId ? "chosen" : chosenId ? "dimmed" : "default");
   const [said, setSaid] = useState("");
   const [flip, setFlip] = useState(0);
@@ -613,31 +544,37 @@ export function ResultsList({
       onAction: live.onAction,
     };
 
+  const chips = live ? [...live.tweaks.slice(0, 4)] : [];
+  const suggest = live ? live.suggestions.slice(0, Math.max(0, 4 - chips.length)) : [];
   return (
     <div className="res">
-      {(party || promise || sorted.length > 1) && (
+      {(headline || sorted.length > 1) && (
         <div className="res-head">
-          {/* A group's party line carries the promise for everyone ("1 veg · all checked"). */}
-          {party ? (
-            <p className="res-promise res-party num">
-              <CheckMark ok />
-              {party}
-            </p>
-          ) : promise ? (
-            <p className="res-promise">
-              <CheckMark ok />
-              {promise}
-            </p>
+          {headline ? (
+            <div className="res-head__say">
+              <Orb size="mini" state="speaking" />
+              <p className="t-voice" aria-live="polite">
+                {headline}
+              </p>
+            </div>
           ) : (
             <span />
           )}
           {sorted.length > 1 && <SortMenu sort={sort} sorts={sorts} onPick={pick} />}
         </div>
       )}
-      {live && (live.tweaks.length > 0 || live.suggestions.length > 0) && (
+      {/* A group's party line carries the promise for everyone ("1 veg · all checked"). */}
+      {(party || promise) && (
+        <p className={`res-promise${party ? " res-party num" : ""}`}>
+          <CheckMark ok />
+          {party ?? promise}
+        </p>
+      )}
+      {took}
+      {live && (chips.length > 0 || suggest.length > 0) && (
         <div className="res-tweaks" role="group" aria-label="Change the picks in one tap">
-          <TweakChips tweaks={live.tweaks} busy={live.busy} onTweak={live.onTweak} />
-          {live.suggestions.map((t) => (
+          <TweakChips tweaks={chips} busy={live.busy} onTweak={live.onTweak} />
+          {suggest.map((t) => (
             <button key={t} type="button" className="chip chip--btn" disabled={live.busy} onClick={() => live.onSuggest(t)}>
               {t}
             </button>
@@ -649,7 +586,7 @@ export function ResultsList({
           <span className="res-reasons__q">Not quite?</span>
           {(["milder", "cheaper", "different_cuisine"] as Tweak[]).map((t) => (
             <button key={t} type="button" className="chip chip--btn" disabled={live.busy} onClick={() => live.onTweak(t)}>
-              {t === "milder" ? "Too spicy" : t === "cheaper" ? "Too pricey" : "Different cuisine"}
+              {t === "milder" ? "Too spicy" : t === "cheaper" ? "Too pricey" : "Other cuisine"}
             </button>
           ))}
         </div>
@@ -662,7 +599,7 @@ export function ResultsList({
           key={hero.optionId}
           card={hero}
           hero
-          tag={tag}
+          avoid={avoid}
           quote={quotes?.[hero.optionId]}
           state={stateOf(hero)}
           onOpen={() => onOpen(hero)}
@@ -671,7 +608,6 @@ export function ResultsList({
           answer={live?.answers[hero.optionId]}
           fresh={fresh === hero.optionId}
           flash={flash === hero.optionId}
-          busy={live?.busy}
         />
       ) : (
         <p className="res-none t-voice">None of these. Tell me what you&apos;d like instead.</p>
@@ -689,7 +625,7 @@ export function ResultsList({
               answer={live?.answers[c.optionId]}
               fresh={fresh === c.optionId}
               flash={flash === c.optionId}
-              busy={live?.busy}
+              avoid={avoid}
               pickRef={(el) => {
                 if (el) rowEls.current.set(c.optionId, el);
                 else rowEls.current.delete(c.optionId);

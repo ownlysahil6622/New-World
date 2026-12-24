@@ -71,7 +71,7 @@ function CartActionBar({ cart, busy, onView }: { cart: Cart; busy?: boolean; onV
           "Getting the bill…"
         ) : (
           <>
-            View bill · <span className="num">{rupees(cartItemTotal(cart))}</span>
+            <span className="num">View bill · {rupees(cartItemTotal(cart))}</span>
           </>
         )}
       </button>

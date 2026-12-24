@@ -1,0 +1,98 @@
+"use client";
+// Round 12 §4.6: a dish answer ("is dal makhani spicy?") shows the dish as a card you can act on, in the
+// hero's anatomy: diet mark · name · kitchen · (allergy line) · food line · ₹ all-in · time · ★ · Not this.
+// The ₹ and the time come only from a fresh quote; the words about the food only from the menu.
+// "Order · ₹X" and "Something else" are pinned in Chat's bottom bar.
+import type { Bill, Diet, Eta, Photo, ReplyAction } from "@newworld/orders/types";
+import { DishTile, familyFor } from "./tiles";
+import { DietMark } from "./parts";
+import { FactLine, NotThis, allergyLineOf } from "./results";
+import { CLAUSE_MAX, foodLine } from "./foodline";
+import { followUpOf } from "./answers";
+
+export interface DishCardInfo {
+  name: string;
+  restaurantName: string;
+  diet: Diet;
+  description?: string;
+  spiceLevel?: number;
+  serves?: number;
+  rating?: number;
+  allergens: string[];
+  photo?: Photo;
+}
+export type DishCardQuote = { state: "loading" } | { state: "error" } | { state: "ok"; bill: Bill; eta: Eta };
+
+export function DishAnswerCard({
+  info,
+  quote,
+  actions,
+  avoid,
+  live,
+  busy,
+  onNotThis,
+  onOtherKitchens,
+  onAction,
+}: {
+  info?: DishCardInfo;
+  quote?: DishCardQuote;
+  actions?: ReplyAction[];
+  avoid?: string[];
+  /** The newest answer: its card can be dismissed and its chips work. */
+  live: boolean;
+  busy: boolean;
+  onNotThis: () => void;
+  onOtherKitchens: () => void;
+  onAction: (a: ReplyAction) => void;
+}) {
+  if (!info) {
+    return <div className="res-hero res-hero--loading" aria-busy="true" aria-label="Loading the dish" />;
+  }
+  const food = foodLine([{ description: info.description, spiceLevel: info.spiceLevel, serves: info.serves, qty: 1 }], CLAUSE_MAX.card);
+  const allergy = allergyLineOf([{ allergens: info.allergens }], avoid);
+  const next = followUpOf(actions);
+  return (
+    <div className="dishanswer">
+      <article className="res-hero" aria-label={`${info.name} from ${info.restaurantName}`}>
+        <span className="res-hero__art">
+          <DishTile name={info.name} family={familyFor(info.name, info.restaurantName)} diet={info.diet} photo={info.photo} restaurantName={info.restaurantName} />
+        </span>
+        <span className="res-hero__body">
+          <span className="res-hero__name">
+            <DietMark diet={info.diet} />
+            <span>{info.name}</span>
+          </span>
+          <span className="res-hero__kitchen">{info.restaurantName}</span>
+          {allergy && <span className="allergy-line">{allergy}</span>}
+          {food && <span className="food-line">{food}</span>}
+          {quote?.state === "ok" ? (
+            <FactLine total={quote.bill.grandTotalPaise} eta={quote.eta} rating={info.rating} />
+          ) : quote?.state === "error" ? (
+            <span className="t-caption ink3">Couldn&apos;t price it just now.</span>
+          ) : (
+            <span className="t-caption ink3 shimmer">Pricing it…</span>
+          )}
+        </span>
+        {live && (
+          <div className="res-hero__foot">
+            <span />
+            <NotThis name={info.name} onClick={onNotThis} />
+          </div>
+        )}
+      </article>
+      {live && (
+        <div className="res-tweaks" role="group" aria-label="Change this">
+          {next && (
+            <button type="button" className="chip chip--btn" disabled={busy} onClick={() => onAction(next)}>
+              {next.label}
+            </button>
+          )}
+          <button type="button" className="chip chip--btn" disabled={busy} onClick={onOtherKitchens}>
+            Other kitchens
+          </button>
+        </div>
+      )}
+      {info.rating !== undefined && <p className="t-caption ink3 res-sample">Ratings are sample data.</p>}
+    </div>
+  );
+}

@@ -23,10 +23,11 @@ test("cuisine names the menu carries are understood as wishes", () => {
 
 test("a Koramangala customer asking for a new cuisine gets several real options from those kitchens", async () => {
   const { createOrdersService } = (await import("@newworld/orders")) as unknown as {
-    createOrdersService: () => import("@newworld/orders").OrdersServiceImpl;
+    createOrdersService: (o?: { now?: () => number }) => import("@newworld/orders").OrdersServiceImpl;
   };
-  const orders = createOrdersService();
-  const agent = createAgent(orders, { mode: "rules", onTurn: () => {} });
+  const evening = new Date("2026-12-23T19:30:00+05:30"); // pinned: kitchen hours never make this flaky
+  const orders = createOrdersService({ now: () => evening.getTime() });
+  const agent = createAgent(orders, { mode: "rules", onTurn: () => {}, now: () => evening });
   const cuisinesOf = new Map<string, string[]>();
   for (const [text, cuisine] of [
     ["korean food", "korean"],
