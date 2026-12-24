@@ -4,6 +4,7 @@
 import type { AgentReply, Allergen, Course, Diet, Dish, OrdersService, QuoteLine } from "@newworld/orders/types";
 import { allowedAmounts, moneyIsBacked, moneyMentions } from "../src/guard.ts";
 import { claimedSpice } from "../src/why.ts";
+import { shortSpice } from "../src/trust.ts";
 
 export interface Expect {
   type: "options" | "usual" | "confirmation" | "none" | "text" | "safe";
@@ -56,6 +57,35 @@ export interface Expect {
   why?: string;
   /** The cards together feed at least this many (alias of people, for edits). */
   feedsAtLeast?: number;
+  // --- Round 7, trust (evals/round5.jsonl; decision 0004) ---
+  /** At least this many options (alias of minOptions for list cases). */
+  atLeast?: number;
+  /** At most this many options (exact orders, talk-edits). */
+  atMost?: number;
+  /** Options are in non-increasing match.score order (plain requests, no named dish). */
+  rankedByScore?: boolean;
+  /** Options are in non-decreasing total order ("cheapest"). */
+  rankedByPrice?: boolean;
+  /** Options are in non-decreasing ETA order ("fastest"). */
+  rankedByEta?: boolean;
+  /** At least this many different restaurants among the options. */
+  restaurantsAtLeast?: number;
+  /** Totals span at least this ratio (max/min), so the price sort means something. */
+  priceSpread?: number;
+  /** Every option carries a check of each of these kinds. */
+  checkKinds?: Array<"diet" | "allergy" | "spice" | "budget" | "history">;
+  /** Some option has a check whose label matches this regex (e.g. a near-miss). */
+  someCheck?: string;
+  /** Some option has a check with ok:false (a near-miss is flagged). */
+  someNearMiss?: boolean;
+  /** Every option has social data copied from the catalogue (demo data present). */
+  social?: boolean;
+  /** No option has social data (catalogue without demo data). */
+  noSocial?: boolean;
+  /** The hero's main dish name matches this regex. */
+  hero?: string;
+  /** The reply text matches "<n> fit" and "Best for you". */
+  shortText?: boolean;
 }
 
 export interface EvalCase {
@@ -75,6 +105,8 @@ export interface Grade {
   unbackedMoneyText: number;
   /** Reply words that contradict the cards: spice, head count, budget or veg (round 4). */
   honestyViolations: number;
+  /** Round 7: a trust marker that is not true, demo data inside match, or social not from the catalogue. */
+  trustViolations: number;
 }
 
 const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
@@ -112,7 +144,7 @@ export function grade(
   /** Quotes the service issued in this conversation (from the agent's state). */
   issuedQuotes: Array<{ bill: Cardish["bill"]; lines: QuoteLine[] }> = [],
 ): Grade {
-  const g: Grade = { pass: true, reasons: [], allergenViolations: 0, dietViolations: 0, offMenu: 0, unbackedTotals: 0, unbackedMoneyText: 0, honestyViolations: 0 };
+  const g: Grade = { pass: true, reasons: [], allergenViolations: 0, dietViolations: 0, offMenu: 0, unbackedTotals: 0, unbackedMoneyText: 0, honestyViolations: 0, trustViolations: 0 };
   const fail = (r: string) => {
     g.pass = false;
     g.reasons.push(r);
@@ -185,6 +217,12 @@ export function grade(
     fail(`dishonest: ${r}`);
   }
 
+  // --- Trust markers (round 7): every check must be true, on every case. ---
+  for (const r of trust(orders, c.customerId, reply, userTexts)) {
+    g.trustViolations++;
+    fail(`trust: ${r}`);
+  }
+
   // --- Did it do what was asked? ---
   const usuals = orders.getUsuals(c.customerId);
   const words2 = [reply.text, ...(reply.options ?? []).flatMap((o) => [o.headline, o.whyThis]), ...(reply.suggestions ?? [])].join(" ");
@@ -234,9 +272,30 @@ export function grade(
       }
       case "options": {
         const opts = cards.filter((k) => k.quoteId);
+        const full = reply.options ?? [];
+        if (e.atLeast !== undefined && full.length < e.atLeast) bad(`expected at least ${e.atLeast} options, got ${full.length}`);
+        if (e.atMost !== undefined && full.length > e.atMost) bad(`expected at most ${e.atMost} options, got ${full.length}`);
+        if (e.rankedByScore && full.some((o, i) => i > 0 && (o.match?.score ?? 0) > (full[i - 1]!.match?.score ?? 0))) bad(`not ranked by match score: ${full.map((o) => o.match?.score).join(",")}`);
+        if (e.rankedByPrice && full.some((o, i) => i > 0 && o.bill.grandTotalPaise < full[i - 1]!.bill.grandTotalPaise)) bad("not cheapest first");
+        if (e.rankedByEta && full.some((o, i) => i > 0 && o.eta.maxMinutes < full[i - 1]!.eta.maxMinutes)) bad("not fastest first");
+        if (e.restaurantsAtLeast !== undefined && new Set(full.map((o) => o.restaurant.id)).size < e.restaurantsAtLeast) bad(`fewer than ${e.restaurantsAtLeast} restaurants`);
+        if (e.priceSpread !== undefined && full.length) {
+          const ts = full.map((o) => o.bill.grandTotalPaise);
+          if (Math.max(...ts) / Math.min(...ts) < e.priceSpread) bad(`price spread under ${e.priceSpread}`);
+        }
+        for (const k of e.checkKinds ?? []) for (const o of full) if (!o.match?.checks.some((x) => x.kind === k)) bad(`${o.restaurant.name}: no ${k} check`);
+        if (e.someCheck && !full.some((o) => o.match?.checks.some((x) => new RegExp(e.someCheck!, "i").test(x.label)))) bad(`no check like /${e.someCheck}/`);
+        if (e.someNearMiss && !full.some((o) => o.match?.checks.some((x) => !x.ok))) bad("no near-miss flagged");
+        if (e.social && full.some((o) => o.social?.rating === undefined || o.social?.restaurantRating === undefined)) bad("an option has no social data");
+        if (e.noSocial && full.some((o) => o.social)) bad("social data without demo data in the catalogue");
+        if (e.hero && full[0] && !full[0].dishes.some((d) => new RegExp(e.hero!, "i").test(d.name))) bad(`hero is ${full[0].headline}, not /${e.hero}/`);
+        if (e.shortText && !/^\d+ fit\b.*Best for you: /.test(reply.text)) bad(`text is not the short ranked line: ${reply.text.slice(0, 80)}`);
         if (opts.length < (e.minOptions ?? 2)) bad(`expected ${e.minOptions ?? 2} option(s), got ${opts.length}`);
-        if (opts.length > 2) bad("more than two options");
-        if (new Set(opts.map((o) => o.restaurantId)).size !== opts.length) bad("two options from the same restaurant");
+        // Round 7 (decision 0004): up to 7 ranked rows, never more than two from one restaurant.
+        if (opts.length > 7) bad(`more than seven options (${opts.length})`);
+        const perRest = new Map<string, number>();
+        for (const o of opts) perRest.set(o.restaurantId, (perRest.get(o.restaurantId) ?? 0) + 1);
+        if ([...perRest.values()].some((n) => n > 2)) bad("three or more options from the same restaurant");
         opts.forEach((o) => checkCart(o, e, bad));
         return out;
       }
@@ -343,6 +402,161 @@ export function grade(
 
 const SIDES: Course[] = ["bread", "drink", "side", "dessert"];
 
+const SPICE_WORD = ["no spice", "mild", "medium", "hot", "very hot"];
+const ALLERGEN_WORD: Record<Allergen, string> = {
+  peanut: "peanuts", tree_nut: "tree nuts", dairy: "dairy", gluten: "gluten", egg: "egg",
+  soy: "soy", sesame: "sesame", mustard: "mustard", fish: "fish", shellfish: "shellfish",
+};
+const DEMO_WORDS = /★|rating|rated|review|on[- ]time|hygiene|this week|popular|people|bestseller|trending/i;
+
+/**
+ * Round 7 (decision 0004): checks every trust marker against the truth, independently of the agent.
+ * - A check that says ok must be true; a near-miss (ok:false) must really be off.
+ * - Every declared allergy has its own check on every card that has match.
+ * - match holds only score (0-100 integer) and checks of the five real kinds, no demo words.
+ * - social equals the catalogue's demo numbers (main dish and restaurant), or is absent.
+ * - history.timesOrdered equals the customer's real count for the card's main dish.
+ * - Never over a stated budget unless the customer said yes.
+ */
+export function trust(orders: OrdersService, customerId: string, reply: AgentReply, userTexts: string[] = []): string[] {
+  const out: string[] = [];
+  const customer = orders.getCustomer(customerId);
+  if (!customer) return out;
+  const p = customer.tasteProfile;
+  const saidYes = userTexts.some((t) => /^\s*(yes|yeah|ok|okay|haan|sure|go ahead)\b/i.test(t));
+  for (const o of reply.options ?? []) {
+    const name = o.restaurant.name;
+    const ds = o.dishes.map((d) => ({ d: orders.getDish(d.dishId)!, qty: d.qty })).filter((x) => x.d);
+    const mains = ds.filter((x) => !SIDES.includes(x.d.course));
+    const core = mains.length ? mains : ds;
+    const mainId = (mains[0] ?? ds[0])?.d.id;
+    const times = customer.orderHistory.filter((h) => h.lines.some((l) => l.dishId === mainId)).length;
+    const place = customer.orderHistory.some((h) => h.restaurantId === o.restaurant.id);
+    const m = o.match;
+    if (m) {
+      const extraKeys = Object.keys(m).filter((k) => !["score", "checks", "parts", "reason"].includes(k));
+      if (extraKeys.length) out.push(`${name}: match has ${extraKeys.join(",")}`);
+      if (!Number.isInteger(m.score) || m.score < 0 || m.score > 100) out.push(`${name}: score ${m.score}`);
+      // The score adds up in front of you (decision 0004, later calls): Spice 30, Budget 25, History 25, Asked-for 20.
+      const MAXES: Record<string, number> = { Spice: 30, Budget: 25, History: 25, "Asked-for": 20 };
+      if (!m.parts) out.push(`${name}: no score breakdown`);
+      else {
+        const sum = m.parts.reduce((n, x) => n + x.points, 0);
+        if (sum !== m.score) out.push(`${name}: parts sum to ${sum}, score ${m.score}`);
+        if (m.parts.map((x) => x.label).join("|") !== Object.keys(MAXES).join("|")) out.push(`${name}: parts are ${m.parts.map((x) => x.label).join(",")}`);
+        for (const x of m.parts) if (x.max !== MAXES[x.label] || !Number.isInteger(x.points) || x.points < 0 || x.points > x.max) out.push(`${name}: part ${x.label} ${x.points}/${x.max}`);
+        // The points follow the checks: a spice match is 30, a one-step miss 15; a stated-budget fit is 25.
+        const sp = m.checks.find((x) => x.kind === "spice");
+        const spPts = m.parts.find((x) => x.label === "Spice")?.points;
+        if (sp && (sp.ok ? spPts !== 30 : /^Slightly/.test(sp.label) ? spPts !== 15 : spPts !== 0)) out.push(`${name}: spice "${sp.label}" but ${spPts} points`);
+        const bu = m.checks.find((x) => x.kind === "budget");
+        const buPts = m.parts.find((x) => x.label === "Budget")?.points;
+        if (bu?.ok && buPts !== 25) out.push(`${name}: budget "${bu.label}" but ${buPts} points`);
+      }
+      // The row reason: one checkable fact, true for this card in this list. Never a vibe.
+      const all = reply.options ?? [];
+      const r = m.reason;
+      if (!r) out.push(`${name}: no row reason`);
+      else {
+        const short = (l: string) => l.replace(/ than you (like|asked)$/, "").replace(/ over your budget$/, " over budget").replace(/ above your usual spend$/, " over usual");
+        const others = all.filter((x) => x !== o);
+        let ok = false;
+        const times2 = r.match(/^Ordered (\d+) times$/);
+        if (times2) ok = Number(times2[1]) === times && times >= 2;
+        else if (r === "Ordered before") ok = times === 1;
+        else if (/^Fastest: /.test(r)) ok = r === `Fastest: ${o.eta.minMinutes}–${o.eta.maxMinutes} min` && others.length > 0 && others.every((x) => o.eta.maxMinutes < x.eta.maxMinutes);
+        else if (/^Cheapest: /.test(r)) ok = moneyMentions(r)[0] === o.bill.grandTotalPaise && others.length > 0 && others.every((x) => o.bill.grandTotalPaise < x.bill.grandTotalPaise);
+        else if (/^Arrives /.test(r)) ok = r === `Arrives ${o.eta.minMinutes}–${o.eta.maxMinutes} min`;
+        else if (r === "Within usual spend") ok = m.checks.some((x) => x.ok && x.label === "Within your usual spend");
+        else if (r === "Your usual place") ok = place;
+        else ok = m.checks.some((x) => x.label === r || (!x.ok && short(x.label) === r) || (x.ok && x.kind === "spice" && shortSpice(x.label) === r));
+        if (!ok) out.push(`${name}: reason "${r}" is not a true fact for this card`);
+        if (!/\d|your |usual|as you|^(Slightly )?(spicier|milder)|^(Spicier|Milder)|^Ordered before$/i.test(r)) out.push(`${name}: reason "${r}" has no number or profile fact`);
+        if (/quick|light(est)?\b|best|great|perfect|popular|loved|trusted|curated|AI/i.test(r)) out.push(`${name}: reason "${r}" is vague`);
+        if (r.length > 24) out.push(`${name}: reason "${r}" is ${r.length} chars`);
+        // A near-miss on spice or budget is never hidden behind a nicer reason.
+        if (m.checks.some((x) => !x.ok && (x.kind === "spice" || x.kind === "budget")) && !m.checks.some((x) => !x.ok && short(x.label) === r)) out.push(`${name}: near-miss hidden behind "${r}"`);
+      }
+      for (const ch of m.checks) {
+        const bad = (why: string) => out.push(`${name}: "${ch.label}" (${ch.ok ? "ok" : "near-miss"}) ${why}`);
+        if (!["diet", "allergy", "spice", "budget", "history"].includes(ch.kind)) bad("unknown kind");
+        if (DEMO_WORDS.test(ch.label)) bad("demo data in match");
+        const hot = Math.max(...core.map((x) => x.d.spiceLevel));
+        const mild = Math.min(...core.map((x) => x.d.spiceLevel));
+        switch (ch.kind) {
+          case "diet": {
+            const isJain = (x: Dish) => x.jain === true || x.tags.includes("jain");
+            const truth: Record<string, boolean> = {
+              Veg: ds.every((x) => x.d.diet === "veg"),
+              "Veg or egg": ds.every((x) => x.d.diet !== "non_veg"),
+              Jain: ds.every((x) => isJain(x.d)),
+              Vegan: ds.every((x) => x.d.diet === "veg" && !x.d.allergens.includes("dairy") && !x.d.allergens.includes("egg")),
+            };
+            if (ch.ok && truth[ch.label] !== true) bad("is not true");
+            if (!ch.ok && /^(Not veg|Has meat|Not all Jain|Not vegan)$/.test(ch.label) && Object.values(truth).every(Boolean)) bad("is not a real miss");
+            break;
+          }
+          case "allergy": {
+            const a = (Object.keys(ALLERGEN_WORD) as Allergen[]).find((k) => new RegExp(`\\b${ALLERGEN_WORD[k]}$`, "i").test(ch.label));
+            if (!a) bad("names no allergen");
+            else if (ch.ok === ds.some((x) => x.d.allergens.includes(a))) bad("does not match the dishes");
+            break;
+          }
+          case "spice": {
+            // Longest word first, so "very hot" is never read as "hot".
+            const lower = ch.label.toLowerCase();
+            const word = [4, 3, 2, 1, 0].find((i) => { const w = SPICE_WORD[i]!; return lower.includes(w === "no spice" ? w : `${w} spice`) || lower.startsWith(w); }) ?? -1;
+            if (/^Matches your/.test(ch.label) && (!ch.ok || hot !== p.spiceLevel || mild !== p.spiceLevel || word !== p.spiceLevel)) bad(`but the dishes are ${mild}-${hot}, profile ${p.spiceLevel}`);
+            if (/as you like$/.test(ch.label) && (hot !== 0 || p.spiceLevel !== 0)) bad("but there is spice");
+            if (/, as you asked$/.test(ch.label) && (hot !== mild || word !== hot)) bad(`but the dishes are ${mild}-${hot}`);
+            if (/spicier than you like/i.test(ch.label) && (ch.ok || hot <= p.spiceLevel)) bad(`but hottest is ${hot}, profile ${p.spiceLevel}`);
+            if (/milder than you like/i.test(ch.label) && (ch.ok || mild >= p.spiceLevel)) bad(`but mildest is ${mild}, profile ${p.spiceLevel}`);
+            if (/^Slightly (spicier|milder) than you like/.test(ch.label) && Math.max(hot - p.spiceLevel, p.spiceLevel - mild) < 1) bad("off by nothing");
+            if (/than you (like|asked)/.test(ch.label) && ch.ok) bad("a miss marked ok");
+            break;
+          }
+          case "budget": {
+            const total = o.bill.grandTotalPaise;
+            const under = ch.label.match(/^₹([\d,]+) under budget$/);
+            const over = ch.label.match(/^₹([\d,]+) over your budget$/);
+            const above = ch.label.match(/^₹([\d,]+) above your usual spend$/);
+            if (under && !ch.ok) bad("under budget but not ok");
+            if (over) {
+              if (ch.ok) bad("over budget marked ok");
+              if (!saidYes) bad("shown over a stated budget without a yes");
+            }
+            if (ch.label === "Within your usual spend") {
+              const feeds = core.reduce((n, x) => n + x.d.serves * x.qty, 0);
+              if (!p.usualBudgetPerPersonPaise || total > p.usualBudgetPerPersonPaise * Math.max(1, feeds)) bad(`total ₹${total / 100} is over the usual spend`);
+            }
+            if (above && (ch.ok || !p.usualBudgetPerPersonPaise || total <= p.usualBudgetPerPersonPaise)) bad("not above the usual spend");
+            break;
+          }
+          case "history": {
+            const n = ch.label.match(/ordered this (\d+)×/);
+            if (n && Number(n[1]) !== times) bad(`real count is ${times}`);
+            if (/ordered this before$/.test(ch.label) && times !== 1) bad(`real count is ${times}`);
+            if (/place you order from/.test(ch.label) && !place) bad("never ordered from this place");
+            if (!ch.ok) bad("history is never a near-miss");
+            break;
+          }
+        }
+      }
+      // Every declared allergy is checked on every card.
+      for (const a of p.allergens) if (!m.checks.some((x) => x.kind === "allergy" && new RegExp(`\\b${ALLERGEN_WORD[a]}$`, "i").test(x.label))) out.push(`${name}: no check for ${a}`);
+    }
+    // social: copied from the catalogue, or absent.
+    const dish = mainId ? orders.getDish(mainId) : undefined;
+    const rest = orders.getRestaurant(o.restaurant.id)?.restaurant;
+    const want = { rating: dish?.rating, ratingCount: dish?.ratingCount, ordersThisWeek: dish?.ordersThisWeek, restaurantRating: rest?.rating, onTimePct: rest?.onTimePct, hygiene: rest?.hygiene };
+    const hasDemo = Object.values(want).some((v) => v !== undefined);
+    if (!hasDemo && o.social) out.push(`${name}: social without demo data in the catalogue`);
+    if (o.social) for (const [k, v] of Object.entries(o.social)) if (want[k as keyof typeof want] !== v) out.push(`${name}: social.${k}=${v}, catalogue ${want[k as keyof typeof want]}`);
+    if (o.history?.timesOrdered !== undefined && o.history.timesOrdered !== times) out.push(`${name}: history says ${o.history.timesOrdered}, real ${times}`);
+  }
+  return out;
+}
+
 /**
  * Words that contradict the cards. Checks the reply text (with dish names taken out) and each
  * card's "why this": a spice word below or above the real spice, "for N" when a card feeds fewer,
@@ -362,6 +576,17 @@ export function honesty(orders: OrdersService, reply: AgentReply): string[] {
   let text = reply.text;
   for (const i of info) for (const x of i.ds) text = text.split(x.d.name).join(" ");
   text = text.replace(/Left out anything with[^.]*\./g, " ");
+  // Round 7: with up to seven cards, a group part ("mild for the kids") is checked as what it is:
+  // every card must have a main dish at or below that spice for them. Then it is taken out of
+  // the whole-reply spice check below, which is about the cards' overall spice.
+  for (const m of text.matchAll(/\b(no spice|mild)\s+for\s+(?:the|your|\d)\b/gi)) {
+    const lvl = m[1]!.toLowerCase() === "mild" ? 1 : 0;
+    for (const i of info) {
+      const core = i.ds.filter((x) => !SIDES.includes(x.d.course));
+      if (!(core.length ? core : i.ds).some((x) => x.d.spiceLevel <= lvl)) out.push(`text says "${m[0]}" but ${i.o.restaurant.name} has nothing that mild`);
+    }
+  }
+  text = text.replace(/\b(?:no spice|mild)\s+for\s+(?:the|your|\d)\b/gi, " ");
   const claims = claimedSpice(text);
   if (claims.length) {
     const hi = Math.max(...info.map((i) => i.hottest));

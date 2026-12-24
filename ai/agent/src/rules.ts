@@ -7,6 +7,7 @@ import { understand, canonicalise, type LanguageContext } from "./language/under
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
+import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -297,6 +298,15 @@ export interface Plan {
   candidates: Candidate[];
   /** Restaurants the menu tools returned anything from (open, in range). */
   restaurantIds: string[];
+  /** Round 7: at most one runner-up per restaurant, with a different main dish. Fills a longer list. */
+  alternates?: Candidate[];
+  /** The customer named exact dishes and quantities: no list, at most two places that have them. */
+  exact?: boolean;
+}
+
+/** The main dishes of a candidate, ignoring sides and quantities. */
+function mainKey(c: Candidate): string {
+  return c.lines.filter((l) => !l.side && !["bread", "drink", "side", "dessert"].includes(l.hit.dish.course)).map((l) => l.hit.dish.id).sort().join(",");
 }
 
 type Lines = Array<{ hit: DishHit; qty: number; side?: boolean }>;
@@ -373,7 +383,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
 
   if (req.exact?.length) {
     const exact = exactCandidates(ctx, req, byRest);
-    if (exact.length) return { req, people, candidates: exact, restaurantIds };
+    if (exact.length) return { req, people, candidates: exact, restaurantIds, exact: true };
   }
 
   const target = req.spice?.target ?? profile.spiceLevel;
@@ -421,6 +431,10 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     !namedDish || lines.every((l) => isSideLine(l) || (forms.length ? isForm(l.hit) : matchesKeywords(l.hit, req.keywords)));
 
   const candidates: Candidate[] = [];
+  const alternates: Candidate[] = [];
+  const askWords = [...new Set([...req.keywords, ...forms])].filter((k) => k.length > 2);
+  const linesFit = (lines: Lines) =>
+    Math.max(0, ...lines.filter((l) => !isSideLine(l)).map((l) => (req.named?.includes(cleanName(l.hit.dish.name)) ? 10 : 0) + askWords.filter((k) => l.hit.dish.name.toLowerCase().includes(k)).length));
   for (const [rid, rh] of byRest) {
     const anchors = rh.filter(anchorOk);
     const km = rh[0]!.distanceKm;
@@ -506,6 +520,8 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     }
     combos.push(...baseFix);
     let best: Candidate | undefined;
+    // Round 7: the best combo with a different main dish, for a second row from this place.
+    const scored: Candidate[] = [];
     const eta = etaMinutes(ctx, rh[0]!);
     for (const lines of combos) {
       if (mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
@@ -550,15 +566,29 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       if (req.cheaper || req.cheapest) score -= (req.cheapest ? 10 : 1) * (est / 10000);
       else if (req.budgetPaise) score += 2 * (est / req.budgetPaise); // a fuller meal for the money
       else if (softBudget && est > softBudget) score -= 2;
-      if (!best || score > best.score) {
-        best = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
-      }
+      const cand = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
+      scored.push(cand);
+      if (!best || score > best.score) best = cand;
     }
-    if (best) candidates.push(best);
+    if (best) {
+      candidates.push(best);
+      const key = mainKey(best);
+      // A runner-up must carry the asked-for dish as fully as the best does (no Veg Stew for "chicken stew").
+      const bestFit = linesFit(best.lines);
+      const second = scored
+        .filter((c) => c !== best && mainKey(c) !== key && linesFit(c.lines) >= bestFit)
+        .sort((a, b) => b.score - a.score || a.estPaise - b.estPaise)[0];
+      if (second) alternates.push(second);
+    }
   }
   candidates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
-  if (req.fastest) return { req, people, candidates: fastestOnly(ctx, hits, candidates), restaurantIds };
-  return { req, people, candidates, restaurantIds };
+  alternates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
+  if (req.fastest) {
+    const fast = fastestOnly(ctx, hits, candidates);
+    const ids = new Set(fast.map((c) => c.restaurantId));
+    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds };
+  }
+  return { req, people, candidates, alternates, restaurantIds };
 }
 
 /**
@@ -602,14 +632,64 @@ function whyFor(q: Quote, spice: number, extra: string[], saidSpice: boolean): s
   return [...s, `${rupees(q.bill.grandTotalPaise)} all in`, `${formatEta(q)}`, ...extra].join(", ");
 }
 
-/** Quotes the best candidates (from different restaurants) and hydrates cards. */
+/**
+ * How much of what was asked a card's main dishes carry by name: the most asked words any one main
+ * dish has in its name ("Butter Chicken" has both of "butter chicken"; a Chicken Biryani has one).
+ * Ranking uses this before the match score, so the hero is always the dish that was asked for.
+ */
+function askedFit(tools: GuardedTools, req: ParsedRequest): ((c: OptionCard) => number) | undefined {
+  const words = [...new Set([...req.keywords, ...(req.dishForms ?? [])])].filter((k) => k.length > 2);
+  const named = req.named ?? [];
+  if (!words.length && !named.length) return undefined;
+  return (c) =>
+    Math.max(
+      0,
+      ...c.dishes
+        .filter((d) => !["bread", "drink", "side", "dessert"].includes(tools.dishCourse(d.dishId) ?? "main"))
+        .map((d) => (named.includes(cleanName(d.name)) ? 10 : 0) + words.filter((k) => new RegExp(`\\b${escapeRe(k)}`).test(d.name.toLowerCase())).length),
+    );
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Most rows a choice reply returns (decision 0004: one hero plus up to six). */
+export const MAX_OPTIONS = 7;
+
+/**
+ * Quotes the best candidates and hydrates cards. Only what is returned is quoted (plus any that
+ * fail a guard or the budget, which are skipped).
+ * max <= 2: the best from different restaurants (the old two-card behaviour).
+ * max > 2 (round 7): different restaurants first, the cheapest and the closest kept in the set
+ * so the price and ETA sorts mean something, then a second dish from places already shown,
+ * never more than two rows from one restaurant.
+ */
 export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclude = new Set<string>()): OptionCard[] {
   const cards: OptionCard[] = [];
-  const used = new Set<string>();
+  const used = new Map<string, number>();
   const usualRests = new Set(tools.getUsuals().map((u) => u.restaurantId));
-  for (const c of plan.candidates) {
+  const pool = plan.candidates.filter((c) => !exclude.has(c.restaurantId));
+  let order: Candidate[] = pool;
+  if (max > 2) {
+    const chosen = pool.slice(0, max);
+    // Only a near-the-cut candidate may be swapped in, so variety never brings in a weak meal.
+    const cut = chosen[chosen.length - 1]?.score ?? 0;
+    const swapIn = (c: Candidate | undefined, at: number) => {
+      if (!c || chosen.includes(c) || chosen.length < max || c.score < cut - 2) return;
+      chosen[at] = c;
+    };
+    swapIn([...pool].sort((a, b) => a.estPaise - b.estPaise)[0], max - 1);
+    swapIn([...pool].sort((a, b) => a.lines[0]!.hit.distanceKm - b.lines[0]!.hit.distanceKm)[0], max - 2);
+    const alts = (plan.alternates ?? []).filter((c) => !exclude.has(c.restaurantId));
+    order = [...chosen, ...pool.filter((c) => !chosen.includes(c)), ...alts];
+  }
+  for (const c of order) {
     if (cards.length >= max) break;
-    if (used.has(c.restaurantId) || exclude.has(c.restaurantId)) continue;
+    const n = used.get(c.restaurantId) ?? 0;
+    // A second row from one place only once every first row is in, and never a third.
+    if (max <= 2 ? n >= 1 : n >= 2 || (n === 1 && !plan.alternates?.includes(c))) continue;
+    if (n === 0 && plan.alternates?.includes(c)) continue;
     // Last check before a card exists, whatever produced the candidate.
     if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) continue;
     let q: Quote;
@@ -621,7 +701,7 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
       continue;
     }
     if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) continue;
-    used.add(c.restaurantId);
+    used.set(c.restaurantId, n + 1);
     const mains = c.lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
     const spice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / Math.max(1, mains.length);
     const extra: string[] = [];
@@ -744,7 +824,7 @@ export function capToBudget(tools: GuardedTools, reply: AgentReply, budgetPaise:
   for (const o of over) tools.state.options.delete(o.optionId);
   tools.state.lastOptionIds = fits.map((o) => o.optionId);
   if (fits.length) {
-    return { ...reply, options: fits, text: reply.text.replace(/^Two good fits/, "Only one thing fits").replace(/Here are your usuals\.[^.]*\./, "Here's your usual.") };
+    return { ...reply, options: fits, text: reply.text.replace(/^Two good fits/, "Only one thing fits").replace(/^\d+ fit\b/, `${fits.length} fit`).replace(/Here are your usuals\.[^.]*\./, "Here's your usual.") };
   }
   const closest = over[0]!;
   const total = closest.bill.grandTotalPaise;
@@ -766,7 +846,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
   if (parsed.kind === "greeting") {
     const first = tools.customer.name.split(" ")[0];
     return {
-      text: `Hi ${first}! Tell me what you feel like, for example "dinner for two under 800, medium spicy". I'll show you two options with every rupee up front.`,
+      text: `Hi ${first}! Tell me what you feel like, for example "dinner for two under 800, medium spicy". I'll show you the best fit first, with every rupee up front.`,
       suggestions: DEFAULT_SUGGESTIONS,
     };
   }
@@ -823,12 +903,17 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     // No usual yet: say so, then suggest something that fits the profile.
     tools.state.lastRequest = { ...parsed, kind: "order" };
     const plan = planCandidates(ctx, { ...parsed, kind: "order" });
-    const options = quoteTopOptions(tools, plan);
+    let options = quoteTopOptions(tools, plan, MAX_OPTIONS);
+    if (options.length) {
+      const order = options.map((o) => o.optionId);
+      annotateTrust(tools, options, { budgetPaise: parsed.budgetPaise, people: plan.people, plannerRank: (c) => order.indexOf(c.optionId) });
+      options = rankOptions(options);
+    }
     tools.state.lastOptionIds = options.map((c) => c.optionId);
     return withFiltered(
       {
         text: options.length
-          ? `You don't have a usual with us yet. Based on your taste, here are two picks.`
+          ? `You don't have a usual with us yet. Based on your taste, here ${options.length === 1 ? "is one pick" : `are ${options.length} picks, best first`}.`
           : `You don't have a usual with us yet. Tell me what you feel like and I'll find it.`,
         options: options.length ? options : undefined,
         suggestions: DEFAULT_SUGGESTIONS.slice(1),
@@ -874,7 +959,9 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
       if (q) exclude.add(q.restaurantId);
     }
   }
-  let options = quoteTopOptions(tools, plan, 2, exclude);
+  // Round 7: a ranked list (hero + up to six) whenever the request allows choice; exact orders keep two.
+  const max = plan.exact ? 2 : MAX_OPTIONS;
+  let options = quoteTopOptions(tools, plan, max, exclude);
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
@@ -889,7 +976,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
         return !parsed.spice || side || (d.spiceLevel >= parsed.spice.min && d.spiceLevel <= parsed.spice.max);
       }) &&
       (!parsed.jain || card.dishes.every((d) => /jain/i.test(d.name)));
-    if (card && fits) options = [card, ...options.filter((o) => o.restaurant.id !== card.restaurant.id)].slice(0, 2);
+    if (card && fits) options = [card, ...options.filter((o) => o.restaurant.id !== card.restaurant.id)].slice(0, max);
   }
 
   // A named dish only comes a notch hotter (or milder) than asked: show it and say so, rather than "nothing fits".
@@ -899,7 +986,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     const wider = { ...s, min: clampSpice(s.min - (s.min >= 3 ? 1 : 0)), max: clampSpice(s.max + (s.max <= 1 ? 1 : 0)) };
     if (wider.min !== s.min || wider.max !== s.max) {
       const p2 = planCandidates(ctx, { ...parsed, spice: wider });
-      const o2 = quoteTopOptions(tools, p2, 2, exclude);
+      const o2 = quoteTopOptions(tools, p2, max, exclude);
       if (o2.length) {
         options = o2;
         const these = o2.length === 1 ? "this is" : "these are";
@@ -908,6 +995,35 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     }
   }
 
+  // Trust (decision 0004): real checks on every card, then best first. A request that said
+  // "fastest" or "cheapest" is sorted that way; exact orders keep the planner's order.
+  if (options.length) {
+    const plannerOrder = options.map((o) => o.optionId);
+    annotateTrust(tools, options, {
+      budgetPaise: parsed.budgetPaise,
+      spice: parsed.spice,
+      people: plan.people,
+      jain: parsed.jain,
+      vegan: parsed.vegan,
+      plannerRank: (c) => plannerOrder.indexOf(c.optionId),
+    });
+    const fit = askedFit(tools, parsed);
+    if (!plan.exact) options = rankOptions(options, parsed.fastest ? "fastest" : parsed.cheapest ? "cheapest" : "match", fit);
+    // A named dish: when the best row has it by name, rows without any asked word in a dish name go.
+    if (fit && options.length > 1 && fit(options[0]!) > 0) {
+      const keep = options.filter((o) => fit(o) > 0);
+      for (const o of options) if (!keep.includes(o)) tools.state.options.delete(o.optionId);
+      options = keep;
+    }
+    // "Cheapest" means cheap: only rows within 15% of the cheapest total stay.
+    if (parsed.cheapest && options.length > 1) {
+      const floor = options[0]!.bill.grandTotalPaise;
+      const keep = options.filter((o) => o.bill.grandTotalPaise <= floor * 1.15);
+      for (const o of options) if (!keep.includes(o)) tools.state.options.delete(o.optionId);
+      options = keep;
+    }
+    refreshReasons(options);
+  }
   tools.state.lastOptionIds = options.map((c) => c.optionId);
   const filtered = filterLine(tools.ruledOut(plan.restaurantIds));
   if (!options.length) {
@@ -930,16 +1046,18 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     extra: askExtras(parsed),
   });
   const exactly = parsed.exact?.length && plan.candidates[0]?.score !== undefined && plan.candidates[0].score > 50;
-  const lead = exactly
-    ? "Here's exactly what you asked for:"
-    : options.length === 2
-      ? `Two good fits${ask ? ` ${ask}` : ""}${parsed.fastest ? ", fastest first" : parsed.cheapest ? ", cheapest first" : ""}:`
-      : `Only one thing fits${ask ? ` ${ask}` : ""}:`;
+  const hero = options[0]!;
+  const sorted = parsed.fastest ? ", fastest first" : parsed.cheapest ? ", cheapest first" : "";
+  const text = exactly
+    ? "Here's exactly what you asked for: every fee is included in the total. Tap one to order."
+    : options.length >= 2
+      ? `${options.length} fit${ask ? ` ${ask}` : ""}${sorted}. ${parsed.fastest || parsed.cheapest ? "First" : "Best for you"}: ${hero.headline}, ${rupees(hero.bill.grandTotalPaise)} all in; every fee is included. Tap one to order.`
+      : `Only one thing fits${ask ? ` ${ask}` : ""}: every fee is included in the total. Tap one to order.`;
   return withFiltered(
     {
-      text: `${dietNote ? `${dietNote} ` : ""}${lead} every fee is included in the total. Tap one to order.`,
+      text: `${dietNote ? `${dietNote} ` : ""}${text}`,
       options,
-      suggestions: options.length === 2 ? ["Less spicy", "Cheaper", "Something else"] : ["Raise the budget", "Something else"],
+      suggestions: options.length >= 2 ? ["Less spicy", "Cheaper", "Something else"] : ["Raise the budget", "Something else"],
     },
     filtered,
   );

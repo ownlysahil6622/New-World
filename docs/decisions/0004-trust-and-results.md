@@ -1,6 +1,6 @@
 # 0004 — Simple enough for anyone, results you can trust
 
-- **Date:** 2026-12-24 · **Decided by:** Steve · **Status:** next round, after the 2030 visual redesign (Sahil asked to finish that first)
+- **Date:** 2026-12-24 · **Decided by:** Steve · **Branch:** round7/trust-and-results (after the Ember redesign shipped)
 
 ## What Sahil said
 
@@ -52,3 +52,13 @@ demo numbers into the "Checked for you" list, which is only real checks.
   - `social?: { rating?: number; ratingCount?: number; ordersThisWeek?: number; restaurantRating?: number; onTimePct?: number; hygiene?: "A" | "B" }`
   - `history?: { timesOrdered?: number }`
 - `AgentReply.options` may hold up to **7**, ranked best first. `options[0]` is the hero.
+
+## Later calls (Steve, after Jony's design)
+
+- **Design approved** (docs/design/trust-results-spec.md, mockup `?s=results` / `?s=trust`): compact "Best for you"
+  hero plus 6 rows, sorts re-rank on the device, and a tap opens the trust sheet (it never silently selects).
+- **The match % must add up in front of you.** `match.parts` sum exactly to `match.score`: Spice 30, Budget 25,
+  History 25, Asked-for 20. No hidden "starting point".
+- **Every row reason is a checkable fact** ("₹76 under budget", "Ordered 2 times", "Fastest: 22–32 min"), never a
+  vibe ("Quick and mild").
+- Dish-level reviews are not needed yet: the sheet says "About this kitchen" honestly.

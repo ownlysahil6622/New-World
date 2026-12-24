@@ -107,7 +107,7 @@ Springs are CSS `linear()` curves in the tokens; no JS animation library needed.
 | **Orb** | Sizes 28 (speaker mark), 64 (dock), 180–208 (stage). Layers: halo, body radial, conic swirl (soft-light), mind swirl, sheen. States idle/listening/thinking/speaking per spec v2 §3. 88px hit area in the dock. |
 | **Dock** | The one bottom surface: glass capsule, 76 high, radius 38, 14 from edges. Left "Browse", centre orb (raised 26), right "Type". Labels always shown. |
 | **Answer surface** | No bubbles. Your words: one right-aligned italic line, ink-3. Agent: mini orb + one title-size sentence. Understood facts as chips (allergy chips locked, rose). |
-| **Option surface** | 300 wide, radius 32, bg-2, float shadow. Art 196 high, full bleed, "1"/"2" glass disc, "Illustration" label. Eyebrow (restaurant · km), name 23, one why line, price 40 + "all-in · ETA", "This one" solid ink button. Horizontal snap, next one peeks. |
+| **Option surface** | *Replaced in round 7 by the hero + ranked rows: see `trust-results-spec.md`.* Was: 300 wide, radius 32, bg-2, float shadow. Art 196 high, full bleed, "1"/"2" glass disc, "Illustration" label. Eyebrow (restaurant · km), name 23, one why line, price 40 + "all-in · ETA", "This one" solid ink button. Horizontal snap, next one peeks. |
 | **Dish sheet** | Art 300 full bleed with grabber and "Close" on it. Name, description, three fact tiles (people, spice, diet), allergy answer first in ok-ink. Fixed bar: stepper + "Order this · ₹X". |
 | **Bill** | Strong glass sheet. "Test payment" stripe pill, hero total, all fee rows (₹0 in ok-ink), where/when well, fixed ember "Pay ₹X". |
 | **Chips** | 32 high (44 hit area when tappable), filled not outlined: plain = ink 12%, allergy = rose + lock. |
@@ -121,7 +121,7 @@ Springs are CSS `linear()` curves in the tokens; no JS animation library needed.
 - **Home:** top 490px is the dish, full bleed behind the status bar. Over its lower third: eyebrow (day · time · area), display question, one meta line, "₹203 all-in · 20 min · why", Yes (solid) + Something else (glass). Below: "Or, for tonight" rail of 4 ideas (128 art, name, all-in price). One-line voice hint above the dock. "You" as a glass label top right.
 - **Listening:** the dish blurs into colour behind; orb 208 at centre top; transcript in title size below it, unfinished words ink-3 with a saffron caret; "Cancel" and language chip on top.
 - **Thinking:** same stage, orb turns Mind; transcript final; understood facts arrive as chips one by one; shimmer line "Checking what's open near you".
-- **Answer:** your words, agent sentence, fact chips, two option surfaces, page dots, dock.
+- **Answer (round 7):** best-for-you hero, six ranked rows, four sorts, fixed order bar. See `trust-results-spec.md`.
 - **Dish details:** sheet over the dimmed answer.
 - **Bill and pay:** glass sheet over the blurred dish.
 - **Tracker:** map, live pill expanded, glass card.

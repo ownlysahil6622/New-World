@@ -53,7 +53,7 @@ test("Hinglish request: Haiku reads intent, code builds quoted cards, Haiku writ
   const res = await say("cus_demo", "do logon ke liye dinner, 800 tak, zyada spicy nahi");
   assert.equal(res.mode, "llm");
   const opts = res.reply.options ?? [];
-  assert.equal(opts.length, 2);
+  assert.ok(opts.length >= 2 && opts.length <= 7);
   for (const o of opts) {
     assert.deepEqual(o.bill, orders._quotes.get(o.quoteId)!.bill, "every rupee comes from a stored quote");
     assert.ok(o.bill.grandTotalPaise <= 80000);
@@ -120,7 +120,7 @@ test("bad model output never reaches the customer: garbage JSON falls back to ru
   const { say, logs } = setup(() => ({ text: "sure! here's some food" }));
   const res = await say("cus_demo", "Dinner for two under ₹800, medium spicy");
   assert.equal(res.mode, "rules");
-  assert.equal(res.reply.options?.length, 2);
+  assert.ok((res.reply.options?.length ?? 0) >= 2 && (res.reply.options?.length ?? 0) <= 7);
   assert.equal(logs.at(-1)!.fellBack, true);
 });
 

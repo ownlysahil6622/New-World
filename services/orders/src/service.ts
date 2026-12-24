@@ -591,7 +591,14 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           score -= Math.abs(d.spiceLevel - tp.spiceLevel);
           score -= km * 0.3;
           scored.push({
-            hit: { dish: d, restaurant: { id: r.id, name: r.name, area: r.area, cuisines: r.cuisines }, distanceKm: km },
+            hit: {
+              dish: d,
+              restaurant: {
+                id: r.id, name: r.name, area: r.area, cuisines: r.cuisines,
+                rating: r.rating, ratingCount: r.ratingCount, onTimePct: r.onTimePct, hygiene: r.hygiene,
+              },
+              distanceKm: km,
+            },
             score,
           });
         }

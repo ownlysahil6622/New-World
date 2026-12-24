@@ -64,6 +64,19 @@ function readJson<T>(rel: string): T {
 
 export interface FakeOrdersOptions {
   now?: () => Date;
+  /**
+   * Round 7: add sample trust data (decision 0004) the way the seed does: dish rating, ratingCount,
+   * ordersThisWeek; restaurant rating, ratingCount, onTimePct, hygiene, reviews. Deterministic
+   * (hash of the id), so evals are stable. Off by default: the agent must work without it.
+   */
+  demoData?: boolean;
+}
+
+/** Deterministic 0..1 from a string (FNV-1a). */
+function unit(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10_000) / 10_000;
 }
 
 export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersService & {
@@ -96,10 +109,26 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     taste = new Map();
     for (const r of seedR.restaurants) {
       const { dishes: ds, packagingFeeRupees, ...rest } = r;
-      restaurants.set(r.id, { ...rest, packagingFeePaise: packagingFeeRupees * 100 });
+      const demoR = opts.demoData
+        ? {
+            rating: Math.round((3.8 + 1.1 * unit(`${r.id}:r`)) * 10) / 10,
+            ratingCount: 200 + Math.round(4800 * unit(`${r.id}:n`)),
+            onTimePct: 82 + Math.round(16 * unit(`${r.id}:t`)),
+            hygiene: (unit(`${r.id}:h`) < 0.7 ? "A" : "B") as "A" | "B",
+            reviews: [{ dishId: ds[0]?.id, name: "Sample reviewer", stars: 4, text: "Sample review text." }],
+          }
+        : {};
+      restaurants.set(r.id, { ...rest, packagingFeePaise: packagingFeeRupees * 100, ...demoR });
       for (const d of ds) {
         const { priceRupees, ...drest } = d;
-        dishes.set(d.id, { ...drest, restaurantId: r.id, pricePaise: priceRupees * 100 });
+        const demoD = opts.demoData
+          ? {
+              rating: Math.round((3.6 + 1.3 * unit(`${d.id}:r`)) * 10) / 10,
+              ratingCount: 20 + Math.round(2400 * unit(`${d.id}:n`)),
+              ordersThisWeek: 3 + Math.round(400 * unit(`${d.id}:w`)),
+            }
+          : {};
+        dishes.set(d.id, { ...drest, restaurantId: r.id, pricePaise: priceRupees * 100, ...demoD });
       }
     }
     for (const c of seedC.customers) {

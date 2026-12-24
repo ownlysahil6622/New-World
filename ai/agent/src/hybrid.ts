@@ -186,6 +186,7 @@ function notesFor(ctx: PlanContext, parsed: ParsedRequest, reply: AgentReply): s
   if (parsed.jain) notes.push("Jain dishes only.");
   else if (s.dietOverride === "veg" || ctx.tools.customer.tasteProfile.diet === "veg") notes.push("Veg only.");
   if (!reply.options?.length) notes.push("Nothing fits what they asked.");
+  else if (reply.options.length > 2) notes.push(`${reply.options.length} options, ranked best first. Say how many fit and name option 1 as the best for them, with its total.`);
   const dietNote = reply.text.match(/^You're set to [^.;]+/)?.[0];
   if (dietNote) notes.push(`Say first: ${dietNote}.`);
   if (NO_USUAL.test(reply.text)) notes.push("Say first: they have no usual with us yet.");
