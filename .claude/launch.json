@@ -79,6 +79,25 @@
         "TRACKING_SPEED": "300"
       },
       "port": 3440
+    },
+    {
+      "name": "web-3450",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@newworld/web",
+        "--",
+        "-p",
+        "3450"
+      ],
+      "env": {
+        "AGENT_MODE": "rules",
+        "NEXT_DIST_DIR": ".next-3450",
+        "TRACKING_SPEED": "300"
+      },
+      "port": 3450
     }
   ]
 }
