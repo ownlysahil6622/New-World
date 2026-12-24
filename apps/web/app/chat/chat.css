@@ -183,7 +183,9 @@ a { color: inherit; }
 }
 :root { --kb: 0px; }
 /* Content fades out behind the dock, so the hint, chips and dock never sit on busy content. */
-.app::after { content: ""; position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; height: calc(var(--dock-space) + 110px + var(--kb)); background: linear-gradient(180deg, transparent, var(--nw-bg) 62%); pointer-events: none; }
+/* --pinned-h is measured in Chat.tsx: the full height of the pinned stack (cart bar, chips, "This one", dock).
+   Short fade, then solid, so nothing ever reads through the chips or the pinned bar. */
+.app::after { content: ""; position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; height: calc(var(--pinned-h, calc(var(--dock-space) + 72px + var(--kb))) + 36px); background: linear-gradient(180deg, color-mix(in srgb, var(--nw-bg) 0%, transparent) 0, var(--nw-bg) 36px); pointer-events: none; }
 .top {
   position: absolute; z-index: 10; top: 0; left: 0; right: 0; height: calc(var(--safe-top) + 60px); padding: var(--safe-top) 16px 0 20px;
   display: flex; align-items: center; justify-content: space-between; pointer-events: none;
@@ -198,7 +200,7 @@ a { color: inherit; }
 .app[data-home]:has(.moment) .top__you { background: rgba(10, 8, 7, 0.45); color: #F8F2EA; box-shadow: inset 0 0 0 0.5px rgba(255, 238, 222, 0.18); }
 .stage {
   position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
-  padding: calc(var(--safe-top) + 64px) 0 calc(var(--dock-space) + 150px + var(--kb));
+  padding: calc(var(--safe-top) + 64px) 0 calc(var(--pinned-h, calc(var(--dock-space) + 150px + var(--kb))) + 28px);
 }
 .stage::-webkit-scrollbar { display: none; }
 .app[data-home] .stage { padding-top: 0; }
@@ -356,8 +358,6 @@ a { color: inherit; }
 .pickbar__btn { width: 100%; }
 .pickbar__n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 0.8125rem; font-weight: 720; }
 .pickbar__sep { opacity: 0.45; }
-.app[data-pick] .stage { padding-bottom: calc(var(--dock-space) + 230px + var(--kb)); }
-.app[data-pick]::after { height: calc(var(--dock-space) + 170px + var(--kb)); }
 .above__hint { text-align: center; padding: 0 var(--nw-gutter); }
 .quick { display: flex; gap: 8px; overflow-x: auto; padding: 0 var(--nw-gutter); scrollbar-width: none; }
 .quick::-webkit-scrollbar { display: none; }

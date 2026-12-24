@@ -2,7 +2,7 @@
 // The 2030 home. It comes to you first with one good guess; you answer with your voice or a tap;
 // every rupee is on the card, and only your tap pays.
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { AgentReply, CartLine, ChatInput, ConfirmationCard, Customer, OptionCard, Order, Payment, Usual } from "@newworld/orders/types";
 import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type Nudge, type PastOrder, type ProfileInput } from "../../lib/api";
 import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
@@ -242,6 +242,36 @@ export default function Chat() {
     return () => ro.disconnect();
   }, [showBigControl]);
 
+  /**
+   * Everything pinned at the bottom (cart bar, quick replies, "This one", the dock) is measured,
+   * and the conversation gets that much room below its last line, so no content ever sits under it.
+   */
+  const appRef = useRef<HTMLDivElement>(null);
+  const aboveRef = useRef<HTMLDivElement>(null);
+  const measurePinned = useCallback(() => {
+    const app = appRef.current;
+    const above = aboveRef.current;
+    if (!app || !above) return;
+    const h = Math.max(0, Math.round(app.getBoundingClientRect().bottom - above.getBoundingClientRect().top));
+    if (app.style.getPropertyValue("--pinned-h") !== `${h}px`) app.style.setProperty("--pinned-h", `${h}px`);
+  }, []);
+  useLayoutEffect(measurePinned);
+  useEffect(() => {
+    const above = aboveRef.current;
+    if (!above || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measurePinned);
+    ro.observe(above);
+    if (appRef.current) ro.observe(appRef.current);
+    const vv = window.visualViewport;
+    window.addEventListener("resize", measurePinned);
+    vv?.addEventListener("resize", measurePinned);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measurePinned);
+      vv?.removeEventListener("resize", measurePinned);
+    };
+  }, [measurePinned]);
+
   const push = useCallback((...m: NewMsg[]) => {
     // Ids made outside the updater: React may run an updater twice in development.
     const items = m.map((x) => ({ id: mid(), at: nowIso(), ...x }) as Msg);
@@ -259,7 +289,9 @@ export default function Chat() {
       // Anything mid-flight when the page died settles back to a tappable state.
       const list = saved.msgs.map((m): Msg => {
         if (m.kind === "you" && m.state === "sending") return { ...m, state: "failed" };
-        if (m.kind === "confirm" && m.state === "paying") return { ...m, state: "default" };
+        // A bill from an earlier visit never opens itself: it stays folded ("Tap to open"),
+        // and opening it re-prices the lines before Pay is live. Only a bill tapped this session opens the sheet.
+        if (m.kind === "confirm" && m.state !== "paid") return { ...m, state: m.state === "paying" ? "default" : m.state, dismissed: true, expanded: false, pulse: undefined };
         return m;
       });
       seq = Math.max(seq, ...list.map((m) => Number(m.id.slice(1)) || 0));
@@ -1098,6 +1130,11 @@ export default function Chat() {
     if (lastCard?.kind === "confirm" && lastCard.state === "default" && yes) {
       // Spoken yes on the confirmation card: pulse Pay once. Payment is always a tap.
       push({ kind: "you", text: t, state: "sent" });
+      if (lastCard.dismissed) {
+        // A folded (possibly stale) bill: re-price it before Pay is live, never just pulse it open.
+        voice.clear();
+        return void reopenBill(lastCard.id);
+      }
       patch(lastCard.id, "confirm", (c) => ({ pulse: (c.pulse ?? 0) + 1, dismissed: false }));
       voice.clear();
       return;
@@ -1313,7 +1350,7 @@ export default function Chat() {
   };
 
   return (
-    <div className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined}>
       {!needsSetup && (
         <header className="top">
           <p className="top__brand">
@@ -1396,7 +1433,7 @@ export default function Chat() {
         )}
       </main>
 
-      <div className="above">
+      <div ref={aboveRef} className="above">
         {firstRun && !needsSetup && (
           <FirstRunNote
             onClose={() => {
