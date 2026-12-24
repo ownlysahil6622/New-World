@@ -27,6 +27,7 @@ import {
   travelMinutes,
 } from "./pricing.ts";
 import { ALLERGENS, DIETS, loadCatalogue, type Catalogue } from "./seed.ts";
+import { checkGroupAssignments } from "./group.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
   Allergen,
@@ -37,10 +38,13 @@ import type {
   Customer,
   Diet,
   Dish,
+  DoorAnswer,
+  DoorAnswerResponse,
   DishHit,
   IssueKind,
   LatLng,
   MenuSearchQuery,
+  NotForMeReason,
   Order,
   OrderEvent,
   OrderHistoryEntry,
@@ -59,6 +63,7 @@ import type {
   TasteEditSignal,
   TasteInsight,
   TasteInsights,
+  TasteNote,
   TasteProfile,
   Usual,
   WalletEntry,
@@ -118,6 +123,11 @@ export interface OrdersServiceImpl extends OrdersService {
   reportIssue(customerId: string, orderId: string, kind: IssueKind, note?: string): ReportIssueResponse;
   /** The customer's wallet: balance and entries, newest first. Unknown customer: not_found. */
   getWallet(customerId: string): WalletResponse;
+  /**
+   * Dev and tests only (the route is 404 in production): closes a kitchen for the rest of the day,
+   * or reopens it, until the next reset(). Lets a test reach "your usual kitchen is closed".
+   */
+  setKitchenClosed(restaurantId: string, closed: boolean): void;
 }
 
 export interface ServiceArea {
@@ -216,6 +226,31 @@ const RIDERS: Rider[] = [
   { name: "Suresh", vehicle: "Scooter KA 51 HX 3090 (fake)", phoneMasked: "+91 9•••• ••163" },
 ];
 const MAX_NOTE_CHARS = 280;
+const MAX_NOTES = 200;
+
+const NOT_FOR_ME_REASONS = ["too_spicy", "too_bland", "too_oily", "too_small"] as const;
+const REASON_WORDS: Record<NotForMeReason, string> = {
+  too_spicy: "too spicy",
+  too_bland: "too bland",
+  too_oily: "too oily",
+  too_small: "too small",
+};
+
+/** Validates a door answer from the wire. Throws bad_request. */
+function parseDoorAnswer(answer: unknown): DoorAnswer {
+  const a = answer as { kind?: unknown; reason?: unknown } | null;
+  if (!a || typeof a !== "object") throw new OrdersError("bad_request", "answer is required.");
+  if (a.kind === "loved" || a.kind === "something_wrong") return { kind: a.kind };
+  if (a.kind === "not_for_me") {
+    if (a.reason === undefined || a.reason === null) return { kind: "not_for_me" };
+    if (!(NOT_FOR_ME_REASONS as readonly unknown[]).includes(a.reason))
+      throw new OrdersError("bad_request", `reason must be one of: ${NOT_FOR_ME_REASONS.join(", ")}.`);
+    return { kind: "not_for_me", reason: a.reason as NotForMeReason };
+  }
+  throw new OrdersError("bad_request", "answer.kind must be loved, not_for_me or something_wrong.");
+}
+
+const MAIN_COURSE_RANK: Record<string, number> = { main: 0, combo: 0, rice: 1, starter: 2, bread: 3, side: 4, dessert: 5, drink: 6 };
 const MAX_WALLET_ENTRIES = 50;
 
 const ISSUE_WORDS: Record<IssueKind, string> = {
@@ -258,6 +293,8 @@ interface State {
   taste: Map<string, TasteMemory>;
   /** Wallet per customer (round 4). Missing in state saved before round 4: starts empty. */
   wallets: Map<string, Wallet>;
+  /** Taste notes per customer, newest first (round 8). Missing in older saved state: starts empty. */
+  notes: Map<string, TasteNote[]>;
 }
 
 function trackingSpeedFromEnv(): number {
@@ -278,6 +315,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   const iso = (ms: number) => new Date(ms).toISOString();
 
   let s: State = init();
+  /** Opening hours of kitchens closed by setKitchenClosed, to reopen them. */
+  const savedHours = new Map<string, { open: string; close: string }>();
 
   function init(): State {
     const cat = loadCatalogue(opts.restaurants, opts.customers);
@@ -317,6 +356,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       payments: new Map(),
       taste: new Map(),
       wallets: new Map(),
+      notes: new Map(),
     };
   }
 
@@ -480,6 +520,11 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       o.status = step.status;
       if (step.status === "delivered" && !o.deliveredAt) o.deliveredAt = iso(at);
     }
+    if (o.status === "delivered" && o.minutesEarly === undefined && o.deliveredAt) {
+      // In demo minutes (the tracking clock is compressed): ETA's latest minute minus the actual. Negative = late.
+      const tookMin = ((Date.parse(o.deliveredAt) - rec.paidAtMs) * (rec.speed ?? speed)) / 60_000;
+      o.minutesEarly = Math.round(o.eta.maxMinutes - tookMin);
+    }
     if (o.status === "delivered" && !rec.addedToHistory) {
       rec.addedToHistory = true;
       const c = s.customers.get(o.customerId);
@@ -490,6 +535,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         // What the order was worth (credit is a payment, not a cheaper meal): "Order again" and usuals stay honest.
         grandTotalPaise: preCreditTotalPaise(o.bill),
         placedAt: o.createdAt,
+        ...(o.bill.creditPaise ? { creditPaise: o.bill.creditPaise } : {}),
       });
       c?.orderHistory.sort((a, b) => b.placedAt.localeCompare(a.placedAt));
       const r = s.cat.restaurants.get(o.restaurantId);
@@ -519,6 +565,16 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     if (!rec || rec.order.customerId !== customerId) throw new OrdersError("not_found", `No order ${orderId}.`);
     sync(rec);
     return rec;
+  }
+
+  /** The order's main dish: the first main/combo line, else the priciest line. */
+  function mainDishOf(o: Order): { dishId: string; name: string } {
+    const ranked = [...o.lines].sort((a, b) => {
+      const ra = MAIN_COURSE_RANK[s.cat.dishes.get(a.dishId)?.course ?? "side"] ?? 9;
+      const rb = MAIN_COURSE_RANK[s.cat.dishes.get(b.dishId)?.course ?? "side"] ?? 9;
+      return ra - rb || b.lineTotalPaise - a.lineTotalPaise;
+    });
+    return { dishId: ranked[0]!.dishId, name: ranked[0]!.name };
   }
 
   function confirmationCard(o: Order): ConfirmationCard {
@@ -1065,6 +1121,56 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       };
     },
 
+    getTasteNotes(customerId) {
+      mustCustomer(customerId);
+      return structuredClone(s.notes.get(customerId) ?? []);
+    },
+
+    deleteTasteNote(customerId, noteId) {
+      mustCustomer(customerId);
+      const list = s.notes.get(customerId) ?? [];
+      const i = list.findIndex((n) => n.id === noteId);
+      if (i < 0) throw new OrdersError("not_found", `No note ${String(noteId)}.`);
+      list.splice(i, 1);
+      s.notes.set(customerId, list);
+      return structuredClone(list);
+    },
+
+    answerDoor(customerId, orderId, answer) {
+      const a = parseDoorAnswer(answer);
+      const rec = mustOrderFor(orderId, customerId); // not_found for unknown and for someone else's
+      const o = rec.order;
+      if (o.status !== "delivered") throw new OrdersError("not_delivered", "You can answer once the order is delivered.");
+      if (o.doorAnswer) throw new OrdersError("already_reported", "You already told us about this order.");
+      const t = iso(now());
+      o.doorAnswer = { kind: a.kind, at: t };
+      if (a.kind === "something_wrong") return { message: "Sorry. Tell us what went wrong and we'll fix it." };
+      const main = mainDishOf(o);
+      const note: TasteNote = {
+        id: newId("tn"),
+        kind: a.kind === "loved" ? "loved" : "notForMe",
+        ...(a.kind === "not_for_me" && a.reason ? { reason: a.reason } : {}),
+        dishId: main.dishId,
+        restaurantId: o.restaurantId,
+        createdAt: t,
+        source: { type: "door", orderId: o.id },
+      };
+      const list = s.notes.get(customerId) ?? [];
+      list.unshift(note);
+      if (list.length > MAX_NOTES) list.length = MAX_NOTES;
+      s.notes.set(customerId, list);
+      const message =
+        a.kind === "loved"
+          ? `Noted: you loved ${main.name}.`
+          : `Noted: ${main.name} was not for you${a.reason ? ` (${REASON_WORDS[a.reason]})` : ""}. I won't suggest it again.`;
+      return { note: structuredClone(note), message };
+    },
+
+    checkGroupCart(customerId, lines, group, quote) {
+      const c = mustCustomer(customerId);
+      return checkGroupAssignments(c, (id) => s.cat.dishes.get(id), lines, group, quote).checks;
+    },
+
     getWallet(customerId) {
       mustCustomer(customerId);
       syncCustomer(customerId);
@@ -1074,6 +1180,20 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     reset() {
       s = init();
+      savedHours.clear();
+    },
+
+    setKitchenClosed(restaurantId, closed) {
+      const r = s.cat.restaurants.get(restaurantId);
+      if (!r) throw new OrdersError("not_found", `No restaurant ${String(restaurantId)}.`);
+      if (closed) {
+        if (!savedHours.has(restaurantId)) savedHours.set(restaurantId, r.openHours);
+        // A one-minute window at 03:00: closed at every hour a test or demo runs.
+        r.openHours = { open: "03:00", close: "03:01" };
+      } else if (savedHours.has(restaurantId)) {
+        r.openHours = savedHours.get(restaurantId)!;
+        savedHours.delete(restaurantId);
+      }
     },
 
     exportState() {

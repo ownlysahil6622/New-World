@@ -835,3 +835,69 @@ a { color: inherit; }
 .tr__menu { display: block; margin: 18px auto 0; }
 .tr .actionbar__row .stepper { flex: none; }
 .learned__sample { margin-top: 8px; }
+
+/* ============ Round 8 (decision 0005): ready when you open, the door moment, notes, groups ============ */
+/* Ready: the moment, with the reason and what changed; the pinned bar replaces the dock (orb inside). */
+.moment--ready { min-height: calc(100dvh - 150px - var(--safe-bottom)); display: flex; flex-direction: column; justify-content: flex-end; padding-top: calc(var(--safe-top) + 200px); padding-bottom: 28px; }
+.moment--ready .moment__text { display: flex; flex-direction: column; }
+.moment__why { margin-top: 6px; font-size: 0.9375rem; font-weight: 560; color: rgba(248, 242, 234, 0.92); }
+.moment__closed { display: inline-flex; align-self: flex-start; padding: 6px 12px; border-radius: var(--nw-r-pill); background: rgba(10, 8, 7, 0.55); color: #FFC56B; font-size: 0.875rem; font-weight: 620; box-shadow: inset 0 0 0 0.5px rgba(255, 238, 222, 0.18); }
+.readybar { gap: 2px; }
+.readybar__else { align-self: center; min-height: var(--nw-target); padding: 0 16px; font-size: 0.9375rem; font-weight: 620; color: var(--nw-ink-2); }
+
+/* The door moment: calm, full screen, three pinned answers. */
+.door { position: absolute; z-index: 55; inset: 0; display: flex; flex-direction: column; background: var(--nw-bg); animation: fade-in var(--nw-dur-gentle) var(--nw-ease-out); }
+.door__hero { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: calc(var(--safe-top) + 120px) var(--nw-gutter) 20px; color: #F8F2EA; isolation: isolate; overflow: hidden; }
+.door__art { z-index: -1; }
+.door__close { position: absolute; z-index: 3; top: calc(var(--safe-top) + 14px); right: 16px; }
+.door__text { display: flex; flex-direction: column; gap: 6px; }
+.door__eyebrow { display: flex; align-items: center; gap: 8px; color: #6FE39A; }
+.door__eyebrow .ordercard__tick { background: #6FE39A; color: #0B0908; }
+.door__title { margin-top: 4px; }
+.door__sub { font-size: 0.9375rem; font-weight: 540; color: rgba(248, 242, 234, 0.85); }
+.door__saved { color: rgba(248, 242, 234, 0.7); display: inline-flex; align-items: center; gap: 6px; }
+.door__saved::before { content: "✓"; color: #6FE39A; font-weight: 700; }
+.door__q { margin-top: 14px; color: #F8F2EA; }
+.door .actionbar { position: relative; bottom: auto; flex: none; gap: 10px; padding-top: 14px; background: var(--nw-bg); }
+.door__wrong { align-self: center; min-height: var(--nw-target); padding: 0 16px; font-size: 0.9375rem; font-weight: 620; color: var(--nw-ink-2); }
+.door__reasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.door__reasons .pick { justify-content: center; padding: 0 4px; font-size: 0.875rem; }
+.door .btn--text { align-self: center; min-height: var(--nw-target); }
+.ordercard__door { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .door { animation: none; } }
+
+/* Notes under You → "What I've learned". */
+.notes { display: flex; flex-direction: column; gap: 6px; }
+.note-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: var(--nw-r-md); background: var(--nw-bg-3); }
+.note-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.note-row__text strong { font-weight: 640; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-row .btn { flex: none; }
+
+/* Groups: who each dish is for, the party line, the group total. */
+.res-party { font-weight: 640; }
+.res-hero__for { display: flex; flex-direction: column; gap: 2px; }
+.res-for { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8125rem; line-height: 1.35; }
+.res-for__dish { color: var(--nw-ink-2); font-weight: 560; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-for__who { color: var(--nw-ok-ink); font-weight: 620; white-space: nowrap; flex: none; }
+.res-hero__forall { color: var(--nw-ink-2) !important; }
+.tr__for { display: block; margin-top: 1px; font-size: 0.8125rem; font-weight: 600; color: var(--nw-ok-ink); }
+.tr__party { margin: 2px 0 10px; font-size: 0.875rem; font-weight: 620; color: var(--nw-ink-2); }
+.tr__checks--group { margin-bottom: 12px; }
+.tr__checks--group .tr__check { grid-template-columns: 18px 1fr; align-items: start; }
+.tr__checks--group .tr__check small { grid-column: 2; text-align: left; margin-top: -6px; }
+
+/* The hidden metrics page. */
+.metrics { position: fixed; inset: 0; overflow-y: auto; background: var(--nw-bg); color: var(--nw-ink); padding: calc(env(safe-area-inset-top, 0px) + 28px) var(--nw-gutter) 140px; }
+.metrics__list { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+.metric { padding: 16px; border-radius: var(--nw-r-md); background: var(--nw-bg-2); box-shadow: var(--nw-edge); display: flex; flex-direction: column; gap: 4px; }
+.metric__top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.metric__value { font-size: 2.25rem; font-weight: 720; letter-spacing: -0.04em; line-height: 1; }
+.metric__state { font-size: 0.8125rem; font-weight: 640; }
+.metric__state[data-ok="true"] { color: var(--nw-ok-ink); }
+.metric__state[data-ok="false"] { color: var(--nw-near-ink); }
+.metrics__counts { margin-top: 18px; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 0.9375rem; }
+.metrics .actionbar { position: fixed; }
+.metrics .btn { text-decoration: none; }
+/* The drawn plate is square: on the taller door screen its lower edge would show, so it fades into the field. */
+.door__art .tile--card .tile__art { right: -30%; width: 140%; }
+.door__art .tile__art { -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 98%); mask-image: linear-gradient(180deg, #000 72%, transparent 98%); }

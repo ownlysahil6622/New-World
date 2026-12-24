@@ -328,7 +328,12 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
     // "veg non-veg mix", "veg/non-veg both": the two said side by side
     /\bveg (?:\/ )?non veg\b(?! (?:nahi|no|not|mat))/.test(t) ||
     /\bnon veg (?:\/ )?veg\b/.test(t);
-  const countDiet = [...t.matchAll(/\b(\d{1,2}|one|ek) (?:of (?:us|them) )?(?:is |are |people |person )?(jain|vegan|veg|non veg)\b(?! (?:food|dinner|lunch|meal|thali|dishes|options))/g)];
+  // Round 8: "do veg", "two are veg", "teen jain" count diners only when the head count is known
+  // ("hum 4 log, do veg"); alone, "do veg biryani" is an order for two, not a group.
+  const COUNT_WORDS: Record<string, number> = { one: 1, ek: 1, two: 2, do: 2, three: 3, teen: 3, four: 4, char: 4, chaar: 4, five: 5, paanch: 5 };
+  const countDiet = [...t.matchAll(/\b(\d{1,2}|one|ek|two|do|three|teen|four|char|chaar|five|paanch) (?:of (?:us|them) )?(?:is |are |people |person |log )?(jain|vegan|veg|non veg)\b(?! (?:food|dinner|lunch|meal|thali|dishes|options|biryani|pulao|pizza|burger|roll))/g)].filter(
+    (m) => /^\d/.test(m[1]!) || m[1] === "one" || m[1] === "ek" || out.people !== undefined,
+  );
 
   if (/\bjain\b/.test(t) && !countDiet.some((m) => m[2] === "jain")) {
     out.jain = true;
@@ -386,7 +391,7 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
     out.people = Math.max(n, veg + non);
   }
   for (const m of countDiet) {
-    const count = m[1] === "one" || m[1] === "ek" ? 1 : Number(m[1]);
+    const count = COUNT_WORDS[m[1]!] ?? Number(m[1]);
     const kind = m[2]!;
     if (out.people && count >= out.people) {
       if (kind === "jain") (out.jain = true), (out.diet = "veg");

@@ -5,7 +5,7 @@
 // customer set by hand ("you told me") and which history favourites they hid. "Read totals
 // aloud" is a UI preference, also kept here.
 // Diet and allergens are shown, never changed here.
-import type { Allergen, Customer, OrdersService, SpiceLevel, TasteInsight, TasteInsights } from "@newworld/orders/types";
+import type { Allergen, Customer, NotForMeReason, OrdersService, SpiceLevel, TasteInsight, TasteInsights, TasteNote } from "@newworld/orders/types";
 
 export type Source = string; // "from 6 orders" | "you told me" | "from your profile" | "You asked for less spicy 2 times."
 
@@ -26,6 +26,22 @@ export interface LearnedProfile {
   watching: string[];
   readTotalsAloud: boolean;
   learningPaused: boolean;
+  /** Round 8: door-moment notes, newest first. Each has where it came from, its date, and Delete (api2030.deleteNote). */
+  notes: LearnedNote[];
+}
+
+/** One taste note, shaped for "What I've learned". */
+export interface LearnedNote {
+  id: string; // TasteNote.id, for api2030.deleteNote
+  kind: TasteNote["kind"];
+  reason?: NotForMeReason;
+  /** "Loved Chicken Dum Biryani" | "Not for me: Paneer Tikka · too spicy" */
+  label: string;
+  /** "From your order from Meghana's, 12 Dec" */
+  source: string;
+  createdAt: string;
+  dishId: string;
+  orderId: string;
 }
 
 export interface LearnedPatch {
@@ -123,6 +139,34 @@ export function learnedProfile(orders: OrdersService, customerId: string): Learn
     watching: t.paused ? [] : t.watching,
     readTotalsAloud: m.readTotalsAloud,
     learningPaused: t.paused,
+    notes: orders.getTasteNotes(customerId).map((n) => noteItem(orders, n)),
+  };
+}
+
+const REASON_WORDS: Record<NotForMeReason, string> = {
+  too_spicy: "too spicy",
+  too_bland: "too bland",
+  too_oily: "too oily",
+  too_small: "too small",
+};
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+}
+
+function noteItem(orders: OrdersService, n: TasteNote): LearnedNote {
+  const dish = orders.getDish(n.dishId)?.name ?? "a dish";
+  const place = orders.getRestaurant(n.restaurantId)?.restaurant.name;
+  const label = n.kind === "loved" ? `Loved ${dish}` : `Not for me: ${dish}${n.reason ? ` · ${REASON_WORDS[n.reason]}` : ""}`;
+  return {
+    id: n.id,
+    kind: n.kind,
+    ...(n.reason && { reason: n.reason }),
+    label,
+    source: `From your order${place ? ` from ${place}` : ""}, ${shortDate(n.createdAt)}`,
+    createdAt: n.createdAt,
+    dishId: n.dishId,
+    orderId: n.source.orderId,
   };
 }
 
@@ -182,6 +226,8 @@ export function updateLearned(orders: OrdersService, customerId: string, p: Lear
 export function forgetEverything(orders: OrdersService, customerId: string): LearnedProfile {
   if (!orders.getCustomer(customerId)) throw Object.assign(new Error("Customer not found."), { code: "not_found" });
   orders.forgetTaste(customerId);
+  // Taste notes are learned too: forgetting clears them.
+  for (const n of orders.getTasteNotes(customerId)) orders.deleteTasteNote(customerId, n.id);
   const keepAloud = meta(customerId).readTotalsAloud;
   g.__nwLearnedMeta!.set(customerId, { told: new Set(), hiddenDishes: new Set(), readTotalsAloud: keepAloud });
   return learnedProfile(orders, customerId);

@@ -20,13 +20,18 @@ export function ReportIssue({
   orderId,
   creditedPaise,
   onReport,
+  bare,
+  onClosed,
 }: {
   orderId: string;
+  /** Round 8 door moment: no trigger of its own; the sheet opens at once and onClosed reports the credit (or none). */
+  bare?: boolean;
+  onClosed?: (creditPaise: number | null) => void;
   /** Set once this order was reported: "Reported · ₹X credited". */
   creditedPaise?: number;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!bare);
   const [kind, setKind] = useState<IssueKind | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -56,6 +61,7 @@ export function ReportIssue({
     }
   }
   const close = () => {
+    if (bare) onClosed?.(done);
     setOpen(false);
     setKind(null);
     setError("");
@@ -124,6 +130,7 @@ export function ReportIssue({
     </Sheet>
   );
 
+  if (bare) return sheet || null;
   if (creditedPaise !== undefined && done === null && !open)
     return <p className="t-caption ink3 report__line num">Reported · {rupees(creditedPaise)} credited</p>;
 

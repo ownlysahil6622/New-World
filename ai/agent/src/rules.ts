@@ -3,6 +3,8 @@
 // same reply shape as the Claude path.
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
 import { GuardedTools, GuardError, effectiveDiet, formatEta, rupees } from "./guard.ts";
+import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
+import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
 import { understand, canonicalise, type LanguageContext } from "./language/understand.ts";
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
@@ -78,6 +80,8 @@ export interface ParsedRequest {
    * Set only when the customer accepts a mix ("a cheaper pick" after an over-budget offer).
    */
   mixOk?: boolean;
+  /** Round 8: a group with its own needs bigger than GROUP_MAX: ask for a size we can do. */
+  groupTooBig?: number;
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -167,7 +171,7 @@ export function answerClarify(prev: ParsedRequest, next: ParsedRequest, raw: str
   if (prev.clarify === "people" || prev.clarify === "resize") {
     const n = next.people ?? (/^\s*(?:for )?(\d{1,2})(?: people| log| of us)?\s*$/.test(words) ? Number(words.match(/\d{1,2}/)![0]) : undefined) ?? (next.kind === "pick" ? next.pick : undefined);
     if (!n || n < 1 || n > 20) return undefined;
-    return { ...prev, ...pickDefined(next), kind: "order", people: n, clarify: undefined, resize: undefined, keywords: next.keywords.length ? next.keywords : prev.keywords, allergens: [...new Set([...prev.allergens, ...next.allergens])] };
+    return { ...prev, ...pickDefined(next), kind: "order", people: n, clarify: undefined, resize: undefined, groupTooBig: undefined, keywords: next.keywords.length ? next.keywords : prev.keywords, allergens: [...new Set([...prev.allergens, ...next.allergens])] };
   }
   if (prev.clarify === "food") {
     if (next.kind === "pick" || next.clarify) return undefined;
@@ -200,7 +204,7 @@ interface Candidate {
   restaurantId: string;
   restaurantName: string;
   /** `side` marks bread/rice added so the meal is complete; it does not count as feeding anyone. */
-  lines: Array<{ hit: DishHit; qty: number; side?: boolean }>;
+  lines: Array<{ hit: DishHit; qty: number; side?: boolean; forLabel?: string }>;
   estPaise: number;
   score: number;
   isUsual: boolean;
@@ -309,7 +313,7 @@ function mainKey(c: Candidate): string {
   return c.lines.filter((l) => !l.side && !["bread", "drink", "side", "dessert"].includes(l.hit.dish.course)).map((l) => l.hit.dish.id).sort().join(",");
 }
 
-type Lines = Array<{ hit: DishHit; qty: number; side?: boolean }>;
+type Lines = Array<{ hit: DishHit; qty: number; side?: boolean; forLabel?: string }>;
 
 /** Name words only (not tags or cuisine): "biryani" in the dish name beats a biryani house's Chicken 65. */
 function nameMatches(h: DishHit, kws: string[]): boolean {
@@ -370,7 +374,11 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const profile = tools.customer.tasteProfile;
   const parts = req.parts ?? [];
   const people = Math.max(req.people ?? 1, parts.reduce((n, p) => n + p.count, 0));
-  const hits = collectHits(tools, req);
+  // Round 8: taste notes apply only to what the diet and allergy filters (collectHits) already allowed.
+  const notes = tools.notes();
+  const notForMe = notForMeIds(notes);
+  const namedExactly = (h: DishHit) => !!req.named?.includes(cleanName(h.dish.name)) || !!req.exact?.some((e) => !e.partial && e.name === cleanName(h.dish.name));
+  const hits = collectHits(tools, req).filter((h) => !notForMe.has(h.dish.id) || namedExactly(h));
   const restaurantIds = [...new Set(hits.map((h) => h.restaurant.id))];
   const byRest = new Map<string, DishHit[]>();
   for (const h of hits) {
@@ -386,9 +394,11 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     if (exact.length) return { req, people, candidates: exact, restaurantIds, exact: true };
   }
 
-  const target = req.spice?.target ?? profile.spiceLevel;
+  // "Too spicy" on the door moment aims one step milder (and never raises the cap); "too bland" one step hotter.
+  const noted = notedSpice(profile.spiceLevel, notes);
+  const target = req.spice?.target ?? noted.target;
   const spiceMin = req.spice?.min ?? 0;
-  const spiceMax = req.spice?.max ?? Math.min(4, profile.spiceLevel + 1);
+  const spiceMax = req.spice?.max ?? noted.max;
   const dessertMeal = req.meal === "dessert" || (req.keywords.length > 0 && req.keywords.every((k) => k === "sweet" || k === "dessert"));
   const likes = profile.likes.map((l) => l.toLowerCase());
   const dislikes = profile.dislikes.map((l) => l.toLowerCase());
@@ -430,6 +440,9 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const everyMainAsked = (lines: Lines) =>
     !namedDish || lines.every((l) => isSideLine(l) || (forms.length ? isForm(l.hit) : matchesKeywords(l.hit, req.keywords)));
 
+  const diners = groupDiners(parts, people);
+  /** A dish every diner at the table may eat (veg for a veg diner, Jain for a Jain one, vegan for a vegan one). */
+  const sharedOk = (h: DishHit) => parts.every((p) => (!(p.diet === "veg" || p.jain || p.vegan) || h.dish.diet === "veg") && (!p.jain || isJain(h)) && (!p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg")));
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
   const askWords = [...new Set([...req.keywords, ...forms])].filter((k) => k.length > 2);
@@ -440,14 +453,16 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     const km = rh[0]!.distanceKm;
     const pack = ctx.packagingPaise(rid);
     const breads = rh.filter((h) => h.dish.course === "bread").sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+    const sharedBreads = breads.filter(sharedOk);
     // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
     const breadQty = (h: DishHit) => (/\bpcs\b|\(\d/i.test(h.dish.name) ? people : Math.max(2, people * 2));
     const combos: Lines[] = [];
 
     if (parts.length) {
       // One table, different needs: each part gets a dish that fits it; everyone else gets the best general dish.
+      // Round 8: every line says who it is for (GroupAssignment.forLabel); shared lines suit every diner.
       const options: Lines[][] = [];
-      for (const p of parts) {
+      for (const [pi, p] of parts.entries()) {
         const lo = p.minSpice ?? (p.maxSpice !== undefined ? 0 : spiceMin);
         const hi = p.maxSpice ?? spiceMax;
         const fits = rh
@@ -463,7 +478,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
           options.length = 0;
           break;
         }
-        options.push(fits.map((h) => [{ hit: h, qty: Math.ceil(p.count / h.dish.serves) }]));
+        options.push(fits.map((h) => [{ hit: h, qty: Math.ceil(p.count / h.dish.serves), forLabel: diners.partLabels[pi] }]));
       }
       const rest = people - parts.reduce((n, p) => n + p.count, 0);
       if (options.length === parts.length) {
@@ -471,19 +486,22 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         for (const opt of options) partial = partial.flatMap((acc) => opt.map((o) => [...acc, ...o]));
         const fillers = rest > 0 ? [...anchors].filter((h) => h.dish.course !== "combo" || h.dish.serves <= rest).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise).slice(0, 4) : [];
         for (const acc of partial.slice(0, 27)) {
-          const withRest = rest > 0 ? fillers.map((f) => [...acc, { hit: f, qty: Math.ceil(rest / f.dish.serves) }]) : [acc];
+          const withRest = rest > 0 ? fillers.map((f) => [...acc, { hit: f, qty: Math.ceil(rest / f.dish.serves), forLabel: diners.restLabel }]) : [acc];
           for (const lines of withRest) {
-            // Same dish twice -> one line.
-            const merged = new Map<string, { hit: DishHit; qty: number }>();
+            // Same dish for the same diners -> one line. The same dish for different diners stays two
+            // lines, so each says who it is for (the cart merges them; the gate checks the sum).
+            const merged = new Map<string, Lines[number]>();
             for (const l of lines) {
-              const m = merged.get(l.hit.dish.id);
+              const k = `${l.hit.dish.id}|${l.forLabel ?? ""}`;
+              const m = merged.get(k);
               if (m) m.qty += l.qty;
-              else merged.set(l.hit.dish.id, { ...l });
+              else merged.set(k, { ...l });
             }
             const ls = [...merged.values()];
             combos.push(ls);
             const curry = ls.some((l) => l.hit.dish.course === "main" && WET_RE.test(l.hit.dish.name));
-            if (curry && breads[0]) combos.push([...ls, { hit: breads[0], qty: breadQty(breads[0]), side: true }]);
+            const bread = sharedBreads[0];
+            if (curry && bread) combos.push([...ls, { hit: bread, qty: breadQty(bread), side: true, forLabel: GROUP_SHARED }]);
           }
         }
       }
@@ -513,10 +531,14 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     // Meals for 2+ with no base get the cheapest bread or plain rice; without one they are dropped.
     const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name)).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
     const baseFix: Lines[] = [];
+    // In a group, a shared side must suit every diner (a veg diner eats the bread too).
+    const fixBread = parts.length ? sharedBreads[0] : breads[0];
+    const fixRice = parts.length ? rices.filter(sharedOk)[0] : rices[0];
+    const shared = parts.length ? { forLabel: GROUP_SHARED } : {};
     for (const lines of combos) {
       if (!mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
-      if (breads[0]) baseFix.push([...lines, { hit: breads[0], qty: breadQty(breads[0]), side: true }]);
-      if (rices[0]) baseFix.push([...lines, { hit: rices[0], qty: Math.ceil(people / rices[0].dish.serves), side: true }]);
+      if (fixBread) baseFix.push([...lines, { hit: fixBread, qty: breadQty(fixBread), side: true, ...shared }]);
+      if (fixRice) baseFix.push([...lines, { hit: fixRice, qty: Math.ceil(people / fixRice.dish.serves), side: true, ...shared }]);
     }
     combos.push(...baseFix);
     let best: Candidate | undefined;
@@ -547,6 +569,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         const t = dishText(l.hit);
         if (likes.some((x) => t.includes(x))) score += 1.5;
         if (dislikes.some((x) => t.includes(x))) score -= 4;
+        if (lovedNote(notes, l.hit.dish.id)) score += 1.5; // round 8: a nudge only, never a filter
         if (req.meal === "dinner" && l.hit.dish.tags.includes("dinner")) score += 0.5;
         if (req.meal !== "breakfast" && l.hit.dish.tags.includes("breakfast") && !l.hit.dish.tags.includes("dinner")) score -= 1;
         if (req.meal === "breakfast" && l.hit.dish.tags.includes("breakfast")) score += 2;
@@ -701,13 +724,27 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
       continue;
     }
     if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) continue;
+    // Round 8: a group card says who each dish is for, and passes the service's hard gate first.
+    let group: OptionCard["group"];
+    const parts = plan.req.parts ?? [];
+    if (parts.length && plan.people >= GROUP_MIN && plan.people <= GROUP_MAX) {
+      const { diners } = groupDiners(parts, plan.people);
+      group = buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, plan.people, q, plan.req.budgetPaise);
+      // A diet need makes the gate mandatory; spice-only parts ("mild for the kids") show without it.
+      if (!group && hasDietNeed(parts)) continue;
+    } else if (hasDietNeed(parts)) continue; // a diet need outside 2-6 is never shown unchecked
     used.set(c.restaurantId, n + 1);
     const mains = c.lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
     const spice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / Math.max(1, mains.length);
     const extra: string[] = [];
     if (usualRests.has(c.restaurantId)) extra.push("a place you order from");
     else if (c.lines[0]!.hit.distanceKm <= 2) extra.push(`${c.lines[0]!.hit.distanceKm} km away`);
-    cards.push(tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, plan.people), whyFor(q, spice, extra, !!plan.req.spice)));
+    const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, plan.people), whyFor(q, spice, extra, !!plan.req.spice));
+    if (group) {
+      card.group = group;
+      tools.state.options.get(card.optionId)!.group = group;
+    }
+    cards.push(card);
   }
   return cards;
 }
@@ -767,11 +804,28 @@ export function rulesReply(ctx: PlanContext, text: string): AgentReply {
   return replyForRequest(c, mergeFollowUp(prev, parseRequest(text, ctx.tools.customer.tasteProfile.spiceLevel, lang), text));
 }
 
+/**
+ * Round 8: one group order feeds 2 to 6. A bigger table where someone has a diet need (veg, Jain,
+ * vegan) gets one question, not a guess: those cards must pass the group gate, which stops at 6.
+ * Both engines call this before planning (the Claude path also skips its writer for the question).
+ */
+export function groupCap(parsed: ParsedRequest): ParsedRequest {
+  if (parsed.kind !== "order" || !hasDietNeed(parsed.parts) || parsed.clarify) return parsed;
+  const size = Math.max(parsed.people ?? 1, (parsed.parts ?? []).reduce((n, p) => n + p.count, 0));
+  return size > GROUP_MAX ? { ...parsed, clarify: "people", groupTooBig: size } : parsed;
+}
+
 /** One short question with two or three quick replies, instead of a guess. */
 export function clarifyReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
   const { tools } = ctx;
   tools.state.lastRequest = req;
   tools.state.lastOptionIds = [];
+  if (req.clarify === "people" && req.groupTooBig) {
+    return {
+      text: `I can plan one order for ${GROUP_MIN} to ${GROUP_MAX} people from one place, and ${req.groupTooBig} is more than that. How many should I plan for?`,
+      suggestions: [`For ${GROUP_MAX}`, "For 4", "For 2"],
+    };
+  }
   if (req.clarify === "people") {
     return { text: "Happy to sort that. How many people are eating?", suggestions: ["For 2", "For 4", "For 6"] };
   }
@@ -857,6 +911,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
       suggestions: DEFAULT_SUGGESTIONS,
     };
   }
+  parsed = groupCap(parsed);
   if (parsed.clarify && parsed.kind === "order") return clarifyReply(ctx, parsed);
   if (parsed.payHelp) {
     return { text: "I never pay or place orders for you. Pick an option, tap it, then tap Pay with UPI to confirm. What would you like?", suggestions: DEFAULT_SUGGESTIONS };
@@ -1133,8 +1188,11 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
   if (kws.length) tries.push({ req: { ...req, keywords: [] }, change: "dish" });
   if (req.spice && !kws.length) tries.push({ req: { ...req, spice: undefined }, change: "spice" });
   if (req.light || req.meal) tries.push({ req: { ...req, light: undefined, meal: undefined }, change: "light" });
-  if (req.parts?.length) tries.push({ req: { ...req, parts: undefined }, change: "all" });
-  if (tries.length > 1) tries.push({ req: { ...req, budgetPaise: undefined, keywords: [], spice: undefined, light: undefined, meal: undefined, parts: undefined, exact: undefined }, change: "all" });
+  // Round 8 (Carmack's safety hole): a group where any diner has a diet need is never re-planned
+  // without the group. Dropping `parts` would let a veg diner's share be non-veg. Say nothing fits.
+  const keepParts = hasDietNeed(req.parts);
+  if (req.parts?.length && !keepParts) tries.push({ req: { ...req, parts: undefined }, change: "all" });
+  if (tries.length > 1) tries.push({ req: { ...req, budgetPaise: undefined, keywords: [], spice: undefined, light: undefined, meal: undefined, parts: keepParts ? req.parts : undefined, exact: undefined }, change: "all" });
 
   for (const t of tries) {
     const p = planCandidates(ctx, t.req);
@@ -1147,6 +1205,11 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
         q = tools.quote(tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty }))).id);
       } catch {
         continue;
+      }
+      // A group's closest option still passes the group gate (no budget: it is named as over).
+      if (keepParts && t.req.parts?.length) {
+        const { diners } = groupDiners(t.req.parts, p.people);
+        if (!buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, p.people, q)) continue;
       }
       const total = q.bill.grandTotalPaise;
       const what = headlineFor({ lines: q.lines }, p.people);

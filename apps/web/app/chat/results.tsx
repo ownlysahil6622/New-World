@@ -9,6 +9,7 @@ import { etaRange, rupees } from "../../lib/format";
 import { DishTile, familyFor } from "./tiles";
 import { DietMark, type CardQuote } from "./parts";
 import { prefersReducedMotion } from "./a11y";
+import { forWords, groupOf, mealOf, partyLine } from "./round8";
 
 export type SortKey = "best" | "cheap" | "fast" | "top";
 
@@ -205,9 +206,10 @@ export function HeroPick({
   const hist = historyLine(card);
   const rating = card.social?.rating;
   const soldOut = state === "soldout";
+  const group = groupOf(card);
   const label = soldOut
     ? `${name} from ${card.restaurant.name}: just sold out.`
-    : `${tag}: ${name} from ${card.restaurant.name}, ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes${m ? `, ${m.score} percent match` : ""}${state === "chosen" ? ", chosen" : ""}. Opens details and checks.`;
+    : `${tag}: ${name}${group ? `, for ${group.size}` : ""} from ${card.restaurant.name}, ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes${m ? `, ${m.score} percent match` : ""}${state === "chosen" ? ", chosen" : ""}. Opens details and checks.`;
   return (
     <button type="button" key={flip} className="res-hero" data-state={state} data-flip={flip > 0 || undefined} onClick={onOpen} disabled={soldOut} aria-haspopup="dialog" aria-label={label} data-option={card.optionId}>
       <span className="res-hero__art">
@@ -233,7 +235,8 @@ export function HeroPick({
           </span>
           <span className="res-hero__price">
             <b className="num">{quote?.state === "loading" ? "…" : rupees(total)}</b>
-            {rating !== undefined && (
+            {group && <span className="num res-hero__forall">for {group.size}</span>}
+            {rating !== undefined && !group && (
               <span className="num">
                 ★ {rating.toFixed(1)}
                 {card.social?.ratingCount !== undefined ? ` (${fmtCount(card.social.ratingCount)})` : ""}
@@ -255,7 +258,23 @@ export function HeroPick({
             </span>
           )
         )}
-        {hist && (
+        {group && !soldOut && (
+          <span className="res-hero__for">
+            {group.assignments.map((a, i) => {
+              const d = card.dishes.find((x) => x.dishId === a.dishId);
+              return (
+                <span key={`${a.dishId}-${i}`} className="res-for">
+                  <span className="res-for__dish">
+                    {d?.name ?? "A dish"}
+                    {a.qty > 1 ? ` ×${a.qty}` : ""}
+                  </span>
+                  <span className="res-for__who">{forWords(a, group)}</span>
+                </span>
+              );
+            })}
+          </span>
+        )}
+        {hist && !group && (
           <span className="res-hero__hist">
             {(card.history?.timesOrdered ?? 0) > 0 && <LoopMark />}
             {hist}
@@ -281,9 +300,10 @@ export function OptionRow({ card, quote, state, onOpen, rowRef }: { card: Option
   const near = isNear(card);
   const rating = card.social?.rating;
   const soldOut = state === "soldout";
+  const group = groupOf(card);
   const label = soldOut
     ? `${name} from ${card.restaurant.name}: just sold out.`
-    : `${name} from ${card.restaurant.name}, ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes${rating !== undefined ? `, rated ${rating.toFixed(1)}` : ""}${m ? `, ${m.score} percent match` : ""}${reason ? `, ${reason}` : ""}${state === "chosen" ? ", chosen" : ""}. Opens details and checks.`;
+    : `${name} from ${card.restaurant.name}, ${rupees(total)} all-in${group ? ` for ${group.size}` : ""}, ${eta.minMinutes} to ${eta.maxMinutes} minutes${rating !== undefined ? `, rated ${rating.toFixed(1)}` : ""}${m ? `, ${m.score} percent match` : ""}${reason ? `, ${reason}` : ""}${state === "chosen" ? ", chosen" : ""}. Opens details and checks.`;
   return (
     <button type="button" ref={rowRef} className="res-row" data-state={state} onClick={onOpen} disabled={soldOut} aria-haspopup="dialog" aria-label={label} data-option={card.optionId}>
       <span className="res-row__art">{first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
@@ -310,7 +330,7 @@ export function OptionRow({ card, quote, state, onOpen, rowRef }: { card: Option
       </span>
       <span className="res-row__right">
         <b className="num">{quote?.state === "loading" ? "…" : rupees(total)}</b>
-        {rating !== undefined && <span className="num">★ {rating.toFixed(1)}</span>}
+        {group ? <span className="num">for {group.size}</span> : rating !== undefined && <span className="num">★ {rating.toFixed(1)}</span>}
       </span>
     </button>
   );
@@ -326,7 +346,10 @@ export function ResultsList({
   chosenId,
   soldOutId,
   onOpen,
+  ask,
 }: {
+  /** What the customer asked, for the group's party line ("dinner for 4" -> "Dinner for 4"). */
+  ask?: string;
   cards: OptionCard[];
   sort: SortKey;
   onSort: (k: SortKey) => void;
@@ -339,6 +362,8 @@ export function ResultsList({
   const hero = sorted[0];
   const rest = sorted.slice(1);
   const promise = promiseLine(cards);
+  const heroGroup = hero ? groupOf(hero) : undefined;
+  const party = heroGroup ? partyLine(heroGroup, mealOf(ask)) : null;
   const hasRatings = cards.some((c) => c.social?.rating !== undefined);
   const sorts = SORTS.filter((s) => s.key !== "top" || hasRatings);
   const tag = SORTS.find((s) => s.key === sort)!.tag;
@@ -406,7 +431,13 @@ export function ResultsList({
   if (!hero) return null;
   return (
     <div className="res" data-large={large || undefined}>
-      {promise && (
+      {/* A group's party line carries the promise for everyone ("1 veg · all checked"). */}
+      {party ? (
+        <p className="res-promise res-party num">
+          <CheckMark ok />
+          {party}
+        </p>
+      ) : promise && (
         <p className="res-promise">
           <CheckMark ok />
           {promise}

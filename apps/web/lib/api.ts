@@ -88,7 +88,7 @@ export const api = {
 import type { Nudge, NudgeResponse } from "@newworld/orders/types";
 import type { LearnedPatch, LearnedResponse } from "./server/learned";
 export type { Nudge };
-export type { LearnedItem, LearnedPatch, LearnedProfile } from "./server/learned";
+export type { LearnedItem, LearnedNote, LearnedPatch, LearnedProfile } from "./server/learned";
 
 export const api2030 = {
   nudge: (customerId: string, nowIso?: string) =>
@@ -104,7 +104,36 @@ export const api2030 = {
     }),
   forget: (customerId: string) =>
     call<LearnedResponse>(`/api/customers/${encodeURIComponent(customerId)}/learned/forget`, { method: "POST", body: "{}" }),
+  // Round 8 (decision 0005)
+  /** The usual, freshly quoted and safety re-checked, or { ready: null }. Same `now` rule as nudge. */
+  ready: (customerId: string, nowIso?: string) =>
+    call<ReadyResponse>(
+      `/api/customers/${encodeURIComponent(customerId)}/ready${nowIso ? `?now=${encodeURIComponent(nowIso)}` : ""}`,
+      { timeoutMs: 4000 },
+    ),
+  /** Taste notes, newest first. */
+  notes: (customerId: string) => call<TasteNotesResponse>(`/api/customers/${encodeURIComponent(customerId)}/notes`),
+  /** Returns the notes left. Errors: not_found. */
+  deleteNote: (customerId: string, noteId: string) =>
+    call<TasteNotesResponse>(`/api/customers/${encodeURIComponent(customerId)}/notes/${encodeURIComponent(noteId)}`, {
+      method: "DELETE",
+    }),
+  /** One answer per delivered order. Errors: not_delivered, already_reported, not_found, bad_request. */
+  door: (customerId: string, orderId: string, answer: DoorAnswer) =>
+    call<DoorAnswerResponse>(`/api/orders/${encodeURIComponent(orderId)}/door`, post({ customerId, answer })),
 };
+
+// ---------- Round 8: ready when you open, the door moment, taste notes (decision 0005) ----------
+import type {
+  DoorAnswer,
+  DoorAnswerResponse,
+  NotForMeReason,
+  ReadyReorder,
+  ReadyResponse,
+  TasteNote,
+  TasteNotesResponse,
+} from "@newworld/orders/types";
+export type { DoorAnswer, DoorAnswerResponse, NotForMeReason, ReadyReorder, TasteNote };
 
 // ---------- Explore, cart and "Your orders" (lib/shop.ts) ----------
 import type { CartLine } from "@newworld/orders/types";

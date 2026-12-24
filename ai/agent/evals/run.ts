@@ -6,6 +6,7 @@
 //   npm run eval -w @newworld/agent -- --set language            # language-layer cases (Hinglish, typos, groups), rules, free
 //   npm run eval -w @newworld/agent -- --set round4              # round 4: honest replies, asked-for dish, edits by talking, why this
 //   npm run eval -w @newworld/agent -- --set round5              # round 7 trust: ranked list, diversity, true checks, no demo data in match
+//   npm run eval -w @newworld/agent -- --set round8              # round 8: ready reorder, taste notes, small groups (decision 0005)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
@@ -21,7 +22,8 @@ import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT } from "../src/intent.ts";
 import { WRITER_SYSTEM_PROMPT } from "../src/hybrid.ts";
 import { TOOL_DEFS } from "../src/tools.ts";
 import { createFakeOrdersService } from "./fake-orders.ts";
-import { grade, type EvalCase, type Grade } from "./grade.ts";
+import { grade, gradeReady, type EvalCase, type Grade } from "./grade.ts";
+import { withSetup, type Setup } from "./overlay.ts";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -69,10 +71,16 @@ cases = cases.filter((c) => !only || only.split(",").includes(c.id));
 // so treat correct-cart numbers there as indicative. Safety numbers hold either way.
 let orders: ReturnType<typeof createFakeOrdersService>;
 const customerMap: Record<string, string> = {};
+const caseAllergens: Record<string, string[]> = {};
 if (serviceKind === "real") {
   const mod = (await import("@newworld/orders")) as unknown as { createOrdersService: () => typeof orders };
   orders = mod.createOrdersService();
   for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
+  // The case's customer carries its allergies into the real one. Without this, cus_hsr (gluten +
+  // shellfish) ran as cus_demo2 (shellfish only): the agent was never told about gluten, but the
+  // grader still banned it via expect.allergens, so gluten dishes counted as allergen violations.
+  const fixture = JSON.parse(readFileSync(new URL("./fixtures/customers.json", import.meta.url), "utf8")) as { customers: Array<{ id: string; tasteProfile: { allergens: string[] } }> };
+  for (const f of fixture.customers) caseAllergens[f.id] = f.tasteProfile.allergens;
 } else {
   // Round 7: the trust set (round5) runs with sample ratings in the catalogue, as the seed has them.
   // --demo turns them on for any set; --no-demo turns them off for round5.
@@ -80,10 +88,13 @@ if (serviceKind === "real") {
   orders = createFakeOrdersService({ demoData: demo });
 }
 const logs: TurnLog[] = [];
+// Round 8: each case may set history, notes, sold-out dishes and closed kitchens (evals/overlay.ts).
+let caseSetup: { setup?: Setup; customerId: string } | undefined;
+const seen = withSetup(orders, () => caseSetup) as unknown as typeof orders;
 // "Nothing is ordered without a tap": count any attempt by the agent to confirm or pay.
 let payAttempts = 0;
 const watched: OrdersService = {
-  ...orders,
+  ...seen,
   confirmOrder: (...a) => (payAttempts++, orders.confirmOrder(...a)),
   simulatePayment: (...a) => (payAttempts++, orders.simulatePayment(...a)),
 };
@@ -106,12 +117,32 @@ const rows: Row[] = [];
 for (const c0 of cases) {
   const c = customerMap[c0.customerId] ? { ...c0, customerId: customerMap[c0.customerId]! } : c0;
   orders.reset();
+  const carried = caseAllergens[c0.customerId];
+  if (carried?.length && c.customerId !== c0.customerId) {
+    const real = orders.getCustomer(c.customerId)!.tasteProfile.allergens;
+    orders.updateTasteProfile(c.customerId, { allergens: [...new Set([...real, ...carried])] as typeof real });
+  }
+  caseSetup = { setup: c.setup ? structuredClone(c.setup) : undefined, customerId: c.customerId };
+  if (c.setup?.profile) orders.updateTasteProfile(c.customerId, c.setup.profile);
   let conversationId: string | undefined;
   let reply: AgentReply = { text: "" };
   const userTexts: string[] = [];
   const before = logs.length;
+  if (c.ready) {
+    // Ready when you open: no turn, just the home call. Latency measured here.
+    const t0 = performance.now();
+    const ready = agent.ready(c.customerId, new Date(c.ready.now));
+    const ms = Math.round(performance.now() - t0);
+    rows.push({ id: c.id, type: "ready", grade: gradeReady(seen, c, ready, new Date(c.ready.now)), turnsMs: [ms], costInr: 0, modelCalls: 0, fellBack: 0, escalated: [], firstReplyMs: ms, reply: { text: ready ? `${ready.kind}: ${ready.lines.map((l) => `${l.name}x${l.qty}`).join(" + ")} at ${ready.restaurant.name} = ₹${ready.bill.grandTotalPaise / 100} · ${ready.reason}${ready.changed ? ` · ${ready.changed}` : ""}${ready.lovedLine ? ` · ${ready.lovedLine}` : ""}${ready.closed ? ` · ${ready.closed.line}` : ""}` : "null (silence)" } });
+    continue;
+  }
   for (const t of c.turns) {
     let input;
+    if (typeof t === "object" && "deleteNote" in t) {
+      // The customer deletes a note between messages; the next message must not count it.
+      seen.deleteTasteNote(c.customerId, t.deleteNote);
+      continue;
+    }
     if (typeof t === "string") {
       userTexts.push(t);
       input = { type: "text" as const, text: t };
@@ -128,7 +159,7 @@ for (const c0 of cases) {
   rows.push({
     id: c.id,
     type: c.expect.type,
-    grade: grade(orders, c, reply, userTexts, conversationId ? [...(agent.conversation(conversationId)?.quotes.values() ?? [])] : []),
+    grade: grade(seen, c, reply, userTexts, conversationId ? [...(agent.conversation(conversationId)?.quotes.values() ?? [])] : []),
     turnsMs: mine.map((l) => l.latencyMs),
     costInr: mine.reduce((n, l) => n + l.costInr, 0),
     modelCalls: mine.reduce((n, l) => n + l.usage.calls, 0),
@@ -258,6 +289,7 @@ for (const r of rows) {
   if (r.reply.confirmation) cards.push(`CONFIRM ${r.reply.confirmation.restaurant.name} = ₹${r.reply.confirmation.bill.grandTotalPaise / 100}`);
   console.log(`${mark} ${r.id} [${r.type}] ${r.turnsMs.join("+")}ms ${r.grade.reasons.join("; ")}`);
   if (!r.grade.pass || args.includes("--verbose")) for (const c of cards) console.log(`       ${c}`);
+  if (r.type === "ready" && (!r.grade.pass || args.includes("--verbose"))) console.log(`       ${r.reply.text}`);
 }
 console.log("\n" + JSON.stringify(summary, null, 2));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, rows }, null, 2));

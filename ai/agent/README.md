@@ -41,7 +41,20 @@ const res = await agent.handleTurn({ customerId, conversationId, input }); // Ch
   ("Under ₹250"). In the Claude path the line is appended in code, and Haiku's words are dropped if they lose the
   closest option's price.
 - **Nudge** (`src/nudge.ts`): `agent.nudge(customerId, now?)` returns at most one suggestion
-  ("Friday, 8 pm — your usual Chicken Dum Biryani?") or null. No model call.
+  ("Friday, 8 pm — your usual Chicken Dum Biryani?") or null. No model call. Shown only when `ready` is null.
+- **Ready when you open** (round 8, `src/ready.ts`): `agent.ready(customerId, now?)` -> `ReadyReorder | null`.
+  Only when the same order was placed 2+ times; fresh quote per call; diet, allergens, Jain, vegan and availability
+  re-checked; a "not for me" dish is never offered. One true reason ("You've ordered this 3 times · most often on
+  Fridays"), `changed` against the pre-credit total, closed kitchen or sold-out dish -> `closed_fallback` with the
+  closest safe match (same kitchen when only a dish is off). No pattern: null. No model call, ₹0.
+- **Taste notes** (round 8, `src/notes.ts`): read from `orders.getTasteNotes` every turn (a deleted note stops counting
+  on the next message), applied only after the diet/allergy filters. "Not for me" drops the dish from picks (unless named
+  exactly); "too spicy"/"too bland" moves the spice aimed for one step (the cap is never raised); a loved dish's row
+  reason is "You loved this on 12 Dec" (a History check, no points; parts still sum to the score).
+- **Small groups** (round 8, `src/group.ts`): "dinner for 4, one is veg, under 1200" -> one restaurant, a cart for 4,
+  `OptionCard.group` (who each dish is for, checks per dish) and `ConfirmationCard.group`. Every group card passes
+  `orders.checkGroupCart` (the one hard gate) first. 2 to 6 people when someone has a diet need (more -> one question).
+  When nothing fits a diner's need, the reply says so; the planner never retries without the group.
 
 ```
 npm test -w @newworld/agent
@@ -50,6 +63,7 @@ npm run eval -w @newworld/agent -- --service real  # rules, Werner's service
 npm run eval -w @newworld/agent -- --set holdout                      # Julie's holdout (25 cases), rules, free
 npm run eval -w @newworld/agent -- --set sealed-v1                    # Julie's first sealed set (30), unsealed: now dev data
 npm run eval -w @newworld/agent -- --set sealed-v2                    # Julie's second sealed set (30), unsealed: now dev data
+npm run eval -w @newworld/agent -- --set round8                       # ready, notes, groups (36), per-case setup in evals/overlay.ts
 npm run eval -w @newworld/agent -- --set holdout --mode claude --mock  # Claude path plumbing, free, NOT a quality number
 npm run eval -w @newworld/agent -- --set holdout --mode claude         # PAID (about ₹2), needs a key
 npm run eval:live                                  # same, key read from apps/web/.env.local

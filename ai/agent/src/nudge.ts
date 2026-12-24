@@ -2,25 +2,26 @@
 // Deterministic, no model call: at most one suggestion from time of day, day of week
 // and order history, or nothing. A tap on it sends reorder_usual, which goes through
 // the same guarded path as any other usual (diet, allergens, availability re-checked).
-import type { Course, Customer, MealSlot, Nudge, OrderHistoryEntry, OrdersService, Usual } from "@newworld/orders/types";
+import type { Course, Customer, Dish, MealSlot, Nudge, OrderHistoryEntry, OrdersService, Usual } from "@newworld/orders/types";
+import { notForMeIds, readNotes } from "./notes.ts";
 
 export type { MealSlot, Nudge } from "@newworld/orders/types";
 
 const IST_OFFSET_MS = 330 * 60_000;
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** Same weekday and slot this many times -> "Friday, 8 pm". */
 export const SAME_DAY_MIN = 2;
 /** Same slot on any day this many times -> "Dinner time". */
 export const SAME_SLOT_MIN = 3;
 
-interface IstTime {
+export interface IstTime {
   day: number;
   hour: number;
   minutes: number;
   date: string;
 }
 
-function ist(d: Date): IstTime {
+export function ist(d: Date): IstTime {
   const t = new Date(d.getTime() + IST_OFFSET_MS);
   return { day: t.getUTCDay(), hour: t.getUTCHours(), minutes: t.getUTCHours() * 60 + t.getUTCMinutes(), date: t.toISOString().slice(0, 10) };
 }
@@ -38,7 +39,7 @@ function hourLabel(h: number): string {
   return `${h12} ${h < 12 ? "am" : "pm"}`;
 }
 
-function openAt(openHours: { open: string; close: string }, minutes: number): boolean {
+export function openAt(openHours: { open: string; close: string }, minutes: number): boolean {
   const toMin = (s: string) => {
     const [h, m] = s.split(":").map(Number);
     return (h ?? 0) * 60 + (m ?? 0);
@@ -50,15 +51,26 @@ function openAt(openHours: { open: string; close: string }, minutes: number): bo
   return o < c ? minutes >= o && minutes < c : minutes >= o || minutes < c;
 }
 
-const key = (lines: Array<{ dishId: string; qty: number }>) => lines.map((l) => `${l.dishId}x${l.qty}`).sort().join(",");
-const COURSE_RANK: Course[] = ["combo", "main", "rice", "starter", "side", "bread", "dessert", "drink"];
+export const key = (lines: Array<{ dishId: string; qty: number }>) => lines.map((l) => `${l.dishId}x${l.qty}`).sort().join(",");
+export const COURSE_RANK: Course[] = ["combo", "main", "rice", "starter", "side", "bread", "dessert", "drink"];
 const DIET_RANK = { veg: 0, egg: 1, non_veg: 2 } as const;
 
-function stillSafe(orders: OrdersService, c: Customer, u: Usual): boolean {
+/** Every line still exists, is available and fits the profile: diet, allergens, and Jain or vegan when set. */
+export function stillSafe(orders: OrdersService, c: Customer, u: Pick<Usual, "lines">): boolean {
   return u.lines.every((l) => {
     const d = orders.getDish(l.dishId);
-    return !!d && d.available && DIET_RANK[d.diet] <= DIET_RANK[c.tasteProfile.diet] && !d.allergens.some((a) => c.tasteProfile.allergens.includes(a));
+    return !!d && d.available && dishFits(d, c);
   });
+}
+
+/** Diet, allergens, Jain and vegan against the customer's profile. Availability is checked separately. */
+export function dishFits(d: Dish, c: Customer): boolean {
+  const p = c.tasteProfile;
+  if (DIET_RANK[d.diet] > DIET_RANK[p.diet]) return false;
+  if (d.allergens.some((a) => p.allergens.includes(a))) return false;
+  if (p.jain && !(d.jain === true || d.tags.includes("jain"))) return false;
+  if (p.vegan && (d.diet !== "veg" || d.allergens.some((a) => a === "dairy" || a === "egg"))) return false;
+  return true;
 }
 
 /** At most one suggestion for right now, or null. */
@@ -80,8 +92,11 @@ export function proactiveNudge(orders: OrdersService, customerId: string, now: D
   })) return null;
 
   let best: { u: Usual; sameDay: number; sameSlot: number } | undefined;
+  // Round 8: never suggest a dish the customer said was "not for me".
+  const notForMe = notForMeIds(readNotes(orders, customerId));
   for (const u of orders.getUsuals(customerId)) {
     if (!stillSafe(orders, c, u)) continue;
+    if (u.lines.some((l) => notForMe.has(l.dishId))) continue;
     const r = orders.getRestaurant(u.restaurantId)?.restaurant;
     if (!r || !openAt(r.openHours, t.minutes)) continue;
     const k = key(u.lines);

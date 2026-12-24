@@ -4,9 +4,10 @@
 // UI is identical in both modes. No API key, no network: Claude mode is server-only.
 import { createOrdersService, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders";
 import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
-import type { ApiError, ChatInput, IssueKind } from "@newworld/orders/types";
+import type { ApiError, ChatInput, DoorAnswer, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
 import { createProfile, setupInfo, updateProfile } from "../profile";
+import { readyFor } from "../server/ready";
 import { exportLearnedMeta, forgetEverything, importLearnedMeta, learnedProfile, updateLearned, type LearnedPatch } from "../server/learned";
 
 const KEY = "nw.backend.v1";
@@ -14,6 +15,7 @@ const KEY = "nw.backend.v1";
  * Bumped when the stored shape changes; an old blob is dropped, not migrated. Round 4 added the
  * wallet, rider.phoneMasked and order.deliveredAt without a bump: orders.importState() fills them
  * in for a v1 blob saved before round 4 (empty wallet, masked phone and deliveredAt from the timeline).
+ * Round 8 added taste notes the same way: an older blob comes back with no notes.
  */
 const VERSION = 1;
 
@@ -126,6 +128,7 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
     if (p[2] === "confirm" && method === "POST") return orders.confirmOrder(p[1], cid(body.customerId));
     if (p[2] === "report" && method === "POST")
       return orders.reportIssue(cid(body.customerId), p[1], body.kind as IssueKind, typeof body.note === "string" ? body.note : undefined);
+    if (p[2] === "door" && method === "POST") return orders.answerDoor(cid(body.customerId), p[1], body.answer as DoorAnswer);
     if (!p[2] && method === "GET") {
       const order = orders.getOrder(p[1], cid(url.searchParams.get("customerId")));
       if (!order) throw notFound("Order");
@@ -167,6 +170,15 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
       if (!orders.getCustomer(id)) throw notFound("Customer");
       const t = Date.parse(url.searchParams.get("now") ?? "");
       return { nudge: agent.nudge(id, new Date(Number.isFinite(t) ? t : Date.now())) };
+    }
+    if (p[2] === "ready" && method === "GET") {
+      if (!orders.getCustomer(id)) throw notFound("Customer");
+      const t = Date.parse(url.searchParams.get("now") ?? "");
+      return { ready: readyFor(agent, id, new Date(Number.isFinite(t) ? t : Date.now())) };
+    }
+    if (p[2] === "notes") {
+      if (!p[3] && method === "GET") return { notes: orders.getTasteNotes(id) };
+      if (p[3] && !p[4] && method === "DELETE") return { notes: orders.deleteTasteNote(id, p[3]) };
     }
     if (p[2] === "learned") {
       if (p[3] === "forget" && method === "POST") return { learned: forgetEverything(orders, id), said: "Done. I've forgotten what I learned." };

@@ -14,6 +14,7 @@ import { DietMark, Spinner, Stepper, type CardQuote } from "./parts";
 import { DishTile, familyFor } from "./tiles";
 import { creditOf } from "./support";
 import { CheckMark, MatchRing, etaOf, fmtCount, nameOf, totalOf } from "./results";
+import { forWords, groupOf, mealOf, partyLine } from "./round8";
 
 export const SAMPLE_LINE = "Ratings and reviews are sample data in this prototype.";
 
@@ -34,7 +35,8 @@ function breakdown(bill: Bill): string[] {
 
 const SPICE_MAX = 4;
 function factFor(k: MatchCheck, card: OptionCard, total: number, budgetPaise?: number): string | undefined {
-  if (k.kind === "diet") return k.ok ? "how you eat" : undefined;
+  // A group diner's check ("Veg — for the veg diner") is about their dishes, not how the customer eats.
+  if (k.kind === "diet") return k.ok ? (/ — for /.test(k.label) ? "their dishes" : "how you eat") : undefined;
   if (k.kind === "allergy") return k.ok ? (card.dishes.length > 1 ? "not in these dishes" : "not in this dish") : undefined;
   if (k.kind === "spice") {
     const lvl = Math.max(...card.dishes.map((d) => d.spiceLevel));
@@ -46,7 +48,8 @@ function factFor(k: MatchCheck, card: OptionCard, total: number, budgetPaise?: n
 
 /** "Veg and no peanuts are rules, not points." from the rule checks actually made. */
 function rulesCaption(checks: MatchCheck[]): string | null {
-  const rules = checks.filter((k) => (k.kind === "diet" || k.kind === "allergy") && k.ok).map((k, i) => (i === 0 ? k.label : k.label.charAt(0).toLowerCase() + k.label.slice(1)));
+  // Group labels say who a rule is for ("Veg — for the veg diner"); the caption names only the rule.
+  const rules = [...new Set(checks.filter((k) => (k.kind === "diet" || k.kind === "allergy") && k.ok).map((k) => k.label.replace(/ — for .+$/, "")))].map((l, i) => (i === 0 ? l : l.charAt(0).toLowerCase() + l.slice(1)));
   if (!rules.length) return null;
   const list = rules.length === 1 ? rules[0]! : `${rules.slice(0, -1).join(", ")} and ${rules[rules.length - 1]}`;
   return `${list} ${rules.length === 1 ? "is a rule" : "are rules"}, not points. A dish that breaks ${rules.length === 1 ? "it" : "them"} is never shown.`;
@@ -70,6 +73,7 @@ export function TrustSheet({
   qtys,
   restaurant,
   budgetPaise,
+  ask,
   canOrder,
   busy,
   chosen,
@@ -86,6 +90,8 @@ export function TrustSheet({
   /** From the catalogue: distance, descriptions, sample reviews. undefined while loading, null if it failed. */
   restaurant: CatalogueRestaurant | null | undefined;
   budgetPaise?: number;
+  /** What the customer asked (for a group's "Dinner for 4"). */
+  ask?: string;
   canOrder: boolean;
   busy: boolean;
   chosen: boolean;
@@ -125,6 +131,13 @@ export function TrustSheet({
   const parts = m?.parts?.length ? m.parts : null;
   const caption = m ? rulesCaption(m.checks) : null;
   const editable = !!onQty && canOrder;
+  const group = groupOf(card);
+  /** One dish can serve two parties (Subz Biryani: 1 for the veg diner, 3 for the others). */
+  const forOf = (dishId: string) => {
+    const list = group?.assignments.filter((a) => a.dishId === dishId) ?? [];
+    if (!group || !list.length) return undefined;
+    return list.length === 1 ? forWords(list[0]!, group) : list.map((a) => `${forWords(a, group)} (×${a.qty})`).join(" · ");
+  };
 
   return createPortal(
     <div className="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -144,12 +157,15 @@ export function TrustSheet({
               <span>{name}</span>
             </h2>
             {description && <p className="tr__desc ink2">{description}</p>}
-            {!single && (
-              <ul className="tr__dishes" aria-label="What's in it">
+            {(!single || group) && (
+              <ul className="tr__dishes" aria-label={group ? "What's in it and who it's for" : "What's in it"}>
                 {card.dishes.map((d) => (
                   <li key={d.dishId}>
                     <DietMark diet={d.diet} />
-                    <span className="tr__dish">{d.name}</span>
+                    <span className="tr__dish">
+                      {d.name}
+                      {forOf(d.dishId) && <small className="tr__for">{forOf(d.dishId)}</small>}
+                    </span>
                     {editable ? (
                       <Stepper qty={qtyOf(d.dishId, d.qty)} name={d.name} min={1} disabled={busy} onChange={(n) => onQty!(d.dishId, n)} />
                     ) : (
@@ -170,7 +186,9 @@ export function TrustSheet({
                 <b className="num" aria-live="polite">
                   {pricing ? "…" : rupees(total)}
                 </b>
-                <p className="t-label ink2 num">all-in · {etaRange(eta)}</p>
+                <p className="t-label ink2 num">
+                  all-in{group ? ` for ${group.size}` : ""} · {etaRange(eta)}
+                </p>
               </div>
               {!pricing && <p className="t-caption ink3 num tr__fees">{breakdown(bill).join(" · ")}</p>}
             </div>
@@ -193,6 +211,25 @@ export function TrustSheet({
                   </div>
                   <MatchRing score={m.score} size={48} stroke={4} label />
                 </div>
+                {group && <p className="tr__party num">{partyLine(group, mealOf(ask))}</p>}
+                {group && (
+                  <ul className="tr__checks tr__checks--group" aria-label="Checked for each person">
+                    {group.assignments.map((a, i) => {
+                      const d = card.dishes.find((x) => x.dishId === a.dishId);
+                      const ok = a.checks.every((k) => k.ok);
+                      return (
+                        <li key={`${a.dishId}-${i}`} className="tr__check" data-near={!ok || undefined}>
+                          <CheckMark ok={ok} />
+                          <b>{forWords(a, group)}</b>
+                          <small>
+                            {d?.name ?? "A dish"}
+                            {a.checks.length ? ` · ${a.checks.map((k) => k.label).join(", ")}` : ""}
+                          </small>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
                 <ul className="tr__checks">
                   {m.checks.map((k) => {
                     const fact = factFor(k, card, total, budgetPaise);

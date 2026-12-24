@@ -19,11 +19,14 @@ import { creditsByOrder, support, type IssueKind, type ReportResult } from "./su
 import { FeedbackRow, FirstRunNote, type Rating } from "./feedback";
 import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
-import { MomentSkeleton, ProactiveCard, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
+import { MomentSkeleton, ProactiveCard, ReadyMoment, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
 import { isYes, LANG_LABEL, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
 import { ActionBar, BrowseIcon, Dock, LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf } from "./setup";
 import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
+import { DoorMoment, punctuality } from "./door";
+import { metric, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
+import type { Diet } from "@newworld/orders/types";
 
 const POLL_MS = 3000;
 /** While the live tracker is open, the map follows the order closely (demo speed is fast). */
@@ -32,6 +35,8 @@ const SLOW_MS = 8000;
 const GIVE_UP_MS = 20000;
 const LOW_CONFIDENCE = 0.5;
 const NUDGE_DISMISSED = "nw.nudge.dismissed";
+/** "Something else" on the ready reorder: normal home for the rest of this visit. */
+const READY_DISMISSED = "nw.ready.dismissed";
 /** Browser-only build: the transcript survives a reload or the phone killing the app. */
 const UI_KEY = "nw.ui.v1";
 /** The Explore cart survives a reload (both builds). */
@@ -45,7 +50,7 @@ type Action =
   | { label: string; kind: "explore" };
 
 /** Where a confirmation card came from, for "Change" and for time-to-order in the usage log. */
-type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit";
+type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" | "door";
 
 type Msg = { id: string; at: string } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
@@ -63,6 +68,8 @@ type Msg = { id: string; at: string } & (
       quotes?: Record<string, CardQuote>;
       /** The sort the customer picked for this answer (results screen). A new answer starts at Best match. */
       sort?: SortKey;
+      /** What the customer asked for these options (a group's "Dinner for 4"). */
+      ask?: string;
     }
   | {
       kind: "confirm";
@@ -90,11 +97,12 @@ type Msg = { id: string; at: string } & (
       detail: string;
       /** Older transcripts kept one line per stage; only the latest one per order is drawn. */
       latest: boolean;
-      /** "How was it?" answered on the delivered surface. */
-      rated?: OrderRating;
+      /** Older transcripts: the round 3 "How was it?" answer. Round 8 uses the door moment instead. */
+      rated?: "good" | "not_great";
     }
 );
-type OrderRating = "good" | "not_great";
+/** The door-moment answer as the delivered surface shows it. */
+type DoorShown = { kind: DoorAnswer["kind"]; reason?: NotForMeReason };
 type NewMsg = Msg extends infer M ? (M extends Msg ? Omit<M, "id" | "at"> & { id?: string; at?: string } : never) : never;
 
 interface SavedUi {
@@ -187,6 +195,14 @@ export default function Chat() {
     };
   }, []);
   const [trust, setTrust] = useState<null | { msgId: string; optionId: string; restaurant: CatalogueRestaurant | null | undefined }>(null);
+  // Round 8: ready when you open, the door moment, taste notes.
+  const [ready, setReady] = useState<ReadyReorder | null | "loading">("loading");
+  const [door, setDoor] = useState<string | null>(null);
+  const [doorAnswers, setDoorAnswers] = useState<Record<string, DoorShown>>({});
+  const [notes, setNotes] = useState<TasteNote[] | null>(null);
+  /** Dish names and diets from the catalogue: names for notes, a safe diet for the door art. */
+  const [dishIndex, setDishIndex] = useState<Record<string, { name: string; diet: Diet }>>({});
+  const firstMessageSent = useRef(false);
 
   const customerId = useRef("");
   const conversationId = useRef<string | undefined>(undefined);
@@ -392,6 +408,12 @@ export default function Chat() {
         }
       },
     );
+    if (restored || sessionStorage.getItem(READY_DISMISSED) === id) setReady(null);
+    else
+      r8.ready(id, q.get("now") ?? undefined).then(
+        (r) => setReady(r.ready),
+        () => setReady(null),
+      );
     if (restored || sessionStorage.getItem(NUDGE_DISMISSED) === id) setNudge(null);
     else
       api2030.nudge(id, q.get("now") ?? undefined).then(
@@ -425,6 +447,97 @@ export default function Chat() {
       echo: `Order again from ${o.restaurantName}`,
       comparePaise: o.grandTotalPaise,
     });
+  }
+
+  // ---------- Round 8: ready when you open ----------
+  /** "Order again · ₹X": the same lines, priced again, to the bill. Paying is still the Pay tap. */
+  async function orderReady() {
+    if (!ready || ready === "loading") return;
+    const r = ready;
+    const fallback = r.kind === "closed_fallback";
+    track({ type: "tap", name: "ready_order", detail: `${r.kind} ${r.restaurant.name}` });
+    const ok = await checkoutLines(r.restaurant.id, r.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), "ready", {
+      echo: fallback ? `Order ${r.lines[0]?.name ?? "this"} from ${r.restaurant.name}` : `Order again from ${r.restaurant.name}`,
+      comparePaise: fallback ? undefined : r.lastTotalPaise,
+      previousPaise: r.bill.grandTotalPaise,
+    });
+    if (!ok) return;
+    metric({ type: "first_pick_accepted", source: "ready" });
+    metric({ type: "reorder", via: fallback ? "fallback" : "ready" });
+    hideReady();
+  }
+  function hideReady() {
+    try {
+      sessionStorage.setItem(READY_DISMISSED, customerId.current);
+    } catch {
+      /* private mode */
+    }
+    setReady(null);
+  }
+  /** "Something else": the normal home (the old nudge stays hidden too, one guess per visit). */
+  function readySomethingElse() {
+    track({ type: "tap", name: "ready_something_else" });
+    hideReady();
+    hideNudge();
+  }
+
+  // ---------- Round 8: the door moment and taste notes ----------
+  function loadDishIndex() {
+    loadCatalogue(customerId.current).then(
+      (cat) => {
+        const idx: Record<string, { name: string; diet: Diet }> = {};
+        for (const r of cat.restaurants) for (const d of r.dishes) idx[d.id] = { name: d.name, diet: d.diet };
+        setDishIndex(idx);
+      },
+      () => {},
+    );
+  }
+  function openDoor(orderId: string) {
+    track({ type: "tap", name: "door_open" });
+    setDoor(orderId);
+    loadDishIndex();
+    if (!orders[orderId])
+      api.order(orderId, customerId.current).then(
+        (r) => setOrders((all) => ({ ...all, [orderId]: r.order })),
+        () => setDoor(null),
+      );
+  }
+  async function answerDoor(orderId: string, answer: DoorAnswer) {
+    const r = await r8.door(customerId.current, orderId, answer);
+    setDoorAnswers((all) => ({ ...all, [orderId]: { kind: answer.kind, reason: answer.kind === "not_for_me" ? answer.reason : undefined } }));
+    setOrders((all) => (all[orderId] ? { ...all, [orderId]: { ...all[orderId]!, doorAnswer: { kind: answer.kind, at: nowIso() } } } : all));
+    if (r.note) setNotes((n) => (n ? [r.note!, ...n.filter((x) => x.id !== r.note!.id)] : n));
+    return r;
+  }
+  async function quoteAgain(o: Order): Promise<number> {
+    const r = await shopApi.quote(customerId.current, o.restaurantId, o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })));
+    return r.bill.grandTotalPaise;
+  }
+  async function doorOrderAgain(o: Order) {
+    setDoor(null);
+    const ok = await checkoutLines(o.restaurantId, o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), "door", {
+      echo: `Order again from ${o.restaurantName}`,
+      // Pre-credit, like every "than last time": a credit used on that order is not what the meal cost.
+      comparePaise: o.bill.grandTotalPaise + (o.bill.creditPaise ?? 0),
+    });
+    if (ok) metric({ type: "reorder", via: "delivered" });
+  }
+  function loadNotes() {
+    r8.notes(customerId.current).then((r) => setNotes(r.notes), () => setNotes((n) => n ?? []));
+    loadDishIndex();
+  }
+  /** Delete is instant on screen; the server catches up (a failure puts the note back). */
+  async function deleteNote(id: string) {
+    const before = notes;
+    track({ type: "tap", name: "note_delete" });
+    setNotes((n) => (n ? n.filter((x) => x.id !== id) : n));
+    try {
+      const r = await r8.deleteNote(customerId.current, id);
+      setNotes(r.notes);
+    } catch {
+      setNotes(before);
+      setSaid("Couldn't delete that. Try again.");
+    }
   }
 
   /** Tap the hero or a row: its trust sheet (it never selects). The catalogue adds distance, descriptions and sample reviews. */
@@ -491,6 +604,7 @@ export default function Chat() {
       localStorage.removeItem(UI_KEY);
       localStorage.removeItem(CART_KEY);
       sessionStorage.removeItem(NUDGE_DISMISSED);
+      sessionStorage.removeItem(READY_DISMISSED);
     } catch {
       /* ignore */
     }
@@ -531,10 +645,10 @@ export default function Chat() {
 
   // Proactive guess slow (>1.5s): swap the skeleton for the open question.
   useEffect(() => {
-    if (nudge !== "loading" || needsSetup) return;
+    if ((nudge !== "loading" && ready !== "loading") || needsSetup) return;
     const t = setTimeout(() => setNudgeSlow(true), 1500);
     return () => clearTimeout(t);
-  }, [nudge, needsSetup]);
+  }, [nudge, ready, needsSetup]);
 
   // First-run note: gone after the first tap anywhere (after that tap lands, so nothing moves under it).
   useEffect(() => {
@@ -623,7 +737,7 @@ export default function Chat() {
       // The results' own promise line ("All 7 are veg and peanut-free. Checked.") says it for every option.
       if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options))) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length) {
-        out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined });
+        out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined, ask: lastRequest.current || undefined });
       }
       if (reply.confirmation) {
         const total = reply.confirmation.bill.grandTotalPaise;
@@ -668,6 +782,10 @@ export default function Chat() {
         push({ id: userMsgId, kind: "you", text: echo, state: "sending" });
       } else if (retryOf) patch(retryOf, "you", () => ({ state: "sending" }));
       if (input.type === "text") lastRequest.current = input.text;
+      if (input.type === "text" && !firstMessageSent.current) {
+        firstMessageSent.current = true;
+        metric({ type: "first_message" });
+      }
       requestLabel.current =
         input.type === "text"
           ? input.text
@@ -755,6 +873,7 @@ export default function Chat() {
     compareNext.current = n.lastTotalPaise;
     expectTotal.current = n.grandTotalPaise; // "Total changed: ₹412 → ₹432" if it moved since the card
     byVoiceNext.current = viaVoice;
+    metric({ type: "first_pick_accepted", source: "nudge" });
     void send({ type: "reorder_usual", usualId: n.usualId }, "Yes");
   }
 
@@ -770,6 +889,8 @@ export default function Chat() {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
     const edits = m?.qtys?.[card.optionId];
     track({ type: "tap", name: "choose", detail: `${card.restaurant.name}${edits ? " (quantities changed)" : ""}${viaVoice ? " by voice" : ""}` });
+    // The agent's best pick (its first option) taken as offered: the "first pick accepted" target.
+    if (m && m.cards[0]?.optionId === card.optionId) metric({ type: "first_pick_accepted", source: "chat" });
     if (edits && card.dishes.some((d) => (edits[d.dishId] ?? d.qty) !== d.qty)) {
       // Quantities changed on the card: price this exact cart and open its confirmation card.
       patch(msgId, "options", () => ({ chosenId: card.optionId }));
@@ -878,13 +999,23 @@ export default function Chat() {
   }
 
   /** A hand-built cart (menu, reorder, edited card) -> confirmation card in the conversation. */
-  async function checkoutLines(restaurantId: string, lines: CartLine[], source: Source, opts: { viaVoice?: boolean; inExplore?: boolean; echo?: string; comparePaise?: number } = {}): Promise<boolean> {
+  async function checkoutLines(restaurantId: string, lines: CartLine[], source: Source, opts: { viaVoice?: boolean; inExplore?: boolean; echo?: string; comparePaise?: number; previousPaise?: number } = {}): Promise<boolean> {
     setShopBusy(true);
     setShopError("");
     try {
       const { confirmation } = await shopApi.checkout(customerId.current, restaurantId, lines);
       if (opts.echo) push({ kind: "you", text: opts.echo, state: "sent" });
-      push({ kind: "confirm", card: confirmation, state: "default", byVoice: opts.viaVoice, source, comparePaise: opts.comparePaise });
+      const total = confirmation.bill.grandTotalPaise;
+      push({
+        kind: "confirm",
+        card: confirmation,
+        state: "default",
+        byVoice: opts.viaVoice,
+        source,
+        comparePaise: opts.comparePaise,
+        // The price on the card that sent them here moved: "Total changed: ₹412 → ₹432".
+        previousTotalPaise: opts.previousPaise !== undefined && opts.previousPaise !== total ? opts.previousPaise : undefined,
+      });
       track({ type: "order", phase: "bill_opened", source, totalPaise: confirmation.bill.grandTotalPaise, ...orderTimes() });
       setChips([]);
       hideNudge();
@@ -931,7 +1062,10 @@ export default function Chat() {
       "reorder",
       { inExplore: true, echo: `Reorder from ${o.restaurantName}` },
     );
-    if (ok) setExplore(null);
+    if (ok) {
+      metric({ type: "reorder", via: "orders_list" });
+      setExplore(null);
+    }
   }
 
   /** + / − on an option card: re-price that exact cart (orders nothing). */
@@ -1007,6 +1141,9 @@ export default function Chat() {
         ...orderTimes(),
       });
       if (res.payment.status === "succeeded") {
+        // Time to order: from the first message; a ready reorder or tap-only order has none, so from opening the app.
+        const times = orderTimes();
+        metric({ type: "paid", source: cm?.source ?? "chat", msFromFirstMessage: times.msSinceFirstRequest ?? times.msSinceOpen, totalPaise: res.payment.amountPaise });
         if (cm?.source === "explore") setCart(null);
         patch(msgId, "confirm", () => ({ state: "paid", payment: res.payment }));
         tracked.current.set(res.order.id, { group: -1, delivered: false });
@@ -1033,6 +1170,8 @@ export default function Chat() {
   }
 
   // ---------- Tracking ----------
+  const loadDishIndexRef = useRef(loadDishIndex);
+  loadDishIndexRef.current = loadDishIndex;
   const onArrivedRef = useRef(onArrived);
   onArrivedRef.current = onArrived;
   const applyOrder = useCallback(
@@ -1070,6 +1209,12 @@ export default function Chat() {
         t.delivered = true;
         setActiveOrders((a) => a.filter((x) => x !== o.id));
         onArrivedRef.current(o);
+        // The door moment: a calm full screen, over the tracker if it was open.
+        if (!o.doorAnswer) {
+          setTrackerId((cur) => (cur === o.id ? null : cur));
+          setDoor(o.id);
+          loadDishIndexRef.current();
+        }
         api.customer(customerId.current).then((r) => {
           setCustomer(r.customer);
           setUsuals(r.usuals);
@@ -1135,6 +1280,8 @@ export default function Chat() {
     const yes = isYes(t);
 
     // Proactive card on screen.
+    // Ready reorder on screen: a yes opens its bill (never pays). It wins over the old nudge.
+    if (!list.length && ready && ready !== "loading" && yes) return void orderReady();
     if (!list.length && nudge && nudge !== "loading" && yes) return acceptNudge(viaVoice);
 
     if (lastCard?.kind === "confirm" && lastCard.state === "default" && yes) {
@@ -1213,17 +1360,13 @@ export default function Chat() {
     }
   }
 
-  /** "How was it?" on the delivered order surface. */
-  function rateOrder(msgId: string, r: OrderRating) {
-    track({ type: "tap", name: "rating_chip", detail: r === "good" ? "Good" : "Not great" });
-    patch(msgId, "tracking", () => ({ rated: r }));
-  }
 
   // ---------- Learned panel ----------
   function openLearned() {
     setSaid("");
     setSheet({ type: "learned" });
     api2030.learned(customerId.current).then((r) => setLearned(r.learned), () => {});
+    loadNotes();
   }
   async function patchLearned(p: LearnedPatch) {
     const r = await api2030.updateLearned(customerId.current, p);
@@ -1350,7 +1493,11 @@ export default function Chat() {
   const cartBarInBrowse = !!(explore && cart && explore.tab === "browse");
   // Results screen (spec §1): no dock; the orb moves into the order bar.
   const resultsLive = !!(live && liveCard && !explore && !needsSetup);
-  const showDock = showBigControl && !cartBarInBrowse && !resultsLive;
+  // Round 8: home opens on the ready reorder; its pinned bar replaces the dock (the orb moves into it).
+  const readyNow = ready && ready !== "loading" ? ready : null;
+  const readyLive = !!(home && readyNow && !explore && !needsSetup);
+  const homeLoading = ready === "loading" || nudge === "loading";
+  const showDock = showBigControl && !cartBarInBrowse && !resultsLive && !readyLive;
   const browseTap = () => {
     if (explore) {
       track({ type: "tap", name: "explore_close" });
@@ -1370,8 +1517,10 @@ export default function Chat() {
     voice.start(mode);
   };
 
+  const doorShownOf = (orderId: string): DoorShown | undefined => doorAnswers[orderId] ?? (orders[orderId]?.doorAnswer ? { kind: orders[orderId]!.doorAnswer!.kind } : undefined);
+
   return (
-    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || undefined}>
       {!needsSetup && (
         <header className="top">
           <p className="top__brand">
@@ -1388,7 +1537,7 @@ export default function Chat() {
       <main className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
         {home && (
           <div className="home">
-            {nudge === "loading" ? (
+            {homeLoading ? (
               nudgeSlow ? (
                 <div className="starters">
                   <h2 className="t-display starters__q">What do you feel like?</h2>
@@ -1396,6 +1545,8 @@ export default function Chat() {
               ) : (
                 <MomentSkeleton />
               )
+            ) : readyNow ? (
+              <ReadyMoment ready={readyNow} />
             ) : nudge ? (
               <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse}>
                 {customer && <IdeasRail customer={customer} busy={busy} onPick={pickStarter} now={nowParam()} />}
@@ -1438,7 +1589,9 @@ export default function Chat() {
               creditedPaise={m.kind === "tracking" ? (orders[m.orderId]?.issue?.creditPaise ?? wallet.credits[m.orderId]) : undefined}
               onTrack={m.kind === "tracking" ? () => openTracker(m.orderId) : undefined}
               onReport={reportIssue}
-              onRateOrder={(r) => rateOrder(m.id, r)}
+              door={m.kind === "tracking" ? doorShownOf(m.orderId) : undefined}
+              punctual={m.kind === "tracking" && orders[m.orderId] ? punctuality(orders[m.orderId]!) : null}
+              onDoor={m.kind === "tracking" ? () => openDoor(m.orderId) : undefined}
             />
             {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
@@ -1477,7 +1630,46 @@ export default function Chat() {
             )}
           </div>
         )}
-        {homeHint && showBigControl && !chips.length && !firstRun && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
+        {homeHint && showBigControl && !chips.length && !firstRun && !readyLive && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
+        {readyLive && readyNow && !voice.listening && (
+          <ActionBar className="pickbar orderbar readybar">
+            <div className="actionbar__row">
+              {showBigControl && (
+                <button type="button" className="orderbar__orb" aria-label="Talk to order something else" onClick={() => (readySomethingElse(), startVoice("tap"))}>
+                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn--solid pickbar__btn"
+                disabled={busy || shopBusy || offline}
+                onClick={() => void orderReady()}
+                aria-label={
+                  offline
+                    ? "Offline, can't order"
+                    : `${readyNow.kind === "closed_fallback" ? "Order this" : "Order again"}: ${readyNow.lines.map((l) => l.name).join(" and ")} from ${readyNow.restaurant.name}, ${rupees(readyNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
+                }
+              >
+                {offline ? (
+                  "Offline, can't order"
+                ) : shopBusy ? (
+                  <>
+                    <Spinner /> Getting the bill…
+                  </>
+                ) : (
+                  <>
+                    {readyNow.kind === "closed_fallback" ? "Order this" : "Order again"}
+                    <span className="pickbar__sep" aria-hidden="true">·</span>
+                    <span className="num">{rupees(readyNow.bill.grandTotalPaise)}</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <button type="button" className="btn--text readybar__else" onClick={readySomethingElse}>
+              Something else
+            </button>
+          </ActionBar>
+        )}
         {resultsLive && live && liveCard && !voice.listening && (
           <ActionBar className="pickbar orderbar">
             <div className="actionbar__row">
@@ -1696,7 +1888,7 @@ export default function Chat() {
         />
       )}
 
-      {arrived && trackerId !== arrived.orderId && (
+      {arrived && trackerId !== arrived.orderId && door !== arrived.orderId && (
         <div className="toast glass" role="alert">
           <button type="button" className="toast__open" onClick={() => (openTracker(arrived.orderId), setArrived(null))}>
             <span className="t-label">Your food is at the door.</span>
@@ -1740,6 +1932,24 @@ export default function Chat() {
         />
       )}
 
+      {door && orders[door] && (
+        <DoorMoment
+          key={door}
+          order={orders[door]!}
+          diet={dishIndex[[...orders[door]!.lines].sort((a, b) => b.lineTotalPaise - a.lineTotalPaise)[0]?.dishId ?? ""]?.diet ?? (customer?.tasteProfile.diet === "veg" ? "veg" : undefined)}
+          creditedPaise={orders[door]!.issue?.creditPaise ?? wallet.credits[door]}
+          onAnswer={(a) => answerDoor(door, a)}
+          onReport={reportIssue}
+          onQuote={() => quoteAgain(orders[door]!)}
+          onOrderAgain={() => void doorOrderAgain(orders[door]!)}
+          onClose={() => {
+            track({ type: "tap", name: "door_close" });
+            setDoor(null);
+            if (arrived?.orderId === door) setArrived(null);
+          }}
+        />
+      )}
+
       {bill && (
         <BillSheet
           card={bill.card}
@@ -1771,6 +1981,7 @@ export default function Chat() {
             qtys={m.qtys?.[card.optionId]}
             restaurant={trust.restaurant}
             budgetPaise={m.budgetPaise}
+            ask={m.ask}
             canOrder={!m.chosenId && !soldOut && !offline}
             busy={busy}
             chosen={m.chosenId === card.optionId}
@@ -1813,6 +2024,9 @@ export default function Chat() {
             track({ type: "tap", name: "language", detail: l });
           }}
           walletPaise={wallet.balancePaise}
+          notes={notes}
+          dishName={(id) => dishIndex[id]?.name}
+          onDeleteNote={deleteNote}
           onOrders={() => {
             setSheet(null);
             openExplore({ tab: "orders" }, "you_panel");
@@ -1887,6 +2101,13 @@ function autosize(el: HTMLTextAreaElement | null) {
   el.style.height = `${Math.min(el.scrollHeight + 2, 132)}px`;
 }
 
+/** "You loved it", "Not for me · too oily", "You reported a problem". */
+function doorWords(d: DoorShown): string {
+  if (d.kind === "loved") return "You loved it";
+  if (d.kind === "not_for_me") return `Not for me${d.reason ? ` · ${reasonWords(d.reason)}` : ""}`;
+  return "You reported a problem";
+}
+
 function MessageBody({
   m,
   latest,
@@ -1903,7 +2124,9 @@ function MessageBody({
   creditedPaise,
   onTrack,
   onReport,
-  onRateOrder,
+  door,
+  punctual,
+  onDoor,
 }: {
   m: Msg;
   /** The newest agent line: title size, with the orb as its speaker mark. */
@@ -1923,7 +2146,10 @@ function MessageBody({
   creditedPaise?: number;
   onTrack?: () => void;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
-  onRateOrder: (r: OrderRating) => void;
+  /** Round 8: the door-moment answer for a delivered order, when given. */
+  door?: DoorShown;
+  punctual?: string | null;
+  onDoor?: () => void;
 }) {
   switch (m.kind) {
     case "you":
@@ -1973,7 +2199,7 @@ function MessageBody({
       }
       return (
         <>
-          <ResultsList cards={m.cards} sort={m.sort ?? "best"} onSort={onSort} quotes={m.quotes} chosenId={m.chosenId} soldOutId={m.soldOutId} onOpen={onOpen} />
+          <ResultsList ask={m.ask} cards={m.cards} sort={m.sort ?? "best"} onSort={onSort} quotes={m.quotes} chosenId={m.chosenId} soldOutId={m.soldOutId} onOpen={onOpen} />
           {/* A full page (7) can ask for more; a shorter answer is already everything that fits. */}
           {isLastOptions && !m.chosenId && m.cards.length >= 7 && (
             <button type="button" className="res-more" disabled={busy} onClick={onShowMore}>
@@ -2009,7 +2235,16 @@ function MessageBody({
     }
     case "tracking":
       return (
-        <TrackingView status={m.status} detail={m.detail} step={m.step} at={m.at} onOpen={m.step < 4 ? onTrack : undefined} rated={m.rated} onRate={onRateOrder}>
+        <TrackingView
+          status={m.status}
+          detail={m.detail}
+          step={m.step}
+          at={m.at}
+          onOpen={m.step < 4 ? onTrack : undefined}
+          punctual={punctual}
+          answered={door ? doorWords(door) : m.rated ? (m.rated === "good" ? "You liked it" : "Not great") : undefined}
+          onDoor={onDoor}
+        >
           {m.step >= 4 && <ReportIssue orderId={m.orderId} creditedPaise={creditedPaise} onReport={onReport} />}
         </TrackingView>
       );
