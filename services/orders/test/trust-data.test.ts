@@ -50,7 +50,7 @@ describe("generator", () => {
 
 describe("seed ranges (plausible, varied, not all glowing)", () => {
   test("every restaurant and dish has trust data in range", () => {
-    assert.equal(seed.restaurants.length, 53);
+    assert.equal(seed.restaurants.length, 89);
     let dishes = 0;
     for (const r of seed.restaurants) {
       assert.ok(r.rating! >= 3.7 && r.rating! <= 4.7 && oneDecimal(r.rating!), `${r.id} rating ${r.rating}`);
@@ -65,7 +65,7 @@ describe("seed ranges (plausible, varied, not all glowing)", () => {
         if (!d.available) assert.equal(d.ordersThisWeek, 0, `${d.id} is not available`);
       }
     }
-    assert.equal(dishes, 1203);
+    assert.equal(dishes, 2203);
   });
 
   test("varied: hygiene is mostly A with some B, ratings spread, mains rated more than drinks", () => {
@@ -106,8 +106,8 @@ describe("review copy reads like people, not a template", () => {
   /** The review with the dish's own name taken out, so "Chilli Chicken" or "Egg Puff" in a name does not count. */
   const body = (x: (typeof all)[number]) => x.v.text.replace(spoken(x.dish.name), "");
 
-  test("all 159 review texts are unique", () => {
-    assert.equal(all.length, 159);
+  test("all 267 review texts are unique", () => {
+    assert.equal(all.length, 267);
     const seen = new Map<string, string>();
     for (const { r, v } of all) {
       assert.ok(!seen.has(v.text), `"${v.text}" in ${r.id} and ${seen.get(v.text)}`);
@@ -138,7 +138,7 @@ describe("review copy reads like people, not a template", () => {
 
   test("stars still spread: some 3s, mostly 4s, plenty of 5s", () => {
     const n = (s: number) => all.filter((x) => x.v.stars === s).length;
-    assert.ok(n(3) >= 10 && n(3) <= 35, `3 stars: ${n(3)}`);
+    assert.ok(n(3) >= all.length * 0.06 && n(3) <= all.length * 0.22, `3 stars: ${n(3)} of ${all.length}`);
     assert.ok(n(4) > n(5) && n(5) >= 35, `4 stars: ${n(4)}, 5 stars: ${n(5)}`);
   });
 });
