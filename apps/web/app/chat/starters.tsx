@@ -5,6 +5,7 @@
 import type { Customer } from "@newworld/orders/types";
 import { rupees } from "../../lib/format";
 import type { PastOrder } from "../../lib/api";
+import { DishTile, familyFor } from "./tiles";
 
 export interface Starter {
   label: string;
@@ -76,7 +77,35 @@ const LEAD: Record<Slot, string> = {
   late: "Still up",
 };
 
-/** Browse lives in the top bar only (review r3 fix 8): no second door here. */
+/** Starter ideas as food tiles (art + words). Each one is a plain request to the agent. */
+function IdeaTile({ s, busy, onPick }: { s: Starter; busy: boolean; onPick: (s: Starter) => void }) {
+  return (
+    <button type="button" className="idea" disabled={busy} onClick={() => onPick(s)}>
+      <span className="idea__art" aria-hidden="true">
+        <DishTile name={s.text} family={familyFor(s.text, s.label)} />
+      </span>
+      <span className="idea__name">{s.label}</span>
+    </button>
+  );
+}
+
+/** Under the proactive moment: "Or, ask for" ideas in a sideways rail. */
+export function IdeasRail({ customer, busy, onPick, now = new Date() }: { customer: Customer; busy: boolean; onPick: (s: Starter) => void; now?: Date }) {
+  return (
+    <section className="ideas" aria-labelledby="ideas-h">
+      <h3 id="ideas-h" className="t-headline ideas__h">
+        Or, ask for <span className="t-caption">a tap sends it to me</span>
+      </h3>
+      <div className="rail">
+        {startersFor(customer, now).map((s) => (
+          <IdeaTile key={s.label} s={s} busy={busy} onPick={onPick} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** No confident guess: the open question, order again, and three honest starting points. */
 export function Starters({
   customer,
   busy,
@@ -98,47 +127,47 @@ export function Starters({
   const first = customer.name && customer.name !== "You" ? customer.name.replace(/\s*\(demo\)\s*$/i, "") : "";
   return (
     <section className="starters" aria-labelledby="starters-h">
-      <h2 id="starters-h" className="home__ask">
-        {first ? `${LEAD[slot]}, ${first}. What do you feel like?` : "What do you feel like?"}
+      <p className="t-eyebrow ink3">
+        {LEAD[slot]}
+        {first ? `, ${first}` : ""} · {customer.address.area}
+      </p>
+      <h2 id="starters-h" className="t-display starters__q">
+        What do you feel like?
       </h2>
-      <p className="caption starters__why">A few places to start, or say anything.</p>
-      <ul className="starters__list">
-        {again && onAgain && (
-          <li>
-            <button type="button" className="starter starter--again" disabled={busy} onClick={() => onAgain(again)}>
-              <span>
-                Order again: {again.restaurantName} · <span className="num">{rupees(again.grandTotalPaise)}</span>
-              </span>
-              <Chevron />
-            </button>
-          </li>
-        )}
+      <p className="t-body ink2 starters__why">Say anything, or start from one of these.</p>
+      {again && onAgain && (
+        <button type="button" className="again" disabled={busy} onClick={() => onAgain(again)}>
+          <span className="again__art" aria-hidden="true">
+            <DishTile name={again.lines[0]?.name ?? again.restaurantName} family={familyFor(again.lines.map((l) => l.name).join(" "), again.restaurantName)} size="small" />
+          </span>
+          <span className="again__text">
+            <span className="t-eyebrow ink3">Order again</span>
+            <span className="t-label">{again.restaurantName}</span>
+            <span className="t-caption ink3 num">{rupees(again.grandTotalPaise)} last time · a fresh bill, never a payment</span>
+          </span>
+          <Chevron />
+        </button>
+      )}
+      <div className="ideas__grid">
         {list.map((s) => (
-          <li key={s.label}>
-            <button type="button" className="starter" disabled={busy} onClick={() => onPick(s)}>
-              <span>{s.label}</span>
-              <Chevron />
-            </button>
-          </li>
+          <IdeaTile key={s.label} s={s} busy={busy} onPick={onPick} />
         ))}
-      </ul>
+      </div>
     </section>
   );
 }
 
-/** First paint while the profile loads: the same shape, never blank paper. */
+/** First paint while the profile loads: the same shape, never blank. */
 export function StartersSkeleton() {
   return (
-    <section className="starters starters--skeleton" aria-busy="true" aria-label="Loading">
+    <section className="starters" aria-busy="true" aria-label="Loading">
+      <i className="sk sk--eyebrow" />
       <i className="sk sk--title" />
-      <i className="sk sk--line" />
-      <ul className="starters__list" aria-hidden="true">
+      <div className="ideas__grid" aria-hidden="true">
         {[0, 1, 2].map((i) => (
-          <li key={i}>
-            <i className="sk sk--row" />
-          </li>
+          <i key={i} className="sk sk--tile" />
         ))}
-      </ul>
+      </div>
     </section>
   );
 }

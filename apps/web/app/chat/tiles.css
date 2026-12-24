@@ -1,10 +1,27 @@
-/* Dish illustrations (round 4, item 9). Tile frame, fill, name and label live in chat.css;
-   this file only places and animates the art. */
+/* Dish illustrations, "Ember" (docs/design/2030-visual-direction.md §8).
+   A deep cuisine field in both themes (food reads best on a dark table), the dish drawn from above and
+   cropped edge to edge, cream text on a scrim, and an honest "Illustration" label.
+   Selectors carry [data-family] so they win over older tile rules without !important. */
 
-/* A soft pool of light behind the dish, so the plate sits on the tile rather than floating. */
-.tile--drawn {
-  background-image: radial-gradient(ellipse 60% 70% at 76% 60%, rgba(255, 255, 255, 0.5), transparent 70%);
+.tile.tile--drawn[data-family] {
+  --art-field: #1E1A17;
+  --ink: #F8F2EA;
+  isolation: isolate;
+  background: radial-gradient(ellipse 70% 90% at 72% 50%, rgba(255, 196, 120, 0.12), transparent 70%), var(--art-field);
+  color: #F8F2EA;
+  filter: none;
 }
+.tile.tile--drawn[data-family="biryani"] { --art-field: #3A1A0E; }
+.tile.tile--drawn[data-family="south"] { --art-field: #0F2416; }
+.tile.tile--drawn[data-family="tandoor"] { --art-field: #3A1510; }
+.tile.tile--drawn[data-family="wok"] { --art-field: #2E1210; }
+.tile.tile--drawn[data-family="italian"] { --art-field: #3B1610; }
+.tile.tile--drawn[data-family="healthy"] { --art-field: #13241A; }
+.tile.tile--drawn[data-family="thali"] { --art-field: #2A170C; }
+.tile.tile--drawn[data-family="chaat"] { --art-field: #2D190A; }
+.tile.tile--drawn[data-family="cafe"] { --art-field: #1D120C; }
+.tile.tile--drawn[data-family="sweet"] { --art-field: #2A1E33; }
+.tile.tile--drawn[data-family="neutral"] { --art-field: #1E1A17; }
 
 .tile__art {
   position: absolute;
@@ -13,69 +30,64 @@
   overflow: visible;
 }
 
-/* Card, hero, confirm (2:1): the dish on the right, whole and uncropped; name top left, label bottom left. */
+/* Card, hero, dish sheet (2:1): the dish is the hero, large and cropped by the right and bottom edges. */
 .tile--card .tile__art {
-  top: -2%;
-  right: 2%;
-  height: 104%;
+  top: 50%;
+  right: -6%;
+  height: 150%;
   width: auto;
   aspect-ratio: 1;
+  transform: translateY(-46%);
 }
-
-/* Small (56px): centred, uncropped, no steam. */
-.tile--small .tile__art {
+/* A scrim on the left keeps the name readable wherever the dish sits. */
+.tile.tile--drawn.tile--card[data-family]::after {
+  content: "";
+  position: absolute;
   inset: 0;
-  margin: auto;
-  width: 50px;
-  height: 50px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(8, 6, 5, 0.72) 0%, rgba(8, 6, 5, 0.35) 38%, transparent 62%);
 }
-.tile--small {
-  background-image: radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.45), transparent 70%);
+.tile.tile--drawn[data-family] .tile__name,
+.tile.tile--drawn[data-family] .tile__label,
+.tile.tile--drawn[data-family] .tile__choice,
+.tile.tile--drawn[data-family] .tile__badge {
+  z-index: 2;
 }
-.tile--small .art__steam {
-  display: none;
+.tile.tile--drawn[data-family] .tile__name {
+  color: #F8F2EA;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
 }
-
-/* Steam: drawn in the tile ink, faint, rising slowly. */
-.art__steam {
-  opacity: 0.3;
-}
-.art__steam path {
-  animation: art-steam 3.6s ease-in-out infinite;
-}
-.art__steam path:nth-child(2) {
-  animation-delay: -1.2s;
-}
-.art__steam path:nth-child(3) {
-  animation-delay: -2.4s;
-}
-@keyframes art-steam {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(2px);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .art__steam path {
-    animation: none;
-  }
+.tile.tile--drawn[data-family] .tile__label {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(10, 8, 7, 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #F8F2EA;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-/* Dark mode: the glow goes quiet and white ceramics drop a touch, so plates do not glare. */
-@media (prefers-color-scheme: dark) {
-  .tile--drawn,
-  .tile--small {
-    background-image: radial-gradient(ellipse 60% 70% at 76% 60%, rgba(255, 255, 255, 0.08), transparent 70%);
-  }
-  .tile__art {
-    filter: brightness(0.92) saturate(1.05);
-  }
-  .art__steam {
-    opacity: 0.4;
+/* Small (56px): the dish fills the square, just cropped at the edges. */
+.tile--small .tile__art {
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+}
+
+/* The "Illustration" pill is for large tiles only (hero, option card, dish sheet). A grid of small cards
+   (Browse) would repeat it eight times; there the accessible "Photo coming soon" is enough. The tile is
+   its own size container (it is always sized by its parent: width 100% or inset 0). */
+.tile.tile--drawn.tile--card[data-family] {
+  container-type: inline-size;
+}
+@container (max-width: 279px) {
+  .tile.tile--drawn[data-family] .tile__label {
+    display: none;
   }
 }

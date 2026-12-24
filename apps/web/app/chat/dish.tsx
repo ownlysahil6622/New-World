@@ -1,12 +1,14 @@
 "use client";
 // Dish details (decision 0003, item 7): tap any dish in Browse or on an option card.
-// What it is, how many it serves, spice, diet, allergens, and Add. No surprises.
+// A sheet, not a page: the art fills the top, facts are big words, the action sits in a bar that never scrolls.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import type { Allergen, Diet, Photo, SpiceLevel } from "@newworld/orders/types";
-import { allergenWords, rupees } from "../../lib/format";
+import { allergenWords, rupees, SPICE_LABEL } from "../../lib/format";
 import { useDialog } from "./a11y";
 import { DietMark, Spice, Stepper } from "./parts";
 import { DishTile, familyFor } from "./tiles";
+import { ActionBar } from "./orb";
 
 export interface DishInfo {
   id: string;
@@ -24,7 +26,8 @@ export interface DishInfo {
   hiddenFor?: string;
 }
 
-const DIET_LABEL: Record<Diet, string> = { veg: "Vegetarian", egg: "Contains egg", non_veg: "Non-vegetarian" };
+const DIET_WORD: Record<Diet, string> = { veg: "Veg", egg: "Egg", non_veg: "Non-veg" };
+const DIET_LABEL: Record<Diet, string> = { veg: "vegetarian", egg: "contains egg", non_veg: "non-vegetarian" };
 
 export function DishSheet({
   dish,
@@ -50,14 +53,15 @@ export function DishSheet({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   useDialog(ref, onClose);
   const [drag, setDrag] = useState(0);
   const start = useRef<{ y: number; id: number } | null>(null);
 
-  // Swipe down to close: from the handle and head, or anywhere when the sheet is scrolled to the top.
+  // Swipe down to close: from the art, or anywhere when the sheet is scrolled to the top.
   function down(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if ((ref.current?.scrollTop ?? 0) > 0) return;
+    if ((scroller.current?.scrollTop ?? 0) > 0) return;
     if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
     start.current = { y: e.clientY, id: e.pointerId };
   }
@@ -79,10 +83,10 @@ export function DishSheet({
   const canAdd = !!onQty && !hidden && !disabled && dish?.pricePaise !== undefined;
   const title = dish?.name ?? "Dish";
 
-  return (
-    <div className="scrim scrim--dish" onClick={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+    <div className="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className="sheet dsheet"
+        className="sheet sheet--dish"
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -94,84 +98,91 @@ export function DishSheet({
         onPointerUp={up}
         onPointerCancel={up}
       >
-        <div className="dsheet__grab" aria-hidden="true">
-          <i />
-        </div>
-        <button type="button" className="dsheet__close" onClick={onClose} aria-label="Close dish details">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
-          </svg>
-        </button>
-        {!dish ? (
-          <div className="dsheet__body">
-            <div className="dsheet__skeleton" aria-hidden="true" />
-            <p className="caption" role="status">
-              Loading the details…
-            </p>
+        <div className="sheet__scroll" ref={scroller}>
+          <div className="dish__art">
+            {dish ? (
+              <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} diet={dish.diet} />
+            ) : (
+              <i className="sk sk--fill" />
+            )}
+            <span className="grabber grabber--on-art" aria-hidden="true" />
+            <button type="button" className="btn btn--sm btn--glass-dark dish__close" onClick={onClose} aria-label="Close dish details">
+              Close
+            </button>
           </div>
-        ) : (
-          <div className="dsheet__body">
-            <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} veg={dish.diet === "veg"} />
-            <div className="dsheet__head">
-              <h2 className="dsheet__name">
-                <DietMark diet={dish.diet} />
-                <span>{dish.name}</span>
-              </h2>
-              {dish.pricePaise !== undefined && <span className="dsheet__price num">{rupees(dish.pricePaise)}</span>}
-            </div>
-            <p className="caption dsheet__where">{restaurantName}</p>
-            {dish.description && <p className="dsheet__desc">{dish.description}</p>}
-            <dl className="dsheet__facts">
-              {dish.serves !== undefined && (
-                <div>
-                  <dt>Serves</dt>
-                  <dd className="num">
-                    {dish.serves === 1 ? "1 person" : `${dish.serves} people`}
-                    {dish.portion ? ` · ${dish.portion}` : ""}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>Diet</dt>
-                <dd>
-                  {DIET_LABEL[dish.diet]}
-                  {dish.jain ? " · Jain" : ""}
-                </dd>
-              </div>
-              <div>
-                <dt>Spice</dt>
-                <dd>
-                  <Spice level={dish.spiceLevel} />
-                </dd>
-              </div>
-              <div>
-                <dt>Allergens</dt>
-                <dd>{dish.allergens.length ? `Contains ${allergenWords(dish.allergens)}` : "None listed by the restaurant"}</dd>
-              </div>
-            </dl>
-            {hidden && (
-              <p className="allergy dsheet__hidden" role="note">
-                {dish.hiddenFor!.replace(/, hidden for you$/, "")}: hidden for you, so it can&apos;t be added.
+          {!dish ? (
+            <div className="dish__body">
+              <p className="t-caption ink3" role="status">
+                Loading the details…
               </p>
-            )}
-            {!hidden && note && <p className="over">{note}</p>}
-            {canAdd && (
-              <div className="dsheet__add">
-                {qty > 0 ? (
-                  <>
-                    <span className="caption num">{rupees(dish.pricePaise! * qty)} for {qty}</span>
-                    <Stepper qty={qty} name={dish.name} min={min} onChange={onQty!} />
-                  </>
-                ) : (
-                  <button type="button" className="btn" onClick={() => onQty!(1)}>
-                    Add · <span className="num">{rupees(dish.pricePaise!)}</span>
-                  </button>
-                )}
+            </div>
+          ) : (
+            <div className="dish__body">
+              <p className="t-eyebrow ink3">{restaurantName}</p>
+              <div className="dish__head">
+                <h2 className="t-title dish__name">
+                  <DietMark diet={dish.diet} />
+                  <span>{dish.name}</span>
+                </h2>
+                {dish.pricePaise !== undefined && <span className="dish__price num">{rupees(dish.pricePaise)}</span>}
               </div>
-            )}
-          </div>
-        )}
+              {dish.description && <p className="t-body ink2 dish__desc">{dish.description}</p>}
+              <dl className="facts">
+                {dish.serves !== undefined && (
+                  <div className="fact">
+                    <dt>
+                      {dish.serves === 1 ? "person" : "people"}
+                      {dish.portion ? ` · ${dish.portion}` : ""}
+                    </dt>
+                    <dd className="num">{dish.serves}</dd>
+                  </div>
+                )}
+                <div className="fact">
+                  <dt>
+                    <Spice level={dish.spiceLevel} bare />
+                  </dt>
+                  <dd>{dish.spiceLevel >= 3 ? "Hot" : SPICE_LABEL[dish.spiceLevel]}</dd>
+                </div>
+                <div className="fact">
+                  <dt>{DIET_LABEL[dish.diet]}</dt>
+                  <dd>{dish.jain ? "Jain" : DIET_WORD[dish.diet]}</dd>
+                </div>
+              </dl>
+              <p className="dish__allergens">
+                <span className="t-eyebrow ink3">Allergens</span>
+                {dish.allergens.length ? `Contains ${allergenWords(dish.allergens)}.` : "None listed by the restaurant."}
+              </p>
+              {hidden && (
+                <p className="chipline chipline--allergy" role="note">
+                  {dish.hiddenFor!.replace(/, hidden for you$/, "")}: hidden for you, so it can&apos;t be added.
+                </p>
+              )}
+              {!hidden && note && <p className="note note--warn">{note}</p>}
+            </div>
+          )}
+        </div>
+        <ActionBar inSheet>
+          {canAdd && dish ? (
+            qty > 0 ? (
+              <div className="actionbar__row">
+                <Stepper qty={qty} name={dish.name} min={min} onChange={onQty!} />
+                <button type="button" className="btn btn--solid" onClick={onClose}>
+                  Done · <span className="num">{rupees(dish.pricePaise! * qty)}</span>
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn btn--solid" onClick={() => onQty!(1)}>
+                Add · <span className="num">{rupees(dish.pricePaise!)}</span>
+              </button>
+            )
+          ) : (
+            <button type="button" className="btn btn--solid" onClick={onClose}>
+              Close
+            </button>
+          )}
+        </ActionBar>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

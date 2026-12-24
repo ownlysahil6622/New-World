@@ -88,7 +88,7 @@ export function LearnedSheet({
   if (!learned) {
     return (
       <Sheet title="What I've learned about you" onClose={onClose} closeLabel="Done">
-        <p className="caption">Loading…</p>
+        <p className="t-caption ink3">Loading…</p>
       </Sheet>
     );
   }
@@ -98,11 +98,11 @@ export function LearnedSheet({
   return (
     <Sheet title="What I've learned about you" onClose={onClose} closeLabel="Done">
       <div className="learned">
-        <p className="learned__said" role="status" aria-live="polite">
+        <p className="t-label learned__said" role="status" aria-live="polite">
           {said}
         </p>
         {error && (
-          <p className="over" role="alert">
+          <p className="note note--warn" role="alert">
             {error}
           </p>
         )}
@@ -116,16 +116,16 @@ export function LearnedSheet({
               <span>
                 <strong>{who.name.replace(/\s*\(demo\)\s*$/i, "")}</strong> · {who.diet} · {who.area}
               </span>
-              <button type="button" className="link learned__inline" onClick={onEditProfile}>
+              <button type="button" className="btn btn--sm btn--quiet" onClick={onEditProfile}>
                 Edit
               </button>
             </p>
-            {who.demo && <p className="caption">This is a demo customer with someone else&apos;s past orders. Start over to make it yours.</p>}
+            {who.demo && <p className="t-caption ink3">This is a demo customer with someone else&apos;s past orders. Start over to make it yours.</p>}
             {demos ? (
               <DemoPicker current={currentId} onPick={onUseDemo} />
             ) : (
-              <button type="button" className="link who__demo" onClick={() => setDemos(true)}>
-                Use a demo customer instead
+              <button type="button" className="btn--text" onClick={() => setDemos(true)}>
+                {who.demo ? "Switch demo customer" : "Use a demo customer instead"}
               </button>
             )}
           </section>
@@ -134,7 +134,7 @@ export function LearnedSheet({
         <button type="button" className="orders-row" onClick={onOrders}>
           <span>
             <strong>Your orders</strong>
-            <span className="caption">Past orders and one-tap reorder</span>
+            <span className="t-caption ink3">Past orders and one-tap reorder</span>
           </span>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -144,17 +144,17 @@ export function LearnedSheet({
         {walletPaise > 0 && (
           <p className="wallet-row">
             <strong className="num">{rupees(walletPaise)} credit</strong>
-            <span className="caption">Comes off your next order by itself.</span>
+            <span className="t-caption ink3">Comes off your next order by itself.</span>
           </p>
         )}
 
-        <section className="learned__allergy allergy" aria-label="Allergies, always filtered">
+        <section className="learned__allergy" aria-label="Allergies, always filtered">
           <p>
-            <strong>Allergies · always filtered</strong>
+            <span className="t-eyebrow">Allergies · always filtered</span>
             <br />
             {L.allergens.length ? `No ${allergenWords(L.allergens)}.` : "None set."} {dietLabel}. Set by you, never learned.
           </p>
-          <button type="button" className="link learned__inline" onClick={onEditAllergies}>
+          <button type="button" className="btn btn--sm btn--quiet" onClick={onEditAllergies}>
             Change
           </button>
         </section>
@@ -177,7 +177,7 @@ export function LearnedSheet({
               </button>
             ))}
           </div>
-          <p className="caption">
+          <p className="t-caption ink3">
             {SPICE.find(([v]) => v === bucket)?.[1]} · {L.spice.source}
           </p>
         </section>
@@ -200,7 +200,7 @@ export function LearnedSheet({
               ))}
             </ul>
           ) : (
-            <p className="caption">Nothing yet. I'll learn from what you order.</p>
+            <p className="t-caption ink3">Nothing yet. I'll learn from what you order.</p>
           )}
         </section>
 
@@ -234,19 +234,19 @@ export function LearnedSheet({
                 <span className="sr-only">To, in rupees</span>₹
                 <input inputMode="numeric" pattern="[0-9]*" value={budget.max} onChange={(e) => setBudget({ ...budget, max: e.target.value.replace(/\D/g, "") })} />
               </label>
-              <button type="submit" className="chip" disabled={busy}>
-                <span>Save</span>
+              <button type="submit" className="btn btn--sm btn--glass" disabled={busy}>
+                Save
               </button>
             </form>
           ) : (
             <p className="learned__line">
               <span>
                 {L.budget ? `Usually ${rupees(L.budget.minPaise)}–${rupees(L.budget.maxPaise)} an order` : "Not set"}
-                {L.budget && <small className="caption"> · {L.budget.source}</small>}
+                {L.budget && <small className="t-caption ink3"> · {L.budget.source}</small>}
               </span>
               <button
                 type="button"
-                className="link learned__inline"
+                className="btn btn--sm btn--quiet"
                 onClick={() =>
                   setBudget({
                     min: L.budget ? String(L.budget.minPaise / 100) : "",
@@ -293,9 +293,9 @@ export function LearnedSheet({
             <label htmlFor="avoid-add" className="sr-only">
               Something to avoid
             </label>
-            <input id="avoid-add" className="field" placeholder="e.g. mushrooms" value={avoid} maxLength={40} onChange={(e) => setAvoid(e.target.value)} />
-            <button type="submit" className="chip" disabled={busy || !avoid.trim()}>
-              <span>Add</span>
+            <input id="avoid-add" className="well" placeholder="e.g. mushrooms" value={avoid} maxLength={40} onChange={(e) => setAvoid(e.target.value)} />
+            <button type="submit" className="btn btn--sm btn--glass" disabled={busy || !avoid.trim()}>
+              Add
             </button>
           </form>
         </section>
@@ -306,7 +306,7 @@ export function LearnedSheet({
               Noticing
             </h3>
             {L.watching.map((w) => (
-              <p key={w} className="caption">
+              <p key={w} className="t-caption ink3">
                 {w}
               </p>
             ))}
@@ -322,7 +322,7 @@ export function LearnedSheet({
               <div>
                 <button
                   type="button"
-                  className="btn btn--danger"
+                  className="btn btn--sm btn--danger"
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
@@ -333,13 +333,13 @@ export function LearnedSheet({
                 >
                   Forget
                 </button>
-                <button type="button" className="link" onClick={() => setConfirmForget(false)}>
+                <button type="button" className="btn--text" onClick={() => setConfirmForget(false)}>
                   Keep
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" className="link learned__forget" onClick={() => setConfirmForget(true)}>
+            <button type="button" className="btn--text learned__forget" onClick={() => setConfirmForget(true)}>
               Forget everything
             </button>
           )}
@@ -356,7 +356,7 @@ export function LearnedSheet({
               </button>
             ))}
           </div>
-          <p className="caption">What I listen for when you talk. Pick हि if you speak Hindi.</p>
+          <p className="t-caption ink3">What I listen for when you talk. Pick हि if you speak Hindi.</p>
         </section>
 
         <section className="learned__row" aria-labelledby="l-speed">
@@ -375,7 +375,7 @@ export function LearnedSheet({
               </button>
             ))}
           </div>
-          <p className="caption">
+          <p className="t-caption ink3">
             {speed === "fast" ? "Tracking plays out in about a minute, for trying the app." : "Tracking takes as long as real delivery, about 20 to 45 minutes."} Applies to the
             next order you pay for.
           </p>
@@ -386,10 +386,10 @@ export function LearnedSheet({
         <VoiceCheck />
 
         <footer className="learned__foot">
-          <button type="button" className="link" onClick={onHelp}>
+          <button type="button" className="btn--text" onClick={onHelp}>
             Help
           </button>
-          <button type="button" className="link" onClick={onStartOver}>
+          <button type="button" className="btn--text" onClick={onStartOver}>
             Start over
           </button>
         </footer>
@@ -427,11 +427,11 @@ function VoiceCheck() {
   }
   return (
     <section className="learned__switches" aria-label="Voice check">
-      <button type="button" className="chip" onClick={test}>
+      <button type="button" className="btn btn--sm btn--glass" onClick={test}>
         Test voice and sound
       </button>
       {report && (
-        <p className="inputbar__note" role="status">
+        <p className="t-caption ink2" role="status">
           {report}
         </p>
       )}

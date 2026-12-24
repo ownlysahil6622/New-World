@@ -1,7 +1,8 @@
 "use client";
 // "Something wrong?" on a delivered order (decision 0003, item 6): pick what, optional note,
 // Send, and the credit is there at once. No agent, no waiting. Rules live in the service.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { Sheet } from "./sheets";
 import { ApiFailure } from "../../lib/api";
 import { rupees } from "../../lib/format";
 import { track } from "../../lib/track";
@@ -31,34 +32,6 @@ export function ReportIssue({
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const panel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (open) panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [open]);
-
-  if (done !== null)
-    return (
-      <p className="report__done" role="status">
-        {rupees(done)} credit added. It comes off your next order.
-      </p>
-    );
-  if (creditedPaise !== undefined)
-    return <p className="caption report__past num">Reported · {rupees(creditedPaise)} credited</p>;
-
-  if (!open)
-    return (
-      <button
-        type="button"
-        className="link report__open"
-        onClick={() => {
-          setOpen(true);
-          track({ type: "tap", name: "report_open" });
-        }}
-      >
-        Something wrong?
-      </button>
-    );
 
   async function send() {
     if (!kind) return;
@@ -82,48 +55,97 @@ export function ReportIssue({
       setSending(false);
     }
   }
+  const close = () => {
+    setOpen(false);
+    setKind(null);
+    setError("");
+    setSending(false);
+  };
 
-  return (
-    <div className="report" ref={panel} role="group" aria-labelledby={`rq-${orderId}`}>
-      <p id={`rq-${orderId}`} className="report__q">
-        What went wrong?
-      </p>
-      <div className="report__chips">
-        {KINDS.map(([k, label]) => (
-          <button key={k} type="button" className="fchip" aria-pressed={kind === k} onClick={() => setKind(k)}>
-            {label}
+  const sheet = open && (
+    <Sheet
+      title={done !== null ? "Credit added" : "What went wrong?"}
+      onClose={close}
+      footer={
+        done !== null ? (
+          <button type="button" className="btn btn--solid" onClick={close}>
+            Done
           </button>
-        ))}
-      </div>
-      {kind && (
+        ) : (
+          <>
+            <button type="button" className="btn btn--solid" disabled={!kind || sending} onClick={send}>
+              {sending ? "Sending…" : "Send and get credit"}
+            </button>
+            <button type="button" className="btn--text" onClick={close}>
+              Cancel
+            </button>
+          </>
+        )
+      }
+    >
+      {done !== null ? (
+        <div className="report__done" role="status">
+          <p className="t-hero num">{rupees(done)}</p>
+          <p className="t-body ink2">It comes off your next order by itself.</p>
+        </div>
+      ) : (
         <>
-          <label className="sr-only" htmlFor={`rn-${orderId}`}>
-            Add a note (optional)
-          </label>
-          <textarea
-            id={`rn-${orderId}`}
-            className="field report__note"
-            rows={1}
-            maxLength={200}
-            placeholder="Add a note (optional)"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
+          <p className="t-body ink2">Pick one. The credit is added at once, no waiting.</p>
+          <div className="picks" role="group" aria-label="What went wrong">
+            {KINDS.map(([k, label]) => (
+              <button key={k} type="button" className="pick" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {kind && (
+            <>
+              <label className="sr-only" htmlFor={`rn-${orderId}`}>
+                Add a note (optional)
+              </label>
+              <textarea
+                id={`rn-${orderId}`}
+                className="well report__note"
+                rows={2}
+                maxLength={200}
+                placeholder="Add a note (optional)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </>
+          )}
+          {error && (
+            <p className="note note--warn" role="alert">
+              {error}
+            </p>
+          )}
         </>
       )}
-      {error && (
-        <p className="over" role="alert">
-          {error}
+    </Sheet>
+  );
+
+  if (creditedPaise !== undefined && done === null && !open)
+    return <p className="t-caption ink3 report__line num">Reported · {rupees(creditedPaise)} credited</p>;
+
+  return (
+    <>
+      {done === null ? (
+        <button
+          type="button"
+          className="btn btn--sm btn--quiet report__open"
+          onClick={() => {
+            setOpen(true);
+            track({ type: "tap", name: "report_open" });
+          }}
+        >
+          Something wrong?
+        </button>
+      ) : (
+        <p className="t-caption report__line num" role="status">
+          {rupees(done)} credit added. It comes off your next order.
         </p>
       )}
-      <div className="report__actions">
-        <button type="button" className="btn report__send" disabled={!kind || sending} onClick={send}>
-          {sending ? "Sending…" : "Send"}
-        </button>
-        <button type="button" className="link" onClick={() => (setOpen(false), setKind(null), setError(""))}>
-          Cancel
-        </button>
-      </div>
-    </div>
+      {sheet}
+    </>
   );
 }

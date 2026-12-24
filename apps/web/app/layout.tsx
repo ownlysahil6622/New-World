@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import "../../../docs/design/tokens.css";
+// Ember (docs/design/2030-visual-direction.md): tokens first, then the self-hosted variable font
+// (Bricolage Grotesque, SIL OFL 1.1; weight and optical-size axes), then the screens.
+import "../../../docs/design/tokens-2030.css";
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
 import "./chat/chat.css";
-import "./chat/round4.css";
 import { RegisterServiceWorker } from "./pwa";
 
 // The static GitHub Pages build is an installable web app (manifest, icons and service worker
@@ -15,7 +17,7 @@ export const metadata: Metadata = {
   ...(pwa && {
     applicationName: "New World",
     manifest: `${base}/manifest.webmanifest`,
-    appleWebApp: { capable: true, title: "New World", statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: "New World", statusBarStyle: "black-translucent" },
     icons: {
       icon: [
         { url: `${base}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
@@ -31,13 +33,14 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android lifts fixed bars above the keyboard by itself; iOS uses visualViewport (chat/orb.tsx).
   interactiveWidget: "resizes-content",
-  // Follows the phone (decision 0003, item 10): the browser bar matches the light or dark paper.
+  // Night is the default; Day follows the phone. The browser bar matches the page.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F6F1E8" },
-    { media: "(prefers-color-scheme: dark)", color: "#14110E" },
+    { media: "(prefers-color-scheme: light)", color: "#F5F0E8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0908" },
   ],
-  colorScheme: "light dark",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

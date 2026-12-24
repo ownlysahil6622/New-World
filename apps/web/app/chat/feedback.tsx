@@ -44,7 +44,7 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
   if (value && !open) {
     if (gone) return null;
     return (
-      <p className="fb fb--done caption" role="status">
+      <p className="fb fb--done t-caption ink3" role="status">
         {value.rating === "up" ? "Thanks. Glad that helped." : "Thanks. The team will see this."}
       </p>
     );
@@ -53,7 +53,7 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
     <div className="fb">
       {!open && (
         <div className="fb__thumbs">
-          <span className="fb__ask">Was this right?</span>
+          <span className="t-caption ink3 fb__ask">Was this right?</span>
           <button type="button" className="fb__btn" aria-label="Yes, this was right" onClick={() => onRate({ rating: "up" })}>
             <Thumb />
           </button>
@@ -65,20 +65,20 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
       {open && (
         <form
           ref={panelRef}
-          className="fb__panel card--in"
+          className="fb__panel"
           onSubmit={(e) => {
             e.preventDefault();
             setOpen(false);
             onRate({ rating: "down", reasons, note: note.trim() || undefined });
           }}
         >
-          <p className="fb__q">What went wrong?</p>
+          <p className="t-label fb__q">What went wrong?</p>
           <div className="fb__chips" role="group" aria-label="Reasons">
             {REASONS.map((r) => (
               <button
                 key={r}
                 type="button"
-                className="fchip"
+                className="pick"
                 aria-pressed={reasons.includes(r)}
                 onClick={() => setReasons((x) => (x.includes(r) ? x.filter((y) => y !== r) : [...x, r]))}
               >
@@ -89,12 +89,12 @@ export function FeedbackRow({ value, onRate }: { value?: Rating; onRate: (r: Rat
           <label htmlFor="fb-note" className="sr-only">
             Tell us more
           </label>
-          <input id="fb-note" className="field fb__note" placeholder="Tell us more (optional)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          <input id="fb-note" className="well fb__note" placeholder="Tell us more (optional)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="fb__actions">
-            <button type="submit" className="btn fb__send">
+            <button type="submit" className="btn btn--solid btn--sm fb__send">
               Send
             </button>
-            <button type="button" className="link" style={{ width: "auto" }} onClick={() => setOpen(false)}>
+            <button type="button" className="btn--text" onClick={() => setOpen(false)}>
               Cancel
             </button>
           </div>
@@ -143,21 +143,21 @@ export function UsageSection() {
         />
         <i aria-hidden="true" />
       </label>
-      <p className="caption">
+      <p className="t-caption ink3">
         Keeps what you type or say (as text), taps and your feedback on this phone only. No audio. Nothing leaves unless you send it.
       </p>
       <div className="usage__actions">
-        <button type="button" className="chip" onClick={send} disabled={!count}>
-          <span>Send to Steve</span>
+        <button type="button" className="btn btn--sm btn--glass" onClick={send} disabled={!count}>
+          Send to Steve
         </button>
-        <button type="button" className="link" style={{ width: "auto" }} onClick={() => copyReport(buildReport()).then((ok) => setSaid(ok ? "Copied." : "Couldn't copy. Use Download file."))} disabled={!count}>
+        <button type="button" className="btn--text" onClick={() => copyReport(buildReport()).then((ok) => setSaid(ok ? "Copied." : "Couldn't copy. Use Download file."))} disabled={!count}>
           Copy
         </button>
-        <button type="button" className="link" style={{ width: "auto" }} onClick={() => (downloadReport(buildReport()), setSaid("Downloaded."))} disabled={!count}>
+        <button type="button" className="btn--text" onClick={() => (downloadReport(buildReport()), setSaid("Downloaded."))} disabled={!count}>
           Download file
         </button>
       </div>
-      <p className="caption" role="status">
+      <p className="t-caption ink3" role="status">
         {said || `${count} ${count === 1 ? "event" : "events"} recorded.`}
       </p>
       {confirmClear ? (
@@ -166,7 +166,7 @@ export function UsageSection() {
           <div>
             <button
               type="button"
-              className="btn btn--danger"
+              className="btn btn--sm btn--danger"
               onClick={() => {
                 clearEvents();
                 // Steve: "Clear my data" means all of it, including 👍/👎 notes kept in the chat.
@@ -178,13 +178,13 @@ export function UsageSection() {
             >
               Clear
             </button>
-            <button type="button" className="link" style={{ width: "auto" }} onClick={() => setConfirmClear(false)}>
+            <button type="button" className="btn--text" onClick={() => setConfirmClear(false)}>
               Keep
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="link learned__forget" onClick={() => setConfirmClear(true)}>
+        <button type="button" className="btn--text learned__forget" onClick={() => setConfirmClear(true)}>
           Clear my data
         </button>
       )}
@@ -196,8 +196,8 @@ export function UsageSection() {
 export function FirstRunNote({ onClose }: { onClose: () => void }) {
   return (
     <div className="firstrun" role="status">
-      <p>Prototype: we record taps to improve it. Change under You.</p>
-      <button type="button" className="link" onClick={onClose}>
+      <p className="t-caption">Prototype: we record taps to improve it. Change under You.</p>
+      <button type="button" className="btn btn--sm btn--quiet" onClick={onClose}>
         OK
       </button>
     </div>

@@ -2,25 +2,26 @@
 // The 2030 home. It comes to you first with one good guess; you answer with your voice or a tap;
 // every rupee is on the card, and only your tap pays.
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { AgentReply, CartLine, ChatInput, ConfirmationCard, Customer, OptionCard, Order, Payment, Usual } from "@newworld/orders/types";
 import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type Nudge, type PastOrder, type ProfileInput } from "../../lib/api";
 import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
 import { firstRunSeen, markFirstRunSeen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
-import { ConfirmationCardView, OptionCardView, TrackingView, type CardQuote, type CardState, type ConfirmState } from "./parts";
+import { BillSheet, Deck, OptionCardView, Spinner, TrackingView, type CardQuote, type CardState, type ConfirmState } from "./parts";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
-import { Tracker, stepOf } from "./tracker";
+import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
 import { ReportIssue } from "./report";
 import { DishSheet, type DishInfo } from "./dish";
 import { creditsByOrder, support, type IssueKind, type ReportResult } from "./support";
 import { FeedbackRow, FirstRunNote, type Rating } from "./feedback";
 import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
-import { ProactiveCard, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
-import { isYes, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
+import { MomentSkeleton, ProactiveCard, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
+import { isYes, LANG_LABEL, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
+import { ActionBar, BrowseIcon, Dock, LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf } from "./setup";
-import { Starters, StartersSkeleton, type Starter } from "./starters";
+import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
 
 const POLL_MS = 3000;
 /** While the live tracker is open, the map follows the order closely (demo speed is fast). */
@@ -73,9 +74,23 @@ type Msg = { id: string; at: string } & (
       expanded?: boolean;
       /** Re-pricing a re-opened bill: Pay waits for the fresh total. */
       requoting?: boolean;
+      /** The bill sheet was closed without ordering: it shows as one line until tapped. */
+      dismissed?: boolean;
     }
-  | { kind: "tracking"; orderId: string; group: number; step: number; status: string; detail: string; latest: boolean }
+  | {
+      kind: "tracking";
+      orderId: string;
+      group: number;
+      step: number;
+      status: string;
+      detail: string;
+      /** Older transcripts kept one line per stage; only the latest one per order is drawn. */
+      latest: boolean;
+      /** "How was it?" answered on the delivered surface. */
+      rated?: OrderRating;
+    }
 );
+type OrderRating = "good" | "not_great";
 type NewMsg = Msg extends infer M ? (M extends Msg ? Omit<M, "id" | "at"> & { id?: string; at?: string } : never) : never;
 
 interface SavedUi {
@@ -156,6 +171,8 @@ export default function Chat() {
   /** undefined while loading (home waits for it, so the Order again row never jumps in under a finger). */
   const [lastOrder, setLastOrder] = useState<PastOrder | null | undefined>(undefined);
   const [dish, setDish] = useState<null | { msgId: string; card: OptionCard; dishId: string; info: DishInfo | null }>(null);
+  /** Which surface of a card set is in view (the pinned "This one" acts on it). */
+  const [deckAt, setDeckAt] = useState<{ id: string; at: number }>({ id: "", at: 0 });
 
   const customerId = useRef("");
   const conversationId = useRef<string | undefined>(undefined);
@@ -170,6 +187,7 @@ export default function Chat() {
   const stageRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const voiceRef = useRef<VoiceControlHandle>(null);
+  const stageOrbRef = useRef<HTMLButtonElement>(null);
   const started = useRef(false);
   const lowTries = useRef(0);
   const learnedRef = useRef(learned);
@@ -182,6 +200,15 @@ export default function Chat() {
   /** Typed a message: bring the big voice control back once the reply has arrived (fix 10). */
   const restoreVoice = useRef(false);
   const alertOn = useRef(false);
+  useKeyboardInset();
+  /** The live pill's clock: ticks only while an order is on its way (or the tracker is open). */
+  const [pillNow, setPillNow] = useState(() => Date.now());
+  const pillLive = activeOrders.length > 0 || !!trackerId;
+  useEffect(() => {
+    if (!pillLive) return;
+    const t = setInterval(() => setPillNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [pillLive]);
 
   const setCart = useCallback((c: Cart | null) => {
     setCartState(c);
@@ -197,10 +224,53 @@ export default function Chat() {
   const voice = useVoice({
     lang,
     onResult: (r) => onVoiceResultRef.current(r),
-    onLevel: (l) => voiceRef.current?.level(l),
+    onLevel: (l) => {
+      voiceRef.current?.level(l);
+      stageOrbRef.current?.style.setProperty("--level", l.toFixed(3));
+    },
   });
   const voiceOk = voice.support === "supported" || voice.support === "unknown";
   const showBigControl = voiceOk && !typeMode;
+  /** The type bar grows (a mic note, a second line): whatever is pinned above it moves up with it. */
+  const typebarRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const el = typebarRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty("--typebar-h", `${Math.round(el.offsetHeight)}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showBigControl]);
+
+  /**
+   * Everything pinned at the bottom (cart bar, quick replies, "This one", the dock) is measured,
+   * and the conversation gets that much room below its last line, so no content ever sits under it.
+   */
+  const appRef = useRef<HTMLDivElement>(null);
+  const aboveRef = useRef<HTMLDivElement>(null);
+  const measurePinned = useCallback(() => {
+    const app = appRef.current;
+    const above = aboveRef.current;
+    if (!app || !above) return;
+    const h = Math.max(0, Math.round(app.getBoundingClientRect().bottom - above.getBoundingClientRect().top));
+    if (app.style.getPropertyValue("--pinned-h") !== `${h}px`) app.style.setProperty("--pinned-h", `${h}px`);
+  }, []);
+  useLayoutEffect(measurePinned);
+  useEffect(() => {
+    const above = aboveRef.current;
+    if (!above || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measurePinned);
+    ro.observe(above);
+    if (appRef.current) ro.observe(appRef.current);
+    const vv = window.visualViewport;
+    window.addEventListener("resize", measurePinned);
+    vv?.addEventListener("resize", measurePinned);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measurePinned);
+      vv?.removeEventListener("resize", measurePinned);
+    };
+  }, [measurePinned]);
 
   const push = useCallback((...m: NewMsg[]) => {
     // Ids made outside the updater: React may run an updater twice in development.
@@ -219,7 +289,9 @@ export default function Chat() {
       // Anything mid-flight when the page died settles back to a tappable state.
       const list = saved.msgs.map((m): Msg => {
         if (m.kind === "you" && m.state === "sending") return { ...m, state: "failed" };
-        if (m.kind === "confirm" && m.state === "paying") return { ...m, state: "default" };
+        // A bill from an earlier visit never opens itself: it stays folded ("Tap to open"),
+        // and opening it re-prices the lines before Pay is live. Only a bill tapped this session opens the sheet.
+        if (m.kind === "confirm" && m.state !== "paid") return { ...m, state: m.state === "paying" ? "default" : m.state, dismissed: true, expanded: false, pulse: undefined };
         return m;
       });
       seq = Math.max(seq, ...list.map((m) => Number(m.id.slice(1)) || 0));
@@ -475,24 +547,34 @@ export default function Chat() {
     }
   }, [voice.support]);
 
-  // ---------- Auto-scroll: bring the first new turn to the top (agent line, then cards) ----------
+  // ---------- Auto-scroll: one deliberate move per turn ----------
+  // A turn starts with the customer's words. When they are sent, and again when the answer lands,
+  // the stage brings that line to just under the top bar, so "your words" and the headline read
+  // together and nothing slides under the bar. Busy/slow changes alone never move the page, and
+  // the page only ever moves down to show something new (never yanked back up).
   const seen = useRef(0);
+  const turnStart = useRef<string | null>(null);
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const first = msgs[seen.current];
+    const fresh = msgs.slice(seen.current);
     seen.current = msgs.length;
+    if (!fresh.length) return;
+    let you: Msg | undefined;
+    for (const m of fresh) if (m.kind === "you") you = m;
+    if (you) turnStart.current = you.id;
+    const anchorId = turnStart.current && msgs.some((m) => m.id === turnStart.current) ? turnStart.current : fresh[0]!.id;
+    // The answer has landed: the next update (a tracking surface, a tap) starts from itself.
+    if (!you && !busy) turnStart.current = null;
+    const target = el.querySelector(`[data-mid="${anchorId}"]`) as HTMLElement | null;
+    if (!target) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const target = first ? (el.querySelector(`[data-mid="${first.id}"]`) as HTMLElement | null) : null;
-    const end = el.scrollHeight - el.clientHeight;
-    let to = end;
-    if (target) {
-      const rel = target.offsetTop - el.offsetTop - 8;
-      // If everything new fits, show it all; otherwise start at the new turn's top.
-      if (el.scrollHeight - rel > el.clientHeight) to = rel;
-    }
-    if (to > el.scrollTop) el.scrollTo({ top: to, behavior: reduce ? "auto" : "smooth" });
-  }, [msgs, busy, slow]);
+    const bar = (document.querySelector(".app > .top") as HTMLElement | null)?.getBoundingClientRect().bottom ?? 64;
+    const clear = Math.max(bar, el.getBoundingClientRect().top) + 8;
+    const to = Math.min(el.scrollTop + target.getBoundingClientRect().top - clear, el.scrollHeight - el.clientHeight);
+    if (to > el.scrollTop + 1) el.scrollTo({ top: to, behavior: reduce ? "auto" : "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msgs]);
 
   // ---------- Agent turn ----------
   const renderReply = useCallback(
@@ -743,7 +825,7 @@ export default function Chat() {
     if (!m) return;
     track({ type: "tap", name: "bill_reopen", detail: m.card.restaurant.name });
     if (m.state === "paid") return patch(msgId, "confirm", () => ({ expanded: true }));
-    patch(msgId, "confirm", () => ({ expanded: true, requoting: true }));
+    patch(msgId, "confirm", () => ({ expanded: true, requoting: true, dismissed: false }));
     try {
       const { confirmation } = await shopApi.checkout(customerId.current, m.card.restaurant.id, m.card.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })));
       const before = m.card.bill.grandTotalPaise;
@@ -954,22 +1036,30 @@ export default function Chat() {
       const last = [...o.timeline].reverse().find((e) => stepOf(e.status) >= 0);
       const status = last?.message ?? "Order confirmed";
       const detail = trackingDetail(o, step);
-      if (group > t.group) {
+      // One order-status surface per order (Ember): stages update it in place, the live pill carries
+      // the minute-by-minute. It is placed once when the order starts, and once more at the end of the
+      // conversation when the food arrives, so "How was it?" is the newest thing on screen.
+      const surface = { kind: "tracking" as const, orderId: o.id, group, step, status, detail, latest: true };
+      if (t.group < 0 || (step === 4 && !t.delivered)) {
         t.group = group;
-        const id = mid();
         setMsgs((prev) => [
-          ...prev.map((m) => (m.kind === "tracking" && m.orderId === o.id ? { ...m, latest: false } : m)),
-          { id, at: nowIso(), kind: "tracking", orderId: o.id, group, step, status, detail, latest: true },
+          ...prev.filter((m) => !(m.kind === "tracking" && m.orderId === o.id)),
+          { id: mid(), at: nowIso(), ...surface },
         ]);
       } else {
-        setMsgs((prev) => prev.map((m) => (m.kind === "tracking" && m.orderId === o.id && m.latest ? { ...m, step, status, detail } : m)));
+        t.group = group;
+        setMsgs((prev) =>
+          prev.map((m) =>
+            m.kind === "tracking" && m.orderId === o.id && m.latest && (m.step !== step || m.status !== status || m.detail !== detail)
+              ? { ...m, step, status, detail, ...(m.step !== step ? { at: nowIso() } : {}) }
+              : m,
+          ),
+        );
       }
       if (step === 4) {
         t.delivered = true;
         setActiveOrders((a) => a.filter((x) => x !== o.id));
         onArrivedRef.current(o);
-        push({ kind: "agent", text: "How was it?" });
-        setChips(["Good", "Not great"].map((x) => ({ label: x, kind: "local", text: x })));
         api.customer(customerId.current).then((r) => {
           setCustomer(r.customer);
           setUsuals(r.usuals);
@@ -1040,7 +1130,12 @@ export default function Chat() {
     if (lastCard?.kind === "confirm" && lastCard.state === "default" && yes) {
       // Spoken yes on the confirmation card: pulse Pay once. Payment is always a tap.
       push({ kind: "you", text: t, state: "sent" });
-      patch(lastCard.id, "confirm", (c) => ({ pulse: (c.pulse ?? 0) + 1 }));
+      if (lastCard.dismissed) {
+        // A folded (possibly stale) bill: re-price it before Pay is live, never just pulse it open.
+        voice.clear();
+        return void reopenBill(lastCard.id);
+      }
+      patch(lastCard.id, "confirm", (c) => ({ pulse: (c.pulse ?? 0) + 1, dismissed: false }));
       voice.clear();
       return;
     }
@@ -1094,13 +1189,16 @@ export default function Chat() {
       case "pay":
         return void pay(a.msgId);
       case "local":
-        track({ type: "tap", name: "rating_chip", detail: a.text });
+        // Older saved transcripts may still carry "Good" / "Not great" chips.
         setChips([]);
-        push(
-          { kind: "you", text: a.text, state: "sent" },
-          { kind: "agent", text: a.text === "Good" ? "Glad you liked it. It's one tap next time." : "Sorry about that. Thanks for telling me." },
-        );
+        return;
     }
+  }
+
+  /** "How was it?" on the delivered order surface. */
+  function rateOrder(msgId: string, r: OrderRating) {
+    track({ type: "tap", name: "rating_chip", detail: r === "good" ? "Good" : "Not great" });
+    patch(msgId, "tracking", () => ({ rated: r }));
   }
 
   // ---------- Learned panel ----------
@@ -1172,8 +1270,33 @@ export default function Chat() {
     if (k === "options" || k === "confirm") seenCard = true;
   }
   const isCollapsed = (m: Msg, i: number) => (m.kind === "options" || m.kind === "confirm") && !m.expanded && laterCard[i]!;
+  // The live answer (the newest card set, nothing chosen yet): its "This one" is pinned to the bottom
+  // bar for whichever surface is in view, so the primary action never scrolls away (founder's rule).
+  let liveOptions = -1;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i]!;
+    if (m.kind === "options") {
+      if (!laterCard[i] && !m.chosenId && m.cards.some((c) => c.optionId !== m.soldOutId)) liveOptions = i;
+      break;
+    }
+  }
+  const live = liveOptions >= 0 ? (msgs[liveOptions] as Extract<Msg, { kind: "options" }>) : null;
+  const liveCard = live ? live.cards[Math.min(deckAt.id === live.id ? deckAt.at : 0, live.cards.length - 1)] : undefined;
+  const liveQuote = live && liveCard ? live.quotes?.[liveCard.optionId] : undefined;
+  const liveTotal = liveCard ? (liveQuote?.state === "ok" ? liveQuote.bill.grandTotalPaise : liveCard.bill.grandTotalPaise) : 0;
+  const liveSoldOut = !!live && !!liveCard && live.soldOutId === liveCard.optionId;
+  // The live bill is a sheet over the conversation (Ember §8): the newest open, unpaid one.
+  let billAt = -1;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i]!;
+    if (m.kind === "confirm" && !isCollapsed(m, i) && !m.dismissed && m.state !== "paid") {
+      billAt = i;
+      break;
+    }
+  }
+  const bill = billAt >= 0 ? (msgs[billAt] as Extract<Msg, { kind: "confirm" }>) : null;
   // The cart's bill is already on screen: no second "View bill" under it.
-  const cartBillOpen = msgs.some((m, i) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying") && !isCollapsed(m, i));
+  const cartBillOpen = msgs.some((m, i) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying") && !isCollapsed(m, i) && !m.dismissed);
   // Fix 4: one feedback row, after the latest agent turn's cards (not between the line and its cards).
   let fbAgent = -1;
   for (let i = msgs.length - 1; i >= 0; i--)
@@ -1189,51 +1312,82 @@ export default function Chat() {
     // Only while that turn is the last thing on screen: a bill built by tap or a tracking card ends it.
     if (fbAfter !== msgs.length - 1) fbAfter = -1;
   }
+  let lastAgent = -1;
+  for (let i = msgs.length - 1; i >= 0; i--)
+    if (msgs[i]!.kind === "agent") {
+      lastAgent = i;
+      break;
+    }
   const homeHint = home && !needsSetup;
+  // Listening and thinking take the stage: the food recedes, the orb comes forward (§9).
+  const onStage = !needsSetup && (voice.listening || (busy && voiceTurn) || !!pending);
+  const stageState: VoiceUiState = voice.listening ? "listening" : busy ? "thinking" : "idle";
+  // Live order pill: the order on its way (or the one open in the tracker).
+  const pillId = trackerId ?? activeOrders[activeOrders.length - 1] ?? null;
+  const pillOrder = pillId ? orders[pillId] : undefined;
+  const pillP = pillOrder ? progressOf(pillOrder, pillNow, speed === "fast") : null;
+  const showPill = !!pillId && !needsSetup && (!!trackerId || activeOrders.includes(pillId));
+  const inBrowse = !!explore;
+  const cartBarInBrowse = !!(explore && cart && explore.tab === "browse");
+  const showDock = showBigControl && !cartBarInBrowse;
+  const browseTap = () => {
+    if (explore) {
+      track({ type: "tap", name: "explore_close" });
+      setExplore(null);
+    } else openExplore({ tab: "browse" }, "dock");
+  };
+  const typeTap = () => {
+    if (explore) setExplore(null);
+    typeInstead();
+  };
+  const startVoice = (mode: "tap" | "hold") => {
+    track({ type: "voice", phase: "start", detail: `${mode} ${lang}` });
+    setLangShown(true);
+    setPending(null);
+    if (explore) setExplore(null);
+    if (speaking) window.speechSynthesis?.cancel();
+    voice.start(mode);
+  };
 
   return (
-    <div className="app app--2030">
-      <header className="bar">
-        <h1 className="bar__name">
-          New World Foods <small>(placeholder)</small>
-        </h1>
-        <div className="bar__right">
-          <button type="button" className="browse" onClick={() => openExplore({ tab: "browse" }, "top_bar")} aria-haspopup="dialog">
-            <span>
-              <BrowseGlyph />
-              Browse
-            </span>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined}>
+      {!needsSetup && (
+        <header className="top">
+          <p className="top__brand">
+            New World Foods
+            <br />
+            (placeholder)
+          </p>
+          <button type="button" className="btn btn--sm top__you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
+            You
           </button>
-          <button type="button" className="you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
-            <span>You</span>
-          </button>
-        </div>
-      </header>
+        </header>
+      )}
 
-      <div className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
+      <main className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
         {home && (
           <div className="home">
             {nudge === "loading" ? (
               nudgeSlow ? (
-                <p className="home__ask">What do you feel like?</p>
+                <div className="starters">
+                  <h2 className="t-display starters__q">What do you feel like?</h2>
+                </div>
               ) : (
-                <div className="hero card hero--skeleton" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </div>
+                <MomentSkeleton />
               )
             ) : nudge ? (
-              <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse} />
+              <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse}>
+                {customer && <IdeasRail customer={customer} busy={busy} onPick={pickStarter} now={nowParam()} />}
+              </ProactiveCard>
             ) : customer && lastOrder !== undefined ? (
               <Starters customer={customer} busy={busy || shopBusy} onPick={pickStarter} again={lastOrder} onAgain={orderAgain} now={nowParam()} />
             ) : (
               <StartersSkeleton />
             )}
             {me?.kind === "demo" && customer && (
-              <p className="caption home__who">
+              <p className="t-caption ink3 home__who">
                 Trying it as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
-                <button type="button" className="link link--inline" onClick={startOver}>
+                <button type="button" className="btn--text btn--inline" onClick={startOver}>
                   Make it yours
                 </button>
               </p>
@@ -1241,11 +1395,14 @@ export default function Chat() {
           </div>
         )}
 
-        {msgs.map((m, i) => (
-          <div key={m.id} className="turn" data-mid={m.id}>
+        {msgs.map((m, i) =>
+          m.kind === "tracking" && !m.latest ? null : (
+          <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind}>
             <MessageBody
               m={m}
-              collapsed={isCollapsed(m, i)}
+              latest={i === lastAgent}
+              isBill={i === billAt}
+              collapsed={isCollapsed(m, i) || (m.kind === "confirm" && !!m.dismissed)}
               busy={busy}
               onRetry={retry}
               onAction={run}
@@ -1256,159 +1413,225 @@ export default function Chat() {
               onMenu={(c) => openExplore({ tab: "browse", restaurantId: c.restaurant.id }, "option_card")}
               onShowMore={showMore}
               isLastOptions={m.kind === "options" && !laterCard[i]}
-              onPay={() => pay(m.id)}
-              onChange={() => changeOrder(m.id)}
-              onRefresh={() => sendText(lastRequest.current || "The usual")}
               onDish={(c, dishId) => openDish(m.id, c, dishId)}
               creditedPaise={m.kind === "tracking" ? (orders[m.orderId]?.issue?.creditPaise ?? wallet.credits[m.orderId]) : undefined}
               onTrack={m.kind === "tracking" ? () => openTracker(m.orderId) : undefined}
               onReport={reportIssue}
+              onRateOrder={(r) => rateOrder(m.id, r)}
+              live={i === liveOptions}
+              onDeckAt={i === liveOptions ? (n) => setDeckAt({ id: m.id, at: n }) : undefined}
             />
             {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
-        ))}
+          ),
+        )}
         {busy && !voiceTurn && (
-          <div className="thinking" aria-label="Working on it">
-            <span />
-            <span />
-            <span />
-            {slow && <p className="still">Still looking…</p>}
+          <div className="turn thinking" role="status" aria-label="Working on it">
+            <Orb state="thinking" size="mini" />
+            <p className="t-label shimmer">{slow ? "Still looking…" : "Checking what's open near you"}</p>
           </div>
         )}
-        {busy && voiceTurn && slow && <p className="still">Still looking…</p>}
+      </main>
+
+      <div ref={aboveRef} className="above">
+        {firstRun && !needsSetup && (
+          <FirstRunNote
+            onClose={() => {
+              markFirstRunSeen();
+              setFirstRun(false);
+            }}
+          />
+        )}
+        {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
+        {chips.length > 0 && !voice.listening && !explore && (
+          <div className="quick" role="group" aria-label="Quick replies">
+            {chips.map((c) => (
+              <button key={c.label} type="button" className="pick pick--glass" onClick={() => run(c)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {homeHint && showBigControl && !chips.length && !firstRun && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
+        {live && liveCard && !explore && !voice.listening && (
+          <ActionBar className="pickbar">
+            <button
+              type="button"
+              className="btn btn--solid pickbar__btn"
+              disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error"}
+              onClick={() => choose(live.id, liveCard)}
+              aria-label={liveSoldOut ? `${liveCard.headline} sold out just now` : `This one: ${liveCard.headline}, ${rupees(liveTotal)} total`}
+            >
+              {liveSoldOut ? (
+                "Sold out just now"
+              ) : liveQuote?.state === "loading" ? (
+                <>
+                  <Spinner /> Updating the total…
+                </>
+              ) : (
+                <>
+                  This one
+                  {live.cards.length > 1 && <span className="pickbar__n num">{live.cards.indexOf(liveCard) + 1}</span>}
+                  <span className="pickbar__sep" aria-hidden="true">·</span>
+                  <span className="num">{rupees(liveTotal)}</span>
+                </>
+              )}
+            </button>
+          </ActionBar>
+        )}
       </div>
 
-      {chips.length > 0 && !voice.listening && (
-        <div className="chips" role="group" aria-label="Quick replies">
-          {chips.map((c) => (
-            <button key={c.label} type="button" className="chip" onClick={() => run(c)}>
-              <span>{c.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
-
-      {firstRun && !needsSetup && (
-        <FirstRunNote
-          onClose={() => {
-            markFirstRunSeen();
-            setFirstRun(false);
-          }}
-        />
-      )}
-
-      {showBigControl ? (
-        <div className="dock">
-          {heard ? (
-            <button type="button" className="transcript" onClick={() => typeInstead(heard)} aria-label={`Heard: ${heard}. Tap to fix it.`}>
-              <span className="transcript__final">{voice.final || pending?.text}</span>{" "}
-              <span className="transcript__interim">{voice.interim}</span>
-            </button>
-          ) : (
-            <p className="dock__hint" aria-hidden={voiceState !== "idle"}>
-              {voiceState === "listening" ? "Listening…" : voiceState === "thinking" ? "" : homeHint ? "Tell me what you want, or tap Browse" : "Tap or hold to talk"}
-            </p>
-          )}
-          {pending && (
-            <div className="pending" role="status">
-              <p className="caption">
-                {pending.why === "offline"
-                  ? "No connection. I'll keep this."
-                  : pending.tries >= 2
-                    ? "It's loud there. Hold the button close, or type."
-                    : "I'm not sure I heard that right."}
-              </p>
-              <div className="pending__actions">
-                <button type="button" className="chip" onClick={() => (pending.why === "offline" && !navigator.onLine ? undefined : handleWords(pending.text, true))}>
-                  <span>{pending.why === "offline" ? "Retry" : "Send"}</span>
-                </button>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={() => {
-                    setPending(null);
-                    voice.clear();
-                    voice.start("tap");
-                  }}
-                >
-                  <span>Try again</span>
-                </button>
-              </div>
-            </div>
-          )}
+      {showDock && (
+        <Dock browseOn={inBrowse} onBrowse={browseTap} onType={typeTap}>
           <VoiceControl
             ref={voiceRef}
             state={voiceState}
-            lang={lang}
-            showLang={langShown}
-            onLang={() => setLang((l) => (l === "auto" ? "en" : l === "en" ? "hi" : "auto"))}
-            onStart={(mode) => {
-              track({ type: "voice", phase: "start", detail: `${mode} ${lang}` });
-              setLangShown(true);
-              setPending(null);
-              if (speaking) window.speechSynthesis?.cancel();
-              voice.start(mode);
-            }}
+            look={busy && voiceState === "idle" ? "thinking" : voiceState}
+            onStart={startVoice}
             onStop={voice.stop}
             onHold={() => voice.setMode("hold")}
-            onTypeInstead={() => typeInstead()}
           />
-        </div>
-      ) : (
+        </Dock>
+      )}
+      {!showBigControl && (
         <form
-          className="inputbar"
+          ref={typebarRef}
+          className="typebar glass"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
           {voice.support === "denied" && (
-            <p className="inputbar__note" role="status">
+            <p className="t-caption ink2 typebar__note" role="status">
               Mic is off. Type, or allow it in browser settings.
             </p>
           )}
           {voice.support === "unsupported" && (
-            <p className="inputbar__note" role="status">
+            <p className="t-caption ink2 typebar__note" role="status">
               {typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true
                 ? "Voice doesn't work in iPhone home-screen apps yet. Open the link in Safari to talk, or type here."
                 : "Voice isn't available in this browser, so type here."}
             </p>
           )}
-          <label htmlFor="msg" className="sr-only">
-            Message
-          </label>
-          <textarea
-            id="msg"
-            ref={fieldRef}
-            className="field"
-            rows={1}
-            placeholder="Tell me what you feel like eating"
-            value={draft}
-            enterKeyHint="send"
-            autoComplete="off"
-            onChange={(e) => {
-              setDraft(e.target.value);
-              autosize(e.target);
-            }}
-            onKeyDown={onKey}
-          />
-          {draft.trim() ? (
-            <button type="submit" className="send" aria-label="Send">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M10 16V4M4.5 9.5L10 4l5.5 5.5" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          ) : voiceOk ? (
-            <button type="button" className="send" data-mic="true" aria-label="Talk instead" onClick={() => backToVoice(true)}>
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <rect x="7" y="2.5" width="6" height="10" rx="3" fill="currentColor" />
-                <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-              </svg>
-            </button>
-          ) : null}
+          <div className="typebar__row">
+            {!voiceOk && (
+              <button type="button" className="typebar__icon" aria-label={explore ? "Close Browse" : "Browse menus"} onClick={browseTap}>
+                <BrowseIcon filled={inBrowse} />
+              </button>
+            )}
+            <label htmlFor="msg" className="sr-only">
+              Message
+            </label>
+            <textarea
+              id="msg"
+              ref={fieldRef}
+              className="typebar__field"
+              rows={1}
+              placeholder="Tell me what you feel like eating"
+              value={draft}
+              enterKeyHint="send"
+              autoComplete="off"
+              onChange={(e) => {
+                setDraft(e.target.value);
+                autosize(e.target);
+              }}
+              onKeyDown={onKey}
+            />
+            {draft.trim() ? (
+              <button type="submit" className="typebar__send typebar__send--word">
+                Send
+              </button>
+            ) : voiceOk ? (
+              <button type="button" className="typebar__send typebar__send--orb" aria-label="Talk instead" onClick={() => backToVoice(true)}>
+                <Orb size="mini" />
+              </button>
+            ) : null}
+          </div>
         </form>
+      )}
+
+      {onStage && (
+        <div className="listen" data-state={stageState}>
+          <div className="listen__veil" aria-hidden="true" />
+          <div className="listen__top">
+            {voice.listening || pending ? (
+              <button
+                type="button"
+                className="btn btn--sm btn--glass"
+                onClick={() => {
+                  voice.cancel();
+                  voice.clear();
+                  setPending(null);
+                }}
+              >
+                Cancel
+              </button>
+            ) : (
+              <span />
+            )}
+            {langShown && (
+              <button
+                type="button"
+                className="chip chip--glass chip--btn"
+                onClick={() => setLang((l) => (l === "auto" ? "en" : l === "en" ? "hi" : "auto"))}
+                aria-label={`Language: ${lang === "auto" ? "automatic" : lang === "en" ? "English" : "Hindi"}. Tap to change.`}
+              >
+                {lang === "auto" ? "Auto · EN + हि" : LANG_LABEL[lang]}
+              </button>
+            )}
+          </div>
+          <button
+            ref={stageOrbRef}
+            type="button"
+            className="listen__orb"
+            aria-label={voice.listening ? "Stop listening and send" : "Working on it"}
+            onClick={() => voice.listening && voice.stop()}
+          >
+            <Orb state={stageState} size="stage" />
+          </button>
+          <div className="listen__words">
+            <p className="t-eyebrow ink3">{voice.listening ? "Listening" : pending ? "Check this" : "Thinking"}</p>
+            {heard ? (
+              <button type="button" className="listen__said t-title" onClick={() => typeInstead(heard)} aria-label={`Heard: ${heard}. Tap to fix it.`}>
+                {voice.final || pending?.text}
+                {voice.interim && <span className="ink3"> {voice.interim}</span>}
+                {voice.listening && <span className="caret" aria-hidden="true" />}
+              </button>
+            ) : (
+              <p className="t-title ink3">{voice.listening ? "Say what you feel like…" : ""}</p>
+            )}
+            {busy && !pending && <p className="t-label shimmer listen__think">{slow ? "Still looking…" : "Checking what's open near you"}</p>}
+            {pending && (
+              <div className="listen__pending" role="status">
+                <p className="t-label ink2">
+                  {pending.why === "offline"
+                    ? "No connection. I'll keep this."
+                    : pending.tries >= 2
+                      ? "It's loud there. Hold the orb close, or type."
+                      : "I'm not sure I heard that right."}
+                </p>
+                <div className="listen__actions">
+                  <button type="button" className="btn btn--solid btn--sm" onClick={() => (pending.why === "offline" && !navigator.onLine ? undefined : handleWords(pending.text, true))}>
+                    {pending.why === "offline" ? "Retry" : "Send"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--glass btn--sm"
+                    onClick={() => {
+                      setPending(null);
+                      voice.clear();
+                      voice.start("tap");
+                    }}
+                  >
+                    Try again
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          {voice.listening && <p className="t-caption ink3 listen__foot">Tap the orb when you&apos;re done, or just stop talking</p>}
+        </div>
       )}
 
       {explore && (
@@ -1438,12 +1661,12 @@ export default function Chat() {
       )}
 
       {arrived && trackerId !== arrived.orderId && (
-        <div className="arrived arrived--toast" role="alert">
-          <button type="button" className="arrived__open" onClick={() => (openTracker(arrived.orderId), setArrived(null))}>
-            <strong>Your food is at the door.</strong>
-            <span>{arrived.name}</span>
+        <div className="toast glass" role="alert">
+          <button type="button" className="toast__open" onClick={() => (openTracker(arrived.orderId), setArrived(null))}>
+            <span className="t-label">Your food is at the door.</span>
+            <span className="t-caption ink3">{arrived.name}</span>
           </button>
-          <button type="button" className="arrived__x" aria-label="Dismiss" onClick={() => setArrived(null)}>
+          <button type="button" className="toast__x" aria-label="Dismiss" onClick={() => setArrived(null)}>
             ×
           </button>
         </div>
@@ -1461,6 +1684,41 @@ export default function Chat() {
             track({ type: "tap", name: "tracker_minimise" });
             setTrackerId(null);
             if (arrived?.orderId === trackerId) setArrived(null);
+          }}
+        />
+      )}
+
+      {showPill && pillId && (
+        <LivePill
+          minutes={pillP ? pillP.minutesLeft : null}
+          progress={pillP ? (pillP.delivered ? 1 : (Math.min(pillP.step, 2) + (pillP.step >= 2 ? pillP.route * 2 : 0)) / 4) : 0.05}
+          delivered={!!pillP?.delivered}
+          stage={pillP ? TRACK_STEPS[Math.min(pillP.step, TRACK_STEPS.length - 1)] : undefined}
+          expanded={trackerId === pillId}
+          onClick={() => {
+            if (trackerId) {
+              track({ type: "tap", name: "tracker_minimise" });
+              setTrackerId(null);
+            } else openTracker(pillId);
+          }}
+        />
+      )}
+
+      {bill && (
+        <BillSheet
+          card={bill.card}
+          state={bill.state}
+          previousTotalPaise={bill.previousTotalPaise}
+          comparePaise={bill.comparePaise}
+          byVoice={bill.byVoice}
+          pulse={bill.pulse}
+          requoting={bill.requoting}
+          onPay={() => pay(bill.id)}
+          onChange={() => changeOrder(bill.id)}
+          onRefresh={() => sendText(lastRequest.current || "The usual")}
+          onClose={() => {
+            track({ type: "tap", name: "bill_close" });
+            patch(bill.id, "confirm", () => ({ dismissed: true, expanded: false }));
           }}
         />
       )}
@@ -1571,6 +1829,8 @@ function autosize(el: HTMLTextAreaElement | null) {
 
 function MessageBody({
   m,
+  latest,
+  isBill,
   collapsed,
   busy,
   onRetry,
@@ -1578,9 +1838,6 @@ function MessageBody({
   onExpand,
   onChoose,
   onRemove,
-  onPay,
-  onChange,
-  onRefresh,
   onQty,
   onMenu,
   onShowMore,
@@ -1589,8 +1846,15 @@ function MessageBody({
   creditedPaise,
   onTrack,
   onReport,
+  onRateOrder,
+  live,
+  onDeckAt,
 }: {
   m: Msg;
+  /** The newest agent line: title size, with the orb as its speaker mark. */
+  latest: boolean;
+  /** This bill is open as the sheet right now. */
+  isBill: boolean;
   collapsed: boolean;
   busy: boolean;
   onRetry: () => void;
@@ -1598,9 +1862,6 @@ function MessageBody({
   onExpand: () => void;
   onChoose: (c: OptionCard) => void;
   onRemove: (c: OptionCard, dishId: string) => void;
-  onPay: () => void;
-  onChange: () => void;
-  onRefresh: () => void;
   onQty: (c: OptionCard, dishId: string, qty: number) => void;
   onMenu: (c: OptionCard) => void;
   onShowMore: () => void;
@@ -1609,20 +1870,21 @@ function MessageBody({
   creditedPaise?: number;
   onTrack?: () => void;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
+  onRateOrder: (r: OrderRating) => void;
+  /** The live answer: its "This one" is pinned in the bottom bar, not on the cards. */
+  live: boolean;
+  onDeckAt?: (i: number) => void;
 }) {
   switch (m.kind) {
     case "you":
       return (
-        <div className="said said--you">
+        <div className="you">
           <p>
-            {m.text}
+            &ldquo;{m.text}&rdquo;
             {m.state === "sending" && <span className="sr-only"> (sending)</span>}
           </p>
           {m.state === "failed" && (
-            <button type="button" className="bubble__failed" onClick={onRetry}>
-              <span className="bang" aria-hidden="true">
-                !
-              </span>
+            <button type="button" className="chip chip--allergy chip--btn" onClick={onRetry}>
               Not sent. Tap to retry.
             </button>
           )}
@@ -1630,101 +1892,99 @@ function MessageBody({
       );
     case "agent":
       return (
-        <div className={`said said--agent${m.tone === "error" ? " said--error" : ""}`} role={m.tone === "error" ? "alert" : undefined}>
-          <p aria-live={m.tone === "error" ? undefined : "polite"}>{m.text}</p>
-          {m.action && (
-            <button type="button" className="chip chip--error" onClick={() => onAction(m.action!, m.id)}>
-              <span>{m.action.label}</span>
-            </button>
-          )}
+        <div className="say" data-latest={latest || undefined} data-tone={m.tone} role={m.tone === "error" ? "alert" : undefined}>
+          <Orb size="mini" state={m.tone === "error" ? "idle" : "speaking"} />
+          <div className="say__body">
+            <p aria-live={m.tone === "error" ? undefined : "polite"}>{m.text}</p>
+            {m.action && (
+              <button type="button" className="btn btn--sm btn--solid" onClick={() => onAction(m.action!, m.id)}>
+                {m.action.label}
+              </button>
+            )}
+          </div>
         </div>
       );
     case "allergy":
-      return <p className="allergy">{m.text}</p>;
+      return (
+        <p className="chipline chipline--allergy">
+          <Lock />
+          {m.text}
+        </p>
+      );
     case "options": {
       if (collapsed) {
         const chosen = m.cards.find((c) => c.optionId === m.chosenId);
         return (
-          <button type="button" className="collapsed" onClick={onExpand} aria-label="Show these options again">
-            Options: {m.cards.map((c) => c.restaurant.name).join(", ")}
-            {chosen && <span className="caption"> · chose {chosen.restaurant.name}</span>}
+          <button type="button" className="folded" onClick={onExpand} aria-label="Show these options again">
+            <span className="t-label">Options: {m.cards.map((c) => c.restaurant.name).join(", ")}</span>
+            <span className="t-caption ink3">{chosen ? `Chose ${chosen.restaurant.name}` : "Tap to see them again"}</span>
           </button>
         );
       }
       const two = m.cards.length > 1;
       return (
-        <div className="cards">
-          {m.cards.map((c, i) => {
-            const state: CardState =
-              m.soldOutId === c.optionId ? "soldout" : m.chosenId === c.optionId ? "chosen" : m.chosenId ? "dimmed" : "default";
-            return (
-              <OptionCardView
-                key={c.optionId}
-                card={c}
-                state={state}
-                busy={busy}
-                budgetPaise={m.budgetPaise}
-                choice={two ? i + 1 : undefined}
-                index={i}
-                onChoose={() => onChoose(c)}
-                onRemove={(dishId) => onRemove(c, dishId)}
-                qtys={m.qtys?.[c.optionId]}
-                quote={m.quotes?.[c.optionId]}
-                onQty={(dishId, n) => onQty(c, dishId, n)}
-                onMenu={() => onMenu(c)}
-                onDish={(dishId) => onDish(c, dishId)}
-              />
-            );
-          })}
+        <>
+          <Deck count={m.cards.length} onAt={onDeckAt}>
+            {m.cards.map((c, i) => {
+              const state: CardState = m.soldOutId === c.optionId ? "soldout" : m.chosenId === c.optionId ? "chosen" : m.chosenId ? "dimmed" : "default";
+              return (
+                <OptionCardView
+                  key={c.optionId}
+                  card={c}
+                  state={state}
+                  busy={busy}
+                  budgetPaise={m.budgetPaise}
+                  choice={two ? i + 1 : undefined}
+                  index={i}
+                  onChoose={() => onChoose(c)}
+                  onRemove={(dishId) => onRemove(c, dishId)}
+                  qtys={m.qtys?.[c.optionId]}
+                  quote={m.quotes?.[c.optionId]}
+                  onQty={(dishId, n) => onQty(c, dishId, n)}
+                  onMenu={() => onMenu(c)}
+                  onDish={(dishId) => onDish(c, dishId)}
+                  pinned={live}
+                />
+              );
+            })}
+          </Deck>
           {isLastOptions && !m.chosenId && (
-            <button type="button" className="btn btn--ghost more" disabled={busy} onClick={onShowMore}>
+            <button type="button" className="btn btn--sm btn--glass more" disabled={busy} onClick={onShowMore}>
               Show more options
             </button>
           )}
-        </div>
+        </>
       );
     }
-    case "confirm":
-      if (collapsed)
+    case "confirm": {
+      const total = m.card.bill.grandTotalPaise;
+      if (m.state === "paid")
         return (
-          <button type="button" className="collapsed" onClick={onExpand} aria-label={`Show the bill from ${m.card.restaurant.name} again`}>
-            Bill: {m.card.restaurant.name} · <span className="num">{rupees(m.card.bill.grandTotalPaise)}</span>
-            {m.state === "paid" ? " · paid" : ""}
-            <span className="caption">tap to open</span>
-          </button>
+          <p className="folded folded--paid">
+            <span className="t-label num">{total === 0 ? "Paid with your credit" : `Paid ${rupees(total)}`} · {m.card.restaurant.name}</span>
+            <span className="t-caption ink3">Test payment · no real money moved</span>
+          </p>
+        );
+      if (isBill)
+        return (
+          <p className="folded folded--quiet t-caption ink3 num">
+            Bill open: {m.card.restaurant.name} · {rupees(total)}
+          </p>
         );
       return (
-        <ConfirmationCardView
-          card={m.card}
-          state={m.state}
-          previousTotalPaise={m.previousTotalPaise}
-          comparePaise={m.comparePaise}
-          byVoice={m.byVoice}
-          pulse={m.pulse}
-          requoting={m.requoting}
-          onPay={onPay}
-          onChange={onChange}
-          onRefresh={onRefresh}
-        />
+        <button type="button" className="folded" onClick={onExpand} aria-label={`Show the bill from ${m.card.restaurant.name} again`}>
+          <span className="t-label num">
+            Bill: {m.card.restaurant.name} · {rupees(total)}
+          </span>
+          <span className="t-caption ink3">{collapsed ? "Tap to open" : ""}</span>
+        </button>
       );
+    }
     case "tracking":
       return (
-        <TrackingView status={m.status} detail={m.detail} step={m.step} latest={m.latest} at={m.at} onOpen={m.latest && m.step < 4 ? onTrack : undefined}>
-          {m.latest && m.step >= 4 && <ReportIssue orderId={m.orderId} creditedPaise={creditedPaise} onReport={onReport} />}
+        <TrackingView status={m.status} detail={m.detail} step={m.step} at={m.at} onOpen={m.step < 4 ? onTrack : undefined} rated={m.rated} onRate={onRateOrder}>
+          {m.step >= 4 && <ReportIssue orderId={m.orderId} creditedPaise={creditedPaise} onReport={onReport} />}
         </TrackingView>
       );
   }
-}
-
-
-/** Top bar: browse restaurants and menus by tap. */
-function BrowseGlyph() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-      <rect x="3" y="3" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
-    </svg>
-  );
 }

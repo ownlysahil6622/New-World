@@ -1,0 +1,162 @@
+/* New World 2030: design tokens ("Ember")
+ * Owner: Jony · Builds: Guillermo · Spec: docs/design/2030-visual-direction.md
+ * Replaces docs/design/tokens.css once the rebuild lands. Dark is the default; light is equal, not an afterthought.
+ *
+ * Font: Bricolage Grotesque (variable: wght 200-800, wdth 75-100, opsz 12-96), SIL Open Font Licence 1.1.
+ *   npm i @fontsource-variable/bricolage-grotesque   then   import "@fontsource-variable/bricolage-grotesque";
+ *   Devanagari falls back to Noto Sans Devanagari / the phone's own font.
+ */
+
+:root {
+  /* ---------- Type ---------- */
+  --nw-font: "Bricolage Grotesque Variable", "Bricolage Grotesque", -apple-system, "SF Pro Display", system-ui,
+    "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+  --nw-font-num: var(--nw-font); /* always with font-variant-numeric: tabular-nums on money and time */
+
+  /* size / line-height / weight / tracking. opsz follows size automatically (font-optical-sizing: auto). */
+  --nw-hero-size: 4rem;     --nw-hero-lh: 0.92;    --nw-hero-wght: 720;    --nw-hero-track: -0.05em;   /* totals, countdown */
+  --nw-display-size: 2.625rem;  --nw-display-lh: 1.0;  --nw-display-wght: 700; --nw-display-track: -0.04em; /* the moment's question */
+  --nw-title-size: 1.75rem;    --nw-title-lh: 1.05;   --nw-title-wght: 660;   --nw-title-track: -0.03em;   /* dish name on a surface */
+  --nw-headline-size: 1.25rem; --nw-headline-lh: 1.15; --nw-headline-wght: 600; --nw-headline-track: -0.015em;
+  --nw-body-size: 1.0625rem;     --nw-body-lh: 1.4;     --nw-body-wght: 420;    --nw-body-track: -0.005em;
+  --nw-label-size: 0.9375rem;    --nw-label-lh: 1.25;   --nw-label-wght: 580;   --nw-label-track: 0;
+  --nw-caption-size: 0.8125rem;  --nw-caption-lh: 1.3;  --nw-caption-wght: 520; --nw-caption-track: 0.005em; /* smallest text allowed */
+  --nw-eyebrow-size: 0.75rem;  --nw-eyebrow-lh: 1.2;  --nw-eyebrow-wght: 680; --nw-eyebrow-track: 0.09em;  /* uppercase */
+
+  /* ---------- Space (4 grid) ---------- */
+  --nw-s1: 4px; --nw-s2: 8px; --nw-s3: 12px; --nw-s4: 16px; --nw-s5: 20px; --nw-s6: 24px;
+  --nw-s8: 32px; --nw-s10: 40px; --nw-s14: 56px; --nw-s18: 72px;
+  --nw-gutter: 20px;          /* screen side margin */
+  --nw-target: 44px;          /* minimum hit area */
+  --nw-target-primary: 56px;  /* primary actions */
+
+  /* ---------- Shape ---------- */
+  --nw-r-sm: 12px;   /* chips inside surfaces, thumbs */
+  --nw-r-md: 20px;   /* tiles */
+  --nw-r-lg: 32px;   /* option surfaces */
+  --nw-r-sheet: 36px;/* sheets, follows phone corners */
+  --nw-r-pill: 999px;
+
+  /* ---------- Sizes ---------- */
+  --nw-orb-dock: 64px;    /* orb resting in the dock */
+  --nw-orb-stage: 208px;  /* orb listening / thinking, centre stage */
+  --nw-orb-mini: 28px;    /* orb as the speaker mark beside an answer */
+  --nw-dock-h: 76px;      /* the one bottom surface */
+  --nw-pill-h: 36px;      /* live order pill */
+
+  /* ---------- Food colour (same in both themes; food does not change colour at night) ---------- */
+  --nw-veg: #2FBF63;
+  --nw-nonveg: #E5484D;
+  --nw-egg: #F0B43C;
+  --nw-saffron: #FFB43E;
+  --nw-chilli: #FF5B24;
+  --nw-rose: #FF4F7B;
+  --nw-mind: #8B7BFF;      /* the orb thinking: the only cool colour in the system */
+  --nw-mind-2: #4FC3FF;
+
+  /* The one gradient. Used for the orb and the single primary action on a screen. Nothing else. */
+  --nw-ember: linear-gradient(135deg, #FFC25A 0%, #FF8A2E 48%, #FF5B24 100%);
+  --nw-on-ember: #1C0C03;  /* 8.1:1 on the mid stop, 6.1:1 on the darkest */
+
+  /* ---------- Motion ---------- */
+  /* Springs as CSS linear(): generated from mass 1. Name = feel, duration = time to settle. */
+  --nw-spring-snappy: linear(0, 0.048, 0.16, 0.297, 0.437, 0.566, 0.677, 0.769, 0.842, 0.897, 0.937, 0.965, 0.985, 0.997, 1.004, 1.008, 1.009, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+  --nw-dur-snappy: 400ms;  /* stiffness 420, damping 34: presses, chips, toggles, cards in */
+  --nw-spring-gentle: linear(0, 0.03, 0.103, 0.197, 0.299, 0.401, 0.497, 0.584, 0.66, 0.726, 0.781, 0.827, 0.865, 0.896, 0.921, 0.94, 0.955, 0.967, 0.976, 0.983, 0.988, 0.992, 0.995, 0.997, 1);
+  --nw-dur-gentle: 490ms;  /* stiffness 170, damping 24: answer surfaces, the scrim, food art settling */
+  --nw-spring-sheet: linear(0, 0.032, 0.108, 0.207, 0.312, 0.416, 0.513, 0.599, 0.675, 0.739, 0.793, 0.838, 0.874, 0.903, 0.926, 0.945, 0.959, 0.97, 0.978, 0.984, 0.989, 0.992, 0.995, 0.997, 1);
+  --nw-dur-sheet: 420ms;   /* stiffness 260, damping 30: sheets up and down; follows the finger, then this */
+  --nw-spring-lively: linear(0, 0.096, 0.307, 0.545, 0.754, 0.913, 1.015, 1.068, 1.086, 1.08, 1.063, 1.043, 1.024, 1.01, 1, 0.995, 0.993, 0.993, 0.994, 0.996, 0.998, 0.999, 1, 1, 1);
+  --nw-dur-lively: 600ms;  /* stiffness 380, damping 24, 8% overshoot: ONLY the orb and the live pill (things that are alive) */
+  --nw-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* for opacity and colour only */
+  --nw-dur-press: 120ms;
+  --nw-dur-fade: 200ms;
+  --nw-stagger: 50ms;
+  --nw-orb-breathe: 5600ms;
+  --nw-orb-listen: 1400ms;
+  --nw-orb-think: 1300ms;
+}
+
+/* ---------- Night (default) ---------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --nw-bg: #0B0908;              /* warm black, never pure #000 */
+  --nw-bg-2: #141110;            /* raised: option surfaces, sheets' solid fallback */
+  --nw-bg-3: #1D1916;            /* pressed / inset wells */
+  --nw-ink: #F8F2EA;             /* 17.9:1 on bg */
+  --nw-ink-2: rgba(248, 242, 234, 0.70); /* 8.8:1 */
+  --nw-ink-3: rgba(248, 242, 234, 0.54); /* 5.6:1: captions, still passes */
+  --nw-ink-faint: rgba(248, 242, 234, 0.12); /* fills, never text */
+  --nw-glass: rgba(28, 23, 20, 0.62);
+  --nw-glass-strong: rgba(22, 18, 16, 0.84);
+  --nw-glass-blur: blur(28px) saturate(170%);
+  --nw-edge: inset 0 0 0 0.5px rgba(255, 238, 222, 0.10), inset 0 1px 0 rgba(255, 238, 222, 0.08); /* light on an edge, not a border */
+  --nw-shadow-float: 0 18px 50px -12px rgba(0, 0, 0, 0.7);
+  --nw-shadow-sheet: 0 -24px 80px rgba(0, 0, 0, 0.65);
+  --nw-scrim: rgba(6, 5, 4, 0.55);
+  --nw-art-fade: linear-gradient(180deg, rgba(11, 9, 8, 0) 0%, rgba(11, 9, 8, 0.35) 45%, #0B0908 100%);
+  --nw-pill-bg: #000;            /* the live pill is always black: it is the phone's, not the page's */
+  --nw-pill-ink: #F8F2EA;
+  --nw-allergy-bg: rgba(255, 79, 123, 0.16);
+  --nw-allergy-ink: #FF9DB4;     /* 10.2:1 on bg */
+  --nw-ok-ink: #6FE39A;
+  --nw-focus: 0 0 0 3px #0B0908, 0 0 0 5px #FFC25A;
+}
+
+/* ---------- Day ---------- */
+[data-theme="light"] {
+  color-scheme: light;
+  --nw-bg: #F5F0E8;              /* warm bone */
+  --nw-bg-2: #FFFDFA;
+  --nw-bg-3: #EAE3D8;
+  --nw-ink: #17110D;             /* 16.5:1 */
+  --nw-ink-2: rgba(23, 17, 13, 0.70); /* 6.6:1 */
+  --nw-ink-3: rgba(23, 17, 13, 0.64); /* 5.4:1 */
+  --nw-ink-faint: rgba(23, 17, 13, 0.08);
+  --nw-glass: rgba(255, 251, 246, 0.66);
+  --nw-glass-strong: rgba(255, 251, 246, 0.88);
+  --nw-glass-blur: blur(28px) saturate(180%);
+  --nw-edge: inset 0 0 0 0.5px rgba(23, 17, 13, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --nw-shadow-float: 0 18px 40px -14px rgba(60, 35, 10, 0.28);
+  --nw-shadow-sheet: 0 -20px 60px rgba(60, 35, 10, 0.22);
+  --nw-scrim: rgba(40, 28, 18, 0.32);
+  --nw-art-fade: linear-gradient(180deg, rgba(245, 240, 232, 0) 0%, rgba(245, 240, 232, 0.4) 45%, #F5F0E8 100%);
+  --nw-pill-bg: #000;
+  --nw-pill-ink: #F8F2EA;
+  --nw-allergy-bg: rgba(214, 31, 80, 0.10);
+  --nw-allergy-ink: #A3123C;     /* 6.8:1 */
+  --nw-ok-ink: #12703A;
+  --nw-focus: 0 0 0 3px #F5F0E8, 0 0 0 5px #C2410C;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --nw-bg: #F5F0E8; --nw-bg-2: #FFFDFA; --nw-bg-3: #EAE3D8;
+    --nw-ink: #17110D; --nw-ink-2: rgba(23, 17, 13, 0.70); --nw-ink-3: rgba(23, 17, 13, 0.64); --nw-ink-faint: rgba(23, 17, 13, 0.08);
+    --nw-glass: rgba(255, 251, 246, 0.66); --nw-glass-strong: rgba(255, 251, 246, 0.88); --nw-glass-blur: blur(28px) saturate(180%);
+    --nw-edge: inset 0 0 0 0.5px rgba(23, 17, 13, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --nw-shadow-float: 0 18px 40px -14px rgba(60, 35, 10, 0.28); --nw-shadow-sheet: 0 -20px 60px rgba(60, 35, 10, 0.22);
+    --nw-scrim: rgba(40, 28, 18, 0.32);
+    --nw-art-fade: linear-gradient(180deg, rgba(245, 240, 232, 0) 0%, rgba(245, 240, 232, 0.4) 45%, #F5F0E8 100%);
+    --nw-allergy-bg: rgba(214, 31, 80, 0.10); --nw-allergy-ink: #A3123C; --nw-ok-ink: #12703A;
+    --nw-focus: 0 0 0 3px #F5F0E8, 0 0 0 5px #C2410C;
+  }
+}
+
+/* Phones that cannot blur cheaply (or the user asked for less transparency): solid surfaces, same layout. */
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --nw-glass: var(--nw-glass-strong); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --nw-glass: var(--nw-bg-2); --nw-glass-blur: none; }
+}
+
+/* Reduced motion: springs become short fades; the orb stops moving and shows state by colour and a steady ring. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nw-spring-snappy: linear(0, 1); --nw-spring-gentle: linear(0, 1); --nw-spring-sheet: linear(0, 1); --nw-spring-lively: linear(0, 1);
+    --nw-dur-snappy: 1ms; --nw-dur-gentle: 1ms; --nw-dur-sheet: 1ms; --nw-dur-lively: 1ms; --nw-stagger: 0ms;
+  }
+}
