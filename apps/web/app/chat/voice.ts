@@ -347,10 +347,18 @@ const YES = /^(yes|yeah|yep|yup|ya|haan|haan ji|han|ha|haa|ji|ji haan|theek hai|
 export const isYes = (t: string) => YES.test(t.trim().toLowerCase().replace(/[,.!?।]/g, "").replace(/\s+/g, " "));
 
 /** 1 or 2 for "the first one", "pehla wala", "option 2", "doosra". Short utterances only. */
-export function ordinal(t: string): 1 | 2 | undefined {
+/** "The second one", "doosra wala", "number 3": which row, 1 to 7 (the results list). */
+export function ordinal(t: string): number | undefined {
   const s = t.toLowerCase().replace(/[,.!?।]/g, "").trim();
   if (s.split(/\s+/).length > 4) return undefined;
-  if (/^(1|one)$|\b(first|1st|pehla|pahla|pehli|pahli|ek wala|ek number)\b|\b(option|number|no) (1|one)\b|पहला|पहली|पहले/.test(s)) return 1;
-  if (/^(2|two)$|\b(second|2nd|doosra|dusra|doosri|dusri|do wala|do number)\b|\b(option|number|no) (2|two)\b|दूसरा|दूसरी|दूसरे/.test(s)) return 2;
-  return undefined;
+  const words: [number, RegExp][] = [
+    [1, /^(1|one)$|\b(first|1st|pehla|pahla|pehli|pahli|ek wala|ek number)\b|\b(option|number|no) (1|one)\b|पहला|पहली|पहले/],
+    [2, /^(2|two)$|\b(second|2nd|doosra|dusra|doosri|dusri|do wala|do number)\b|\b(option|number|no) (2|two)\b|दूसरा|दूसरी|दूसरे/],
+    [3, /^(3|three)$|\b(third|3rd|teesra|tisra|teesri|teen wala|teen number)\b|\b(option|number|no) (3|three)\b|तीसरा|तीसरी|तीसरे/],
+    [4, /^(4|four)$|\b(fourth|4th|chautha|chotha|chauthi|char wala)\b|\b(option|number|no) (4|four)\b|चौथा|चौथी|चौथे/],
+    [5, /^(5|five)$|\b(fifth|5th|panchva|paanchva|paanchvi|panch wala)\b|\b(option|number|no) (5|five)\b|पांचवा|पाँचवा|पांचवी/],
+    [6, /^(6|six)$|\b(sixth|6th|chhatha|chhata|chhe wala)\b|\b(option|number|no) (6|six)\b|छठा|छठी/],
+    [7, /^(7|seven)$|\b(seventh|7th|satva|saatva|saat wala)\b|\b(option|number|no) (7|seven)\b|सातवा|सातवां|सातवी/],
+  ];
+  return words.find(([, re]) => re.test(s))?.[0];
 }

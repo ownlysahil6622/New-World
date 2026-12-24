@@ -8,11 +8,13 @@ import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type De
 import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
 import { firstRunSeen, markFirstRunSeen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
-import { BillSheet, Deck, OptionCardView, Spinner, TrackingView, type CardQuote, type CardState, type ConfirmState } from "./parts";
+import { BillSheet, Spinner, TrackingView, type CardQuote, type ConfirmState } from "./parts";
+import { ResultsList, orderWord, promiseLine, sortCards, type SortKey } from "./results";
+import { TrustSheet } from "./trust";
+import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
 import { ReportIssue } from "./report";
-import { DishSheet, type DishInfo } from "./dish";
 import { creditsByOrder, support, type IssueKind, type ReportResult } from "./support";
 import { FeedbackRow, FirstRunNote, type Rating } from "./feedback";
 import { HelpSheet, UpiSheet } from "./sheets";
@@ -59,6 +61,8 @@ type Msg = { id: string; at: string } & (
       /** Quantities changed on a card: optionId -> dishId -> qty. */
       qtys?: Record<string, Record<string, number>>;
       quotes?: Record<string, CardQuote>;
+      /** The sort the customer picked for this answer (results screen). A new answer starts at Best match. */
+      sort?: SortKey;
     }
   | {
       kind: "confirm";
@@ -170,9 +174,19 @@ export default function Chat() {
   const [wallet, setWallet] = useState<{ balancePaise: number; credits: Record<string, number> }>({ balancePaise: 0, credits: {} });
   /** undefined while loading (home waits for it, so the Order again row never jumps in under a finger). */
   const [lastOrder, setLastOrder] = useState<PastOrder | null | undefined>(undefined);
-  const [dish, setDish] = useState<null | { msgId: string; card: OptionCard; dishId: string; info: DishInfo | null }>(null);
-  /** Which surface of a card set is in view (the pinned "This one" acts on it). */
-  const [deckAt, setDeckAt] = useState<{ id: string; at: number }>({ id: "", at: 0 });
+  /** The trust sheet: one option's details and checks. restaurant: undefined while the catalogue loads, null if it failed. */
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const on = () => setOffline(!navigator.onLine);
+    on();
+    window.addEventListener("online", on);
+    window.addEventListener("offline", on);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", on);
+    };
+  }, []);
+  const [trust, setTrust] = useState<null | { msgId: string; optionId: string; restaurant: CatalogueRestaurant | null | undefined }>(null);
 
   const customerId = useRef("");
   const conversationId = useRef<string | undefined>(undefined);
@@ -413,18 +427,13 @@ export default function Chat() {
     });
   }
 
-  /** Tap a dish on an option card: its details (from the catalogue, which has price and serves). */
-  function openDish(msgId: string, card: OptionCard, dishId: string) {
-    track({ type: "tap", name: "dish_details", detail: card.dishes.find((d) => d.dishId === dishId)?.name ?? dishId });
-    setDish({ msgId, card, dishId, info: null });
-    const d0 = card.dishes.find((d) => d.dishId === dishId);
-    const fallback: DishInfo | null = d0 ? { id: d0.dishId, name: d0.name, description: d0.description, diet: d0.diet, spiceLevel: d0.spiceLevel, allergens: d0.allergens, photo: d0.photo } : null;
+  /** Tap the hero or a row: its trust sheet (it never selects). The catalogue adds distance, descriptions and sample reviews. */
+  function openTrust(msgId: string, card: OptionCard) {
+    track({ type: "tap", name: "dish_details", detail: card.headline });
+    setTrust({ msgId, optionId: card.optionId, restaurant: undefined });
     loadCatalogue(customerId.current).then(
-      (cat) => {
-        const d = cat.restaurants.find((r) => r.id === card.restaurant.id)?.dishes.find((x) => x.id === dishId);
-        setDish((cur) => (cur && cur.dishId === dishId ? { ...cur, info: d ?? fallback } : cur));
-      },
-      () => setDish((cur) => (cur && cur.dishId === dishId ? { ...cur, info: fallback } : cur)),
+      (cat) => setTrust((cur) => (cur && cur.optionId === card.optionId ? { ...cur, restaurant: cat.restaurants.find((r) => r.id === card.restaurant.id) ?? null } : cur)),
+      () => setTrust((cur) => (cur && cur.optionId === card.optionId ? { ...cur, restaurant: null } : cur)),
     );
   }
 
@@ -611,7 +620,8 @@ export default function Chat() {
       });
       if (words) out.push({ kind: "agent", text: firstSentence(words, hasCards), rid, request: requestLabel.current });
       if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
-      if (reply.filtered && hasCards) out.push({ kind: "allergy", text: reply.filtered });
+      // The results' own promise line ("All 7 are veg and peanut-free. Checked.") says it for every option.
+      if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options))) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length) {
         out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined });
       }
@@ -1140,17 +1150,25 @@ export default function Chat() {
       return;
     }
     if (lastCard?.kind === "options" && !lastCard.chosenId) {
-      const open = lastCard.cards.filter((c) => c.optionId !== lastCard.soldOutId);
-      const n = ordinal(t);
-      const byName = open.find((c) => mentions(t, c));
-      const pick = n ? open[n - 1] : byName ?? (yes && open.length === 1 ? open[0] : undefined);
-      if (pick) {
+      // Spec §0: "the second one" opens row 2's sheet (in the order on screen); a yes with a sheet open orders it.
+      const shown = sortCards(lastCard.cards, lastCard.sort ?? "best", lastCard.quotes);
+      const open = shown.filter((c) => c.optionId !== lastCard.soldOutId);
+      const sheetCard = trust?.msgId === lastCard.id ? open.find((c) => c.optionId === trust.optionId) : undefined;
+      if (yes && (sheetCard || open.length === 1)) {
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
-        return void choose(lastCard.id, pick, viaVoice);
+        setTrust(null);
+        return void choose(lastCard.id, (sheetCard ?? open[0])!, viaVoice);
+      }
+      const n = ordinal(t);
+      const pick = n ? shown[n - 1] : open.find((c) => mentions(t, c));
+      if (pick && pick.optionId !== lastCard.soldOutId) {
+        push({ kind: "you", text: t, state: "sent" });
+        voice.clear();
+        return openTrust(lastCard.id, pick);
       }
       if (yes) {
-        push({ kind: "you", text: t, state: "sent" }, { kind: "agent", text: "Which one, 1 or 2?" });
+        push({ kind: "you", text: t, state: "sent" }, { kind: "agent", text: "Which one? Say “the first one”, or tap it." });
         voice.clear();
         return;
       }
@@ -1281,7 +1299,8 @@ export default function Chat() {
     }
   }
   const live = liveOptions >= 0 ? (msgs[liveOptions] as Extract<Msg, { kind: "options" }>) : null;
-  const liveCard = live ? live.cards[Math.min(deckAt.id === live.id ? deckAt.at : 0, live.cards.length - 1)] : undefined;
+  // The order bar follows the hero: the first option in the sort on screen.
+  const liveCard = live ? sortCards(live.cards, live.sort ?? "best", live.quotes)[0] : undefined;
   const liveQuote = live && liveCard ? live.quotes?.[liveCard.optionId] : undefined;
   const liveTotal = liveCard ? (liveQuote?.state === "ok" ? liveQuote.bill.grandTotalPaise : liveCard.bill.grandTotalPaise) : 0;
   const liveSoldOut = !!live && !!liveCard && live.soldOutId === liveCard.optionId;
@@ -1329,7 +1348,9 @@ export default function Chat() {
   const showPill = !!pillId && !needsSetup && (!!trackerId || activeOrders.includes(pillId));
   const inBrowse = !!explore;
   const cartBarInBrowse = !!(explore && cart && explore.tab === "browse");
-  const showDock = showBigControl && !cartBarInBrowse;
+  // Results screen (spec §1): no dock; the orb moves into the order bar.
+  const resultsLive = !!(live && liveCard && !explore && !needsSetup);
+  const showDock = showBigControl && !cartBarInBrowse && !resultsLive;
   const browseTap = () => {
     if (explore) {
       track({ type: "tap", name: "explore_close" });
@@ -1350,7 +1371,7 @@ export default function Chat() {
   };
 
   return (
-    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || undefined}>
       {!needsSetup && (
         <header className="top">
           <p className="top__brand">
@@ -1407,19 +1428,17 @@ export default function Chat() {
               onRetry={retry}
               onAction={run}
               onExpand={() => (m.kind === "confirm" ? void reopenBill(m.id) : patch(m.id, "options", () => ({ expanded: true })))}
-              onChoose={(c) => choose(m.id, c)}
-              onRemove={removeDish}
-              onQty={(c, dishId, n) => cardQty(m.id, c, dishId, n)}
-              onMenu={(c) => openExplore({ tab: "browse", restaurantId: c.restaurant.id }, "option_card")}
+              onSort={(k) => {
+                track({ type: "tap", name: "sort", detail: k });
+                patch(m.id, "options", () => ({ sort: k }));
+              }}
               onShowMore={showMore}
               isLastOptions={m.kind === "options" && !laterCard[i]}
-              onDish={(c, dishId) => openDish(m.id, c, dishId)}
+              onOpen={(c) => openTrust(m.id, c)}
               creditedPaise={m.kind === "tracking" ? (orders[m.orderId]?.issue?.creditPaise ?? wallet.credits[m.orderId]) : undefined}
               onTrack={m.kind === "tracking" ? () => openTracker(m.orderId) : undefined}
               onReport={reportIssue}
               onRateOrder={(r) => rateOrder(m.id, r)}
-              live={i === liveOptions}
-              onDeckAt={i === liveOptions ? (n) => setDeckAt({ id: m.id, at: n }) : undefined}
             />
             {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
@@ -1443,40 +1462,57 @@ export default function Chat() {
           />
         )}
         {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
-        {chips.length > 0 && !voice.listening && !explore && (
+        {(chips.length > 0 || (resultsLive && showBigControl)) && !voice.listening && !explore && (
           <div className="quick" role="group" aria-label="Quick replies">
             {chips.map((c) => (
               <button key={c.label} type="button" className="pick pick--glass" onClick={() => run(c)}>
                 {c.label}
               </button>
             ))}
+            {/* The results screen has no dock: typing a change stays one tap away. */}
+            {resultsLive && showBigControl && (
+              <button type="button" className="pick pick--glass" onClick={() => typeInstead()}>
+                Type a change
+              </button>
+            )}
           </div>
         )}
         {homeHint && showBigControl && !chips.length && !firstRun && <p className="t-caption ink3 above__hint">Tap the orb and say it your way, or tap Browse</p>}
-        {live && liveCard && !explore && !voice.listening && (
-          <ActionBar className="pickbar">
-            <button
-              type="button"
-              className="btn btn--solid pickbar__btn"
-              disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error"}
-              onClick={() => choose(live.id, liveCard)}
-              aria-label={liveSoldOut ? `${liveCard.headline} sold out just now` : `This one: ${liveCard.headline}, ${rupees(liveTotal)} total`}
-            >
-              {liveSoldOut ? (
-                "Sold out just now"
-              ) : liveQuote?.state === "loading" ? (
-                <>
-                  <Spinner /> Updating the total…
-                </>
-              ) : (
-                <>
-                  This one
-                  {live.cards.length > 1 && <span className="pickbar__n num">{live.cards.indexOf(liveCard) + 1}</span>}
-                  <span className="pickbar__sep" aria-hidden="true">·</span>
-                  <span className="num">{rupees(liveTotal)}</span>
-                </>
+        {resultsLive && live && liveCard && !voice.listening && (
+          <ActionBar className="pickbar orderbar">
+            <div className="actionbar__row">
+              {showBigControl && (
+                <button type="button" className="orderbar__orb" aria-label="Talk to change it, for example cheaper or spicier" onClick={() => startVoice("tap")}>
+                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
+                </button>
               )}
-            </button>
+              <button
+                type="button"
+                className="btn btn--solid pickbar__btn"
+                disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error" || offline}
+                onClick={() => choose(live.id, liveCard)}
+                aria-label={offline ? "Offline, can't order" : liveSoldOut ? `${liveCard.headline} sold out just now` : `Order ${liveCard.headline} from ${liveCard.restaurant.name}, ${rupees(liveTotal)} all-in`}
+              >
+                {offline ? (
+                  "Offline, can't order"
+                ) : liveSoldOut ? (
+                  "Sold out just now"
+                ) : liveQuote?.state === "loading" ? (
+                  <>
+                    <Spinner /> Updating the total…
+                  </>
+                ) : (
+                  <>
+                    Order {orderWord(liveCard)}
+                    <span className="pickbar__sep" aria-hidden="true">·</span>
+                    <span className="num">{rupees(liveTotal)}</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="orderbar__note">
+              <b>All-in price.</b> Not right? Credit in one tap.
+            </p>
           </ActionBar>
         )}
       </div>
@@ -1723,19 +1759,33 @@ export default function Chat() {
         />
       )}
 
-      {dish && (() => {
-        const m = msgs.find((x): x is Extract<Msg, { kind: "options" }> => x.id === dish.msgId && x.kind === "options");
-        const d = dish.card.dishes.find((x) => x.dishId === dish.dishId);
-        const editable = !!m && !m.chosenId && m.soldOutId !== dish.card.optionId && !busy;
+      {trust && (() => {
+        const m = msgs.find((x): x is Extract<Msg, { kind: "options" }> => x.id === trust.msgId && x.kind === "options");
+        const card = m?.cards.find((c) => c.optionId === trust.optionId);
+        if (!m || !card) return null;
+        const soldOut = m.soldOutId === card.optionId;
         return (
-          <DishSheet
-            dish={dish.info}
-            restaurantName={dish.card.restaurant.name}
-            cuisineHint={dish.card.headline}
-            qty={m?.qtys?.[dish.card.optionId]?.[dish.dishId] ?? d?.qty ?? 1}
-            min={1}
-            onQty={editable ? (n) => void cardQty(dish.msgId, dish.card, dish.dishId, n) : undefined}
-            onClose={() => setDish(null)}
+          <TrustSheet
+            card={card}
+            quote={m.quotes?.[card.optionId]}
+            qtys={m.qtys?.[card.optionId]}
+            restaurant={trust.restaurant}
+            budgetPaise={m.budgetPaise}
+            canOrder={!m.chosenId && !soldOut && !offline}
+            busy={busy}
+            chosen={m.chosenId === card.optionId}
+            soldOut={soldOut}
+            onQty={(dishId, n) => void cardQty(m.id, card, dishId, n)}
+            onRemove={card.dishes.length > 1 ? (dishId) => (setTrust(null), removeDish(card, dishId)) : undefined}
+            onMenu={() => {
+              setTrust(null);
+              openExplore({ tab: "browse", restaurantId: card.restaurant.id }, "option_card");
+            }}
+            onOrder={() => {
+              setTrust(null);
+              void choose(m.id, card);
+            }}
+            onClose={() => setTrust(null)}
           />
         );
       })()}
@@ -1809,14 +1859,24 @@ function firstSentence(text: string, hasCards: boolean): string {
 }
 
 /**
- * Review r3 fix 9: "Only one thing fits for one, under ₹400, hot: every fee is included in the
- * total." -> "One fits: under ₹400, hot." The card already says what the total includes.
+ * Review r3 fix 9 / round 7: the agent's first sentence, made short for the results headline.
+ * "7 fit for one, light. Best for you: …" -> "7 picks for you: light."
+ * "Only one thing fits for one, under ₹400: every fee is included in the total." -> "One fits: under ₹400."
+ * "Here's exactly what you asked for: every fee is included…" -> "Here's exactly what you asked for."
+ * The results carry the price and what it includes, so the line doesn't repeat them.
  */
 function fitsLine(text: string): string | null {
+  const clean = (ask: string) => ask.trim().replace(/^for one\b,?\s*/, "").replace(/,\s*$/, "").trim();
+  const many = text.match(/^(\d+) fit\b([^.]*)\./);
+  if (many) {
+    const ask = clean(many[2]!);
+    return `${many[1]} picks for you${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
+  }
+  if (/^Here's exactly what you asked for\b/.test(text)) return "Here's exactly what you asked for.";
   const m = text.match(/^(Two good fits|Only one thing fits)\b([^:]*):\s*every fee is included in the total\./);
   if (!m) return null;
   const two = m[1] === "Two good fits";
-  const ask = m[2]!.trim().replace(/^for one\b,?\s*/, "").replace(/,\s*$/, "");
+  const ask = clean(m[2]!);
   const lead = two ? "Two fit" : "One fits";
   return `${lead}${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
 }
@@ -1836,19 +1896,14 @@ function MessageBody({
   onRetry,
   onAction,
   onExpand,
-  onChoose,
-  onRemove,
-  onQty,
-  onMenu,
+  onSort,
   onShowMore,
   isLastOptions,
-  onDish,
+  onOpen,
   creditedPaise,
   onTrack,
   onReport,
   onRateOrder,
-  live,
-  onDeckAt,
 }: {
   m: Msg;
   /** The newest agent line: title size, with the orb as its speaker mark. */
@@ -1860,20 +1915,15 @@ function MessageBody({
   onRetry: () => void;
   onAction: (a: Action, fromMsgId?: string) => void;
   onExpand: () => void;
-  onChoose: (c: OptionCard) => void;
-  onRemove: (c: OptionCard, dishId: string) => void;
-  onQty: (c: OptionCard, dishId: string, qty: number) => void;
-  onMenu: (c: OptionCard) => void;
+  onSort: (k: SortKey) => void;
   onShowMore: () => void;
   isLastOptions: boolean;
-  onDish: (c: OptionCard, dishId: string) => void;
+  /** Tap the hero or a row: its trust sheet. */
+  onOpen: (c: OptionCard) => void;
   creditedPaise?: number;
   onTrack?: () => void;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
   onRateOrder: (r: OrderRating) => void;
-  /** The live answer: its "This one" is pinned in the bottom bar, not on the cards. */
-  live: boolean;
-  onDeckAt?: (i: number) => void;
 }) {
   switch (m.kind) {
     case "you":
@@ -1921,36 +1971,13 @@ function MessageBody({
           </button>
         );
       }
-      const two = m.cards.length > 1;
       return (
         <>
-          <Deck count={m.cards.length} onAt={onDeckAt}>
-            {m.cards.map((c, i) => {
-              const state: CardState = m.soldOutId === c.optionId ? "soldout" : m.chosenId === c.optionId ? "chosen" : m.chosenId ? "dimmed" : "default";
-              return (
-                <OptionCardView
-                  key={c.optionId}
-                  card={c}
-                  state={state}
-                  busy={busy}
-                  budgetPaise={m.budgetPaise}
-                  choice={two ? i + 1 : undefined}
-                  index={i}
-                  onChoose={() => onChoose(c)}
-                  onRemove={(dishId) => onRemove(c, dishId)}
-                  qtys={m.qtys?.[c.optionId]}
-                  quote={m.quotes?.[c.optionId]}
-                  onQty={(dishId, n) => onQty(c, dishId, n)}
-                  onMenu={() => onMenu(c)}
-                  onDish={(dishId) => onDish(c, dishId)}
-                  pinned={live}
-                />
-              );
-            })}
-          </Deck>
-          {isLastOptions && !m.chosenId && (
-            <button type="button" className="btn btn--sm btn--glass more" disabled={busy} onClick={onShowMore}>
-              Show more options
+          <ResultsList cards={m.cards} sort={m.sort ?? "best"} onSort={onSort} quotes={m.quotes} chosenId={m.chosenId} soldOutId={m.soldOutId} onOpen={onOpen} />
+          {/* A full page (7) can ask for more; a shorter answer is already everything that fits. */}
+          {isLastOptions && !m.chosenId && m.cards.length >= 7 && (
+            <button type="button" className="res-more" disabled={busy} onClick={onShowMore}>
+              Show more
             </button>
           )}
         </>

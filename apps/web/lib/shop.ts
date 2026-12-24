@@ -2,7 +2,7 @@
 // Shared by the API routes (server) and lib/browser/backend.ts (GitHub Pages build), so both
 // modes return the same shapes. Pure functions over the order service; no state of its own.
 import { computeEta, dietAllows, type OrdersServiceImpl } from "@newworld/orders";
-import type { Bill, CartLine, ConfirmationCard, Dish, Eta, QuoteLine } from "@newworld/orders/types";
+import type { Bill, CartLine, ConfirmationCard, Dish, Eta, QuoteLine, RestaurantReview } from "@newworld/orders/types";
 import { allergenWords } from "./format";
 
 export interface MenuDish extends Dish {
@@ -23,6 +23,16 @@ export interface CatalogueRestaurant {
   inRange: boolean;
   /** Cheapest dish this customer can order, in paise. */
   fromPaise: number;
+  /**
+   * Demo trust data (decision 0004): sample numbers in the prototype, never real reviews.
+   * Each dish in `dishes` also carries rating, ratingCount and ordersThisWeek.
+   */
+  rating?: number;
+  ratingCount?: number;
+  onTimePct?: number;
+  hygiene?: "A" | "B";
+  /** Up to 3 short sample reviews; dishId points at a dish in `dishes`. */
+  reviews?: RestaurantReview[];
   dishes: MenuDish[];
 }
 
@@ -95,6 +105,11 @@ export function catalogue(orders: OrdersServiceImpl, customerId: string): Catalo
       inRange,
       // "from ₹40" was a raita: price the cheapest real meal (main, rice or combo), else omit (0).
       fromPaise: meals.length ? Math.min(...meals.map((d) => d.pricePaise)) : 0,
+      rating: r.rating,
+      ratingCount: r.ratingCount,
+      onTimePct: r.onTimePct,
+      hygiene: r.hygiene,
+      reviews: r.reviews,
       dishes,
     };
   });

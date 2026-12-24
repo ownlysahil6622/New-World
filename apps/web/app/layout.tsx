@@ -13,7 +13,7 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
   title: "New World Foods (placeholder)",
-  description: "Tell us what you feel like. Two honest options, every rupee shown.",
+  description: "Tell us what you feel like. Your best pick and a short ranked list, every rupee shown.",
   ...(pwa && {
     applicationName: "New World",
     manifest: `${base}/manifest.webmanifest`,

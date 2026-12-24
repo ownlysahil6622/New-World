@@ -65,7 +65,7 @@ test("main flow: message → options → choose → confirm → pay (fail, then 
   assert.equal(chat.mode, "rules");
   assert.ok(chat.reply.text.length > 0);
   const options = chat.reply.options ?? [];
-  assert.ok(options.length >= 1 && options.length <= 2, `expected 1–2 options, got ${options.length}`);
+  assert.ok(options.length >= 1 && options.length <= 7, `expected 1–7 options (decision 0004), got ${options.length}`);
   for (const o of options) assertBill(o.bill);
   const pick = options[0]!;
 
