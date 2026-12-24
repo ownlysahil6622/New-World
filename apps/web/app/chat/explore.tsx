@@ -12,6 +12,8 @@ import { DietMark, Spice, Stepper } from "./parts";
 import { DishTile, familyFor, type Family } from "./tiles";
 import { DishSheet } from "./dish";
 import { ReportIssue } from "./report";
+import { Sheet } from "./sheets";
+import { ActionBar, Lock } from "./orb";
 import type { IssueKind, ReportResult } from "./support";
 
 // ---------- Cart (one restaurant per cart) ----------
@@ -44,18 +46,39 @@ export function withQty(cart: Cart | null, r: { id: string; name: string }, d: {
 
 // ---------- Small shared pieces ----------
 
+/** Cart above the dock in the conversation: one glass row. */
 export function CartBar({ cart, busy, onView }: { cart: Cart; busy?: boolean; onView: () => void }) {
   const n = cartCount(cart);
   return (
-    <div className="cartbar">
-      <button type="button" className="cartbar__btn" disabled={busy} onClick={onView} aria-label={`${n} ${n === 1 ? "item" : "items"} from ${cart.restaurantName}, ${rupees(cartItemTotal(cart))} before fees. View bill.`}>
-        <span className="num">
-          {n} {n === 1 ? "item" : "items"} · {rupees(cartItemTotal(cart))}
-        </span>
-        <span className="cartbar__cta">{busy ? "Getting the bill…" : "View bill"}</span>
+    <button type="button" className="cartrow glass" disabled={busy} onClick={onView} aria-label={`${n} ${n === 1 ? "item" : "items"} from ${cart.restaurantName}, ${rupees(cartItemTotal(cart))} before fees. View bill.`}>
+      <span className="cartrow__n num">{n}</span>
+      <span className="cartrow__text">
+        <span className="t-label">{cart.restaurantName}</span>
+        <span className="t-caption ink3 num">{rupees(cartItemTotal(cart))} before fees</span>
+      </span>
+      <span className="cartrow__cta">{busy ? "Getting the bill…" : "View bill"}</span>
+    </button>
+  );
+}
+
+/** In Browse, once anything is added: the fixed action bar (§6). */
+function CartActionBar({ cart, busy, onView }: { cart: Cart; busy?: boolean; onView: () => void }) {
+  const n = cartCount(cart);
+  return (
+    <ActionBar>
+      <button type="button" className="btn btn--solid" disabled={busy} onClick={onView} aria-label={`View bill: ${n} ${n === 1 ? "item" : "items"} from ${cart.restaurantName}, ${rupees(cartItemTotal(cart))} before fees`}>
+        {busy ? (
+          "Getting the bill…"
+        ) : (
+          <>
+            View bill · <span className="num">{rupees(cartItemTotal(cart))}</span>
+          </>
+        )}
       </button>
-      <p className="cartbar__note">{cart.restaurantName} · fees and taxes on the next screen</p>
-    </div>
+      <p className="t-caption ink3 actionbar__hint num">
+        {n} {n === 1 ? "item" : "items"} from {cart.restaurantName} · fees and taxes on the next screen
+      </p>
+    </ActionBar>
   );
 }
 
@@ -138,11 +161,15 @@ function cuisineGroups(cuisines: string[]): CuisineGroup[] {
   return out;
 }
 
-/** The restaurant's own dish for its tile (Jony's art draws the dish, not just the cuisine). */
-function signatureDish(r: CatalogueRestaurant): { name: string; veg: boolean } {
-  const ok = r.dishes.filter((d) => d.available);
-  const d = ok.find((x) => x.course === "main" || x.course === "rice" || x.course === "combo") ?? ok[0] ?? r.dishes[0];
-  return { name: d?.name ?? r.cuisines[0] ?? r.name, veg: d?.diet === "veg" };
+/**
+ * The restaurant's own dish for its tile (Jony's art draws the dish, not just the cuisine). Only from
+ * dishes this customer can eat: a veg customer never sees chicken art on a biryani place.
+ */
+function signatureDish(r: CatalogueRestaurant, vegOnly: boolean): { name: string; veg: boolean } {
+  const ok = r.dishes.filter((d) => d.available && !d.hiddenFor);
+  const d = ok.find((x) => x.course === "main" || x.course === "rice" || x.course === "combo") ?? ok[0];
+  if (d) return { name: d.name, veg: d.diet === "veg" };
+  return { name: r.cuisines[0] ?? r.name, veg: vegOnly };
 }
 
 // ---------- The panel ----------
@@ -300,56 +327,59 @@ export function Explore({
   }, [data, restaurants, filters, q]);
 
   const filterChips = FILTERS.filter(([f]) => !(restaurant && f === "fast")).map(([f, label]) => (
-    <button key={f} type="button" className="fchip" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>
+    <button key={f} type="button" className="pick pick--sm" aria-pressed={filters.has(f)} onClick={() => toggle(f)}>
       {label}
     </button>
   ));
-  const profileLine = data && <ProfileLine profile={data.profile} />;
+  const profileChips = data && <ProfileChips profile={data.profile} />;
+  const vegOnly = !!data && (data.profile.diet === "veg" || !!data.profile.jain || !!data.profile.vegan);
   const qtyOf = (d: MenuDish) => cart?.items.find((i) => i.dishId === d.id)?.qty ?? 0;
   const title = restaurant ? restaurant.name : view.tab === "orders" ? "Your orders" : "Browse";
+  const showCart = !!cart && view.tab === "browse";
 
   return (
-    <div className="explore" role="dialog" aria-modal="true" aria-label={title} ref={panelRef} tabIndex={-1}>
-      <header className="explore__bar">
-        <button type="button" className="explore__back" onClick={back} aria-label={restaurant ? "Back to restaurants" : "Close and go back to talking"}>
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            {restaurant ? (
-              <path d="M12.5 4.5L7 10l5.5 5.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            ) : (
-              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
-            )}
-          </svg>
-        </button>
-        <h2 className="explore__title">{title}</h2>
-        <span className="explore__spacer" />
-      </header>
-
-      <div className="explore__body" ref={bodyRef}>
+    <div className="explore" data-cart={showCart || undefined} role="dialog" aria-label={title} ref={panelRef} tabIndex={-1}>
+      <div className="explore__scroll" ref={bodyRef}>
+        <header className="explore__head">
+          {(restaurant || view.tab === "orders") && (
+            <button type="button" className="btn btn--sm btn--glass explore__back" onClick={back} aria-label={restaurant ? "Back to restaurants" : "Close"}>
+              <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M12.5 4.5L7 10l5.5 5.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {restaurant ? "Browse" : "Back"}
+            </button>
+          )}
+          <h2 className="t-display explore__title">{title}</h2>
+        </header>
         {view.tab === "orders" ? (
           <OrdersList orders={orders} busy={busy} onReorder={onReorder} onOpenMenu={(id) => onView({ tab: "browse", restaurantId: id })} credits={credits} onReport={onReport} />
         ) : !data ? (
           loadError ? (
-            <div className="explore__empty" role="alert">
-              <p className="caption">Couldn&apos;t load menus.</p>
-              <button type="button" className="btn btn--ghost explore__retry" onClick={() => (setReload((n) => n + 1), track({ type: "tap", name: "explore_retry" }))}>
+            <div className="empty" role="alert">
+              <p className="t-caption ink3">Couldn&apos;t load menus.</p>
+              <button type="button" className="btn btn--sm btn--glass" onClick={() => (setReload((n) => n + 1), track({ type: "tap", name: "explore_retry" }))}>
                 Retry
               </button>
             </div>
           ) : (
-            <p className="caption explore__empty">Loading menus…</p>
+            <div className="grid" aria-busy="true" aria-label="Loading menus">
+              {[0, 1, 2, 3].map((i) => (
+                <i key={i} className="sk sk--tile" />
+              ))}
+            </div>
           )
         ) : (
           <>
             {!restaurant && (
               <label className="search">
                 <span className="sr-only">Search dishes and restaurants</span>
-                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-                  <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="2" fill="none" />
-                  <path d="M13 13l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="2" fill="none" />
+                  <path d="M16 16l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
                 <input
                   type="search"
-                  placeholder="Search dosa, biryani, paneer…"
+                  placeholder="Dishes, places, a craving"
                   value={query}
                   enterKeyHint="search"
                   onChange={(e) => setQuery(e.target.value)}
@@ -358,37 +388,45 @@ export function Explore({
               </label>
             )}
             {restaurant ? (
-              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} onOpen={(d) => openDish(restaurant, d)} filterChips={filterChips} profileLine={profileLine} />
+              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} onOpen={(d) => openDish(restaurant, d)} filterChips={filterChips} profileChips={profileChips} vegOnly={vegOnly} />
             ) : (
               <>
-                <div className="filters" role="group" aria-label="Filters">
+                <div className="chiprow" role="group" aria-label="Filters">
+                  {profileChips}
                   {filterChips}
                 </div>
-                {profileLine}
-                <section aria-label="Cuisines">
-                  <div className="cuisines">
-                    {cuisineGroups(data.cuisines).map((g) => (
-                      <button
-                        key={g.family}
-                        type="button"
-                        className="cuisine"
-                        aria-pressed={cuisine?.family === g.family}
-                        onClick={() => {
-                          setCuisine(cuisine?.family === g.family ? null : g);
-                          track({ type: "tap", name: "cuisine", detail: g.label });
-                        }}
-                      >
-                        <DishTile name={g.label} family={g.family} size="small" />
-                        <span>{g.label}</span>
-                      </button>
-                    ))}
+                {!searching && (
+                  <section aria-label="Cuisines">
+                    <div className="grid">
+                      {cuisineGroups(data.cuisines).map((g) => (
+                        <button
+                          key={g.family}
+                          type="button"
+                          className="ctile"
+                          onClick={() => {
+                            setCuisine(g);
+                            track({ type: "tap", name: "cuisine", detail: g.label });
+                          }}
+                        >
+                          <DishTile name={g.label} family={g.family} veg={vegOnly} />
+                          <b>{g.label}</b>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {cuisine && (
+                  <div className="chiprow">
+                    <button type="button" className="pick pick--sm" aria-pressed="true" onClick={() => setCuisine(null)} aria-label={`${cuisine.label}: tap to clear`}>
+                      {cuisine.label} ×
+                    </button>
                   </div>
-                </section>
+                )}
 
                 {dishHits.length > 0 && (
                   <section aria-label="Dishes">
-                    <h3 className="explore__h">Dishes</h3>
-                    <ul className="rmenu__list">
+                    <h3 className="t-headline section__h">Dishes</h3>
+                    <ul className="dlist">
                       {dishHits.map(({ r, d }) => (
                         <DishRow
                           key={d.id}
@@ -405,36 +443,41 @@ export function Explore({
                 )}
 
                 <section aria-label="Restaurants">
-                  <h3 className="explore__h">
-                    {searching ? `${restaurants.length} ${restaurants.length === 1 ? "restaurant" : "restaurants"}` : "Near you"}
+                  <h3 className="t-headline section__h">
+                    {searching ? `${restaurants.length} ${restaurants.length === 1 ? "restaurant" : "restaurants"}` : "Closest to you"}
                   </h3>
-                  {restaurants.length === 0 && <p className="caption explore__empty">Nothing matches. Try fewer filters.</p>}
-                  <ul className="rlist">
-                    {restaurants.map((r) => (
-                      <li key={r.id}>
-                        <button
-                          type="button"
-                          className="rcard"
-                          onClick={() => {
-                            onView({ tab: "browse", restaurantId: r.id });
-                            track({ type: "tap", name: "menu_open", detail: `${r.name} (explore)` });
-                          }}
-                        >
-                          <DishTile name={signatureDish(r).name} veg={signatureDish(r).veg} family={familyFor(r.cuisines)} size="small" />
-                          <span className="rcard__body">
-                            <span className="rcard__name">{r.name}</span>
-                            <span className="rcard__meta">
-                              {r.area} · {km(r.distanceKm)} · {etaRange(r.eta)}
+                  {restaurants.length === 0 && <p className="t-caption ink3 empty">Nothing matches. Try fewer filters.</p>}
+                  <ul className="places">
+                    {restaurants.map((r) => {
+                      const sig = signatureDish(r, vegOnly);
+                      return (
+                        <li key={r.id}>
+                          <button
+                            type="button"
+                            className="place"
+                            onClick={() => {
+                              onView({ tab: "browse", restaurantId: r.id });
+                              track({ type: "tap", name: "menu_open", detail: `${r.name} (explore)` });
+                            }}
+                          >
+                            <span className="place__art">
+                              <DishTile name={sig.name} veg={sig.veg} family={familyFor(sig.name, r.cuisines)} size="small" />
                             </span>
-                            <span className="rcard__meta">
-                              {r.cuisines.map(cap).join(", ")}
-                              {r.fromPaise > 0 && ` · from ${rupees(r.fromPaise)}`}
+                            <span className="place__body">
+                              <span className="t-label">{r.name}</span>
+                              <span className="t-caption ink3 num">
+                                {r.cuisines.map(cap).join(", ")} · {etaRange(r.eta)}
+                                {r.fromPaise > 0 && ` · from ${rupees(r.fromPaise)}`}
+                              </span>
+                              <span className="t-caption ink3">
+                                {r.area} · {km(r.distanceKm)}
+                              </span>
+                              {(!r.openNow || !r.inRange) && <span className="t-caption place__closed">{!r.inRange ? "Too far to deliver" : "Closed now"}</span>}
                             </span>
-                            {(!r.openNow || !r.inRange) && <span className="rcard__closed">{!r.inRange ? "Too far to deliver" : "Closed now"}</span>}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               </>
@@ -442,13 +485,13 @@ export function Explore({
           </>
         )}
         {error && (
-          <p className="over explore__error" role="alert">
+          <p className="note note--warn" role="alert">
             {error}
           </p>
         )}
       </div>
 
-      {cart && view.tab === "browse" && <CartBar cart={cart} busy={busy} onView={onViewBill} />}
+      {showCart && cart && <CartActionBar cart={cart} busy={busy} onView={onViewBill} />}
 
       {detail && (
         <DishSheet
@@ -464,46 +507,56 @@ export function Explore({
       )}
 
       {ask && (
-        <div className="scrim scrim--inner" onClick={(e) => e.target === e.currentTarget && setAsk(null)}>
-          <div className="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-q">
-            <p id="ask-q" className="ask__q">
-              Start a new cart?
-            </p>
-            <p className="caption">
-              Your cart has {cartCount(cart)} {cartCount(cart) === 1 ? "item" : "items"} from {cart?.restaurantName}. One order is one restaurant, so adding {ask.d.name} clears it.
-            </p>
-            <button
-              type="button"
-              className="btn"
-              autoFocus
-              onClick={() => {
-                track({ type: "tap", name: "cart_cleared_for_switch", detail: ask.r.name });
-                onCart(withQty(null, ask.r, ask.d, 1));
-                setAsk(null);
-              }}
-            >
-              Clear and add {ask.d.name}
-            </button>
-            <button type="button" className="link" onClick={() => (setAsk(null), track({ type: "tap", name: "cart_switch_kept" }))}>
-              Keep my cart
-            </button>
-          </div>
-        </div>
+        <Sheet
+          title="Start a new cart?"
+          onClose={() => setAsk(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn btn--solid"
+                onClick={() => {
+                  track({ type: "tap", name: "cart_cleared_for_switch", detail: ask.r.name });
+                  onCart(withQty(null, ask.r, ask.d, 1));
+                  setAsk(null);
+                }}
+              >
+                Clear and add {ask.d.name}
+              </button>
+              <button type="button" className="btn--text" onClick={() => (setAsk(null), track({ type: "tap", name: "cart_switch_kept" }))}>
+                Keep my cart
+              </button>
+            </>
+          }
+        >
+          <p className="t-body ink2">
+            Your cart has {cartCount(cart)} {cartCount(cart) === 1 ? "item" : "items"} from {cart?.restaurantName}. One order is one restaurant, so adding {ask.d.name} clears it.
+          </p>
+        </Sheet>
       )}
     </div>
   );
 }
 
-function ProfileLine({ profile }: { profile: CatalogueResponse["profile"] }) {
-  const bits: string[] = [];
-  if (profile.jain) bits.push("Jain only");
-  else if (profile.vegan) bits.push("Vegan only");
-  else if (profile.diet === "veg") bits.push("Veg only");
-  else if (profile.diet === "egg") bits.push("Veg and egg only");
-  if (profile.allergens.length) bits.push(`no ${allergenWords(profile.allergens)}`);
-  if (!bits.length) return null;
-  // One quiet line (review r3 fix 7). The amber box stays for allergy notes in the chat.
-  return <p className="explore__profile">{[...bits, "from your profile"].join(" · ")}</p>;
+/** Your rules ride along as chips (filled, not outlined); allergies locked. */
+function ProfileChips({ profile }: { profile: CatalogueResponse["profile"] }) {
+  const diet = profile.jain ? "Jain only" : profile.vegan ? "Vegan only" : profile.diet === "veg" ? "Veg only" : profile.diet === "egg" ? "Veg and egg only" : "";
+  return (
+    <>
+      {diet && (
+        <span className="chip" title="From your profile">
+          {profile.diet !== "non_veg" && <span className="mark" data-diet="veg" aria-hidden="true" />}
+          {diet}
+        </span>
+      )}
+      {profile.allergens.length > 0 && (
+        <span className="chip chip--allergy" title="From your profile, always filtered">
+          <Lock />
+          No {allergenWords(profile.allergens)}
+        </span>
+      )}
+    </>
+  );
 }
 
 function Menu({
@@ -513,7 +566,8 @@ function Menu({
   onQty,
   onOpen,
   filterChips,
-  profileLine,
+  profileChips,
+  vegOnly,
 }: {
   r: CatalogueRestaurant;
   filters: Set<Filter>;
@@ -521,7 +575,8 @@ function Menu({
   onQty: (d: MenuDish, n: number) => void;
   onOpen: (d: MenuDish) => void;
   filterChips: ReactNode;
-  profileLine: ReactNode;
+  profileChips: ReactNode;
+  vegOnly: boolean;
 }) {
   const closed = !r.openNow || !r.inRange;
   const dietHidden = r.dishes.filter((d) => d.hiddenFor && !d.hiddenFor.startsWith("Contains")).length;
@@ -530,30 +585,34 @@ function Menu({
     shown: r.dishes.filter((d) => d.course === c && dishPasses(d, filters)),
     allergic: r.dishes.filter((d) => d.course === c && d.hiddenFor?.startsWith("Contains")),
   })).filter((s) => s.shown.length || s.allergic.length);
+  const sig = signatureDish(r, vegOnly);
   return (
-    <div className="rmenu">
-      <div className="rmenu__head">
-        <p className="rcard__meta">
-          {r.area} · {km(r.distanceKm)} · {etaRange(r.eta)} · {r.cuisines.map(cap).join(", ")}
-        </p>
-        {closed && <p className="over">{!r.inRange ? "Too far to deliver to you." : "Closed right now."} You can look, not order.</p>}
+    <div className="menu">
+      <div className="menu__art">
+        <DishTile name={sig.name} veg={sig.veg} family={familyFor(sig.name, r.cuisines)} restaurantName={r.name} />
       </div>
-      <div className="rmenu__bar">
-        <div className="rmenu__chips" role="group" aria-label="Filters and menu sections">
+      <p className="t-label ink2 num">
+        {r.cuisines.map(cap).join(", ")} · {etaRange(r.eta)}
+      </p>
+      <p className="t-caption ink3">
+        {r.area} · {km(r.distanceKm)}
+      </p>
+      {closed && <p className="note note--warn">{!r.inRange ? "Too far to deliver to you." : "Closed right now."} You can look, not order.</p>}
+      <div className="menu__bar">
+        <div className="chiprow chiprow--scroll" role="group" aria-label="Filters and menu sections">
+          {profileChips}
           {filterChips}
-          <span className="rmenu__rule" aria-hidden="true" />
           {sections.map((s) => (
-            <a key={s.course} href={`#c-${r.id}-${s.course}`} className="fchip">
+            <a key={s.course} href={`#c-${r.id}-${s.course}`} className="pick pick--sm pick--link">
               {COURSE_LABEL[s.course]}
             </a>
           ))}
         </div>
       </div>
-      {profileLine}
       {sections.map((s) => (
-        <section key={s.course} id={`c-${r.id}-${s.course}`} aria-label={COURSE_LABEL[s.course]}>
-          <h3 className="explore__h">{COURSE_LABEL[s.course]}</h3>
-          <ul className="rmenu__list">
+        <section key={s.course} id={`c-${r.id}-${s.course}`} className="menu__section" aria-label={COURSE_LABEL[s.course]}>
+          <h3 className="t-headline section__h">{COURSE_LABEL[s.course]}</h3>
+          <ul className="dlist">
             {s.shown.map((d) => (
               <DishRow key={d.id} d={d} qty={qtyOf(d)} onQty={(n) => onQty(d, n)} onOpen={() => onOpen(d)} disabled={closed} />
             ))}
@@ -561,9 +620,9 @@ function Menu({
           {s.allergic.length > 0 && <HiddenNote dishes={s.allergic} onOpen={onOpen} />}
         </section>
       ))}
-      {sections.length === 0 && <p className="caption explore__empty">Nothing here matches these filters.</p>}
+      {sections.length === 0 && <p className="t-caption ink3 empty">Nothing here matches these filters.</p>}
       {dietHidden > 0 && (
-        <p className="caption explore__empty">
+        <p className="t-caption ink3 empty">
           {dietHidden} {dietHidden === 1 ? "dish isn't" : "dishes aren't"} shown because of your diet.
         </p>
       )}
@@ -577,15 +636,16 @@ function HiddenNote({ dishes, onOpen }: { dishes: MenuDish[]; onOpen: (d: MenuDi
   const why = [...new Set(dishes.map((d) => (d.hiddenFor ?? "").replace(/, hidden for you$/, "").toLowerCase()))].join("; ");
   return (
     <div className="hidden-note">
-      <button type="button" className="hidden-note__btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="chip chip--allergy chip--btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Lock />
         {dishes.length} hidden: {why}
       </button>
       {open && (
-        <p className="caption hidden-note__names">
+        <p className="t-caption ink3 hidden-note__names">
           {dishes.map((d, i) => (
             <span key={d.id}>
               {i > 0 && ", "}
-              <button type="button" className="link link--inline" onClick={() => onOpen(d)} aria-haspopup="dialog">
+              <button type="button" className="btn--text btn--inline" onClick={() => onOpen(d)} aria-haspopup="dialog">
                 {d.name}
               </button>
             </span>
@@ -598,26 +658,26 @@ function HiddenNote({ dishes, onOpen }: { dishes: MenuDish[]; onOpen: (d: MenuDi
 
 function DishRow({ d, qty, onQty, onOpen, disabled, restaurantName }: { d: MenuDish; qty: number; onQty: (n: number) => void; onOpen: () => void; disabled?: boolean; restaurantName?: string }) {
   return (
-    <li className="mdish">
-      <button type="button" className="mdish__main mdish__open" onClick={onOpen} aria-haspopup="dialog">
-        <span className="mdish__title">
+    <li className="drow">
+      <button type="button" className="drow__main" onClick={onOpen} aria-haspopup="dialog">
+        <span className="drow__title">
           <DietMark diet={d.diet} />
-          <span className="mdish__name">{d.name}</span>
-          {d.jain && <span className="jain">Jain</span>}
+          <span className="t-label">{d.name}</span>
+          {d.jain && <span className="chip chip--tiny">Jain</span>}
         </span>
-        {restaurantName && <span className="rcard__meta">{restaurantName}</span>}
-        <span className="desc">{d.description}</span>
-        <span className="mdish__marks">
+        {restaurantName && <span className="t-caption ink3">{restaurantName}</span>}
+        <span className="t-caption ink2 drow__desc">{d.description}</span>
+        <span className="drow__marks">
           {d.spiceLevel > 0 && <Spice level={d.spiceLevel} />}
-          {d.allergens.length > 0 && <span className="caption">Contains {allergenWords(d.allergens)}</span>}
+          {d.allergens.length > 0 && <span className="t-caption ink3">Contains {allergenWords(d.allergens)}</span>}
         </span>
       </button>
-      <div className="mdish__side">
-        <span className="mdish__price num">{rupees(d.pricePaise)}</span>
+      <div className="drow__side">
+        <span className="drow__price num">{rupees(d.pricePaise)}</span>
         {qty > 0 ? (
           <Stepper qty={qty} name={d.name} onChange={onQty} disabled={disabled} />
         ) : (
-          <button type="button" className="add" disabled={disabled} onClick={() => onQty(1)} aria-label={`Add ${d.name}, ${rupees(d.pricePaise)}`}>
+          <button type="button" className="btn btn--sm btn--glass drow__add" disabled={disabled} onClick={() => onQty(1)} aria-label={`Add ${d.name}, ${rupees(d.pricePaise)}`}>
             Add
           </button>
         )}
@@ -641,31 +701,39 @@ function OrdersList({
   credits: Record<string, number>;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
 }) {
-  if (!orders) return <p className="caption explore__empty">Loading your orders…</p>;
-  if (!orders.length) return <p className="caption explore__empty">No orders yet. Your delivered orders show up here.</p>;
+  if (!orders) return <p className="t-caption ink3 empty">Loading your orders…</p>;
+  if (!orders.length) return <p className="t-caption ink3 empty">No orders yet. Your delivered orders show up here.</p>;
   return (
     <ul className="olist">
       {orders.map((o) => (
         <li key={o.orderId} className="ocard">
           <div className="ocard__head">
-            <span className="rcard__name">{o.restaurantName}</span>
-            <span className="caption num">{new Date(o.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+            <span className="ocard__art">
+              <DishTile name={o.lines[0]?.name ?? o.restaurantName} family={familyFor(o.lines.map((l) => l.name).join(" "), o.restaurantName)} size="small" />
+            </span>
+            <span className="ocard__who">
+              <span className="t-label">{o.restaurantName}</span>
+              <span className="t-caption ink3 num">
+                {new Date(o.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {rupees(o.grandTotalPaise)} total
+              </span>
+            </span>
           </div>
-          <p className="ocard__lines">{o.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</p>
-          <p className="caption num">{rupees(o.grandTotalPaise)} total</p>
-          {o.canReorder ? (
-            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => onReorder(o)}>
-              Reorder
-            </button>
-          ) : (
-            <>
-              <p className="caption">Something here isn't available now.</p>
-              <button type="button" className="btn btn--ghost" onClick={() => onOpenMenu(o.restaurantId)}>
-                Open menu
+          <p className="t-caption ink2">{o.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</p>
+          <div className="ocard__actions">
+            {o.canReorder ? (
+              <button type="button" className="btn btn--sm btn--solid" disabled={busy} onClick={() => onReorder(o)}>
+                Reorder
               </button>
-            </>
-          )}
-          <ReportIssue orderId={o.orderId} creditedPaise={credits[o.orderId]} onReport={onReport} />
+            ) : (
+              <>
+                <span className="t-caption ink3">Something here isn&apos;t available now.</span>
+                <button type="button" className="btn btn--sm btn--glass" onClick={() => onOpenMenu(o.restaurantId)}>
+                  Open menu
+                </button>
+              </>
+            )}
+            <ReportIssue orderId={o.orderId} creditedPaise={credits[o.orderId]} onReport={onReport} />
+          </div>
         </li>
       ))}
     </ul>

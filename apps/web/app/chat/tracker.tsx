@@ -41,6 +41,8 @@ export interface Progress {
   /** In the order's own minutes (demo speed compresses them). 0 when delivered. */
   minutesLeft: number;
   delivered: boolean;
+  /** When it should be at the door (wall clock). */
+  dueAt: number;
 }
 
 /**
@@ -60,22 +62,21 @@ export function progressOf(o: Order, now: number, fastGuess: boolean): Progress 
   if (delivered) route = 1;
   else if (picked !== undefined && step >= 2) route = Math.min(0.96, Math.max(0.02, (now - picked) / Math.max(1, due - picked)));
   const minutesLeft = delivered ? 0 : Math.max(1, Math.ceil((due - now) / minMs));
-  return { step: Math.max(0, step), route, minutesLeft, delivered };
+  return { step: Math.max(0, step), route, minutesLeft, delivered, dueAt: delivered ? (doneAt ?? now) : now + minutesLeft * 60_000 };
 }
 
-// ---------- The drawn map ----------
+// ---------- The drawn map (portrait, full screen) ----------
 
-const W = 340;
-const H = 210;
-/** Restaurant to home along drawn streets. */
+const W = 375;
+const H = 812;
+/** Restaurant to home along drawn streets. The glass card covers the bottom, so the route lives above it. */
 const ROUTE: Array<[number, number]> = [
-  [52, 168],
-  [52, 122],
-  [150, 122],
-  [150, 74],
-  [262, 74],
-  [262, 46],
-  [292, 46],
+  [72, 452],
+  [72, 382],
+  [188, 382],
+  [188, 282],
+  [298, 282],
+  [298, 176],
 ];
 const SEGS = ROUTE.slice(1).map((p, i) => {
   const a = ROUTE[i]!;
@@ -91,40 +92,59 @@ function pointAt(t: number): [number, number] {
   return ROUTE[ROUTE.length - 1]!;
 }
 const PATH = ROUTE.map((p, i) => `${i ? "L" : "M"}${p[0]} ${p[1]}`).join(" ");
+const STREETS_H = [96, 176, 282, 382, 470, 560, 660];
+const STREETS_V = [72, 188, 298];
 
 function MapArt({ route, restaurant, reduced }: { route: number; restaurant: string; reduced: boolean }) {
   const [x, y] = pointAt(route);
+  const home = ROUTE[ROUTE.length - 1]!;
+  const shop = ROUTE[0]!;
   return (
-    <svg className="tmap" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Map: the rider is ${Math.round(route * 100)}% of the way from ${restaurant} to your home.`}>
-      <rect className="tmap__ground" x="0" y="0" width={W} height={H} rx="16" />
-      {/* blocks and a park: a sense of streets, not a real map */}
-      <g className="tmap__blocks">
-        <rect x="70" y="140" width="70" height="44" rx="6" />
-        <rect x="160" y="92" width="86" height="64" rx="6" />
-        <rect x="16" y="20" width="118" height="84" rx="6" />
-        <rect x="268" y="96" width="58" height="96" rx="6" />
-        <rect x="162" y="16" width="86" height="40" rx="6" />
+    <svg className="map" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin slice" role="img" aria-label={`Drawn map: the rider is ${Math.round(route * 100)}% of the way from ${restaurant} to your home.`}>
+      <defs>
+        <linearGradient id="nw-route" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="#FF5B24" />
+          <stop offset="1" stopColor="#FFC25A" />
+        </linearGradient>
+      </defs>
+      <rect className="map__ground" width={W} height={H} />
+      <g className="map__park">
+        <rect x="96" y="196" width="72" height="66" rx="14" />
+        <rect x="210" y="400" width="120" height="52" rx="14" />
+        <circle cx="120" cy="520" r="34" />
       </g>
-      <path className="tmap__park" d="M196 168 q30 -22 62 0 q10 22 -26 30 q-40 4 -36 -30z" />
-      <g className="tmap__streets">
-        <path d="M0 122 H340 M0 74 H340 M52 0 V210 M150 0 V210 M262 0 V210" />
+      <g className="map__lane">
+        {STREETS_H.map((v) => (
+          <path key={`h${v}`} d={`M-10 ${v} H${W + 10}`} />
+        ))}
+        {STREETS_V.map((v) => (
+          <path key={`v${v}`} d={`M${v} -10 V${H + 10}`} />
+        ))}
+        <path d="M-10 640 C 120 600, 240 700, 385 620" />
       </g>
-      <path className="tmap__route" d={PATH} pathLength={1} />
-      <path className="tmap__done" d={PATH} pathLength={1} style={{ strokeDasharray: `${route} 1`, transition: reduced ? "none" : undefined }} />
-      {/* Restaurant pin */}
-      <g transform={`translate(${ROUTE[0]![0]} ${ROUTE[0]![1]})`}>
-        <circle className="tmap__pin" r="13" />
-        <path className="tmap__glyph" d="M-6 -1 h12 a6 6 0 0 1 -12 0z M-3 -4 v-3 M0 -4 v-4 M3 -4 v-3" />
+      <text className="map__text" x="200" y="374">
+        11TH MAIN
+      </text>
+      <path className="map__glow" d={PATH} />
+      <path className="map__route" d={PATH} />
+      <path className="map__done" d={PATH} pathLength={1} style={{ strokeDasharray: `${route} 2`, transition: reduced ? "none" : undefined }} />
+      <g transform={`translate(${shop[0]} ${shop[1]})`}>
+        <circle className="map__pin" r="9" />
+        <circle className="map__pin-in" r="4" />
+        <text className="map__text map__text--strong" x="16" y="5">
+          {restaurant}
+        </text>
       </g>
-      {/* Home pin */}
-      <g transform={`translate(${ROUTE[ROUTE.length - 1]![0]} ${ROUTE[ROUTE.length - 1]![1]})`}>
-        <circle className="tmap__pin tmap__pin--home" r="13" />
-        <path className="tmap__glyph" d="M-6 1 L0 -5 L6 1 M-4 0 v6 h8 v-6" />
+      <g transform={`translate(${home[0]} ${home[1]})`}>
+        <circle className="map__home-halo" r="22" />
+        <path className="map__home" d="M-9 2 L0 -8 L9 2 V10 H-9 Z" />
+        <text className="map__text map__text--strong" x="-18" y="-30">
+          Home
+        </text>
       </g>
-      {/* Rider */}
-      <g className="tmap__rider" data-reduced={reduced} style={{ transform: `translate(${x}px, ${y}px)` }}>
-        <circle className="tmap__halo" r="14" />
-        <circle className="tmap__dot" r="8" />
+      <g className="map__rider" data-reduced={reduced} style={{ transform: `translate(${x}px, ${y}px)` }}>
+        <circle className="map__pulse" r="10" />
+        <circle className="map__dot" r="12" />
       </g>
     </svg>
   );
@@ -164,107 +184,114 @@ export function Tracker({
   const p = order ? progressOf(order, now, fastGuess) : null;
   const rider = order?.rider;
   const phone = rider?.phoneMasked;
+  const items = order ? order.lines.reduce((n, l) => n + l.qty, 0) : 0;
+  const cur = p ? TRACK_STEPS[Math.min(p.step, 4)] : "";
 
   return (
     <div className="tracker" role="dialog" aria-modal="true" aria-label="Live tracking" ref={ref} tabIndex={-1}>
-      <header className="explore__bar">
-        <button type="button" className="explore__back" onClick={onMinimise} aria-label="Minimise and go back to the chat">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M4.5 7.5L10 13l5.5-5.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <h2 className="explore__title">{order?.restaurantName ?? "Your order"}</h2>
-        <span className="explore__spacer" />
-      </header>
-
-      {!order || !p ? (
-        <div className="tracker__body">
-          <div className="tracker__skeleton" aria-hidden="true" />
-          <p className="caption" role="status">
+      {order && p ? <MapArt route={p.route} restaurant={order.restaurantName} reduced={reduced} /> : <div className="map map--blank" />}
+      <span className="chip chip--glass maplabel">Drawn map · not live GPS</span>
+      <button type="button" className="btn btn--sm btn--glass tracker__min" onClick={onMinimise} aria-label="Minimise and go back">
+        Minimise
+      </button>
+      <div className="trackcard glass">
+        {!order || !p ? (
+          <p className="t-caption ink3" role="status">
             Finding your order…
           </p>
-        </div>
-      ) : (
-        <div className="tracker__body">
-          {p.delivered && (
-            <div className="arrived" role="alert">
-              <strong>Your food is at the door.</strong>
-              <span>Enjoy your meal.</span>
-            </div>
-          )}
-          <MapArt route={p.route} restaurant={order.restaurantName} reduced={reduced} />
-          <p className="tracker__count num" aria-live="polite" aria-atomic="true">
-            {p.delivered ? "Delivered" : `Arriving in ${p.minutesLeft} min`}
-          </p>
-          <p className="caption tracker__sub">
-            {p.delivered
-              ? `${clock(new Date(at(order, "delivered") ?? now))} · ${rupees(order.bill.grandTotalPaise)} paid (test)`
-              : `${((n) => `${n} ${n === 1 ? "item" : "items"}`)(order.lines.reduce((n, l) => n + l.qty, 0))} · ${rupees(order.bill.grandTotalPaise)} paid (test)${fastGuess ? " · demo speed" : ""}`}
-          </p>
-
-          <ol className="tsteps">
-            {TRACK_STEPS.map((label, i) => {
-              const state = i < p.step || p.delivered ? "done" : i === p.step ? "current" : "todo";
-              const s: OrderStatus[] = [["paid", "accepted"], ["preparing"], ["picked_up"], ["arriving"], ["delivered"]][i] as OrderStatus[];
-              const t = s.map((x) => at(order, x)).find((x) => x !== undefined);
-              return (
-                <li key={label} data-state={state} aria-current={state === "current" ? "step" : undefined}>
-                  <i aria-hidden="true" />
-                  <span>{label}</span>
-                  {state !== "todo" && t !== undefined && <time className="caption num">{clock(new Date(t))}</time>}
-                </li>
-              );
-            })}
-          </ol>
-
-          {rider && (
-            <section className="rider" aria-label="Your rider">
-              <span className="rider__face" aria-hidden="true">
-                {rider.name.slice(0, 1)}
-              </span>
-              <span className="rider__who">
-                <strong>{rider.name}</strong>
-                <span className="caption">{rider.vehicle}</span>
-                {phone && <span className="caption num">{phone}</span>}
-              </span>
-              {!p.delivered && (
-                <button type="button" className="btn btn--ghost rider__call" onClick={() => setCalled(true)}>
-                  Call
-                </button>
-              )}
-            </section>
-          )}
-          {called && !p.delivered && (
-            <p className="caption tracker__note" role="status">
-              Calls are simulated in the prototype.
-            </p>
-          )}
-
-          {!p.delivered &&
-            (alertState === "off" ? (
-              <button type="button" className="btn btn--ghost tracker__alert" onClick={onAlert}>
-                Alert me when it&apos;s here
-              </button>
-            ) : (
-              <p className="caption tracker__note" role="status">
-                {alertState === "on"
-                  ? "We'll alert you when it's at the door."
-                  : alertState === "blocked"
-                    ? "Alerts are off in your phone settings. We'll still buzz and show it here."
-                    : "We'll buzz and show it here when it arrives."}
+        ) : (
+          <>
+            {p.delivered && (
+              <p className="t-headline trackcard__arrived" role="alert">
+                Your food is at the door. Enjoy your meal.
               </p>
-            ))}
-
-          {p.delivered && (
-            <div className="tracker__done">
-              <ReportIssue orderId={order.id} creditedPaise={creditedPaise} onReport={onReport} />
-              <button type="button" className="btn" onClick={onMinimise}>
-                Done
-              </button>
+            )}
+            <p className="t-eyebrow ink3">
+              {order.restaurantName} · {p.delivered ? `Delivered ${clock(new Date(at(order, "delivered") ?? now))}` : rider && p.step >= 2 ? `${rider.name} has it` : cur}
+            </p>
+            <div className="trackcard__big">
+              <p className="t-hero num" aria-live="polite" aria-atomic="true">
+                {p.delivered ? (
+                  "Delivered"
+                ) : (
+                  <>
+                    {p.minutesLeft}
+                    <span className="trackcard__unit">min</span>
+                  </>
+                )}
+              </p>
+              {!p.delivered && (
+                <p className="t-label ink2 num trackcard__when">
+                  at your door
+                  <br />
+                  about {clock(new Date(p.dueAt))}
+                </p>
+              )}
             </div>
-          )}
-        </div>
-      )}
+            <p className="t-caption ink3 num">
+              {items} {items === 1 ? "item" : "items"} · {rupees(order.bill.grandTotalPaise)} paid (test){fastGuess && !p.delivered ? " · demo speed" : ""}
+            </p>
+            <ol className="steps steps--labelled">
+              {TRACK_STEPS.map((label, i) => {
+                const state = i < p.step || p.delivered ? "done" : i === p.step ? "now" : "todo";
+                const s: OrderStatus[] = [["paid", "accepted"], ["preparing"], ["picked_up"], ["arriving"], ["delivered"]][i] as OrderStatus[];
+                const t = s.map((x) => at(order, x)).find((x) => x !== undefined);
+                return (
+                  <li key={label} data-state={state} aria-current={state === "now" ? "step" : undefined}>
+                    <i aria-hidden="true" />
+                    <span>{label}</span>
+                    {state !== "todo" && t !== undefined && <time className="sr-only">{clock(new Date(t))}</time>}
+                  </li>
+                );
+              })}
+            </ol>
+            {rider && (
+              <section className="rider" aria-label="Your rider">
+                <span className="rider__face" aria-hidden="true">
+                  {rider.name.slice(0, 1)}
+                </span>
+                <span className="rider__who">
+                  <span className="t-label">{rider.name}</span>
+                  <span className="t-caption ink3">{rider.vehicle}</span>
+                  {phone && <span className="t-caption ink3 num">{phone}</span>}
+                </span>
+                {!p.delivered && (
+                  <button type="button" className="btn btn--sm btn--glass" onClick={() => setCalled(true)} aria-label={`Call ${rider.name}${phone ? `, ${phone}` : ""} (simulated)`}>
+                    Call
+                  </button>
+                )}
+              </section>
+            )}
+            {called && !p.delivered && (
+              <p className="t-caption ink3" role="status">
+                Calls are simulated in the prototype.
+              </p>
+            )}
+            {!p.delivered &&
+              (alertState === "off" ? (
+                <button type="button" className="btn--text trackcard__alert" onClick={onAlert}>
+                  Alert me when it&apos;s here
+                </button>
+              ) : (
+                <p className="t-caption ink3" role="status">
+                  {alertState === "on"
+                    ? "We'll alert you when it's at the door."
+                    : alertState === "blocked"
+                      ? "Alerts are off in your phone settings. We'll still buzz and show it here."
+                      : "We'll buzz and show it here when it arrives."}
+                </p>
+              ))}
+            {p.delivered && (
+              <div className="trackcard__done">
+                <ReportIssue orderId={order.id} creditedPaise={creditedPaise} onReport={onReport} />
+                <button type="button" className="btn btn--solid" onClick={onMinimise}>
+                  Done
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,50 +1,59 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useDialog } from "./a11y";
-import type { Allergen, Diet, Payment, TasteProfile } from "@newworld/orders/types";
+import type { Payment } from "@newworld/orders/types";
 import { rupees } from "../../lib/format";
+import { ActionBar } from "./orb";
 
-function Close({ onClick, label = "Cancel" }: { onClick: () => void; label?: string }) {
-  return (
-    <button type="button" className="link" style={{ width: "auto", padding: "0 12px" }} onClick={onClick}>
-      {label}
-    </button>
-  );
-}
-
-/** Bottom sheet: focus moved in and kept inside, Escape to close, focus returned on close. */
+/**
+ * Bottom sheet: focus moved in and kept inside, Escape to close, focus returned on close.
+ * Rendered into <body> so no ancestor (blur, transform) can trap its fixed position.
+ * The primary action lives in `footer`, a bar that never scrolls (§6). Without one, the bar is
+ * a single button with `closeLabel`.
+ */
 export function Sheet({
   title,
   onClose,
   banner,
   children,
-  closeLabel,
+  closeLabel = "Close",
+  footer,
+  hideTitle,
 }: {
   title: string;
   onClose: () => void;
   banner?: ReactNode;
   children: ReactNode;
   closeLabel?: string;
+  footer?: ReactNode;
+  hideTitle?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDialog(ref, onClose);
-  return (
+  return createPortal(
     <div className="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
-        {banner}
-        <div className="sheet__head">
-          <h2 className="sheet__title">{title}</h2>
-          <Close onClick={onClose} label={closeLabel} />
+        <span className="grabber" aria-hidden="true" />
+        <div className="sheet__scroll">
+          {banner}
+          {!hideTitle && <h2 className="t-title sheet__title">{title}</h2>}
+          {children}
         </div>
-        <div className="sheet__body">{children}</div>
+        <ActionBar inSheet>
+          {footer ?? (
+            <button type="button" className="btn btn--solid" onClick={onClose}>
+              {closeLabel}
+            </button>
+          )}
+        </ActionBar>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 // ---------- Simulated UPI ----------
-
-const TestBanner = () => <p className="testbanner">TEST PAYMENT · no real money moves</p>;
 
 type Step = "app" | "pin" | "processing";
 
@@ -85,19 +94,37 @@ export function UpiSheet({
   });
 
   return (
-    <Sheet title="Pay with UPI" onClose={step === "processing" ? () => {} : onCancel} banner={<TestBanner />}>
-      <p className="upi__amount num">{rupees(payment.amountPaise)}</p>
-      <p className="upi__payee">
+    <Sheet
+      title="Pay with UPI"
+      hideTitle
+      onClose={step === "processing" ? () => {} : onCancel}
+      banner={<span className="testpay">Test payment · no real money moves</span>}
+      footer={
+        <>
+          <button type="button" className="btn btn--glass" disabled={step === "processing"} onClick={onCancel}>
+            Cancel
+          </button>
+          {step === "pin" && (
+            <button type="button" className="btn--text" onClick={() => finish("failure")}>
+              Simulate a failed payment
+            </button>
+          )}
+        </>
+      }
+    >
+      <p className="t-eyebrow ink3 upi__eyebrow">Pay with UPI (simulated)</p>
+      <p className="t-hero num upi__amount">{rupees(payment.amountPaise)}</p>
+      <p className="t-label ink2 upi__payee">
         To {payment.payeeName}
         <br />
-        {payment.payeeVpa}
+        <span className="t-caption ink3">{payment.payeeVpa}</span>
       </p>
       {step === "app" && (
-        <ul className="apps" aria-label="Choose a UPI app (simulated)">
+        <ul className="upi__apps" aria-label="Choose a UPI app (simulated)">
           {["A", "B", "C"].map((x) => (
             <li key={x}>
               <button type="button" onClick={() => setStep("pin")}>
-                <span className="appicon" aria-hidden="true">
+                <span className="upi__icon" aria-hidden="true">
                   {x}
                 </span>
                 UPI app {x}
@@ -107,8 +134,8 @@ export function UpiSheet({
         </ul>
       )}
       {step === "pin" && (
-        <div>
-          <p className="pin__label" id="pin-label">
+        <div className="pin">
+          <p className="t-label" id="pin-label">
             Enter any 4 digits (simulated)
           </p>
           <div className="pin__boxes" role="status" aria-labelledby="pin-label" aria-live="polite">
@@ -133,9 +160,6 @@ export function UpiSheet({
             </button>
             <span />
           </div>
-          <button type="button" className="link" onClick={() => finish("failure")}>
-            Simulate a failed payment
-          </button>
         </div>
       )}
       {step === "processing" && (
@@ -148,103 +172,12 @@ export function UpiSheet({
   );
 }
 
-// ---------- Taste profile ----------
-
-const DIETS: Array<[Diet, string]> = [
-  ["veg", "Vegetarian"],
-  ["egg", "Veg + egg"],
-  ["non_veg", "Everything"],
-];
-const ALLERGENS: Array<[Allergen, string]> = [
-  ["peanut", "Peanuts"],
-  ["tree_nut", "Tree nuts"],
-  ["dairy", "Dairy"],
-  ["gluten", "Gluten"],
-  ["egg", "Egg"],
-  ["soy", "Soy"],
-  ["sesame", "Sesame"],
-  ["mustard", "Mustard"],
-  ["fish", "Fish"],
-  ["shellfish", "Shellfish"],
-];
-
-export function TasteSheet({
-  profile,
-  onClose,
-  onSave,
-}: {
-  profile: TasteProfile;
-  onClose: () => void;
-  onSave: (p: Pick<TasteProfile, "diet" | "allergens">) => Promise<void>;
-}) {
-  const [diet, setDiet] = useState<Diet>(profile.diet);
-  const [allergens, setAllergens] = useState<Allergen[]>(profile.allergens);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  return (
-    <Sheet title="Diet and allergies" onClose={onClose}>
-      <form
-        className="form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setSaving(true);
-          setError("");
-          try {
-            await onSave({ diet, allergens });
-          } catch {
-            setError("Couldn't save. Try again.");
-            setSaving(false);
-          }
-        }}
-      >
-        <fieldset>
-          <legend>What you eat</legend>
-          <div className="opts">
-            {DIETS.map(([v, label]) => (
-              <label key={v} className="opt">
-                <input type="radio" name="diet" value={v} checked={diet === v} onChange={() => setDiet(v)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Allergies (always filtered out, never learned)</legend>
-          <div className="opts">
-            {ALLERGENS.map(([v, label]) => (
-              <label key={v} className="opt">
-                <input
-                  type="checkbox"
-                  checked={allergens.includes(v)}
-                  onChange={(e) =>
-                    setAllergens((a) => (e.target.checked ? [...a, v] : a.filter((x) => x !== v)))
-                  }
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {error && (
-          <p className="over" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="btn" disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </button>
-      </form>
-    </Sheet>
-  );
-}
-
 export function HelpSheet({ onClose }: { onClose: () => void }) {
   return (
-    <Sheet title="Help" onClose={onClose} closeLabel="Close">
-      <div className="help">
-        <p>Tap the big button and say what you feel like, for example &ldquo;dinner for two under ₹800, medium spicy&rdquo;. Hindi and Hinglish work too. Or tap &ldquo;Type instead&rdquo;.</p>
-        <p>The mic is on only while the button shows it is listening. No audio is stored.</p>
+    <Sheet title="Help" onClose={onClose} closeLabel="Done">
+      <div className="prose">
+        <p>Tap the orb and say what you feel like, for example &ldquo;dinner for two under ₹800, medium spicy&rdquo;. Hindi and Hinglish work too. Or tap Type.</p>
+        <p>The mic is on only while the orb is listening. No audio is stored.</p>
         <p>I show two options with every fee included. Saying &ldquo;yes&rdquo; never pays: payment is always your tap.</p>
         <p>Food pictures are illustrations until we have real photos of that exact dish.</p>
         <p>
