@@ -1,4 +1,4 @@
-:HL["/New-World/_next/static/chunks/318jen59zj1_p.css","style"]
+:HL["/New-World/_next/static/chunks/0iqx-uhs3jtn3.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"59dxFTaeVNBrzo2qyMf-J","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"YNHrvM01IRU6Au3UGZrxK","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
