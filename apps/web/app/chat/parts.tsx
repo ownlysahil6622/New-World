@@ -1,6 +1,8 @@
 "use client";
 // Presentational pieces. Spec: docs/design/2030-spec.md §5–6 (v1 rules: prototype-chat-spec.md §4).
+import type { ReactNode } from "react";
 import { DishTile, familyFor } from "./tiles";
+import { creditOf } from "./support";
 import type {
   Bill,
   ConfirmationCard,
@@ -82,6 +84,7 @@ export function OptionCardView({
   quote,
   onQty,
   onMenu,
+  onDish,
 }: {
   card: OptionCard;
   state: CardState;
@@ -100,6 +103,8 @@ export function OptionCardView({
   onQty?: (dishId: string, qty: number) => void;
   /** "Open restaurant menu": Explore at this restaurant. */
   onMenu?: () => void;
+  /** Tap a dish name: its details sheet. */
+  onDish?: (dishId: string) => void;
 }) {
   const removable = !!onRemove && state === "default" && card.dishes.length > 1;
   const editable = !!onQty && state === "default";
@@ -116,6 +121,7 @@ export function OptionCardView({
         <DishTile
           name={first.name}
           family={familyFor(first.name, card.headline)}
+          veg={first.diet === "veg"}
           photo={first.photo}
           restaurantName={card.restaurant.name}
           badge={
@@ -136,6 +142,7 @@ export function OptionCardView({
         </span>
         {first && <Spice level={maxSpice(card)} />}
       </div>
+      {card.whyThis && <p className="card__whythis">{card.whyThis}</p>}
       <h3 id={headingId} className="sr-only">
         {choice ? `Option ${choice}: ` : ""}
         {card.headline}
@@ -144,7 +151,13 @@ export function OptionCardView({
         {card.dishes.map((d) => (
           <li key={d.dishId} className="dish" data-long={editable && d.name.length > 18 ? "true" : undefined}>
             <DietMark diet={d.diet} />
-            <span className="dish__name">{d.name}</span>
+            {onDish ? (
+              <button type="button" className="dish__name dish__open" onClick={() => onDish(d.dishId)} aria-haspopup="dialog" aria-label={`${d.name}: details`}>
+                {d.name}
+              </button>
+            ) : (
+              <span className="dish__name">{d.name}</span>
+            )}
             {editable ? (
               <Stepper qty={qtys?.[d.dishId] ?? d.qty} name={d.name} min={1} disabled={busy} onChange={(n) => onQty!(d.dishId, n)} />
             ) : (
@@ -165,7 +178,11 @@ export function OptionCardView({
           <p className="total__amount num" data-over={over > 0} aria-live="polite">
             {pricing ? "Updating total…" : `${rupees(total)} total`}
           </p>
-          <p className="total__incl">{quote?.state === "error" ? "Couldn't update. Try again." : "incl. delivery, packaging, taxes"}</p>
+          <p className="total__incl">{quote?.state === "error"
+              ? "Couldn't update. Try again."
+              : creditOf(edited ? edited.bill : card.bill) > 0
+                ? `incl. delivery, packaging, taxes · ${rupees(creditOf(edited ? edited.bill : card.bill))} credit off`
+                : "incl. delivery, packaging, taxes"}</p>
         </div>
         <span className="total__eta num">{etaRange(eta)}</span>
       </div>
@@ -236,6 +253,12 @@ function FeeRows({ bill }: { bill: Bill }) {
         <li>
           <span>{gstLabel}</span>
           <span className="num">{rupees(bill.taxesPaise)}</span>
+        </li>
+      )}
+      {creditOf(bill) > 0 && (
+        <li className="rows__credit">
+          <span>Credit used</span>
+          <span className="num">−{rupees(creditOf(bill))}</span>
         </li>
       )}
     </ul>
@@ -310,7 +333,7 @@ export function ConfirmationCardView({
       </p>
       {state === "paid" ? (
         <div className="paid" role="status">
-          Paid {rupees(total)} ✓
+          {total === 0 ? "Paid with your credit ✓" : `Paid ${rupees(total)} ✓`}
         </div>
       ) : state === "expired" ? (
         <>
@@ -330,7 +353,7 @@ export function ConfirmationCardView({
             disabled={state === "paying" || requoting}
             onClick={onPay}
             aria-live="polite"
-            aria-label={requoting ? "Checking the total" : state === "paying" ? "Opening UPI" : `Pay ${rupees(total)} with UPI (test payment)`}
+            aria-label={requoting ? "Checking the total" : state === "paying" ? (total === 0 ? "Placing your order" : "Opening UPI") : total === 0 ? "Place order, paid by your credit" : `Pay ${rupees(total)} with UPI (test payment)`}
           >
             {requoting ? (
               <>
@@ -338,15 +361,17 @@ export function ConfirmationCardView({
               </>
             ) : state === "paying" ? (
               <>
-                <span className="spinner" aria-hidden="true" /> Opening UPI…
+                <span className="spinner" aria-hidden="true" /> {total === 0 ? "Placing order…" : "Opening UPI…"}
               </>
+            ) : total === 0 ? (
+              <>Place order · paid by credit</>
             ) : (
               <>Pay {rupees(total)}</>
             )}
           </button>
           {!!pulse && state === "default" && (
             <p className="confirm__tap" role="status">
-              Tap to pay {rupees(total)}
+              {total === 0 ? "Tap to place the order" : `Tap to pay ${rupees(total)}`}
             </p>
           )}
           <button type="button" className="link" disabled={state === "paying"} onClick={onChange}>
@@ -360,7 +385,7 @@ export function ConfirmationCardView({
 
 // ---------- Tracking ----------
 
-export const STEP_LABELS = ["Confirmed", "Preparing", "Picked up", "Arriving", "Delivered"] as const;
+export const STEP_LABELS = ["Confirmed", "Cooking", "Picked up", "On the way", "At your door"] as const;
 
 export function TrackingView({
   status,
@@ -368,12 +393,18 @@ export function TrackingView({
   step,
   latest,
   at,
+  onOpen,
+  children,
 }: {
   status: string;
   detail: string;
   step: number;
   latest: boolean;
   at: string;
+  /** Opens the full-screen live tracker (while the order is on its way). */
+  onOpen?: () => void;
+  /** Under the strip: "Something wrong?" once delivered. */
+  children?: ReactNode;
 }) {
   return (
     <div className="track card--in" aria-label={`${status}. ${detail}. Step ${step + 1} of 5.`}>
@@ -387,9 +418,17 @@ export function TrackingView({
           </li>
         ))}
       </ol>
-      <time className="caption" dateTime={at}>
-        {clock(at)}
-      </time>
+      <div className="track__foot">
+        <time className="caption" dateTime={at}>
+          {clock(at)}
+        </time>
+        {onOpen && (
+          <button type="button" className="link track__open" onClick={onOpen}>
+            Live map
+          </button>
+        )}
+      </div>
+      {children}
     </div>
   );
 }

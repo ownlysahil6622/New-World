@@ -2,7 +2,7 @@
 // Customer-facing money is whole rupees: menu prices, packaging and delivery fees are whole
 // rupees by construction, and each tax line is rounded to the nearest rupee, so every amount
 // on a card, the grand total and the UPI amount are whole rupees (paise stays the unit).
-import type { Bill, Eta, LatLng, TaxLine } from "./types.ts";
+import type { Bill, Eta, IssueKind, LatLng, TaxLine } from "./types.ts";
 
 export const SERVICE_RADIUS_KM = 10;
 export const BASE_DELIVERY_FEE_PAISE = 2500; // up to 3 km
@@ -95,4 +95,40 @@ export function formatRupees(paise: number): string {
   const r = Math.floor(paise / 100);
   const p = paise % 100;
   return p === 0 ? `₹${r}` : `₹${r}.${String(p).padStart(2, "0")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Wallet credit (round 4, "Fix it in one tap", docs/decisions/0003). Simple and generous.
+// ---------------------------------------------------------------------------
+
+export const ISSUE_KINDS: readonly IssueKind[] = ["missing_item", "wrong_item", "spilled", "quality", "late"];
+export const LATE_EXTRA_PAISE = 5000; // late: the delivery fee + ₹50
+
+/** What the order was worth before any credit was used on it. */
+export function preCreditTotalPaise(bill: Bill): number {
+  return bill.grandTotalPaise + (bill.creditPaise ?? 0);
+}
+
+/**
+ * Credit for one report on a delivered order, in paise, whole rupees (rounded up: we are generous).
+ * missing / wrong item, spilled, quality: 50% of the item total. late: delivery fee + ₹50.
+ * Never more than the order was worth (its grand total, cash plus any credit used on it).
+ */
+export function creditForIssue(kind: IssueKind, bill: Bill): number {
+  const raw = kind === "late" ? bill.deliveryFeePaise + LATE_EXTRA_PAISE : Math.ceil(bill.itemTotalPaise / 2 / 100) * 100;
+  return Math.max(0, Math.min(raw, preCreditTotalPaise(bill)));
+}
+
+/**
+ * The bill with up to `availablePaise` of wallet credit used, capped at the grand total.
+ * Credit is a payment-side discount: taxes stay computed on the pre-credit amounts, so tax lines
+ * and fees do not change; only creditPaise and grandTotalPaise do. Re-applying replaces any
+ * earlier credit. creditPaise is omitted when 0, so a bill without credit looks as before.
+ */
+export function applyCredit(bill: Bill, availablePaise: number): Bill {
+  const { creditPaise: _old, ...base } = bill;
+  const full = preCreditTotalPaise(bill);
+  // Whole rupees only on a card; wallet amounts are whole rupees by construction.
+  const credit = Math.min(full, Math.max(0, Math.floor(availablePaise / 100) * 100));
+  return credit > 0 ? { ...base, creditPaise: credit, grandTotalPaise: full - credit } : { ...base, grandTotalPaise: full };
 }

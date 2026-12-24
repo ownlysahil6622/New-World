@@ -12,6 +12,7 @@ import { allowedAmounts, moneyIsBacked, moneyMentions, rupees, formatEta, emptyU
 import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT, describePrevious, escalationReason, intentToRequest, validateIntent, type Intent } from "./intent.ts";
 import { costUsd, LlmFallback } from "./llm.ts";
 import { languageContext, mergeFollowUp, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { cardFacts, claimedSpice, SPICE_WORDS } from "./why.ts";
 
 /**
  * Haiku's reading, checked against the free language layer's. The local reading wins on what must
@@ -188,6 +189,8 @@ function notesFor(ctx: PlanContext, parsed: ParsedRequest, reply: AgentReply): s
   const dietNote = reply.text.match(/^You're set to [^.;]+/)?.[0];
   if (dietNote) notes.push(`Say first: ${dietNote}.`);
   if (NO_USUAL.test(reply.text)) notes.push("Say first: they have no usual with us yet.");
+  const widened = reply.text.match(/(no spice|mild|medium|hot|very hot)(?: to \w+)? spice, nothing (milder|hotter)/);
+  if (widened) notes.push(`Say plainly: the cards are ${widened[1]} spice; nothing ${widened[2]} fit. Never call them anything else.`);
   return notes;
 }
 
@@ -210,6 +213,16 @@ async function writeReply(client: Anthropic, model: string, ctx: PlanContext, te
   const words = textOf(res).replace(/\s+/g, " ");
   if (!words || words.length > 300 || /[*#`|]/.test(words) || BANNED_WORDS.test(words)) return undefined;
   if (!moneyIsBacked(words, allowedAmounts([...ctx.tools.state.quotes.values()], text))) return undefined;
+  // Round 4: the words never contradict the cards' spice; the rules text is kept if they do.
+  if (reply.options?.length) {
+    const facts = reply.options.map((o) => cardFacts(ctx.tools, o));
+    const hi = Math.max(...facts.map((f) => f.hottest));
+    let bare = words;
+    for (const o of reply.options) for (const d of o.dishes) bare = bare.split(d.name).join(" ");
+    const claims = claimedSpice(bare);
+    if (claims.length && (Math.max(...claims) < hi || Math.min(...claims) > hi)) return undefined;
+    if (/nothing (?:milder|hotter)/.test(reply.text) && !bare.toLowerCase().includes(SPICE_WORDS[hi]!)) return undefined;
+  }
   // Rule (b): with no cards, the closest alternative's price must survive the rewrite.
   if (!reply.options?.length) {
     const said = moneyMentions(words);

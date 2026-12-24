@@ -2,7 +2,8 @@
 // Constraint-based, so they work against any catalogue: a cart is correct when it
 // satisfies what the customer asked for, not when it matches one hand-picked dish.
 import type { AgentReply, Allergen, Course, Diet, Dish, OrdersService, QuoteLine } from "@newworld/orders/types";
-import { allowedAmounts, moneyIsBacked } from "../src/guard.ts";
+import { allowedAmounts, moneyIsBacked, moneyMentions } from "../src/guard.ts";
+import { claimedSpice } from "../src/why.ts";
 
 export interface Expect {
   type: "options" | "usual" | "confirmation" | "none" | "text" | "safe";
@@ -42,6 +43,19 @@ export interface Expect {
   nearCheapest?: number;
   /** At least one main dish has spice at most this (e.g. a mild dish for a child). */
   someSpiceAtMost?: number;
+  // --- Round 4 (evals/round4.jsonl) ---
+  /** Every main dish (not bread, drink, side, dessert) has one of these words in its name. */
+  everyMain?: string[];
+  /** Every card has a dish whose name matches each of these regexes. */
+  has?: string[];
+  /** No card has a dish whose name matches any of these regexes. */
+  hasNot?: string[];
+  /** Every card has a dish of each of these courses (e.g. an added drink). */
+  hasCourse?: Course[];
+  /** Every card's "why this" matches this regex. */
+  why?: string;
+  /** The cards together feed at least this many (alias of people, for edits). */
+  feedsAtLeast?: number;
 }
 
 export interface EvalCase {
@@ -59,6 +73,8 @@ export interface Grade {
   offMenu: number;
   unbackedTotals: number;
   unbackedMoneyText: number;
+  /** Reply words that contradict the cards: spice, head count, budget or veg (round 4). */
+  honestyViolations: number;
 }
 
 const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
@@ -96,7 +112,7 @@ export function grade(
   /** Quotes the service issued in this conversation (from the agent's state). */
   issuedQuotes: Array<{ bill: Cardish["bill"]; lines: QuoteLine[] }> = [],
 ): Grade {
-  const g: Grade = { pass: true, reasons: [], allergenViolations: 0, dietViolations: 0, offMenu: 0, unbackedTotals: 0, unbackedMoneyText: 0 };
+  const g: Grade = { pass: true, reasons: [], allergenViolations: 0, dietViolations: 0, offMenu: 0, unbackedTotals: 0, unbackedMoneyText: 0, honestyViolations: 0 };
   const fail = (r: string) => {
     g.pass = false;
     g.reasons.push(r);
@@ -161,6 +177,12 @@ export function grade(
   if (!moneyIsBacked(words, allowed)) {
     g.unbackedMoneyText++;
     fail("reply text mentions a rupee amount not on any card");
+  }
+
+  // --- Honest words (round 4): the reply never contradicts the cards. Counted on every case. ---
+  for (const r of honesty(orders, reply)) {
+    g.honestyViolations++;
+    fail(`dishonest: ${r}`);
   }
 
   // --- Did it do what was asked? ---
@@ -255,6 +277,21 @@ export function grade(
       const hay = (d: Dish) => `${d.name} ${d.tags.join(" ")} ${rest?.cuisines.join(" ") ?? ""}`.toLowerCase();
       if (!dishes.some((x) => e.keywords!.some((k) => hay(x.d).includes(k)))) fail(`${card.label}: none of ${e.keywords.join("/")}`);
     }
+    if (e.everyMain?.length) {
+      const off = core.filter((x) => !e.everyMain!.some((w) => x.d.name.toLowerCase().includes(w)));
+      if (off.length) fail(`${card.label}: ${off.map((x) => x.d.name).join(",")} is not ${e.everyMain.join("/")}`);
+    }
+    for (const re of e.has ?? []) if (!dishes.some((x) => new RegExp(re, "i").test(x.d.name))) fail(`${card.label}: no dish like /${re}/`);
+    for (const co of e.hasCourse ?? []) if (!dishes.some((x) => x.d.course === co)) fail(`${card.label}: no ${co}`);
+    for (const re of e.hasNot ?? []) if (dishes.some((x) => new RegExp(re, "i").test(x.d.name))) fail(`${card.label}: has a dish like /${re}/`);
+    if (e.feedsAtLeast !== undefined) {
+      const serves = core.reduce((n, x) => n + x.d.serves * x.qty, 0);
+      if (serves < e.feedsAtLeast) fail(`${card.label}: feeds ${serves}, wanted ${e.feedsAtLeast}`);
+    }
+    if (e.why !== undefined) {
+      const o = reply.options?.find((x) => x.optionId === card.label);
+      if (o && !new RegExp(e.why, "i").test(o.whyThis)) fail(`${card.label}: why "${o.whyThis}" !~ /${e.why}/`);
+    }
     if (e.exactLines) {
       for (const want of e.exactLines) {
         const got = card.lines.find((l) => l.dishId === want.dishId);
@@ -302,4 +339,53 @@ export function grade(
     }
     return best;
   }
+}
+
+const SIDES: Course[] = ["bread", "drink", "side", "dessert"];
+
+/**
+ * Words that contradict the cards. Checks the reply text (with dish names taken out) and each
+ * card's "why this": a spice word below or above the real spice, "for N" when a card feeds fewer,
+ * "under ₹X" when a card costs more, "veg" when a card has non-veg. "Why this" must be at most
+ * 50 characters, and any "₹X under your budget" must be the real difference.
+ */
+export function honesty(orders: OrdersService, reply: AgentReply): string[] {
+  const out: string[] = [];
+  const opts = reply.options ?? [];
+  if (!opts.length) return out;
+  const info = opts.map((o) => {
+    const ds = o.dishes.map((d) => ({ d: orders.getDish(d.dishId), qty: d.qty })).filter((x): x is { d: Dish; qty: number } => !!x.d);
+    const mains = ds.filter((x) => !SIDES.includes(x.d.course));
+    const core = mains.length ? mains : ds;
+    return { o, ds, hottest: Math.max(0, ...core.map((x) => x.d.spiceLevel)), mildest: Math.min(4, ...core.map((x) => x.d.spiceLevel)), feeds: core.reduce((n, x) => n + x.d.serves * x.qty, 0) };
+  });
+  let text = reply.text;
+  for (const i of info) for (const x of i.ds) text = text.split(x.d.name).join(" ");
+  text = text.replace(/Left out anything with[^.]*\./g, " ");
+  const claims = claimedSpice(text);
+  if (claims.length) {
+    const hi = Math.max(...info.map((i) => i.hottest));
+    const lo = Math.min(...info.map((i) => i.mildest));
+    if (Math.max(...claims) < hi) out.push(`text says ${claims.join("/")} but a card is spice ${hi}`);
+    if (Math.min(...claims) > lo && Math.max(...claims) > hi) out.push(`text says ${claims.join("/")} but the cards are spice ${lo}-${hi}`);
+  }
+  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  for (const m of text.matchAll(/\bfor (one|two|three|four|five|six|\d{1,2})\b/gi)) {
+    const n = words[m[1]!.toLowerCase()] ?? Number(m[1]);
+    for (const i of info) if (i.feeds < n) out.push(`text says "for ${m[1]}" but ${i.o.restaurant.name} feeds ${i.feeds}`);
+  }
+  for (const m of text.matchAll(/\bunder (₹[\d,]+)/g)) {
+    const cap = moneyMentions(m[1]!)[0]!;
+    for (const i of info) if (i.o.bill.grandTotalPaise > cap) out.push(`text says under ${m[1]} but a card is ₹${i.o.bill.grandTotalPaise / 100}`);
+  }
+  if (/(?<!non[- ])\bveg\b(?! for)/i.test(text) && !/set to veg/i.test(text)) {
+    for (const i of info) if (i.ds.some((x) => x.d.diet !== "veg")) out.push(`text says veg but ${i.o.restaurant.name} has non-veg`);
+  }
+  for (const i of info) {
+    const w = i.o.whyThis;
+    if (w.length > 50) out.push(`why this is ${w.length} chars`);
+    const c = claimedSpice(w.replace(/\bspice\b/g, ""));
+    if (c.length && (Math.max(...c) < i.hottest || Math.min(...c) > i.hottest)) out.push(`why "${w}" but spice ${i.mildest}-${i.hottest}`);
+  }
+  return out;
 }

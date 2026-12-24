@@ -322,7 +322,7 @@ export interface TaxLine {
 /**
  * Every rupee the customer pays. Invariant (tested):
  * grandTotalPaise = itemTotalPaise + deliveryFeePaise + packagingFeePaise
- *                   + platformFeePaise + taxesPaise
+ *                   + platformFeePaise + taxesPaise - (creditPaise ?? 0)
  * and taxesPaise = sum(taxLines.amountPaise).
  */
 export interface Bill {
@@ -333,6 +333,12 @@ export interface Bill {
   platformFeePaise: number;
   taxesPaise: number;
   taxLines: TaxLine[];
+  /**
+   * Wallet credit used on this bill (round 4, "Fix it in one tap"). Absent when 0. Credit is a
+   * payment-side discount: taxes stay computed on the pre-credit amounts, and
+   * grandTotalPaise = items + delivery + packaging + platform + taxes - creditPaise.
+   */
+  creditPaise?: number;
   grandTotalPaise: number;
 }
 
@@ -385,6 +391,8 @@ export interface OrderEvent {
 export interface Rider {
   name: string; // fake
   vehicle: string; // "Scooter KA 01 AB 1234" (fake)
+  /** Masked, fake. "+91 9•••• ••321". Never a real number. */
+  phoneMasked: string;
 }
 
 export interface Order {
@@ -402,6 +410,10 @@ export interface Order {
   timeline: OrderEvent[];
   paymentId?: string;
   rider?: Rider;
+  /** Set when the order becomes "delivered" (same time as the timeline's delivered event). */
+  deliveredAt?: ISODateTime;
+  /** Set once the customer reported a problem (supportApi.report). Hide "Something wrong?" then. */
+  issue?: { kind: IssueKind; creditPaise: number; at: ISODateTime; note?: string };
   createdAt: ISODateTime;
   /** Order must be confirmed before this, else it becomes "cancelled". */
   confirmBy: ISODateTime;
@@ -496,9 +508,49 @@ export interface ApiError {
       | "payment_not_pending"
       | "dish_unavailable"
       | "allergen_conflict"
+      // Round 4 support ("Fix it in one tap")
+      | "not_delivered"
+      | "already_reported"
       | "internal";
     message: string;
   };
+}
+
+// ---------------------------------------------------------------------------
+// Support and wallet (round 4, item 6: "Fix it in one tap"). docs/decisions/0003.
+// ---------------------------------------------------------------------------
+
+export type IssueKind = "missing_item" | "wrong_item" | "spilled" | "quality" | "late";
+
+// POST /api/orders/:orderId/report   { customerId, kind, note? }
+export interface ReportIssueRequest {
+  customerId: string;
+  kind: IssueKind;
+  /** Optional, up to 280 characters. */
+  note?: string;
+}
+export interface ReportIssueResponse {
+  /** Credit added to the wallet for this report. Whole rupees, in paise. */
+  creditPaise: number;
+  /** One plain line for the screen, e.g. "Sorry about that. ₹120 is in your wallet and comes off your next order." */
+  message: string;
+  /** Wallet balance after the credit. */
+  walletPaise: number;
+}
+
+export interface WalletEntry {
+  at: ISODateTime;
+  /** Positive: credit added. Negative: credit used on an order. */
+  amountPaise: number;
+  reason: string;
+  orderId?: string;
+}
+
+// GET /api/customers/:customerId/wallet
+export interface WalletResponse {
+  balancePaise: number;
+  /** Newest first. */
+  entries: WalletEntry[];
 }
 
 // POST /api/chat

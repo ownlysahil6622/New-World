@@ -61,6 +61,11 @@ export interface ConversationState {
   lastOptionIds: string[];
   /** Rules-mode memory for follow-ups like "less spicy". */
   lastRequest?: unknown;
+  /**
+   * An offer waiting for a yes (round 4): a cart over the stated budget that we named but did not
+   * show as a card. "Yes" shows it (the customer has chosen to go over); anything else clears it.
+   */
+  pending?: { restaurantId: string; lines: Array<{ dishId: string; qty: number }>; people: number; text?: string };
   /** Claude message history (opaque here). */
   llmMessages: unknown[];
   usage: UsageTotals;
@@ -177,6 +182,15 @@ export class GuardedTools {
       }
     }
     return out;
+  }
+
+  /** Read-only catalogue lookup (for words about a card, never for carting). */
+  dish(dishId: string): Dish | undefined {
+    return this.orders.getDish(dishId);
+  }
+
+  restaurantName(restaurantId: string): string {
+    return this.orders.getRestaurant(restaurantId)?.restaurant.name ?? "That place";
   }
 
   dishCourse(dishId: string) {
@@ -344,8 +358,22 @@ export function allowedAmounts(quotes: Quote[], userText = ""): Set<number> {
   }
   // The customer's own numbers ("under ₹800") may be echoed back, and so may a figure read from
   // their words ("1k", "8 sau", "1.5k", Devanagari digits -> ₹1,000 / ₹800 / ₹1,500). Nothing else.
+  const said: number[] = [];
   for (const text of [userText, normalise(userText)]) {
-    for (const m of text.matchAll(/\d[\d,]*/g)) ok.add(Number(m[0].replace(/,/g, "")) * 100);
+    for (const m of text.matchAll(/\d[\d,]*/g)) said.push(Number(m[0].replace(/,/g, "")) * 100);
+  }
+  said.forEach((p) => ok.add(p));
+  // Differences of real figures, in whole rupees: "₹58 under your budget", "₹42 over",
+  // "₹40 cheaper" (between two quoted totals). Derived from quotes and the customer's numbers only.
+  const totals = quotes.map((q) => q.bill.grandTotalPaise);
+  const gap = (a: number, b: number) => {
+    const d = Math.abs(a - b);
+    ok.add(Math.floor(d / 100) * 100);
+    ok.add(Math.ceil(d / 100) * 100);
+  };
+  for (const t of totals) {
+    for (const p of said) gap(p, t);
+    for (const u of totals) if (u !== t) gap(u, t);
   }
   return ok;
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDialog } from "./a11y";
 import type { Allergen, Diet, Payment, TasteProfile } from "@newworld/orders/types";
 import { rupees } from "../../lib/format";
 
@@ -11,7 +12,7 @@ function Close({ onClick, label = "Cancel" }: { onClick: () => void; label?: str
   );
 }
 
-/** Bottom sheet with focus moved in, Escape to close, focus returned on close. */
+/** Bottom sheet: focus moved in and kept inside, Escape to close, focus returned on close. */
 export function Sheet({
   title,
   onClose,
@@ -26,18 +27,7 @@ export function Sheet({
   closeLabel?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      prev?.focus?.({ preventScroll: true });
-    };
-  }, []);
+  useDialog(ref, onClose);
   return (
     <div className="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>

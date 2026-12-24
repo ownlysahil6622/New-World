@@ -4,13 +4,17 @@
 // UI is identical in both modes. No API key, no network: Claude mode is server-only.
 import { createOrdersService, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders";
 import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
-import type { ApiError, ChatInput } from "@newworld/orders/types";
+import type { ApiError, ChatInput, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
 import { createProfile, setupInfo, updateProfile } from "../profile";
 import { exportLearnedMeta, forgetEverything, importLearnedMeta, learnedProfile, updateLearned, type LearnedPatch } from "../server/learned";
 
 const KEY = "nw.backend.v1";
-/** Bumped when the stored shape changes; an old blob is dropped, not migrated. */
+/**
+ * Bumped when the stored shape changes; an old blob is dropped, not migrated. Round 4 added the
+ * wallet, rider.phoneMasked and order.deliveredAt without a bump: orders.importState() fills them
+ * in for a v1 blob saved before round 4 (empty wallet, masked phone and deliveredAt from the timeline).
+ */
 const VERSION = 1;
 
 interface Backend {
@@ -98,6 +102,8 @@ const STATUS: Record<ApiError["error"]["code"], number> = {
   payment_not_pending: 409,
   dish_unavailable: 409,
   allergen_conflict: 409,
+  not_delivered: 409,
+  already_reported: 409,
   internal: 500,
 };
 const notFound = (what: string) => new BrowserApiError(404, "not_found", `${what} not found.`);
@@ -118,6 +124,8 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
   }
   if (p[0] === "orders" && p[1]) {
     if (p[2] === "confirm" && method === "POST") return orders.confirmOrder(p[1], cid(body.customerId));
+    if (p[2] === "report" && method === "POST")
+      return orders.reportIssue(cid(body.customerId), p[1], body.kind as IssueKind, typeof body.note === "string" ? body.note : undefined);
     if (!p[2] && method === "GET") {
       const order = orders.getOrder(p[1], cid(url.searchParams.get("customerId")));
       if (!order) throw notFound("Order");
@@ -153,6 +161,7 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
       return { customer, usuals: orders.getUsuals(id) };
     }
     if (p[2] === "orders" && method === "GET") return ordersList(orders, id);
+    if (p[2] === "wallet" && method === "GET") return orders.getWallet(id);
     if (p[2] === "taste-profile" && method === "PATCH") return { customer: orders.updateTasteProfile(id, body as Parameters<typeof orders.updateTasteProfile>[1]) };
     if (p[2] === "nudge" && method === "GET") {
       if (!orders.getCustomer(id)) throw notFound("Customer");

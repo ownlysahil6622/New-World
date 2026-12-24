@@ -130,3 +130,18 @@ export const profileApi = {
   update: (customerId: string, input: ProfileInput) =>
     call<ProfileResponse>(`/api/customers/${encodeURIComponent(customerId)}`, { method: "PATCH", body: JSON.stringify(input) }),
 };
+
+// ---------- Round 4: "Fix it in one tap" and the wallet (docs/decisions/0003) ----------
+import type { IssueKind, ReportIssueResponse, WalletEntry, WalletResponse } from "@newworld/orders/types";
+export type { IssueKind, ReportIssueResponse, WalletEntry, WalletResponse };
+
+export const supportApi = {
+  /**
+   * Instant credit for a problem with a delivered order. Errors (ApiFailure.code): not_delivered,
+   * already_reported, not_found (unknown order or not this customer's), bad_request.
+   */
+  report: (customerId: string, orderId: string, kind: IssueKind, note?: string) =>
+    call<ReportIssueResponse>(`/api/orders/${encodeURIComponent(orderId)}/report`, post({ customerId, kind, note })),
+  /** Balance and entries, newest first. Credit comes off the next quote automatically. */
+  wallet: (customerId: string) => call<WalletResponse>(`/api/customers/${encodeURIComponent(customerId)}/wallet`),
+};

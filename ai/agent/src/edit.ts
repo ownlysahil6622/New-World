@@ -1,0 +1,559 @@
+// Change it by talking (round 4, item 3). Owner: Liang.
+// Short follow-ups edit the cards the customer is looking at, instead of starting a new search:
+//   "spicier" / "thoda aur teekha", "less spicy", "cheaper" / "sasta wala", "add a coke",
+//   "add dessert", "no naan" / "naan hata do", "one more" / "ek aur", "make it for three".
+// Picks ("the second one", "doosra wala") are handled before this in index.ts and only open the
+// bill; nothing here confirms or pays. Every edit is re-carted and re-quoted through the guarded
+// tools, so diet, allergens and "totals only from quotes" hold exactly as for a new search.
+// Free, deterministic, offline: the same in rules mode, the Claude hybrid and the browser build.
+import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
+import { effectiveDiet, rupees, formatEta, type GuardedTools } from "./guard.ts";
+import { canonicalise } from "./language/understand.ts";
+import { NONVEG_WORDS } from "./language/lexicon.ts";
+import { collectHits, headlineFor, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
+
+type Line = { dishId: string; qty: number };
+interface Shown {
+  quote: Quote;
+  lines: Line[];
+}
+
+export type Edit =
+  | { kind: "spice"; dir: 1 | -1 }
+  | { kind: "cheaper" }
+  | { kind: "add"; what: string; qty: number }
+  | { kind: "remove"; what: string }
+  | { kind: "people"; to?: number; plus?: number };
+
+const SIDE: Course[] = ["bread", "drink", "side", "dessert"];
+const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+const YES = /^(?:yes|yeah|yep|yup|ok|okay|sure|haan|han|haa|ha|ji|haan ji|ji haan|theek hai|thik hai|chalega|go ahead|do it|want it|i want it|show it|show me|yes,? show it|yes please|haan dikhao|dikhao|fine)(?: please| pls| show it| go ahead)?[.! ]*$/;
+const NO = /^(?:no|nope|nah|nahi|na|no thanks|no thank you|no keep it|keep it|leave it|no leave it|no change|rehne do|nahi chahiye|no need)(?: please| pls| as it is| as it was| thanks)?$/;
+const CHEAPER_PICK = /^(?:a |something )?(?:cheaper|sasta|sasti|cheapest)(?: pick| one| option| wala| wali)?(?: please)?$/;
+
+/** Reads a follow-up as an edit of the cards on screen, or undefined. */
+export function parseEdit(text: string): Edit | undefined {
+  const { words, canonical } = canonicalise(text);
+  const w = words.replace(/[.!?]+$/g, "").trim();
+  const c = canonical.replace(/\s+/g, " ").trim();
+  if (w.split(" ").length > 7) return undefined;
+
+  // Spice: negations first ("zyada teekha nahi" is milder, never spicier).
+  if (/^(?:thoda |little |a bit |bit |slightly |make it |please |pls )*(?:mild|less spicy|milder|less spice|not so spicy|too spicy)(?: karo| kar do| please| pls| now| banao)*$/.test(c) || /^(?:less spicy|milder|too spicy|less hot)/.test(w)) {
+    return { kind: "spice", dir: -1 };
+  }
+  if (/^(?:thoda |little |a bit |bit |slightly |make it |please |pls )*(?:aur |more |even more |extra )?(?:spicy|spicier|very spicy|hotter|more spicy|more spice|more heat)(?: karo| kar do| please| pls| now| banao)*$/.test(c) && /spic|teekha|hot|heat|mirch/.test(w) && (/aur|more|spicier|hotter|extra|zyada|very|thoda|make it/.test(w))) {
+    return { kind: "spice", dir: 1 };
+  }
+  if (/^(?:something |kuch |make it |thoda )?(?:cheaper|cheapest|sasta|sasti|saste|less expensive|lower price|kam price|kam daam|budget friendly)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai| version)*$/.test(w) ||
+      /^(?:something |kuch )?(?:cheaper|cheapest)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai)*$/.test(c)) {
+    return { kind: "cheaper" };
+  }
+
+  // People: "one more", "ek aur", "make it for three", "teen log ke liye karo".
+  if (/^(?:add |please |pls )?(?:one more|1 more|1 aur|aur 1|1 aur plate|1 plate aur|one more plate)(?: please| pls| of (?:that|it|those)| de do| chahiye| dena| person| people| banda| log)?$/.test(w) ||
+      /^(?:add |plus )?(?:1|one|another) (?:more )?(?:person|people|guest|banda|log)(?: please)?$/.test(w)) {
+    return { kind: "people", plus: 1 };
+  }
+  const p = parseRequest(text, 2);
+  if (p.people && !p.keywords.length && !p.meal && !p.budgetPaise && !p.diet && /\b(?:make it|make that|change it|change to|instead|actually|karo|kar do|now|ab)\b/.test(w)) {
+    return { kind: "people", to: p.people };
+  }
+
+  // Remove: "no naan", "remove the naan", "without raita", "naan hata do".
+  let m = w.match(/^(?:please |pls )?(?:no|remove|without|drop|skip|minus|hold the|take out|take off|bina)\s+(?:the |a |an |that )?([a-z][a-z ]{1,30}?)(?: please| pls)?$/) ??
+    w.match(/^(?:the )?([a-z][a-z ]{1,30}?)\s+(?:hata do|hatao|hata dijiye|nikal do|nikalo|remove karo|remove kar do|mat dalo|mat do|nahi chahiye|not needed)$/);
+  if (m) return { kind: "remove", what: m[1]!.trim() };
+
+  // Add: "add a coke", "add dessert", "also a lassi", "ek coke bhi", "2 naan aur".
+  m = w.match(/^(?:please |pls |also |and |aur |plus )*(?:add|include|throw in|get me|get|with|daal do|dal do|add karo)\s+(?:a |an |one |some |ek |(\d) )?([a-z][a-z ]{1,30}?)(?:\s+(?:too|also|bhi|please|pls|karo|kar do|as well|to it|with it|add karo|daal do))*$/) ??
+    w.match(/^(?:also |plus )?(?:a |an |one |(\d) )?([a-z][a-z ]{1,30}?) (?:bhi|aur|too|also|as well)(?: add)?(?: karo| kar do| daal do| dalo| chahiye| de do| dena| please)?$/) ??
+    // Hinglish verb-last: "ek coke add kar do", "2 naan add karo", "ek lassi daal do", "coke bhi mangwa do".
+    w.match(/^(?:also |plus |aur )?(?:a |an |one |ek |(\d) )?([a-z][a-z ]{1,30}?)(?: bhi)? (?:add|daal|dal|mangwa|mangva|laga)(?: kar| karo| kardo| kar do| kar dijiye| do| dena| de do| please)*$/);
+  if (m) {
+    const what = m[2]!.trim();
+    if (/^(?:more|one more|person|people|guest|log)$/.test(what)) return { kind: "people", plus: 1 };
+    return { kind: "add", what, qty: m[1] ? Number(m[1]) : 1 };
+  }
+  return undefined;
+}
+
+/** The cards on screen, from conversation state. */
+function shownCards(tools: GuardedTools): Shown[] {
+  const out: Shown[] = [];
+  for (const id of tools.state.lastOptionIds) {
+    const o = tools.state.options.get(id);
+    const q = o && tools.state.quotes.get(o.quoteId);
+    if (!q) continue;
+    out.push({ quote: q, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })) });
+  }
+  return out;
+}
+
+export interface EditResult {
+  reply: AgentReply;
+  signal?: TasteEditSignal;
+}
+
+/**
+ * Handles a follow-up that edits the shown cards, or a yes to a pending offer.
+ * Returns undefined when the message is not an edit (the normal engines then answer).
+ */
+export function editReply(ctx: PlanContext, text: string): EditResult | undefined {
+  const { tools } = ctx;
+  const st = tools.state;
+  const req = (st.lastRequest as ParsedRequest | undefined) ?? { kind: "order", keywords: [], allergens: [] };
+  // Chips arrive with punctuation ("Yes, show it", "No, keep it"); canonicalise spaces it out.
+  const words = canonicalise(text).words.replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim();
+
+  // A yes (or "a cheaper pick") to the offer we made last turn.
+  const pending = st.pending;
+  st.pending = undefined;
+  if (pending && YES.test(words)) {
+    const card = quoteCard(tools, pending.restaurantId, pending.lines, pending.people);
+    if (card) {
+      // The customer chose to go over the budget they said; it no longer caps this conversation.
+      st.lastRequest = { ...req, kind: req.kind === "usual" ? req.kind : "order", people: pending.people, budgetPaise: undefined, budgetInWords: undefined };
+      st.lastOptionIds = [card.optionId];
+      annotateWhy(tools, [card], { people: pending.people, spice: req.spice });
+      return { reply: { text: `Here it is: ${rupees(card.bill.grandTotalPaise)} all in. Tap to order.`, options: [card], suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+    }
+  }
+  if (pending && CHEAPER_PICK.test(words) && req.kind === "order" && req.budgetPaise) {
+    // Keep the budget; allow a mix (one of what they asked + something cheaper) or the nearest dish.
+    return { reply: replyForRequest(ctx, { ...req, mixOk: true, cheaper: true }), signal: { type: "cheaper" } };
+  }
+
+  const shown = shownCards(tools);
+  if (!shown.length) return undefined;
+  // "No, keep it" / "No thanks" to an offer: nothing changes, the cards on screen stay as they are.
+  if (NO.test(words)) {
+    return { reply: { text: "Okay, no change. The cards above are as they were.", suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+  }
+  const edit = parseEdit(text);
+  if (!edit) return undefined;
+
+  const people = Math.max(req.people ?? 1, (req.parts ?? []).reduce((n, p) => n + p.count, 0), 1);
+  const menuCache = new Map<string, DishHit[]>();
+  const menu = (rid: string) => {
+    if (!menuCache.has(rid)) {
+      const all = collectHits(tools, { kind: "order", keywords: [], allergens: [], diet: req.diet });
+      for (const h of all) {
+        const arr = menuCache.get(h.restaurant.id) ?? [];
+        arr.push(h);
+        menuCache.set(h.restaurant.id, arr);
+      }
+    }
+    return (menuCache.get(rid) ?? []).filter((h) => !(req.jain && !(h.dish.jain || h.dish.tags.includes("jain"))));
+  };
+
+  switch (edit.kind) {
+    case "add":
+      return addItem(ctx, shown, menu, edit, req, people);
+    case "remove":
+      return removeItem(ctx, shown, edit, req, people);
+    case "people":
+      return resize(ctx, shown, menu, edit, req, people);
+    case "spice":
+      return changeSpice(ctx, shown, menu, edit.dir, req, people);
+    case "cheaper":
+      return makeCheaper(ctx, shown, menu, req, people);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Building and showing edited cards
+// ---------------------------------------------------------------------------
+
+function quoteCard(tools: GuardedTools, restaurantId: string, lines: Line[], people: number): OptionCard | undefined {
+  try {
+    const q = tools.quote(tools.buildCart(restaurantId, lines).id);
+    return tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, people), "");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Quotes each edited cart and shows the ones within the budget. When every edited cart is over
+ * the stated budget, nothing over it becomes a card: the reply says the real total and how far
+ * over, and a "yes" shows it (st.pending).
+ */
+function showEdited(
+  ctx: PlanContext,
+  edited: Array<{ restaurantId: string; lines: Line[] }>,
+  req: ParsedRequest,
+  people: number,
+  say: (cards: OptionCard[]) => string,
+  chips: string[],
+  signal?: TasteEditSignal,
+  note = "",
+): EditResult {
+  const { tools } = ctx;
+  const cards = edited.map((e) => quoteCard(tools, e.restaurantId, e.lines, people)).filter((c): c is OptionCard => !!c);
+  if (!cards.length) return { reply: { text: "Sorry, I couldn't re-price that. Want me to look again?", suggestions: ["Something else"] } };
+  const budget = req.budgetPaise;
+  const fits = budget ? cards.filter((c) => c.bill.grandTotalPaise <= budget) : cards;
+  for (const c of cards) if (!fits.includes(c)) tools.state.options.delete(c.optionId);
+  if (!fits.length) {
+    const c = [...cards].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;
+    const q = tools.state.quotes.get(c.quoteId)!;
+    tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people };
+    const over = Math.ceil((c.bill.grandTotalPaise - budget!) / 100) * 100;
+    return {
+      reply: {
+        text: `${note}That comes to ${rupees(c.bill.grandTotalPaise)} all in, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
+        suggestions: ["Yes, show it", "No, keep it"],
+      },
+    };
+  }
+  tools.state.lastOptionIds = fits.map((c) => c.optionId);
+  annotateWhy(tools, fits, { budgetPaise: budget, spice: req.spice, people });
+  const dropped = cards.length - fits.length;
+  const text = `${say(fits)}${dropped ? ` The other place would go over ${rupees(budget!)}.` : ""}`;
+  return { reply: { text, options: fits, suggestions: chips }, signal };
+}
+
+function totalWords(cards: OptionCard[]): string {
+  return cards.length === 1 ? `Now ${rupees(cards[0]!.bill.grandTotalPaise)} all in.` : "New totals are on the cards.";
+}
+
+// ---------------------------------------------------------------------------
+// The edits
+// ---------------------------------------------------------------------------
+
+function findItem(what: string, rm: DishHit[]): { hit?: DishHit; alt?: DishHit } {
+  const w = what.replace(/^(?:a|an|the|some|one|ek)\s+/, "").replace(/s$/, "");
+  const byPrice = (xs: DishHit[]) => [...xs].sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+  const drinks = byPrice(rm.filter((h) => h.dish.course === "drink"));
+  const desserts = byPrice(rm.filter((h) => h.dish.course === "dessert"));
+  const breads = byPrice(rm.filter((h) => h.dish.course === "bread"));
+  const name = (h: DishHit) => h.dish.name.toLowerCase();
+  if (/^(?:drink|cold drink|beverage|something to drink|thanda|soft drink)$/.test(w)) {
+    return { hit: drinks.find((h) => /cola|coke|pepsi|soda|lime/.test(name(h))) ?? drinks[0] };
+  }
+  if (/^(?:coke|cola|coca cola|pepsi|thums up|thumbs up|soda)$/.test(w)) {
+    const hit = drinks.find((h) => (/coke|cola/.test(w) ? /cola|coke/ : /pepsi|thums|soda/).test(name(h))) ?? drinks.find((h) => /cola|coke|pepsi|thums/.test(name(h)));
+    return hit ? { hit } : { alt: drinks[0] };
+  }
+  if (/^(?:dessert|sweet|meetha|mithai|something sweet|sweet dish)$/.test(w)) return { hit: desserts[0] };
+  if (/^(?:bread|roti|naan|paratha|kulcha|chapati|chapathi)$/.test(w)) {
+    const named = breads.filter((h) => name(h).includes(w));
+    return named.length || w !== "bread" ? (named.length ? { hit: named.sort((a, b) => a.dish.name.length - b.dish.name.length)[0] } : { alt: breads[0] }) : { hit: breads[0] };
+  }
+  const hit = byPrice(rm.filter((h) => name(h).includes(w) || h.dish.tags.includes(w))).sort((a, b) => a.dish.name.length - b.dish.name.length)[0];
+  return { hit };
+}
+
+function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHit[], edit: { what: string; qty: number }, req: ParsedRequest, people: number): EditResult {
+  const added: string[] = [];
+  const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
+  const missing: Array<{ rest: string; alt?: DishHit }> = [];
+  for (const s of shown) {
+    const { hit, alt } = findItem(edit.what, menu(s.quote.restaurantId));
+    if (!hit) {
+      missing.push({ rest: ctx.tools.restaurantName(s.quote.restaurantId), alt });
+      continue;
+    }
+    const lines = s.lines.map((l) => ({ ...l }));
+    const have = lines.find((l) => l.dishId === hit.dish.id);
+    if (have) have.qty += edit.qty;
+    else lines.push({ dishId: hit.dish.id, qty: edit.qty });
+    edited.push({ restaurantId: s.quote.restaurantId, lines });
+    added.push(hit.dish.name);
+  }
+  if (!edited.length) {
+    // Review r4: a veg (or egg) profile asking to add chicken hears why, not "this place doesn't have it".
+    const diet = effectiveDiet(ctx.tools.customer, ctx.tools.state);
+    const said = edit.what.toLowerCase().split(/\s+/);
+    const blocked = diet !== "non_veg" && ["chicken", "mutton", "fish", "prawn", "beef", "pork", "seafood", "meen", "crab", "keema", "meat", "lamb", "shrimp", ...(diet === "veg" ? ["egg"] : [])].find((w) => said.includes(w));
+    if (blocked) {
+      return {
+        reply: {
+          text: `You're set to ${diet === "veg" ? "veg" : "eggetarian"}, so I can't add ${blocked}.`,
+          suggestions: ["Add a drink", "Add dessert"],
+        },
+      };
+    }
+    const m = missing[0]!;
+    const alt = missing.find((x) => x.alt)?.alt;
+    return {
+      reply: {
+        text: `${missing.length > 1 ? "Neither place has" : `${m.rest} doesn't have`} ${article(edit.what)}.${alt ? ` Add ${alt.dish.name} instead?` : ""}`,
+        suggestions: alt ? [`Add ${alt.dish.name}`, "No thanks"] : ["Add a drink", "Add dessert"],
+      },
+    };
+  }
+  const names = [...new Set(added)];
+  const say = (cards: OptionCard[]) => `Added ${names.join(" / ")}${shown.length > 1 && edited.length > 1 ? " to both" : ""}. ${totalWords(cards)}${missing.length && edited.length ? ` ${missing[0]!.rest} doesn't have ${article(edit.what)}.` : ""}`;
+  const note = missing.length ? `${missing[0]!.rest} doesn't have ${article(edit.what)}. ` : "";
+  return showEdited(ctx, edited, req, people, say, ["Add dessert", "Cheaper", "Less spicy"], undefined, note);
+}
+
+function article(what: string): string {
+  const w = what.replace(/^(?:a|an|the|some|one|ek)\s+/, "");
+  return /s$/.test(w) || /^(?:dessert|bread|rice|raita)$/.test(w) ? w : /^[aeiou]/.test(w) ? `an ${w}` : `a ${w}`;
+}
+
+function removeItem(ctx: PlanContext, shown: Shown[], edit: { what: string }, req: ParsedRequest, people: number): EditResult | undefined {
+  const w = edit.what.replace(/^(?:a|an|the|some)\s+/, "").replace(/s$/, "");
+  const removed: string[] = [];
+  const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
+  let changed = 0;
+  for (const s of shown) {
+    const gone = s.quote.lines.filter((l) => l.name.toLowerCase().includes(w));
+    if (!gone.length) {
+      edited.push({ restaurantId: s.quote.restaurantId, lines: s.lines });
+      continue;
+    }
+    const rest = s.lines.filter((l) => !gone.some((g) => g.dishId === l.dishId));
+    removed.push(...gone.map((g) => g.name));
+    // Taking the only food off leaves no meal: that card is not shown.
+    if (!rest.length || rest.every((l) => SIDE.includes(ctx.tools.dishCourse(l.dishId) ?? "main"))) continue;
+    changed++;
+    edited.push({ restaurantId: s.quote.restaurantId, lines: rest });
+  }
+  // Nothing on the cards has that word: not an edit (e.g. "no onion" is a new ask).
+  if (!removed.length) return undefined;
+  if (!changed) {
+    return { reply: { text: `That would leave nothing to eat. Want something else instead?`, suggestions: ["Something else", "Cheaper"] } };
+  }
+  const names = [...new Set(removed)];
+  const firstRemoved = shown.flatMap((s) => s.quote.lines).find((l) => names.includes(l.name));
+  const say = (cards: OptionCard[]) => `Removed ${names.join(" / ")}. ${totalWords(cards)}`;
+  return showEdited(ctx, edited, req, people, say, ["Add a drink", "Cheaper", "Something else"], firstRemoved ? { type: "removed_dish", dishId: firstRemoved.dishId } : undefined);
+}
+
+function resize(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHit[], edit: { to?: number; plus?: number }, req: ParsedRequest, people: number): EditResult {
+  const { tools } = ctx;
+  const cur = Math.max(1, Math.min(...shown.map((s) => feeds(tools, s.lines))), people);
+  const now = Math.min(20, edit.to ?? (edit.plus ? cur + edit.plus : cur));
+  if (now === cur && !edit.plus) {
+    return { reply: { text: `It already feeds ${now}.`, suggestions: ["One more", "Cheaper"] } };
+  }
+  const edited = shown.map((s) => {
+    const scaled = scaleLines(tools, s.lines, cur, now);
+    // Growing: one more of the same dish in a single portion can beat doubling a "serves 2" portion.
+    const grown = now > cur ? topUp(tools, s.lines, scaled, menu(s.quote.restaurantId), now - cur) : undefined;
+    const cost = (ls: Line[]) => ls.reduce((n, l) => n + (tools.dish(l.dishId)?.pricePaise ?? 0) * l.qty, 0);
+    return { restaurantId: s.quote.restaurantId, lines: grown && cost(grown) < cost(scaled) ? grown : scaled };
+  });
+  const say = (cards: OptionCard[]) => `Now for ${now}. ${totalWords(cards)}`;
+  const r = showEdited(ctx, edited, req, now, say, ["One more", "Cheaper", "Add a drink"]);
+  if (r.reply.options?.length) tools.state.lastRequest = { ...req, people: now };
+  return r;
+}
+
+/**
+ * The cart with enough more of its own main dish for `extra` people, in the smallest portion of
+ * that same dish ("Chicken Dum Biryani" beside "Chicken Dum Biryani (Serves 2)"); sides as scaled.
+ */
+function topUp(tools: GuardedTools, lines: Line[], scaled: Line[], rm: DishHit[], extra: number): Line[] | undefined {
+  const main = lines.map((l) => tools.dish(l.dishId)).find((d) => d && !SIDE.includes(d.course));
+  if (!main) return undefined;
+  const base = (n: string) => n.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim();
+  const pool = rm.filter((h) => base(h.dish.name) === base(main.name) && h.dish.serves <= extra);
+  const best = pool.sort((a, b) => Math.ceil(extra / a.dish.serves) * a.dish.pricePaise - Math.ceil(extra / b.dish.serves) * b.dish.pricePaise)[0];
+  if (!best) return undefined;
+  const out = lines.map((l) => {
+    const side = SIDE.includes(tools.dishCourse(l.dishId) ?? "main");
+    return side ? { ...l, qty: scaled.find((x) => x.dishId === l.dishId)?.qty ?? l.qty } : { ...l };
+  });
+  const qty = Math.ceil(extra / best.dish.serves);
+  const have = out.find((l) => l.dishId === best.dish.id);
+  if (have) have.qty += qty;
+  else out.push({ dishId: best.dish.id, qty });
+  return out;
+}
+
+function feeds(tools: GuardedTools, lines: Line[]): number {
+  const mains = lines.filter((l) => !SIDE.includes(tools.dishCourse(l.dishId) ?? "main"));
+  return (mains.length ? mains : lines).reduce((n, l) => n + (tools.dish(l.dishId)?.serves ?? 1) * l.qty, 0);
+}
+
+function scaleLines(tools: GuardedTools, lines: Line[], from: number, to: number): Line[] {
+  const f = to / from;
+  const out = lines.map((l) => {
+    const side = SIDE.includes(tools.dishCourse(l.dishId) ?? "main");
+    return { ...l, qty: Math.max(1, side ? Math.round(l.qty * f) : Math.ceil(l.qty * f - 1e-9)), side };
+  });
+  const mains = out.filter((l) => !l.side);
+  // Never fewer servings than people: top up the first main.
+  while (mains.length && mains.reduce((n, l) => n + (tools.dish(l.dishId)?.serves ?? 1) * l.qty, 0) < to) mains[0]!.qty++;
+  // And not more than one spare serving: trim mains from the last one while it still feeds everyone.
+  for (const l of [...mains].reverse()) {
+    while (l.qty > 1 && mains.reduce((n, x) => n + (tools.dish(x.dishId)?.serves ?? 1) * x.qty, 0) - (tools.dish(l.dishId)?.serves ?? 1) >= to) l.qty--;
+  }
+  return out.map(({ side: _s, ...l }) => l);
+}
+
+/** The swap keeps what the customer asked for: the named dish words, the protein, veg stays veg. */
+function sameKind(from: DishHit["dish"], to: DishHit["dish"], req: ParsedRequest): boolean {
+  if (from.course !== to.course && !(["main", "rice", "combo"].includes(from.course) && ["main", "rice", "combo"].includes(to.course))) return false;
+  // Words of the ask that are in the dish's own name stay in the new dish's name ("chicken biryani" stays one).
+  const kws = [...req.keywords, ...(req.dishForms ?? [])].filter((k) => from.name.toLowerCase().includes(k));
+  if (!kws.every((k) => to.name.toLowerCase().includes(k))) return false;
+  const protein = NONVEG_WORDS.filter((k) => from.name.toLowerCase().includes(k));
+  if (!protein.every((k) => to.name.toLowerCase().includes(k))) return false;
+  if (from.diet === "veg" && to.diet !== "veg") return false;
+  if (from.diet !== "veg" && to.diet === "veg" && !req.mixOk) return false;
+  return true;
+}
+
+function swapMains(tools: GuardedTools, s: Shown, rm: DishHit[], req: ParsedRequest, better: (from: DishHit["dish"], to: DishHit["dish"], fromServes: number) => number | undefined): Line[] | undefined {
+  let changed = false;
+  const out: Line[] = [];
+  for (const l of s.lines) {
+    const d = tools.dish(l.dishId);
+    if (!d || SIDE.includes(d.course)) {
+      out.push(l);
+      continue;
+    }
+    const need = d.serves * l.qty;
+    let best: { hit: DishHit; score: number } | undefined;
+    for (const h of rm) {
+      if (h.dish.id === d.id || !sameKind(d, h.dish, req)) continue;
+      const score = better(d, h.dish, need);
+      if (score !== undefined && (!best || score < best.score)) best = { hit: h, score };
+    }
+    if (best) {
+      changed = true;
+      const qty = Math.ceil(need / best.hit.dish.serves);
+      const same = out.find((x) => x.dishId === best!.hit.dish.id);
+      if (same) same.qty += qty;
+      else out.push({ dishId: best.hit.dish.id, qty });
+    } else out.push(l);
+  }
+  return changed ? out : undefined;
+}
+
+function changeSpice(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHit[], dir: 1 | -1, req: ParsedRequest, people: number): EditResult {
+  const { tools } = ctx;
+  const signal: TasteEditSignal = { type: dir > 0 ? "more_spicy" : "less_spicy" };
+  const facts = shown.map((s) => lineSpice(tools, s.lines));
+  const hot = Math.max(...facts.map((f) => f.hottest));
+  const mild = Math.min(...facts.map((f) => f.mildest));
+  const verb = dir > 0 ? "Spicier" : "Milder";
+  const chips = dir > 0 ? ["Even spicier", "Cheaper", "Add a drink"] : ["Even milder", "Cheaper", "Add a drink"];
+  if ((dir > 0 && hot >= 4) || (dir < 0 && hot <= 0)) {
+    return { reply: { text: dir > 0 ? "That's already the hottest there is." : "That's already no spice.", suggestions: ["Cheaper", "Something else"] }, signal };
+  }
+  // The asked spice window moves with the edit, so later words and "why this" stay true.
+  const window: NonNullable<ParsedRequest["spice"]> =
+    dir > 0 ? { min: Math.min(4, hot + 1) as 0, max: 4, target: Math.min(4, hot + 1) as 0, source: "said" } : { min: 0, max: Math.max(0, hot - 1) as 0, target: Math.max(0, hot - 1) as 0, source: "said" };
+  const budget = req.budgetPaise;
+
+  // 1. The same cards, with each main swapped for its hotter (milder) version at the same place.
+  const swapped: OptionCard[] = [];
+  const over: OptionCard[] = [];
+  for (const s of shown) {
+    const lines = swapMains(tools, s, menu(s.quote.restaurantId), req, (from, to) => {
+      const d = (to.spiceLevel - from.spiceLevel) * dir;
+      if (d <= 0) return undefined;
+      return d * 1000 + Math.abs(to.pricePaise - from.pricePaise) / 100;
+    });
+    if (!lines) continue;
+    const card = quoteCard(tools, s.quote.restaurantId, lines, people);
+    if (!card) continue;
+    const f = cardFacts(tools, card);
+    if (dir > 0 ? f.hottest <= hot && f.mildest <= mild : f.hottest >= hot) continue;
+    (budget && card.bill.grandTotalPaise > budget ? over : swapped).push(card);
+  }
+  // 2. Not enough: the same ask at other places, in the new spice window.
+  let cards = swapped;
+  let filtered: string | undefined;
+  if (cards.length < shown.length) {
+    const prevReq = tools.state.lastRequest;
+    const r = replyForRequest(ctx, { ...req, kind: "order", spice: window, different: false, lessSpicy: dir < 0, moreSpicy: dir > 0 });
+    tools.state.lastRequest = prevReq;
+    filtered = r.filtered;
+    for (const o of r.options ?? []) {
+      if (cards.length >= Math.max(1, shown.length) || cards.some((c) => c.restaurant.id === o.restaurant.id)) continue;
+      const f = cardFacts(tools, o);
+      if (dir > 0 ? f.hottest > hot : f.hottest < hot) cards = [...cards, o];
+    }
+  }
+  if (!cards.length && over.length) {
+    const c = [...over].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;
+    const q = tools.state.quotes.get(c.quoteId)!;
+    tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people };
+    const gap = Math.ceil((c.bill.grandTotalPaise - budget!) / 100) * 100;
+    return { reply: { text: `${verb} comes to ${rupees(c.bill.grandTotalPaise)} all in, ${rupees(gap)} over your ${rupees(budget!)}. Want it anyway?`, suggestions: ["Yes, show it", "No, keep it"] }, signal };
+  }
+  if (!cards.length) {
+    const main = shown[0]!.lines.map((l) => tools.dish(l.dishId)).find((d) => d && !SIDE.includes(d.course));
+    const what = shown.length === 1 && main ? main.name.replace(/\s*\(.*\)$/, "") : "option";
+    return {
+      reply: { text: `No ${dir > 0 ? "spicier" : "milder"} ${what} near you${budget ? ` under ${rupees(budget)}` : ""}; this one is ${SPICE_WORDS[dir > 0 ? hot : mild]}.`, suggestions: ["Cheaper", "Something else"] },
+      signal,
+    };
+  }
+  tools.state.lastRequest = { ...req, spice: window };
+  tools.state.lastOptionIds = cards.map((c) => c.optionId);
+  annotateWhy(tools, cards, { budgetPaise: budget, spice: window, people });
+  return {
+    reply: {
+      text: `${verb}: ${spiceSpan(cards.map((c) => cardFacts(tools, c)))} now. ${totalWords(cards)}`,
+      options: cards,
+      suggestions: chips,
+      ...(filtered ? { filtered } : {}),
+    },
+    signal,
+  };
+}
+
+function lineSpice(tools: GuardedTools, lines: Line[]): { hottest: number; mildest: number } {
+  const ds = lines.map((l) => tools.dish(l.dishId)).filter((d): d is NonNullable<typeof d> => !!d);
+  const mains = ds.filter((d) => !SIDE.includes(d.course));
+  const core = mains.length ? mains : ds;
+  return { hottest: Math.max(0, ...core.map((d) => d.spiceLevel)), mildest: Math.min(4, ...core.map((d) => d.spiceLevel)) };
+}
+
+function makeCheaper(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHit[], req: ParsedRequest, people: number): EditResult {
+  const { tools } = ctx;
+  const signal: TasteEditSignal = { type: "cheaper" };
+  const edited: Array<{ restaurantId: string; lines: Line[]; was: number }> = [];
+  for (const s of shown) {
+    const lines = swapMains(tools, s, menu(s.quote.restaurantId), req, (from, to, need) => {
+      const was = Math.ceil(need / from.serves) * from.pricePaise;
+      const now = Math.ceil(need / to.serves) * to.pricePaise;
+      if (now >= was) return undefined;
+      // Cheaper, not a different heat: at most one step, and never outside a spice cap the dish was inside.
+      if (Math.abs(to.spiceLevel - from.spiceLevel) > 1) return undefined;
+      if (req.spice && from.spiceLevel <= req.spice.max && to.spiceLevel > req.spice.max) return undefined;
+      if (req.spice && from.spiceLevel >= req.spice.min && to.spiceLevel < req.spice.min) return undefined;
+      // Closest spice first, then the smallest step down in price.
+      return 100_000 * Math.abs(to.spiceLevel - from.spiceLevel) + (was - now) / 100;
+    });
+    if (lines) edited.push({ restaurantId: s.quote.restaurantId, lines, was: s.quote.bill.grandTotalPaise });
+  }
+  const minWas = Math.min(...shown.map((s) => s.quote.bill.grandTotalPaise));
+  if (edited.length) {
+    const r = showEdited(ctx, edited, req, people, (cards) => `Cheaper: ${cards.length === 1 ? `${rupees(cards[0]!.bill.grandTotalPaise)} all in, was ${rupees(minWasFor(cards[0]!, edited, shown))}.` : "new totals are on the cards."}`, ["Even cheaper", "Add a drink", "Something else"], signal);
+    // Only show carts that really got cheaper (fees can move with the cart).
+    const opts = r.reply.options?.filter((o) => o.bill.grandTotalPaise < (edited.find((e) => e.restaurantId === o.restaurant.id)?.was ?? Infinity));
+    if (opts?.length) return { ...r, reply: { ...r.reply, options: opts } };
+    if (!r.reply.options) return r;
+  }
+  // Same dish nowhere cheaper at these places: the same ask elsewhere, cheaper than what is shown.
+  const prevIds = tools.state.lastOptionIds;
+  const prevReq = tools.state.lastRequest;
+  const r = replyForRequest(ctx, { ...req, kind: "order", cheaper: true, different: false });
+  const ok = (r.options ?? []).filter((o) => o.bill.grandTotalPaise < minWas);
+  if (!ok.length) {
+    tools.state.lastOptionIds = prevIds;
+    tools.state.lastRequest = prevReq;
+    return { reply: { text: `That's already the cheapest way to get it near you (${rupees(minWas)} all in).`, suggestions: ["Something else", "Something light"] }, signal };
+  }
+  tools.state.lastOptionIds = ok.map((o) => o.optionId);
+  annotateWhy(tools, ok, { budgetPaise: req.budgetPaise, spice: req.spice, people });
+  return { reply: { text: `Cheaper: ${ok.length === 1 ? `${rupees(ok[0]!.bill.grandTotalPaise)} all in, at ${ok[0]!.restaurant.name}.` : "new totals are on the cards."}`, options: ok, suggestions: ["Even cheaper", "Add a drink", "Something else"] }, signal };
+}
+
+function minWasFor(card: OptionCard, edited: Array<{ restaurantId: string; was: number }>, shown: Shown[]): number {
+  return edited.find((e) => e.restaurantId === card.restaurant.id)?.was ?? Math.min(...shown.map((s) => s.quote.bill.grandTotalPaise));
+}
+
+export { formatEta };

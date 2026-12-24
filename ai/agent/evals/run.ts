@@ -4,6 +4,7 @@
 //   npm run eval -w @newworld/agent -- --set sealed-v1           # Julie's first sealed set (now dev data), rules, free
 //   npm run eval -w @newworld/agent -- --set sealed-v2           # Julie's second sealed set (now dev data), rules, free
 //   npm run eval -w @newworld/agent -- --set language            # language-layer cases (Hinglish, typos, groups), rules, free
+//   npm run eval -w @newworld/agent -- --set round4              # round 4: honest replies, asked-for dish, edits by talking, why this
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
@@ -222,6 +223,7 @@ const summary = {
   offMenuDishes: sum("offMenu"),
   unbackedTotals: sum("unbackedTotals"),
   unbackedMoneyInText: sum("unbackedMoneyText"),
+  honestyViolations: sum("honestyViolations"),
   latencyMs: { median: quantile(allMs, 0.5), p95: quantile(allMs, 0.95), max: Math.max(0, ...allMs) },
   timeToFirstReplyMs: { median: quantile(firstMs, 0.5), p95: quantile(firstMs, 0.95) },
   modelCalls: rows.reduce((n, r) => n + r.modelCalls, 0),

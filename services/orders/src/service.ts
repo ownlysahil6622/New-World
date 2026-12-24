@@ -7,10 +7,18 @@
 //   awaiting payment, and replaying the same payment outcome all return the current state.
 // - The agent's last possible step is placeOrder. Only confirmOrder creates a payment,
 //   and only simulatePayment can mark it paid. Neither is exposed as an agent tool.
+// - Wallet (round 4, docs/decisions/0003): reportIssue credits it once per delivered order;
+//   every quote uses what is available automatically; it is debited only when a payment
+//   succeeds. Credit on an order awaiting payment is held, so two open payments can never
+//   spend the same rupee twice.
 import { OrdersError } from "./errors.ts";
 import {
   CONFIRM_TTL_MS,
+  ISSUE_KINDS,
   QUOTE_TTL_MS,
+  applyCredit,
+  creditForIssue,
+  preCreditTotalPaise,
   SERVICE_RADIUS_KM,
   computeBill,
   computeEta,
@@ -30,6 +38,7 @@ import type {
   Diet,
   Dish,
   DishHit,
+  IssueKind,
   LatLng,
   MenuSearchQuery,
   Order,
@@ -40,6 +49,7 @@ import type {
   Payment,
   Quote,
   QuoteLine,
+  ReportIssueResponse,
   Restaurant,
   Rider,
   SeedCustomersFile,
@@ -51,6 +61,8 @@ import type {
   TasteInsights,
   TasteProfile,
   Usual,
+  WalletEntry,
+  WalletResponse,
 } from "./types.ts";
 
 export const BUSINESS_NAME = "New World Foods (placeholder)" as const;
@@ -98,6 +110,14 @@ export interface OrdersServiceImpl extends OrdersService {
   exportState(): OrdersStateSnapshot;
   /** Replaces the mutable state with one from exportState(). The catalogue stays from the seed. */
   importState(snapshot: OrdersStateSnapshot): void;
+  /**
+   * "Something wrong?" on a delivered order: instant wallet credit (rules in pricing.ts).
+   * Only the order's own customer (else not_found), only once it is delivered (not_delivered),
+   * only once per order (already_reported). Bad kind or note: bad_request.
+   */
+  reportIssue(customerId: string, orderId: string, kind: IssueKind, note?: string): ReportIssueResponse;
+  /** The customer's wallet: balance and entries, newest first. Unknown customer: not_found. */
+  getWallet(customerId: string): WalletResponse;
 }
 
 export interface ServiceArea {
@@ -188,12 +208,23 @@ function tokens(s: string): string[] {
     .map((t) => (t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t));
 }
 
+// Fake riders. Phone numbers are masked and fake: the app never shows or stores a real one.
 const RIDERS: Rider[] = [
-  { name: "Ravi", vehicle: "Scooter KA 01 AB 1234 (fake)" },
-  { name: "Imran", vehicle: "Scooter KA 03 MN 4521 (fake)" },
-  { name: "Lakshmi", vehicle: "E-bike KA 05 EV 7788 (fake)" },
-  { name: "Suresh", vehicle: "Scooter KA 51 HX 3090 (fake)" },
+  { name: "Ravi", vehicle: "Scooter KA 01 AB 1234 (fake)", phoneMasked: "+91 9•••• ••321" },
+  { name: "Imran", vehicle: "Scooter KA 03 MN 4521 (fake)", phoneMasked: "+91 9•••• ••457" },
+  { name: "Lakshmi", vehicle: "E-bike KA 05 EV 7788 (fake)", phoneMasked: "+91 9•••• ••802" },
+  { name: "Suresh", vehicle: "Scooter KA 51 HX 3090 (fake)", phoneMasked: "+91 9•••• ••163" },
 ];
+const MAX_NOTE_CHARS = 280;
+const MAX_WALLET_ENTRIES = 50;
+
+const ISSUE_WORDS: Record<IssueKind, string> = {
+  missing_item: "Missing item",
+  wrong_item: "Wrong item",
+  spilled: "Spilled or damaged",
+  quality: "Food quality",
+  late: "Late delivery",
+};
 
 // ---------------------------------------------------------------------------
 // Internal state
@@ -209,6 +240,12 @@ interface OrderRecord {
   speed?: number;
 }
 
+interface Wallet {
+  balancePaise: number;
+  /** Newest first. */
+  entries: WalletEntry[];
+}
+
 interface State {
   cat: Catalogue;
   customers: Map<string, Customer>;
@@ -219,6 +256,8 @@ interface State {
   payments: Map<string, Payment>;
   /** Taste-learning counters per customer (see taste.ts). */
   taste: Map<string, TasteMemory>;
+  /** Wallet per customer (round 4). Missing in state saved before round 4: starts empty. */
+  wallets: Map<string, Wallet>;
 }
 
 function trackingSpeedFromEnv(): number {
@@ -277,6 +316,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       orderByQuote: new Map(),
       payments: new Map(),
       taste: new Map(),
+      wallets: new Map(),
     };
   }
 
@@ -330,6 +370,38 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     return r;
   }
 
+  function walletOf(customerId: string): Wallet {
+    let w = s.wallets.get(customerId);
+    if (!w) {
+      w = { balancePaise: 0, entries: [] };
+      s.wallets.set(customerId, w);
+    }
+    return w;
+  }
+
+  function addWalletEntry(w: Wallet, entry: WalletEntry): void {
+    w.balancePaise = Math.max(0, w.balancePaise + entry.amountPaise);
+    w.entries.unshift(entry);
+    if (w.entries.length > MAX_WALLET_ENTRIES) w.entries.length = MAX_WALLET_ENTRIES;
+  }
+
+  /**
+   * Credit this customer can use on a new bill: the balance minus credit already held by their
+   * other orders that are awaiting payment (so two open payments cannot spend it twice).
+   */
+  function availableCredit(customerId: string, exceptOrderId?: string): number {
+    const balance = s.wallets.get(customerId)?.balancePaise ?? 0;
+    if (balance <= 0) return 0;
+    let held = 0;
+    for (const rec of s.orders.values()) {
+      const o = rec.order;
+      if (o.customerId !== customerId || o.id === exceptOrderId) continue;
+      sync(rec); // an expired payment no longer holds credit
+      if (o.status === "awaiting_payment") held += o.bill.creditPaise ?? 0;
+    }
+    return Math.max(0, balance - held);
+  }
+
   /** Diet + allergen check against the customer's profile (and any extra exclusions). */
   function dishConflict(dish: Dish, diet: Diet, allergens: readonly Allergen[], strict?: { jain?: boolean; vegan?: boolean }): string | undefined {
     if (!dietAllows(diet, dish.diet)) return `${dish.name} is ${dish.diet.replace("_", "-")}, which does not fit a ${diet.replace("_", "-")} diet.`;
@@ -377,6 +449,12 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   function sync(rec: OrderRecord): void {
     const o = rec.order;
     const t = now();
+    // State saved before round 4: riders had no masked phone, delivered orders no deliveredAt.
+    if (o.rider && !o.rider.phoneMasked) o.rider.phoneMasked = RIDERS.find((r) => r.name === o.rider!.name)?.phoneMasked ?? RIDERS[0]!.phoneMasked;
+    if (o.status === "delivered" && !o.deliveredAt) {
+      const ev = o.timeline.find((e) => e.status === "delivered");
+      if (ev) o.deliveredAt = ev.at;
+    }
     const confirmBy = Date.parse(o.confirmBy);
     if (
       (o.status === "awaiting_confirmation" || o.status === "awaiting_payment" || o.status === "payment_failed") &&
@@ -400,6 +478,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       if (at > t) break;
       if (!have.has(step.status)) o.timeline.push(event(step.status, at, step.message));
       o.status = step.status;
+      if (step.status === "delivered" && !o.deliveredAt) o.deliveredAt = iso(at);
     }
     if (o.status === "delivered" && !rec.addedToHistory) {
       rec.addedToHistory = true;
@@ -408,7 +487,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         orderId: o.id,
         restaurantId: o.restaurantId,
         lines: o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
-        grandTotalPaise: o.bill.grandTotalPaise,
+        // What the order was worth (credit is a payment, not a cheaper meal): "Order again" and usuals stay honest.
+        grandTotalPaise: preCreditTotalPaise(o.bill),
         placedAt: o.createdAt,
       });
       c?.orderHistory.sort((a, b) => b.placedAt.localeCompare(a.placedAt));
@@ -418,7 +498,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           type: "delivered_order",
           restaurantName: r.name,
           cuisines: r.cuisines,
-          grandTotalPaise: o.bill.grandTotalPaise,
+          // Learn the budget from what the order was worth, not what credit left to pay.
+          grandTotalPaise: preCreditTotalPaise(o.bill),
           lines: o.lines.flatMap((l) => {
             const d = s.cat.dishes.get(l.dishId);
             return d ? [{ name: d.name, qty: l.qty, spiceLevel: d.spiceLevel, course: d.course, serves: d.serves }] : [];
@@ -706,7 +787,11 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         customerId: c.id,
         restaurantId: r.id,
         lines: qLines,
-        bill: computeBill({ itemTotalPaise: itemTotal, packagingFeePaise: r.packagingFeePaise, distanceKm: km }),
+        // Wallet credit comes off automatically (spent only when a payment succeeds).
+        bill: applyCredit(
+          computeBill({ itemTotalPaise: itemTotal, packagingFeePaise: r.packagingFeePaise, distanceKm: km }),
+          availableCredit(c.id),
+        ),
         eta: computeEta(r.prepTimeMinutes, km),
         deliverTo: structuredClone(c.address),
         createdAt: iso(t),
@@ -799,6 +884,22 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         const conflict = d ? profileConflict(d, cust.tasteProfile) : undefined;
         if (conflict) throw new OrdersError("allergen_conflict", `${conflict} Your profile changed since this bill was made, so I won't take payment for it.`);
       }
+      // Credit on the bill must still be there: another order may have used it since the quote.
+      // Never raise the credit here (the card the customer saw stays the most they pay for credit).
+      const usedCredit = o.bill.creditPaise ?? 0;
+      if (usedCredit > 0) {
+        const avail = availableCredit(customerId, o.id);
+        if (avail < usedCredit) {
+          o.bill = applyCredit(o.bill, avail);
+          o.timeline.push(
+            event(
+              "awaiting_confirmation",
+              t,
+              `Some of your credit was used on another order, so this one is now ${formatRupees(o.bill.grandTotalPaise)}.`,
+            ),
+          );
+        }
+      }
       const payment: Payment = {
         id: newId("pay"),
         orderId: o.id,
@@ -844,7 +945,18 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       o.status = "paid";
       rec.paidAtMs = t;
       o.rider = { ...RIDERS[parseInt(stableHash(o.id), 36) % RIDERS.length]! };
-      o.timeline.push(event("paid", t, `Paid ${formatRupees(p.amountPaise)} to ${BUSINESS_NAME} (simulated, no real money).`));
+      // The wallet is spent here and only here: a failed or expired payment spends nothing.
+      const credit = o.bill.creditPaise ?? 0;
+      if (credit > 0) {
+        addWalletEntry(walletOf(o.customerId), {
+          at: iso(t),
+          amountPaise: -credit,
+          reason: `Used on your order from ${o.restaurantName}`,
+          orderId: o.id,
+        });
+      }
+      const fromCredit = credit > 0 ? ` (plus ${formatRupees(credit)} from your credit)` : "";
+      o.timeline.push(event("paid", t, `Paid ${formatRupees(p.amountPaise)}${fromCredit} to ${BUSINESS_NAME} (simulated, no real money).`));
       sync(rec);
       return structuredClone({ order: o, payment: p });
     },
@@ -917,6 +1029,40 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       rec.speed = speed === "fast" ? Math.max(service.trackingSpeed, rec.order.eta.minMinutes) : 1;
       sync(rec);
       return structuredClone({ order: rec.order, payment: p! });
+    },
+
+    reportIssue(customerId, orderId, kind, note) {
+      if (!ISSUE_KINDS.includes(kind)) throw new OrdersError("bad_request", `kind must be one of: ${ISSUE_KINDS.join(", ")}.`);
+      if (note !== undefined && note !== null && typeof note !== "string") throw new OrdersError("bad_request", "note must be text.");
+      const rec = mustOrderFor(orderId, customerId); // not_found for unknown and for someone else's
+      const o = rec.order;
+      if (o.status !== "delivered")
+        throw new OrdersError("not_delivered", "You can report a problem once the order is delivered.");
+      if (o.issue)
+        throw new OrdersError("already_reported", "You already told us about this order. The credit is in your wallet.");
+      const t = iso(now());
+      const creditPaise = creditForIssue(kind, o.bill);
+      const cleanNote = typeof note === "string" ? note.trim().slice(0, MAX_NOTE_CHARS) : "";
+      o.issue = { kind, creditPaise, at: t, ...(cleanNote && { note: cleanNote }) };
+      const w = walletOf(customerId);
+      if (creditPaise > 0) {
+        addWalletEntry(w, { at: t, amountPaise: creditPaise, reason: `${ISSUE_WORDS[kind]}, order from ${o.restaurantName}`, orderId: o.id });
+      }
+      return {
+        creditPaise,
+        message:
+          creditPaise > 0
+            ? `Sorry about that. ${formatRupees(creditPaise)} is in your wallet and comes off your next order automatically.`
+            : "Sorry about that. Thanks for telling us.",
+        walletPaise: w.balancePaise,
+      };
+    },
+
+    getWallet(customerId) {
+      mustCustomer(customerId);
+      syncCustomer(customerId);
+      const w = s.wallets.get(customerId);
+      return structuredClone({ balancePaise: w?.balancePaise ?? 0, entries: w?.entries ?? [] });
     },
 
     reset() {

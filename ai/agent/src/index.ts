@@ -9,6 +9,8 @@ import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollow
 import { llmTurn } from "./llm.ts";
 import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
 import { proactiveNudge, type Nudge } from "./nudge.ts";
+import { editReply } from "./edit.ts";
+import { annotateWhy } from "./why.ts";
 
 export const MODELS = {
   /** Legacy tool loop (AGENT_MODE=llm): Sonnet searches, builds carts and shows options itself. */
@@ -133,10 +135,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
   function confirmationReply(tools: GuardedTools, quoteId: string, lead: string): AgentReply {
     const confirmation = tools.placeOrder(quoteId);
-    return {
-      text: `${lead} ${rupees(confirmation.bill.grandTotalPaise)} all in, arriving in ${formatEta(confirmation)}. Tap Pay with UPI to confirm. Nothing is charged until you do.`,
-      confirmation,
-    };
+    const total = confirmation.bill.grandTotalPaise;
+    // Fully covered by wallet credit: the button says "Place order", there is no UPI step (review r4).
+    const text =
+      total === 0
+        ? `${lead} Your credit covers it all, arriving in ${formatEta(confirmation)}. Tap Place order to confirm. Nothing is used until you do.`
+        : `${lead} ${rupees(total)} all in, arriving in ${formatEta(confirmation)}. Tap Pay with UPI to confirm. Nothing is charged until you do.`;
+    return { text, confirmation };
   }
 
   function noteTap(state: ConversationState, what: string) {
@@ -209,7 +214,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         } else {
           try {
             const nq = tools.quote(tools.buildCart(q.restaurantId, rest.map((l) => ({ dishId: l.dishId, qty: l.qty }))).id);
-            const card = tools.hydrateOption(nq.id, headlineFor({ lines: nq.lines }, 1), `Without ${gone.name}, ${rupees(nq.bill.grandTotalPaise)} all in, ${formatEta(nq)}`);
+            const card = tools.hydrateOption(nq.id, headlineFor({ lines: nq.lines }, 1), "");
+            const last = state.lastRequest as ParsedRequest | undefined;
+            annotateWhy(tools, [card], { budgetPaise: last?.budgetPaise, spice: last?.spice, people: last?.people ?? 1 });
             state.lastOptionIds = [card.optionId];
             reply = {
               text: `Without ${gone.name}: ${rupees(nq.bill.grandTotalPaise)} all in. Tap This one to order.`,
@@ -227,9 +234,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const parsed = parseRequest(text, customer.tasteProfile.spiceLevel);
       const pickId = parsed.kind === "pick" ? state.lastOptionIds[(parsed.pick ?? 1) - 1] : undefined;
       const pick = pickId ? state.options.get(pickId) : undefined;
+      // Round 4: "spicier", "add a coke", "no naan", "one more", "cheaper" edit the cards on screen,
+      // in code, in every mode (free, no model call). Picks only open the bill; nothing here pays.
+      const edit = pick ? undefined : editReply({ tools, packagingPaise, prepMinutes }, text);
       if (pick) {
+        state.pending = undefined;
         reply = confirmationReply(tools, pick.quoteId, "Done.");
         noteTap(state, `option ${pickId} (in words)`);
+      } else if (edit) {
+        reply = edit.reply;
+        signal = edit.signal;
       } else if (setting === "claude") {
         const before = state.lastRequest as ParsedRequest | undefined;
         try {
@@ -262,6 +276,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const r = await llmTurn(client, model, tools, text);
           // The model is told budgets are hard caps; code makes sure (see capToBudget).
           reply = capToBudget(tools, r.reply, parsed.budgetPaise);
+          if (reply.options?.length) annotateWhy(tools, reply.options, { budgetPaise: parsed.budgetPaise, spice: parsed.spice, people: parsed.people ?? 1 });
           usage = r.usage;
           turnMode = "llm";
           engine = "llm";
