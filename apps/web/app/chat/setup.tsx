@@ -152,7 +152,7 @@ function AreaQ({ d, set, info }: { d: Draft; set: (d: Draft) => void; info: Setu
       <legend className="t-headline">Where should we deliver?</legend>
       <p className="t-caption ink3 setup__note">Areas in Bengaluru our kitchens cover.</p>
       {info ? (
-        <div className="opts">
+        <div className="opts opts--wide">
           {info.areas.map((a) => (
             <label key={a.area} className="choice">
               <input type="radio" name="area" value={a.area} checked={d.area === a.area} onChange={() => set({ ...d, area: a.area })} />

@@ -67,7 +67,7 @@
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   color: #F8F2EA;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -78,4 +78,16 @@
   inset: -10%;
   width: 120%;
   height: 120%;
+}
+
+/* The "Illustration" pill is for large tiles only (hero, option card, dish sheet). A grid of small cards
+   (Browse) would repeat it eight times; there the accessible "Photo coming soon" is enough. The tile is
+   its own size container (it is always sized by its parent: width 100% or inset 0). */
+.tile.tile--drawn.tile--card[data-family] {
+  container-type: inline-size;
+}
+@container (max-width: 279px) {
+  .tile.tile--drawn[data-family] .tile__label {
+    display: none;
+  }
 }

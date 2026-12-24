@@ -101,7 +101,7 @@ export function DishSheet({
         <div className="sheet__scroll" ref={scroller}>
           <div className="dish__art">
             {dish ? (
-              <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} veg={dish.diet === "veg"} />
+              <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} diet={dish.diet} />
             ) : (
               <i className="sk sk--fill" />
             )}

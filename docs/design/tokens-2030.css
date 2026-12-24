@@ -14,14 +14,14 @@
   --nw-font-num: var(--nw-font); /* always with font-variant-numeric: tabular-nums on money and time */
 
   /* size / line-height / weight / tracking. opsz follows size automatically (font-optical-sizing: auto). */
-  --nw-hero-size: 64px;     --nw-hero-lh: 0.92;    --nw-hero-wght: 720;    --nw-hero-track: -0.05em;   /* totals, countdown */
-  --nw-display-size: 42px;  --nw-display-lh: 1.0;  --nw-display-wght: 700; --nw-display-track: -0.04em; /* the moment's question */
-  --nw-title-size: 28px;    --nw-title-lh: 1.05;   --nw-title-wght: 660;   --nw-title-track: -0.03em;   /* dish name on a surface */
-  --nw-headline-size: 20px; --nw-headline-lh: 1.15; --nw-headline-wght: 600; --nw-headline-track: -0.015em;
-  --nw-body-size: 17px;     --nw-body-lh: 1.4;     --nw-body-wght: 420;    --nw-body-track: -0.005em;
-  --nw-label-size: 15px;    --nw-label-lh: 1.25;   --nw-label-wght: 580;   --nw-label-track: 0;
-  --nw-caption-size: 13px;  --nw-caption-lh: 1.3;  --nw-caption-wght: 520; --nw-caption-track: 0.005em; /* smallest text allowed */
-  --nw-eyebrow-size: 12px;  --nw-eyebrow-lh: 1.2;  --nw-eyebrow-wght: 680; --nw-eyebrow-track: 0.09em;  /* uppercase */
+  --nw-hero-size: 4rem;     --nw-hero-lh: 0.92;    --nw-hero-wght: 720;    --nw-hero-track: -0.05em;   /* totals, countdown */
+  --nw-display-size: 2.625rem;  --nw-display-lh: 1.0;  --nw-display-wght: 700; --nw-display-track: -0.04em; /* the moment's question */
+  --nw-title-size: 1.75rem;    --nw-title-lh: 1.05;   --nw-title-wght: 660;   --nw-title-track: -0.03em;   /* dish name on a surface */
+  --nw-headline-size: 1.25rem; --nw-headline-lh: 1.15; --nw-headline-wght: 600; --nw-headline-track: -0.015em;
+  --nw-body-size: 1.0625rem;     --nw-body-lh: 1.4;     --nw-body-wght: 420;    --nw-body-track: -0.005em;
+  --nw-label-size: 0.9375rem;    --nw-label-lh: 1.25;   --nw-label-wght: 580;   --nw-label-track: 0;
+  --nw-caption-size: 0.8125rem;  --nw-caption-lh: 1.3;  --nw-caption-wght: 520; --nw-caption-track: 0.005em; /* smallest text allowed */
+  --nw-eyebrow-size: 0.75rem;  --nw-eyebrow-lh: 1.2;  --nw-eyebrow-wght: 680; --nw-eyebrow-track: 0.09em;  /* uppercase */
 
   /* ---------- Space (4 grid) ---------- */
   --nw-s1: 4px; --nw-s2: 8px; --nw-s3: 12px; --nw-s4: 16px; --nw-s5: 20px; --nw-s6: 24px;

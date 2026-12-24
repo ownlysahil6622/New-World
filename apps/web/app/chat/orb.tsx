@@ -75,12 +75,15 @@ export function LivePill({
   minutes,
   progress,
   delivered,
+  stage,
   expanded,
   onClick,
 }: {
   minutes: number | null;
   progress: number;
   delivered: boolean;
+  /** The order's real step ("Cooking", "On the way"): the pill never says more than is true. */
+  stage?: string;
   expanded?: boolean;
   onClick: () => void;
 }) {
@@ -89,7 +92,7 @@ export function LivePill({
   const time = delivered ? "Here" : minutes === null ? "…" : `${minutes} min`;
   const label = delivered
     ? `Your food is at the door. ${expanded ? "Close tracker" : "Open tracker"}`
-    : `Order on the way${minutes !== null ? `, about ${minutes} minutes` : ""}. ${expanded ? "Close tracker" : "Open tracker"}`;
+    : `Order: ${(stage ?? "on the way").toLowerCase()}${minutes !== null ? `, about ${minutes} minutes` : ""}. ${expanded ? "Close tracker" : "Open tracker"}`;
   return (
     <button type="button" className="live" data-expanded={expanded || undefined} onClick={onClick} aria-label={label}>
       <span className="live__ring" aria-hidden="true">
@@ -98,7 +101,7 @@ export function LivePill({
           <circle cx="13" cy="13" r="11" fill="none" stroke={delivered ? "#6FE39A" : "#FFB43E"} strokeWidth="3" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} />
         </svg>
       </span>
-      {expanded && <span className="live__what">{delivered ? "Delivered" : "On the way"}</span>}
+      {expanded && <span className="live__what">{delivered ? "Delivered" : stage ?? "On the way"}</span>}
       <b className="num">{time}</b>
       {expanded && (
         <svg className="live__chev" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">

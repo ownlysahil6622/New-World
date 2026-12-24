@@ -86,7 +86,7 @@ export function ReportIssue({
       {done !== null ? (
         <div className="report__done" role="status">
           <p className="t-hero num">{rupees(done)}</p>
-          <p className="t-body ink2">Credit added. It comes off your next order by itself.</p>
+          <p className="t-body ink2">It comes off your next order by itself.</p>
         </div>
       ) : (
         <>

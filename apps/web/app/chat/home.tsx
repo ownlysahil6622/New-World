@@ -109,19 +109,21 @@ export function ProactiveCard({
   children?: ReactNode;
 }) {
   const main = nudge.lines[0];
+  // The serving note ("(Serves 2)") is in the line under the question; the question stays short.
+  const question = nudge.question.replace(/\s*\([^)]*\)/g, "");
   const diff = nudge.lastTotalPaise !== undefined ? nudge.grandTotalPaise - nudge.lastTotalPaise : 0;
   return (
     <>
       <article className="moment" aria-labelledby="hero-q">
         <div className="moment__art">
-          {main && <DishTile name={main.name} family={familyFor(main.name, nudge.restaurant.cuisines)} veg={main.diet === "veg"} restaurantName={nudge.restaurant.name} />}
+          {main && <DishTile name={main.name} family={familyFor(main.name, nudge.restaurant.cuisines)} diet={main.diet} restaurantName={nudge.restaurant.name} />}
         </div>
         <div className="moment__text">
           <p className="t-eyebrow moment__eyebrow">
             {nudge.eyebrow} · {nudge.restaurant.area}
           </p>
-          <h2 id="hero-q" className="t-display">
-            {nudge.question}
+          <h2 id="hero-q" className="t-display" data-long={question.length > 26 ? "" : undefined}>
+            {question}
           </h2>
           <p className="moment__meta">
             {main && <DietMark diet={main.diet} />}

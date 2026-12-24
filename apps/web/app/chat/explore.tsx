@@ -3,7 +3,7 @@
 // The tap path next to talking (round 3). Same cards, marks and bill rules as the chat.
 // Data: one catalogue call (lib/shop.ts); search and filters run on the phone, so they're instant.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Course } from "@newworld/orders/types";
+import type { Course, Diet } from "@newworld/orders/types";
 import { shopApi, type CatalogueRestaurant, type MenuDish, type PastOrder } from "../../lib/api";
 import type { CatalogueResponse } from "../../lib/shop";
 import { allergenWords, etaRange, rupees } from "../../lib/format";
@@ -165,10 +165,10 @@ function cuisineGroups(cuisines: string[]): CuisineGroup[] {
  * The restaurant's own dish for its tile (Jony's art draws the dish, not just the cuisine). Only from
  * dishes this customer can eat: a veg customer never sees chicken art on a biryani place.
  */
-function signatureDish(r: CatalogueRestaurant, vegOnly: boolean): { name: string; veg: boolean } {
+function signatureDish(r: CatalogueRestaurant, vegOnly: boolean): { name: string; veg: boolean; diet?: Diet } {
   const ok = r.dishes.filter((d) => d.available && !d.hiddenFor);
   const d = ok.find((x) => x.course === "main" || x.course === "rice" || x.course === "combo") ?? ok[0];
-  if (d) return { name: d.name, veg: d.diet === "veg" };
+  if (d) return { name: d.name, veg: d.diet === "veg", diet: d.diet };
   return { name: r.cuisines[0] ?? r.name, veg: vegOnly };
 }
 
@@ -461,7 +461,7 @@ export function Explore({
                             }}
                           >
                             <span className="place__art" aria-hidden="true">
-                              <DishTile name={sig.name} veg={sig.veg} family={familyFor(sig.name, r.cuisines)} size="small" />
+                              <DishTile name={sig.name} veg={sig.veg} diet={sig.diet} family={familyFor(sig.name, r.cuisines)} size="small" />
                             </span>
                             <span className="place__body">
                               <span className="t-label">{r.name}</span>
@@ -589,7 +589,7 @@ function Menu({
   return (
     <div className="menu">
       <div className="menu__art">
-        <DishTile name={sig.name} veg={sig.veg} family={familyFor(sig.name, r.cuisines)} restaurantName={r.name} />
+        <DishTile name={sig.name} veg={sig.veg} diet={sig.diet} family={familyFor(sig.name, r.cuisines)} restaurantName={r.name} />
       </div>
       <p className="t-label ink2 num">
         {r.cuisines.map(cap).join(", ")} · {etaRange(r.eta)}

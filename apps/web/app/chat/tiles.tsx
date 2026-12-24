@@ -2,43 +2,15 @@
 // Honest dish tiles (spec 2030 §5, Ember direction docs/design/2030-visual-direction.md): a deep cuisine
 // field, the dish drawn from above and cropped edge to edge, the dish name and an "Illustration" label.
 // It is drawn, never a fake photo. Sizes: card (2:1, also the hero and the dish sheet) and small (56px).
+// The "Illustration" pill shows only on large tiles (tiles.css, container query); every tile keeps the
+// accessible "Photo coming soon".
 import { useId, useState, type ReactNode } from "react";
 import type { Photo } from "@newworld/orders/types";
 import "./tiles.css";
+// Which drawing a dish gets (and the veg / egg trust rule) lives in art.ts, so it is tested over the menu.
+import { chooseArt, dietOf, type ArtChoice, type Chunk, type Diet, type Family } from "./art.ts";
 
-export type Family =
-  | "biryani"
-  | "south"
-  | "tandoor"
-  | "wok"
-  | "italian"
-  | "healthy"
-  | "thali"
-  | "chaat"
-  | "cafe"
-  | "sweet"
-  | "neutral";
-
-// First match wins. Dish words come before restaurant cuisines.
-const WORDS: Array<[Family, RegExp]> = [
-  ["biryani", /biryani|pulao|mughlai|haleem|handi|korma|phirni/],
-  ["chaat", /chaat|pani ?puri|golgappa|bhel|sev puri|vada pav|pav bhaji|street food|kachori|samosa/],
-  ["sweet", /dessert|sweet|rasmalai|gulab|jamun|kheer|halwa|payasam|jalebi|rasgulla|barfi|ladoo|kulfi|brownie|cake/],
-  ["cafe", /coffee|chai|tea|cafe|breakfast|continental|sandwich|toast|pancake|omelette|egg bhurji|croissant/],
-  ["south", /dosa|idli|vada|uttapam|appam|sambar|rasam|pongal|bath|kerala|andhra|gongura|chettinad|coastal|mangalorean|seafood|fish|prawn|ghee roast|parotta|neer|south indian|meals/],
-  ["wok", /noodle|hakka|manchurian|fried rice|chilli|schezwan|momo|thai|curry bowl|pad |pan-asian|chinese|indo-chinese|wok|dim sum|ramen/],
-  ["italian", /pizza|pasta|garlic bread|italian|lasagne|risotto|margherita/],
-  ["healthy", /salad|bowl|healthy|quinoa|smoothie|millet|sprout/],
-  ["thali", /thali|gujarati|rajasthani|jain|dal baati|dhokla|khichdi|undhiyu/],
-  ["tandoor", /tikka|kebab|kabab|tandoor|naan|kulcha|roti|dal makhani|butter|paneer|punjabi|north indian|seekh|chole|rajma|sigri/],
-];
-
-export function familyFor(...texts: Array<string | string[] | undefined>): Family {
-  const hay = texts.flat().filter(Boolean).join(" ").toLowerCase();
-  for (const [f, re] of WORDS) if (re.test(hay)) return f;
-  return "neutral";
-}
-
+export { familyFor, type Diet, type Family } from "./art.ts";
 
 // ---------- Dish art: "Ember" top-down illustrations on a 120 grid ----------
 // Seen from above, like a table: vessel, food, garnish, a soft shadow and one light from the top left.
@@ -157,10 +129,6 @@ const scatter = (n: number, rad: number, cx = 60, cy = 60) =>
     return [f1(cx + Math.cos(a) * d), f1(cy + Math.sin(a) * d), Math.round(rnd() * 180)] as const;
   });
 
-// Veg dishes never show meat: the leg piece is drawn only when the name says chicken or mutton.
-const MEAT = /chicken|mutton|lamb|beef|pepperoni|mughlai|non-veg/;
-const VEG_PIECE = /paneer|soya|chaap|dahi|veg|tofu|gobi|mushroom|aloo/;
-
 const Paneer = ({ x, y, rot = 0, s = 1 }: { x: number; y: number; rot?: number; s?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`}>
     <rect x="-4.5" y="-4" width="9" height="8" rx="1.8" fill="#FBEFD6" />
@@ -265,7 +233,22 @@ function idli() {
   );
 }
 
-function curry(gravy: string, kind: "curry" | "soup" | "sweet" = "curry", chunk?: string) {
+const CHUNK: Record<Exclude<Chunk, "egg">, string> = {
+  paneer: "#FBEFD6",
+  meat: "#B4501F",
+  darkMeat: "#5A2010",
+  veg: "#E8A93A",
+};
+
+/** Half a boiled egg, seen from above. Only an egg or non-veg dish ever gets this. */
+const EggHalf = ({ x, y, rot = 0 }: { x: number; y: number; rot?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${rot})`}>
+    <ellipse cx="0" cy="0" rx="9" ry="6.6" fill="#FFFDF6" />
+    <ellipse cx=".6" cy=".4" rx="4.4" ry="3.6" fill="#F4A21E" />
+  </g>
+);
+
+function curry(gravy: string, kind: "curry" | "soup" | "sweet" = "curry", chunk?: Chunk) {
   const rim = kind === "sweet" ? "#EDE8F0" : kind === "soup" ? CERAMIC : "#2E2925";
   return (
     <>
@@ -273,10 +256,16 @@ function curry(gravy: string, kind: "curry" | "soup" | "sweet" = "curry", chunk?
       {kind === "curry" && (
         <>
           <path d="M42 54q10-10 22-4q10 6 4 14" fill="none" stroke="#FFF6E5" strokeWidth="2.6" strokeLinecap="round" opacity=".75" />
-          {chunk && (
+          {chunk === "egg" && (
+            <g>
+              <EggHalf x={48} y={56} rot={-20} />
+              <EggHalf x={70} y={66} rot={15} />
+            </g>
+          )}
+          {chunk && chunk !== "egg" && (
             <g>
               {scatter(5, 22).map(([x, y, r], i) => (
-                <rect key={`c${i}`} x={x - 4.5} y={y - 4} width="9" height="8" rx="2" fill={chunk} transform={`rotate(${r} ${x} ${y})`} />
+                <rect key={`c${i}`} x={x - 4.5} y={y - 4} width="9" height="8" rx="2" fill={CHUNK[chunk]} transform={`rotate(${r} ${x} ${y})`} />
               ))}
             </g>
           )}
@@ -611,7 +600,7 @@ function cup(surface = "#8A4F2A", crema = "#C68C58") {
   );
 }
 
-function breakfast(pancakes = false) {
+function breakfast(pancakes = false, egg = false) {
   if (pancakes)
     return (
       <>
@@ -632,8 +621,28 @@ function breakfast(pancakes = false) {
   return (
     <>
       <Plate r={53} />
-      <path d="M30 44c4-14 26-18 34-6c10 2 10 18 0 24c-6 10-26 10-32 0c-8-4-6-14-2-18z" fill="#FFFDF6" />
-      <Disc x={46} y={50} r={8.5} fill="#F4A21E" />
+      {egg ? (
+        <>
+          <path d="M30 44c4-14 26-18 34-6c10 2 10 18 0 24c-6 10-26 10-32 0c-8-4-6-14-2-18z" fill="#FFFDF6" />
+          <Disc x={46} y={50} r={8.5} fill="#F4A21E" />
+        </>
+      ) : (
+        // No egg: sliced tomato, cucumber and a katori of green chutney beside the toast.
+        <>
+          {([
+            [34, 44, "#E0482F", "#F5A08C"],
+            [48, 36, "#E0482F", "#F5A08C"],
+            [52, 52, "#8DC04A", "#E3F0C0"],
+            [38, 58, "#8DC04A", "#E3F0C0"],
+          ] as const).map(([x, y, c, in_], i) => (
+            <g key={`v${i}`}>
+              <Disc x={x} y={y} r={7.5} fill={c} rim={false} />
+              <circle cx={x} cy={y} r="5" fill={in_} opacity=".7" />
+            </g>
+          ))}
+          <Katori x={88} y={36} r={11} fill="#5E9A33" />
+        </>
+      )}
       {([
         [76, 64, 8],
         [64, 80, -14],
@@ -680,104 +689,100 @@ function rice(base: string, flecks?: Array<[string, Array<[number, number]>]>) {
   );
 }
 
-function cloche() {
+/**
+ * A generic idea ("Dinner near Koramangala", "A late-night bite"): a table spread of small bowls, never
+ * an empty plate. All veg, so it is safe for any diet: dal, paneer curry, rice, raita, chutney and roti.
+ */
+function spread() {
   return (
     <>
-      <Plate r={54} />
-      <Shadow r={40} />
-      <Disc r={40} fill="#D8DDE2" />
-      <path d="M38 44a28 28 0 0 1 20 -12" stroke="#fff" strokeWidth="4" strokeLinecap="round" fill="none" opacity=".8" />
-      <Disc r={7} fill="#B8C0C8" />
+      <Bowl x={42} y={44} r={26} rim="#2E2925" food="#D9622B" />
+      <path d="M32 40q8-8 18-3" fill="none" stroke="#FFF6E5" strokeWidth="2" strokeLinecap="round" opacity=".7" />
+      {([[36, 48, 10], [48, 44, -16], [42, 54, 30]] as const).map(([x, y, r], i) => (
+        <rect key={`p${i}`} x={x - 4} y={y - 3.5} width="8" height="7" rx="1.8" fill="#FBEFD6" transform={`rotate(${r} ${x} ${y})`} />
+      ))}
+      {specks(5, 42, 44, 16, ["#3E9A4C", "#6DB85A"], 0.9, 1.5)}
+      <Bowl x={84} y={34} r={20} food="#E0A630" />
+      <path d="M78 30q6-4 12 0" fill="none" stroke="#7B3A12" strokeWidth="1.4" strokeLinecap="round" opacity=".6" />
+      {leaf(82, 34, -20, 0.8)}
+      <Bowl x={82} y={80} r={22} food="#FBF6EA" />
+      {grains(26, 82, 80, 14, "#FFFFFF", 0.7)}
+      {leaf(84, 76, 30, 0.8, GREEN_LT)}
+      <Katori x={46} y={88} r={12} fill="#F1E8D6" />
+      {specks(4, 46, 88, 6, ["#8FC15A", "#C8361C"], 0.7, 1.1)}
+      <Katori x={20} y={74} r={9} fill="#5E9A33" />
+      <Shadow x={112} y={58} r={16} />
+      <Disc x={112} y={58} r={16} fill="#E3B474" />
+      {specks(7, 112, 58, 12, ["#A2622A", "#8A4F1F"], 1, 2.2)}
     </>
   );
 }
 
-// Dish words, first match wins. Tested against the dish (or label) name only; when nothing matches,
-// the tile's family picks the art. Order matters: "paneer tikka pizza" is a pizza, "egg biryani" a biryani.
-const ORANGE = "#D9622B";
-const ART: Array<[RegExp, (n: string) => ReactNode]> = [
-  [/pancake|waffle/, () => breakfast(true)],
-  [/cold brew|iced tea|thai iced/, (n) => drink(/cold brew/.test(n) ? "#5A3220" : "#E0782F", { ice: true })],
-  [/lassi|badam milk/, () => drink("#FBF2DC")],
-  [/buttermilk|chaas/, () => drink("#F1F2E6", { mint: true })],
-  [/lime|soda|sherbet|kokum|juice|mojito/, (n) => drink(/kokum/.test(n) ? "#8E2A5C" : "#DDEFB5", { ice: true, lime: true, fizz: true })],
-  [/smoothie|shake/, () => drink("#E9C58C")],
-  [/\bcola\b/, () => drink("#4A2516", { ice: true, fizz: true })],
-  [/coffee|cappuccino|\blatte\b|espresso|\bcafe\b/, () => cup()],
-  [/chai|\btea\b/, () => cup("#B98050", "#D9A877")],
-  [/brownie/, () => cake("#5A2E17", "#4A2512", "#3E1E0E")],
-  [/cheesecake/, () => cake("#F4C24A", "#F7E4B5", "#EED7A0", "#C9944E")],
-  [/tiramisu|\bcake|pastry/, () => cake("#8A5A3A", "#F2E2C4", "#E7D2AE", "#7A4A2A")],
-  [/tukda|double ka meetha/, () => cake("#D88A3A", "#F0C77E", "#E2B266", "#F6E3B4")],
-  [/kesari|halwa/, () => curry("#F0922E", "sweet")],
-  [/rasmalai|rasgulla|rosogolla/, () => rasmalai()],
-  [/payasam|kheer|phirni|rasmalai|shrikhand|basundi/, () => curry("#F3E3BF", "sweet")],
-  [/chia|sticky rice|pudding/, () => curry("#F4B33C", "sweet")],
-  [/oats|yoghurt|yogurt|granola/, () => curry("#F1E8D6", "sweet")],
-  [/kulfi|ice cream|gelato/, () => sweet("#F5E6C4", "#FFF7E4", "#F2D28C")],
-  [/holige|bobbatlu|naan|roti|kulcha|paratha|parotta|phulka|bhature|chapati|garlic bread|rotti/, () => bread()],
-  [/fruit/, () => salad(true)],
-  [/gulab|jamun|mysore pak|jalebi|barfi|ladoo|sweet|dessert/, () => sweet()],
-  [/biryani/, (n) => biryani(/egg/.test(n) ? "egg" : MEAT.test(n) ? "leg" : "veg")],
-  [/pizza|margherita|pepperoni/, (n) => pizza(MEAT.test(n))],
-  [/penne|pasta|alfredo|arrabbiata|spaghetti|lasagne/, () => noodles("#F2D58E", "#C9402B")],
-  [/noodle|hakka|pad thai|soba|ramen|chow ?mein/, () => noodles()],
-  [/fried rice|pulao/, () => rice("#F5E3B5", [["#EF8432", [[40, 46], [70, 42], [84, 54]]], ["#5DA544", [[52, 52], [30, 56], [76, 50]]]])],
-  [/salad|bowl|quinoa|sprout|som tam|avocado|healthy/, () => salad()],
-  [/soup|tom yum|tom kha|rasam|manchow/, (n) => curry(/tomato/.test(n) ? "#C9402B" : "#E07A3A", "soup")],
-  [/omelette|egg|toast|sandwich|benedict|breakfast/, () => breakfast()],
-  [/kebab|kabab|seekh|tikka|tandoori|satay|chaap|sigri/, (n) => (VEG_PIECE.test(n) ? kebab("#F1C27A", "#B5651D") : kebab("#B4501F", "#5E2410"))],
-  [/\(gravy\)/, (n) => curry(ORANGE, "curry", VEG_PIECE.test(n) ? "#FBEFD6" : "#B4501F")],
-  [/manchurian|chilli|dragon|65|vepudu|starter/, (n) => kebab(VEG_PIECE.test(n) ? "#D98A3A" : "#A23A1A", "#5E2410", false)],
-  [/karimeen|bangude|anjal|pomfret|fish|seafood|coastal|mangalorean|fry\b/, () => fish()], // = FISH_ART
-  [/pani ?puri|puri|sev|bhel|chaat|pav bhaji|vada pav|dabeli|samosa|street food/, () => chaat()],
-  [/idli|vada|dhokla|khandvi|idiyappam/, () => idli()],
-  [/dosa|pesarattu|uttapam|appam|chilla|crepe/, () => dosa()],
-  [/curd rice|boiled|jasmine|jeera|steamed rice|^rice/, () => rice("#FBF6EA", [["#C8233F", [[44, 48], [74, 50]]], ["#3B2A1E", [[52, 44], [56, 46], [66, 46], [62, 54], [38, 54], [82, 54]]]])],
-  [/pongal|poha|upma|khichdi/, () => rice("#F2CD5E", [["#C68A4C", [[44, 46], [72, 44], [80, 54]]]])],
-  [/bisi bele|ulavacharu|tomato rice|bath/, () => rice("#C9692F", [["#F6E3B4", [[46, 46], [70, 48]]]])],
-  [/makhani|rogan|ularthiyathu|roast|sukka|beef|mutton/, (n) => curry("#7B2E16", "curry", /dal/.test(n) ? undefined : VEG_PIECE.test(n) ? "#FBEFD6" : "#5A2010")],
-  [/saag|palak|green curry|gongura/, () => curry("#5E8F2E", "curry", "#F4E8D0")],
-  [/dal|pappu|kadala|chole|rajma|sambar|tadka/, () => curry("#E0A630", "curry")],
-  [/stew|korma|avial|malai|raita|kadhi|alfredo/, () => curry("#F1E3C4", "curry", "#E8A93A")],
-  [/paneer|tofu/, () => curry(ORANGE, "curry", "#FBEFD6")],
-  [/curry|masala|butter|chicken|pulusu|salan|vankaya|changezi|gravy|prawn|crab/, (n) => curry(ORANGE, "curry", MEAT.test(n) || /prawn|crab|fish|meen/.test(n) ? "#B4501F" : "#FBEFD6")],
-  [/thali|meals|sadya|for two|combo|platter|box/, () => thali()],
-];
-
-const FAMILY_ART: Record<Family, () => ReactNode> = {
-  biryani: () => biryani(),
-  south: dosa,
-  tandoor: () => curry(ORANGE, "curry", "#FBEFD6"),
-  wok: () => noodles(),
-  italian: () => pizza(),
-  healthy: () => salad(),
-  thali: thali,
-  chaat: chaat,
-  cafe: () => breakfast(),
-  sweet: () => sweet(),
-  neutral: cloche,
-};
-
-const FISH_ART = /karimeen|bangude|anjal|pomfret|fish|seafood|coastal|mangalorean|fry\b/;
-
-/**
- * Review r4: a veg dish is never drawn with meat or fish, whatever its name ("Aloo Fry", "Hara Bhara
- * Kebab", "Kathal Roast"): with `veg`, the name is read as veg (light pieces) and the fish art is skipped.
- */
-export function artKey(name: string | undefined, veg?: boolean): { hay: string; skipFish: boolean } {
-  const hay = (name ?? "").toLowerCase();
-  return { hay: veg && hay ? `${hay.replace(new RegExp(MEAT.source, "g"), "")} (veg)` : hay, skipFish: !!veg };
-}
-
-function artFor(family: Family, name?: string, veg?: boolean): ReactNode {
-  const { hay, skipFish } = artKey(name, veg);
-  if (hay) for (const [re, draw] of ART) if (re.test(hay) && !(skipFish && re.source === FISH_ART.source)) return draw(hay);
-  return FAMILY_ART[family]();
+function draw(c: ArtChoice): ReactNode {
+  switch (c.k) {
+    case "pancakes":
+      return breakfast(true);
+    case "breakfast":
+      return breakfast(false, c.egg);
+    case "drink":
+      return drink(c.liquid, c);
+    case "cup":
+      return cup(c.surface, c.crema);
+    case "cake":
+      return cake(c.top, c.front, c.side, c.layer);
+    case "sweetBowl":
+      return curry(c.gravy, "sweet");
+    case "soup":
+      return curry(c.gravy, "soup");
+    case "curry":
+      return curry(c.gravy, "curry", c.chunk);
+    case "rasmalai":
+      return rasmalai();
+    case "sweet":
+      return sweet(c.ball, c.hi, c.syrup);
+    case "bread":
+      return bread();
+    case "fruit":
+      return salad(true);
+    case "salad":
+      return salad();
+    case "biryani":
+      return biryani(c.top);
+    case "pizza":
+      return pizza(c.meat);
+    case "noodles":
+      return noodles(c.strand, c.sauce);
+    case "rice":
+      return c.style === "fried"
+        ? rice("#F5E3B5", [["#EF8432", [[40, 46], [70, 42], [84, 54]]], ["#5DA544", [[52, 52], [30, 56], [76, 50]]]])
+        : c.style === "plain"
+          ? rice("#FBF6EA", [["#C8233F", [[44, 48], [74, 50]]], ["#3B2A1E", [[52, 44], [56, 46], [66, 46], [62, 54], [38, 54], [82, 54]]]])
+          : c.style === "yellow"
+            ? rice("#F2CD5E", [["#C68A4C", [[44, 46], [72, 44], [80, 54]]]])
+            : rice("#C9692F", [["#F6E3B4", [[46, 46], [70, 48]]]]);
+    case "kebab":
+      return c.skewers
+        ? c.meat
+          ? kebab("#B4501F", "#5E2410")
+          : kebab("#F1C27A", "#B5651D")
+        : kebab(c.meat ? "#A23A1A" : "#D98A3A", "#5E2410", false);
+    case "fish":
+      return fish();
+    case "chaat":
+      return chaat();
+    case "idli":
+      return idli();
+    case "dosa":
+      return dosa();
+    case "thali":
+      return thali();
+    case "spread":
+      return spread();
+  }
 }
 
 /** The dish illustration on its own. `name` refines the art within the family (a naan, not a curry). */
-export function Motif({ family, name, veg }: { family: Family; name?: string; veg?: boolean }) {
+export function Motif({ family, name, veg, diet }: { family: Family; name?: string; veg?: boolean; diet?: Diet }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   // Drawing is synchronous: set this Motif's gradient prefix and a seed from the dish, then draw.
   P = `nw${id}`;
@@ -785,7 +790,7 @@ export function Motif({ family, name, veg }: { family: Family; name?: string; ve
   return (
     <svg className="tile__art" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
       <Defs />
-      {artFor(family, name, veg)}
+      {draw(chooseArt(family, name, dietOf(veg, diet)))}
     </svg>
   );
 }
@@ -798,11 +803,14 @@ export function DishTile({
   badge,
   size = "card",
   veg,
+  diet,
 }: {
   name: string;
   family: Family;
-  /** A veg dish: never drawn with meat or fish. */
+  /** A veg dish: never drawn with egg, meat or fish. Prefer `diet` when the caller has it. */
   veg?: boolean;
+  /** The dish's diet. "veg": no egg, meat or fish; "egg": egg, never meat or fish. Wins over `veg`. */
+  diet?: Diet;
   photo?: Photo;
   restaurantName?: string;
   badge?: ReactNode;
@@ -832,7 +840,7 @@ export function DishTile({
           {name}
         </span>
       )}
-      <Motif family={family} name={name} veg={veg} />
+      <Motif family={family} name={name} veg={veg} diet={diet} />
       {size === "card" && (
         <span className="tile__label" aria-hidden="true">
           Illustration

@@ -125,7 +125,7 @@ export function LearnedSheet({
               <DemoPicker current={currentId} onPick={onUseDemo} />
             ) : (
               <button type="button" className="btn--text" onClick={() => setDemos(true)}>
-                Use a demo customer instead
+                {who.demo ? "Switch demo customer" : "Use a demo customer instead"}
               </button>
             )}
           </section>

@@ -61,7 +61,7 @@ export function Spinner() {
 export type CardState = "default" | "chosen" | "dimmed" | "soldout";
 
 /** Two option surfaces side by side: horizontal snap, the next one peeks, page dots under. */
-export function Deck({ count, children }: { count: number; children: ReactNode }) {
+export function Deck({ count, children, onAt }: { count: number; children: ReactNode; /** The surface in view changed. */ onAt?: (i: number) => void }) {
   const [at, setAt] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   return (
@@ -75,7 +75,10 @@ export function Deck({ count, children }: { count: number; children: ReactNode }
           const card = el.firstElementChild as HTMLElement | null;
           if (!card) return;
           const i = Math.round(el.scrollLeft / (card.offsetWidth + 12));
-          if (i !== at) setAt(i);
+          if (i !== at) {
+            setAt(i);
+            onAt?.(i);
+          }
         }}
       >
         {children}
@@ -105,6 +108,7 @@ export function OptionCardView({
   onQty,
   onMenu,
   onDish,
+  pinned,
 }: {
   card: OptionCard;
   state: CardState;
@@ -125,6 +129,8 @@ export function OptionCardView({
   onMenu?: () => void;
   /** Tap a dish name: its details sheet. */
   onDish?: (dishId: string) => void;
+  /** The live answer: "This one" lives in the pinned bottom bar, not on the surface. */
+  pinned?: boolean;
 }) {
   const removable = !!onRemove && state === "default" && card.dishes.length > 1;
   const editable = !!onQty && state === "default";
@@ -140,7 +146,7 @@ export function OptionCardView({
     <DishTile
       name={first.name}
       family={familyFor(first.name, card.headline)}
-      veg={first.diet === "veg"}
+      diet={first.diet}
       photo={first.photo}
       restaurantName={card.restaurant.name}
       badge={
@@ -198,6 +204,7 @@ export function OptionCardView({
             </li>
           ))}
         </ul>
+        {/* Price and the action share a row; on the live answer the action is pinned to the bottom bar instead. */}
         <div className="opt__row">
           <p className="opt__price" aria-live="polite">
             {pricing ? (
@@ -211,28 +218,28 @@ export function OptionCardView({
               all-in · {etaRange(eta)}
               {creditOf(bill) > 0 ? ` · ${rupees(creditOf(bill))} credit off` : ""}
             </small>
+            {first && <Spice level={maxSpice(card)} />}
           </p>
-          {first && <Spice level={maxSpice(card)} />}
+          {state === "soldout" ? (
+            <p className="note note--warn opt__soldout">Sold out just now</p>
+          ) : pinned && state === "default" ? null : (
+            <button
+              type="button"
+              className="btn btn--solid opt__choose"
+              data-chosen={state === "chosen" || undefined}
+              disabled={state !== "default" || busy || pricing || quote?.state === "error"}
+              onClick={onChoose}
+              aria-label={state === "chosen" ? `Chosen: ${card.headline}` : `This one: ${card.headline}, ${rupees(total)} total`}
+            >
+              {state === "chosen" ? "Chosen ✓" : "This one"}
+            </button>
+          )}
         </div>
         {quote?.state === "error" && <p className="note note--warn">Couldn&apos;t update the total. Try again.</p>}
         {over > 0 && budgetPaise !== undefined && (
           <p className="note note--warn">
             This one is {rupees(over)} over your {rupees(budgetPaise)}.
           </p>
-        )}
-        {state === "soldout" ? (
-          <p className="note note--warn">Sold out just now</p>
-        ) : (
-          <button
-            type="button"
-            className="btn btn--solid opt__choose"
-            data-chosen={state === "chosen" || undefined}
-            disabled={state !== "default" || busy || pricing || quote?.state === "error"}
-            onClick={onChoose}
-            aria-label={state === "chosen" ? `Chosen: ${card.headline}` : `This one: ${card.headline}, ${rupees(total)} total`}
-          >
-            {state === "chosen" ? "Chosen ✓" : "This one"}
-          </button>
         )}
         {onMenu && state !== "chosen" && (
           <button type="button" className="btn--text opt__menu" onClick={onMenu}>
@@ -428,51 +435,93 @@ export function BillSheet({
   );
 }
 
-// ---------- Tracking line in the conversation ----------
+// ---------- Order status surface in the conversation ----------
 
 export const STEP_LABELS = ["Confirmed", "Cooking", "Picked up", "On the way", "At your door"] as const;
 
+/**
+ * One surface per order (Ember): stages update it in place while the live pill carries the minutes.
+ * Once the food is here it becomes "How was it?" with the two answers, and "Something wrong?".
+ */
 export function TrackingView({
   status,
   detail,
   step,
-  latest,
   at,
   onOpen,
+  rated,
+  onRate,
   children,
 }: {
   status: string;
   detail: string;
   step: number;
-  latest: boolean;
   at: string;
   /** Opens the full-screen live tracker (while the order is on its way). */
   onOpen?: () => void;
+  rated?: "good" | "not_great";
+  onRate: (r: "good" | "not_great") => void;
   /** Under it: "Something wrong?" once delivered. */
   children?: ReactNode;
 }) {
+  const done = step >= 4;
+  if (done)
+    return (
+      <section className="ordercard" data-done="true" aria-labelledby={`oc-${at}`}>
+        <p className="t-eyebrow ink3 ordercard__eyebrow">
+          <span className="ordercard__tick" aria-hidden="true">
+            ✓
+          </span>
+          Delivered ·{" "}
+          <time className="num" dateTime={at}>
+            {clock(at)}
+          </time>
+        </p>
+        <h3 id={`oc-${at}`} className="t-title ordercard__q">
+          How was it?
+        </h3>
+        <p className="t-caption ink3">{detail}</p>
+        {rated ? (
+          <p className="t-label ordercard__thanks" role="status">
+            {rated === "good" ? "Glad you liked it. It's one tap next time." : "Sorry about that. Thanks for telling me."}
+          </p>
+        ) : (
+          <div className="ordercard__rate" role="group" aria-label="How was it?">
+            <button type="button" className="btn btn--glass" onClick={() => onRate("good")}>
+              Good
+            </button>
+            <button type="button" className="btn btn--glass" onClick={() => onRate("not_great")}>
+              Not great
+            </button>
+          </div>
+        )}
+        {children}
+      </section>
+    );
   return (
-    <div className="trackrow" data-latest={latest || undefined} aria-label={`${status}. ${detail}. Step ${step + 1} of 5.`}>
-      <div className="trackrow__head">
-        <p className="t-label">{status}</p>
+    <section className="ordercard" aria-label={`${status}. ${detail}. Step ${step + 1} of 5.`}>
+      <div className="ordercard__head">
+        <p className="t-eyebrow ink3">Your order · {STEP_LABELS[Math.max(0, Math.min(step, 4))]}</p>
         <time className="t-caption ink3 num" dateTime={at}>
           {clock(at)}
         </time>
       </div>
+      <p className="t-headline ordercard__status" aria-live="polite">
+        {status}
+      </p>
       <p className="t-caption ink3">{detail}</p>
       <ol className="steps" aria-hidden="true">
         {STEP_LABELS.map((label, i) => (
-          <li key={label} data-state={i < step ? "done" : i === step ? (latest && step < 4 ? "now" : "done") : "todo"}>
+          <li key={label} data-state={i < step ? "done" : i === step ? "now" : "todo"}>
             <i />
           </li>
         ))}
       </ol>
       {onOpen && (
-        <button type="button" className="btn btn--sm btn--quiet trackrow__open" onClick={onOpen}>
+        <button type="button" className="btn btn--sm btn--quiet ordercard__open" onClick={onOpen}>
           Live map
         </button>
       )}
-      {children}
-    </div>
+    </section>
   );
 }
