@@ -16,7 +16,13 @@ import { readyReorder } from "./ready.ts";
 import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
 import { isOrderIt, questionReply, similarReply, defaultQty } from "./answer.ts";
 import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
+import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus, threadFirst, reviveThread, startFresh, syncThread, threadChips, threadFallback, threadFocusFor, threadReply, type Thread } from "./thread.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
+
+/** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
+function isQuestionish(text: string): boolean {
+  return /\?/.test(text) || /^(?:is|does|has|how|what|which|kitna|kitni|kya|isme|iska)\b/i.test(text.trim()) || /\b(?:hai|kya)\s*$/i.test(text.trim());
+}
 
 export const MODELS = {
   /** Legacy tool loop (AGENT_MODE=llm): Sonnet searches, builds carts and shows options itself. */
@@ -190,9 +196,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       throw new AgentError("bad_request", `That dish doesn't fit your diet or allergies (${(e as Error).message}).`);
     }
     if (!d.available) return { text: `${d.name} is sold out right now. Want something like it?`, suggestions: DEFAULT_SUGGESTIONS };
-    const n = Number.isInteger(qty) && qty! >= 1 && qty! <= 20 ? qty! : defaultQty(tools, d);
+    const n = Number.isInteger(qty) && qty! >= 1 && qty! <= 20 ? qty! : (tools.state.lastClose?.dishId === d.id ? tools.state.lastClose.qty : defaultQty(tools, d));
     try {
-      const q = tools.quote(tools.buildCart(d.restaurantId, [{ dishId: d.id, qty: n }]).id);
+      // Round 13: after a confidence close, the bill opens on the very quote the close showed (same ₹, same time).
+      const lc = tools.state.lastClose;
+      let q: ReturnType<GuardedTools["quote"]> | undefined;
+      if (lc && lc.dishId === d.id && lc.qty === n) {
+        try {
+          q = tools.liveQuote(lc.quoteId);
+        } catch {
+          q = undefined;
+        }
+      }
+      q ??= tools.quote(tools.buildCart(d.restaurantId, [{ dishId: d.id, qty: n }]).id);
       const r = confirmationReply(tools, q.id, "Good choice.");
       noteTap(tools.state, `order dish ${d.id}`);
       return r;
@@ -219,14 +235,37 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let signal: TasteEditSignal | undefined;
     let planned = false;
     let answered: AgentReply | undefined;
+    let routed: AgentReply | undefined;
+    let named: ReturnType<typeof namedQuestionFocus>;
+    const requestBefore = state.lastRequest;
+    const hadThread = !!state.thread;
+    const screenBefore = ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId));
+    if (state.thread) state.thread = reviveThread(state.thread);
 
     const inp = input.input;
     const ctx = { tools, packagingPaise, prepMinutes, clock: now };
+    const rctx = {
+      ...ctx,
+      choose: (optionId: string): AgentReply => {
+        const o = state.options.get(optionId);
+        if (!o) return { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
+        try {
+          const r = confirmationReply(tools, o.quoteId, "Good choice.", o.group);
+          noteTap(state, `option ${optionId} (in words)`);
+          return r;
+        } catch (e) {
+          return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+        }
+      },
+    };
     const firstTimer = !hasOrdered(orders, customer);
     if (!allergiesConfirmed(customer)) {
       // Round 9: never asked about allergies -> no cards, no carts, only the question. Silence is never "none".
       state.lastOptionIds = [];
       reply = { text: ALLERGY_QUESTION };
+    } else if (inp.type === "start_fresh" || (inp.type === "text" && isStartFresh(inp.text))) {
+      // Round 13: ✕ "Start fresh" (or typed). The thread and the last request end here; the next turn starts clean.
+      reply = startFresh(tools);
     } else if (inp.type === "tweak") {
       if (!TWEAKS.includes(inp.tweak)) throw new AgentError("bad_request", "unknown tweak");
       const r = tweakReply(ctx, inp.tweak, state.lastCards as OptionCard[] | undefined);
@@ -248,6 +287,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         try {
           reply = confirmationReply(tools, opt.quoteId, "Good choice.", opt.group);
           noteTap(state, `option ${inp.optionId}`);
+          focusOption(tools, inp.optionId, "pick");
         } catch (e) {
           reply = { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
         }
@@ -310,8 +350,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // "order it" / "ye mangao" right after an answer: the dish answered about, same checks as the chip.
       // A dish the customer can't eat is never carted; typed words get a plain answer, not an error (G6).
       const d = tools.dish(state.lastAsked.dishId);
+      const lc = state.lastClose;
       try {
-        reply = orderDish(tools, state.lastAsked.dishId);
+        // Round 13: after a close on a card, "order it" opens that card's bill (sides included), the same ₹.
+        if (lc?.optionId && lc.dishId === state.lastAsked.dishId && state.options.has(lc.optionId)) reply = rctx.choose(lc.optionId);
+        else reply = orderDish(tools, state.lastAsked.dishId);
       } catch (e) {
         if (!(e instanceof AgentError) || !d) throw e;
         reply = {
@@ -319,9 +362,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           actions: [{ label: "Something similar", input: { type: "similar", dishId: d.id, tweak: customer.tasteProfile.diet === "veg" && d.diet !== "veg" ? "veg" : "without_allergen" } }],
         };
       }
-    } else if (inp.type === "text" && (answered = questionReply({ ...ctx, now: now() }, inp.text, inp.focus))) {
+    } else if (inp.type === "text" && !inp.focus && threadFirst(tools, inp.text) && (routed = threadReply(rctx, inp.text, inp.focus))) {
+      // Round 13: "the chicken one", "go back to the first one" point at a card in the thread: read them
+      // before dish questions, so a word like "chicken" never resolves to a dish off the screen.
+      reply = routed;
+    } else if (inp.type === "text" && !inp.focus && (named = namedQuestionFocus(tools, inp.text))?.reply && isQuestionish(inp.text)) {
+      // Round 13: "is the mutton one spicy?" names a card; several match or none does: ask, never guess.
+      reply = named.reply!;
+    } else if (inp.type === "text" && (answered = questionReply({ ...ctx, now: now() }, inp.text, inp.focus ?? (named?.focus && isQuestionish(inp.text) ? named.focus : undefined) ?? threadFocusFor(tools, inp.text)))) {
       // Round 11: dish answers run first, before picks, edits and every engine. ₹0, no model.
+      // Round 13: "is it spicy?" with nothing open reads the thread's focus.
       reply = answered;
+      focusAnswered(tools, reply);
+    } else if (inp.type === "text" && (routed = threadReply(rctx, inp.text, inp.focus))) {
+      // Round 13 (decision 0010 §2): follow-ups in the thread (more, compare, recommend, for N, unsure,
+      // pronouns), before picks, edits and every engine, in every mode. ₹0, no model.
+      reply = routed;
     } else if (inp.type === "text") {
       const text = inp.text.slice(0, 1000);
       // "1" / "the first one" picks a shown option in code in both modes.
@@ -336,6 +392,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         state.pending = undefined;
         reply = confirmationReply(tools, pick.quoteId, "Done.", pick.group);
         noteTap(state, `option ${pickId} (in words)`);
+        focusOption(tools, pickId!, "pick");
       } else if (edit) {
         reply = edit.reply;
         signal = edit.signal;
@@ -407,7 +464,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       state.lastDismissal = undefined;
       state.dismissStreak = 0;
     }
-    if (!reply.answer) state.lastAsked = undefined;
+    if (!reply.answer && !reply.close) state.lastAsked = undefined;
     state.reasonRowOffered = inp.type === "dismiss" && !!reply.actions?.some((a) => a.label === "Too spicy");
     const slotReply = inp.type === "dismiss" || inp.type === "undo_dismiss";
     // "Something else" picks re-run the slot's picks on a dismiss, never an older typed request.
@@ -439,13 +496,30 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // Round 9: tweak chips on option replies while the customer has no history; the cards are kept for the next tweak.
     if (reply.options?.length) {
       // A dismiss or undo changes one slot; the list on screen (kept in dismiss.ts) stays the source of truth.
-      if (!slotReply) state.lastCards = reply.options;
+      // Round 13: a "more" batch is appended under the list, so the cards on screen are the old ones plus these.
+      if (!slotReply) state.lastCards = reply.more && routed ? [...screenBefore, ...reply.options] : reply.options;
       recordShown(tools, reply.options);
       // The reason row replaces the tweak chips on that reply, so a tap there is always a reason tap.
       if (firstTimer && !reply.actions?.some((a) => a.input?.type === "tweak")) {
         const tweaks = availableTweaks(tools, reply.options);
         if (tweaks.length) reply = { ...reply, tweaks };
       }
+    }
+
+    // Round 13 (decision 0010 §1, §3): the thread follows every path; no dead ends while it is open.
+    if (allergiesConfirmed(customer)) {
+      if (!routed) syncThread(ctx, inp.type, reply, requestBefore);
+      const th = state.thread as Thread | undefined;
+      if (th && /^I can help you order food/.test(reply.text)) reply = threadFallback(ctx) ?? reply;
+      if (th && !routed && !slotReply && reply.options?.length) {
+        const chips = threadChips(ctx, reply.options);
+        if (chips.length) reply = { ...reply, suggestions: chips };
+      }
+      if (!reply.options?.length && !reply.confirmation && !reply.actions?.length && !reply.suggestions?.length) {
+        reply = { ...reply, suggestions: th ? (threadFallback(ctx)?.suggestions ?? DEFAULT_SUGGESTIONS) : DEFAULT_SUGGESTIONS };
+      }
+      if (th) reply = { ...reply, thread: anchorOf(th) };
+      else if (hadThread) reply = { ...reply, thread: null };
     }
 
     // Taste learning: card edits ("less spicy", "cheaper") go to the order service, which
@@ -505,7 +579,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     exportConversations: () => [...conversations.values()],
     importConversations(list) {
       conversations.clear();
-      for (const c of list.slice(-maxConversations)) conversations.set(c.id, c);
+      for (const c of list.slice(-maxConversations)) {
+        if (c.thread) c.thread = reviveThread(c.thread);
+        conversations.set(c.id, c);
+      }
     },
   };
 }

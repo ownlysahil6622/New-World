@@ -25,12 +25,13 @@ import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { ActionRow, Composer, FitLabel, autosize } from "./composer";
 import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
 import { AreaSheet, DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
-import { TookRow, TookSheet } from "./first";
+import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
 import { DoorMoment, punctuality } from "./door";
 import { metric, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
 import type { Diet } from "@newworld/orders/types";
+import { BatchDivider, CloseWell, MentionCard, ReplyChips, ThreadAnchor, closeOf, facetLabel, plural, type Chip, type CloseView, type Reply13, type ThreadView } from "./thread";
 
 const POLL_MS = 3000;
 /** While the live tracker is open, the map follows the order closely (demo speed is fast). */
@@ -58,7 +59,8 @@ type Action =
 /** Where a confirmation card came from, for "Change" and for time-to-order in the usage log. */
 type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" | "door" | "first_plate";
 
-type Msg = { id: string; at: string } & (
+/** Round 13: every reply ends with 2–3 chips (a guiding question: up to 4). Cleared when the next turn starts. */
+type Msg = { id: string; at: string; chips?: Chip[] } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
   | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; fb?: Rating; replyActions?: ReplyAction[] }
   | { kind: "allergy"; text: string }
@@ -93,6 +95,24 @@ type Msg = { id: string; at: string } & (
       endActions?: ReplyAction[];
       /** Round 11: the agent's suggestions for these picks, shown as small chips under the header (not pinned). */
       suggest?: string[];
+      /** Round 13: the thread these picks belong to. A "more" batch keeps the earlier lists of its thread open. */
+      threadId?: string;
+      /** Round 13: a "more" batch: rows only, under a divider ("3 more biryanis"). */
+      batch?: string;
+      /** Round 13: the card the agent pointed at wears the accent ring while it is the focus. */
+      ring?: string;
+    }
+  | {
+      /** Round 13 §4: the agent points at a card already on screen; the reply brings it down as a row. */
+      kind: "mention";
+      srcMsgId: string;
+      card: OptionCard;
+      ring: boolean;
+    }
+  | {
+      /** Round 13 §6: the confidence close. Its ₹ is the quote's, the bill's number. */
+      kind: "close";
+      close: CloseView;
     }
   | {
       kind: "confirm";
@@ -146,6 +166,10 @@ interface SavedUi {
   chips: Action[];
   activeOrders: string[];
   tracked: [string, { group: number; delivered: boolean }][];
+  /** Round 13 (optional: older saves load without them). */
+  thread?: ThreadView | null;
+  focus?: Focus;
+  pastBefore?: string | null;
 }
 
 type SheetState =
@@ -157,7 +181,15 @@ type SheetState =
   /** Round 9: "To: <area> · Change" on the first plate (no msgId) or the first bill. */
   | { type: "area"; billMsgId?: string }
   /** Round 9: Edit on "I took: …". */
-  | { type: "took"; msgId: string };
+  | { type: "took"; msgId: string }
+  /** Round 13 §3: the thread anchor: "What we're looking for". */
+  | { type: "thread" };
+
+/**
+ * Round 13: what the pinned primary is about. "hero": the first card of that list in the sort on screen;
+ * "card": one card the agent pointed at; "close": the confidence close (Order opens its bill).
+ */
+type Focus = null | { kind: "none" } | { kind: "hero"; msgId: string } | { kind: "card"; msgId: string; optionId: string } | { kind: "close"; msgId: string };
 
 /** What the transcript area shows besides live words. */
 type Pending = null | { text: string; why: "low" | "offline"; tries: number };
@@ -190,7 +222,6 @@ function inputOf(c: Customer): ProfileInput {
 
 export default function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [chips, setChips] = useState<Action[]>([]);
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [draft, setDraft] = useState("");
@@ -260,6 +291,18 @@ export default function Chat() {
   const [micPulse, setMicPulse] = useState(false);
   /** The mic was pressed inside a trust sheet: the spoken question is about that dish. */
   const [liveSaid, setLiveSaid] = useState("");
+  // Round 13: the thread (what we're still looking for), the card in focus (the pinned primary follows it),
+  // and "Start fresh" (older turns dim; Undo within 5 s brings the thread back).
+  const [thread, setThread] = useState<ThreadView | null>(null);
+  const threadRef = useRef(thread);
+  threadRef.current = thread;
+  const [focus, setFocus] = useState<Focus>(null);
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const [pastBefore, setPastBefore] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<null | { key: number; thread: ThreadView | null; focus: Focus; pastBefore: string | null; msgId: string }>(null);
+  /** The agent hears "start fresh" just before the next input (so Undo needs no round trip). */
+  const freshPending = useRef(false);
 
   const customerId = useRef("");
   const conversationId = useRef<string | undefined>(undefined);
@@ -368,6 +411,23 @@ export default function Chat() {
     setMsgs((prev) => prev.map((m) => (m.id === id && m.kind === kind ? { ...m, ...f(m as Extract<Msg, { kind: K }>) } : m)));
   }, []);
 
+  /** Round 13 §1 rule 4: only the latest reply's chips are live. A new turn clears them. */
+  const clearChips = useCallback(() => {
+    setMsgs((prev) => (prev.some((m) => m.chips) ? prev.map((m) => (m.chips ? { ...m, chips: undefined } : m)) : prev));
+  }, []);
+  /** "Start fresh" reaches the agent just before the next input, so Undo never needs a round trip. */
+  const tellFresh = useCallback(async () => {
+    if (!freshPending.current) return;
+    freshPending.current = false;
+    setFresh(null);
+    try {
+      const res = await api.chat(customerId.current, conversationId.current, { type: "start_fresh" }, GIVE_UP_MS);
+      conversationId.current = res.conversationId;
+    } catch {
+      /* the next request still says what it wants */
+    }
+  }, []);
+
   // ---------- Browser-only build: keep the transcript across reloads ----------
   function restoreUi(): boolean {
     try {
@@ -386,7 +446,9 @@ export default function Chat() {
       conversationId.current = saved.conversationId;
       tracked.current = new Map(saved.tracked);
       setMsgs(list);
-      setChips(saved.chips ?? []);
+      setThread(saved.thread ?? null);
+      setFocus(saved.focus ?? null);
+      setPastBefore(saved.pastBefore ?? null);
       setActiveOrders(saved.activeOrders ?? []);
       // Back where they left off: the newest turn, not the top of the transcript.
       setTimeout(() => stageRef.current?.scrollTo({ top: stageRef.current.scrollHeight }), 50);
@@ -401,16 +463,19 @@ export default function Chat() {
       customerId: customerId.current,
       conversationId: conversationId.current,
       msgs,
-      chips,
+      chips: [],
       activeOrders,
       tracked: [...tracked.current.entries()],
+      thread,
+      focus,
+      pastBefore,
     };
     try {
       localStorage.setItem(UI_KEY, JSON.stringify(saved));
     } catch {
       /* storage full: the transcript just won't survive a reload */
     }
-  }, [msgs, chips, activeOrders]);
+  }, [msgs, activeOrders, thread, focus, pastBefore]);
 
   // ---------- Open: who is this? Then their profile + one proactive guess, in parallel ----------
   useEffect(() => {
@@ -907,7 +972,29 @@ export default function Chat() {
       // chips under it and Order pinned. "Don't know", blocked or not near them: just the answer.
       const orderable = reply.answer && !hasCards && !reply.answer.blocked && reply.answer.verdict !== "unknown" && reply.actions?.some((a) => a.input?.type === "order_dish");
       const dishMsgId = orderable ? mid() : undefined;
-      if (words) out.push({ kind: "agent", text: reply.answer ? words : firstSentence(words, hasCards), rid, request: requestLabel.current, replyActions: !hasCards && !orderable && reply.actions?.length ? reply.actions.slice(0, 3) : undefined });
+      // ---------- Round 13: the thread (decision 0010, spec round13) ----------
+      const r13 = reply as Reply13;
+      const all = msgsRef.current;
+      const cur = threadRef.current;
+      const more = !!reply.options?.length && isMoreBatch(r13, cur, all, lastRequest.current);
+      const pointed = r13.highlight ? findCard(all, r13.highlight) : undefined;
+      const close = closeOf(r13);
+      // §6: a quantity change ("Make it 2") updates the same well in place, never a second close.
+      const fcur = focusRef.current;
+      const sameWell = close && fcur?.kind === "close" ? all.find((m): m is Extract<Msg, { kind: "close" }> => m.id === fcur.msgId && m.kind === "close" && m.close.dishId === close.dishId) : undefined;
+      const isAsk = r13.kind === "ask" || (!hasCards && !pointed && !close && !reply.answer && /\?\s*$/.test(reply.text.trim()) && (reply.suggestions?.length ?? 0) >= 3 && !cur);
+      const nextThread = more ? cur : threadFrom(r13, cur, reply.options?.length ? reply : undefined);
+      const optsId = reply.options?.length ? mid() : undefined;
+      const closeId = close ? (sameWell?.id ?? mid()) : undefined;
+      const mentionId = pointed && !sameWell ? mid() : undefined;
+      // A "more" batch has no serif line: the divider is its header (spec §2).
+      if (words && !more) out.push({ kind: "agent", text: reply.answer || pointed || close ? words : firstSentence(words, hasCards), rid, request: requestLabel.current });
+      if (pointed && mentionId && !sameWell) out.push({ id: mentionId, kind: "mention", srcMsgId: pointed.msgId, card: pointed.card, ring: true });
+      if (close && closeId && sameWell) patch(closeId, "close", (m) => ({ close: { ...m.close, qty: close.qty, totalPaise: close.totalPaise, eta: close.eta, quoteId: close.quoteId, line: close.line, with: close.with, movedToPaise: undefined } }));
+      else if (close && closeId) {
+        out.push({ id: closeId, kind: "close", close: { ...close, area: customer?.address.area } });
+        loadCloseFacts(closeId, close);
+      }
       if (orderable && reply.answer && dishMsgId) {
         out.push({ id: dishMsgId, kind: "dish", dishId: reply.answer.dishId, restaurantId: reply.answer.restaurantId, actions: reply.actions, quote: { state: "loading" } });
         loadDishCard(dishMsgId, reply.answer.dishId, reply.answer.restaurantId);
@@ -916,8 +1003,11 @@ export default function Chat() {
       if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
       // The results' own promise line ("All 7 are veg and peanut-free. Checked.") says it for every option.
       if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options))) out.push({ kind: "allergy", text: reply.filtered });
-      if (reply.options?.length) {
+      if (reply.options?.length && optsId) {
+        const n = reply.options.length;
+        const short = !!r13.more && n < r13.more.requested;
         out.push({
+          id: optsId,
           kind: "options",
           cards: reply.options,
           budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined,
@@ -925,9 +1015,11 @@ export default function Chat() {
           tweaks: reply.tweaks,
           took: reply.took,
           via: viaNext.current,
-          suggest: reply.tweaks?.length ? undefined : reply.suggestions?.filter((x) => !/^something else$/i.test(x)).slice(0, 3),
+          threadId: nextThread?.id,
+          batch: more ? `${n} more ${plural(cur?.noun, n)}${short ? " · that's all" : ""}` : undefined,
         });
         firstFoodShown("chat");
+        if (more) setLiveSaid(`${n} more ${plural(cur?.noun, n)} added.`);
       }
       viaNext.current = undefined;
       if (reply.confirmation) {
@@ -944,6 +1036,11 @@ export default function Chat() {
         });
         track({ type: "order", phase: "bill_opened", source: sourceNext.current, totalPaise: total, ...orderTimes() });
         metric({ type: "bill_opened", first: !!reply.confirmation.firstBill });
+        // Round 13 §6: the close said a number; if the bill moved, the close well shows it struck through.
+        if (prev !== undefined && prev !== total) {
+          const f = focusRef.current;
+          if (f?.kind === "close") patch(f.msgId, "close", (m) => ({ close: { ...m.close, movedToPaise: total } }));
+        }
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           const say = total === 0 ? "Your credit covers it. Tap to place the order." : `${rupees(total)} total, all in. Tap to pay.`;
           setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${say}`, "en-IN", () => setSpeaking(false)));
@@ -957,15 +1054,38 @@ export default function Chat() {
       expectTotal.current = undefined;
       byVoiceNext.current = false;
       sourceNext.current = "chat";
+
+      // Round 13 §7: every reply ends with 2–3 chips (a guiding question: up to 4), in the reply, never pinned.
+      if (!reply.confirmation) {
+        const chips = chipsFor(r13, { isAsk, close: !!close, orderable: !!orderable, thread: nextThread, more, exhausted: !!r13.more && r13.more.added < r13.more.requested });
+        const host = [...out].reverse().find((x) => x.kind === "agent" || x.kind === "options" || x.kind === "mention" || x.kind === "close" || x.kind === "dish");
+        if (host && chips.length) host.chips = chips;
+      }
       push(...out);
-      // Round 9: the tweak chips under the picks already offer the one-tap changes; no second row of them.
-      // Round 11: with picks on screen, the suggestions live under the results header, so the pinned stack stays short.
-      const next: Action[] = (reply.options?.length || reply.answer ? [] : (reply.suggestions ?? [])).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t }));
-      // Nothing to pick from: offer the menus instead of a dead end. Never after a dish answer (round 12
-      // §4.6): the dish card's own bar, or "Something else", is the way on.
-      if (!hasCards && !reply.answer) next.push({ label: "Browse menus", kind: "explore" });
-      else if (reply.answer && !orderable) next.push({ label: "Something else", kind: "send", text: "Something else" });
-      setChips(next);
+
+      // The thread and the focus (spec §1 rule 6: the primary always follows the current focus).
+      const sameThread = !!nextThread && !!cur && nextThread.id === cur.id;
+      const exhausted = r13.more
+        ? r13.more.added < r13.more.requested
+        : /\bthat'?s (all|every)\b/i.test(reply.text) || (sameThread && !reply.options?.length ? !!cur?.exhausted : false);
+      setThread(nextThread ? { ...nextThread, changed: changedFacet(cur, nextThread), exhausted } : null);
+      if (pointed) {
+        // One ringed card at a time.
+        setMsgs((prev) => prev.map((m) => (m.kind === "options" && (m.ring || m.id === pointed.msgId) ? { ...m, ring: m.id === pointed.msgId ? pointed.card.optionId : undefined } : m)));
+        setLiveSaid(`Recommended: ${nameOf(pointed.card)}, ${rupees(close?.totalPaise ?? pointed.card.bill.grandTotalPaise)}.${document.querySelector(`[data-option="${pointed.card.optionId}"]`) ? " Highlighted in the list." : ""}`);
+      }
+      // The close wins the primary: its ₹ is the quote the bill will use (Steve's call 5).
+      if (close && closeId) {
+        setFocus({ kind: "close", msgId: closeId });
+        if (!pointed) setLiveSaid(`Your order: ${rupees(close.totalPaise!)} all-in.`);
+      } else if (pointed) {
+        setFocus({ kind: "card", msgId: pointed.msgId, optionId: pointed.card.optionId });
+      } else if (reply.options?.length && optsId && !more) {
+        setFocus({ kind: "hero", msgId: optsId });
+        setMsgs((prev) => (prev.some((m) => m.kind === "options" && m.ring) ? prev.map((m) => (m.kind === "options" && m.ring ? { ...m, ring: undefined } : m)) : prev));
+      } else if (isAsk || r13.kind === "fresh" || !nextThread || (cur && nextThread.id !== cur.id && !hasCards)) {
+        setFocus({ kind: "none" });
+      }
     },
     [customer, push],
   );
@@ -1001,7 +1121,7 @@ export default function Chat() {
                         ? `(similar: ${input.tweak ?? "like it"})`
                         : "(removed a dish from a card)";
       sentAt.current = Date.now();
-      setChips([]);
+      clearChips();
       // Round 11: any other input ends the undo window and the run of "Not this".
       setUndo(null);
       setDismissStreak(0);
@@ -1009,6 +1129,7 @@ export default function Chat() {
       const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
       try {
         if (!navigator.onLine) throw new ApiFailure(0, "network", "Offline");
+        await tellFresh();
         const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
         conversationId.current = res.conversationId;
         if (userMsgId) patch(userMsgId, "you", () => ({ state: "sent" }));
@@ -1106,6 +1227,7 @@ export default function Chat() {
     sentAt.current = Date.now();
     try {
       const input: ChatInput = { type: "text", text, ...(focus && { focus }) };
+      await tellFresh();
       const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
       conversationId.current = res.conversationId;
       const r = res.reply;
@@ -1129,6 +1251,7 @@ export default function Chat() {
         return;
       }
       // Not on screen (or not an answer): the conversation, like any other turn.
+      clearChips();
       push({ kind: "you", text, state: "sent" });
       byVoiceNext.current = viaVoice;
       renderReply(r, true);
@@ -1169,6 +1292,18 @@ export default function Chat() {
       () => patch(msgId, "dish", () => ({ quote: { state: "error" } })),
     );
   }
+  /** Round 13 §6: the close well's names, diet and allergens from the menu. The ₹ stays the quote's. */
+  function loadCloseFacts(msgId: string, c: CloseView) {
+    loadCatalogue(customerId.current).then(
+      (cat) => {
+        const r = cat.restaurants.find((x) => x.id === c.restaurantId);
+        const d = r?.dishes.find((x) => x.id === c.dishId);
+        if (!r || !d) return;
+        patch(msgId, "close", (m) => ({ close: { ...m.close, name: m.close.name ?? d.name, kitchen: m.close.kitchen ?? r.name, diet: d.diet, allergens: d.allergens } }));
+      },
+      () => {},
+    );
+  }
   /** "Not this" or "Other kitchens" on the answer card: the same dish from the next kitchens, ranked. */
   function otherKitchens(m: Extract<Msg, { kind: "dish" }>, via: "not_this" | "other_kitchens") {
     track({ type: "tap", name: `dish_card_${via}` });
@@ -1183,7 +1318,7 @@ export default function Chat() {
     void send({ type: "order_dish", dishId: m.dishId, qty: 1 });
   }
   /** An answer's chip: structured input goes as is (a tap is never re-parsed); "See dish details" opens it. */
-  function runReplyAction(a: ReplyAction) {
+  function runReplyAction(a: ReplyAction, echo?: string) {
     track({ type: "tap", name: "reply_action", detail: a.label });
     if (a.open) {
       const c = live?.cards.find((x) => x.dishes.some((d) => d.dishId === a.open!.dishId));
@@ -1194,7 +1329,8 @@ export default function Chat() {
     if (a.input) {
       setTrust(null);
       if (a.input.type === "order_dish") sourceNext.current = "chat";
-      void send(a.input);
+      // Words a customer would say echo; "Order this" is a control and opens the bill instead.
+      void send(a.input, a.input.type === "order_dish" ? undefined : echo);
     }
   }
 
@@ -1295,6 +1431,85 @@ export default function Chat() {
     track({ type: "request", text: "Something else", via: "chip" });
     // Round 12 §3: a button tap is not a user turn (no echo bubble); only typed or said words are.
     void send({ type: "text", text: "Something else" });
+  }
+
+  // ---------- Round 13: chips, the close, the anchor and "Start fresh" ----------
+  /** A reply chip: words echo as the customer's message (Steve's call 4); controls never do. */
+  function tapChip(c: Chip) {
+    track({ type: "tap", name: "reply_chip", detail: c.label });
+    track({ type: "request", text: c.text ?? c.label, via: "chip" });
+    if (c.tweak) {
+      metric({ type: "tweak_used", tweak: c.tweak });
+      return void send({ type: "tweak", tweak: c.tweak }, c.label);
+    }
+    if (c.action) return runReplyAction(c.action, c.label);
+    void send({ type: "text", text: c.text ?? c.label }, c.label);
+  }
+  /** "Order · ₹X" on the close: the same dish and quantity; the bill must say the close's number. Never pays. */
+  function orderClose(m: Extract<Msg, { kind: "close" }>) {
+    track({ type: "tap", name: "close_order" });
+    sourceNext.current = "chat";
+    expectTotal.current = m.close.totalPaise;
+    void send({ type: "order_dish", dishId: m.close.dishId, qty: m.close.qty });
+  }
+  /** "Show 3 more" under the list: a control, so no bubble (spec §1 rule 5). */
+  function showMore() {
+    track({ type: "tap", name: "show_more" });
+    track({ type: "request", text: "Show me 3 more", via: "card" });
+    void send({ type: "text", text: "Show me 3 more" });
+  }
+  /** ✕ on the anchor: the thread ends here; older turns dim; Undo within 5 s brings it all back. */
+  function startFresh() {
+    track({ type: "tap", name: "thread_start_fresh" });
+    setSheet(null);
+    const id = mid();
+    setFresh({ key: Date.now(), thread, focus, pastBefore, msgId: id });
+    freshPending.current = true;
+    clearChips();
+    push({
+      id,
+      kind: "agent",
+      text: "Fresh start. What are you hungry for?",
+      chips: [
+        { label: "The usual", text: "The usual" },
+        { label: "Biryani", text: "Biryani" },
+        { label: "Something light", text: "Something light" },
+      ].filter((c) => c.label !== "The usual" || usuals.length > 0),
+    });
+    setPastBefore(id);
+    setThread(null);
+    setFocus({ kind: "none" });
+    setLiveSaid("Started fresh.");
+  }
+  function undoFresh() {
+    const f = fresh;
+    if (!f) return;
+    track({ type: "tap", name: "thread_start_fresh_undone" });
+    freshPending.current = false;
+    setFresh(null);
+    setMsgs((prev) => prev.filter((m) => m.id !== f.msgId));
+    setThread(f.thread);
+    setFocus(f.focus);
+    setPastBefore(f.pastBefore);
+    setLiveSaid("Back to where you were.");
+  }
+  /** "What we're looking for" -> Done: a changed dish is a new request; otherwise the same one, re-run. */
+  function editThread(f: TookLine["fields"] & { dish?: string }) {
+    setSheet(null);
+    track({ type: "tap", name: "thread_edit" });
+    const dish = f.dish?.trim();
+    if (dish && dish.toLowerCase() !== (thread?.dish ?? "").toLowerCase()) {
+      const words = [
+        f.diet && f.diet !== "non_veg" ? f.diet : "",
+        dish,
+        f.budgetPaise ? `under ${rupees(f.budgetPaise)}` : "",
+        f.spice ? (f.spice <= 1 ? "mild" : f.spice >= 3 ? "spicy" : "medium spicy") : "",
+        f.people && f.people > 1 ? `for ${f.people}` : "",
+      ].filter(Boolean).join(" ");
+      return void send({ type: "text", text: words });
+    }
+    const { dish: _d, ...fields } = f;
+    void send({ type: "took", fields });
   }
 
   // ---------- Proactive card ----------
@@ -1443,8 +1658,11 @@ export default function Chat() {
     const opts = [...list.slice(0, idx)].reverse().find((x) => x.kind === "options");
     setMsgs((prev) => prev.filter((x) => x.id !== msgId));
     if (opts) patch(opts.id, "options", () => ({ chosenId: undefined }));
-    push({ kind: "agent", text: "No problem. Nothing was ordered. Pick another, or say what to change." });
-    setChips(["Less spicy", "Veg only", "Something light"].map((t) => ({ label: t, kind: "send", text: t })));
+    push({
+      kind: "agent",
+      text: "No problem. Nothing was ordered. Pick another, or say what to change.",
+      chips: ["Less spicy", "Veg only", "Something light"].map((t) => ({ label: t, text: t })),
+    });
   }
 
   // ---------- Round 3: more things to do (Explore, cart, card edits, orders, feedback) ----------
@@ -1473,7 +1691,7 @@ export default function Chat() {
       });
       track({ type: "order", phase: "bill_opened", source, totalPaise: confirmation.bill.grandTotalPaise, ...orderTimes() });
       metric({ type: "bill_opened", first: !!confirmation.firstBill });
-      setChips([]);
+      clearChips();
       hideNudge();
       return true;
     } catch (err) {
@@ -1551,12 +1769,6 @@ export default function Chat() {
     }
   }
 
-  function showMore() {
-    const text = "Show me more options";
-    track({ type: "tap", name: "show_more" });
-    track({ type: "request", text, via: "card" });
-    void send({ type: "text", text });
-  }
 
   useEffect(() => {
     const wipe = () =>
@@ -1847,7 +2059,6 @@ export default function Chat() {
         return void pay(a.msgId);
       case "local":
         // Older saved transcripts may still carry "Good" / "Not great" chips.
-        setChips([]);
         return;
     }
   }
@@ -1915,31 +2126,79 @@ export default function Chat() {
   const heard = voice.final || voice.interim || pending?.text || "";
   const home = msgs.length === 0;
   // Fix 3: a card set or bill collapses once a newer one is below it, so only one Pay or
-  // "This one" set is ever live.
+  // "This one" set is ever live. Round 13: a "more" batch is part of its thread's list, so it never
+  // collapses the lists above it.
   const laterCard: boolean[] = [];
   for (let i = msgs.length - 1, seenCard = false; i >= 0; i--) {
     laterCard[i] = seenCard;
-    const k = msgs[i]!.kind;
-    if (k === "options" || k === "confirm") seenCard = true;
+    const m = msgs[i]!;
+    if ((m.kind === "options" && !m.batch) || m.kind === "confirm") seenCard = true;
   }
   const isCollapsed = (m: Msg, i: number) => (m.kind === "options" || m.kind === "confirm") && !m.expanded && laterCard[i]!;
-  // The live answer (the newest card set, nothing chosen yet): its "This one" is pinned to the bottom
-  // bar for whichever surface is in view, so the primary action never scrolls away (founder's rule).
+  // Round 13 §3: after "Start fresh" the older turns stay above, dimmed, and none of their lists is live.
+  const pastIdx = pastBefore ? msgs.findIndex((m) => m.id === pastBefore) : -1;
+  // The live answer (the thread's newest list, nothing chosen yet), plus every "more" batch under it.
   let liveOptions = -1;
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i]!;
-    if (m.kind === "options") {
-      if (!laterCard[i] && !m.chosenId && m.cards.some((c) => c.optionId !== m.soldOutId)) liveOptions = i;
+    if (m.kind === "options" && !m.batch) {
+      if (i > pastIdx && !laterCard[i] && !m.chosenId && m.cards.some((c) => c.optionId !== m.soldOutId)) liveOptions = i;
       break;
     }
   }
-  const live = liveOptions >= 0 ? (msgs[liveOptions] as Extract<Msg, { kind: "options" }>) : null;
-  // The order bar follows the hero: the first option in the sort on screen.
-  const liveCard = live ? sortCards(live.cards, live.sort ?? "best", live.quotes)[0] : undefined;
-  const liveQuote = live && liveCard ? live.quotes?.[liveCard.optionId] : undefined;
+  const live = liveOptions >= 0 ? (msgs[liveOptions] as OptionsMsg) : null;
+  const liveIdx = new Set<number>();
+  if (live) {
+    liveIdx.add(liveOptions);
+    for (let i = liveOptions + 1; i < msgs.length; i++) {
+      const m = msgs[i]!;
+      if (m.kind === "options" && m.batch && !m.chosenId && (!m.threadId || m.threadId === live.threadId)) liveIdx.add(i);
+    }
+  }
+  // The latest mention keeps its ring only while its card (or its close) is the focus.
+  let ringMention = -1;
+  if (focus?.kind === "card" || focus?.kind === "close")
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]!;
+      if (m.kind === "options" && !m.batch) break;
+      if (m.kind === "mention") {
+        if (focus.kind === "close" || m.card.optionId === focus.optionId) ringMention = i;
+        break;
+      }
+    }
+  // "Ratings are sample data." once per thread's list, under its last batch.
+  const sampleAfter = new Set<number>();
+  msgs.forEach((m, i) => {
+    if (m.kind !== "options") return;
+    const group = msgs.filter((x, j): x is OptionsMsg => x.kind === "options" && (j === i || (!!m.threadId && x.threadId === m.threadId && (j > i ? !!x.batch : !!m.batch))));
+    const later = msgs.some((x, j) => j > i && x.kind === "options" && x.batch && !!m.threadId && x.threadId === m.threadId);
+    if (!later && group.some((x) => x.cards.some((c) => c.social?.rating !== undefined))) sampleAfter.add(i);
+  });
+  // The latest batch carries the list end ("Show 3 more", "Was this right?").
+  const lastBatch = live ? Math.max(...liveIdx) : -1;
+  // Round 13 §1 rule 6: the pinned primary always names the card in focus. Never a stale pick: the focus
+  // must be in the live thread, or nothing is pinned.
+  const focusTarget = ((): { msg: OptionsMsg; card: OptionCard } | undefined => {
+    if (!live || focus?.kind === "none" || focus?.kind === "close") return undefined;
+    if (focus) {
+      const mi = msgs.findIndex((m) => m.id === focus.msgId);
+      const m = msgs[mi];
+      if (m?.kind === "options" && liveIdx.has(mi)) {
+        const card = focus.kind === "card" ? m.cards.find((c) => c.optionId === focus.optionId) : sortCards(m.cards, m.sort ?? "best", m.quotes)[0];
+        if (card && m.soldOutId !== card.optionId) return { msg: m, card };
+      }
+    }
+    // The focused card left (Not this, sold out) or an older save: the thread's hero.
+    const hero = sortCards(live.cards, live.sort ?? "best", live.quotes)[0];
+    return hero ? { msg: live, card: hero } : undefined;
+  })();
+  const liveCard = focusTarget?.card;
+  const focusMsg = focusTarget?.msg;
+  const liveQuote = focusMsg && liveCard ? focusMsg.quotes?.[liveCard.optionId] : undefined;
   const liveTotal = liveCard ? (liveQuote?.state === "ok" ? liveQuote.bill.grandTotalPaise : liveCard.bill.grandTotalPaise) : 0;
-  const liveTweaks: Tweak[] = live && !explore && !needsSetup ? (live.tweaks ?? []) : [];
-  const liveSoldOut = !!live && !!liveCard && live.soldOutId === liveCard.optionId;
+  // The ring stays while the pointed card (or its close) is the focus; one ringed card at a time.
+  const ringOf = (m: OptionsMsg) => (focus?.kind === "card" ? (focus.msgId === m.id ? m.ring : undefined) : focus?.kind === "close" ? m.ring : undefined);
+  const liveSoldOut = !!focusMsg && !!liveCard && focusMsg.soldOutId === liveCard.optionId;
   // The live bill is a sheet over the conversation (Ember §8): the newest open, unpaid one.
   let billAt = -1;
   for (let i = msgs.length - 1; i >= 0; i--) {
@@ -2013,6 +2272,12 @@ export default function Chat() {
   // Round 12 §4.6: the newest thing on screen is a dish answer's card: Order it is the pinned primary.
   const liveDish = !explore && !needsSetup && !confirmNeeded && !busy && lastMsg?.kind === "dish" && !lastMsg.gone && lastMsg.info ? lastMsg : null;
   const liveDishTotal = liveDish?.quote?.state === "ok" ? liveDish.quote.bill.grandTotalPaise : undefined;
+  // Round 13 §6: the confidence close is in focus: Order · ₹ (the quote's total) is the pinned primary.
+  const closeAt = focus?.kind === "close" ? msgs.findIndex((m) => m.id === focus.msgId) : -1;
+  const closeMsg = closeAt > pastIdx && closeAt >= 0 && !laterCard[closeAt] ? (msgs[closeAt] as Extract<Msg, { kind: "close" }>) : null;
+  const closeLive = !!(closeMsg && closeMsg.close.totalPaise !== undefined && !explore && !needsSetup && !confirmNeeded && !bill && !liveDish && !closedBillLive);
+  // Nothing in focus (a guiding question, "that's all"): no primary; "Something else" stays, full width.
+  const soloLive = !!(thread && !resultsLive && !closeLive && !liveDish && !closedBillLive && !readyLive && !firstLive && !bill && !explore && !needsSetup && !confirmNeeded && msgs.length > 0);
   // Round 11 (spec §3): one rounded composer replaces the dock on every conversational screen.
   const showComposer = !cartBarInBrowse;
   const browseTap = () => {
@@ -2035,24 +2300,28 @@ export default function Chat() {
   };
 
   // Round 11: what the live results and the home moment can do (quick answers, "Not this").
-  const resultsLiveProps = live
-    ? {
-        busy,
-        tweaks: liveTweaks,
-        onTweak: tweak,
-        suggestions: live.suggest ?? [],
-        onSuggest: (t: string) => {
-          track({ type: "request", text: t, via: "chip" });
-          sendText(t);
-        },
-        onDismiss: (c: OptionCard, via: DismissVia, wasHero: boolean) => void dismissPick(live.id, c, via, wasHero),
-        onAsk: (c: OptionCard, text: string) => void askDish(text, { key: `opt:${c.optionId}`, focus: { optionId: c.optionId }, via: "chip" }),
-        onAnswerClose: (c: OptionCard) => closeAnswer(`opt:${c.optionId}`),
-        onAction: runReplyAction,
-        answers: Object.fromEntries(live.cards.map((c) => [c.optionId, answers[`opt:${c.optionId}`]])),
-        showReasons: dismissStreak >= 2,
-      }
-    : undefined;
+  // Round 13: every list of the live thread can be asked about and trimmed ("Not this"). Tweaks and the
+  // agent's suggestions moved to the reply's chips at the end of the turn (spec §7).
+  const liveProps = (lm: OptionsMsg): ResultsLive => ({
+    busy,
+    tweaks: [],
+    onTweak: tweak,
+    suggestions: [],
+    onSuggest: (t: string) => {
+      track({ type: "request", text: t, via: "chip" });
+      sendText(t);
+    },
+    onDismiss: (c: OptionCard, via: DismissVia, wasHero: boolean) => void dismissPick(lm.id, c, via, wasHero),
+    onAsk: (c: OptionCard, text: string) => void askDish(text, { key: `opt:${c.optionId}`, focus: { optionId: c.optionId }, via: "chip" }),
+    onAnswerClose: (c: OptionCard) => closeAnswer(`opt:${c.optionId}`),
+    onAction: runReplyAction,
+    answers: Object.fromEntries(lm.cards.map((c) => [c.optionId, answers[`opt:${c.optionId}`]])),
+    showReasons: dismissStreak >= 2,
+  });
+  const choice = customer ? dietChoiceOf(customer.tasteProfile) : "non_veg";
+  /** The close's diet check, only when the dish's own diet proves it (decision 0007: never guessed). */
+  const closeDietWord = (c: CloseView): string | undefined =>
+    choice === "veg" && c.diet === "veg" ? "Veg" : choice === "egg" && c.diet && c.diet !== "non_veg" ? "Veg or egg" : undefined;
   const momentAsk = (dishId: string | undefined): MomentAsk | undefined =>
     dishId
       ? {
@@ -2067,14 +2336,18 @@ export default function Chat() {
   const doorShownOf = (orderId: string): DoorShown | undefined => doorAnswers[orderId] ?? (orders[orderId]?.doorAnswer ? { kind: orders[orderId]!.doorAnswer!.kind } : undefined);
 
   return (
-    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || firstLive || closedBillLive || !!liveDish || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || firstLive || closedBillLive || !!liveDish || closeLive || soloLive || undefined}>
       {!needsSetup && (
         <header className="top">
-          <p className="top__brand">
-            New World Foods
-            <br />
-            (placeholder)
-          </p>
+          {thread && thread.facets.length > 0 && !home ? (
+            <ThreadAnchor thread={thread} disabled={busy} onEdit={() => setSheet({ type: "thread" })} onClear={startFresh} />
+          ) : (
+            <p className="top__brand">
+              New World Foods
+              <br />
+              (placeholder)
+            </p>
+          )}
           <button type="button" className="btn btn--sm top__you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
             You
           </button>
@@ -2135,7 +2408,7 @@ export default function Chat() {
             // Shown on the results header below; the empty turn keeps the scroll anchor.
             <div key={m.id} className="turn turn--anchor" data-mid={m.id} data-kind={m.kind} />
           ) : (
-          <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind}>
+          <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind} data-past={i < pastIdx || undefined}>
             <MessageBody
               m={m}
               latest={i === lastAgent}
@@ -2149,7 +2422,6 @@ export default function Chat() {
                 track({ type: "tap", name: "sort", detail: k });
                 patch(m.id, "options", () => ({ sort: k }));
               }}
-              onShowMore={showMore}
               isLastOptions={m.kind === "options" && !laterCard[i]}
               onOpen={(c) => openTrust(m.id, c)}
               creditedPaise={m.kind === "tracking" ? (orders[m.orderId]?.issue?.creditPaise ?? wallet.credits[m.orderId]) : undefined}
@@ -2159,7 +2431,11 @@ export default function Chat() {
               punctual={m.kind === "tracking" && orders[m.orderId] ? punctuality(orders[m.orderId]!) : null}
               onDoor={m.kind === "tracking" ? () => openDoor(m.orderId) : undefined}
               onEditTook={() => setSheet({ type: "took", msgId: m.id })}
-              resultsLive={i === liveOptions && !explore ? resultsLiveProps : undefined}
+              resultsLive={liveIdx.has(i) && !explore && m.kind === "options" ? liveProps(m) : undefined}
+              ring={m.kind === "options" ? ringOf(m) : m.kind === "mention" && i === ringMention ? m.card.optionId : undefined}
+              onMention={(c) => (m.kind === "mention" ? openTrust(m.srcMsgId, c) : undefined)}
+              closeDiet={m.kind === "close" ? closeDietWord(m.close) : undefined}
+              closeCompact={m.kind === "close" && msgs[i - 1]?.kind === "mention" && (msgs[i - 1] as Extract<Msg, { kind: "mention" }>).card.dishes.some((d) => d.dishId === m.close.dishId)}
               onReplyAction={runReplyAction}
               headline={headlineOf(i)}
               avoid={customer?.tasteProfile.allergens}
@@ -2169,8 +2445,16 @@ export default function Chat() {
                   : undefined
               }
             />
+            {/* Round 13 §7: the reply's chips, under its content. Only the latest reply has them. */}
+            {m.chips && m.chips.length > 0 && !busy && <ReplyChips chips={m.chips} busy={busy} onChip={tapChip} label={m.kind === "agent" && /\?\s*$/.test(m.text) ? "Answers" : "Next steps"} />}
+            {/* The list end moves: shown once per thread, under the latest batch only (spec §2.5). */}
+            {i === lastBatch && msgs.slice(i + 1).every((x) => x.kind === "allergy") && !(m.kind === "options" && m.ended) && !thread?.exhausted && !m.chips?.some((c) => /^show \d+ more$/i.test(c.label)) && (
+              <button type="button" className="res-more" disabled={busy} onClick={showMore}>
+                Show 3 more
+              </button>
+            )}
             {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
-            {m.kind === "options" && !isCollapsed(m, i) && m.cards.some((c) => c.social?.rating !== undefined) && <p className="t-caption ink3 res-sample">Ratings are sample data.</p>}
+            {m.kind === "options" && !isCollapsed(m, i) && sampleAfter.has(i) && <p className="t-caption ink3 res-sample">Ratings are sample data.</p>}
           </div>
           ),
         )}
@@ -2182,6 +2466,9 @@ export default function Chat() {
         )}
       </main>
 
+      {fresh && !undo && !explore && (
+        <UndoToast key={fresh.key} text="Started fresh" onUndo={undoFresh} onDone={() => setFresh((f) => (f?.key === fresh.key ? null : f))} />
+      )}
       {undo && !explore && (
         <UndoToast key={undo.key} text={undo.text} onUndo={() => void undoDismiss()} onDone={() => setUndo((u) => (u?.key === undo.key ? null : u))} />
       )}
@@ -2191,15 +2478,6 @@ export default function Chat() {
 
       <div ref={aboveRef} className="above glass-fade" data-explore={explore ? "" : undefined}>
         {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
-        {chips.length > 0 && !voice.listening && !explore && (
-          <div className="quick" role="group" aria-label="Quick replies">
-            {chips.map((c) => (
-              <button key={c.label} type="button" className="chip chip--btn" onClick={() => run(c)}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-        )}
         {readyLive && readyNow && !voice.listening && (
           <ActionRow onElse={readySomethingElse}>
             <button
@@ -2307,13 +2585,14 @@ export default function Chat() {
             </button>
           </ActionRow>
         )}
-        {resultsLive && !liveDish && live && liveCard && !voice.listening && (
+        {resultsLive && !liveDish && !closeLive && focusMsg && liveCard && !voice.listening && (
           <ActionRow onElse={resultsSomethingElse} elseDisabled={busy}>
             <button
               type="button"
               className="btn btn--primary actionrow__go"
+              data-focus={liveCard.optionId}
               disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error" || offline}
-              onClick={() => choose(live.id, liveCard)}
+              onClick={() => choose(focusMsg.id, liveCard)}
               aria-label={offline ? "Offline, can't order" : liveSoldOut ? `${liveCard.headline} sold out just now` : `Order ${liveCard.headline} from ${liveCard.restaurant.name}, ${rupees(liveTotal)} all-in. You'll see the bill before paying.`}
             >
               {offline ? (
@@ -2325,11 +2604,35 @@ export default function Chat() {
                   <Spinner /> Updating…
                 </>
               ) : (
-                <FitLabel long={`Order ${orderWord(liveCard)} · ${rupees(liveTotal)}`} short={`Order · ${rupees(liveTotal)}`} />
+                // Round 13: label and ₹ change together with a 160 ms crossfade when the focus moves.
+                <span key={liveCard.optionId} className="xfade">
+                  <FitLabel long={`Order ${orderWord(liveCard)} · ${rupees(liveTotal)}`} short={`Order · ${rupees(liveTotal)}`} />
+                </span>
               )}
             </button>
           </ActionRow>
         )}
+        {closeLive && closeMsg && !voice.listening && (
+          <ActionRow onElse={resultsSomethingElse} elseDisabled={busy}>
+            <button
+              type="button"
+              className="btn btn--primary actionrow__go"
+              data-focus={`close:${closeMsg.close.dishId}`}
+              disabled={busy || offline}
+              onClick={() => orderClose(closeMsg)}
+              aria-label={offline ? "Offline, can't order" : `Order ${closeMsg.close.name ?? "this"}, ${rupees(closeMsg.close.totalPaise!)} all-in. You'll see the bill before paying.`}
+            >
+              {offline ? (
+                "Offline"
+              ) : (
+                <span key={closeMsg.id} className="xfade">
+                  <FitLabel long={`Order · ${rupees(closeMsg.close.totalPaise!)}`} short={`Order · ${rupees(closeMsg.close.totalPaise!)}`} />
+                </span>
+              )}
+            </button>
+          </ActionRow>
+        )}
+        {soloLive && !voice.listening && <ActionRow onElse={resultsSomethingElse} elseDisabled={busy} />}
         {showComposer && !voice.listening && (
           <Composer
             ref={fieldRef}
@@ -2632,6 +2935,16 @@ export default function Chat() {
           if (!m?.took) return null;
           return <TookSheet took={m.took} profileDiet={dietChoiceOf(customer.tasteProfile)} onDone={(f) => editTook(m.id, f)} onClose={() => setSheet(null)} />;
         })()}
+      {sheet?.type === "thread" && customer && thread && (
+        <TookSheet
+          took={threadTook(thread, msgs)}
+          dish={thread.dish ?? ""}
+          profileDiet={dietChoiceOf(customer.tasteProfile)}
+          onDone={editThread}
+          onFresh={startFresh}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet?.type === "profile" && customer && (
         <ProfileSheet initial={inputOf(customer)} onSave={saveProfile} onClose={() => setSheet({ type: "learned" })} />
       )}
@@ -2639,6 +2952,111 @@ export default function Chat() {
       {!needsSetup && confirmNeeded && <FirstRunSetup confirm onDone={confirmAllergies} />}
     </div>
   );
+}
+
+// ---------- Round 13 helpers (decision 0010, spec round13) ----------
+
+type OptionsMsg = Extract<Msg, { kind: "options" }>;
+
+/** The card a reply points at, from any list still in the transcript (newest first). */
+function findCard(all: Msg[], optionId: string): { msgId: string; card: OptionCard } | undefined {
+  for (let i = all.length - 1; i >= 0; i--) {
+    const m = all[i]!;
+    if (m.kind !== "options") continue;
+    const card = m.cards.find((c) => c.optionId === optionId);
+    if (card) return { msgId: m.id, card };
+  }
+  return undefined;
+}
+
+const MORE_WORDS = /\b(more|aur|else|other options|others)\b/i;
+
+/**
+ * A "more" batch appends under the thread's list. The agent says so (`more`, or kind "more"); an older agent
+ * that doesn't is read from the words, and only when every card is new to this thread.
+ */
+function isMoreBatch(r: Reply13, cur: ThreadView | null, all: Msg[], said: string): boolean {
+  if (!cur) return false;
+  if (r.more || r.kind === "more") return !!r.options?.length;
+  if (r.kind) return false;
+  if (r.thread && r.thread.dishWord !== cur.dish) return false;
+  if (!MORE_WORDS.test(said)) return false;
+  const shown = new Set(all.flatMap((m) => (m.kind === "options" && m.threadId === cur.id ? m.cards.map((c) => c.optionId) : [])));
+  return shown.size > 0 && (r.options ?? []).every((c) => !shown.has(c.optionId));
+}
+
+let threadSeq = 0;
+/** The thread after this reply. The agent's `thread` wins; null clears it; a new list starts a new one. */
+function threadFrom(r: Reply13, cur: ThreadView | null, list?: AgentReply): ThreadView | null {
+  if (r.thread === null) return null;
+  const t = r.thread;
+  if (t) {
+    const facets = t.facets.map(facetLabel).filter(Boolean);
+    const dish = t.dishWord;
+    // The same dish word is the same thread (a refine narrows it); a new one is a new thread.
+    const same = !!cur && (cur.dish ?? "") === (dish ?? "");
+    return { id: same ? cur!.id : `t${Date.now().toString(36)}${++threadSeq}`, facets: facets.length ? facets : dish ? [dish] : [], noun: (dish ?? "").toLowerCase(), dish, exhausted: same ? cur!.exhausted : false };
+  }
+  if (!list) return cur;
+  // An older agent: a new list is a new thread; "I took" (first-timers) gives the facets when it is there.
+  const took = list.took?.text.split(/\s*·\s*/).filter(Boolean) ?? [];
+  return { id: `t${Date.now().toString(36)}${++threadSeq}`, facets: took, noun: "" };
+}
+
+/** The facet that changed on this turn (tinted for 1.2 s in the anchor). */
+function changedFacet(cur: ThreadView | null, next: ThreadView): string | undefined {
+  if (!cur || cur.id !== next.id) return undefined;
+  return next.facets.find((f) => !cur.facets.includes(f));
+}
+
+/** The reply's chips: the agent's words first, then its actions and tweaks; 2–3 (a question: up to 4). */
+function chipsFor(r: Reply13, o: { isAsk: boolean; close: boolean; orderable: boolean; thread: ThreadView | null; more: boolean; exhausted: boolean }): Chip[] {
+  const max = o.isAsk ? 4 : 3;
+  const list: Chip[] = [];
+  const seen = new Set<string>();
+  const add = (c: Chip) => {
+    const k = c.label.trim().toLowerCase();
+    // "Something else" is pinned; ordering is the primary's job, never a chip (spec §7).
+    if (!k || seen.has(k) || k === "something else" || /^order\b/.test(k)) return;
+    seen.add(k);
+    list.push(c);
+  };
+  for (const t of r.suggestions ?? []) add({ label: t, text: t });
+  // An orderable dish answer's actions live on its own card (round 12 §4.6).
+  if (!o.orderable) for (const a of r.actions ?? []) if (a.input?.type !== "order_dish" && (a.input || a.open)) add({ label: a.label, action: a });
+  for (const t of r.tweaks ?? []) add({ label: TWEAK_WORDS[t], tweak: t });
+  if (list.length < 2 && !o.orderable) {
+    // No dead ends (spec §1 rule 7): fill from the thread, or the home starters.
+    const fill: Chip[] = o.thread && (r.options?.length || o.more || o.close)
+      ? [{ label: "Which is best for me?", text: "Which is best for me?" }, o.exhausted ? { label: "Something different", text: "Something different" } : { label: "Show 3 more", text: "Show me 3 more" }]
+      : o.thread
+        ? [{ label: "Show 3 more", text: "Show me 3 more" }, { label: "Help me choose", text: "Help me choose" }]
+        : [{ label: "Biryani", text: "Biryani" }, { label: "Something light", text: "Something light" }, { label: "Help me choose", text: "Help me choose" }];
+    for (const c of fill) if (list.length < 2) add(c);
+  }
+  return list.slice(0, max);
+}
+
+/** The edit sheet's starting fields: the thread's newest "I took", else what the anchor says. */
+function threadTook(t: ThreadView, all: Msg[]): TookLine {
+  for (let i = all.length - 1; i >= 0; i--) {
+    const m = all[i]!;
+    if (m.kind === "options" && m.threadId === t.id && m.took) return m.took;
+  }
+  const fields: TookLine["fields"] = {};
+  for (const f of t.facets) {
+    const under = f.match(/under ₹\s?([\d,]+)/i);
+    if (under) fields.budgetPaise = Number(under[1]!.replace(/,/g, "")) * 100;
+    const n = f.match(/^for (\d+)$/i);
+    if (n) fields.people = Number(n[1]);
+    if (/^(mild|not spicy)$/i.test(f)) fields.spice = 1;
+    else if (/^medium/i.test(f)) fields.spice = 2;
+    else if (/^(spicy|hot)$/i.test(f)) fields.spice = 3;
+    if (/^veg$/i.test(f)) fields.diet = "veg";
+    else if (/^vegan$/i.test(f)) fields.diet = "vegan";
+    else if (/^jain$/i.test(f)) fields.diet = "jain";
+  }
+  return { text: t.facets.join(" · "), fields, save: {} };
 }
 
 /** `?now=` (demos, tests): the clock home uses for time-of-day ideas. */
@@ -2716,7 +3134,6 @@ function MessageBody({
   onAction,
   onExpand,
   onSort,
-  onShowMore,
   isLastOptions,
   onOpen,
   creditedPaise,
@@ -2731,6 +3148,10 @@ function MessageBody({
   headline,
   avoid,
   dishCard,
+  ring,
+  onMention,
+  closeDiet,
+  closeCompact,
 }: {
   m: Msg;
   /** Round 12 §4.6: what a dish answer's card can do. */
@@ -2754,8 +3175,15 @@ function MessageBody({
   onAction: (a: Action, fromMsgId?: string) => void;
   onExpand: () => void;
   onSort: (k: SortKey) => void;
-  onShowMore: () => void;
   isLastOptions: boolean;
+  /** Round 13 §4: the card the agent pointed at, ringed in this list. */
+  ring?: string;
+  /** Round 13 §4: tap the mention: the trust sheet for that card. */
+  onMention: (c: OptionCard) => void;
+  /** Round 13 §6: the diet the close can say it checked. */
+  closeDiet?: string;
+  /** Round 13 §6: the mention right above already shows the dish. */
+  closeCompact?: boolean;
   /** Tap the hero or a row: its trust sheet. */
   onOpen: (c: OptionCard) => void;
   creditedPaise?: number;
@@ -2824,10 +3252,12 @@ function MessageBody({
       const liveHere = isLastOptions && !m.chosenId;
       return (
         <>
+          {m.batch && <BatchDivider label={m.batch} />}
           <ResultsList
             headline={headline}
             avoid={avoid}
-            took={m.took && liveHere ? <TookRow took={m.took} busy={busy} onEdit={onEditTook} /> : undefined}
+            batch={!!m.batch}
+            ring={ring}
             ask={m.ask}
             cards={m.cards}
             sort={m.sort ?? "best"}
@@ -2843,12 +3273,6 @@ function MessageBody({
             ended={m.ended}
             endActions={m.endActions}
           />
-          {/* A full page (7) can ask for more; a shorter answer is already everything that fits. */}
-          {isLastOptions && !m.chosenId && !m.ended && m.cards.length >= 7 && (
-            <button type="button" className="res-more" disabled={busy} onClick={onShowMore}>
-              Show more
-            </button>
-          )}
         </>
       );
     }
@@ -2876,6 +3300,10 @@ function MessageBody({
         </button>
       );
     }
+    case "mention":
+      return <MentionCard card={m.card} ring={!!ring} avoid={avoid} onOpen={() => onMention(m.card)} />;
+    case "close":
+      return <CloseWell close={m.close} avoid={avoid} dietWord={closeDiet} compact={closeCompact} />;
     case "dish":
       if (m.gone) return null;
       return (

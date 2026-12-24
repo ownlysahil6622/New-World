@@ -100,6 +100,13 @@ export interface ConversationState {
   cardSource?: { kind: "request" } | { kind: "first" } | { kind: "similar"; dishId: string; tweak?: string };
   /** Round 11 (§1.3 rule 4): the dish the last answer was about, until the next non-question turn. */
   lastAsked?: { dishId: string; restaurantId: string };
+  /**
+   * Round 13 (decision 0010 §1): the thread (thread.ts `Thread`): the current ask, pages shown, seen,
+   * focus, offers. Optional so conversations saved before round 13 still load.
+   */
+  thread?: unknown;
+  /** Round 13: the last confidence close, so "Order this" opens the bill on that same quote. */
+  lastClose?: { dishId: string; qty: number; quoteId: string; optionId?: string };
   /** Claude message history (opaque here). */
   llmMessages: unknown[];
   usage: UsageTotals;

@@ -130,9 +130,10 @@ export function FitLabel({ long, short }: { long: ReactNode; short: ReactNode })
 }
 
 /** [Something else] [Primary]: same height, same row, never below each other (spec §6). */
-export function ActionRow({ onElse, elseDisabled, children }: { onElse: () => void; elseDisabled?: boolean; children: ReactNode }) {
+/** Round 13 §1 rule 6: with nothing in focus there is no primary, and "Something else" runs full width. */
+export function ActionRow({ onElse, elseDisabled, children }: { onElse: () => void; elseDisabled?: boolean; children?: ReactNode }) {
   return (
-    <div className="actionrow">
+    <div className="actionrow" data-solo={!children || undefined}>
       <button type="button" className="btn btn--secondary actionrow__else" disabled={elseDisabled} onClick={onElse}>
         Something else
       </button>

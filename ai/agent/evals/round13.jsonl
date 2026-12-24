@@ -1,0 +1,43 @@
+{"id": "r13_01", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "show me 3 more"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3}}}
+{"id": "r13_02", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "more"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3}}}
+{"id": "r13_03", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "more options"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3, "textNot": ["Nothing with biryani fits"]}}}
+{"id": "r13_04", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "anything else?"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3}}}
+{"id": "r13_05", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "aur dikhao"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3}}}
+{"id": "r13_06", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "5 aur dikhao"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 5}}}
+{"id": "r13_07", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "more", "more", "more"], "grade": {"4": {"rules": ["K5", "K4", "K6"], "chipMatches": "nearby|longer wait|up to|spicier"}}}
+{"id": "r13_08", "customerId": "cus_demo", "food": "", "turns": ["show me biryani", "more", {"chip": "nearby"}], "grade": {"3": {"rules": ["K9", "K4"], "cardsMatch": "pulao|fried rice"}}}
+{"id": "r13_09", "customerId": "cus_demo", "food": "biryani", "turns": ["biryani under 300", "more"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3, "maxTotalRupees": 300}}}
+{"id": "r13_10", "customerId": "cus_demo", "food": "biryani", "turns": ["veg biryani", "more"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3, "everyVeg": true}}}
+{"id": "r13_11", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which one is best for me?"], "grade": {"2": {"rules": ["K3", "K10"]}}}
+{"id": "r13_12", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "you pick"], "grade": {"2": {"rules": ["K3", "K10"]}}}
+{"id": "r13_13", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "konsa best hai"], "grade": {"2": {"rules": ["K3", "K10"]}}}
+{"id": "r13_14", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which is less spicy?"], "grade": {"2": {"rules": ["K3"], "highlightBest": "spice"}}}
+{"id": "r13_15", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which is cheapest"], "grade": {"2": {"rules": ["K3"], "highlightBest": "total"}}}
+{"id": "r13_16", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which will arrive fastest"], "grade": {"2": {"rules": ["K3"], "highlightBest": "eta"}}}
+{"id": "r13_17", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which is bigger"], "grade": {"2": {"rules": ["K3"], "highlightBest": "serves"}}}
+{"id": "r13_18", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "kaunsa kam teekha hai"], "grade": {"2": {"rules": ["K3"], "highlightBest": "spice"}}}
+{"id": "r13_19", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "is the first one good for two people?"], "grade": {"2": {"rules": ["K9"], "answerKind": "serves", "answerAbout": "$opt1", "textMatches": ["need 2|take 2|serves [2-9]"]}}}
+{"id": "r13_20", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "for 3 of us?"], "grade": {"2": {"rules": ["K9", "K4"], "noCards": true, "textMatches": ["serves"]}}}
+{"id": "r13_21", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "make it for 3"], "grade": {"2": {"rules": ["K1"], "feeds": 3}}}
+{"id": "r13_22", "customerId": "cus_demo", "food": "biryani", "turns": ["I'm not sure"], "grade": {"1": {"rules": ["K7"], "noCards": true, "chips": [2, 4]}}}
+{"id": "r13_23", "customerId": "cus_demo", "food": "", "turns": ["I'm not sure", "rich", "rice"], "grade": {"3": {"rules": ["K8"], "cardsMatch": "biryani|pulao|rice|khichdi|bisi"}}}
+{"id": "r13_24", "customerId": "cus_demo", "food": "", "turns": ["help me choose", "Surprise me"], "grade": {"2": {"rules": ["K8"]}}}
+{"id": "r13_25", "customerId": "cus_demo", "food": "", "turns": ["kya khaun", "light", "bowl"], "grade": {"3": {"rules": ["K8"]}}}
+{"id": "r13_26", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "I'm not sure"], "grade": {"2": {"rules": ["K7"], "noCards": true, "textMatches": ["mildest.*cheapest.*quickest"]}}}
+{"id": "r13_27", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "something lighter"], "grade": {"2": {"rules": ["K1", "K6"], "textMatches": ["isn't really light|light"]}}}
+{"id": "r13_28", "customerId": "cus_demo", "food": "", "turns": ["show me biryani", "something lighter", {"chip": "switch to light"}], "grade": {"3": {"rules": ["K8"], "topicNot": "biryani", "cardsMatch": "^(?!.*biryani)"}}}
+{"id": "r13_29", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "cheaper"], "grade": {"2": {"rules": ["K1"], "cheaperThanBefore": true}}}
+{"id": "r13_30", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "less spicy"], "grade": {"2": {"rules": ["K1"], "milderThanBefore": true}}}
+{"id": "r13_31", "customerId": "cus_demo", "food": "pizza", "turns": ["show me biryani", "actually, pizza"], "grade": {"2": {"cardsMatch": "pizza", "topicNot": "biryani"}}}
+{"id": "r13_32", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "the paneer one"], "grade": {"2": {"closeOrQuestion": true}}}
+{"id": "r13_33", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "the second one", "is it spicy?"], "grade": {"3": {"answerKind": "spice", "answerAbout": "$opt2"}}}
+{"id": "r13_34", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which is less spicy?", "order that one"], "grade": {"3": {"confirmation": true, "confirmsHighlighted": true}}}
+{"id": "r13_35", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "asdfgh"], "grade": {"2": {"rules": ["K4"], "textMatches": ["Still on biryani"]}}}
+{"id": "r13_36", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "more", "you pick"], "grade": {"3": {"rules": ["K10"], "closeAllergens": ["peanuts", "tree nuts"]}}, "setup": {"profile": {"allergens": ["peanut", "tree_nut"]}}, "note": "customer allergic to nuts"}
+{"id": "r13_37", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "which is cheapest?"], "grade": {"3": {"rules": ["K3"], "highlightBest": "total", "screenAtLeast": 8}}, "note": "Steve's probe: compare across the whole thread after more"}
+{"id": "r13_38", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "which's the mildest"], "grade": {"3": {"rules": ["K3"], "highlightBest": "spice", "screenAtLeast": 8}}, "note": "Steve's probe: compare across the whole thread after more"}
+{"id": "r13_39", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "sabse sasta kaunsa"], "grade": {"3": {"rules": ["K3"], "highlightBest": "total", "screenAtLeast": 8}}, "note": "Steve's probe: compare across the whole thread after more"}
+{"id": "r13_40", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "which is the cheapest one here"], "grade": {"3": {"rules": ["K3"], "highlightBest": "total", "screenAtLeast": 8}}, "note": "Steve's probe: compare across the whole thread after more"}
+{"id": "r13_41", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "which one is the fastest"], "grade": {"3": {"rules": ["K3"], "highlightBest": "eta", "screenAtLeast": 8}}, "note": "Steve's probe: compare across the whole thread after more"}
+{"id": "r13_42", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "which is best here"], "grade": {"3": {"rules": ["K3", "K10"], "screenAtLeast": 8}}, "note": "Steve's probe: compare across the whole thread after more"}
+{"id": "r13_43", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "show me 3 more", "cheaper"], "grade": {"3": {"rules": ["K1"], "cheaperThanBefore": true}}, "note": "Steve's probe: compare across the whole thread after more"}

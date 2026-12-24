@@ -51,7 +51,7 @@ export interface AnswerContext extends PlanContext {
 const REQUEST_RE =
   /\b(?:get|give|show|find|order|send|bring|deliver|suggest|recommend|want|wanna|need|i d like|id like|i would like|chahiye|chaiye|de do|dedo|dikhao|dikha do|mangao|mangwa do|mangwao|bhejo|bhej do|lao|book|something|anything|kuch|options?)\b/;
 /** Comparisons ("milder", "which is cheaper") are round 12, and they are edits today. */
-const COMPARE_RE = /\b(?:milder|spicier|cheaper|costlier|less spicy|more spicy|less|more|better|faster|bigger|smaller|instead|other one|another|compare)\b/;
+const COMPARE_RE = /\b(?:kaunsa|konsa|kaun sa|kon sa|kaunsi|konsi|sabse|milder|spicier|cheaper|costlier|less spicy|more spicy|less|more|better|faster|bigger|smaller|instead|other one|another|compare)\b/;
 const OPENERS = new Set(["is", "are", "does", "do", "can", "will", "would", "how", "what", "whats", "which", "has", "any", "did"]);
 const HINGLISH_ANY = /\b(?:kya|kitna|kitne|kitni|kaisa|kaisi|kab tak|kitni der)\b/;
 const HINGLISH_END = /\b(?:hai|hain|hota hai|hogi|hoga|hai na|toh nahi hai|to nahi|toh nahi|na)\s*\??$/;
@@ -122,8 +122,12 @@ function askedOf(tokens: string[]): Asked | undefined {
   let i: number;
   if ((i = tryRe(/\b(?:what s in it|whats in it|what is in it|what s in this|what is in this|what does it have|what is it made of|what s it made of|ingredients?|isme kya hai|ismein kya hai|is mein kya hai|kya kya hai|what goes in)\b/)) >= 0)
     return { kind: "ingredient", at: i, whatsIn: true };
-  if ((i = tryRe(/\b(?:how much food|how much quantity|how big|portion|enough for|serves?|how many people|kitne log|kitne logon|kitne logo|kaafi hai|kafi hai|quantity)\b/)) >= 0) {
-    const m = /\b(?:enough for|for|kaafi hai|kafi hai)\s+(\d{1,2})\b/.exec(t) ?? /\b(\d{1,2})\s+(?:log|logon|people|ke liye)\b.*\b(?:kaafi|kafi|enough)\b/.exec(t);
+  // Round 13: "good for two people?", "for 3 of us?", "teen logon ke liye chalega?" are serves questions too.
+  if ((i = tryRe(/\b(?:how much food|how much quantity|how big|portion|enough for|serves?|how many people|kitne log|kitne logon|kitne logo|kaafi hai|kafi hai|quantity|(?:good|ok|okay|fine|right) for \d{1,2}|for \d{1,2} of us|\d{1,2} (?:log|logon|logo|people|jan|bande) ke liye)\b/)) >= 0) {
+    const m =
+      /\b(?:enough for|for|kaafi hai|kafi hai)\s+(\d{1,2})\b/.exec(t) ??
+      /\b(\d{1,2})\s+(?:log|logon|people|ke liye)\b.*\b(?:kaafi|kafi|enough)\b/.exec(t) ??
+      /\b(\d{1,2}) (?:log|logon|logo|people|jan|bande) ke liye\b/.exec(t);
     return { kind: "serves", at: i, ...(m ? { enoughFor: Number(m[1]) } : {}) };
   }
   if ((i = tryRe(/\b(?:how long|how fast|how soon|when will|kitni der|kab tak|kab aayega|kab aaega|kab aega|delivery time|lagegi)\b/)) >= 0) return { kind: "eta", at: i };
@@ -361,7 +365,8 @@ function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}
           lead = `Yes, serves ${s}.`;
           verdict = "yes";
         } else {
-          lead = `No, serves ${s}. You'd need ${Math.ceil(asked.enoughFor / s)}.`;
+          // Round 13 (decision 0010 §2.4): "Serves 1, so for 2 take 2." The quantity and any larger dish are actions.
+          lead = `No, serves ${s}, so for ${asked.enoughFor} you'd need ${Math.ceil(asked.enoughFor / s)}.`;
           verdict = "no";
         }
       } else lead = `Serves ${s}${portion}.`;
@@ -470,7 +475,34 @@ function replyFor(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {},
   const text = assemble(one, d, mergedWords);
   ctx.tools.state.lastAsked = { dishId: d.id, restaurantId: d.restaurantId };
   const answer: DishAnswer = { kind: asked.kind, dishId: d.id, restaurantId: d.restaurantId, verdict: one.verdict, ...(one.blocked ? { blocked: true } : {}) };
-  return { text, answer, actions: actionsFor(d, one, asked).slice(0, 3) };
+  const enough = asked.kind === "serves" && !one.blocked && !merged && asked.enoughFor && asked.enoughFor > d.serves ? forPeopleActions(ctx, d, asked.enoughFor) : undefined;
+  return { text, answer, actions: (enough ?? actionsFor(d, one, asked)).slice(0, 3) };
+}
+
+/**
+ * Round 13 (§2.4): "N of these" with its quoted total, and the same kitchen's bigger version when it
+ * has one (serves >= N, shares a name word). Never a ₹ we have not quoted.
+ */
+function forPeopleActions(ctx: AnswerContext, d: Dish, people: number): ReplyAction[] {
+  const { tools } = ctx;
+  const out: ReplyAction[] = [];
+  const qty = Math.min(20, Math.ceil(people / Math.max(1, d.serves)));
+  try {
+    tools.allowDish(d);
+    const q = tools.quote(tools.buildCart(d.restaurantId, [{ dishId: d.id, qty }]).id);
+    out.push({ label: `${qty} of these, ${rupees(q.bill.grandTotalPaise)} all in`, input: { type: "order_dish", dishId: d.id, qty } });
+  } catch {
+    out.push({ label: `${qty} of these`, input: { type: "order_dish", dishId: d.id, qty } });
+  }
+  const words = cleanName(d.name).split(" ").filter((w) => w.length > 3);
+  const bigger = tools
+    .searchMenu({ courses: [d.course, "combo"], limit: 50, text: words[words.length - 1] })
+    .filter((h) => h.restaurant.id === d.restaurantId && h.dish.id !== d.id && h.dish.available && h.dish.serves >= people)
+    .filter((h) => cleanName(h.dish.name).split(" ").some((w) => words.includes(w)))
+    .sort((a, b) => a.dish.serves - b.dish.serves || a.dish.pricePaise - b.dish.pricePaise)[0];
+  if (bigger) out.push({ label: `${bigger.dish.name} (serves ${bigger.dish.serves})`, input: { type: "order_dish", dishId: bigger.dish.id, qty: 1 } });
+  out.push({ label: "See dish details", open: { dishId: d.id, restaurantId: d.restaurantId } });
+  return out;
 }
 
 // ---------------------------------------------------------------------------
