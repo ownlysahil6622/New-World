@@ -341,7 +341,7 @@ export function Explore({
     <div className="explore" data-cart={showCart || undefined} role="dialog" aria-label={title} ref={panelRef} tabIndex={-1}>
       <div className="explore__scroll" ref={bodyRef}>
         <header className="explore__head">
-          {(restaurant || view.tab === "orders") && (
+          {(restaurant || view.tab === "orders" || showCart) && (
             <button type="button" className="btn btn--sm btn--glass explore__back" onClick={back} aria-label={restaurant ? "Back to restaurants" : "Close"}>
               <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M12.5 4.5L7 10l5.5 5.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -460,7 +460,7 @@ export function Explore({
                               track({ type: "tap", name: "menu_open", detail: `${r.name} (explore)` });
                             }}
                           >
-                            <span className="place__art">
+                            <span className="place__art" aria-hidden="true">
                               <DishTile name={sig.name} veg={sig.veg} family={familyFor(sig.name, r.cuisines)} size="small" />
                             </span>
                             <span className="place__body">
@@ -708,7 +708,7 @@ function OrdersList({
       {orders.map((o) => (
         <li key={o.orderId} className="ocard">
           <div className="ocard__head">
-            <span className="ocard__art">
+            <span className="ocard__art" aria-hidden="true">
               <DishTile name={o.lines[0]?.name ?? o.restaurantName} family={familyFor(o.lines.map((l) => l.name).join(" "), o.restaurantName)} size="small" />
             </span>
             <span className="ocard__who">

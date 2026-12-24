@@ -503,7 +503,7 @@ export default function Chat() {
     const end = el.scrollHeight - el.clientHeight;
     let to = end;
     if (target) {
-      const rel = target.offsetTop - el.offsetTop - 8;
+      const rel = target.offsetTop - el.offsetTop - 76; // clear of the top bar
       // If everything new fits, show it all; otherwise start at the new turn's top.
       if (el.scrollHeight - rel > el.clientHeight) to = rel;
     }

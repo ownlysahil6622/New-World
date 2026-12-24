@@ -334,7 +334,7 @@ export function BillSheet({
               <p className="t-label ink2 bill__allin">All-in. Nothing is added later.</p>
             </div>
             {first && (
-              <span className="bill__art">
+              <span className="bill__art" aria-hidden="true">
                 <DishTile name={first.name} family={familyFor(first.name, card.restaurant.name)} size="small" />
               </span>
             )}

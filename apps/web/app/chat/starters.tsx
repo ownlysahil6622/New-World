@@ -81,7 +81,7 @@ const LEAD: Record<Slot, string> = {
 function IdeaTile({ s, busy, onPick }: { s: Starter; busy: boolean; onPick: (s: Starter) => void }) {
   return (
     <button type="button" className="idea" disabled={busy} onClick={() => onPick(s)}>
-      <span className="idea__art">
+      <span className="idea__art" aria-hidden="true">
         <DishTile name={s.text} family={familyFor(s.text, s.label)} />
       </span>
       <span className="idea__name">{s.label}</span>
@@ -137,7 +137,7 @@ export function Starters({
       <p className="t-body ink2 starters__why">Say anything, or start from one of these.</p>
       {again && onAgain && (
         <button type="button" className="again" disabled={busy} onClick={() => onAgain(again)}>
-          <span className="again__art">
+          <span className="again__art" aria-hidden="true">
             <DishTile name={again.lines[0]?.name ?? again.restaurantName} family={familyFor(again.lines.map((l) => l.name).join(" "), again.restaurantName)} size="small" />
           </span>
           <span className="again__text">

@@ -90,7 +90,7 @@ function DietQ({ d, set }: { d: Draft; set: (d: Draft) => void }) {
       <legend className="t-headline">What do you eat?</legend>
       <div className="opts">
         {DIET_CHOICES.map(([v, label]) => (
-          <label key={v} className="opt">
+          <label key={v} className="choice">
             <input type="radio" name="diet" value={v} checked={d.diet === v} onChange={() => set({ ...d, diet: v })} />
             <span>{label}</span>
           </label>
@@ -112,12 +112,12 @@ function AllergyQ({ d, set }: { d: Draft; set: (d: Draft) => void }) {
       <legend className="t-headline">Anything you can&apos;t eat?</legend>
       <p className="t-caption ink3 setup__note">Always left out. I never learn or guess this.</p>
       <div className="opts opts--picks">
-        <label className="opt">
+        <label className="choice">
           <input type="checkbox" checked={list !== undefined && list.length === 0} onChange={() => set({ ...d, allergens: [] })} />
           <span>None</span>
         </label>
         {ALLERGEN_CHOICES.map(([v, label]) => (
-          <label key={v} className="opt">
+          <label key={v} className="choice">
             <input
               type="checkbox"
               checked={!!list?.includes(v)}
@@ -154,7 +154,7 @@ function AreaQ({ d, set, info }: { d: Draft; set: (d: Draft) => void; info: Setu
       {info ? (
         <div className="opts">
           {info.areas.map((a) => (
-            <label key={a.area} className="opt">
+            <label key={a.area} className="choice">
               <input type="radio" name="area" value={a.area} checked={d.area === a.area} onChange={() => set({ ...d, area: a.area })} />
               <span>{a.area}</span>
             </label>
@@ -173,12 +173,12 @@ function BudgetQ({ d, set }: { d: Draft; set: (d: Draft) => void }) {
       <legend className="t-headline">Budget per person (optional)</legend>
       <div className="opts">
         {BUDGETS.map((b) => (
-          <label key={b} className="opt">
+          <label key={b} className="choice">
             <input type="radio" name="budget" checked={d.budget === b} onChange={() => set({ ...d, budget: b })} />
             <span className="num">Up to {rupees(b * 100)}</span>
           </label>
         ))}
-        <label className="opt">
+        <label className="choice">
           <input type="radio" name="budget" checked={d.budget === null || d.budget === undefined} onChange={() => set({ ...d, budget: null })} />
           <span>No limit</span>
         </label>

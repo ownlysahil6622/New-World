@@ -130,22 +130,22 @@ export function DishSheet({
               <dl className="facts">
                 {dish.serves !== undefined && (
                   <div className="fact">
-                    <dd className="num">{dish.serves}</dd>
                     <dt>
                       {dish.serves === 1 ? "person" : "people"}
                       {dish.portion ? ` · ${dish.portion}` : ""}
                     </dt>
+                    <dd className="num">{dish.serves}</dd>
                   </div>
                 )}
                 <div className="fact">
-                  <dd>{dish.spiceLevel >= 3 ? "Hot" : SPICE_LABEL[dish.spiceLevel]}</dd>
                   <dt>
                     <Spice level={dish.spiceLevel} bare />
                   </dt>
+                  <dd>{dish.spiceLevel >= 3 ? "Hot" : SPICE_LABEL[dish.spiceLevel]}</dd>
                 </div>
                 <div className="fact">
-                  <dd>{dish.jain ? "Jain" : DIET_WORD[dish.diet]}</dd>
                   <dt>{DIET_LABEL[dish.diet]}</dt>
+                  <dd>{dish.jain ? "Jain" : DIET_WORD[dish.diet]}</dd>
                 </div>
               </dl>
               <p className="dish__allergens">
