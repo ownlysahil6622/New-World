@@ -1677,7 +1677,15 @@ export default function Chat() {
   const firstNow = !readyNow ? first : null;
   const firstLive = !!(home && firstNow && !explore && !needsSetup && !confirmNeeded);
   const homeLoading = ready === "loading" || nudge === "loading";
-  const showDock = showBigControl && !cartBarInBrowse && !resultsLive && !readyLive && !firstLive;
+  // A bill closed without paying, still the last thing on screen: never leave a near-empty stage.
+  // Pin the way back to it, and "Something else" for fresh picks (same safety checks as always).
+  const lastMsg = msgs[msgs.length - 1];
+  const closedBill =
+    !bill && !explore && !needsSetup && !confirmNeeded && lastMsg?.kind === "confirm" && lastMsg.dismissed && lastMsg.state !== "paid" && !lastMsg.expanded
+      ? lastMsg
+      : null;
+  const closedBillLive = !!closedBill && !resultsLive && !readyLive && !firstLive;
+  const showDock = showBigControl && !cartBarInBrowse && !resultsLive && !readyLive && !firstLive && !closedBillLive;
   const browseTap = () => {
     if (explore) {
       track({ type: "tap", name: "explore_close" });
@@ -1700,7 +1708,7 @@ export default function Chat() {
   const doorShownOf = (orderId: string): DoorShown | undefined => doorAnswers[orderId] ?? (orders[orderId]?.doorAnswer ? { kind: orders[orderId]!.doorAnswer!.kind } : undefined);
 
   return (
-    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || firstLive || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || firstLive || closedBillLive || undefined}>
       {!needsSetup && (
         <header className="top">
           <p className="top__brand">
@@ -1890,6 +1898,53 @@ export default function Chat() {
               </button>
             </div>
             <button type="button" className="btn--text readybar__else" disabled={busy} onClick={firstSomethingElse}>
+              Something else
+            </button>
+          </ActionBar>
+        )}
+        {closedBillLive && closedBill && !voice.listening && (
+          <ActionBar className="pickbar orderbar readybar">
+            <div className="actionbar__row">
+              {showBigControl && (
+                <button type="button" className="orderbar__orb" aria-label="Talk to order something else" onClick={() => startVoice("tap")}>
+                  <Orb size="dock" state={busy ? "thinking" : "idle"} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn--solid pickbar__btn"
+                disabled={busy || shopBusy || offline}
+                onClick={() => {
+                  track({ type: "tap", name: "closed_bill_back" });
+                  void reopenBill(closedBill.id);
+                }}
+                aria-label={offline ? "Offline, can't order" : `Back to the bill from ${closedBill.card.restaurant.name}, ${rupees(closedBill.card.bill.grandTotalPaise)} all-in. Nothing is paid until you tap Pay.`}
+              >
+                {offline ? (
+                  "Offline, can't order"
+                ) : shopBusy ? (
+                  <>
+                    <Spinner /> Getting the bill…
+                  </>
+                ) : (
+                  <>
+                    Back to the bill
+                    <span className="pickbar__sep" aria-hidden="true">·</span>
+                    <span className="num">{rupees(closedBill.card.bill.grandTotalPaise)}</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="btn--text readybar__else"
+              disabled={busy}
+              onClick={() => {
+                track({ type: "tap", name: "closed_bill_something_else" });
+                viaNext.current = "first_picks";
+                void send({ type: "first_picks", excludeDishId: closedBill.card.lines[0]?.dishId }, "Something else");
+              }}
+            >
               Something else
             </button>
           </ActionBar>
