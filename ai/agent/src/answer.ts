@@ -475,7 +475,7 @@ function replyFor(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {},
   const text = assemble(one, d, mergedWords);
   ctx.tools.state.lastAsked = { dishId: d.id, restaurantId: d.restaurantId };
   const answer: DishAnswer = { kind: asked.kind, dishId: d.id, restaurantId: d.restaurantId, verdict: one.verdict, ...(one.blocked ? { blocked: true } : {}) };
-  const enough = asked.kind === "serves" && !one.blocked && !merged && asked.enoughFor && asked.enoughFor > d.serves ? forPeopleActions(ctx, d, asked.enoughFor) : undefined;
+  const enough = asked.kind === "serves" && !one.blocked && asked.enoughFor && asked.enoughFor > d.serves ? forPeopleActions(ctx, d, asked.enoughFor) : undefined;
   return { text, answer, actions: (enough ?? actionsFor(d, one, asked)).slice(0, 3) };
 }
 

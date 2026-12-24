@@ -3311,6 +3311,7 @@ function MessageBody({
           info={m.info}
           quote={m.quote}
           actions={m.actions}
+          dishId={m.dishId}
           avoid={avoid}
           live={!!dishCard?.live}
           busy={busy}
