@@ -5,6 +5,8 @@
 //   No audio, no location or area, no name or phone, nothing from outside this app.
 // - Off switch under You. When off, nothing new is recorded.
 
+import type { MetricEvent, MetricsSummary } from "@newworld/orders/types";
+
 const KEY = "nw.events.v1";
 const PREF = "nw.tracking.v1";
 const FIRST_RUN = "nw.firstrun.v1";
@@ -23,6 +25,8 @@ export type TrackEvent = { t: string; s: string } & (
   | { type: "voice"; phase: "start" | "result" | "error"; detail?: string; confidence?: number }
   | { type: "order"; phase: "bill_opened" | "paid" | "payment_failed"; source: string; totalPaise: number; msSinceOpen: number; msSinceFirstRequest?: number }
   | { type: "feedback"; rating: "up" | "down"; replyId: string; reasons?: FeedbackReason[]; note?: string; replyText: string; request: string }
+  /** Round 8 launch metrics (decision 0005). Same store, same off switch. */
+  | { type: "metric"; m: MetricEvent }
 );
 type NewEvent = TrackEvent extends infer E ? (E extends TrackEvent ? Omit<E, "t" | "s"> : never) : never;
 
@@ -126,6 +130,69 @@ export function orderTimes(): { msSinceOpen: number; msSinceFirstRequest?: numbe
   return { msSinceOpen: openedAt ? t - openedAt : 0, msSinceFirstRequest: firstRequestAt !== undefined ? t - firstRequestAt : undefined };
 }
 
+// ---------- Launch metrics (round 8, decision 0005). On this phone only. ----------
+
+/** Records one launch-metric event in the same local log. Nothing when tracking is off. */
+export function metric(e: MetricEvent): void {
+  track({ type: "metric", m: e });
+}
+
+const METRIC_TYPES: MetricEvent["type"][] = ["first_message", "first_pick_accepted", "paid", "reorder", "door_answer"];
+const DAY_MS = 86_400_000;
+
+/**
+ * The three launch targets from the local log. Pure, for tests: pass the events and a clock.
+ * - medianSecondsToOrder: median of paid.msFromFirstMessage (target < 60).
+ * - firstPickAcceptedPct: of sessions that started ordering (a first message or a pick accepted),
+ *   the share where the first pick was accepted (target >= 50).
+ * - reorderWithin30dPct: of paid orders, the share followed by another paid order within 30 days.
+ *   Orders under 30 days old with no follow-up yet are left out: we cannot tell yet (target >= 40).
+ * A figure is undefined until there is something to measure.
+ */
+export function summarizeMetrics(list: TrackEvent[], nowMs: number = Date.now()): MetricsSummary {
+  const counts = Object.fromEntries(METRIC_TYPES.map((k) => [k, 0])) as MetricsSummary["counts"];
+  const ms = list.filter((e): e is Extract<TrackEvent, { type: "metric" }> => e.type === "metric" && !!e.m && METRIC_TYPES.includes(e.m.type));
+  for (const e of ms) counts[e.m.type] += 1;
+
+  const secs = ms
+    .flatMap((e) => (e.m.type === "paid" && typeof e.m.msFromFirstMessage === "number" && e.m.msFromFirstMessage >= 0 ? [e.m.msFromFirstMessage / 1000] : []))
+    .sort((a, b) => a - b);
+  const mid = secs.length >> 1;
+  const medianSecondsToOrder = secs.length ? Math.round(secs.length % 2 ? secs[mid]! : (secs[mid - 1]! + secs[mid]!) / 2) : undefined;
+
+  const started = new Set<string>();
+  const accepted = new Set<string>();
+  for (const e of ms) {
+    if (e.m.type === "first_message" || e.m.type === "first_pick_accepted") started.add(e.s);
+    if (e.m.type === "first_pick_accepted") accepted.add(e.s);
+  }
+  const firstPickAcceptedPct = started.size ? Math.round((accepted.size / started.size) * 100) : undefined;
+
+  const paidAt = ms.filter((e) => e.m.type === "paid").map((e) => Date.parse(e.t)).filter(Number.isFinite).sort((a, b) => a - b);
+  let eligible = 0;
+  let repeated = 0;
+  paidAt.forEach((t, i) => {
+    const next = paidAt[i + 1];
+    if (next !== undefined && next - t <= 30 * DAY_MS) {
+      eligible++;
+      repeated++;
+    } else if (nowMs - t >= 30 * DAY_MS) eligible++;
+  });
+  const reorderWithin30dPct = eligible ? Math.round((repeated / eligible) * 100) : undefined;
+
+  return {
+    ...(medianSecondsToOrder !== undefined && { medianSecondsToOrder }),
+    ...(firstPickAcceptedPct !== undefined && { firstPickAcceptedPct }),
+    ...(reorderWithin30dPct !== undefined && { reorderWithin30dPct }),
+    counts,
+  };
+}
+
+/** For the hidden /metrics page. */
+export function metricsSummary(): MetricsSummary {
+  return summarizeMetrics(events());
+}
+
 // ---------- The report ("Send to Steve") ----------
 
 const secs = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
@@ -159,6 +226,11 @@ export function buildReport(list: TrackEvent[] = events()): string {
   out.push(`Orders paid: ${paid.length}${median !== undefined ? ` (median time to order ${secs(median)})` : ""}`);
   out.push(`Feedback: ${fb.filter((f) => f.rating === "up").length} up, ${down.length} down`);
   if (voiceErrors.length) out.push(`Voice errors: ${voiceErrors.length}`);
+  const ms = summarizeMetrics(list);
+  if (Object.values(ms.counts).some((n) => n > 0))
+    out.push(
+      `Launch metrics: median time to order ${ms.medianSecondsToOrder ?? "-"} s (target < 60), first pick accepted ${ms.firstPickAcceptedPct ?? "-"}% (target >= 50), reorder within 30 days ${ms.reorderWithin30dPct ?? "-"}% (target >= 40)`,
+    );
   if (taps.size)
     out.push(
       `Taps: ${[...taps]

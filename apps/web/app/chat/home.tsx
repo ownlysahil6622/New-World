@@ -3,6 +3,7 @@
 // Spec: docs/design/2030-spec.md §3–4 (behaviour), 2030-visual-direction.md §8–9 (look).
 import { forwardRef, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Nudge } from "../../lib/api";
+import type { ReadyReorder } from "@newworld/orders/types";
 import { etaRange, rupees } from "../../lib/format";
 import { DietMark } from "./parts";
 import { DishTile, familyFor } from "./tiles";
@@ -165,5 +166,56 @@ export function MomentSkeleton() {
         <i className="sk sk--line" />
       </div>
     </div>
+  );
+}
+
+// ---------- Ready when you open (decision 0005, feature 1) ----------
+
+/**
+ * Home opens on the order the customer keeps coming back to, already priced from a fresh quote.
+ * Every number is from `ready.bill` / `ready.eta`; the words are the service's own (reason, changed).
+ * The pinned "Order again · ₹X" and "Something else" live in Chat's bottom bar.
+ */
+export function ReadyMoment({ ready, children }: { ready: ReadyReorder; children?: ReactNode }) {
+  const main = ready.lines[0];
+  const fallback = ready.kind === "closed_fallback";
+  // The serving note ("(Serves 2)") moves to the line under the name, so the name stays short.
+  const name = ready.lines.map((l) => `${l.name.replace(/\s*\([^)]*\)/g, "")}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(" + ");
+  const serves = ready.lines.map((l) => l.name.match(/\((serves \d+)\)/i)?.[1]).find(Boolean);
+  return (
+    <>
+      <article className="moment moment--ready" aria-labelledby="ready-name" data-kind={ready.kind}>
+        <div className="moment__art">
+          {main && <DishTile name={main.name} family={familyFor(main.name, ready.restaurant.name)} diet={main.diet} restaurantName={ready.restaurant.name} />}
+        </div>
+        <div className="moment__text">
+          {fallback && ready.closed ? (
+            <p className="moment__closed" role="note">
+              {ready.closed.line}
+            </p>
+          ) : (
+            <p className="t-eyebrow moment__eyebrow">
+              Ready when you are · {ready.restaurant.area}
+            </p>
+          )}
+          <h2 id="ready-name" className="t-display" data-long={name.length > 22 ? "" : undefined}>
+            {name}
+          </h2>
+          <p className="moment__meta">
+            {main && <DietMark diet={main.diet} />}
+            <span>
+              {ready.restaurant.name}
+              {serves ? ` · ${serves.charAt(0).toUpperCase()}${serves.slice(1)}` : ""}
+            </span>
+          </p>
+          <p className="moment__price">
+            <b className="num">{rupees(ready.bill.grandTotalPaise)}</b> all-in · <span className="num">{etaRange(ready.eta)}</span>
+          </p>
+          <p className="moment__why">{ready.lovedLine ?? ready.reason}</p>
+          {ready.changed && <p className="moment__diff num">{ready.changed}</p>}
+        </div>
+      </article>
+      {children}
+    </>
   );
 }

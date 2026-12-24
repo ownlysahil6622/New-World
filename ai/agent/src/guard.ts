@@ -12,13 +12,19 @@ import type {
   Diet,
   Dish,
   DishHit,
+  GroupAssignment,
+  GroupCardInfo,
+  GroupRequest,
+  MatchCheck,
   MenuSearchQuery,
   OptionCard,
   OrdersService,
   Quote,
   Restaurant,
+  TasteNote,
   Usual,
 } from "@newworld/orders/types";
+import { notForMeIds, readNotes } from "./notes.ts";
 
 export const ALLERGENS: readonly Allergen[] = [
   "gluten",
@@ -58,7 +64,7 @@ export interface ConversationState {
   carts: Map<string, Cart>;
   quotes: Map<string, Quote>;
   /** optionId -> quote, for the choose_option tap. */
-  options: Map<string, { quoteId: string; isUsual: boolean }>;
+  options: Map<string, { quoteId: string; isUsual: boolean; group?: GroupCardInfo }>;
   lastOptionIds: string[];
   /** Rules-mode memory for follow-ups like "less spicy". */
   lastRequest?: unknown;
@@ -135,10 +141,25 @@ export class GuardedTools {
   private orders: OrdersService;
   readonly customer: Customer;
   readonly state: ConversationState;
+  private notesCache?: TasteNote[];
   constructor(orders: OrdersService, customer: Customer, state: ConversationState) {
     this.orders = orders;
     this.customer = customer;
     this.state = state;
+  }
+
+  /**
+   * Round 8: the customer's taste notes, newest first. Read from the service once per turn (a
+   * GuardedTools lives for one turn), so a deleted note stops counting on the next message.
+   * Notes only rank and explain; they never widen what the diet and allergy filters allow.
+   */
+  notes(): TasteNote[] {
+    return (this.notesCache ??= readNotes(this.orders, this.customer.id));
+  }
+
+  /** Round 8: the one hard group gate (services/orders/src/group.ts). Throws when a diner's dish breaks their need. */
+  checkGroupCart(lines: GroupAssignment[], group: GroupRequest, quote?: Quote): MatchCheck[] {
+    return this.orders.checkGroupCart(this.customer.id, lines, group, quote);
   }
 
   searchMenu(q: Omit<MenuSearchQuery, "customerId">): DishHit[] {
@@ -205,7 +226,10 @@ export class GuardedTools {
 
   getUsuals(): Usual[] {
     const out: Usual[] = [];
+    // Round 8: a dish the customer said was "not for me" is no longer offered as their usual.
+    const notForMe = notForMeIds(this.notes());
     for (const u of this.orders.getUsuals(this.customer.id)) {
+      if (u.lines.some((l) => notForMe.has(l.dishId))) continue;
       const ok = u.lines.every((l) => {
         const d = this.orders.getDish(l.dishId);
         if (!d || !d.available || d.restaurantId !== u.restaurantId) return false;

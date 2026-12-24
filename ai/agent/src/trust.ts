@@ -14,6 +14,8 @@
 import type { Allergen, Course, MatchCheck, OptionCard, SpiceLevel } from "@newworld/orders/types";
 import { bannedAllergens, effectiveDiet, formatEta, rupees, type GuardedTools } from "./guard.ts";
 import { SPICE_WORDS } from "./why.ts";
+import { lovedLine, lovedNote, notedSpice } from "./notes.ts";
+import { dinerWords, needOf, suits, FOR_EVERYONE, GROUP_SHARED } from "./group.ts";
 
 export interface TrustContext {
   /** The budget the customer said (a hard cap). */
@@ -128,10 +130,24 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
     checks.push({ kind: "diet", label: ok ? "Veg or egg" : "Has meat", ok });
   }
 
+  // Round 8, groups: one diet check per diner with a need, true only if every dish for them suits it.
+  for (const diner of card.group?.diners ?? []) {
+    const need = needOf(diner);
+    if (!need) continue;
+    const theirs = (card.group?.assignments ?? []).filter((a) => a.forLabel === diner.label || a.forLabel === GROUP_SHARED);
+    const ok = theirs.some((a) => a.forLabel === diner.label) && theirs.every((a) => {
+      const d = tools.dish(a.dishId);
+      return !!d && suits(d, diner);
+    });
+    const word = need === "veg" ? "Veg" : need === "Jain" ? "Jain" : "Vegan";
+    checks.push({ kind: "diet", label: ok ? `${word} — for ${dinerWords(diner)}` : `No ${need} dish — for ${dinerWords(diner)}`, ok });
+  }
+
   // Allergies: one check per declared allergy (profile and said in chat).
   for (const a of [...bannedAllergens(tools.customer, tools.state)].sort()) {
     const ok = !all.some((d) => d.allergens.includes(a));
-    checks.push({ kind: "allergy", label: ok ? ALLERGEN_LABEL[a] : `Contains ${ALLERGEN_LABEL[a].slice(3)}`, ok });
+    // On a group card the allergy rule covers the whole table: "No peanuts — for everyone".
+    checks.push({ kind: "allergy", label: ok ? `${ALLERGEN_LABEL[a]}${card.group ? FOR_EVERYONE : ""}` : `Contains ${ALLERGEN_LABEL[a].slice(3)}`, ok });
   }
   const gateFailed = checks.some((c) => !c.ok);
 
@@ -141,12 +157,16 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
     const hot = Math.max(...mains.map((d) => d.spice));
     const mild = Math.min(...mains.map((d) => d.spice));
     const said = ctx.spice?.source === "said" ? ctx.spice : undefined;
-    const lo = said ? said.min : profile.spiceLevel;
-    const hi = said ? said.max : profile.spiceLevel;
-    const whom = said ? "you asked" : "you like";
+    // Round 8: after "too spicy" (or "too bland") on the door moment, the level aimed for moves one step.
+    const noted = said ? undefined : notedSpice(profile.spiceLevel, tools.notes());
+    const level = noted?.shift ? noted.target : profile.spiceLevel;
+    const lo = said ? said.min : level;
+    const hi = said ? said.max : level;
+    const whom = said ? "you asked" : noted?.shift ? "you noted" : "you like";
     if (mild >= lo && hot <= hi) {
       const label = said
         ? hot === mild ? `${cap(SPICE_WORDS[hot]!)}${hot ? " spice" : ""}, as you asked` : "Spice as you asked"
+        : noted?.shift ? `${cap(SPICE_WORDS[hi]!)}, as you noted`
         : hi === 0 ? "No spice, as you like" : `Matches your ${SPICE_WORDS[hi]} spice`;
       checks.push({ kind: "spice", label, ok: true });
       pts.Spice = 30;
@@ -199,6 +219,9 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
     checks.push({ kind: "history", label: "From a place you order from", ok: true });
     hist = 10;
   }
+  // Round 8: a loved note on this dish is said as a fact, inside History, with no extra points.
+  const loved = lovedNote(tools.notes(), mainDishId(tools, card));
+  if (loved) checks.push({ kind: "history", label: lovedLine(loved), ok: true });
   const likes = profile.likes.map((l) => l.toLowerCase());
   const dislikes = profile.dislikes.map((l) => l.toLowerCase());
   const cuisines = (tools.restaurant(card.restaurant.id)?.cuisines ?? []).join(" ").toLowerCase();
@@ -230,7 +253,7 @@ export function shortSpice(label: string): string {
 /** Short forms of the near-miss labels for a list row (spec: at most ~16 characters). */
 function shortMiss(c: MatchCheck): string {
   return c.label
-    .replace(/ than you (like|asked)$/, "")
+    .replace(/ than you (like|asked|noted)$/, "")
     .replace(/ over your budget$/, " over budget")
     .replace(/ above your usual spend$/, " over usual");
 }
@@ -244,6 +267,9 @@ export function reasonFor(card: OptionCard, list: OptionCard[]): string {
   const checks = card.match?.checks ?? [];
   const miss = checks.find((c) => !c.ok && (c.kind === "budget" || c.kind === "spice"));
   if (miss) return shortMiss(miss);
+  // Round 8: "You loved this on 12 Dec", from a door-moment note on this dish.
+  const loved = checks.find((c) => c.ok && c.kind === "history" && /^You loved this on /.test(c.label));
+  if (loved) return loved.label;
   const times = card.history?.timesOrdered ?? 0;
   if (times >= 2) return `Ordered ${times} times`;
   if (times === 1) return "Ordered before";

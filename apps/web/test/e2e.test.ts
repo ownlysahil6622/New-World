@@ -416,3 +416,149 @@ test("fresh customer: setup → empty history, no usual → explore honours the 
   for (const r of jain.restaurants) for (const d of r.dishes) if (!d.hiddenFor) assert.ok(d.jain, `${d.name} shown to a Jain customer must be Jain`);
   await req("POST", "/api/dev/reset");
 });
+
+// ---------- Round 8 (decision 0005): ready when you open, the door moment + notes, small groups ----------
+import type { DoorAnswerResponse, ReadyResponse, TasteNotesResponse } from "@newworld/orders/types";
+
+test("ready reorder: home's guess is freshly quoted; Order again opens the bill at that total and never pays", async () => {
+  await req("POST", "/api/dev/reset");
+  const { ready } = await ok<ReadyResponse>("GET", `/api/customers/${CUSTOMER}/ready?now=2026-12-26T14:30:00.000Z`);
+  assert.ok(ready, "a customer with a repeat order opens on it");
+  assertBill(ready.bill);
+  assert.ok(ready.reason.length > 0, "one true reason");
+  assert.ok(ready.lines.length >= 1 && ready.lines.every((l) => l.diet === "veg"), "a veg customer's reorder is all veg");
+
+  // The pinned "Order again · ₹X" -> the same lines through checkout (a fresh quote) -> the bill.
+  const { confirmation: card } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", {
+    customerId: CUSTOMER,
+    restaurantId: ready.restaurant.id,
+    lines: ready.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+  });
+  assertBill(card.bill);
+  assert.equal(card.bill.grandTotalPaise, ready.bill.grandTotalPaise, "the bill shows the same all-in total as the ready card");
+  const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+  assert.equal(order.status, "awaiting_confirmation", "no paid state without the Pay tap");
+  assert.equal(order.paymentId, undefined, "no payment was started");
+
+  // A fresh customer with no history: home stays as it is.
+  const fresh = await req<ProfileResponse>("POST", "/api/customers", { diet: "veg", allergens: [], spiceLevel: 2, area: "Indiranagar" });
+  assert.equal(fresh.status, 201);
+  const none = await ok<ReadyResponse>("GET", `/api/customers/${fresh.json.customer.id}/ready`);
+  assert.equal(none.ready, null, "no pattern, no ready card");
+});
+
+test("door moment: one answer per delivered order becomes a note with its source; delete is instant", { timeout: 180_000 }, async () => {
+  await req("POST", "/api/dev/reset");
+  const cat = await ok<CatalogueResponse>("GET", `/api/catalogue?customerId=${CUSTOMER}`);
+  const pick = cat.restaurants.flatMap((r) => r.dishes.map((d) => ({ r, d }))).find(({ r, d }) => r.openNow && r.inRange && !d.hiddenFor && d.available && d.course === "main")!;
+  const { confirmation: card } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", { customerId: CUSTOMER, restaurantId: pick.r.id, lines: [{ dishId: pick.d.id, qty: 1 }] });
+
+  // Not delivered yet: no answer.
+  const early = await req<ApiError>("POST", `/api/orders/${card.orderId}/door`, { customerId: CUSTOMER, answer: { kind: "loved" } });
+  assert.equal(early.status, 409);
+  assert.equal(early.json.error.code, "not_delivered");
+
+  const c = await ok<ConfirmOrderResponse>("POST", `/api/orders/${card.orderId}/confirm`, { customerId: CUSTOMER });
+  await ok<SimulatePaymentResponse>("POST", `/api/payments/${c.payment.id}/simulate`, { customerId: CUSTOMER, outcome: "success", demoSpeed: "fast" });
+  const deadline = Date.now() + 90_000;
+  let delivered: GetOrderResponse["order"] | undefined;
+  while (!delivered) {
+    assert.ok(Date.now() < deadline, "fast demo speed: delivered in 90 s");
+    await new Promise((r) => setTimeout(r, 3000));
+    const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+    if (order.status === "delivered") delivered = order;
+  }
+  assert.equal(typeof delivered.minutesEarly, "number", "the door says how early or late, honestly");
+
+  const r = await ok<DoorAnswerResponse>("POST", `/api/orders/${card.orderId}/door`, { customerId: CUSTOMER, answer: { kind: "not_for_me", reason: "too_oily" } });
+  assert.ok(r.note, "an answer becomes a note");
+  assert.equal(r.note.kind, "notForMe");
+  assert.equal(r.note.reason, "too_oily");
+  assert.equal(r.note.source.orderId, card.orderId, "the note says which order it came from");
+
+  const twice = await req<ApiError>("POST", `/api/orders/${card.orderId}/door`, { customerId: CUSTOMER, answer: { kind: "loved" } });
+  assert.equal(twice.status, 409);
+  assert.equal(twice.json.error.code, "already_reported", "one answer per order");
+
+  const { order: answered } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+  assert.equal(answered.doorAnswer?.kind, "not_for_me", "the delivered surface knows it was answered");
+
+  const notes = await ok<TasteNotesResponse>("GET", `/api/customers/${CUSTOMER}/notes`);
+  assert.ok(notes.notes.some((n) => n.id === r.note!.id), "the note is under What I've learned");
+  const left = await ok<TasteNotesResponse>("DELETE", `/api/customers/${CUSTOMER}/notes/${r.note.id}`);
+  assert.ok(!left.notes.some((n) => n.id === r.note!.id), "delete removes it at once");
+
+  // Notes never touch diet or allergies.
+  const me = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
+  assert.equal(me.customer.tasteProfile.diet, "veg");
+  assert.ok(me.customer.tasteProfile.allergens.includes("peanut"));
+  await req("POST", "/api/dev/reset");
+});
+
+test("small groups: one sentence -> one cart sized for the group, the veg diner gets veg, total within budget", async () => {
+  await req("POST", "/api/dev/reset");
+  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: "cus_demo2", input: { type: "text", text: "dinner for 4, one is veg, under 1200" } });
+  const options = chat.reply.options ?? [];
+  assert.ok(options.length >= 1, `a group request finds food: ${chat.reply.text}`);
+  for (const o of options) {
+    assertBill(o.bill);
+    assert.ok(o.group, "each card says who it is for");
+    assert.equal(o.group.size, 4);
+    assert.ok(o.bill.grandTotalPaise <= 120_000, `group total ${o.bill.grandTotalPaise} is within ₹1,200 (from the quote)`);
+    const veg = o.group.diners.find((d) => d.diet === "veg");
+    assert.ok(veg && veg.count === 1, "one veg diner");
+    const forVeg = o.group.assignments.filter((a) => a.forLabel === veg.label);
+    assert.ok(forVeg.length >= 1, "something is assigned to the veg diner");
+    for (const a of forVeg) {
+      const dish = o.dishes.find((d) => d.dishId === a.dishId);
+      assert.equal(dish?.diet, "veg", `${dish?.name} for the veg diner is veg`);
+      assert.ok(a.checks.every((k) => k.ok), "every check for the veg diner passed");
+    }
+    for (const a of o.group.assignments.filter((a) => a.forLabel === "Everyone")) {
+      const dish = o.dishes.find((d) => d.dishId === a.dishId);
+      assert.equal(dish?.diet, "veg", `${dish?.name} is shared, so the veg diner eats it too: it must be veg`);
+    }
+    // Plain-English checks on the trust sheet.
+    assert.ok(o.match?.checks.some((k) => k.label === "Veg — for the veg diner" && k.ok), "the veg diner's check reads plainly");
+    assert.ok(o.match?.checks.some((k) => k.label === "No shellfish — for everyone" && k.ok), "the allergy check covers the table");
+    const served = o.group.assignments.reduce((n, a) => n + a.qty, 0);
+    assert.ok(served >= 4, "the cart is sized for 4");
+  }
+
+  // Outside 2-6: the agent asks back instead of guessing.
+  const big = await ok<ChatResponse>("POST", "/api/chat", { customerId: "cus_demo2", input: { type: "text", text: "dinner for 9, two are veg" } });
+  assert.ok(!(big.reply.options ?? []).some((o) => o.group && o.group.size > 6), "never a group card above 6");
+});
+
+test("ready reorder: the usual kitchen is closed -> the closest safe match elsewhere, freshly quoted, and it says so", async () => {
+  await req("POST", "/api/dev/reset");
+  const { ready: usual } = await ok<ReadyResponse>("GET", `/api/customers/${CUSTOMER}/ready`);
+  assert.ok(usual && usual.kind === "usual", "the seed customer opens on a usual");
+  await ok("POST", "/api/dev/kitchen", { restaurantId: usual.restaurant.id, closed: true });
+
+  const { ready } = await ok<ReadyResponse>("GET", `/api/customers/${CUSTOMER}/ready`);
+  assert.ok(ready, "a closed usual kitchen falls back, it does not go silent");
+  assert.equal(ready.kind, "closed_fallback");
+  assert.notEqual(ready.restaurant.id, usual.restaurant.id, "never the closed kitchen");
+  assert.match(ready.closed?.line ?? "", /is closed now\. Closest safe match:$/);
+  assertBill(ready.bill);
+  assert.ok(ready.lines.every((l) => l.diet === "veg"), "a veg customer's fallback is all veg");
+  const cat = await ok<CatalogueResponse>("GET", `/api/catalogue?customerId=${CUSTOMER}`);
+  const dishes = new Map(cat.restaurants.flatMap((r) => r.dishes.map((d) => [d.id, d] as const)));
+  for (const l of ready.lines) assert.ok(!dishes.get(l.dishId)?.allergens.includes("peanut"), `${l.name} has no peanuts`);
+
+  // "Order this" -> checkout re-quotes the same lines -> the same all-in total, and nothing is paid.
+  const { confirmation: card } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", {
+    customerId: CUSTOMER,
+    restaurantId: ready.restaurant.id,
+    lines: ready.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+  });
+  assert.equal(card.bill.grandTotalPaise, ready.bill.grandTotalPaise);
+  const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+  assert.equal(order.status, "awaiting_confirmation", "no paid state without the Pay tap");
+
+  // The closed kitchen cannot be ordered from directly either.
+  const shut = await req<ApiError>("POST", "/api/cart/checkout", { customerId: CUSTOMER, restaurantId: usual.restaurant.id, lines: usual.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })) });
+  assert.notEqual(shut.status, 200);
+  await req("POST", "/api/dev/reset");
+});

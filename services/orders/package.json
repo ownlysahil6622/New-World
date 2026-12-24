@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
-    "./taste": "./src/taste.ts"
+    "./taste": "./src/taste.ts",
+    "./group": "./src/group.ts"
   }
 }

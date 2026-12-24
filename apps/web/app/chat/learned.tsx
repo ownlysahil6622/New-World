@@ -9,6 +9,7 @@ import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
 import { primeSpeech, speak, type Lang } from "./voice";
 import { UsageSection } from "./feedback";
+import { noteLine, type TasteNote } from "./round8";
 
 const SPICE: Array<[SpiceLevel, string]> = [
   [1, "Mild"],
@@ -41,6 +42,9 @@ export function LearnedSheet({
   onLang,
   onOrders,
   walletPaise = 0,
+  notes = null,
+  dishName,
+  onDeleteNote,
   onClose,
 }: {
   learned: LearnedProfile | null;
@@ -64,6 +68,11 @@ export function LearnedSheet({
   onOrders: () => void;
   /** Credit from "Something wrong?" (round 4). Shown only above 0. */
   walletPaise?: number;
+  /** Round 8: notes from the door moment, newest first. null while loading. */
+  notes?: TasteNote[] | null;
+  dishName?: (dishId: string) => string | undefined;
+  /** Instant on screen (Chat removes it first, the server follows). */
+  onDeleteNote?: (id: string) => void;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -158,6 +167,37 @@ export function LearnedSheet({
             Change
           </button>
         </section>
+
+        {onDeleteNote && (
+          <section className="learned__row" aria-labelledby="l-notes">
+            <h3 id="l-notes" className="learned__h">
+              What I&apos;ve learned
+            </h3>
+            {notes === null ? (
+              <p className="t-caption ink3">Loading…</p>
+            ) : notes.length ? (
+              <ul className="notes">
+                {notes.map((n) => {
+                  const dish = dishName?.(n.dishId);
+                  return (
+                    <li key={n.id} className="note-row" data-kind={n.kind}>
+                      <span className="note-row__text">
+                        <strong>{dish ?? (n.kind === "loved" ? "A dish you loved" : "A dish that wasn't for you")}</strong>
+                        <span className="t-caption ink3 num">{noteLine(n)}</span>
+                      </span>
+                      <button type="button" className="btn btn--sm btn--quiet" onClick={() => onDeleteNote(n.id)} aria-label={`Delete: ${dish ? `${dish}, ` : ""}${noteLine(n)}`}>
+                        Delete
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="t-caption ink3">Nothing yet. When food arrives, tell me how it was and I&apos;ll remember it here.</p>
+            )}
+            {notes && notes.length > 0 && <p className="t-caption ink3">These only change what I suggest. Your diet and allergies always win.</p>}
+          </section>
+        )}
 
         <section className="learned__row" aria-labelledby="l-spice">
           <h3 id="l-spice" className="learned__h">

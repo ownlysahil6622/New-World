@@ -118,7 +118,8 @@ export function BillSheet({
   const close = () => state !== "paying" && onClose();
   useDialog(ref, close);
   const total = card.bill.grandTotalPaise;
-  const diff = comparePaise !== undefined ? total - comparePaise : 0;
+  // "₹20 more than last time" compares meal prices: both before wallet credit (comparePaise is pre-credit).
+  const diff = comparePaise !== undefined ? total + (card.bill.creditPaise ?? 0) - comparePaise : 0;
   const first = card.lines[0];
   const where = card.deliverTo.line.includes(card.deliverTo.area) ? card.deliverTo.line : `${card.deliverTo.line}, ${card.deliverTo.area}`;
   return createPortal(
@@ -250,8 +251,9 @@ export function TrackingView({
   step,
   at,
   onOpen,
-  rated,
-  onRate,
+  punctual,
+  answered,
+  onDoor,
   children,
 }: {
   status: string;
@@ -260,8 +262,12 @@ export function TrackingView({
   at: string;
   /** Opens the full-screen live tracker (while the order is on its way). */
   onOpen?: () => void;
-  rated?: "good" | "not_great";
-  onRate: (r: "good" | "not_great") => void;
+  /** Round 8: "6 min early" / "4 min late", from the order. */
+  punctual?: string | null;
+  /** Round 8: the door-moment answer, once given ("You loved it"). */
+  answered?: string;
+  /** Round 8: opens the door moment again (until answered). */
+  onDoor?: () => void;
   /** Under it: "Something wrong?" once delivered. */
   children?: ReactNode;
 }) {
@@ -273,28 +279,25 @@ export function TrackingView({
           <span className="ordercard__tick" aria-hidden="true">
             ✓
           </span>
-          Delivered ·{" "}
+          {punctual ? "At your door · " : "Delivered · "}
           <time className="num" dateTime={at}>
             {clock(at)}
           </time>
         </p>
         <h3 id={`oc-${at}`} className="t-title ordercard__q">
-          How was it?
+          {punctual ? `Delivered · ${punctual}` : "Delivered"}
         </h3>
         <p className="t-caption ink3">{detail}</p>
-        {rated ? (
+        {answered ? (
           <p className="t-label ordercard__thanks" role="status">
-            {rated === "good" ? "Glad you liked it. It's one tap next time." : "Sorry about that. Thanks for telling me."}
+            {answered}
           </p>
         ) : (
-          <div className="ordercard__rate" role="group" aria-label="How was it?">
-            <button type="button" className="btn btn--glass" onClick={() => onRate("good")}>
-              Good
+          onDoor && (
+            <button type="button" className="btn btn--glass ordercard__door" onClick={onDoor}>
+              How was it?
             </button>
-            <button type="button" className="btn btn--glass" onClick={() => onRate("not_great")}>
-              Not great
-            </button>
-          </div>
+          )
         )}
         {children}
       </section>

@@ -11,7 +11,7 @@ import type { AgentReply } from "@newworld/orders/types";
 import { allowedAmounts, moneyIsBacked, moneyMentions, rupees, formatEta, emptyUsage, type UsageTotals } from "./guard.ts";
 import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT, describePrevious, escalationReason, intentToRequest, validateIntent, type Intent } from "./intent.ts";
 import { costUsd, LlmFallback } from "./llm.ts";
-import { languageContext, mergeFollowUp, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { groupCap, languageContext, mergeFollowUp, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardFacts, claimedSpice, SPICE_WORDS } from "./why.ts";
 
 /**
@@ -259,10 +259,12 @@ export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: stri
   const lang = ctx.lang ?? languageContext(ctx.tools);
   const spice = ctx.tools.customer.tasteProfile.spiceLevel;
   const local = mergeFollowUp(previous, parseRequest(text, spice, lang), text);
-  const parsed = mergeWithLocal(
-    intentToRequest(intent, { profileSpice: spice, previous, lastOrderCuisine: opts.lastOrderCuisine }),
-    local,
-    previous,
+  const parsed = groupCap(
+    mergeWithLocal(
+      intentToRequest(intent, { profileSpice: spice, previous, lastOrderCuisine: opts.lastOrderCuisine }),
+      local,
+      previous,
+    ),
   );
   ctx = { ...ctx, lang };
 

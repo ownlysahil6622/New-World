@@ -29,6 +29,7 @@ export {
 } from "./service.ts";
 export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, loadCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";
+export { GROUP_MAX, GROUP_MIN, GROUP_SHARED_LABEL, checkGroupAssignments, validateGroup } from "./group.ts";
 export { learnTaste, emptyTasteMemory, forgetLearned, watchingNotes, TASTE_NOTE, SIGNALS_TO_LEARN, type TasteMemory, type LearnSignal } from "./taste.ts";
 
 export const seedRestaurants = restaurantsJson as unknown as SeedRestaurantsFile;

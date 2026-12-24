@@ -308,6 +308,8 @@ export interface OrderHistoryEntry {
   lines: CartLine[];
   grandTotalPaise: number;
   placedAt: ISODateTime;
+  /** Round 8 (additive): wallet credit used on that order, so "what changed" compares pre-credit totals. */
+  creditPaise?: number;
 }
 
 export interface Customer {
@@ -445,6 +447,10 @@ export interface Order {
   deliveredAt?: ISODateTime;
   /** Set once the customer reported a problem (supportApi.report). Hide "Something wrong?" then. */
   issue?: { kind: IssueKind; creditPaise: number; at: ISODateTime; note?: string };
+  /** Round 8 (additive): the customer's one door-moment answer for this order. */
+  doorAnswer?: { kind: DoorAnswer["kind"]; at: ISODateTime };
+  /** Round 8 (additive): set on delivery. Minutes before the ETA's latest minute; negative = late. */
+  minutesEarly?: number;
   createdAt: ISODateTime;
   /** Order must be confirmed before this, else it becomes "cancelled". */
   confirmBy: ISODateTime;
@@ -513,6 +519,8 @@ export interface OptionCard {
     hygiene?: "A" | "B";
   };
   history?: { timesOrdered?: number };
+  /** Round 8 (additive): small group order. Who each dish is for, and each check per diner. */
+  group?: GroupCardInfo;
 }
 
 export interface MatchCheck {
@@ -531,6 +539,8 @@ export interface ConfirmationCard {
   deliverTo: Address;
   confirmBy: ISODateTime;
   businessName: "New World Foods (placeholder)";
+  /** Round 8 (additive): carried from the chosen group card. */
+  group?: GroupCardInfo;
 }
 
 export interface AgentReply {
@@ -549,6 +559,103 @@ export interface AgentReply {
 }
 
 export type AgentMode = "llm" | "rules";
+
+// ---------------------------------------------------------------------------
+// Round 8 (decision 0005, build plan 0005). All additive.
+// ---------------------------------------------------------------------------
+
+// ---------- Round 8: ready when you open ----------
+export interface ReadyReorder {
+  kind: "usual" | "closed_fallback";
+  usualId?: string; // set when kind = "usual"
+  restaurant: { id: string; name: string; area: string };
+  lines: Array<{ dishId: string; name: string; qty: number; diet: Diet }>;
+  quoteId: string; // fresh quote made for this response
+  bill: Bill; // every number shown comes from here
+  eta: Eta;
+  reason: string; // "You've ordered this 3 times · most often on Fridays"
+  /** Loved note behind it, when there is one: "You loved this on 12 Dec". */
+  lovedLine?: string;
+  changed?: string; // "₹20 more than last time" | "Paneer tikka is off the menu, swapped for…"
+  lastTotalPaise?: number; // pre-credit total last time
+  /** kind = "closed_fallback": why the usual is not offered. */
+  closed?: { usualName: string; restaurantName: string; line: string }; // "Meghana's is closed now. Closest safe match:"
+}
+/** GET /api/customers/:customerId/ready[?now=] */
+export interface ReadyResponse {
+  ready: ReadyReorder | null;
+}
+
+// ---------- Round 8: door moment + taste notes ----------
+export type NotForMeReason = "too_spicy" | "too_bland" | "too_oily" | "too_small";
+export type DoorAnswer =
+  | { kind: "loved" }
+  | { kind: "not_for_me"; reason?: NotForMeReason }
+  | { kind: "something_wrong" }; // UI opens the existing report flow; no note is made
+/** POST /api/orders/:orderId/door */
+export interface DoorAnswerRequest {
+  customerId: string;
+  answer: DoorAnswer;
+}
+/** Errors: not_delivered, already_reported (answered once per order), not_found, bad_request. */
+export interface DoorAnswerResponse {
+  note?: TasteNote;
+  message: string;
+}
+
+export interface TasteNote {
+  id: string; // "tn_..."
+  kind: "loved" | "notForMe";
+  reason?: NotForMeReason; // notForMe only
+  dishId: string; // the order's main dish
+  restaurantId: string;
+  createdAt: ISODateTime;
+  source: { type: "door"; orderId: string };
+}
+/** GET /api/customers/:customerId/notes, newest first. DELETE /api/customers/:customerId/notes/:noteId returns the same. */
+export interface TasteNotesResponse {
+  notes: TasteNote[];
+}
+
+// ---------- Round 8: small groups ----------
+export interface GroupDiner {
+  label: string;
+  count: number;
+  diet?: "veg" | "non_veg";
+  jain?: boolean;
+  vegan?: boolean;
+}
+export interface GroupRequest {
+  size: number; // 2..6, enforced
+  diners: GroupDiner[]; // "one is veg" -> [{label:"1 veg",count:1,diet:"veg"},{label:"3 others",count:3}]
+  budgetPaise?: number; // whole group, checked against bill.grandTotalPaise
+}
+export interface GroupAssignment {
+  dishId: string;
+  qty: number;
+  forLabel: string;
+  checks: MatchCheck[];
+}
+/** OptionCard.group and ConfirmationCard.group. */
+export interface GroupCardInfo {
+  size: number;
+  diners: GroupDiner[];
+  assignments: GroupAssignment[];
+}
+
+// ---------- Round 8: local metrics (device only) ----------
+export type MetricEvent =
+  | { type: "first_message" }
+  | { type: "first_pick_accepted"; source: "chat" | "ready" | "nudge" }
+  | { type: "paid"; source: string; msFromFirstMessage?: number; totalPaise: number }
+  | { type: "reorder"; via: "ready" | "fallback" | "orders_list" | "delivered" }
+  | { type: "door_answer"; kind: DoorAnswer["kind"]; reason?: NotForMeReason };
+export interface MetricsSummary {
+  medianSecondsToOrder?: number; // target < 60
+  firstPickAcceptedPct?: number; // target >= 50
+  reorderWithin30dPct?: number; // target >= 40 (this phone)
+  counts: Record<MetricEvent["type"], number>;
+}
 
 // ---------------------------------------------------------------------------
 // HTTP API (apps/web/app/api/**). All JSON. Errors use ApiError with a 4xx/5xx status.
@@ -748,6 +855,21 @@ export interface OrdersService {
     outcome: "success" | "failure",
   ): SimulatePaymentResponse;
   getOrder(orderId: string, customerId: string): Order | undefined;
+
+  // Round 8: door moment + taste notes. Notes never change diet or allergens.
+  /** Newest first. */
+  getTasteNotes(customerId: string): TasteNote[];
+  /** Throws not_found if the note does not exist. Returns the notes left, newest first. */
+  deleteTasteNote(customerId: string, noteId: string): TasteNote[];
+  /** One answer per delivered order. Throws not_found, not_delivered, already_reported, bad_request. */
+  answerDoor(customerId: string, orderId: string, answer: DoorAnswer): DoorAnswerResponse;
+  /**
+   * The one hard group gate (services/orders/src/group.ts). Throws bad_request when the size is
+   * outside 2-6, a diner's dish breaks their diet/Jain/vegan need, the lines do not match the
+   * assignments, or (with a quote) the total is over budget; allergen_conflict for profile
+   * allergens. Returns the checks that passed, for the trust sheet.
+   */
+  checkGroupCart(customerId: string, lines: GroupAssignment[], group: GroupRequest, quote?: Quote): MatchCheck[];
 
   // Dev
   reset(): void;

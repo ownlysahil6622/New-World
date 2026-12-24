@@ -113,7 +113,10 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
   // --- People --------------------------------------------------------------
   ["(?:me|i|myself) (?:and|aur|with|\\+) (\\d{1,2}) (?:friends|others|colleagues|more|people|guests|log)", " me plus $1 others "],
   ["hum (\\d{1,2})", " for $1 people "],
-  ["(\\d{1,2}) (?:log|logon|jan|jane|bande|banda|people|adults|guests|friends|members|folks|heads|of us|plates|plate)", " for $1 people "],
+  // "we are 5", "we're 5 people": the table. "2 of us are veg" is a part of the table, not its size (the group parser reads it).
+  ["(?:we are|we're|were) (\\d{1,2})\\b(?! (?:of us )?(?:is|are) )", " for $1 people "],
+  ["(\\d{1,2}) of us(?! (?:is|are) (?:jain|vegan|veg|non veg)\\b)", " for $1 people "],
+  ["(\\d{1,2}) (?:log|logon|jan|jane|bande|banda|people|adults|guests|friends|members|folks|heads|plates|plate)", " for $1 people "],
   ["(?:me|i|myself) (?:and|aur|\\+|with) (?:my )?(?:wife|husband|hubby|partner|gf|bf|girlfriend|boyfriend|friend|roommate|mom|mother|dad|father|sister|brother|bro|colleague|son|daughter|kid)", " for 2 people "],
   ["(?:my )?(?:wife|husband|hubby|partner|gf|bf|girlfriend|boyfriend|friend|roommate|mom|dad) (?:and|aur|\\+) (?:me|i|myself)", " for 2 people "],
   ["(?:mummy|mumma|mom|maa|mother|ammi) (?:(?:aur|and|&|n) )?(?:papa|dad|daddy|father|pitaji|abbu)|(?:papa|dad|daddy) (?:(?:aur|and|&|n) )?(?:mummy|mumma|mom|maa)", " parents "],

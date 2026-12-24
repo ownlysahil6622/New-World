@@ -16,6 +16,11 @@ import type {
   Diet,
   Dish,
   DishHit,
+  DoorAnswer,
+  DoorAnswerResponse,
+  GroupAssignment,
+  GroupRequest,
+  MatchCheck,
   LatLng,
   MenuSearchQuery,
   Order,
@@ -29,9 +34,12 @@ import type {
   TasteEditSignal,
   TasteInsight,
   TasteInsights,
+  TasteNote,
   TasteProfile,
   Usual,
 } from "@newworld/orders/types";
+// Round 8: the same hard group gate the real service runs (single source of truth).
+import { checkGroupAssignments } from "@newworld/orders/group";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "@newworld/orders/taste";
 
 export class FakeOrdersError extends Error {
@@ -84,6 +92,8 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   _quotes: Map<string, Quote>;
   /** Test hook: feed the taste learner directly (e.g. a delivered order). */
   _learn(customerId: string, signal: LearnSignal): TasteInsight[];
+  /** Test hook (round 8): add a taste note as if the customer answered the door moment. */
+  _addNote(customerId: string, note: Omit<TasteNote, "id" | "source"> & { id?: string; orderId?: string }): TasteNote;
 } {
   const now = opts.now ?? (() => new Date());
   const seedR = readJson<SeedRestaurantsFile>("./fixtures/catalogue.json");
@@ -96,6 +106,8 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   const quotes = new Map<string, Quote>();
   let orders = new Map<string, Order>();
   let taste = new Map<string, TasteMemory>();
+  let notes = new Map<string, TasteNote[]>();
+  const doorAnswered = new Set<string>();
   let seq = 0;
   const id = (p: string) => `${p}_${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -107,6 +119,8 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     quotes.clear();
     orders = new Map();
     taste = new Map();
+    notes = new Map();
+    doorAnswered.clear();
     for (const r of seedR.restaurants) {
       const { dishes: ds, packagingFeeRupees, ...rest } = r;
       const demoR = opts.demoData
@@ -128,7 +142,8 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
               ordersThisWeek: 3 + Math.round(400 * unit(`${d.id}:w`)),
             }
           : {};
-        dishes.set(d.id, { ...drest, restaurantId: r.id, pricePaise: priceRupees * 100, ...demoD });
+        // Contract: Dish.jain is always set by the service (true for Jain dishes), as the real seed loader does.
+        dishes.set(d.id, { ...drest, jain: drest.jain ?? drest.tags.includes("jain"), restaurantId: r.id, pricePaise: priceRupees * 100, ...demoD });
       }
     }
     for (const c of seedC.customers) {
@@ -395,6 +410,53 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     getOrder(orderId: string, customerId: string) {
       const o = orders.get(orderId);
       return o && o.customerId === customerId ? o : undefined;
+    },
+    // --- Round 8: taste notes and the group gate ---
+    getTasteNotes(cid: string): TasteNote[] {
+      mustCustomer(cid);
+      return structuredClone(notes.get(cid) ?? []);
+    },
+    deleteTasteNote(cid: string, noteId: string): TasteNote[] {
+      const list = notes.get(cid) ?? [];
+      if (!list.some((n) => n.id === noteId)) throw new FakeOrdersError("not_found", `note ${noteId}`);
+      notes.set(cid, list.filter((n) => n.id !== noteId));
+      return svc.getTasteNotes(cid);
+    },
+    _addNote(cid: string, n: Omit<TasteNote, "id" | "source"> & { id?: string; orderId?: string }): TasteNote {
+      mustCustomer(cid);
+      const note: TasteNote = {
+        id: n.id ?? id("tn"),
+        kind: n.kind,
+        ...(n.reason ? { reason: n.reason } : {}),
+        dishId: n.dishId,
+        restaurantId: n.restaurantId,
+        createdAt: n.createdAt,
+        source: { type: "door", orderId: n.orderId ?? id("ord") },
+      };
+      notes.set(cid, [note, ...(notes.get(cid) ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      return note;
+    },
+    /** Door answers for orders in the customer's history (the fake has no delivery). */
+    answerDoor(cid: string, orderId: string, answer: DoorAnswer): DoorAnswerResponse {
+      const c = mustCustomer(cid);
+      const h = c.orderHistory.find((x) => x.orderId === orderId);
+      if (!h) throw new FakeOrdersError("not_found", `order ${orderId}`);
+      if (doorAnswered.has(orderId)) throw new FakeOrdersError("already_reported", orderId);
+      doorAnswered.add(orderId);
+      if (answer.kind === "something_wrong") return { message: "Sorry about that." };
+      const main = [...h.lines].sort((a, b) => (dishes.get(b.dishId)?.pricePaise ?? 0) - (dishes.get(a.dishId)?.pricePaise ?? 0))[0]!;
+      const note = svc._addNote(cid, {
+        kind: answer.kind === "loved" ? "loved" : "notForMe",
+        ...(answer.kind === "not_for_me" && answer.reason ? { reason: answer.reason } : {}),
+        dishId: main.dishId,
+        restaurantId: h.restaurantId,
+        createdAt: now().toISOString(),
+        orderId,
+      });
+      return { note, message: "Noted." };
+    },
+    checkGroupCart(cid: string, lines: GroupAssignment[], group: GroupRequest, quote?: Quote): MatchCheck[] {
+      return checkGroupAssignments(mustCustomer(cid), (d) => dishes.get(d), lines, group, quote).checks;
     },
     reset() {
       load();

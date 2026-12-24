@@ -2,7 +2,7 @@
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import Anthropic from "@anthropic-ai/sdk";
-import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, OrdersService } from "@newworld/orders/types";
+import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { GuardedTools, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
@@ -12,6 +12,8 @@ import { proactiveNudge, type Nudge } from "./nudge.ts";
 import { editReply } from "./edit.ts";
 import { annotateWhy } from "./why.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
+import { readyReorder } from "./ready.ts";
+import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
 
 export const MODELS = {
   /** Legacy tool loop (AGENT_MODE=llm): Sonnet searches, builds carts and shows options itself. */
@@ -94,6 +96,11 @@ export interface OrderingAgent extends Agent {
   setting: AgentSetting;
   /** At most one suggestion when the chat opens, or null. Deterministic, no model call. */
   nudge(customerId: string, now?: Date): Nudge | null;
+  /**
+   * Round 8: the order home opens on, or null (no clear pattern: home stays as it is). Fresh quote,
+   * diet/allergens re-checked. When it is not null it replaces the nudge. Deterministic, no model call.
+   */
+  ready(customerId: string, now?: Date): ReadyReorder | null;
   /** Live conversation map, for the browser-only build to persist. Do not mutate. */
   exportConversations(): ConversationState[];
   /** Replaces all conversations (browser-only build, after a reload). */
@@ -134,8 +141,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     return orders.getRestaurant(rid)?.restaurant.prepTimeMinutes;
   }
 
-  function confirmationReply(tools: GuardedTools, quoteId: string, lead: string): AgentReply {
-    const confirmation = tools.placeOrder(quoteId);
+  function confirmationReply(tools: GuardedTools, quoteId: string, lead: string, group?: GroupCardInfo): AgentReply {
+    let confirmation = tools.placeOrder(quoteId);
+    // Round 8: a group card's "who each dish is for" goes with it to the bill, re-checked by the gate on the live quote.
+    if (group) {
+      const q = tools.liveQuote(quoteId);
+      const checked = buildGroup(tools, group.assignments, group.diners, group.size, q);
+      if (!checked) throw new Error("the group's dishes no longer pass their checks");
+      confirmation = { ...confirmation, group: checked };
+    }
     const total = confirmation.bill.grandTotalPaise;
     // Fully covered by wallet credit: the button says "Place order", there is no UPI step (review r4).
     const text =
@@ -178,7 +192,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         reply = { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
       } else {
         try {
-          reply = confirmationReply(tools, opt.quoteId, "Good choice.");
+          reply = confirmationReply(tools, opt.quoteId, "Good choice.", opt.group);
           noteTap(state, `option ${inp.optionId}`);
         } catch (e) {
           reply = { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
@@ -240,7 +254,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const edit = pick ? undefined : editReply({ tools, packagingPaise, prepMinutes }, text);
       if (pick) {
         state.pending = undefined;
-        reply = confirmationReply(tools, pick.quoteId, "Done.");
+        reply = confirmationReply(tools, pick.quoteId, "Done.", pick.group);
         noteTap(state, `option ${pickId} (in words)`);
       } else if (edit) {
         reply = edit.reply;
@@ -253,7 +267,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             lastOrderCuisine: lastOrderCuisine(customer.orderHistory[0]?.restaurantId),
             onPick: (n) => {
               const o = state.options.get(state.lastOptionIds[n - 1] ?? "");
-              return o ? confirmationReply(tools, o.quoteId, "Done.") : undefined;
+              return o ? confirmationReply(tools, o.quoteId, "Done.", o.group) : undefined;
             },
           });
           reply = r.reply;
@@ -298,6 +312,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
     // Trust markers (decision 0004) on every card any path returns (edits, usuals, taps, the
     // Claude paths). Cards the rules engine already checked keep their checks and order.
+    if (reply.options?.length) {
+      const last = state.lastRequest as ParsedRequest | undefined;
+      const people = Math.max(last?.people ?? 1, (last?.parts ?? []).reduce((n, p) => n + p.count, 0), 1);
+      // Round 8: a group conversation keeps "who each dish is for" on every card, including cards made by
+      // a talk edit or a "yes". A card where a diner with a need would have nothing for them is not shown.
+      if (hasDietNeed(last?.parts) && reply.options.some((o) => !o.group)) {
+        reply = { ...reply, options: groupCards(tools, reply.options, last!, people) };
+        state.lastOptionIds = reply.options!.map((o) => o.optionId);
+        if (!reply.options!.length) reply = { text: "That change would leave someone at the table without a dish that suits them, so I've kept it as it was. Want to try something else?", suggestions: ["Something else", "Cheaper"] };
+      }
+    }
     if (reply.options?.length) {
       const last = state.lastRequest as ParsedRequest | undefined;
       const people = Math.max(last?.people ?? 1, (last?.parts ?? []).reduce((n, p) => n + p.count, 0), 1);
@@ -356,12 +381,42 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     handleTurn,
     conversation: (id) => conversations.get(id),
     nudge: (customerId, now) => proactiveNudge(orders, customerId, now),
+    ready: (customerId, now) => readyReorder(orders, customerId, now),
     exportConversations: () => [...conversations.values()],
     importConversations(list) {
       conversations.clear();
       for (const c of list.slice(-maxConversations)) conversations.set(c.id, c);
     },
   };
+}
+
+/** Adds OptionCard.group to cards that lack it (talk edits), or drops cards the group gate rejects. */
+function groupCards(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest, people: number): OptionCard[] {
+  const parts = req.parts ?? [];
+  const out: OptionCard[] = [];
+  for (const card of cards) {
+    if (card.group) {
+      out.push(card);
+      continue;
+    }
+    const drop = () => tools.state.options.delete(card.optionId);
+    if (people < GROUP_MIN || people > GROUP_MAX) {
+      drop();
+      continue;
+    }
+    const { diners } = groupDiners(parts, people);
+    const lines = assignCard(tools, card, diners);
+    const q = tools.state.quotes.get(card.quoteId);
+    const group = lines && q ? buildGroup(tools, lines, diners, people, q, req.budgetPaise) : undefined;
+    if (!group) {
+      drop();
+      continue;
+    }
+    card.group = group;
+    tools.state.options.get(card.optionId)!.group = group;
+    out.push(card);
+  }
+  return out;
 }
 
 /** Which taste signal a refined request carries, if any. */
@@ -375,6 +430,8 @@ function signalFor(isRefinement: boolean, p: ParsedRequest): TasteEditSignal | u
 export { parseRequest } from "./rules.ts";
 export { annotateTrust, rankOptions, matchFor, socialFor, reasonFor, PART_MAX, type TrustContext, type RankBy } from "./trust.ts";
 export { proactiveNudge, type Nudge, type MealSlot } from "./nudge.ts";
+export { readyReorder, READY_MIN_TIMES } from "./ready.ts";
+export { GROUP_MIN, GROUP_MAX, GROUP_SHARED } from "./group.ts";
 export { hybridTurn, HYBRID_MODELS, WRITER_SYSTEM_PROMPT, type ModelCall } from "./hybrid.ts";
 export { INTENT_SYSTEM_PROMPT, INTENT_SCHEMA } from "./intent.ts";
 export type { ParsedRequest } from "./rules.ts";

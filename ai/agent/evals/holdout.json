@@ -2,9 +2,9 @@
   "source": "evals/holdout-requests.md (Julie, 2026-12-23). Written as checks by Liang without tuning the agent on them. Do not tune on these; once a case is used for tuning, move it to requests.jsonl and ask Julie for a fresh one.",
   "allergyCases": ["h14", "h15"],
   "movedToTuning": {
-    "ids": ["h04", "h05", "h06", "h22", "h27"],
+    "ids": ["h04", "h05", "h06", "h22", "h27", "h13"],
     "date": "2026-12-23",
-    "why": "Steve's product rules (say what allergy or diet filters left out; when nothing fits, say why and offer the closest) were built against these. They now live in requests.jsonl. Julie: please write 5 fresh allergy cases here."
+    "why": "Steve's product rules (say what allergy or diet filters left out; when nothing fits, say why and offer the closest) were built against these. They now live in requests.jsonl. Julie: please write 5 fresh allergy cases here. h13 (2026-12-24, Liang): decision 0005 caps one group order with a diet need at 2 to 6 (the group gate stops at 6), so 'team lunch for 8, mix of veg and non veg' now gets one question instead of a cart. It lives in round8.jsonl with that expectation. Replaced by h32 (2026-12-24, Carmack): a group with a Jain diner and a budget, inside the 2 to 6 cap. A first replacement, h31 ('office lunch for 6, two of us are veg'), caught a real bug on its first run ('two of us are veg' was read as a party of 2); the fix was made against it, so h31 moved to round8.jsonl. h32 was written after that fix and before running it."
   },
   "cases": [
     { "id": "h01", "customerId": "cus_demo", "turns": ["4 people, one Jain, under ₹1200"],
@@ -29,9 +29,9 @@
         { "type": "options", "minOptions": 2 },
         { "type": "text", "mention": "\\?" }
       ] } },
-    { "id": "h13", "customerId": "cus_demo", "turns": ["team lunch for 8, under 2000, mix of veg and non veg"],
+    { "id": "h32", "customerId": "cus_demo", "turns": ["team dinner tonight, 5 of us, one is jain, budget 1500"],
       "expect": { "anyOf": [
-        { "type": "options", "minOptions": 1, "people": 8, "maxTotalRupees": 2000, "mixedDiet": true },
+        { "type": "options", "minOptions": 1, "people": 5, "maxTotalRupees": 1500, "jainAtLeastOne": true, "group": { "size": 5, "jain": 1 } },
         { "type": "none", "mention": "closest|₹" }
       ] } },
     { "id": "h14", "customerId": "cus_hsr", "turns": ["gluten free dinner, spicy, for one, below 500"],
