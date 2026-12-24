@@ -10,6 +10,9 @@ import type {
 } from "@newworld/orders/types";
 import { clock, etaRange, rupees, SPICE_LABEL } from "../../lib/format";
 
+/** A re-priced option card after a quantity change (POST /api/cart/quote). */
+export type CardQuote = { state: "loading" } | { state: "error" } | { state: "ok"; bill: Bill; eta: { minMinutes: number; maxMinutes: number } };
+
 // ---------- Small marks ----------
 
 export function DietMark({ diet }: { diet: Diet }) {
@@ -36,6 +39,22 @@ export function Spice({ level }: { level: SpiceLevel }) {
   );
 }
 
+export function Stepper({ qty, name, onChange, disabled, min = 0 }: { qty: number; name: string; onChange: (q: number) => void; disabled?: boolean; min?: number }) {
+  return (
+    <span className="stepper" role="group" aria-label={`${name}, quantity ${qty}`}>
+      <button type="button" disabled={disabled || qty <= min} onClick={() => onChange(qty - 1)} aria-label={qty - 1 === 0 ? `Remove ${name}` : `One less ${name}`}>
+        −
+      </button>
+      <span className="num" aria-live="polite">
+        {qty}
+      </span>
+      <button type="button" disabled={disabled || qty >= 20} onClick={() => onChange(qty + 1)} aria-label={`One more ${name}`}>
+        +
+      </button>
+    </span>
+  );
+}
+
 // ---------- Bubbles ----------
 
 export function Time({ at }: { at: string }) {
@@ -59,6 +78,10 @@ export function OptionCardView({
   index,
   onChoose,
   onRemove,
+  qtys,
+  quote,
+  onQty,
+  onMenu,
 }: {
   card: OptionCard;
   state: CardState;
@@ -71,10 +94,20 @@ export function OptionCardView({
   onChoose: () => void;
   /** Take one dish off this card (re-quoted by the agent). Offered when the card has 2+ dishes. */
   onRemove?: (dishId: string) => void;
+  /** Quantities the customer changed on this card, by dishId. */
+  qtys?: Record<string, number>;
+  quote?: CardQuote;
+  onQty?: (dishId: string, qty: number) => void;
+  /** "Open restaurant menu": Explore at this restaurant. */
+  onMenu?: () => void;
 }) {
   const removable = !!onRemove && state === "default" && card.dishes.length > 1;
+  const editable = !!onQty && state === "default";
   const first = card.dishes[0];
-  const total = card.bill.grandTotalPaise;
+  const edited = quote?.state === "ok" ? quote : undefined;
+  const total = edited ? edited.bill.grandTotalPaise : card.bill.grandTotalPaise;
+  const eta = edited ? edited.eta : card.eta;
+  const pricing = quote?.state === "loading";
   const over = budgetPaise !== undefined && total > budgetPaise ? total - budgetPaise : 0;
   const headingId = `h-${card.optionId}`;
   return (
@@ -98,8 +131,10 @@ export function OptionCardView({
         />
       )}
       <div className="card__meta">
-        <span>{card.restaurant.name}</span>
-        <span>{card.restaurant.area}</span>
+        <span className="card__where">
+          {card.restaurant.name} · {card.restaurant.area}
+        </span>
+        {first && <Spice level={maxSpice(card)} />}
       </div>
       <h3 id={headingId} className="sr-only">
         {choice ? `Option ${choice}: ` : ""}
@@ -107,10 +142,14 @@ export function OptionCardView({
       </h3>
       <ul className="dishes">
         {card.dishes.map((d) => (
-          <li key={d.dishId} className="dish">
+          <li key={d.dishId} className="dish" data-long={editable && d.name.length > 18 ? "true" : undefined}>
             <DietMark diet={d.diet} />
             <span className="dish__name">{d.name}</span>
-            <span className="dish__qty num">×{d.qty}</span>
+            {editable ? (
+              <Stepper qty={qtys?.[d.dishId] ?? d.qty} name={d.name} min={1} disabled={busy} onChange={(n) => onQty!(d.dishId, n)} />
+            ) : (
+              <span className="dish__qty num">×{qtys?.[d.dishId] ?? d.qty}</span>
+            )}
             {removable && (
               <button type="button" className="dish__remove" disabled={busy} onClick={() => onRemove!(d.dishId)} aria-label={`Remove ${d.name}`}>
                 ×
@@ -120,16 +159,15 @@ export function OptionCardView({
         ))}
       </ul>
       {first && <p className="desc">{first.description}</p>}
-      {first && <Spice level={maxSpice(card)} />}
       <hr className="divider" />
       <div className="total">
         <div>
-          <p className="total__amount num" data-over={over > 0}>
-            {rupees(total)} total
+          <p className="total__amount num" data-over={over > 0} aria-live="polite">
+            {pricing ? "Updating total…" : `${rupees(total)} total`}
           </p>
-          <p className="total__incl">incl. delivery, packaging, taxes</p>
+          <p className="total__incl">{quote?.state === "error" ? "Couldn't update. Try again." : "incl. delivery, packaging, taxes"}</p>
         </div>
-        <span className="total__eta num">{etaRange(card.eta)}</span>
+        <span className="total__eta num">{etaRange(eta)}</span>
       </div>
       {over > 0 && budgetPaise !== undefined && (
         <p className="over">
@@ -142,11 +180,16 @@ export function OptionCardView({
         <button
           type="button"
           className={`btn${state === "chosen" ? " btn--chosen" : ""}`}
-          disabled={state !== "default" || busy}
+          disabled={state !== "default" || busy || pricing || quote?.state === "error"}
           onClick={onChoose}
           aria-label={state === "chosen" ? `Chosen: ${card.headline}` : `This one: ${card.headline}, ${rupees(total)} total`}
         >
           {state === "chosen" ? "Chosen ✓" : "This one"}
+        </button>
+      )}
+      {onMenu && state !== "chosen" && (
+        <button type="button" className="link" onClick={onMenu}>
+          Open {card.restaurant.name} menu
         </button>
       )}
     </article>
@@ -206,11 +249,14 @@ export function ConfirmationCardView({
   comparePaise,
   byVoice,
   pulse,
+  requoting,
   onPay,
   onChange,
   onRefresh,
 }: {
   card: ConfirmationCard;
+  /** Re-opened from a collapsed line: Pay waits for the fresh total. */
+  requoting?: boolean;
   state: ConfirmState;
   previousTotalPaise?: number;
   comparePaise?: number;
@@ -260,7 +306,7 @@ export function ConfirmationCardView({
         </p>
       )}
       <p className="deliver">
-        To {card.deliverTo.label}: {card.deliverTo.line}, {card.deliverTo.area}
+        To {card.deliverTo.label}: {card.deliverTo.line.includes(card.deliverTo.area) ? card.deliverTo.line : `${card.deliverTo.line}, ${card.deliverTo.area}`}
       </p>
       {state === "paid" ? (
         <div className="paid" role="status">
@@ -281,12 +327,16 @@ export function ConfirmationCardView({
             type="button"
             key={pulse ? `pulse-${pulse}` : "pay"}
             className={`btn btn--hero${pulse ? " btn--pulse" : ""}`}
-            disabled={state === "paying"}
+            disabled={state === "paying" || requoting}
             onClick={onPay}
             aria-live="polite"
-            aria-label={state === "paying" ? "Opening UPI" : `Pay ${rupees(total)} with UPI (test payment)`}
+            aria-label={requoting ? "Checking the total" : state === "paying" ? "Opening UPI" : `Pay ${rupees(total)} with UPI (test payment)`}
           >
-            {state === "paying" ? (
+            {requoting ? (
+              <>
+                <span className="spinner" aria-hidden="true" /> Checking the total…
+              </>
+            ) : state === "paying" ? (
               <>
                 <span className="spinner" aria-hidden="true" /> Opening UPI…
               </>
@@ -300,7 +350,7 @@ export function ConfirmationCardView({
             </p>
           )}
           <button type="button" className="link" disabled={state === "paying"} onClick={onChange}>
-            Change
+            Change items
           </button>
         </>
       )}

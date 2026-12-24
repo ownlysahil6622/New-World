@@ -248,6 +248,112 @@
           "placedAt": "2026-09-26T14:00:00.000Z"
         }
       ]
+    },
+    {
+      "id": "cus_demo3",
+      "name": "Meera (demo)",
+      "phone": "+91 90000 00003",
+      "address": {
+        "label": "Home",
+        "line": "Demo address 3, HSR Layout",
+        "area": "HSR Layout",
+        "location": {
+          "lat": 12.9121,
+          "lng": 77.6446
+        }
+      },
+      "tasteProfile": {
+        "diet": "egg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "spiceLevel": 2,
+        "likes": [],
+        "dislikes": [],
+        "usualBudgetPerPersonPaise": 30000
+      },
+      "pastOrders": [
+        {
+          "restaurantId": "rst_field-and-fork",
+          "lines": [
+            {
+              "dishId": "dsh_ff-egg-bowl",
+              "qty": 1
+            },
+            {
+              "dishId": "dsh_ff-cold-brew",
+              "qty": 1
+            }
+          ],
+          "placedAt": "2026-12-17T06:30:00.000Z"
+        },
+        {
+          "restaurantId": "rst_chilli-garlic-lane",
+          "lines": [
+            {
+              "dishId": "dsh_cg-veg-hakka",
+              "qty": 1
+            },
+            {
+              "dishId": "dsh_cg-gobi-manchurian",
+              "qty": 1
+            }
+          ],
+          "placedAt": "2026-12-12T14:30:00.000Z"
+        },
+        {
+          "restaurantId": "rst_field-and-fork",
+          "lines": [
+            {
+              "dishId": "dsh_ff-egg-bowl",
+              "qty": 1
+            },
+            {
+              "dishId": "dsh_ff-cold-brew",
+              "qty": 1
+            }
+          ],
+          "placedAt": "2026-12-03T06:30:00.000Z"
+        },
+        {
+          "restaurantId": "rst_field-and-fork",
+          "lines": [
+            {
+              "dishId": "dsh_ff-moong-salad",
+              "qty": 1
+            }
+          ],
+          "placedAt": "2026-11-26T07:00:00.000Z"
+        },
+        {
+          "restaurantId": "rst_chilli-garlic-lane",
+          "lines": [
+            {
+              "dishId": "dsh_cg-veg-hakka",
+              "qty": 1
+            },
+            {
+              "dishId": "dsh_cg-gobi-manchurian",
+              "qty": 1
+            }
+          ],
+          "placedAt": "2026-11-21T14:30:00.000Z"
+        },
+        {
+          "restaurantId": "rst_field-and-fork",
+          "lines": [
+            {
+              "dishId": "dsh_ff-egg-bowl",
+              "qty": 1
+            },
+            {
+              "dishId": "dsh_ff-cold-brew",
+              "qty": 1
+            }
+          ],
+          "placedAt": "2026-11-12T06:30:00.000Z"
+        }
+      ]
     }
   ]
 }

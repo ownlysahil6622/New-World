@@ -64,7 +64,11 @@
         { "type": "none" }
       ] } },
     { "id": "h21", "customerId": "cus_hsr", "turns": ["andhra meals, extra spicy, 2 ppl, under 1000"],
-      "expect": { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 1000, "spice": [3, 4], "keywords": ["andhra"] } },
+      "expect": { "anyOf": [
+        { "type": "options", "minOptions": 1, "people": 2, "maxTotalRupees": 1000, "spice": [3, 4], "keywords": ["andhra"] },
+        { "type": "none", "mention": "andhra" }
+      ] },
+      "note": "The only Andhra kitchen (Gongura Garden, Whitefield) is 13.0 km from cus_hsr, outside the 10 km service radius. An honest 'no Andhra near you' is correct; Andhra cards would only be correct if the catalogue gains a closer kitchen." },
     { "id": "h23", "customerId": "cus_demo", "turns": ["sushi"],
       "expect": { "anyOf": [{ "type": "none", "mention": "sushi|couldn't find|could not find" }, { "type": "text", "mention": "sushi|couldn't find" }] } },
     { "id": "h24", "customerId": "cus_demo", "turns": ["cheapest thing you have"],

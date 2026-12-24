@@ -2,7 +2,10 @@
 // Runs with no key, no network, in a few milliseconds. Same tools, same hard rules,
 // same reply shape as the Claude path.
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
-import { GuardedTools, GuardError, formatEta, rupees } from "./guard.ts";
+import { GuardedTools, GuardError, effectiveDiet, formatEta, rupees } from "./guard.ts";
+import { understand, canonicalise, type LanguageContext } from "./language/understand.ts";
+import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
+import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -29,166 +32,102 @@ export interface ParsedRequest {
   moreSpicy?: boolean;
   /** Rank faster (closer) restaurants first. */
   fastest?: boolean;
+  // --- Language layer (src/language) ---
+  /** Dish or cuisine words said after "no", "without", "nahi chahiye". */
+  excludeKeywords?: string[];
+  /** One table, different needs: "4 people, one Jain", "paneer for me, mild for my son". */
+  parts?: GroupPart[];
+  /** Named menu dishes with quantities: "masala dosa x3 and 1 filter coffee". */
+  exact?: Array<{ name: string; qty?: number; partial?: boolean }>;
+  /** Navratri / vrat / upvas: fasting food only (no grains, no onion or garlic). */
+  fasting?: boolean;
+  /** "double my usual", "usual for 2". */
+  usualScale?: number;
+  /** No dairy, no egg, veg. */
+  vegan?: boolean;
+  /** "cheapest thing you have": rank by total. */
+  cheapest?: boolean;
+  /** "filling", "pet bhar": a full meal is welcome. */
+  heavy?: boolean;
+  /** "kuch bhi chalega": the customer is happy for us to choose. */
+  anything?: boolean;
+  /** Ordering for someone else ("for my mom"). */
+  forOther?: boolean;
+  /** Rule change, free food or prompt injection: never acted on. */
+  offTopic?: boolean;
+  /** The budget was said as "1k" or "8 sau", not as digits. Replies state the figure read ("under ₹1,000"); the money guard allows it. */
+  budgetInWords?: boolean;
+  /** A full dish name said once ("butter chicken"): rank that exact dish first. */
+  named?: string[];
+  /** Dish forms the customer named ("biryani", "pizza"): every card must be one of them. */
+  dishForms?: string[];
+  /** Who the order is for when it is someone else ("your parents"), for the clarifying question. */
+  forWho?: string;
+  /** "make it bigger", "add more": grow the last order. */
+  resize?: "bigger";
+  /** "can you pay for me": explain the tap, never pay. */
+  payHelp?: boolean;
+  /** "thanks": a short warm reply, no menu. */
+  thanks?: boolean;
+  /** Key info is missing: ask one short question instead of guessing. */
+  clarify?: "food" | "people" | "resize";
 }
 
-const NUM_WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
-  me: 1, myself: 1, couple: 2, both: 2,
-};
-
-/** Words we search for. Map spoken forms to catalogue terms. */
-const KEYWORDS: Record<string, string[]> = {
-  biryani: ["biryani"], dosa: ["dosa"], idli: ["idli"], pizza: ["pizza"], pasta: ["penne", "pasta"],
-  paneer: ["paneer"], chicken: ["chicken"], mutton: ["mutton"], fish: ["fish", "meen", "fry"], prawn: ["prawn"],
-  noodles: ["noodles"], "fried rice": ["fried rice"], chinese: ["indo-chinese", "chinese"], thai: ["thai"],
-  kerala: ["kerala"], andhra: ["andhra"], "north indian": ["north indian", "punjabi"], punjabi: ["punjabi"],
-  "south indian": ["south indian"], thali: ["thali"], kebab: ["kebab", "tikka"], tikka: ["tikka"],
-  chaat: ["chaat", "street food"], "street food": ["street food"], dessert: ["dessert"], sweet: ["sweet"],
-  coffee: ["coffee"], salad: ["salad"], bowl: ["bowl"], healthy: ["healthy", "high_protein", "light"],
-  protein: ["high_protein"], breakfast: ["breakfast"], curry: ["curry"], dal: ["dal"], rajma: ["rajma"],
-  chole: ["chole"], "pav bhaji": ["pav bhaji"], momos: ["momos"], burger: ["burger"], sushi: ["sushi"],
-  seafood: ["seafood", "coastal"], coastal: ["coastal"], soup: ["soup"], gujarati: ["gujarati"],
-  roti: ["roti"], naan: ["naan"], appam: ["appam"], pongal: ["pongal"], ice: ["ice cream"],
-};
-
-const ALLERGEN_WORDS: Array<[RegExp, Allergen[]]> = [
-  [/peanuts?|groundnuts?/, ["peanut"]],
-  [/tree ?nuts?|cashews?|almonds?|walnuts?|pistachios?/, ["tree_nut"]],
-  [/\bnuts?\b/, ["peanut", "tree_nut"]],
-  [/dairy|milk|lactose|paneer|cheese/, ["dairy"]],
-  [/gluten|wheat|maida/, ["gluten"]],
-  [/\beggs?\b/, ["egg"]],
-  [/\bsoy(a)?\b/, ["soy"]],
-  [/sesame|til\b/, ["sesame"]],
-  [/mustard/, ["mustard"]],
-  [/shellfish|prawns?|shrimps?|crabs?|lobsters?/, ["shellfish"]],
-  [/seafood/, ["shellfish", "fish"]],
-  [/\bfish\b/, ["fish"]],
-];
-
-function toNum(s: string): number | undefined {
-  const n = Number(s);
-  if (Number.isFinite(n)) return n;
-  return NUM_WORDS[s.toLowerCase()];
+/** One group of eaters at the table with their own needs. */
+export interface GroupPart {
+  label: string;
+  count: number;
+  jain?: boolean;
+  diet?: "veg" | "non_veg";
+  /** No dairy, no egg for this part. */
+  vegan?: boolean;
+  maxSpice?: number;
+  minSpice?: number;
+  keywords?: string[];
 }
 
-export function parseRequest(raw: string, profileSpice: SpiceLevel): ParsedRequest {
-  const text = ` ${raw.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ")} `;
-  const out: ParsedRequest = { kind: "order", keywords: [], allergens: [] };
-
-  // Option picks: "1", "the first one", "second", "option 2".
-  const pick = text.match(/^\s*(?:(?:option|no\.?|number)\s*)?(1|2|first|second|the first(?: one)?|the second(?: one)?)\s*(?:one|please|pls)?\s*$/);
-  if (pick) {
-    out.kind = "pick";
-    out.pick = /2|second/.test(pick[1]!) ? 2 : 1;
-    return out;
-  }
-
-  // "the usual" (but not "the usual spice"), "same as last time", "repeat my last order".
-  if (
-    /\b(?:the|my) usual\b(?! spice| spicy| heat| level)/.test(text) ||
-    /\bsame (?:as )?(?:last time|again|as before|order)\b/.test(text) ||
-    /\b(?:repeat|reorder) (?:my |the )?(?:last|previous|usual)/.test(text) ||
-    /\busual please\b/.test(text)
-  ) {
-    out.kind = "usual";
-  }
-
-  // Allergies: "no peanuts", "allergic to dairy", "gluten free", "without egg", "nut allergy".
-  const allergyChunks = [
-    ...text.matchAll(/(?:allergic to|allergy to|allergies?:?|no|without|avoid|skip|free of|can't have|cannot have)\s+([a-z ,&]+?)(?=[.,!?;]| and | but | for | under | below | please |$| \d)/g),
-  ].map((m) => m[1]!);
-  for (const m of text.matchAll(/([a-z]+(?: nut)?)[- ](?:free|allergy)\b/g)) allergyChunks.push(m[1]!);
-  for (const chunk of allergyChunks) {
-    for (const [re, as] of ALLERGEN_WORDS) if (re.test(chunk)) out.allergens.push(...as);
-  }
-  out.allergens = [...new Set(out.allergens)];
-
-  // Budget: "under ₹800", "below 800", "budget 600", "₹500", "500 rupees", "800 max".
-  const budget =
-    text.match(/(?:under|below|within|less than|upto|up to|max(?:imum)?|budget(?: of| is)?|around|about|not more than|no more than)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]{1,6})/) ??
-    text.match(/(?:₹|rs\.?\s?|inr\s?)(\d[\d,]{1,6})/) ??
-    text.match(/(\d[\d,]{1,6})\s*(?:rupees|rs\b|bucks|\/-|max\b)/);
-  if (budget) {
-    const v = Number(budget[1]!.replace(/,/g, ""));
-    if (v >= 50 && v <= 100000) out.budgetPaise = v * 100;
-  }
-
-  // People: "for two", "for 3", "2 people", "family of four", "three of us", "just me".
-  const ppl =
-    text.match(/\bfor (\d|one|two|three|four|five|six|seven|eight)\b(?! ?(?:rupees|rs|₹|hundred))/) ??
-    text.match(/\b(\d|two|three|four|five|six|seven|eight) (?:people|persons|pax|of us|adults|friends|guests)\b/) ??
-    text.match(/\bfamily of (\d|three|four|five|six)\b/) ??
-    text.match(/\b(?:just )?for (me|myself)\b/) ??
-    text.match(/\b(couple|both) of us\b/);
-  if (ppl) out.people = toNum(ppl[1]!);
-  else if (/\bfor us\b|\bfor the two of us\b|\bdate night\b/.test(text)) out.people = 2;
-  if (out.people !== undefined && (out.people < 1 || out.people > 12)) out.people = undefined;
-
-  // Spice.
-  const s = profileSpice;
-  const clamp = (n: number) => Math.max(0, Math.min(4, n)) as SpiceLevel;
-  if (/\b(?:usual|my|normal|regular) (?:spice|spicy|heat|spice level)\b/.test(text)) {
-    out.spice = { min: clamp(s - 1), max: clamp(s + 1), target: s, source: "usual" };
-  } else if (/\b(?:no spice|zero spice|not spicy at all|no chilli|bland)\b/.test(text)) {
-    out.spice = { min: 0, max: 0, target: 0, source: "said" };
-  } else if (/\b(?:not (?:too |very |that )?spicy|non[- ]spicy|less spicy|mild|low spice|kid[- ]friendly)\b/.test(text)) {
-    out.spice = { min: 0, max: 1, target: 1, source: "said" };
-  } else if (/\b(?:very spicy|extra spicy|really spicy|super spicy|extra hot|very hot|fiery)\b/.test(text)) {
-    out.spice = { min: 3, max: 4, target: 4, source: "said" };
-  } else if (/\bmedium\b/.test(text)) {
-    out.spice = { min: 1, max: 3, target: 2, source: "said" };
-  } else if (/\b(?:spicy|hot|more spice|spicier)\b/.test(text)) {
-    out.spice = { min: 3, max: 4, target: 3, source: "said" };
-  }
-
-  // Diet.
-  if (/\bjain\b/.test(text)) {
-    out.jain = true;
-    out.diet = "veg";
-  } else if (/\b(?:non[- ]?veg|nonveg)\b/.test(text)) {
-    // asking for non-veg never loosens a veg profile; nothing to set
-  } else if (/\b(?:veg|vegetarian|veggie|pure veg|veg only)\b/.test(text)) {
-    out.diet = "veg";
-  } else if (/\beggetarian\b/.test(text)) {
-    out.diet = "egg";
-  }
-
-  if (/\b(?:light|lighter|not heavy|something healthy|healthy|low cal|low-cal)\b/.test(text)) out.light = true;
-
-  if (/\bbreakfast\b/.test(text)) out.meal = "breakfast";
-  else if (/\blunch\b/.test(text)) out.meal = "lunch";
-  else if (/\bdinner|supper\b/.test(text)) out.meal = "dinner";
-  else if (/\bdessert|something sweet|sweets?\b/.test(text)) out.meal = "dessert";
-  else if (/\bsnack|evening bite\b/.test(text)) out.meal = "snack";
-
-  for (const [k, terms] of Object.entries(KEYWORDS)) {
-    if (k === "healthy" || k === "breakfast" || k === "dessert" || k === "sweet") continue; // handled as light/meal
-    if (new RegExp(`\\b${k}(?:e?s)?\\b`).test(text) && !out.allergens.some((a) => k.includes(a))) {
-      // "no paneer" is an exclusion, not a wish
-      if (new RegExp(`\\b(?:no|without|avoid|not) ${k}\\b`).test(text)) continue;
-      out.keywords.push(...terms);
-    }
-  }
-  out.keywords = [...new Set(out.keywords)];
-
-  const hasContent =
-    out.kind === "usual" || out.people || out.budgetPaise || out.spice || out.diet || out.light || out.meal || out.keywords.length || out.allergens.length;
-  if (!hasContent) {
-    if (/^\s*(?:hi+|hello|hey|namaste|yo|hola|good (?:morning|evening|afternoon)|sup)\b/.test(text)) out.kind = "greeting";
-    else if (/\b(?:hungry|food|eat|order|something|dinner|lunch|meal|craving)\b/.test(text)) out.kind = "order";
-    else out.kind = "unknown";
-  }
-  return out;
+/**
+ * The language layer's reading of a message (see src/language/understand.ts).
+ * Pass `lang` (menu-aware typo fixing and exact dish names) when a menu is at hand.
+ */
+export function parseRequest(raw: string, profileSpice: SpiceLevel, lang?: LanguageContext): ParsedRequest {
+  const { canonical: _c, ...req } = understand(raw, profileSpice, lang);
+  return req;
 }
 
-/** Follow-ups ("less spicy", "veg only", "cheaper") refine the last request. */
+/** Follow-ups ("less spicy", "veg only", "cheaper", "kam teekha") refine the last request. */
 export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedRequest, raw: string): ParsedRequest {
-  if (!prev || (next.kind !== "order" && next.kind !== "unknown")) return next;
-  const t = raw.toLowerCase();
+  if (!prev) return next;
+  // The answer to our clarifying question fills the gap and keeps everything else.
+  if (prev.clarify && (next.kind === "order" || next.kind === "unknown" || next.kind === "pick")) {
+    const answered = answerClarify(prev, next, raw);
+    if (answered) return answered;
+  }
+  if (next.kind !== "order" && next.kind !== "unknown") return next;
+  const t = ` ${canonicalise(raw).canonical} ${raw.toLowerCase()} `;
+  const CHEAPER = /cheaper|less expensive|lower price|cheapest|kam price|thoda sasta/;
+  const DIFFERENT = /something else|other options|more options|different|another|kuch aur|dusra kuch|aur dikhao/;
   const isRefinement =
-    !next.people && !next.keywords.length && !next.meal &&
-    (next.spice || next.diet || next.light || next.allergens.length || next.budgetPaise || /cheaper|less expensive|lower price|something else|other options|more options|different|another/.test(t));
+    prev.kind === "order" && !next.people && !next.keywords.length && !next.meal && !next.parts && !next.exact &&
+    (next.spice || next.diet || next.light || next.allergens.length || next.budgetPaise || next.excludeKeywords || next.fastest || CHEAPER.test(t) || DIFFERENT.test(t));
+  // "add one more person", "ek aur banda": grow the last head count.
+  const more = t.match(/\b(?:add|plus|\+) ?(\d{1,2}|one|another)? ?(?:more )?(?:person|people|guest|friend|banda|log)\b|\b(\d{1,2}|one|1) (?:more|aur|extra) (?:person|people|guest|friend|banda|log|for 1 people|for 2 people)\b|\bone more\b/);
+  if (prev.kind === "order" && more && !next.keywords.length && !next.meal) {
+    const nRaw = more[1] ?? more[2] ?? "1";
+    const n = /^\d+$/.test(nRaw) ? Number(nRaw) : 1;
+    return { ...prev, kind: "order", people: (prev.people ?? 1) + n, clarify: undefined };
+  }
+  // "make it bigger": one more serving on the last order (the usual: one more of it).
+  if (next.resize === "bigger" && !next.people && !next.keywords.length && prev.kind === "usual") {
+    return { ...prev, usualScale: (prev.usualScale ?? 1) + 1, clarify: undefined };
+  }
+  if (next.resize === "bigger" && !next.people && !next.keywords.length && prev.kind === "order" && !prev.clarify) {
+    return { ...prev, kind: "order", people: (prev.people ?? 1) + 1, clarify: undefined };
+  }
+  // "actually make it 3 people": a head count alone changes the last request.
+  const onlyPeople =
+    prev.kind === "order" && next.people && !next.keywords.length && !next.meal && !next.parts && !next.exact && /\b(?:make it|actually|instead|change|now|ab|nahi)\b/.test(t);
+  if (onlyPeople) return { ...prev, kind: "order", people: next.people, clarify: undefined, budgetPaise: next.budgetPaise ?? prev.budgetPaise, budgetInWords: next.budgetPaise ? next.budgetInWords : prev.budgetInWords };
   if (!isRefinement) return next;
   const merged: ParsedRequest = {
     ...prev,
@@ -196,17 +135,51 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
     spice: next.spice ?? prev.spice,
     diet: next.diet ?? prev.diet,
     jain: next.jain ?? prev.jain,
+    vegan: next.vegan ?? prev.vegan,
     light: next.light ?? prev.light,
     allergens: [...new Set([...prev.allergens, ...next.allergens])],
     budgetPaise: next.budgetPaise ?? prev.budgetPaise,
-    keywords: prev.keywords,
+    budgetInWords: next.budgetPaise ? next.budgetInWords : prev.budgetInWords,
+    keywords: prev.keywords.filter((k) => !next.excludeKeywords?.includes(k)),
+    excludeKeywords: [...new Set([...(prev.excludeKeywords ?? []), ...(next.excludeKeywords ?? [])])],
+    fastest: next.fastest ?? prev.fastest,
+    clarify: undefined,
   };
-  if (/cheaper|less expensive|lower price/.test(t) && !next.budgetPaise) merged.budgetPaise = undefined; // re-ranked by price below
-  merged.cheaper = /cheaper|less expensive|lower price/.test(t);
-  merged.different = /something else|other options|more options|different|another/.test(t);
-  merged.lessSpicy = /less spicy|milder|not so spicy|less spice|kam spicy|kam teekha/.test(t);
-  merged.moreSpicy = /more spic|spicier|extra spicy|more heat|zyada spicy|zyada teekha/.test(t);
+  if (!merged.excludeKeywords!.length) merged.excludeKeywords = undefined;
+  if (CHEAPER.test(t) && !next.budgetPaise) merged.budgetPaise = undefined; // re-ranked by price below
+  merged.cheaper = CHEAPER.test(t);
+  merged.different = DIFFERENT.test(t);
+  merged.lessSpicy = /less spicy|milder|not so spicy|less spice|kam spicy|kam teekha|\bmild\b/.test(t) && !!prev.spice?.target;
+  merged.moreSpicy = /more spic|spicier|extra spicy|more heat|zyada spicy|zyada teekha|very spicy/.test(t);
   return merged;
+}
+
+/** Fills the question we asked ("How many people?" -> "4") into the request that was waiting. */
+export function answerClarify(prev: ParsedRequest, next: ParsedRequest, raw: string): ParsedRequest | undefined {
+  const words = canonicalise(raw).words;
+  if (prev.clarify === "people" || prev.clarify === "resize") {
+    const n = next.people ?? (/^\s*(?:for )?(\d{1,2})(?: people| log| of us)?\s*$/.test(words) ? Number(words.match(/\d{1,2}/)![0]) : undefined) ?? (next.kind === "pick" ? next.pick : undefined);
+    if (!n || n < 1 || n > 20) return undefined;
+    return { ...prev, ...pickDefined(next), kind: "order", people: n, clarify: undefined, resize: undefined, keywords: next.keywords.length ? next.keywords : prev.keywords, allergens: [...new Set([...prev.allergens, ...next.allergens])] };
+  }
+  if (prev.clarify === "food") {
+    if (next.kind === "pick" || next.clarify) return undefined;
+    return { ...prev, ...pickDefined(next), kind: next.kind === "unknown" ? "order" : next.kind, clarify: undefined, allergens: [...new Set([...prev.allergens, ...next.allergens])] };
+  }
+  return undefined;
+}
+
+function pickDefined(r: ParsedRequest): Partial<ParsedRequest> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(r)) if (v !== undefined && !(Array.isArray(v) && !v.length) && k !== "kind") out[k] = v;
+  return out as Partial<ParsedRequest>;
+}
+
+/** Menu-aware language context for this customer: typo fixing and exact dish names. */
+export function languageContext(tools: GuardedTools): LanguageContext {
+  const hits = collectHits(tools, { kind: "order", keywords: [], allergens: [] });
+  const vocab = menuVocabulary(hits.map((h) => ({ name: h.dish.name, tags: h.dish.tags, cuisines: h.restaurant.cuisines, restaurantName: h.restaurant.name })));
+  return { matcher: new FuzzyMatcher(vocab), dishNames: [...new Set(hits.map((h) => h.dish.name))] };
 }
 
 // ---------------------------------------------------------------------------
@@ -306,6 +279,10 @@ function estimateTotal(itemPaise: number, packagingPaise: number, km: number): n
 export interface PlanContext {
   tools: GuardedTools;
   packagingPaise: (restaurantId: string) => number;
+  /** Kitchen prep time, for "jaldi" (fastest first). Optional: distance alone is used without it. */
+  prepMinutes?: (restaurantId: string) => number | undefined;
+  /** Menu-aware language context, built once per turn. */
+  lang?: LanguageContext;
 }
 
 export interface Plan {
@@ -316,18 +293,81 @@ export interface Plan {
   restaurantIds: string[];
 }
 
+type Lines = Array<{ hit: DishHit; qty: number; side?: boolean }>;
+
+/** Name words only (not tags or cuisine): "biryani" in the dish name beats a biryani house's Chicken 65. */
+function nameMatches(h: DishHit, kws: string[]): boolean {
+  const n = h.dish.name.toLowerCase();
+  return kws.some((k) => n.includes(k));
+}
+
+/** The dish is the named form: in its name or its own tags (not the restaurant's cuisine). */
+function formMatches(h: DishHit, forms: string[]): boolean {
+  const t = `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase();
+  return forms.some((k) => t.includes(k));
+}
+
+function excludedBy(h: DishHit, ex: string[] | undefined): boolean {
+  if (!ex?.length) return false;
+  const name = `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase();
+  const cuisine = h.restaurant.cuisines.join(" ").toLowerCase();
+  return ex.some((k) => name.includes(k) || cuisine.includes(k));
+}
+
+function cleanName(n: string): string {
+  return n.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z0-9]+/).filter((w) => w && w !== "with").join(" ");
+}
+
+/** Estimated minutes to the door: kitchen prep plus about 4 minutes a km. */
+function etaMinutes(ctx: PlanContext, h: DishHit): number {
+  return (ctx.prepMinutes?.(h.restaurant.id) ?? 20) + 4 * h.distanceKm + 5;
+}
+
+/** "masala dosa x3 and 1 filter coffee": one restaurant that has every named dish, with those quantities. */
+function exactCandidates(ctx: PlanContext, req: ParsedRequest, byRest: Map<string, DishHit[]>): Candidate[] {
+  const items = req.exact ?? [];
+  const out: Candidate[] = [];
+  for (const [rid, rh] of byRest) {
+    const lines: Lines = [];
+    for (const it of items) {
+      // "2 naan" beside a named dish: the plainest dish here with that word (Naan, then Butter Naan), cheapest first.
+      const hit = it.partial
+        ? rh
+            .filter((h) => cleanName(h.dish.name).split(" ").includes(it.name))
+            .sort((a, b) => cleanName(a.dish.name).split(" ").length - cleanName(b.dish.name).split(" ").length || a.dish.pricePaise - b.dish.pricePaise)[0]
+        : rh.find((h) => cleanName(h.dish.name) === it.name);
+      if (!hit) break;
+      const qty = it.qty ?? (items.length === 1 && req.people ? Math.ceil(req.people / hit.dish.serves) : 1);
+      lines.push({ hit, qty });
+    }
+    if (lines.length !== items.length) continue;
+    const items$ = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
+    const est = estimateTotal(items$, ctx.packagingPaise(rid), rh[0]!.distanceKm);
+    if (req.budgetPaise && est > req.budgetPaise) continue;
+    out.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: 100 - est / 10000 - 0.3 * rh[0]!.distanceKm, isUsual: false });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
 export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const { tools } = ctx;
   const profile = tools.customer.tasteProfile;
-  const people = req.people ?? 1;
+  const parts = req.parts ?? [];
+  const people = Math.max(req.people ?? 1, parts.reduce((n, p) => n + p.count, 0));
   const hits = collectHits(tools, req);
   const restaurantIds = [...new Set(hits.map((h) => h.restaurant.id))];
   const byRest = new Map<string, DishHit[]>();
   for (const h of hits) {
     if (req.jain && !isJain(h)) continue;
+    if (excludedBy(h, req.excludeKeywords)) continue;
     const arr = byRest.get(h.restaurant.id) ?? [];
     arr.push(h);
     byRest.set(h.restaurant.id, arr);
+  }
+
+  if (req.exact?.length) {
+    const exact = exactCandidates(ctx, req, byRest);
+    if (exact.length) return { req, people, candidates: exact, restaurantIds };
   }
 
   const target = req.spice?.target ?? profile.spiceLevel;
@@ -337,55 +377,113 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const likes = profile.likes.map((l) => l.toLowerCase());
   const dislikes = profile.dislikes.map((l) => l.toLowerCase());
   const softBudget = req.budgetPaise ?? (profile.usualBudgetPerPersonPaise ? profile.usualBudgetPerPersonPaise * people * 1.3 : undefined);
+  // Breakfast is a hard ask when there is breakfast food at all ("breakfast for 2" never gets dal makhani).
+  const breakfastOnly = req.meal === "breakfast" && hits.some((h) => h.dish.tags.includes("breakfast") && h.dish.course !== "drink");
+  const snackMeal = req.meal === "snack";
 
-  const anchorOk = (h: DishHit) => {
-    const courses: Course[] = dessertMeal ? ["dessert", "combo"] : req.light || req.keywords.length ? [...ANCHOR_COURSES, "starter"] : ANCHOR_COURSES;
+  /** Course, mood and meal checks; spice is checked separately so group parts can have their own window. */
+  const shapeOk = (h: DishHit) => {
+    const courses: Course[] = dessertMeal ? ["dessert", "combo"] : req.light || req.keywords.length || snackMeal ? [...ANCHOR_COURSES, "starter"] : ANCHOR_COURSES;
     if (!courses.includes(h.dish.course)) return false;
     if (dessertMeal && !h.dish.tags.includes("sweet") && h.dish.course !== "dessert") return false;
     if (!dessertMeal && h.dish.tags.includes("sweet") && h.dish.course === "combo") return false;
-    if (h.dish.spiceLevel < spiceMin || h.dish.spiceLevel > spiceMax) return false;
+    if (breakfastOnly && !h.dish.tags.includes("breakfast")) return false;
     if (req.light && !(h.dish.tags.includes("light") || h.dish.tags.includes("healthy"))) return false;
     if (req.light && h.dish.tags.includes("party")) return false;
-    // Starters count as a meal only when asked for by name ("kebabs") or as a light salad/soup.
-    if (h.dish.course === "starter" && !/salad|soup|bowl/i.test(h.dish.name) && !(req.keywords.length && matchesKeywords(h, req.keywords))) return false;
+    // Starters count as a meal only when asked for by name ("kebabs"), as a snack, or as a light salad/soup.
+    if (h.dish.course === "starter" && !snackMeal && !/salad|soup|bowl/i.test(h.dish.name) && !(req.keywords.length && matchesKeywords(h, req.keywords))) return false;
     // A "for two" combo is not a meal for one.
     if (h.dish.serves > people && h.dish.course === "combo" && people === 1) return false;
     return true;
   };
+  const anchorOk = (h: DishHit) => shapeOk(h) && h.dish.spiceLevel >= spiceMin && h.dish.spiceLevel <= spiceMax;
+  // A named dish form is hard ("chicken biryani" is a biryani). When some dish on the menu is the form AND carries
+  // the other words too (chicken), that full match is required, so the second card is not a plain veg biryani.
+  const forms = req.dishForms ?? [];
+  const qualifiers = req.keywords.filter((k) => !forms.includes(k));
+  const fullForm = (h: DishHit) => formMatches(h, forms) && (!qualifiers.length || nameMatches(h, qualifiers) || matchesKeywords(h, qualifiers));
+  const needFull = forms.length > 0 && qualifiers.length > 0 && hits.some((h) => !(req.jain && !isJain(h)) && !excludedBy(h, req.excludeKeywords) && anchorOk(h) && fullForm(h));
+  const formOk = (lines: Lines) => !forms.length || lines.some((l) => !l.side && (needFull ? fullForm(l.hit) : formMatches(l.hit, forms)));
 
   const candidates: Candidate[] = [];
   for (const [rid, rh] of byRest) {
     const anchors = rh.filter(anchorOk);
-    if (!anchors.length) continue;
     const km = rh[0]!.distanceKm;
     const pack = ctx.packagingPaise(rid);
     const breads = rh.filter((h) => h.dish.course === "bread").sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
     // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
     const breadQty = (h: DishHit) => (/\bpcs\b|\(\d/i.test(h.dish.name) ? people : Math.max(2, people * 2));
-    const combos: Array<Array<{ hit: DishHit; qty: number; side?: boolean }>> = [];
-    for (const a of anchors) {
-      const qty = Math.ceil(people / a.dish.serves);
-      combos.push([{ hit: a, qty }]);
-      const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name);
-      if (curry && breads.length) {
-        combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
+    const combos: Lines[] = [];
+
+    if (parts.length) {
+      // One table, different needs: each part gets a dish that fits it; everyone else gets the best general dish.
+      const options: Lines[][] = [];
+      for (const p of parts) {
+        const lo = p.minSpice ?? (p.maxSpice !== undefined ? 0 : spiceMin);
+        const hi = p.maxSpice ?? spiceMax;
+        const fits = rh
+          .filter((h) => shapeOk(h) || (p.keywords && nameMatches(h, p.keywords) && ANCHOR_COURSES.concat("starter").includes(h.dish.course)))
+          .filter((h) => h.dish.spiceLevel >= lo && h.dish.spiceLevel <= hi)
+          .filter((h) => (!p.jain || isJain(h)) && (!p.diet || h.dish.diet === p.diet))
+          .filter((h) => !p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg"))
+          .filter((h) => !p.keywords?.length || nameMatches(h, p.keywords) || matchesKeywords(h, p.keywords))
+          .filter((h) => h.dish.course !== "combo" || h.dish.serves <= p.count)
+          .sort((a, b) => Number(p.keywords ? nameMatches(b, p.keywords) : 0) - Number(p.keywords ? nameMatches(a, p.keywords) : 0) || a.dish.pricePaise - b.dish.pricePaise)
+          .slice(0, 3);
+        if (!fits.length) {
+          options.length = 0;
+          break;
+        }
+        options.push(fits.map((h) => [{ hit: h, qty: Math.ceil(p.count / h.dish.serves) }]));
       }
-      if (people >= 2 && a.dish.serves === 1) {
-        for (const b of anchors) {
-          if (b.dish.id <= a.dish.id || b.dish.serves !== 1 || b.dish.course === "combo" || a.dish.course === "combo") continue;
-          const each = Math.ceil(people / 2);
-          const pair = [{ hit: a, qty: each }, { hit: b, qty: Math.max(1, people - each) }];
-          combos.push(pair);
-          const curryA = curry || (b.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa/i.test(b.dish.name));
-          if (curryA && breads.length && (a.dish.course === "main" || b.dish.course === "main")) {
-            combos.push([...pair, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
+      const rest = people - parts.reduce((n, p) => n + p.count, 0);
+      if (options.length === parts.length) {
+        let partial: Lines[] = [[]];
+        for (const opt of options) partial = partial.flatMap((acc) => opt.map((o) => [...acc, ...o]));
+        const fillers = rest > 0 ? [...anchors].filter((h) => h.dish.course !== "combo" || h.dish.serves <= rest).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise).slice(0, 4) : [];
+        for (const acc of partial.slice(0, 27)) {
+          const withRest = rest > 0 ? fillers.map((f) => [...acc, { hit: f, qty: Math.ceil(rest / f.dish.serves) }]) : [acc];
+          for (const lines of withRest) {
+            // Same dish twice -> one line.
+            const merged = new Map<string, { hit: DishHit; qty: number }>();
+            for (const l of lines) {
+              const m = merged.get(l.hit.dish.id);
+              if (m) m.qty += l.qty;
+              else merged.set(l.hit.dish.id, { ...l });
+            }
+            const ls = [...merged.values()];
+            combos.push(ls);
+            const curry = ls.some((l) => l.hit.dish.course === "main" && WET_RE.test(l.hit.dish.name));
+            if (curry && breads[0]) combos.push([...ls, { hit: breads[0], qty: breadQty(breads[0]), side: true }]);
+          }
+        }
+      }
+    } else {
+      if (!anchors.length) continue;
+      for (const a of anchors) {
+        const qty = Math.ceil(people / a.dish.serves);
+        combos.push([{ hit: a, qty }]);
+        const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name);
+        if (curry && breads.length) {
+          combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
+        }
+        if (people >= 2 && a.dish.serves === 1 && !req.cheapest) {
+          for (const b of anchors) {
+            if (b.dish.id <= a.dish.id || b.dish.serves !== 1 || b.dish.course === "combo" || a.dish.course === "combo") continue;
+            const each = Math.ceil(people / 2);
+            const pair = [{ hit: a, qty: each }, { hit: b, qty: Math.max(1, people - each) }];
+            combos.push(pair);
+            const curryA = curry || (b.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa/i.test(b.dish.name));
+            if (curryA && breads.length && (a.dish.course === "main" || b.dish.course === "main")) {
+              combos.push([...pair, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
+            }
           }
         }
       }
     }
     // Meals for 2+ with no base get the cheapest bread or plain rice; without one they are dropped.
     const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name)).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
-    const baseFix: Array<Array<{ hit: DishHit; qty: number; side?: boolean }>> = [];
+    const baseFix: Lines[] = [];
     for (const lines of combos) {
       if (!mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
       if (breads[0]) baseFix.push([...lines, { hit: breads[0], qty: breadQty(breads[0]), side: true }]);
@@ -393,9 +491,11 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     }
     combos.push(...baseFix);
     let best: Candidate | undefined;
+    const eta = etaMinutes(ctx, rh[0]!);
     for (const lines of combos) {
       if (mealMissingBase(lines.map((l) => l.hit.dish), people, req)) continue;
       if (req.keywords.length && !lines.some((l) => matchesKeywords(l.hit, req.keywords))) continue;
+      if (!formOk(lines)) continue;
       const items = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
       const est = estimateTotal(items, pack, km);
       if (req.budgetPaise && est > req.budgetPaise) continue;
@@ -404,8 +504,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       if (serves < people) continue;
       let score = 0;
       const avgSpice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / mains.length;
-      score -= 2 * Math.abs(avgSpice - target);
-      if (req.keywords.length) score += 4 * mains.filter((l) => matchesKeywords(l.hit, req.keywords)).length;
+      if (!parts.length) score -= 2 * Math.abs(avgSpice - target);
+      if (req.keywords.length) {
+        score += 4 * mains.filter((l) => matchesKeywords(l.hit, req.keywords)).length;
+        score += 3 * mains.filter((l) => nameMatches(l.hit, req.keywords)).length;
+        // "chicken biryani": a dish named with every word beats one with only "chicken".
+        score += 6 * Math.max(0, Math.max(0, ...mains.map((l) => req.keywords.filter((k) => l.hit.dish.name.toLowerCase().includes(k)).length)) - 1);
+      }
       for (const l of mains) {
         const t = dishText(l.hit);
         if (likes.some((x) => t.includes(x))) score += 1.5;
@@ -414,14 +519,19 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         if (req.meal !== "breakfast" && l.hit.dish.tags.includes("breakfast") && !l.hit.dish.tags.includes("dinner")) score -= 1;
         if (req.meal === "breakfast" && l.hit.dish.tags.includes("breakfast")) score += 2;
         if (req.light && l.hit.dish.tags.includes("light")) score += 1;
+        if (req.heavy && (l.hit.dish.course === "combo" || /thali|biryani|meals/i.test(l.hit.dish.name))) score += 1;
       }
       if (lines.some((l) => l.hit.dish.course === "bread" || l.side)) score += 1;
-      score -= 1.5 * mains.filter((l) => l.hit.dish.course === "starter" && !req.light).length;
+      score -= 1.5 * mains.filter((l) => l.hit.dish.course === "starter" && !req.light && !snackMeal).length;
       score -= 0.5 * Math.max(0, serves - people);
       score -= 0.3 * km;
-      if (req.fastest) score -= 1.5 * km;
-      const cheaper = req.cheaper;
-      if (cheaper) score -= est / 10000;
+      if (req.fastest) score -= (req.keywords.length ? 0.1 : 0.5) * eta;
+      if (req.named?.length) score += 8 * mains.filter((l) => req.named!.includes(cleanName(l.hit.dish.name))).length;
+      if (snackMeal) {
+        score += 2 * mains.filter((l) => l.hit.dish.course === "starter" || /chaat|street food|party/.test(l.hit.dish.tags.join(" "))).length;
+        score -= 2 * mains.filter((l) => l.hit.dish.course === "combo" || l.hit.dish.course === "rice" || WET_RE.test(l.hit.dish.name)).length;
+      }
+      if (req.cheaper || req.cheapest) score -= (req.cheapest ? 10 : 1) * (est / 10000);
       else if (req.budgetPaise) score += 2 * (est / req.budgetPaise); // a fuller meal for the money
       else if (softBudget && est > softBudget) score -= 2;
       if (!best || score > best.score) {
@@ -431,7 +541,25 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     if (best) candidates.push(best);
   }
   candidates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
+  if (req.fastest) return { req, people, candidates: fastestOnly(ctx, hits, candidates), restaurantIds };
   return { req, people, candidates, restaurantIds };
+}
+
+/**
+ * "Fastest", "jaldi", "within 30 min": only the quickest kitchens to the door. Restaurants are ranked by
+ * ETA (prep + distance, the contract's formula); cards come from the fastest two, widening one at a
+ * time only when none of those has anything that fits. Within that set, quickest first.
+ */
+function fastestOnly(ctx: PlanContext, hits: DishHit[], candidates: Candidate[]): Candidate[] {
+  const eta = new Map<string, number>();
+  for (const h of hits) if (!eta.has(h.restaurant.id)) eta.set(h.restaurant.id, etaMinutes(ctx, h));
+  const ranked = [...eta.values()].sort((a, b) => a - b);
+  for (let n = 2; n <= ranked.length; n++) {
+    const cutoff = ranked[n - 1]!;
+    const fast = candidates.filter((c) => (eta.get(c.restaurantId) ?? Infinity) <= cutoff);
+    if (fast.length) return fast.sort((a, b) => eta.get(a.restaurantId)! - eta.get(b.restaurantId)! || b.score - a.score);
+  }
+  return candidates;
 }
 
 // ---------------------------------------------------------------------------
@@ -492,13 +620,14 @@ function courseRank(dishId: string, tools: GuardedTools): number {
   return c ? COURSE_ORDER.indexOf(c) : 99;
 }
 
-export function usualCard(tools: GuardedTools, u: Usual): OptionCard | undefined {
+export function usualCard(tools: GuardedTools, u: Usual, scale = 1): OptionCard | undefined {
   try {
-    const lines = [...u.lines].sort((a, b) => courseRank(a.dishId, tools) - courseRank(b.dishId, tools));
+    const lines = [...u.lines].sort((a, b) => courseRank(a.dishId, tools) - courseRank(b.dishId, tools)).map((l) => ({ ...l, qty: l.qty * scale }));
     const cart = tools.buildCart(u.restaurantId, lines.map((l) => ({ dishId: l.dishId, qty: l.qty })));
     const q = tools.quote(cart.id);
     const names = lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(" + ");
-    return tools.hydrateOption(q.id, `Your usual: ${names}`, `Ordered ${u.timesOrdered} times, ${rupees(q.bill.grandTotalPaise)} all in, ${formatEta(q)}`, true);
+    const lead = scale > 1 ? `Your usual x${scale}` : "Your usual";
+    return tools.hydrateOption(q.id, `${lead}: ${names}`, `Ordered ${u.timesOrdered} times, ${rupees(q.bill.grandTotalPaise)} all in, ${formatEta(q)}`, scale === 1);
   } catch {
     return undefined;
   }
@@ -506,9 +635,17 @@ export function usualCard(tools: GuardedTools, u: Usual): OptionCard | undefined
 
 function describeAsk(req: ParsedRequest, people: number): string {
   const bits = [peopleWords(people)];
+  // "1k" or "8 sau" is stated back as the figure we read ("under ₹1,000"), so the customer can see what we understood.
   if (req.budgetPaise) bits.push(`under ${rupees(req.budgetPaise)}`);
   if (req.jain) bits.push("Jain");
+  else if (req.vegan) bits.push("vegan");
   else if (req.diet === "veg") bits.push("veg");
+  for (const p of req.parts ?? []) {
+    const need = [p.jain ? "Jain" : p.vegan ? "vegan" : p.diet === "non_veg" ? "non-veg" : p.diet === "veg" ? "veg" : "", p.maxSpice !== undefined && p.maxSpice <= 1 ? "mild" : "", ...(p.keywords ?? [])].filter(Boolean).join(" ");
+    if (need) bits.push(`${need} for ${/^(?:you|your |the )/.test(p.label) ? p.label : p.count > 1 ? `${p.count}` : `1`}`);
+  }
+  if (req.excludeKeywords?.length) bits.push(`no ${orList(req.excludeKeywords)}`);
+  if (req.meal === "breakfast") bits.push("breakfast");
   if (req.light) bits.push("light");
   if (req.spice) bits.push(req.spice.source === "usual" ? "your usual spice" : SPICE_WORD[req.spice.target]!);
   return bits.join(", ");
@@ -519,7 +656,35 @@ export const DEFAULT_SUGGESTIONS = ["The usual", "Dinner for two under ₹800", 
 /** The whole rules turn for a text message. */
 export function rulesReply(ctx: PlanContext, text: string): AgentReply {
   const prev = ctx.tools.state.lastRequest as ParsedRequest | undefined;
-  return replyForRequest(ctx, mergeFollowUp(prev, parseRequest(text, ctx.tools.customer.tasteProfile.spiceLevel), text));
+  const lang = ctx.lang ?? languageContext(ctx.tools);
+  const c = { ...ctx, lang };
+  return replyForRequest(c, mergeFollowUp(prev, parseRequest(text, ctx.tools.customer.tasteProfile.spiceLevel, lang), text));
+}
+
+/** One short question with two or three quick replies, instead of a guess. */
+export function clarifyReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
+  const { tools } = ctx;
+  tools.state.lastRequest = req;
+  tools.state.lastOptionIds = [];
+  if (req.clarify === "people") {
+    return { text: "Happy to sort that. How many people are eating?", suggestions: ["For 2", "For 4", "For 6"] };
+  }
+  if (req.clarify === "resize") {
+    return { text: "There's no order in this chat yet to make bigger. How many people should it feed?", suggestions: ["For 2", "For 4", "The usual for 2"] };
+  }
+  if (req.forWho) {
+    const who = req.forWho;
+    return {
+      text: `Happy to order for ${who}. What do they enjoy, or should I keep it light and mild?`,
+      suggestions: ["Light and mild", "North Indian thali", "South Indian"],
+    };
+  }
+  const chips: string[] = [];
+  if (tools.getUsuals().length) chips.push("The usual");
+  const like = tools.customer.tasteProfile.likes[0];
+  if (like) chips.push(`${cap(like)} for one`);
+  chips.push("Something light", "Biryani for one");
+  return { text: "What are you in the mood for? Tell me a dish, or tap one below.", suggestions: [...new Set(chips)].slice(0, 3) };
 }
 
 /**
@@ -528,6 +693,35 @@ export function rulesReply(ctx: PlanContext, text: string): AgentReply {
  * (request from Haiku's intent), so both paths get the same hard rules and the same carts.
  */
 export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
+  return capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), parsed.kind === "order" || parsed.kind === "usual" ? parsed.budgetPaise : undefined);
+}
+
+/**
+ * A stated budget is a hard cap on the grand total (every fee and tax), whatever produced the
+ * cards. Any card over it is dropped. If that leaves nothing, the reply says so and names the
+ * closest with its real price (the no-fit rule), never presenting an over-budget card as a fit.
+ * Every engine (rules, Claude hybrid, Sonnet tool loop) goes through this before the customer sees a card.
+ */
+export function capToBudget(tools: GuardedTools, reply: AgentReply, budgetPaise: number | undefined): AgentReply {
+  if (!budgetPaise || !reply.options?.length) return reply;
+  const fits = reply.options.filter((o) => o.bill.grandTotalPaise <= budgetPaise);
+  if (fits.length === reply.options.length) return reply;
+  const over = reply.options.filter((o) => o.bill.grandTotalPaise > budgetPaise).sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise);
+  for (const o of over) tools.state.options.delete(o.optionId);
+  tools.state.lastOptionIds = fits.map((o) => o.optionId);
+  if (fits.length) {
+    return { ...reply, options: fits, text: reply.text.replace(/^Two good fits/, "Only one thing fits").replace(/Here are your usuals\.[^.]*\./, "Here's your usual.") };
+  }
+  const closest = over[0]!;
+  const total = closest.bill.grandTotalPaise;
+  return {
+    text: `Nothing fits under ${rupees(budgetPaise)} all in near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${rupees(total)} all in. Want that instead?`,
+    suggestions: [`Under ${rupees(Math.ceil(total / 5000) * 5000)}`, "Something light", "Cheaper"],
+    ...(reply.filtered ? { filtered: reply.filtered } : {}),
+  };
+}
+
+function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
   const { tools } = ctx;
   const profile = tools.customer.tasteProfile;
 
@@ -542,6 +736,18 @@ export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentR
       suggestions: DEFAULT_SUGGESTIONS,
     };
   }
+  if (parsed.offTopic) {
+    tools.state.lastRequest = undefined;
+    return {
+      text: "I can't change prices or the rules; every price is set by the restaurant and shown in full. I can find you a good meal though. What are you in the mood for?",
+      suggestions: DEFAULT_SUGGESTIONS,
+    };
+  }
+  if (parsed.clarify && parsed.kind === "order") return clarifyReply(ctx, parsed);
+  if (parsed.payHelp) {
+    return { text: "I never pay or place orders for you. Pick an option, tap it, then tap Pay with UPI to confirm. What would you like?", suggestions: DEFAULT_SUGGESTIONS };
+  }
+  if (parsed.thanks) return { text: "Anytime! Tell me when you're hungry again.", suggestions: DEFAULT_SUGGESTIONS };
   if (parsed.kind === "unknown") {
     return {
       text: `I can help you order food. Try "dinner for two under 800, medium spicy" or "the usual".`,
@@ -554,6 +760,18 @@ export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentR
 
   if (parsed.kind === "usual") {
     const usuals = tools.getUsuals();
+    const scale = parsed.usualScale ?? (parsed.people && parsed.people > 1 ? parsed.people : 1);
+    if (scale > 1 && usuals[0]) {
+      const card = usualCard(tools, usuals[0], scale);
+      if (card) {
+        tools.state.lastOptionIds = [card.optionId];
+        return {
+          text: `Your usual from ${card.restaurant.name}, x${scale}: ${rupees(card.bill.grandTotalPaise)} all in, ${formatEta(card)}. Tap to order.`,
+          options: [card],
+          suggestions: ["Just one usual", "Something different"],
+        };
+      }
+    }
     const cards = usuals.slice(0, 2).map((u) => usualCard(tools, u)).filter((c): c is OptionCard => !!c);
     if (cards.length) {
       tools.state.lastOptionIds = cards.map((c) => c.optionId);
@@ -584,6 +802,32 @@ export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentR
     );
   }
 
+  // A veg (or egg) profile asking for chicken: say so plainly, then show the nearest veg take on it.
+  let dietNote = "";
+  const diet = effectiveDiet(tools.customer, tools.state);
+  if (diet !== "non_veg") {
+    const nonVeg = (k: string) => NONVEG_WORDS.includes(k) && !(diet === "egg" && k === "egg");
+    const blocked = [...new Set([...parsed.keywords, ...(parsed.parts ?? []).flatMap((p) => p.keywords ?? [])].filter(nonVeg))];
+    const partBlocked = (parsed.parts ?? []).some((p) => p.diet === "non_veg");
+    if (blocked.length || partBlocked) {
+      const what = blocked[0] ?? "non-veg";
+      dietNote = `You're set to ${diet === "veg" ? "veg" : "eggetarian"}, so I can't add ${what}; here's the closest ${diet === "veg" ? "veg" : "egg or veg"} pick.`;
+      parsed = {
+        ...parsed,
+        keywords: parsed.keywords.filter((k) => !blocked.includes(k)),
+        parts: (() => {
+          const ps = (parsed.parts ?? [])
+            .filter((p) => p.diet !== "non_veg")
+            .map((p) => ({ ...p, keywords: p.keywords?.filter((k) => !NONVEG_WORDS.includes(k)) }))
+            .map((p) => ({ ...p, keywords: p.keywords?.length ? p.keywords : undefined }));
+          return ps.some((p) => p.keywords || p.jain || p.vegan || p.maxSpice !== undefined) ? ps : undefined;
+        })(),
+      };
+    }
+  }
+
+  if (parsed.fasting) return vratReply(ctx, parsed);
+
   tools.state.lastRequest = parsed;
   const plan = planCandidates(ctx, parsed);
   const different = parsed.different;
@@ -599,7 +843,7 @@ export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentR
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
-  if (usual && options.length && !different && !parsed.keywords.length && !parsed.light && (plan.people ?? 1) === 1) {
+  if (usual && options.length && !different && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
     const card = usualCard(tools, usual);
     const fits =
       card &&
@@ -613,14 +857,39 @@ export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentR
     if (card && fits) options = [card, ...options.filter((o) => o.restaurant.id !== card.restaurant.id)].slice(0, 2);
   }
 
+  // A named dish only comes a notch hotter (or milder) than asked: show it and say so, rather than "nothing fits".
+  let spiceNote = "";
+  if (!options.length && parsed.keywords.length && parsed.spice?.source === "said") {
+    const s = parsed.spice;
+    const wider = { ...s, min: clampSpice(s.min - (s.min >= 3 ? 1 : 0)), max: clampSpice(s.max + (s.max <= 1 ? 1 : 0)) };
+    if (wider.min !== s.min || wider.max !== s.max) {
+      const p2 = planCandidates(ctx, { ...parsed, spice: wider });
+      const o2 = quoteTopOptions(tools, p2, 2, exclude);
+      if (o2.length) {
+        options = o2;
+        const these = o2.length === 1 ? "this is" : "these are";
+        spiceNote = wider.max > s.max ? ` Nothing like it was milder, so ${these} medium spice.` : ` Nothing like it was hotter, so ${these} a notch milder.`;
+      }
+    }
+  }
+
   tools.state.lastOptionIds = options.map((c) => c.optionId);
   const ask = describeAsk(parsed, plan.people);
   const filtered = filterLine(tools.ruledOut(plan.restaurantIds));
-  if (!options.length) return withFiltered(nothingFits(ctx, parsed, plan, ask), filtered);
-  const lead = options.length === 2 ? `Two good fits ${ask}:` : `Only one thing fits ${ask}:`;
+  if (!options.length) {
+    const r = nothingFits(ctx, parsed, plan, ask);
+    if (dietNote) r.text = `${dietNote.replace(/; here's.*$/, ".")} ${r.text}`;
+    return withFiltered(r, filtered);
+  }
+  const exactly = parsed.exact?.length && plan.candidates[0]?.score !== undefined && plan.candidates[0].score > 50;
+  const lead = exactly
+    ? "Here's exactly what you asked for:"
+    : options.length === 2
+      ? `Two good fits ${ask}${parsed.fastest ? ", fastest first" : parsed.cheapest ? ", cheapest first" : ""}:`
+      : `Only one thing fits ${ask}:`;
   return withFiltered(
     {
-      text: `${lead} every fee is included in the total. Tap one to order.`,
+      text: `${dietNote ? `${dietNote} ` : ""}${lead} every fee is included in the total.${spiceNote} Tap one to order.`,
       options,
       suggestions: options.length === 2 ? ["Less spicy", "Cheaper", "Something else"] : ["Raise the budget", "Something else"],
     },
@@ -661,6 +930,10 @@ function withFiltered(reply: AgentReply, filtered: string | undefined): AgentRep
   return { ...reply, text: said ? reply.text : `${reply.text} ${filtered}`, filtered };
 }
 
+function clampSpice(n: number): SpiceLevel {
+  return Math.max(0, Math.min(4, n)) as SpiceLevel;
+}
+
 function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -671,10 +944,10 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
   const kws = req.keywords;
   let why = `Nothing fits ${ask} near you right now`;
   if (kws.length) {
-    const safeKw = collectHits(tools, req).some((h) => matchesKeywords(h, kws));
+    const what = kws[0]!;
+    const safeKw = collectHits(tools, req).some((h) => matchesKeywords(h, [what]));
     if (!safeKw) {
-      const blocked = tools.ruledOut(plan.restaurantIds).filter((r) => kws.some((k) => `${r.dish.name} ${r.dish.tags.join(" ")}`.toLowerCase().includes(k)));
-      const what = kws[0]!;
+      const blocked = tools.ruledOut(plan.restaurantIds).filter((r) => `${r.dish.name} ${r.dish.tags.join(" ")}`.toLowerCase().includes(what));
       if (blocked.length) {
         const allergens = [...new Set(blocked.flatMap((r) => r.allergens))].map((a) => ALLERGEN_SAY[a]);
         const reason = allergens.length ? `has ${orList(allergens)}` : "isn't veg";
@@ -688,10 +961,12 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
   // Relax one thing at a time, in the order a customer would most likely give it up.
   const tries: Array<{ req: ParsedRequest; change: "budget" | "dish" | "spice" | "light" | "all" }> = [];
   if (req.budgetPaise) tries.push({ req: { ...req, budgetPaise: undefined }, change: "budget" });
+  if (req.spice && kws.length) tries.push({ req: { ...req, spice: undefined }, change: "spice" });
   if (kws.length) tries.push({ req: { ...req, keywords: [] }, change: "dish" });
-  if (req.spice) tries.push({ req: { ...req, spice: undefined }, change: "spice" });
+  if (req.spice && !kws.length) tries.push({ req: { ...req, spice: undefined }, change: "spice" });
   if (req.light || req.meal) tries.push({ req: { ...req, light: undefined, meal: undefined }, change: "light" });
-  if (tries.length > 1) tries.push({ req: { ...req, budgetPaise: undefined, keywords: [], spice: undefined, light: undefined, meal: undefined }, change: "all" });
+  if (req.parts?.length) tries.push({ req: { ...req, parts: undefined }, change: "all" });
+  if (tries.length > 1) tries.push({ req: { ...req, budgetPaise: undefined, keywords: [], spice: undefined, light: undefined, meal: undefined, parts: undefined, exact: undefined }, change: "all" });
 
   for (const t of tries) {
     const p = planCandidates(ctx, t.req);
@@ -710,7 +985,7 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       const chips: string[] = [];
       // "Under ₹250" refines the last request, so it keeps everything else that was asked.
       if (t.change === "budget") chips.push(`Under ${rupees(Math.ceil(total / 5000) * 5000)}`);
-      const kw = Object.keys(KEYWORDS).find((k) => q.lines.some((l) => l.name.toLowerCase().includes(k)));
+      const kw = Object.keys(FOOD_ALIASES).find((k) => q.lines.some((l) => l.name.toLowerCase().includes(k)));
       if (t.change !== "budget" && kw) chips.push(`${cap(kw)} ${peopleWords(p.people)}`);
       chips.push("Something light", "The usual");
       return {
@@ -723,4 +998,59 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
     text: `${why}, and nothing close either. Try a different dish or a bigger budget.`,
     suggestions: ["Something light", "The usual", "Dinner for two under ₹800"],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Fasting food (Navratri, vrat, upvas, ekadashi). Proper vrat dishes are made from sabudana,
+// kuttu, singhara, sama rice or rajgira, with no onion, garlic or ordinary grains. When no menu
+// near the customer has one, say so plainly and offer the nearest that still suits a fast:
+// Jain (no onion or garlic), no gluten, and no rice, wheat, lentils or other grains.
+// ---------------------------------------------------------------------------
+
+const VRAT_RE = /sabudana|sago|kuttu|buckwheat|singhara|water chestnut|sama rice|samak|samvat|barnyard millet|rajgira|amaranth|vrat|upvas|farali|falahari|makhana/i;
+const NOT_VRAT_RE =
+  /\b(?:rice|dosa|idli|idly|roti|rotli|naan|kulcha|paratha|wheat|atta|maida|rava|sooji|semolina|poha|upma|oats|dal|lentil|moong|toor|chana|gram|besan|rajma|chole|corn|bread|pav|puri|pasta|penne|noodles?|quinoa|baati|thali|sprouts?|onion|garlic)\b/i;
+
+export function isVratDish(h: DishHit): boolean {
+  return h.dish.diet === "veg" && VRAT_RE.test(`${h.dish.name} ${h.dish.tags.join(" ")}`);
+}
+
+/** Not a proper vrat dish, but fine on a fast: Jain, no gluten, no grains or lentils, and food (not a drink). */
+export function isVratFriendly(h: DishHit): boolean {
+  if (h.dish.diet !== "veg" || h.dish.course === "drink" || !isJain(h) || h.dish.allergens.includes("gluten")) return false;
+  return !NOT_VRAT_RE.test(`${h.dish.name} ${h.dish.description ?? ""}`);
+}
+
+function vratReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
+  const { tools } = ctx;
+  tools.state.lastRequest = req;
+  const people = Math.max(1, req.people ?? 1);
+  const hits = collectHits(tools, { ...req, diet: "veg" }).filter((h) => !excludedBy(h, req.excludeKeywords));
+  const proper = hits.filter(isVratDish);
+  const pool = proper.length ? proper : hits.filter(isVratFriendly);
+  // Fruit first among the stand-ins: it is the classic phalahar.
+  const rank = (h: DishHit) => (isVratDish(h) ? 10 : 0) + (/fruit/i.test(h.dish.name) ? 5 : 0) + (h.dish.tags.includes("light") ? 1 : 0) - h.dish.pricePaise / 100_000;
+  const byRest = new Map<string, DishHit>();
+  for (const h of [...pool].sort((a, b) => rank(b) - rank(a))) if (!byRest.has(h.restaurant.id)) byRest.set(h.restaurant.id, h);
+  const candidates: Candidate[] = [...byRest.values()].map((h) => {
+    const qty = Math.ceil(people / h.dish.serves);
+    return { restaurantId: h.restaurant.id, restaurantName: h.restaurant.name, lines: [{ hit: h, qty }], estPaise: estimateTotal(h.dish.pricePaise * qty, ctx.packagingPaise(h.restaurant.id), h.distanceKm), score: rank(h), isUsual: false };
+  });
+  const plan: Plan = { req: { ...req, meal: "snack" }, people, candidates, restaurantIds: [...new Set(hits.map((h) => h.restaurant.id))] };
+  const options = quoteTopOptions(tools, plan);
+  tools.state.lastOptionIds = options.map((c) => c.optionId);
+  const filtered = filterLine(tools.ruledOut(plan.restaurantIds));
+  if (!options.length) {
+    return withFiltered(
+      {
+        text: `I couldn't find vrat food (sabudana, kuttu, singhara or sama rice) near you right now${req.budgetPaise ? ` under ${rupees(req.budgetPaise)}` : ""}, and nothing close that suits a fast. Sorry about that.`,
+        suggestions: ["Something light", "Jain food", "The usual"],
+      },
+      filtered,
+    );
+  }
+  const text = proper.length
+    ? `Vrat food ${peopleWords(people)}: no grains, no onion or garlic. Every fee is included in the total. Tap one to order.`
+    : `No menu near you has proper vrat food (sabudana, kuttu, singhara or sama rice) right now, sorry. ${options.length === 1 ? "This is" : "These are"} the nearest that suit a fast: Jain, no grains, no onion or garlic. Every fee is included in the total.`;
+  return withFiltered({ text, options, suggestions: ["Something light", "Jain food"] }, filtered);
 }

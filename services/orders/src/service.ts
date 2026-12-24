@@ -30,6 +30,7 @@ import type {
   Diet,
   Dish,
   DishHit,
+  LatLng,
   MenuSearchQuery,
   Order,
   OrderEvent,
@@ -44,6 +45,7 @@ import type {
   SeedCustomersFile,
   SeedRestaurantsFile,
   SimulatePaymentResponse,
+  SpiceLevel,
   TasteEditSignal,
   TasteInsight,
   TasteInsights,
@@ -72,7 +74,23 @@ export interface OrdersServiceImpl extends OrdersService {
   /** Stored quote (copy), or undefined if unknown. Use it to hydrate option cards. */
   getQuote(quoteId: string): Quote | undefined;
   getCart(cartId: string): Cart | undefined;
+  /**
+   * Every restaurant in the catalogue (copies), with this customer's distance and whether it is
+   * open and in range now. For browsing; diet and allergens are applied per dish by the caller.
+   */
+  listRestaurants(customerId: string): Array<{ restaurant: Restaurant; distanceKm: number; openNow: boolean; inRange: boolean }>;
   readonly trackingSpeed: number;
+  /** Areas we deliver to (one per restaurant area), with a central point. For first-run setup. */
+  listAreas(): ServiceArea[];
+  /** A new customer with an empty history (first-run setup). Diet and allergens as given. */
+  createCustomer(input: NewCustomerInput): Customer;
+  /** Name and area only; diet and taste go through updateTasteProfile. */
+  updateCustomer(customerId: string, patch: { name?: string; area?: string }): Customer;
+  /**
+   * simulatePayment with a demo tracking speed for this one order: "fast" delivers in about
+   * a minute, "real" in real minutes. Without it the service default applies.
+   */
+  simulatePaymentAt(paymentId: string, customerId: string, outcome: "success" | "failure", speed?: "fast" | "real"): SimulatePaymentResponse;
   /**
    * Live mutable state (everything except the seed catalogue), for the browser-only build to
    * persist. Contains Maps; the caller serialises it. Do not mutate.
@@ -82,12 +100,31 @@ export interface OrdersServiceImpl extends OrdersService {
   importState(snapshot: OrdersStateSnapshot): void;
 }
 
+export interface ServiceArea {
+  area: string;
+  restaurants: number;
+  location: LatLng;
+}
+
+export interface NewCustomerInput {
+  name?: string;
+  area: string;
+  diet: Diet;
+  jain?: boolean;
+  vegan?: boolean;
+  allergens: Allergen[];
+  spiceLevel: SpiceLevel;
+  usualBudgetPerPersonPaise?: number;
+}
+
 /** Opaque to callers: whatever exportState() returned, after a round trip through storage. */
 export type OrdersStateSnapshot = { readonly __ordersState: true };
 
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
+
+const MAX_CUSTOMERS = 5000;
 
 const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
 
@@ -168,6 +205,8 @@ interface OrderRecord {
   prepTimeMinutes: number;
   distanceKm: number;
   addedToHistory: boolean;
+  /** Demo tracking speed chosen at payment; default the service speed. */
+  speed?: number;
 }
 
 interface State {
@@ -263,6 +302,22 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     });
   }
 
+  /** One entry per restaurant area, centred on its restaurants. */
+  function areas(): ServiceArea[] {
+    const by = new Map<string, LatLng[]>();
+    for (const r of s.cat.restaurants.values()) by.set(r.area, [...(by.get(r.area) ?? []), r.location]);
+    return [...by]
+      .map(([area, pts]) => ({
+        area,
+        restaurants: pts.length,
+        location: {
+          lat: Math.round((pts.reduce((x, p) => x + p.lat, 0) / pts.length) * 1e4) / 1e4,
+          lng: Math.round((pts.reduce((x, p) => x + p.lng, 0) / pts.length) * 1e4) / 1e4,
+        },
+      }))
+      .sort((a, b) => a.area.localeCompare(b.area));
+  }
+
   function mustCustomer(id: string): Customer {
     const c = s.customers.get(id);
     if (!c) throw new OrdersError("not_found", `No customer ${id}.`);
@@ -276,11 +331,18 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   }
 
   /** Diet + allergen check against the customer's profile (and any extra exclusions). */
-  function dishConflict(dish: Dish, diet: Diet, allergens: readonly Allergen[]): string | undefined {
+  function dishConflict(dish: Dish, diet: Diet, allergens: readonly Allergen[], strict?: { jain?: boolean; vegan?: boolean }): string | undefined {
     if (!dietAllows(diet, dish.diet)) return `${dish.name} is ${dish.diet.replace("_", "-")}, which does not fit a ${diet.replace("_", "-")} diet.`;
     const hit = dish.allergens.filter((a) => allergens.includes(a));
     if (hit.length) return `${dish.name} contains ${hit.join(", ")}.`;
+    if (strict?.jain && !dish.jain) return `${dish.name} is not marked Jain.`;
+    if (strict?.vegan && (dish.diet !== "veg" || dish.allergens.some((a) => a === "dairy" || a === "egg")))
+      return `${dish.name} is not vegan.`;
     return undefined;
+  }
+  /** The customer's own hard rules: diet, allergens, Jain, vegan. */
+  function profileConflict(dish: Dish, tp: TasteProfile, extraAllergens: readonly Allergen[] = [], diet: Diet = tp.diet): string | undefined {
+    return dishConflict(dish, diet, [...tp.allergens, ...extraAllergens], tp);
   }
 
   // ---------------------------------------------------------------------------
@@ -334,7 +396,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     if (rec.paidAtMs === undefined) return;
     const have = new Set(o.timeline.map((e) => e.status));
     for (const step of trackingPlan(rec)) {
-      const at = rec.paidAtMs + (step.afterMin * 60_000) / speed;
+      const at = rec.paidAtMs + (step.afterMin * 60_000) / (rec.speed ?? speed);
       if (at > t) break;
       if (!have.has(step.status)) o.timeline.push(event(step.status, at, step.message));
       o.status = step.status;
@@ -424,7 +486,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         if (cuisines?.length && !r.cuisines.some((x) => cuisines.includes(x))) continue;
         for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
           if (!d.available) continue;
-          if (dishConflict(d, diet, exclList)) continue;
+          if (dishConflict(d, diet, exclList, tp)) continue;
           if (q.jain && !d.jain) continue;
           if (q.courses?.length && !q.courses.includes(d.course)) continue;
           if (tags?.length && !d.tags.some((x) => tags.includes(x))) continue;
@@ -492,7 +554,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         if (!r) continue;
         // Only offer what can actually be ordered now: available and still fits the profile.
         const dishes = first.lines.map((l) => s.cat.dishes.get(l.dishId));
-        if (dishes.some((d) => !d || !d.available || dishConflict(d, c.tasteProfile.diet, c.tasteProfile.allergens))) continue;
+        if (dishes.some((d) => !d || !d.available || profileConflict(d, c.tasteProfile))) continue;
         const lastOrderedAt = g.entries.map((e) => e.placedAt).sort().at(-1)!;
         usuals.push({
           id: `usl_${stableHash(key)}`,
@@ -534,11 +596,23 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           throw new OrdersError("bad_request", `${k} must be a short list of words.`);
         next[k] = v.map((x) => x.trim().toLowerCase()).filter(Boolean);
       }
-      if (patch.usualBudgetPerPersonPaise !== undefined) {
+      if ((patch.usualBudgetPerPersonPaise as number | null | undefined) === null) {
+        // "No usual budget" in the profile sheet.
+        delete next.usualBudgetPerPersonPaise;
+      } else if (patch.usualBudgetPerPersonPaise !== undefined) {
         if (!Number.isInteger(patch.usualBudgetPerPersonPaise) || patch.usualBudgetPerPersonPaise <= 0)
           throw new OrdersError("bad_request", "usualBudgetPerPersonPaise must be a positive whole number of paise.");
         next.usualBudgetPerPersonPaise = patch.usualBudgetPerPersonPaise;
       }
+      for (const k of ["jain", "vegan"] as const) {
+        const v = patch[k];
+        if (v === undefined) continue;
+        if (typeof v !== "boolean") throw new OrdersError("bad_request", `${k} must be true or false.`);
+        if (v) next[k] = true;
+        else delete next[k];
+      }
+      // Jain and vegan are vegetarian diets.
+      if (next.jain || next.vegan) next.diet = "veg";
       c.tasteProfile = next;
       syncCustomer(customerId);
       return structuredClone(c);
@@ -598,7 +672,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         if (!d) throw new OrdersError("bad_request", `Dish ${l.dishId} is not on any menu.`);
         if (d.restaurantId !== r.id) throw new OrdersError("bad_request", `${d.name} is not from ${r.name}. One cart is one restaurant.`);
         if (!d.available) throw new OrdersError("dish_unavailable", `${d.name} is not available right now.`);
-        const conflict = dishConflict(d, c.tasteProfile.diet, c.tasteProfile.allergens);
+        const conflict = profileConflict(d, c.tasteProfile);
         if (conflict) throw new OrdersError("allergen_conflict", conflict);
       }
       const km = distanceKm(r.location, c.address.location);
@@ -619,7 +693,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         const d = s.cat.dishes.get(l.dishId)!;
         // Re-check at pricing time: availability or the profile may have changed since the cart.
         if (!d.available) throw new OrdersError("dish_unavailable", `${d.name} is not available right now.`);
-        const conflict = dishConflict(d, c.tasteProfile.diet, c.tasteProfile.allergens);
+        const conflict = profileConflict(d, c.tasteProfile);
         if (conflict) throw new OrdersError("allergen_conflict", conflict);
         return { dishId: d.id, name: d.name, qty: l.qty, unitPricePaise: d.pricePaise, lineTotalPaise: d.pricePaise * l.qty };
       });
@@ -650,6 +724,17 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     getCart(cartId) {
       const c = s.carts.get(cartId);
       return c ? structuredClone(c) : undefined;
+    },
+
+    listRestaurants(customerId) {
+      const c = mustCustomer(customerId);
+      const t = now();
+      return [...s.cat.restaurants.values()]
+        .map((r) => {
+          const km = distanceKm(r.location, c.address.location);
+          return { restaurant: structuredClone(r), distanceKm: km, openNow: isOpenAt(r.openHours, t), inRange: km <= radiusKm };
+        })
+        .sort((a, b) => a.distanceKm - b.distanceKm || a.restaurant.name.localeCompare(b.restaurant.name));
     },
 
     placeOrder(quoteId) {
@@ -705,6 +790,14 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           "order_not_confirmable",
           o.status === "cancelled" ? "This order was cancelled. Ask me again for fresh options." : "This order is already paid.",
         );
+      }
+      // Last check before money moves: the profile may have changed since the card was made
+      // (an allergy added in "Your profile", a switch to Jain). The card stays unpaid.
+      const cust = mustCustomer(customerId);
+      for (const l of o.lines) {
+        const d = s.cat.dishes.get(l.dishId);
+        const conflict = d ? profileConflict(d, cust.tasteProfile) : undefined;
+        if (conflict) throw new OrdersError("allergen_conflict", `${conflict} Your profile changed since this bill was made, so I won't take payment for it.`);
       }
       const payment: Payment = {
         id: newId("pay"),
@@ -763,6 +856,69 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       return structuredClone(rec.order);
     },
 
+    listAreas() {
+      return areas();
+    },
+
+    createCustomer(input) {
+      if (!input || typeof input !== "object") throw new OrdersError("bad_request", "Send the profile.");
+      // In-memory prototype: a public POST must not grow memory without bound.
+      if (s.customers.size >= MAX_CUSTOMERS) throw new OrdersError("bad_request", "Too many profiles on this demo server. Try again after a restart.");
+      const where = areas().find((a) => a.area === input.area);
+      if (!where) throw new OrdersError("bad_request", `We don't deliver to "${String(input.area)}" yet.`);
+      const name = typeof input.name === "string" ? input.name.trim().slice(0, 40) : "";
+      const id = newId("cus");
+      const c: Customer = {
+        id,
+        name: name || "You",
+        phone: "",
+        address: { label: "Home", line: `${where.area}, Bengaluru`, area: where.area, location: { ...where.location } },
+        tasteProfile: { diet: "veg", allergens: [], spiceLevel: 2, likes: [], dislikes: [] },
+        orderHistory: [],
+      };
+      s.customers.set(id, c);
+      try {
+        // Same validation as any later edit.
+        service.updateTasteProfile(id, {
+          diet: input.diet,
+          allergens: input.allergens ?? [],
+          spiceLevel: input.spiceLevel ?? 2,
+          jain: input.jain ?? false,
+          vegan: input.vegan ?? false,
+          ...(input.usualBudgetPerPersonPaise !== undefined && { usualBudgetPerPersonPaise: input.usualBudgetPerPersonPaise }),
+        });
+      } catch (e) {
+        s.customers.delete(id);
+        throw e;
+      }
+      return structuredClone(s.customers.get(id)!);
+    },
+
+    updateCustomer(customerId, patch) {
+      const c = mustCustomer(customerId);
+      if (patch.name !== undefined) {
+        if (typeof patch.name !== "string") throw new OrdersError("bad_request", "name must be text.");
+        c.name = patch.name.trim().slice(0, 40) || "You";
+      }
+      if (patch.area !== undefined) {
+        const where = areas().find((a) => a.area === patch.area);
+        if (!where) throw new OrdersError("bad_request", `We don't deliver to "${String(patch.area)}" yet.`);
+        c.address = { label: "Home", line: `${where.area}, Bengaluru`, area: where.area, location: { ...where.location } };
+      }
+      return structuredClone(c);
+    },
+
+    simulatePaymentAt(paymentId, customerId, outcome, speed) {
+      const res = service.simulatePayment(paymentId, customerId, outcome);
+      const p = s.payments.get(paymentId);
+      const rec = p ? s.orders.get(p.orderId) : undefined;
+      if (!rec || rec.paidAtMs === undefined || !speed) return res;
+      // Fast: the whole timeline in about a minute, whatever the ETA. Real: real minutes.
+      rec.speed = speed === "fast" ? Math.max(service.trackingSpeed, rec.order.eta.minMinutes) : 1;
+      sync(rec);
+      return structuredClone({ order: rec.order, payment: p! });
+    },
+
     reset() {
       s = init();
     },
@@ -775,6 +931,13 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     importState(snapshot) {
       const fresh = init();
       s = { ...fresh, ...(snapshot as unknown as Omit<State, "cat">), cat: fresh.cat };
+      // A snapshot saved by an older build may predate a seed customer (Meera, round 3): add any
+      // seed customer it lacks, so the demo picker never points at a customer that isn't there.
+      // Anything that did not come back as a Map (hand-edited or corrupt storage) starts fresh.
+      for (const k of Object.keys(fresh) as (keyof State)[]) {
+        if (k !== "cat" && !(s[k] instanceof Map)) (s as unknown as Record<string, unknown>)[k] = fresh[k];
+      }
+      for (const [id, c] of fresh.customers) if (!s.customers.has(id)) s.customers.set(id, c);
     },
 
     stats() {

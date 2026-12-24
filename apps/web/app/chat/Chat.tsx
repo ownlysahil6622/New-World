@@ -3,16 +3,21 @@
 // every rupee is on the card, and only your tap pays.
 // Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { AgentReply, ChatInput, ConfirmationCard, Customer, OptionCard, Order, OrderStatus, Payment, TasteProfile, Usual } from "@newworld/orders/types";
-import { api, api2030, ApiFailure, BROWSER_BACKEND, type LearnedPatch, type LearnedProfile, type Nudge } from "../../lib/api";
+import type { AgentReply, CartLine, ChatInput, ConfirmationCard, Customer, OptionCard, Order, OrderStatus, Payment, Usual } from "@newworld/orders/types";
+import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type Nudge, type PastOrder, type ProfileInput } from "../../lib/api";
+import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
+import { firstRunSeen, markFirstRunSeen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
-import { ConfirmationCardView, OptionCardView, TrackingView, type CardState, type ConfirmState } from "./parts";
-import { HelpSheet, TasteSheet, UpiSheet } from "./sheets";
+import { ConfirmationCardView, OptionCardView, TrackingView, type CardQuote, type CardState, type ConfirmState } from "./parts";
+import { CartBar, Explore, cartCount, type Cart, type ExploreView } from "./explore";
+import { FeedbackRow, FirstRunNote, type Rating } from "./feedback";
+import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
 import { ProactiveCard, VoiceControl, type VoiceControlHandle, type VoiceUiState } from "./home";
 import { isYes, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
+import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf } from "./setup";
+import { Starters, type Starter } from "./starters";
 
-const DEFAULT_CUSTOMER = "cus_demo";
 const POLL_MS = 3000;
 const SLOW_MS = 8000;
 const GIVE_UP_MS = 20000;
@@ -20,18 +25,34 @@ const LOW_CONFIDENCE = 0.5;
 const NUDGE_DISMISSED = "nw.nudge.dismissed";
 /** Browser-only build: the transcript survives a reload or the phone killing the app. */
 const UI_KEY = "nw.ui.v1";
+/** The Explore cart survives a reload (both builds). */
+const CART_KEY = "nw.cart.v1";
 
 type Action =
   | { label: string; kind: "send"; text: string }
   | { label: string; kind: "retry" }
   | { label: string; kind: "pay"; msgId: string }
-  | { label: string; kind: "local"; text: string };
+  | { label: string; kind: "local"; text: string }
+  | { label: string; kind: "explore" };
+
+/** Where a confirmation card came from, for "Change" and for time-to-order in the usage log. */
+type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit";
 
 type Msg = { id: string; at: string } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
-  | { kind: "agent"; text: string; tone?: "error"; action?: Action }
+  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; fb?: Rating }
   | { kind: "allergy"; text: string }
-  | { kind: "options"; cards: OptionCard[]; chosenId?: string; soldOutId?: string; budgetPaise?: number; expanded?: boolean }
+  | {
+      kind: "options";
+      cards: OptionCard[];
+      chosenId?: string;
+      soldOutId?: string;
+      budgetPaise?: number;
+      expanded?: boolean;
+      /** Quantities changed on a card: optionId -> dishId -> qty. */
+      qtys?: Record<string, Record<string, number>>;
+      quotes?: Record<string, CardQuote>;
+    }
   | {
       kind: "confirm";
       card: ConfirmationCard;
@@ -41,6 +62,11 @@ type Msg = { id: string; at: string } & (
       comparePaise?: number;
       byVoice?: boolean;
       pulse?: number;
+      source?: Source;
+      /** Re-opened after a newer card collapsed it. */
+      expanded?: boolean;
+      /** Re-pricing a re-opened bill: Pay waits for the fresh total. */
+      requoting?: boolean;
     }
   | { kind: "tracking"; orderId: string; group: number; step: number; status: string; detail: string; latest: boolean }
 );
@@ -55,7 +81,7 @@ interface SavedUi {
   tracked: [string, { group: number; delivered: boolean }][];
 }
 
-type SheetState = null | { type: "upi"; msgId: string; payment: Payment } | { type: "taste" } | { type: "help" } | { type: "learned" };
+type SheetState = null | { type: "upi"; msgId: string; payment: Payment } | { type: "help" } | { type: "learned" } | { type: "profile" };
 
 /** What the transcript area shows besides live words. */
 type Pending = null | { text: string; why: "low" | "offline"; tries: number };
@@ -84,10 +110,22 @@ function stepOf(s: OrderStatus): number {
 const groupOf = (step: number) => (step <= 1 ? 0 : step <= 3 ? 1 : 2);
 function trackingDetail(o: Order, step: number): string {
   if (step >= 4) return `${o.restaurantName} · ${rupees(o.bill.grandTotalPaise)} paid (test)`;
-  if (step >= 2 && o.rider) return `${o.rider.name} · ${o.rider.vehicle}`;
-  return `${o.restaurantName} · expected in ${etaRange(o.eta)}`;
+  const fast = demoSpeed() === "fast" ? " · demo speed: fast" : "";
+  if (step >= 2 && o.rider) return `${o.rider.name} · ${o.rider.vehicle}${fast}`;
+  return `${o.restaurantName} · expected in ${etaRange(o.eta)}${fast}`;
 }
-const DIET_LABEL: Record<TasteProfile["diet"], string> = { veg: "Vegetarian", egg: "Veg and egg", non_veg: "Eats everything" };
+/** The profile as the setup screens show it (for "Edit" under You, and to rebuild a lost profile). */
+function inputOf(c: Customer): ProfileInput {
+  const tp = c.tasteProfile;
+  return {
+    name: c.name === "You" ? "" : c.name.replace(/\s*\(demo\)\s*$/i, ""),
+    area: c.address.area,
+    diet: dietChoiceOf(tp),
+    allergens: tp.allergens,
+    spiceLevel: tp.spiceLevel <= 1 ? 1 : tp.spiceLevel >= 3 ? 3 : 2,
+    budgetRupees: tp.usualBudgetPerPersonPaise ? Math.round(tp.usualBudgetPerPersonPaise / 100) : null,
+  };
+}
 
 export default function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -107,10 +145,21 @@ export default function Chat() {
   const [pending, setPending] = useState<Pending>(null);
   const [voiceTurn, setVoiceTurn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [earlier, setEarlier] = useState(false);
-  const [restNames, setRestNames] = useState<Record<string, string>>({});
+  /** The language pill stays off home until the first time listening starts (review r3 fix 2). */
+  const [langShown, setLangShown] = useState(false);
+  /** Proactive guess still loading after 1.5s: ask the open question instead of a skeleton. */
+  const [nudgeSlow, setNudgeSlow] = useState(false);
+  const [explore, setExplore] = useState<ExploreView | null>(null);
+  const [cart, setCartState] = useState<Cart | null>(null);
+  const [shopBusy, setShopBusy] = useState(false);
+  const [shopError, setShopError] = useState("");
+  const [firstRun, setFirstRun] = useState(false);
+  /** Who this phone is ordering as; null until known. "setup" shows the first-run screens. */
+  const [me, setMe] = useState<Me | null>(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [speed, setSpeed] = useState<DemoSpeed>("fast");
 
-  const customerId = useRef(DEFAULT_CUSTOMER);
+  const customerId = useRef("");
   const conversationId = useRef<string | undefined>(undefined);
   const lastRequest = useRef("");
   const lastFailed = useRef<{ input: ChatInput; userMsgId?: string } | null>(null);
@@ -127,6 +176,23 @@ export default function Chat() {
   const lowTries = useRef(0);
   const learnedRef = useRef(learned);
   learnedRef.current = learned;
+  // Usage log (lib/track.ts): when the request went out, what it was, where a card came from.
+  const sentAt = useRef(0);
+  const requestLabel = useRef("");
+  const sourceNext = useRef<Source>("chat");
+  const quoteSeq = useRef(new Map<string, number>());
+  /** Typed a message: bring the big voice control back once the reply has arrived (fix 10). */
+  const restoreVoice = useRef(false);
+
+  const setCart = useCallback((c: Cart | null) => {
+    setCartState(c);
+    try {
+      if (c) localStorage.setItem(CART_KEY, JSON.stringify(c));
+      else localStorage.removeItem(CART_KEY);
+    } catch {
+      /* private mode: the cart lives in memory only */
+    }
+  }, []);
 
   const onVoiceResultRef = useRef<(r: VoiceResult) => void>(() => {});
   const voice = useVoice({
@@ -138,7 +204,9 @@ export default function Chat() {
   const showBigControl = voiceOk && !typeMode;
 
   const push = useCallback((...m: NewMsg[]) => {
-    setMsgs((prev) => [...prev, ...m.map((x) => ({ id: mid(), at: nowIso(), ...x }) as Msg)]);
+    // Ids made outside the updater: React may run an updater twice in development.
+    const items = m.map((x) => ({ id: mid(), at: nowIso(), ...x }) as Msg);
+    setMsgs((prev) => [...prev, ...items]);
   }, []);
   const patch = useCallback(<K extends Msg["kind"]>(id: string, kind: K, f: (m: Extract<Msg, { kind: K }>) => Partial<Extract<Msg, { kind: K }>>) => {
     setMsgs((prev) => prev.map((m) => (m.id === id && m.kind === kind ? { ...m, ...f(m as Extract<Msg, { kind: K }>) } : m)));
@@ -186,32 +254,146 @@ export default function Chat() {
     }
   }, [msgs, chips, activeOrders]);
 
-  // ---------- Open: customer + one proactive guess, in parallel ----------
+  // ---------- Open: who is this? Then their profile + one proactive guess, in parallel ----------
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     const q = new URLSearchParams(window.location.search);
-    if (q.get("customer")) customerId.current = q.get("customer")!;
+    trackOpen(BROWSER_BACKEND ? "browser" : "server");
+    setSpeed(demoSpeed());
+    // ?customer=cus_demo2 (demos, tests): that customer, for this visit only.
+    const forced = q.get("customer");
+    if (forced) return void boot(forced);
+    const saved = loadMe();
+    setMe(saved);
+    if (saved) return void boot(saved.customerId);
+    setNeedsSetup(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Load one customer's home. A profile a restarted dev server forgot is rebuilt from the answers. */
+  function boot(id: string) {
+    customerId.current = id;
+    const q = new URLSearchParams(window.location.search);
+    setFirstRun(!firstRunSeen());
+    try {
+      const c = JSON.parse(localStorage.getItem(CART_KEY) ?? "null") as Cart | null;
+      if (c?.items?.length) setCartState(c);
+    } catch {
+      /* no saved cart */
+    }
     const restored = BROWSER_BACKEND && restoreUi();
-    api.customer(customerId.current).then(
+    api.customer(id).then(
       ({ customer: c, usuals: u }) => {
         setCustomer(c);
         setUsuals(u);
       },
-      () => {},
+      async (e: unknown) => {
+        const saved = loadMe();
+        if (!(e instanceof ApiFailure && e.code === "not_found")) return;
+        if (!(saved?.kind === "own" && saved.customerId === id)) {
+          // A demo (or ?customer=) this phone's saved state doesn't know: ask again, don't hang.
+          if (saved?.customerId === id) saveMe(null);
+          clearLocal();
+          setNeedsSetup(true);
+          return;
+        }
+        try {
+          const { customer: c } = await profileApi.create(saved.input);
+          saveMe({ ...saved, customerId: c.id });
+          window.location.reload();
+        } catch {
+          setNeedsSetup(true);
+        }
+      },
     );
-    if (restored || sessionStorage.getItem(NUDGE_DISMISSED) === customerId.current) setNudge(null);
+    if (restored || sessionStorage.getItem(NUDGE_DISMISSED) === id) setNudge(null);
     else
-      api2030.nudge(customerId.current, q.get("now") ?? undefined).then(
+      api2030.nudge(id, q.get("now") ?? undefined).then(
         (r) => setNudge(r.nudge),
         () => setNudge(null),
       );
-    api2030.learned(customerId.current).then((r) => setLearned(r.learned), () => {});
-  }, []);
+    api2030.learned(id).then((r) => setLearned(r.learned), () => {});
+  }
+
+  // ---------- Setup, profile and switching customer ----------
+  async function finishSetup(input: ProfileInput) {
+    const { customer: c } = await profileApi.create(input);
+    const next: Me = { kind: "own", customerId: c.id, input };
+    saveMe(next);
+    setMe(next);
+    track({ type: "tap", name: "setup_done", detail: `${input.diet} · ${input.allergens?.length ?? 0} allergies` });
+    clearLocal();
+    setNeedsSetup(false);
+    setCustomer(c);
+    boot(c.id);
+  }
+  /** Per-customer things on this phone: the transcript, the cart, a dismissed nudge. */
+  function clearLocal() {
+    try {
+      localStorage.removeItem(UI_KEY);
+      localStorage.removeItem(CART_KEY);
+      sessionStorage.removeItem(NUDGE_DISMISSED);
+    } catch {
+      /* ignore */
+    }
+    setCartState(null);
+  }
+  function switchToDemo(d: DemoCustomer) {
+    track({ type: "tap", name: "use_demo", detail: d.name });
+    saveMe({ kind: "demo", customerId: d.id });
+    clearLocal();
+    window.location.replace(window.location.pathname);
+  }
+  async function saveProfile(input: ProfileInput) {
+    const { customer: c } = await profileApi.update(customerId.current, input);
+    setCustomer(c);
+    if (me?.kind === "own") {
+      const next: Me = { ...me, input };
+      saveMe(next);
+      setMe(next);
+    }
+    track({ type: "tap", name: "profile_saved", detail: input.diet });
+    const r = await api2030.learned(customerId.current);
+    setLearned(r.learned);
+    api.customer(customerId.current).then((x) => setUsuals(x.usuals), () => {});
+    setSaid("Saved. Your diet and allergies are always applied.");
+    setSheet({ type: "learned" });
+  }
+  function changeSpeed(v: DemoSpeed) {
+    setDemoSpeed(v);
+    setSpeed(v);
+    track({ type: "tap", name: "demo_speed", detail: v });
+  }
+  function pickStarter(st: Starter) {
+    track({ type: "tap", name: "starter", detail: st.label });
+    hideNudge();
+    track({ type: "request", text: st.text, via: "chip" });
+    sendText(st.text);
+  }
+
+  // Proactive guess slow (>1.5s): swap the skeleton for the open question.
+  useEffect(() => {
+    if (nudge !== "loading" || needsSetup) return;
+    const t = setTimeout(() => setNudgeSlow(true), 1500);
+    return () => clearTimeout(t);
+  }, [nudge, needsSetup]);
+
+  // First-run note: gone after the first tap anywhere (after that tap lands, so nothing moves under it).
+  useEffect(() => {
+    if (!firstRun || needsSetup) return;
+    const done = () => {
+      markFirstRunSeen();
+      setFirstRun(false);
+    };
+    document.addEventListener("click", done, { once: true });
+    return () => document.removeEventListener("click", done);
+  }, [firstRun, needsSetup]);
 
   // Mic denied or no support: typing becomes the home input.
   useEffect(() => {
     if (voice.support === "denied" || voice.support === "unsupported") {
+      track({ type: "voice", phase: "error", detail: voice.support });
       setTypeMode(true);
       requestAnimationFrame(() => fieldRef.current?.focus());
     }
@@ -246,7 +428,26 @@ export default function Chat() {
       const hasCards = !!(reply.options?.length || reply.confirmation);
       // The agent's "Left out anything with peanuts." line is shown as the allergy line, not in the bubble.
       const words = reply.filtered && hasCards ? reply.text.replace(reply.filtered, "").trim() : reply.text;
-      if (words) out.push({ kind: "agent", text: firstSentence(words, hasCards) });
+      const kind: ReplyKind = reply.confirmation
+        ? "confirmation"
+        : reply.options?.length
+          ? "options"
+          : /\?\s*$/.test(reply.text.trim())
+            ? "question"
+            : /\b(couldn'?t find|could not find|nothing|no (?:dish|match|option)|not (?:on|near)|don'?t have|didn'?t (?:catch|get)|not sure)/i.test(reply.text)
+              ? "nothing_found"
+              : "text";
+      const rid = `r${Date.now().toString(36)}${seq}`;
+      track({
+        type: "reply",
+        kind,
+        options: reply.options?.length ?? 0,
+        text: reply.text,
+        request: requestLabel.current,
+        ms: sentAt.current ? Date.now() - sentAt.current : 0,
+        replyId: rid,
+      });
+      if (words) out.push({ kind: "agent", text: firstSentence(words, hasCards), rid, request: requestLabel.current });
       if (reply.filtered && hasCards) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length) {
         out.push({ kind: "options", cards: reply.options, budgetPaise: fromText ? budgetFrom(lastRequest.current) : undefined });
@@ -261,7 +462,9 @@ export default function Chat() {
           comparePaise: compareNext.current,
           previousTotalPaise: prev !== undefined && prev !== total ? prev : undefined,
           byVoice: byVoiceNext.current,
+          source: sourceNext.current,
         });
+        track({ type: "order", phase: "bill_opened", source: sourceNext.current, totalPaise: total, ...orderTimes() });
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${rupees(total)} total, all in. Tap to pay.`, "en-IN", () => setSpeaking(false)));
         }
@@ -273,8 +476,12 @@ export default function Chat() {
       compareNext.current = undefined;
       expectTotal.current = undefined;
       byVoiceNext.current = false;
+      sourceNext.current = "chat";
       push(...out);
-      setChips((reply.suggestions ?? []).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t })));
+      const next: Action[] = (reply.suggestions ?? []).slice(0, 3).map((t) => ({ label: t, kind: "send", text: t }));
+      // Nothing to pick from: offer the menus instead of a dead end.
+      if (!hasCards) next.push({ label: "Browse menus", kind: "explore" });
+      setChips(next);
     },
     [customer, push],
   );
@@ -287,6 +494,15 @@ export default function Chat() {
         push({ id: userMsgId, kind: "you", text: echo, state: "sending" });
       } else if (retryOf) patch(retryOf, "you", () => ({ state: "sending" }));
       if (input.type === "text") lastRequest.current = input.text;
+      requestLabel.current =
+        input.type === "text"
+          ? input.text
+          : input.type === "choose_option"
+            ? "(tapped This one)"
+            : input.type === "reorder_usual"
+              ? "(Yes on the usual)"
+              : "(removed a dish from a card)";
+      sentAt.current = Date.now();
       setChips([]);
       setBusy(true);
       const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
@@ -301,6 +517,8 @@ export default function Chat() {
       } catch (err) {
         const e = err instanceof ApiFailure ? err : new ApiFailure(0, "network", "Failed");
         byVoiceNext.current = false;
+        sourceNext.current = "chat";
+        track({ type: "reply", kind: "error", options: 0, text: `${e.code}: ${e.message}`, request: requestLabel.current, ms: Date.now() - sentAt.current, replyId: "" });
         if (e.code === "network" || e.code === "timeout" || e.status >= 500) {
           if (userMsgId) patch(userMsgId, "you", () => ({ state: "failed" }));
           lastFailed.current = { input, userMsgId };
@@ -327,6 +545,10 @@ export default function Chat() {
         setSlow(false);
         setVoiceTurn(false);
         voice.clear();
+        if (restoreVoice.current) {
+          restoreVoice.current = false;
+          setTypeMode(false);
+        }
       }
     },
     // voice.clear is stable
@@ -354,6 +576,8 @@ export default function Chat() {
     if (!nudge || nudge === "loading") return;
     const n = nudge;
     hideNudge();
+    track({ type: "tap", name: "nudge_yes", detail: n.question });
+    sourceNext.current = "nudge";
     compareNext.current = n.lastTotalPaise;
     expectTotal.current = n.grandTotalPaise; // "Total changed: ₹412 → ₹432" if it moved since the card
     byVoiceNext.current = viaVoice;
@@ -362,12 +586,24 @@ export default function Chat() {
 
   function somethingElse() {
     hideNudge();
+    track({ type: "tap", name: "nudge_something_else" });
     if (showBigControl && voice.support === "supported") voice.start("tap");
     else fieldRef.current?.focus();
   }
 
   // ---------- Cards ----------
   async function choose(msgId: string, card: OptionCard, viaVoice = false) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
+    const edits = m?.qtys?.[card.optionId];
+    track({ type: "tap", name: "choose", detail: `${card.restaurant.name}${edits ? " (quantities changed)" : ""}${viaVoice ? " by voice" : ""}` });
+    if (edits && card.dishes.some((d) => (edits[d.dishId] ?? d.qty) !== d.qty)) {
+      // Quantities changed on the card: price this exact cart and open its confirmation card.
+      patch(msgId, "options", () => ({ chosenId: card.optionId }));
+      const lines = card.dishes.map((d) => ({ dishId: d.dishId, qty: edits[d.dishId] ?? d.qty }));
+      const ok = await checkoutLines(card.restaurant.id, lines, "card_edit", { viaVoice });
+      if (!ok) patch(msgId, "options", () => ({ chosenId: undefined }));
+      return;
+    }
     patch(msgId, "options", () => ({ chosenId: card.optionId }));
     byVoiceNext.current = viaVoice;
     const err = await send({ type: "choose_option", optionId: card.optionId });
@@ -377,12 +613,14 @@ export default function Chat() {
   /** Customer took one dish off an option card: the agent re-quotes the rest and learns from it. */
   function removeDish(card: OptionCard, dishId: string) {
     const d = card.dishes.find((x) => x.dishId === dishId);
+    track({ type: "tap", name: "remove", detail: `${d?.name ?? dishId} (${card.restaurant.name})` });
     void send({ type: "remove_dish", optionId: card.optionId, dishId }, d ? `Without ${d.name}` : undefined);
   }
 
   async function pay(msgId: string) {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
     if (!m) return;
+    track({ type: "tap", name: "pay", detail: `${m.card.restaurant.name} ${rupees(m.card.bill.grandTotalPaise)}` });
     if (Date.parse(m.card.confirmBy) < Date.now()) return patch(msgId, "confirm", () => ({ state: "expired" }));
     if (m.payment?.status === "pending") {
       patch(msgId, "confirm", () => ({ state: "paying" }));
@@ -414,14 +652,156 @@ export default function Chat() {
     }
   }
 
+  /** A collapsed bill opened again: price the same lines afresh before Pay is live (fix 3). */
+  async function reopenBill(msgId: string) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
+    if (!m) return;
+    track({ type: "tap", name: "bill_reopen", detail: m.card.restaurant.name });
+    if (m.state === "paid") return patch(msgId, "confirm", () => ({ expanded: true }));
+    patch(msgId, "confirm", () => ({ expanded: true, requoting: true }));
+    try {
+      const { confirmation } = await shopApi.checkout(customerId.current, m.card.restaurant.id, m.card.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })));
+      const before = m.card.bill.grandTotalPaise;
+      patch(msgId, "confirm", () => ({
+        card: confirmation,
+        state: "default",
+        payment: undefined,
+        pulse: undefined,
+        requoting: false,
+        previousTotalPaise: confirmation.bill.grandTotalPaise !== before ? before : undefined,
+      }));
+    } catch {
+      patch(msgId, "confirm", () => ({ requoting: false, state: "expired" }));
+    }
+  }
+
   function changeOrder(msgId: string) {
     const list = msgsRef.current;
     const idx = list.findIndex((x) => x.id === msgId);
+    const me = list[idx];
+    track({ type: "tap", name: "change_order" });
+    if (me?.kind === "confirm" && me.source === "explore") {
+      // Built from the menu: go back to the menu with the cart as it was.
+      setMsgs((prev) => prev.filter((x) => x.id !== msgId));
+      push({ kind: "agent", text: "No problem. Nothing was ordered. Your cart is still there." });
+      return openExplore({ tab: "browse", restaurantId: me.card.restaurant.id }, "change_order");
+    }
     const opts = [...list.slice(0, idx)].reverse().find((x) => x.kind === "options");
     setMsgs((prev) => prev.filter((x) => x.id !== msgId));
     if (opts) patch(opts.id, "options", () => ({ chosenId: undefined }));
     push({ kind: "agent", text: "No problem. Nothing was ordered. Pick another, or say what to change." });
     setChips(["Less spicy", "Veg only", "Something light"].map((t) => ({ label: t, kind: "send", text: t })));
+  }
+
+  // ---------- Round 3: more things to do (Explore, cart, card edits, orders, feedback) ----------
+  function openExplore(v: ExploreView, from: string) {
+    setShopError("");
+    setExplore(v);
+    track({ type: "tap", name: v.tab === "orders" ? "orders_open" : v.restaurantId ? "menu_open" : "explore_open", detail: from });
+  }
+
+  /** A hand-built cart (menu, reorder, edited card) -> confirmation card in the conversation. */
+  async function checkoutLines(restaurantId: string, lines: CartLine[], source: Source, opts: { viaVoice?: boolean; inExplore?: boolean; echo?: string } = {}): Promise<boolean> {
+    setShopBusy(true);
+    setShopError("");
+    try {
+      const { confirmation } = await shopApi.checkout(customerId.current, restaurantId, lines);
+      if (opts.echo) push({ kind: "you", text: opts.echo, state: "sent" });
+      push({ kind: "confirm", card: confirmation, state: "default", byVoice: opts.viaVoice, source });
+      track({ type: "order", phase: "bill_opened", source, totalPaise: confirmation.bill.grandTotalPaise, ...orderTimes() });
+      setChips([]);
+      hideNudge();
+      return true;
+    } catch (err) {
+      const e = err instanceof ApiFailure ? err : new ApiFailure(0, "network", "Failed");
+      const text =
+        e.code === "network" || e.code === "timeout"
+          ? "No connection. Nothing was ordered."
+          : e.code === "dish_unavailable"
+            ? "Something here just sold out. Nothing was ordered."
+            : e.code === "allergen_conflict"
+              ? "Something here has an ingredient your profile says to avoid, so I can't order it."
+              : e.code === "bad_request" && e.message
+                ? e.message
+                : "Couldn't get the bill just now. Nothing was ordered.";
+      track({ type: "reply", kind: "error", options: 0, text: `${e.code}: ${e.message}`, request: `(checkout from ${source})`, ms: 0, replyId: "" });
+      if (opts.inExplore) setShopError(text);
+      else push({ kind: "agent", tone: "error", text });
+      return false;
+    } finally {
+      setShopBusy(false);
+    }
+  }
+
+  async function viewBill() {
+    if (!cart) return;
+    const n = cartCount(cart);
+    track({ type: "tap", name: "view_bill", detail: `${n} items, ${cart.restaurantName}` });
+    const ok = await checkoutLines(
+      cart.restaurantId,
+      cart.items.map((i) => ({ dishId: i.dishId, qty: i.qty })),
+      "explore",
+      { inExplore: !!explore, echo: `${n} ${n === 1 ? "item" : "items"} from ${cart.restaurantName}` },
+    );
+    if (ok) setExplore(null);
+  }
+
+  async function reorder(o: PastOrder) {
+    track({ type: "tap", name: "reorder", detail: o.restaurantName });
+    const ok = await checkoutLines(
+      o.restaurantId,
+      o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+      "reorder",
+      { inExplore: true, echo: `Reorder from ${o.restaurantName}` },
+    );
+    if (ok) setExplore(null);
+  }
+
+  /** + / − on an option card: re-price that exact cart (orders nothing). */
+  async function cardQty(msgId: string, card: OptionCard, dishId: string, qty: number) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
+    const q = { ...(m?.qtys?.[card.optionId] ?? {}), [dishId]: qty };
+    const id = card.optionId;
+    const n = (quoteSeq.current.get(id) ?? 0) + 1;
+    quoteSeq.current.set(id, n);
+    const unchanged = card.dishes.every((d) => (q[d.dishId] ?? d.qty) === d.qty);
+    const dish = card.dishes.find((d) => d.dishId === dishId);
+    track({ type: "tap", name: "change_qty", detail: `${dish?.name ?? dishId} x${qty} (${card.restaurant.name})` });
+    patch(msgId, "options", (o) => {
+      const quotes = { ...o.quotes };
+      if (unchanged) delete quotes[id];
+      else quotes[id] = { state: "loading" };
+      return { qtys: { ...o.qtys, [id]: q }, quotes };
+    });
+    if (unchanged) return;
+    try {
+      const r = await shopApi.quote(customerId.current, card.restaurant.id, card.dishes.map((d) => ({ dishId: d.dishId, qty: q[d.dishId] ?? d.qty })));
+      if (quoteSeq.current.get(id) !== n) return;
+      patch(msgId, "options", (o) => ({ quotes: { ...o.quotes, [id]: { state: "ok", bill: r.bill, eta: r.eta } } }));
+    } catch {
+      if (quoteSeq.current.get(id) !== n) return;
+      patch(msgId, "options", (o) => ({ quotes: { ...o.quotes, [id]: { state: "error" } } }));
+    }
+  }
+
+  function showMore() {
+    const text = "Show me more options";
+    track({ type: "tap", name: "show_more" });
+    track({ type: "request", text, via: "card" });
+    sendText(text);
+  }
+
+  useEffect(() => {
+    const wipe = () =>
+      setMsgs((all) => all.map((m) => (m.kind === "agent" && "fb" in m && m.fb ? { ...m, fb: undefined } : m)));
+    window.addEventListener("nw:clear-feedback", wipe);
+    return () => window.removeEventListener("nw:clear-feedback", wipe);
+  }, []);
+
+  function rate(msgId: string, r: Rating) {
+    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "agent" }> => x.id === msgId && x.kind === "agent");
+    patch(msgId, "agent", () => ({ fb: r }));
+    track({ type: "feedback", rating: r.rating, replyId: m?.rid ?? "", reasons: r.reasons, note: r.note, replyText: m?.text ?? "", request: m?.request ?? "" });
   }
 
   // ---------- Payment (simulated) ----------
@@ -431,9 +811,18 @@ export default function Chat() {
     const failed = () =>
       push({ kind: "agent", tone: "error", text: "Payment didn't go through. No money was taken.", action: { label: "Try again", kind: "pay", msgId } });
     try {
-      const res = await api.simulate(payment.id, customerId.current, outcome);
+      const res = await api.simulate(payment.id, customerId.current, outcome, demoSpeed());
       setSheet(null);
+      const cm = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
+      track({
+        type: "order",
+        phase: res.payment.status === "succeeded" ? "paid" : "payment_failed",
+        source: cm?.source ?? "chat",
+        totalPaise: res.payment.amountPaise,
+        ...orderTimes(),
+      });
       if (res.payment.status === "succeeded") {
+        if (cm?.source === "explore") setCart(null);
         patch(msgId, "confirm", () => ({ state: "paid", payment: res.payment }));
         tracked.current.set(res.order.id, { group: -1, delivered: false });
         applyOrder(res.order);
@@ -450,6 +839,7 @@ export default function Chat() {
   }
 
   function onUpiCancel() {
+    track({ type: "tap", name: "cancel_payment" });
     if (sheet?.type === "upi") patch(sheet.msgId, "confirm", () => ({ state: "default" }));
     setSheet(null);
   }
@@ -467,9 +857,10 @@ export default function Chat() {
       const detail = trackingDetail(o, step);
       if (group > t.group) {
         t.group = group;
+        const id = mid();
         setMsgs((prev) => [
           ...prev.map((m) => (m.kind === "tracking" && m.orderId === o.id ? { ...m, latest: false } : m)),
-          { id: mid(), at: nowIso(), kind: "tracking", orderId: o.id, group, step, status, detail, latest: true },
+          { id, at: nowIso(), kind: "tracking", orderId: o.id, group, step, status, detail, latest: true },
         ]);
       } else {
         setMsgs((prev) => prev.map((m) => (m.kind === "tracking" && m.orderId === o.id && m.latest ? { ...m, step, status, detail } : m)));
@@ -513,6 +904,7 @@ export default function Chat() {
   function handleWords(text: string, viaVoice: boolean) {
     const t = text.trim();
     if (!t) return;
+    track({ type: "request", text: t, via: viaVoice ? "voice" : "typed" });
     setPending(null);
     lowTries.current = 0;
     const list = msgsRef.current;
@@ -551,6 +943,8 @@ export default function Chat() {
   }
 
   onVoiceResultRef.current = (r: VoiceResult) => {
+    if (r.offline) track({ type: "voice", phase: "error", detail: "offline" });
+    else track({ type: "voice", phase: "result", confidence: r.confidence });
     if (r.offline && !r.text) {
       push({ kind: "agent", tone: "error", text: "Voice needs a connection. You can type instead." });
       return typeInstead();
@@ -568,12 +962,16 @@ export default function Chat() {
     if (fromMsgId) patch(fromMsgId, "agent", () => ({ action: undefined }));
     switch (a.kind) {
       case "send":
+        track({ type: "request", text: a.text, via: "chip" });
         return sendText(a.text);
+      case "explore":
+        return openExplore({ tab: "browse" }, "chip");
       case "retry":
         return retry();
       case "pay":
         return void pay(a.msgId);
       case "local":
+        track({ type: "tap", name: "rating_chip", detail: a.text });
         setChips([]);
         push(
           { kind: "you", text: a.text, state: "sent" },
@@ -598,35 +996,13 @@ export default function Chat() {
     setLearned(r.learned);
     setSaid(r.said ?? "Done.");
   }
-  async function saveTaste(p: Pick<TasteProfile, "diet" | "allergens">) {
-    const { customer: c } = await api.updateTaste(customerId.current, p);
-    setCustomer(c);
-    const r = await api2030.learned(customerId.current);
-    setLearned(r.learned);
-    setSaid("Saved. Allergies are always filtered.");
-    setSheet({ type: "learned" });
-  }
+  /** "Start over": forget who this phone is and run setup again (the demo data resets too). */
   async function startOver() {
-    sessionStorage.removeItem(NUDGE_DISMISSED);
-    if (BROWSER_BACKEND) localStorage.removeItem(UI_KEY);
+    track({ type: "tap", name: "start_over" });
+    clearLocal();
+    saveMe(null);
     await api.reset().catch(() => {});
-    window.location.reload();
-  }
-
-  // ---------- Earlier orders ----------
-  function toggleEarlier() {
-    const open = !earlier;
-    setEarlier(open);
-    if (!open || !customer) return;
-    const known: Record<string, string> = { ...restNames };
-    for (const u of usuals) known[u.restaurantId] = u.restaurantName;
-    const missing = [...new Set(customer.orderHistory.map((h) => h.restaurantId))].filter((id) => !known[id]);
-    setRestNames(known);
-    for (const id of missing)
-      api
-        .restaurant(id)
-        .then((j) => setRestNames((n) => ({ ...n, [id]: j.restaurant.name })))
-        .catch(() => {});
+    window.location.replace(window.location.pathname);
   }
 
   // ---------- Typing ----------
@@ -635,6 +1011,7 @@ export default function Chat() {
     if (!t) return;
     setDraft("");
     requestAnimationFrame(() => autosize(fieldRef.current));
+    if (voiceOk) restoreVoice.current = true;
     handleWords(t, false);
   }
   function onKey(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
@@ -663,6 +1040,33 @@ export default function Chat() {
   const voiceState: VoiceUiState = voice.listening ? "listening" : busy && voiceTurn ? "thinking" : speaking ? "speaking" : "idle";
   const heard = voice.final || voice.interim || pending?.text || "";
   const home = msgs.length === 0;
+  // Fix 3: a card set or bill collapses once a newer one is below it, so only one Pay or
+  // "This one" set is ever live.
+  const laterCard: boolean[] = [];
+  for (let i = msgs.length - 1, seenCard = false; i >= 0; i--) {
+    laterCard[i] = seenCard;
+    const k = msgs[i]!.kind;
+    if (k === "options" || k === "confirm") seenCard = true;
+  }
+  const isCollapsed = (m: Msg, i: number) => (m.kind === "options" || m.kind === "confirm") && !m.expanded && laterCard[i]!;
+  // The cart's bill is already on screen: no second "View bill" under it.
+  const cartBillOpen = msgs.some((m, i) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying") && !isCollapsed(m, i));
+  // Fix 4: one feedback row, after the latest agent turn's cards (not between the line and its cards).
+  let fbAgent = -1;
+  for (let i = msgs.length - 1; i >= 0; i--)
+    if (msgs[i]!.kind === "agent") {
+      fbAgent = i;
+      break;
+    }
+  const fbMsg = fbAgent >= 0 ? (msgs[fbAgent] as Extract<Msg, { kind: "agent" }>) : null;
+  let fbAfter = -1;
+  if (fbMsg?.rid && !busy) {
+    fbAfter = fbAgent;
+    while (fbAfter + 1 < msgs.length && ["allergy", "options", "confirm"].includes(msgs[fbAfter + 1]!.kind)) fbAfter++;
+    // Only while that turn is the last thing on screen: a bill built by tap or a tracking card ends it.
+    if (fbAfter !== msgs.length - 1) fbAfter = -1;
+  }
+  const homeHint = home && !needsSetup;
 
   return (
     <div className="app app--2030">
@@ -670,58 +1074,66 @@ export default function Chat() {
         <h1 className="bar__name">
           New World Foods <small>(placeholder)</small>
         </h1>
-        <button type="button" className="you" onClick={openLearned} aria-label="What I've learned about you" aria-haspopup="dialog">
-          You
-        </button>
+        <div className="bar__right">
+          <button type="button" className="browse" onClick={() => openExplore({ tab: "browse" }, "top_bar")} aria-haspopup="dialog">
+            <span>
+              <BrowseGlyph />
+              Browse
+            </span>
+          </button>
+          <button type="button" className="you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
+            <span>You</span>
+          </button>
+        </div>
       </header>
 
-      <div className="stage" ref={stageRef} role="log" aria-live="polite" aria-label="Your order with New World Foods">
-        {customer && customer.orderHistory.length > 0 && (
-          <div className="earlier">
-            <button type="button" className="earlier__handle" aria-expanded={earlier} onClick={toggleEarlier}>
-              <i aria-hidden="true" />
-              Earlier
-            </button>
-            {earlier && (
-              <ul className="earlier__list">
-                {customer.orderHistory.slice(0, 8).map((h) => (
-                  <li key={h.orderId}>
-                    <span>{restNames[h.restaurantId] ?? "…"}</span>
-                    <span className="caption num">
-                      {new Date(h.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {rupees(h.grandTotalPaise)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
+      <div className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
         {home && (
           <div className="home">
-            {nudge === "loading" ? null : nudge ? (
+            {nudge === "loading" ? (
+              nudgeSlow ? (
+                <p className="home__ask">What do you feel like?</p>
+              ) : (
+                <div className="hero card hero--skeleton" aria-hidden="true" />
+              )
+            ) : nudge ? (
               <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse} />
+            ) : customer ? (
+              <Starters customer={customer} busy={busy} onPick={pickStarter} />
             ) : (
               <p className="home__ask">What do you feel like?</p>
+            )}
+            {me?.kind === "demo" && customer && (
+              <p className="caption home__who">
+                Trying it as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
+                <button type="button" className="link link--inline" onClick={startOver}>
+                  Make it yours
+                </button>
+              </p>
             )}
           </div>
         )}
 
         {msgs.map((m, i) => (
           <div key={m.id} className="turn" data-mid={m.id}>
-          <MessageBody
-            m={m}
-            collapsed={m.kind === "options" && !m.expanded && msgs.slice(i + 1).some((x) => x.kind === "options" || x.kind === "confirm")}
-            busy={busy}
-            onRetry={retry}
-            onAction={run}
-            onExpand={() => patch(m.id, "options", () => ({ expanded: true }))}
-            onChoose={(c) => choose(m.id, c)}
-            onRemove={removeDish}
-            onPay={() => pay(m.id)}
-            onChange={() => changeOrder(m.id)}
-            onRefresh={() => sendText(lastRequest.current || "The usual")}
-          />
+            <MessageBody
+              m={m}
+              collapsed={isCollapsed(m, i)}
+              busy={busy}
+              onRetry={retry}
+              onAction={run}
+              onExpand={() => (m.kind === "confirm" ? void reopenBill(m.id) : patch(m.id, "options", () => ({ expanded: true })))}
+              onChoose={(c) => choose(m.id, c)}
+              onRemove={removeDish}
+              onQty={(c, dishId, n) => cardQty(m.id, c, dishId, n)}
+              onMenu={(c) => openExplore({ tab: "browse", restaurantId: c.restaurant.id }, "option_card")}
+              onShowMore={showMore}
+              isLastOptions={m.kind === "options" && !laterCard[i]}
+              onPay={() => pay(m.id)}
+              onChange={() => changeOrder(m.id)}
+              onRefresh={() => sendText(lastRequest.current || "The usual")}
+            />
+            {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
           </div>
         ))}
         {busy && !voiceTurn && (
@@ -745,6 +1157,17 @@ export default function Chat() {
         </div>
       )}
 
+      {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
+
+      {firstRun && !needsSetup && (
+        <FirstRunNote
+          onClose={() => {
+            markFirstRunSeen();
+            setFirstRun(false);
+          }}
+        />
+      )}
+
       {showBigControl ? (
         <div className="dock">
           {heard ? (
@@ -753,8 +1176,8 @@ export default function Chat() {
               <span className="transcript__interim">{voice.interim}</span>
             </button>
           ) : (
-            <p className="dock__hint" aria-hidden={voiceState !== "idle"} data-quiet={home && !!nudge && nudge !== "loading" && voiceState === "idle"}>
-              {voiceState === "listening" ? "Listening…" : voiceState === "thinking" ? "" : "Tap or hold to talk"}
+            <p className="dock__hint" aria-hidden={voiceState !== "idle"}>
+              {voiceState === "listening" ? "Listening…" : voiceState === "thinking" ? "" : homeHint ? "Tell me what you want, or tap Browse" : "Tap or hold to talk"}
             </p>
           )}
           {pending && (
@@ -788,8 +1211,11 @@ export default function Chat() {
             ref={voiceRef}
             state={voiceState}
             lang={lang}
+            showLang={langShown}
             onLang={() => setLang((l) => (l === "auto" ? "en" : l === "en" ? "hi" : "auto"))}
             onStart={(mode) => {
+              track({ type: "voice", phase: "start", detail: `${mode} ${lang}` });
+              setLangShown(true);
               setPending(null);
               if (speaking) window.speechSynthesis?.cancel();
               voice.start(mode);
@@ -836,11 +1262,6 @@ export default function Chat() {
               autosize(e.target);
             }}
             onKeyDown={onKey}
-            onBlur={(e) => {
-              // Empty field + keyboard closed brings the big control back (not when tapping inside the bar).
-              const next = e.relatedTarget as HTMLElement | null;
-              if (!draft.trim() && voiceOk && !next?.closest(".inputbar")) setTypeMode(false);
-            }}
           />
           {draft.trim() ? (
             <button type="submit" className="send" aria-label="Send">
@@ -859,22 +1280,64 @@ export default function Chat() {
         </form>
       )}
 
+      {explore && (
+        <Explore
+          customerId={customerId.current}
+          view={explore}
+          cart={cart}
+          busy={shopBusy}
+          error={shopError}
+          onView={(v) => {
+            setShopError("");
+            setExplore(v);
+          }}
+          onCart={(c) => {
+            setShopError("");
+            setCart(c);
+          }}
+          onViewBill={viewBill}
+          onReorder={reorder}
+          onClose={() => {
+            track({ type: "tap", name: "explore_close" });
+            setExplore(null);
+          }}
+        />
+      )}
+
       {sheet?.type === "upi" && <UpiSheet payment={sheet.payment} onCancel={onUpiCancel} onResult={onUpiResult} />}
       {sheet?.type === "learned" && (
         <LearnedSheet
           learned={learned}
           said={said}
-          dietLabel={customer ? DIET_LABEL[customer.tasteProfile.diet] : ""}
+          dietLabel={customer ? DIET_WORDS[dietChoiceOf(customer.tasteProfile)] : ""}
+          who={customer ? { name: customer.name, area: customer.address.area, diet: DIET_WORDS[dietChoiceOf(customer.tasteProfile)], demo: me?.kind !== "own" } : null}
+          speed={speed}
+          onSpeed={changeSpeed}
+          onEditProfile={() => setSheet({ type: "profile" })}
+          onUseDemo={switchToDemo}
+          currentId={customerId.current}
           onPatch={patchLearned}
           onForget={forget}
-          onEditAllergies={() => setSheet({ type: "taste" })}
+          onEditAllergies={() => setSheet({ type: "profile" })}
           onHelp={() => setSheet({ type: "help" })}
           onStartOver={startOver}
+          lang={lang}
+          onLang={(l) => {
+            setLang(l);
+            track({ type: "tap", name: "language", detail: l });
+          }}
+          onOrders={() => {
+            setSheet(null);
+            openExplore({ tab: "orders" }, "you_panel");
+          }}
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet?.type === "taste" && customer && <TasteSheet profile={customer.tasteProfile} onClose={() => setSheet({ type: "learned" })} onSave={saveTaste} />}
       {sheet?.type === "help" && <HelpSheet onClose={() => setSheet(null)} />}
+      {sheet?.type === "profile" && customer && (
+        <ProfileSheet initial={inputOf(customer)} onSave={saveProfile} onClose={() => setSheet({ type: "learned" })} />
+      )}
+      {needsSetup && <FirstRunSetup onDone={finishSetup} onDemo={switchToDemo} />}
     </div>
   );
 }
@@ -894,8 +1357,23 @@ function mentions(t: string, c: OptionCard): boolean {
 /** Fewer words: above cards, keep the agent's first sentence only (totals live on the card). */
 function firstSentence(text: string, hasCards: boolean): string {
   if (!hasCards) return text;
+  const short = fitsLine(text);
+  if (short) return short;
   const m = text.match(/^.*?[.!?](\s|$)/);
   return (m ? m[0] : text).trim();
+}
+
+/**
+ * Review r3 fix 9: "Only one thing fits for one, under ₹400, hot: every fee is included in the
+ * total." -> "One fits: under ₹400, hot." The card already says what the total includes.
+ */
+function fitsLine(text: string): string | null {
+  const m = text.match(/^(Two good fits|Only one thing fits)\b([^:]*):\s*every fee is included in the total\./);
+  if (!m) return null;
+  const two = m[1] === "Two good fits";
+  const ask = m[2]!.trim().replace(/^for one\b,?\s*/, "").replace(/,\s*$/, "");
+  const lead = two ? "Two fit" : "One fits";
+  return `${lead}${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
 }
 
 function autosize(el: HTMLTextAreaElement | null) {
@@ -916,6 +1394,10 @@ function MessageBody({
   onPay,
   onChange,
   onRefresh,
+  onQty,
+  onMenu,
+  onShowMore,
+  isLastOptions,
 }: {
   m: Msg;
   collapsed: boolean;
@@ -928,6 +1410,10 @@ function MessageBody({
   onPay: () => void;
   onChange: () => void;
   onRefresh: () => void;
+  onQty: (c: OptionCard, dishId: string, qty: number) => void;
+  onMenu: (c: OptionCard) => void;
+  onShowMore: () => void;
+  isLastOptions: boolean;
 }) {
   switch (m.kind) {
     case "you":
@@ -950,7 +1436,7 @@ function MessageBody({
     case "agent":
       return (
         <div className={`said said--agent${m.tone === "error" ? " said--error" : ""}`} role={m.tone === "error" ? "alert" : undefined}>
-          <p>{m.text}</p>
+          <p aria-live={m.tone === "error" ? undefined : "polite"}>{m.text}</p>
           {m.action && (
             <button type="button" className="chip chip--error" onClick={() => onAction(m.action!, m.id)}>
               <span>{m.action.label}</span>
@@ -987,13 +1473,30 @@ function MessageBody({
                 index={i}
                 onChoose={() => onChoose(c)}
                 onRemove={(dishId) => onRemove(c, dishId)}
+                qtys={m.qtys?.[c.optionId]}
+                quote={m.quotes?.[c.optionId]}
+                onQty={(dishId, n) => onQty(c, dishId, n)}
+                onMenu={() => onMenu(c)}
               />
             );
           })}
+          {isLastOptions && !m.chosenId && (
+            <button type="button" className="btn btn--ghost more" disabled={busy} onClick={onShowMore}>
+              Show more options
+            </button>
+          )}
         </div>
       );
     }
     case "confirm":
+      if (collapsed)
+        return (
+          <button type="button" className="collapsed" onClick={onExpand} aria-label={`Show the bill from ${m.card.restaurant.name} again`}>
+            Bill: {m.card.restaurant.name} · <span className="num">{rupees(m.card.bill.grandTotalPaise)}</span>
+            {m.state === "paid" ? " · paid" : ""}
+            <span className="caption">tap to open</span>
+          </button>
+        );
       return (
         <ConfirmationCardView
           card={m.card}
@@ -1002,6 +1505,7 @@ function MessageBody({
           comparePaise={m.comparePaise}
           byVoice={m.byVoice}
           pulse={m.pulse}
+          requoting={m.requoting}
           onPay={onPay}
           onChange={onChange}
           onRefresh={onRefresh}
@@ -1012,3 +1516,15 @@ function MessageBody({
   }
 }
 
+
+/** Top bar: browse restaurants and menus by tap. */
+function BrowseGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="3" y="3" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
+      <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
+      <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
+      <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
+    </svg>
+  );
+}

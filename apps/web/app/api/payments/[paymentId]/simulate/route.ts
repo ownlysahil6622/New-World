@@ -15,7 +15,9 @@ export function POST(req: Request, { params }: { params: Promise<{ paymentId: st
     if (outcome !== "success" && outcome !== "failure") {
       throw new HttpError("bad_request", "outcome must be success or failure.");
     }
-    const res: SimulatePaymentResponse = backend().orders.simulatePayment(paymentId, customerId, outcome);
+    // Demo speed (You panel): "fast" delivers in about a minute, "real" in real minutes.
+    const speed = body.demoSpeed === "fast" || body.demoSpeed === "real" ? body.demoSpeed : undefined;
+    const res: SimulatePaymentResponse = backend().orders.simulatePaymentAt(paymentId, customerId, outcome, speed);
     return Response.json(res);
   });
 }

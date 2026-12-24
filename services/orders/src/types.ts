@@ -186,6 +186,10 @@ export interface TasteProfile {
   dislikes: string[]; // tags to rank down, e.g. ["mushroom"]
   /** Typical spend per person, for ranking only. */
   usualBudgetPerPersonPaise?: number;
+  /** Optional (additive). Jain: only dishes marked Jain. Enforced in code, like diet. */
+  jain?: boolean;
+  /** Optional (additive). Vegan: veg dishes with no dairy and no egg. Enforced in code, like diet. */
+  vegan?: boolean;
 }
 
 // ---------------------------------------------------------------------------

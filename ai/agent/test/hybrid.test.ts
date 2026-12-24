@@ -92,7 +92,7 @@ test("prompt caching: the second turn reads the system prompt from cache and cos
 });
 
 test("low confidence escalates to Sonnet once, and the turn log says why", async () => {
-  const { say, logs, requests } = setup((req) => {
+  const { say, logs, requests, orders } = setup((req) => {
     if (isIntent(req) && req.model === "claude-haiku-5-5")
       return { text: JSON.stringify(intentFromRules("dinner for two", { confidence: 0.3 })) };
     if (isIntent(req)) return { text: JSON.stringify(intentFromRules("dinner for two, jain", { people: 2, jain: true, complex: false })) };
@@ -103,7 +103,10 @@ test("low confidence escalates to Sonnet once, and the turn log says why", async
   const log = logs.at(-1)!;
   assert.match(log.escalated ?? "", /low_confidence/);
   assert.equal(log.calls?.[1]?.purpose, "intent_escalated");
-  for (const o of res.reply.options ?? []) for (const d of o.dishes) assert.match(d.name, /jain/i, "Sonnet's Jain reading was used");
+  // Check the Jain flag, not the name: since the fake's radius matched the real 10 km, a Jain
+  // "Phulka (4 pcs)" can be the pick, which is right.
+  assert.ok(res.reply.options?.length, "Jain options shown");
+  for (const o of res.reply.options ?? []) for (const d of o.dishes) assert.ok(((x) => x?.jain || x?.tags.includes("jain"))(orders.getDish(d.dishId)), `Sonnet's Jain reading was used (${d.name})`);
 });
 
 test("escalation rules: complex or many constraints escalate; a plain request does not", () => {

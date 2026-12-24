@@ -2,15 +2,23 @@
 // "What I've learned about you" (spec 2030 §7). Edits apply at once.
 import { useState } from "react";
 import type { SpiceLevel } from "@newworld/orders/types";
-import type { LearnedPatch, LearnedProfile } from "../../lib/api";
+import type { DemoCustomer, LearnedPatch, LearnedProfile } from "../../lib/api";
+import type { DemoSpeed } from "../../lib/me";
+import { DemoList, useSetupInfo } from "./setup";
 import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
-import { primeSpeech, speak } from "./voice";
+import { primeSpeech, speak, type Lang } from "./voice";
+import { UsageSection } from "./feedback";
 
 const SPICE: Array<[SpiceLevel, string]> = [
   [1, "Mild"],
   [2, "Medium"],
   [3, "Hot"],
+];
+const LANGS: Array<[Lang, string, string]> = [
+  ["auto", "Auto", "Automatic"],
+  ["en", "EN", "English"],
+  ["hi", "हि", "Hindi"],
 ];
 const spiceBucket = (l: SpiceLevel): SpiceLevel => (l <= 1 ? 1 : l >= 3 ? 3 : 2);
 
@@ -18,21 +26,41 @@ export function LearnedSheet({
   learned,
   said,
   dietLabel,
+  who,
+  speed,
+  onSpeed,
+  onEditProfile,
+  onUseDemo,
+  currentId,
   onPatch,
   onForget,
   onEditAllergies,
   onHelp,
   onStartOver,
+  lang,
+  onLang,
+  onOrders,
   onClose,
 }: {
   learned: LearnedProfile | null;
   said: string;
   dietLabel: string;
+  /** Who this phone is ordering as. demo: a seeded demo customer, not their own profile. */
+  who: { name: string; area: string; diet: string; demo: boolean } | null;
+  speed: DemoSpeed;
+  onSpeed: (v: DemoSpeed) => void;
+  onEditProfile: () => void;
+  onUseDemo: (d: DemoCustomer) => void;
+  currentId: string;
   onPatch: (p: LearnedPatch) => Promise<void>;
   onForget: () => Promise<void>;
   onEditAllergies: () => void;
   onHelp: () => void;
   onStartOver: () => void;
+  lang: Lang;
+  onLang: (l: Lang) => void;
+  /** Past orders live here only (review r3 fix 8, Steve's call). */
+  onOrders: () => void;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -40,6 +68,7 @@ export function LearnedSheet({
   const [avoid, setAvoid] = useState("");
   const [budget, setBudget] = useState<{ min: string; max: string } | null>(null);
   const [confirmForget, setConfirmForget] = useState(false);
+  const [demos, setDemos] = useState(false);
 
   async function run(f: () => Promise<void>) {
     setBusy(true);
@@ -75,7 +104,41 @@ export function LearnedSheet({
           </p>
         )}
 
-        <section className="allergy learned__allergy" aria-label="Allergies, always filtered">
+        {who && (
+          <section className="who" aria-labelledby="l-who">
+            <h3 id="l-who" className="learned__h">
+              {who.demo ? "Demo customer" : "Your profile"}
+            </h3>
+            <p className="learned__line">
+              <span>
+                <strong>{who.name.replace(/\s*\(demo\)\s*$/i, "")}</strong> · {who.diet} · {who.area}
+              </span>
+              <button type="button" className="link learned__inline" onClick={onEditProfile}>
+                Edit
+              </button>
+            </p>
+            {who.demo && <p className="caption">This is a demo customer with someone else&apos;s past orders. Start over to make it yours.</p>}
+            {demos ? (
+              <DemoPicker current={currentId} onPick={onUseDemo} />
+            ) : (
+              <button type="button" className="link who__demo" onClick={() => setDemos(true)}>
+                Use a demo customer instead
+              </button>
+            )}
+          </section>
+        )}
+
+        <button type="button" className="orders-row" onClick={onOrders}>
+          <span>
+            <strong>Your orders</strong>
+            <span className="caption">Past orders and one-tap reorder</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+
+        <section className="learned__allergy allergy" aria-label="Allergies, always filtered">
           <p>
             <strong>Allergies · always filtered</strong>
             <br />
@@ -272,6 +335,44 @@ export function LearnedSheet({
           )}
         </section>
 
+        <section className="learned__row" aria-labelledby="l-lang">
+          <h3 id="l-lang" className="learned__h">
+            Language
+          </h3>
+          <div className="seg" role="radiogroup" aria-labelledby="l-lang">
+            {LANGS.map(([v, label, name]) => (
+              <button key={v} type="button" role="radio" aria-checked={lang === v} aria-label={name} onClick={() => lang !== v && onLang(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="caption">What I listen for when you talk. Pick हि if you speak Hindi.</p>
+        </section>
+
+        <section className="learned__row" aria-labelledby="l-speed">
+          <h3 id="l-speed" className="learned__h">
+            Demo speed
+          </h3>
+          <div className="seg seg--two" role="radiogroup" aria-labelledby="l-speed">
+            {(
+              [
+                ["fast", "Fast (about 1 min)"],
+                ["real", "Real"],
+              ] as const
+            ).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={speed === v} onClick={() => speed !== v && onSpeed(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="caption">
+            {speed === "fast" ? "Tracking plays out in about a minute, for trying the app." : "Tracking takes as long as real delivery, about 20 to 45 minutes."} Applies to the
+            next order you pay for.
+          </p>
+        </section>
+
+        <UsageSection />
+
         <VoiceCheck />
 
         <footer className="learned__foot">
@@ -279,7 +380,7 @@ export function LearnedSheet({
             Help
           </button>
           <button type="button" className="link" onClick={onStartOver}>
-            Start over (demo)
+            Start over
           </button>
         </footer>
       </div>
@@ -326,4 +427,9 @@ function VoiceCheck() {
       )}
     </section>
   );
+}
+
+function DemoPicker({ current, onPick }: { current: string; onPick: (d: DemoCustomer) => void }) {
+  const { info } = useSetupInfo();
+  return <DemoList info={info} current={current} onPick={onPick} />;
 }

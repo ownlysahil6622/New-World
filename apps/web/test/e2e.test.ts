@@ -215,3 +215,204 @@ test("API errors use the ApiError shape", async () => {
   assert.equal(missing.status, 404);
   assert.equal(missing.json.error.code, "not_found");
 });
+
+// ---------- Round 3: Explore → cart → pay, orders history, and the usage log ----------
+import type { CartQuoteResponse, CatalogueResponse, CheckoutResponse, OrdersListResponse } from "../lib/shop.ts";
+
+test("explore: catalogue marks what the profile hides; cart → bill → pay; one restaurant per cart", async () => {
+  await req("POST", "/api/dev/reset");
+  const cat = await ok<CatalogueResponse>("GET", `/api/catalogue?customerId=${CUSTOMER}`);
+  assert.ok(cat.restaurants.length >= 10, "every restaurant is browsable");
+  assert.ok(cat.cuisines.length >= 10, "cuisines to browse by");
+  assert.deepEqual(cat.profile.allergens, ["peanut"]);
+  for (const r of cat.restaurants) {
+    assert.ok(r.eta.minMinutes > 0 && r.distanceKm >= 0, "each restaurant has ETA and distance");
+    for (const d of r.dishes) {
+      if (d.diet !== "veg") assert.ok(d.hiddenFor, `${d.name}: non-veg is hidden for a vegetarian`);
+      else if (d.allergens.includes("peanut")) assert.match(d.hiddenFor ?? "", /^Contains peanuts, hidden for you$/, `${d.name} says why it's hidden`);
+      else assert.equal(d.hiddenFor, undefined, `${d.name} is orderable`);
+    }
+  }
+
+  const r = cat.restaurants.find((x) => x.openNow && x.inRange && x.dishes.filter((d) => !d.hiddenFor && d.available).length >= 2)!;
+  assert.ok(r, "an open, in-range restaurant with two orderable dishes");
+  const [a, b] = r.dishes.filter((d) => !d.hiddenFor && d.available);
+  const lines = [
+    { dishId: a!.id, qty: 2 },
+    { dishId: b!.id, qty: 1 },
+  ];
+
+  // The cart bar's "View bill": quote (orders nothing), then the confirmation card.
+  const quote = await ok<CartQuoteResponse>("POST", "/api/cart/quote", { customerId: CUSTOMER, restaurantId: r.id, lines });
+  assertBill(quote.bill);
+  assert.equal(quote.bill.itemTotalPaise, a!.pricePaise * 2 + b!.pricePaise, "item total = menu prices × qty");
+  const { confirmation: card } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", { customerId: CUSTOMER, restaurantId: r.id, lines });
+  assertBill(card.bill);
+  assert.equal(card.bill.grandTotalPaise, quote.bill.grandTotalPaise, "bill total = quoted total");
+  const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${CUSTOMER}`);
+  assert.equal(order.status, "awaiting_confirmation", "View bill never pays");
+
+  // Pay is still the customer's tap, through the same TEST UPI flow.
+  const c = await ok<ConfirmOrderResponse>("POST", `/api/orders/${card.orderId}/confirm`, { customerId: CUSTOMER });
+  assert.equal(c.payment.amountPaise, card.bill.grandTotalPaise);
+  const paid = await ok<SimulatePaymentResponse>("POST", `/api/payments/${c.payment.id}/simulate`, { customerId: CUSTOMER, outcome: "success" });
+  assert.equal(paid.order.status, "paid");
+
+  // One restaurant per cart; the profile's allergies are enforced at checkout, not just hidden.
+  const other = cat.restaurants.find((x) => x.id !== r.id && x.dishes.some((d) => !d.hiddenFor))!;
+  const mixed = await req<ApiError>("POST", "/api/cart/checkout", {
+    customerId: CUSTOMER,
+    restaurantId: r.id,
+    lines: [...lines, { dishId: other.dishes.find((d) => !d.hiddenFor)!.id, qty: 1 }],
+  });
+  assert.equal(mixed.status, 400, "two restaurants in one cart is refused");
+  const peanut = cat.restaurants.flatMap((x) => x.dishes.map((d) => ({ x, d }))).find(({ d }) => d.hiddenFor?.startsWith("Contains"))!;
+  const blocked = await req<ApiError>("POST", "/api/cart/checkout", { customerId: CUSTOMER, restaurantId: peanut.x.id, lines: [{ dishId: peanut.d.id, qty: 1 }] });
+  assert.ok(blocked.status === 409 || blocked.status === 400, "a hidden dish can't be ordered by hand either");
+  const empty = await req<ApiError>("POST", "/api/cart/quote", { customerId: CUSTOMER, restaurantId: r.id, lines: [] });
+  assert.equal(empty.status, 400);
+  await req("POST", "/api/dev/reset");
+});
+
+test("your orders: history with names and reorder opens a fresh bill", async () => {
+  await req("POST", "/api/dev/reset");
+  const { orders } = await ok<OrdersListResponse>("GET", `/api/customers/${CUSTOMER}/orders`);
+  assert.ok(orders.length > 0, "seeded history shows");
+  for (const o of orders) {
+    assert.ok(o.restaurantName && o.lines.every((l) => l.name.length > 0), "names, not ids");
+    assert.ok(Number.isInteger(o.grandTotalPaise));
+  }
+  const o = orders.find((x) => x.canReorder)!;
+  const { confirmation } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", {
+    customerId: CUSTOMER,
+    restaurantId: o.restaurantId,
+    lines: o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })),
+  });
+  assertBill(confirmation.bill);
+  assert.deepEqual(
+    confirmation.lines.map((l) => [l.dishId, l.qty]).sort(),
+    o.lines.map((l) => [l.dishId, l.qty]).sort(),
+    "reorder = the same dishes and quantities",
+  );
+  const missing = await req<ApiError>("GET", "/api/customers/cus_nobody/orders");
+  assert.equal(missing.status, 404);
+  await req("POST", "/api/dev/reset");
+});
+
+test("usage log (on the phone): feedback, not-understood requests and the report; off means off; capped", async () => {
+  // No server needed: lib/track.ts against an in-memory localStorage.
+  const mem = new Map<string, string>();
+  const g = globalThis as unknown as Record<string, unknown>;
+  g.window = globalThis;
+  g.innerWidth = 375;
+  g.localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, String(v)),
+    removeItem: (k: string) => void mem.delete(k),
+  };
+  const t = await import("../lib/track.ts");
+  t.clearEvents();
+  t.setTrackingOn(true);
+  t.trackOpen("browser");
+  t.track({ type: "request", text: "something nice for mom", via: "typed" });
+  t.track({ type: "reply", kind: "question", options: 0, text: "Veg or non-veg?", request: "something nice for mom", ms: 120, replyId: "r1" });
+  t.track({ type: "request", text: "Dinner for two", via: "voice" });
+  t.track({ type: "reply", kind: "options", options: 2, text: "Two good fits.", request: "Dinner for two", ms: 90, replyId: "r2" });
+  t.track({ type: "tap", name: "add_to_cart", detail: "Masala Dosa x1" });
+  t.track({ type: "feedback", rating: "down", replyId: "r2", reasons: ["Too expensive"], note: "want cheaper", replyText: "Two good fits.", request: "Dinner for two" });
+  t.track({ type: "order", phase: "paid", source: "explore", totalPaise: 31900, ...t.orderTimes() });
+
+  const list = t.events();
+  assert.deepEqual(
+    list.map((e) => e.type),
+    ["app_open", "request", "reply", "request", "reply", "tap", "feedback", "order"],
+  );
+  assert.ok(list.every((e) => e.s === list[0]!.s), "one session id per app open");
+  const report = t.buildReport();
+  const summary = report.split("RAW EVENTS")[0]!;
+  assert.match(summary, /Sessions: 1/);
+  assert.match(summary, /Orders paid: 1/);
+  assert.match(summary, /"something nice for mom" -> question: Veg or non-veg\?/, "requests not understood, with their text");
+  assert.match(summary, /Reasons: Too expensive 1/);
+  assert.match(summary, /Note: want cheaper/);
+  assert.equal(JSON.parse(report.split("RAW EVENTS (JSON)\n")[1]!).length, list.length, "raw events as JSON at the end");
+
+  t.setTrackingOn(false);
+  t.track({ type: "tap", name: "pay" });
+  assert.equal(t.events().length, list.length, "switched off records nothing");
+  t.setTrackingOn(true);
+  for (let i = 0; i < 2000; i++) t.track({ type: "tap", name: "filter", detail: "x".repeat(400) });
+  assert.ok(t.events().length <= 1500, "capped by count");
+  assert.ok((mem.get("nw.events.v1") ?? "").length <= 300_000, "capped by size");
+  assert.ok(t.events().every((e) => e.type !== "tap" || (e.detail ?? "").length <= 301), "long text is clipped");
+  t.clearEvents();
+  assert.equal(t.events().length, 0, "Clear my data");
+});
+
+// ---------- Round 3 add-on: a fresh customer of their own (first-run setup) ----------
+import type { ProfileResponse, SetupResponse } from "../lib/profile.ts";
+
+test("fresh customer: setup → empty history, no usual → explore honours the profile → order (fast demo speed) → history", { timeout: 180_000 }, async () => {
+  await req("POST", "/api/dev/reset");
+  const setup = await ok<SetupResponse>("GET", "/api/setup");
+  assert.ok(setup.areas.some((a) => a.area === "Indiranagar"), "areas our restaurants cover");
+  assert.ok(setup.demos.length >= 3 && setup.demos.some((d) => d.name === "Ananya"), "demo customers to switch to");
+
+  const bad = await req<ApiError>("POST", "/api/customers", { area: "Mars", diet: "veg", allergens: [], spiceLevel: 2 });
+  assert.equal(bad.status, 400, "only areas we deliver to");
+
+  const created = await req<ProfileResponse>("POST", "/api/customers", {
+    name: "Sahil",
+    diet: "non_veg",
+    allergens: ["shellfish"],
+    spiceLevel: 3,
+    area: "Indiranagar",
+    budgetRupees: 400,
+  });
+  assert.equal(created.status, 201);
+  const me = created.json.customer;
+  assert.equal(me.name, "Sahil");
+  assert.equal(me.address.area, "Indiranagar");
+  assert.equal(me.orderHistory.length, 0, "a new customer starts with no history");
+
+  const home = await ok<GetCustomerResponse>("GET", `/api/customers/${me.id}`);
+  assert.deepEqual(home.usuals, [], "no usual yet");
+  const nudge = await ok<NudgeResponse>("GET", `/api/customers/${me.id}/nudge?now=2026-12-23T14:30:00.000Z`);
+  assert.equal(nudge.nudge, null, "no 'the usual' nudge without history");
+
+  // Explore: their diet and allergies, not Ananya's.
+  const cat = await ok<CatalogueResponse>("GET", `/api/catalogue?customerId=${me.id}`);
+  assert.equal(cat.profile.diet, "non_veg");
+  assert.deepEqual(cat.profile.allergens, ["shellfish"]);
+  const dishes = cat.restaurants.flatMap((r) => r.dishes.map((d) => ({ r, d })));
+  assert.ok(dishes.some(({ d }) => d.diet === "non_veg" && !d.hiddenFor), "non-veg is orderable for a non-veg customer");
+  for (const { d } of dishes) if (d.allergens.includes("shellfish")) assert.ok(d.hiddenFor, `${d.name} is hidden (shellfish)`);
+
+  // Chat uses this customer too.
+  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: me.id, input: { type: "text", text: "Biryani for two" } });
+  assert.ok((chat.reply.options ?? []).length >= 1, "starter request finds food");
+
+  // Order from Explore and pay at fast demo speed: delivered in about a minute.
+  const pick = dishes.find(({ r, d }) => r.openNow && r.inRange && !d.hiddenFor && d.available)!;
+  const { confirmation: card } = await ok<CheckoutResponse>("POST", "/api/cart/checkout", { customerId: me.id, restaurantId: pick.r.id, lines: [{ dishId: pick.d.id, qty: 1 }] });
+  const c = await ok<ConfirmOrderResponse>("POST", `/api/orders/${card.orderId}/confirm`, { customerId: me.id });
+  const paid = await ok<SimulatePaymentResponse>("POST", `/api/payments/${c.payment.id}/simulate`, { customerId: me.id, outcome: "success", demoSpeed: "fast" });
+  assert.equal(paid.payment.status, "succeeded");
+  const deadline = Date.now() + 90_000;
+  let status = paid.order.status;
+  while (status !== "delivered") {
+    assert.ok(Date.now() < deadline, `fast demo speed: not delivered in 90 s (last: ${status})`);
+    await new Promise((r) => setTimeout(r, 3000));
+    status = (await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${me.id}`)).order.status;
+  }
+  const after = await ok<GetCustomerResponse>("GET", `/api/customers/${me.id}`);
+  assert.equal(after.customer.orderHistory.length, 1, "their first order is now their history");
+
+  // Edit under You: Jain filters honestly everywhere.
+  const edited = await ok<ProfileResponse>("PATCH", `/api/customers/${me.id}`, { diet: "jain", area: "Basavanagudi" });
+  assert.equal(edited.customer.tasteProfile.diet, "veg");
+  assert.equal(edited.customer.tasteProfile.jain, true);
+  const jain = await ok<CatalogueResponse>("GET", `/api/catalogue?customerId=${me.id}`);
+  for (const r of jain.restaurants) for (const d of r.dishes) if (!d.hiddenFor) assert.ok(d.jain, `${d.name} shown to a Jain customer must be Jain`);
+  await req("POST", "/api/dev/reset");
+});

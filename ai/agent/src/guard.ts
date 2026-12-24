@@ -1,6 +1,7 @@
 // Hard rules, enforced in code. Owner: Liang.
 // Every path (Claude or rules) goes through this layer, so a model mistake cannot
 // put an off-menu dish, an allergen, or a made-up price in front of a customer.
+import { normalise } from "./language/normalise.ts";
 import type {
   Allergen,
   CardDish,
@@ -341,8 +342,11 @@ export function allowedAmounts(quotes: Quote[], userText = ""): Set<number> {
       add(l.lineTotalPaise);
     });
   }
-  // The customer's own numbers ("under ₹800") may be echoed back.
-  for (const m of userText.matchAll(/\d[\d,]*/g)) ok.add(Number(m[0].replace(/,/g, "")) * 100);
+  // The customer's own numbers ("under ₹800") may be echoed back, and so may a figure read from
+  // their words ("1k", "8 sau", "1.5k", Devanagari digits -> ₹1,000 / ₹800 / ₹1,500). Nothing else.
+  for (const text of [userText, normalise(userText)]) {
+    for (const m of text.matchAll(/\d[\d,]*/g)) ok.add(Number(m[0].replace(/,/g, "")) * 100);
+  }
   return ok;
 }
 

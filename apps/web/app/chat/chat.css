@@ -1298,51 +1298,6 @@ button {
   max-width: 100%;
 }
 
-/* Earlier orders: a pull-down handle. */
-.earlier {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.earlier__handle {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-height: var(--nw-tap-min);
-  padding: 4px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--nw-text-muted);
-  font: var(--nw-text-caption);
-}
-.earlier__handle i {
-  width: 32px;
-  height: 4px;
-  border-radius: var(--nw-radius-pill);
-  background: var(--nw-divider);
-}
-.earlier__list {
-  width: 100%;
-  margin: 0;
-  padding: var(--nw-space-2) var(--nw-space-3);
-  list-style: none;
-  border-radius: var(--nw-radius-card);
-  background: var(--nw-card);
-  box-shadow: var(--nw-shadow-card);
-  animation: card-in var(--nw-dur-card) var(--nw-ease) both;
-}
-.earlier__list li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--nw-space-2);
-  padding: var(--nw-space-2) 0;
-  font: var(--nw-text-small);
-}
-.earlier__list li + li {
-  border-top: 1px solid var(--nw-divider);
-}
-
 /* ---------- Home ---------- */
 .home {
   flex: 1;
@@ -2062,19 +2017,6 @@ button {
 .hero .btn--hero {
   margin-top: var(--nw-space-3);
 }
-.dock__hint[data-quiet="true"] {
-  visibility: hidden;
-  min-height: 0;
-  height: 0;
-  margin: 0;
-}
-.earlier {
-  margin-bottom: calc(var(--nw-space-2) * -1);
-}
-.earlier__handle {
-  min-height: 36px;
-  padding-top: 2px;
-}
 .turn {
   display: flex;
   flex-direction: column;
@@ -2085,4 +2027,1105 @@ button {
 }
 .collapsed .caption {
   display: block;
+}
+
+/* =====================================================================================
+ * Round 3: more things to do (Explore, cart, card edits, orders) and feedback.
+ * Built from existing tokens only; same marks, chips, cards and bill rules as the chat.
+ * ===================================================================================== */
+
+/* ---------- Top bar: Browse beside You ---------- */
+.bar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-space-2);
+}
+.bar__link {
+  min-height: var(--nw-tap-min);
+  padding: 0 var(--nw-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--nw-text-link);
+  font: var(--nw-text-small);
+  font-weight: 600;
+}
+
+/* ---------- Stepper (menu rows, option cards) ---------- */
+.stepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  border: 1px solid var(--nw-brand);
+  border-radius: var(--nw-radius-pill);
+  background: var(--nw-bg-app);
+  color: var(--nw-brand);
+  font: var(--nw-text-body-strong);
+}
+.stepper button {
+  width: 36px;
+  height: 44px;
+  margin: -4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 20px/1 var(--nw-font);
+}
+.stepper button:disabled {
+  color: var(--nw-text-muted);
+  opacity: 0.5;
+}
+.stepper .num {
+  min-width: 18px;
+  text-align: center;
+}
+.dish .stepper {
+  margin-top: -6px;
+  height: 32px;
+}
+.dish .stepper button {
+  width: 34px;
+}
+
+/* ---------- Option card extras ---------- */
+.card .link {
+  margin-top: var(--nw-space-1);
+}
+.cards .more {
+  margin-top: 0;
+}
+
+/* ---------- Cart bar (sticky) ---------- */
+.cartbar {
+  flex: none;
+  padding: var(--nw-space-2) var(--nw-space-4) var(--nw-space-1);
+  background: var(--nw-bg-chat);
+}
+.explore .cartbar {
+  padding-bottom: calc(var(--nw-space-2) + env(safe-area-inset-bottom));
+  background: var(--nw-bg-app);
+  box-shadow: 0 -1px 0 var(--nw-divider);
+}
+.cartbar__btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--nw-button-h-hero);
+  padding: 0 var(--nw-space-4);
+  border: 0;
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-brand);
+  color: var(--nw-on-brand);
+  font: var(--nw-text-body-strong);
+  box-shadow: var(--nw-shadow-card);
+}
+.cartbar__btn:active:not(:disabled) {
+  background: var(--nw-brand-pressed);
+}
+.cartbar__cta::after {
+  content: " ›";
+}
+.cartbar__note {
+  margin: 4px 0 0;
+  font: var(--nw-text-caption);
+  color: var(--nw-text-muted);
+  text-align: center;
+}
+
+/* ---------- Explore panel ---------- */
+.explore {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--nw-bg-chat);
+  animation: sheet-up var(--nw-dur-slow) var(--nw-ease) both;
+  outline: none;
+}
+.explore__bar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  height: calc(var(--nw-topbar-h-2030) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--nw-space-2) 0;
+}
+.explore__back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--nw-text);
+}
+.explore__title {
+  margin: 0;
+  font: var(--nw-text-title);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.explore__body {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--nw-space-4) var(--nw-space-6);
+  scroll-padding-top: var(--nw-space-2);
+}
+.explore__h {
+  margin: var(--nw-space-5) 0 var(--nw-space-2);
+  font: var(--nw-text-body-strong);
+}
+.explore__empty {
+  margin: var(--nw-space-4) 0;
+  text-align: center;
+}
+.explore__error {
+  position: sticky;
+  bottom: 0;
+  padding: var(--nw-space-2) var(--nw-space-3);
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-error-tint);
+}
+.explore__allergy {
+  margin: var(--nw-space-2) 0 0;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-space-2);
+  height: var(--nw-input-min-h);
+  padding: 0 var(--nw-space-4);
+  border: 1px solid var(--nw-divider);
+  border-radius: 22px;
+  background: var(--nw-bg-app);
+  color: var(--nw-text-muted);
+}
+.search:focus-within {
+  border-color: var(--nw-brand);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--nw-text);
+  font: var(--nw-text-body);
+  outline: none;
+}
+
+.filters,
+.rmenu__jump {
+  display: flex;
+  gap: var(--nw-space-2);
+  margin: var(--nw-space-3) calc(var(--nw-space-4) * -1) 0;
+  padding: 0 var(--nw-space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.filters::-webkit-scrollbar,
+.rmenu__jump::-webkit-scrollbar,
+.cuisines::-webkit-scrollbar {
+  display: none;
+}
+.fchip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--nw-chip-h);
+  padding: 0 14px;
+  border: 1px solid var(--nw-divider);
+  border-radius: var(--nw-radius-pill);
+  background: var(--nw-bg-app);
+  color: var(--nw-text);
+  font: var(--nw-text-small);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fchip[aria-pressed="true"] {
+  border-color: var(--nw-brand);
+  background: var(--nw-brand-tint);
+  color: var(--nw-brand);
+}
+
+.cuisines {
+  display: flex;
+  gap: var(--nw-space-3);
+  margin: var(--nw-space-4) calc(var(--nw-space-4) * -1) 0;
+  padding: 0 var(--nw-space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cuisine {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 64px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nw-text);
+  font: var(--nw-text-caption);
+  text-align: center;
+}
+.cuisine .tile {
+  border: 2px solid transparent;
+}
+.cuisine[aria-pressed="true"] .tile {
+  border-color: var(--nw-brand);
+}
+.cuisine[aria-pressed="true"] span {
+  color: var(--nw-brand);
+}
+
+.rlist,
+.olist,
+.rmenu__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nw-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rcard {
+  display: flex;
+  gap: var(--nw-space-3);
+  width: 100%;
+  padding: var(--nw-space-3);
+  border: 0;
+  border-radius: var(--nw-radius-card);
+  background: var(--nw-card);
+  box-shadow: var(--nw-shadow-card);
+  color: var(--nw-text);
+  text-align: left;
+}
+.rcard:active {
+  background: var(--nw-bg-chat);
+}
+.rcard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rcard__name {
+  font: var(--nw-text-title);
+}
+.rcard__meta {
+  margin: 0;
+  font: var(--nw-text-small);
+  color: var(--nw-text-muted);
+}
+.rcard__closed {
+  font: var(--nw-text-caption);
+  color: var(--nw-error);
+}
+
+.rmenu__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rmenu__head .over {
+  margin-top: var(--nw-space-2);
+}
+.rmenu section {
+  scroll-margin-top: var(--nw-space-2);
+}
+.mdish {
+  display: flex;
+  gap: var(--nw-space-3);
+  padding: var(--nw-space-3);
+  border-radius: var(--nw-radius-card);
+  background: var(--nw-card);
+  box-shadow: var(--nw-shadow-card);
+}
+.mdish__main {
+  flex: 1;
+  min-width: 0;
+}
+.mdish__title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nw-space-2);
+  margin: 0;
+  font: var(--nw-text-body-strong);
+}
+.mdish__name {
+  min-width: 0;
+}
+.mdish__marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--nw-space-3);
+  margin-top: var(--nw-space-1);
+}
+.mdish__marks .spice {
+  margin: 0;
+}
+.mdish__side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nw-space-2);
+}
+.mdish__price {
+  font: var(--nw-text-body-strong);
+}
+.mdish--hidden {
+  flex-direction: column;
+  gap: 2px;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--nw-allergy-edge);
+}
+.mdish--hidden .mdish__name {
+  color: var(--nw-text-muted);
+  font: var(--nw-text-small);
+  text-decoration: line-through;
+}
+.mdish--hidden .caption {
+  color: var(--nw-allergy);
+}
+.jain {
+  flex: none;
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: var(--nw-radius-pill);
+  background: var(--nw-cuisine-thali);
+  color: var(--nw-cuisine-thali-ink);
+  font: var(--nw-text-caption);
+  line-height: 18px;
+}
+.add {
+  min-width: 72px;
+  height: 36px;
+  border: 1px solid var(--nw-brand);
+  border-radius: var(--nw-radius-pill);
+  background: var(--nw-bg-app);
+  color: var(--nw-brand);
+  font: var(--nw-text-body-strong);
+}
+.add:active:not(:disabled) {
+  background: var(--nw-brand-tint);
+}
+.add:disabled {
+  border-color: var(--nw-divider);
+  color: var(--nw-text-muted);
+}
+
+.ocard {
+  padding: var(--nw-space-3);
+  border-radius: var(--nw-radius-card);
+  background: var(--nw-card);
+  box-shadow: var(--nw-shadow-card);
+}
+.ocard__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--nw-space-2);
+}
+.ocard__lines {
+  margin: var(--nw-space-1) 0;
+  font: var(--nw-text-small);
+}
+.ocard .btn {
+  height: var(--nw-tap-min);
+  margin-top: var(--nw-space-2);
+}
+
+/* "Start a new cart?" */
+.scrim--inner {
+  align-items: center;
+  justify-content: center;
+  padding: var(--nw-space-4);
+}
+.ask {
+  width: 100%;
+  padding: var(--nw-space-4);
+  border-radius: var(--nw-radius-hero);
+  background: var(--nw-bg-app);
+  box-shadow: var(--nw-shadow-sheet);
+}
+.ask__q {
+  margin: 0 0 var(--nw-space-1);
+  font: var(--nw-text-title);
+}
+
+/* ---------- Feedback on agent replies ---------- */
+.fb {
+  margin-top: 2px;
+}
+.fb__thumbs {
+  display: flex;
+  gap: 2px;
+  margin-left: -10px;
+}
+.fb__btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--nw-radius-pill);
+  background: transparent;
+  color: var(--nw-text-muted);
+}
+.fb__btn:active {
+  background: var(--nw-brand-tint);
+  color: var(--nw-brand);
+}
+.fb--done {
+  margin: 4px 0 0;
+}
+.fb__panel {
+  margin-top: var(--nw-space-1);
+  padding: var(--nw-space-3);
+  border-radius: var(--nw-radius-card);
+  background: var(--nw-card);
+  box-shadow: var(--nw-shadow-card);
+}
+.fb__q {
+  margin: 0 0 var(--nw-space-2);
+  font: var(--nw-text-body-strong);
+}
+.fb__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nw-space-2);
+}
+.fb__note {
+  width: 100%;
+  margin-top: var(--nw-space-2);
+  border-radius: var(--nw-radius-button);
+}
+.fb__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-space-2);
+  margin-top: var(--nw-space-1);
+}
+
+/* ---------- First run + usage ---------- */
+.firstrun {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-space-2);
+  margin-top: var(--nw-space-2);
+  padding: var(--nw-space-2) var(--nw-space-2) var(--nw-space-2) var(--nw-space-3);
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-test-tint);
+  color: var(--nw-test);
+}
+.firstrun p {
+  flex: 1;
+  margin: 0;
+  font: var(--nw-text-small);
+}
+.firstrun .link {
+  color: var(--nw-test);
+}
+.usage .caption {
+  margin: 0;
+}
+.usage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--nw-space-2);
+}
+.usage__actions .link {
+  padding: 0 var(--nw-space-2);
+}
+.said .fb {
+  align-self: stretch;
+  font: var(--nw-text-small);
+}
+.bar__link {
+  white-space: nowrap;
+}
+.bar__name {
+  white-space: nowrap;
+}
+.search input:focus,
+.search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* =====================================================================================
+ * Round 3 add-on: first-run setup, starters, "Your profile" and demo speed under You.
+ * Built from existing tokens and pieces (.opts/.opt pills, .seg, .btn, .field, .link).
+ * ===================================================================================== */
+
+/* ---------- First-run setup: full screen, calm, one question group at a time ---------- */
+.setup {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--nw-bg-app);
+}
+.setup__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: calc(var(--nw-space-6) + env(safe-area-inset-top)) var(--nw-space-5) var(--nw-space-4);
+}
+.setup__step {
+  margin: 0 0 var(--nw-space-2);
+  color: var(--nw-text-muted);
+}
+.setup__title {
+  margin: 0 0 var(--nw-space-2);
+  font: var(--nw-text-display);
+}
+.setup__lead {
+  margin: 0 0 var(--nw-space-4);
+  font: var(--nw-text-body);
+  color: var(--nw-text-muted);
+}
+.setup__q {
+  margin: 0 0 var(--nw-space-4);
+  padding: 0;
+  border: 0;
+}
+.setup__q legend,
+.setup__label {
+  display: block;
+  margin-bottom: var(--nw-space-2);
+  font: var(--nw-text-body-strong);
+}
+.setup__q .field {
+  width: 100%;
+}
+.setup__note {
+  margin: calc(var(--nw-space-1) * -1) 0 var(--nw-space-2);
+  color: var(--nw-text-muted);
+}
+.setup__q .opts + .setup__note {
+  margin: var(--nw-space-2) 0 0;
+}
+.setup__foot {
+  flex: none;
+  padding: var(--nw-space-3) var(--nw-space-5) calc(var(--nw-space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--nw-divider);
+  background: var(--nw-bg-app);
+}
+.setup__links {
+  display: flex;
+  min-height: var(--nw-tap-min);
+}
+.setup--sheet .setup__q:last-of-type {
+  margin-bottom: var(--nw-space-3);
+}
+
+/* ---------- Demo customers ---------- */
+.demos {
+  display: grid;
+  gap: var(--nw-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--nw-divider);
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-bg-app);
+  color: inherit;
+  font: var(--nw-text-body);
+  text-align: left;
+}
+.demo[aria-pressed="true"] {
+  border-color: var(--nw-brand);
+  background: var(--nw-brand-tint);
+}
+.demo:active {
+  background: var(--nw-brand-tint);
+}
+
+/* ---------- Starters (no "usual" yet) ---------- */
+.starters {
+  animation: fade-in var(--nw-dur-card) var(--nw-ease) both;
+}
+.starters .home__ask {
+  font: var(--nw-text-display);
+}
+.starters__why {
+  margin: var(--nw-space-1) 0 var(--nw-space-3);
+  text-align: center;
+  color: var(--nw-text-muted);
+}
+.starters__list {
+  display: grid;
+  gap: var(--nw-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.starter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--nw-space-3);
+  border: 1px solid var(--nw-divider);
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-bg-app);
+  color: var(--nw-text);
+  font: var(--nw-text-body-strong);
+  text-align: left;
+  transition: background var(--nw-dur-fast) var(--nw-ease);
+}
+.starter svg {
+  flex: none;
+  color: var(--nw-brand);
+}
+.starter:active:not(:disabled) {
+  background: var(--nw-brand-tint);
+}
+.starter:disabled {
+  opacity: 0.5;
+}
+.starter--explore {
+  border-style: dashed;
+  color: var(--nw-brand);
+}
+.home__who {
+  margin: var(--nw-space-3) 0 0;
+  text-align: center;
+  color: var(--nw-text-muted);
+}
+.link--inline {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+/* ---------- You panel: who, demo speed ---------- */
+.who {
+  display: grid;
+  gap: var(--nw-space-1);
+  margin-bottom: var(--nw-space-3);
+}
+.who .caption {
+  color: var(--nw-text-muted);
+}
+.who__demo {
+  justify-content: flex-start;
+  width: auto;
+  padding: 0;
+}
+.who .demos {
+  margin-top: var(--nw-space-1);
+}
+.seg--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+.setup__foot .btn:disabled,
+.setup--sheet .btn:disabled {
+  opacity: 0.45;
+}
+
+/* =====================================================================================
+ * Design review round 3 (docs/design/review-round3.md): the ten fixes.
+ * ===================================================================================== */
+
+/* Fix 8: one door to browse, filled, top right. Fix 6: You is 36 to see, 44 to tap. */
+.browse {
+  flex: none;
+  height: var(--nw-tap-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.browse > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+  border-radius: var(--nw-radius-pill);
+  background: var(--nw-brand);
+  color: var(--nw-on-brand);
+  font: var(--nw-text-small);
+  font-weight: 600;
+  transition: background var(--nw-dur-fast) var(--nw-ease);
+}
+.browse:active > span {
+  background: var(--nw-brand-pressed);
+}
+.you {
+  display: grid;
+  place-items: center;
+  width: var(--nw-tap-min);
+  height: var(--nw-tap-min);
+  margin: -4px;
+  padding: 4px;
+  background-clip: content-box;
+  box-shadow: none;
+}
+
+/* Fix 1: the hero's Yes on screen at first paint. */
+.hero .tile,
+.tile--card:not(.tile--photo) {
+  aspect-ratio: 2 / 1;
+}
+.tile--card .tile__name {
+  right: 46%;
+}
+.tile--card:not(.tile--photo) .tile__motif {
+  right: 4%;
+  bottom: -10%;
+  width: auto;
+  height: 112%;
+}
+.hero__where {
+  margin: var(--nw-space-2) 0 var(--nw-space-1);
+  font: var(--nw-text-small);
+  color: var(--nw-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero .btn--hero {
+  margin-top: var(--nw-space-3);
+}
+.hero.hero--skeleton {
+  min-height: 530px;
+  background: var(--nw-card);
+  opacity: 0.6;
+  box-shadow: none;
+  animation: none;
+}
+.firstrun {
+  flex: none;
+  max-height: var(--nw-tap-min);
+  margin: 0 var(--nw-space-4) var(--nw-space-1);
+  padding: 0 0 0 var(--nw-space-3);
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-test-tint);
+  color: var(--nw-test);
+  animation: fade-in var(--nw-dur-card) var(--nw-ease) both;
+}
+.firstrun p {
+  font: var(--nw-text-caption);
+}
+.firstrun .link {
+  width: auto;
+  min-width: var(--nw-tap-min);
+  padding: 0 12px;
+}
+
+/* Fix 2: one caption that says what to do. */
+.dock__hint {
+  margin: 0 0 var(--nw-space-2);
+  font: var(--nw-text-small);
+  text-align: center;
+  color: var(--nw-text-muted);
+}
+.voice__spacer {
+  display: block;
+}
+
+/* Fix 4: "Was this right?" once, after the cards. */
+.turn > .fb {
+  margin-top: var(--nw-space-1);
+  font: var(--nw-text-small);
+}
+.fb__thumbs {
+  align-items: center;
+  margin-left: 0;
+}
+.fb__ask {
+  margin-right: 2px;
+  font: var(--nw-text-caption);
+  color: var(--nw-text-muted);
+}
+.fb__btn {
+  width: var(--nw-tap-min);
+  height: var(--nw-tap-min);
+}
+.fb--done {
+  animation: fb-out 400ms var(--nw-ease) 2600ms both;
+}
+@keyframes fb-out {
+  to {
+    opacity: 0;
+  }
+}
+.fb__send {
+  width: auto;
+  height: var(--nw-tap-min);
+  margin-top: 0;
+  padding: 0 var(--nw-space-5);
+}
+.fb__actions {
+  margin-top: var(--nw-space-2);
+}
+.collapsed {
+  padding: 6px var(--nw-space-3);
+}
+
+/* Fix 5: small tiles show a whole vessel, centred. */
+.tile--small .tile__motif {
+  inset: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  opacity: 0.6;
+}
+.tile--small .tile__motif * {
+  stroke-width: 2px;
+}
+.cuisine {
+  width: 76px;
+}
+.cuisine span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Fix 6: every target 44. Pills keep their 36 look; the extra 8 is transparent. */
+.stepper button,
+.dish .stepper button {
+  width: var(--nw-tap-min);
+}
+.fchip,
+.add {
+  position: relative;
+  z-index: 0;
+  height: var(--nw-tap-min);
+  border: 0;
+  background: transparent;
+}
+.fchip::before,
+.add::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border: 1px solid var(--nw-divider);
+  border-radius: var(--nw-radius-pill);
+  background: var(--nw-bg-app);
+  transition: background var(--nw-dur-fast) var(--nw-ease);
+}
+.add::before {
+  border-color: var(--nw-brand);
+}
+.fchip[aria-pressed="true"] {
+  background: transparent;
+}
+.fchip[aria-pressed="true"]::before {
+  border-color: var(--nw-brand);
+  background: var(--nw-brand-tint);
+}
+.add:active:not(:disabled),
+.add:disabled {
+  background: transparent;
+}
+.add:active:not(:disabled)::before {
+  background: var(--nw-brand-tint);
+}
+.add:disabled::before {
+  border-color: var(--nw-divider);
+}
+.seg button {
+  height: var(--nw-tap-min);
+}
+.tag button {
+  height: var(--nw-tap-min);
+  margin: -4px -4px -4px 0;
+}
+.link--inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nw-tap-min);
+  vertical-align: middle;
+}
+.home__who {
+  margin-top: var(--nw-space-2);
+}
+
+/* Fix 7: a calm menu. One sticky row: filters | courses. */
+.rmenu__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: var(--nw-space-2) calc(var(--nw-space-4) * -1) 0;
+  padding: 0 var(--nw-space-4);
+  background: var(--nw-bg-chat);
+}
+.rmenu__chips {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-space-2);
+  margin: 0 calc(var(--nw-space-4) * -1);
+  padding: 0 var(--nw-space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rmenu__chips::-webkit-scrollbar {
+  display: none;
+}
+.rmenu__rule {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  background: var(--nw-divider);
+}
+.rmenu section {
+  scroll-margin-top: 52px;
+}
+.rmenu section .explore__h {
+  margin-top: var(--nw-space-4);
+}
+.explore__profile {
+  margin: var(--nw-space-2) 0 0;
+  font: var(--nw-text-caption);
+  color: var(--nw-allergy);
+}
+.hidden-note__btn {
+  min-height: var(--nw-tap-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nw-allergy);
+  font: var(--nw-text-caption);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.hidden-note__names {
+  margin: 0;
+  color: var(--nw-text-muted);
+}
+.explore__retry {
+  width: auto;
+  height: var(--nw-tap-min);
+  margin: var(--nw-space-3) auto 0;
+  padding: 0 var(--nw-space-6);
+}
+
+/* Fix 8: past orders live under You. */
+.orders-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nw-space-2);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--nw-space-2) var(--nw-space-3);
+  border: 1px solid var(--nw-divider);
+  border-radius: var(--nw-radius-button);
+  background: var(--nw-bg-app);
+  color: var(--nw-text);
+  font: var(--nw-text-body);
+  text-align: left;
+}
+.orders-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.orders-row svg {
+  flex: none;
+  color: var(--nw-brand);
+}
+.orders-row:active {
+  background: var(--nw-brand-tint);
+}
+
+/* Smaller note: a long dish name keeps one line; the stepper goes below it. */
+.dish[data-long="true"] {
+  flex-wrap: wrap;
+}
+.dish[data-long="true"] .dish__name {
+  flex: 1 1 calc(100% - 32px);
+}
+.dish[data-long="true"] .stepper {
+  margin: var(--nw-space-1) 0 0 24px;
+}
+
+/* Fix 8 at 375: name, Browse and You fit on one bar; the placeholder note sits under the name. */
+.bar {
+  gap: var(--nw-space-2);
+}
+.bar__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 20px;
+}
+.bar__name small {
+  display: block;
+  line-height: 14px;
+}
+.bar__right {
+  flex: none;
+  gap: var(--nw-space-3);
+}
+
+/* Fix 5 accept: an option card is no taller than 480 at 375 (spice joins the where line). */
+.card__meta {
+  align-items: center;
+  margin: var(--nw-space-2) 0 2px;
+}
+.card__where {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card__meta .spice {
+  flex: none;
+  margin: 0;
+}
+.cards .card .divider {
+  margin: var(--nw-space-2) 0;
+}
+.cards .card .btn {
+  margin-top: var(--nw-space-2);
+}
+.cards .card .link {
+  margin-top: 0;
+}
+.dish:has(.stepper) + .dish {
+  margin-top: var(--nw-space-2);
+}
+.link {
+  min-width: var(--nw-tap-min);
+}
+/* A focused panel mid-slide must never scroll the app frame itself. */
+.app--2030 {
+  overflow: clip;
 }

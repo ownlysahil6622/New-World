@@ -24,6 +24,8 @@ export {
   type OrdersServiceImpl,
   type OrdersServiceOptions,
   type OrdersStateSnapshot,
+  type NewCustomerInput,
+  type ServiceArea,
 } from "./service.ts";
 export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, loadCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";
