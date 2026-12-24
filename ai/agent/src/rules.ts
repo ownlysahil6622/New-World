@@ -267,6 +267,14 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
       }
     }
   }
+  // Round 10: with 2,000+ dishes the nearest-first pages above fill up before a niche cuisine's
+  // kitchens appear. When the customer names something, also ask the menu for those words directly
+  // (it matches dish names, tags, descriptions and the kitchen's cuisines). Same diet and allergy
+  // filters: this only adds hits the service has already cleared.
+  const asked = [...new Set([...(req.keywords ?? []), ...(req.dishForms ?? [])])].filter((k) => k.length > 2);
+  for (const text of asked) {
+    for (const course of ALL_COURSES) tools.searchMenu({ ...base, courses: [course], text }).forEach((h) => seen.set(h.dish.id, h));
+  }
   // Round 9: tweaks only ever remove hits; the diet and allergy filters above are untouched.
   const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
   const exD = new Set(req.excludeDishIds ?? []);
@@ -672,13 +680,18 @@ function askedFit(tools: GuardedTools, req: ParsedRequest): ((c: OptionCard) => 
   const words = [...new Set([...req.keywords, ...(req.dishForms ?? [])])].filter((k) => k.length > 2);
   const named = req.named ?? [];
   if (!words.length && !named.length) return undefined;
-  return (c) =>
-    Math.max(
-      0,
+  return (c) => {
+    // Round 10: a cuisine word ("lebanese", "korean") is met by the kitchen itself, not only by a dish
+    // that happens to carry the word in its name ("Lebanese Rice" must not push out a whole mezze house).
+    const cuisines = (tools.restaurant(c.restaurant.id)?.cuisines ?? []).map((x) => x.toLowerCase());
+    const byKitchen = words.filter((k) => cuisines.some((x) => x === k || x.includes(k))).length;
+    return Math.max(
+      byKitchen,
       ...c.dishes
         .filter((d) => !["bread", "drink", "side", "dessert"].includes(tools.dishCourse(d.dishId) ?? "main"))
         .map((d) => (named.includes(cleanName(d.name)) ? 10 : 0) + words.filter((k) => new RegExp(`\\b${escapeRe(k)}`).test(d.name.toLowerCase())).length),
     );
+  };
 }
 
 function escapeRe(s: string): string {

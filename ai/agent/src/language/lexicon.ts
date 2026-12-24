@@ -193,6 +193,8 @@ export const VOCAB = [
   "parotta", "appam", "pongal", "upma", "poha", "coffee", "chai", "lassi", "dal", "rice", "soup", "seafood", "kerala",
   "andhra", "chinese", "thai", "punjabi", "gujarati", "mughlai", "italian", "continental", "south", "north", "indian",
   "sandwich", "pancakes", "omelette", "kulfi", "rasmalai", "jamun", "payasam", "brownie", "cheesecake", "dhokla",
+  "korean", "japanese", "lebanese", "mexican", "vietnamese", "bengali", "goan", "tibetan", "chettinad", "udupi",
+  "hyderabadi", "kashmiri", "mediterranean", "waffles", "crepes", "bakery",
 ];
 
 /** Words that are never "corrected" by the fuzzy matcher. */
@@ -231,7 +233,7 @@ export const FOOD_ALIASES: Record<string, string[]> = {
   "north indian": ["north indian", "punjabi"], punjabi: ["punjabi"], "south indian": ["south indian"], thali: ["thali"],
   kebab: ["kebab", "tikka"], tikka: ["tikka"], chaat: ["chaat", "street food"], "street food": ["street food"],
   coffee: ["coffee"], salad: ["salad"], bowl: ["bowl"], protein: ["high_protein"], curry: ["curry"], dal: ["dal"],
-  rajma: ["rajma"], chole: ["chole"], "pav bhaji": ["pav bhaji"], momos: ["momos"], burger: ["burger"], sushi: ["sushi"],
+  rajma: ["rajma"], chole: ["chole"], "pav bhaji": ["pav bhaji"], momos: ["momos"], burger: ["burger"], sushi: ["sushi", "maki", "nigiri"],
   seafood: ["seafood", "coastal"], coastal: ["coastal"], soup: ["soup"], gujarati: ["gujarati"], roti: ["roti"],
   naan: ["naan"], appam: ["appam"], pongal: ["pongal"], "ice cream": ["ice cream"], comfort: ["comfort"], meals: ["meals", "thali"],
   mughlai: ["mughlai"], italian: ["italian"], continental: ["continental"], mangalorean: ["mangalorean"], tofu: ["tofu"],
@@ -240,6 +242,18 @@ export const FOOD_ALIASES: Record<string, string[]> = {
   lassi: ["lassi"], kulfi: ["kulfi"], "ice-cream": ["ice cream"], samosa: ["samosa"], pakora: ["pakora"], vada: ["vada"],
   paratha: ["paratha"], parotta: ["parotta"], upma: ["upma"], poha: ["poha"], khichdi: ["khichdi"], dhokla: ["dhokla", "khaman"],
   chatpata: ["chaat", "street food"], manchurian: ["manchurian"], "fried chicken": ["fried chicken"], steak: ["steak"], ramen: ["ramen"], tacos: ["taco"],
+  // Round 10: every cuisine the menu now carries can be asked for by name (matched on the kitchen's cuisines too).
+  korean: ["korean"], japanese: ["japanese", "sushi", "ramen"], lebanese: ["lebanese", "middle eastern"],
+  "middle eastern": ["middle eastern", "lebanese"], mediterranean: ["mediterranean"], mexican: ["mexican", "tex-mex"],
+  vietnamese: ["vietnamese"], "sri lankan": ["sri lankan"], bengali: ["bengali", "kolkata"], goan: ["goan"],
+  chettinad: ["chettinad"], udupi: ["udupi"], hyderabadi: ["hyderabadi"], kashmiri: ["kashmiri"], rajasthani: ["rajasthani"],
+  maharashtrian: ["maharashtrian", "malvani"], malvani: ["malvani"], konkani: ["konkani"], bihari: ["bihari"],
+  parsi: ["parsi"], irani: ["irani"], tibetan: ["tibetan", "himalayan"], himalayan: ["himalayan", "tibetan"],
+  naga: ["naga"], assamese: ["assamese"], northeast: ["northeast", "naga", "assamese"], "north east": ["northeast", "naga", "assamese"],
+  arabian: ["arabian", "mandi"], mandi: ["mandi"], awadhi: ["awadhi", "lucknowi"], lucknowi: ["lucknowi", "awadhi"],
+  tamil: ["tamil", "chettinad"], karnataka: ["karnataka"], "military hotel": ["military hotel"], millet: ["millet"],
+  mezze: ["mezze", "lebanese", "middle eastern"], pho: ["pho"], "dim sum": ["dim sum", "dumpling", "momos"],
+  waffles: ["waffle"], waffle: ["waffle"], crepes: ["crepe"], crepe: ["crepe"], bakery: ["bakery"], shakes: ["shake"], shake: ["shake"],
 };
 
 /**
