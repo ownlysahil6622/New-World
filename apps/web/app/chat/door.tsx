@@ -122,7 +122,7 @@ export function DoorMoment({
   return (
     <div className="door" role="dialog" aria-modal="true" aria-labelledby="door-title" ref={ref} tabIndex={-1}>
       <div className="door__hero">
-      <div className="moment__art door__art" aria-hidden="true">
+      <div className="door__art" aria-hidden="true">
         {main && <DishTile name={main.name} family={familyFor(main.name, order.restaurantName)} diet={diet} restaurantName={order.restaurantName} />}
       </div>
       <button type="button" className="btn btn--sm btn--secondary door__close" onClick={onClose} aria-label="Close. You can answer later from the order.">

@@ -386,7 +386,23 @@ export function grade(
         const full = reply.options ?? [];
         if (e.atLeast !== undefined && full.length < e.atLeast) bad(`expected at least ${e.atLeast} options, got ${full.length}`);
         if (e.atMost !== undefined && full.length > e.atMost) bad(`expected at most ${e.atMost} options, got ${full.length}`);
-        if (e.rankedByScore && full.some((o, i) => i > 0 && (o.match?.score ?? 0) > (full[i - 1]!.match?.score ?? 0))) bad(`not ranked by match score: ${full.map((o) => o.match?.score).join(",")}`);
+        if (e.rankedByScore) {
+          // Round 16 review (Steve): the hero may be a card the customer can trust more than the top match: it
+          // carries a top-rated-nearby or known-for reason, costs at most 25% more (or ₹100 on a small bill,
+          // never over 50%), and fits the profile at least as well (Spice + Budget + History, failed checks).
+          // Every card after it stays in match order; any other hero out of order fails.
+          const sc = (o: (typeof full)[number]) => o.match?.score ?? 0;
+          const fit = (o: (typeof full)[number]) => (o.match?.parts ?? []).filter((p) => p.label !== "Asked-for").reduce((n, p) => n + p.points, 0);
+          const missed = (o: (typeof full)[number]) => (o.match?.checks ?? []).filter((c) => !c.ok).length;
+          const rest = full.slice(1);
+          const restOk = !rest.some((o, i) => i > 0 && sc(o) > sc(rest[i - 1]!));
+          const h = full[0];
+          const top = rest.reduce<(typeof full)[number] | undefined>((b, o) => (!b || sc(o) > sc(b) ? o : b), undefined);
+          const room = (p: number) => Math.min(Math.max(p * 0.25, 10000), p * 0.5);
+          const trusted = !!h && !!top && (h.reasons ?? []).some((r) => r.kind === "top_nearby" || r.kind === "known_for") && !(top.reasons ?? []).some((r) => r.kind === "top_nearby") && h.bill.grandTotalPaise <= top.bill.grandTotalPaise + room(top.bill.grandTotalPaise) && fit(h) >= fit(top) && missed(h) <= missed(top);
+          const heroOk = !h || !top || sc(h) >= sc(top) || trusted;
+          if (!restOk || !heroOk) bad(`not ranked by match score: ${full.map((o) => o.match?.score).join(",")}`);
+        }
         if (e.rankedByPrice && full.some((o, i) => i > 0 && o.bill.grandTotalPaise < full[i - 1]!.bill.grandTotalPaise)) bad("not cheapest first");
         if (e.rankedByEta && full.some((o, i) => i > 0 && o.eta.maxMinutes < full[i - 1]!.eta.maxMinutes)) bad("not fastest first");
         if (e.restaurantsAtLeast !== undefined && new Set(full.map((o) => o.restaurant.id)).size < e.restaurantsAtLeast) bad(`fewer than ${e.restaurantsAtLeast} restaurants`);
@@ -400,7 +416,8 @@ export function grade(
         if (e.social && full.some((o) => o.social?.rating === undefined || o.social?.restaurantRating === undefined)) bad("an option has no social data");
         if (e.noSocial && full.some((o) => o.social)) bad("social data without demo data in the catalogue");
         if (e.hero && full[0] && !full[0].dishes.some((d) => new RegExp(e.hero!, "i").test(d.name))) bad(`hero is ${full[0].headline}, not /${e.hero}/`);
-        if (e.shortText && !/^\d+ fit\b.*Best for you: /.test(reply.text)) bad(`text is not the short ranked line: ${reply.text.slice(0, 80)}`);
+        // Round 16 (decision 0013 §1): the short line names the pick, never a card count.
+        if (e.shortText && !/^(?:Try|My pick is|Go for) (?:the .+ from |your usual from )/.test(reply.text)) bad(`text is not the short pick line: ${reply.text.slice(0, 80)}`);
         if (e.group) {
           for (const o of full) {
             const gr = o.group;

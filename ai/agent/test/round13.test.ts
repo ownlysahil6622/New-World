@@ -76,16 +76,19 @@ for (const mode of ["rules", "claude"] as const) {
     for (const o of r4.options ?? []) assert.match(main(o).name, /biryani/i);
     assert.ok(forward(r4));
 
-    // 5. which one is best for me?: ONE dish from the list on screen, with the confidence close.
+    // 5. which one is best for me?: ONE dish from the list on screen (round 16, decision 0013 §2: a one-pick
+    // answer, chips Why this? / Show 2 others, the Order button is on the card, never ordered before the tap).
     const before5 = screen();
     const r5 = await say("which one is best for me?");
-    assert.equal(r5.options, undefined, "no new search");
-    assert.ok(r5.close, "confidence close");
-    assert.ok(before5.some((c) => main(c).id === r5.close!.dishId), "a dish on screen");
-    assert.ok(r5.actions?.some((a) => a.label === "Order this" && a.input?.type === "order_dish"));
+    assert.equal(r5.onePick, true, r5.text);
+    assert.equal(r5.options?.length, 1, "one card");
+    assert.ok(before5.some((c) => c.optionId === r5.options![0]!.optionId), "a card on screen, not a new search");
+    assert.deepEqual(r5.suggestions, ["Why this?", "Show 2 others"]);
     assert.equal(r5.confirmation, undefined, "never ordered before the tap");
-    assert.equal(s.state().quotes.get(r5.close!.quoteId)?.bill.grandTotalPaise, r5.close!.totalPaise, "close ₹ is its quote's");
+    assert.equal(s.state().quotes.get(r5.options![0]!.quoteId)?.bill.grandTotalPaise, r5.options![0]!.bill.grandTotalPaise, "the card's ₹ is its quote's");
     quoted(s, r5);
+    const back = await say("show 2 others");
+    assert.ok((back.options?.length ?? 0) >= 1 && (back.options?.length ?? 0) <= 3, back.text);
 
     // 6. which is less spicy?: compares the cards on screen, highlights the mildest.
     const before6 = screen();
@@ -125,15 +128,15 @@ for (const mode of ["rules", "claude"] as const) {
   });
 }
 
-test("'Order this' after a close opens the bill on the same quote: the ₹ matches exactly", async () => {
-  const { say, agent, state } = setup("rules");
+test("'order this' after a one pick opens the bill on the same quote: the ₹ matches exactly", async () => {
+  const { say } = setup("rules");
   await say("show me biryani");
   const r = await say("you pick");
-  const close = r.close!;
-  const order = r.actions!.find((a) => a.label === "Order this")!;
-  const res = await agent.handleTurn({ customerId: "cus_demo", conversationId: state().id, input: order.input! });
-  assert.equal(res.reply.confirmation?.bill.grandTotalPaise, close.totalPaise);
-  assert.match(res.reply.text, /Tap Pay with UPI to confirm/);
+  assert.equal(r.onePick, true, r.text);
+  const card = r.options![0]!;
+  const res = await say("order this");
+  assert.equal(res.confirmation?.bill.grandTotalPaise, card.bill.grandTotalPaise);
+  assert.match(res.text, /Tap Pay with UPI to confirm/);
 });
 
 test("'show me 5 more' honours the number, capped at 7; 'ek aur' stays one more plate", async () => {
@@ -229,9 +232,10 @@ test("honesty: every count said in a thread equals the cards shown ('5 fit' then
       const s = talk(cus);
       const r1 = await s.say(q);
       if (!r1.options?.length) continue;
-      const first = /^(\d+) fit\b/.exec(r1.text);
-      let shown = first ? Number(first[1]) : 1;
-      assert.equal(shown, r1.options.length, `${cus} ${q}: "${r1.text}" counts its cards`);
+      // Round 16 (0013 §1): the answer names a pick, not a count; a count it does say must be the cards shown.
+      const first = /^(?:(\d+) fit\b|Here (?:is|are) (\d+) )/.exec(r1.text);
+      let shown = r1.options.length;
+      if (first) assert.equal(Number(first[1] ?? first[2]), shown, `${cus} ${q}: "${r1.text}" counts its cards`);
       const ids = new Set(r1.options.map((c) => c.optionId));
       const keys = new Set(r1.options.map((c) => s.main(c).name));
       const cust = s.orders.getCustomer(cus)!;

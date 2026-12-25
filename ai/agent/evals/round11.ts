@@ -101,7 +101,11 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
   const turnsMs: number[] = [];
   const shownBefore: Set<string>[] = [];
   const shown = new Set<string>();
-  const dismissReplies: Array<{ reply: AgentReply; dismissed: string; shownBefore: Set<string> }> = [];
+  // Round 16 (decision 0013): Not this on the hero promotes runner-up 1 and adds ONE fresh card at the end, so a
+  // hero-swap reply carries the whole list (pick + runnerUps). R1 is graded on its fresh card: still exactly one,
+  // never shown before, within the budget, `replaces` set. `idsBefore`: the cards on screen when it was sent.
+  const dismissReplies: Array<{ reply: AgentReply; dismissed: string; shownBefore: Set<string>; idsBefore: Set<string> }> = [];
+  const freshOf = (x: { reply: AgentReply; idsBefore: Set<string> }) => (x.reply.pick ? (x.reply.options ?? []).filter((o) => !x.idsBefore.has(o.optionId)) : x.reply.options ?? []);
   let lastDismissed: string | undefined;
   /** The main dish of $opt1 / $opt2 when the last turn was sent. */
   let optMain: Record<string, string | undefined> = {};
@@ -132,6 +136,7 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
 
   async function send(input: ChatInput) {
     const cards = cardsOnScreen();
+    const idsBefore = new Set(cards.map((x) => x.optionId));
     optMain = { $opt1: mainOf(cards[0]), $opt2: mainOf(cards[1]) };
     const before = new Set(shown);
     const t0 = performance.now();
@@ -143,7 +148,7 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
     if (reply.answer) answerReplies.push(reply);
     if (input.type === "dismiss") {
       lastDismissed = input.optionId;
-      dismissReplies.push({ reply, dismissed: input.optionId, shownBefore: before });
+      dismissReplies.push({ reply, dismissed: input.optionId, shownBefore: before, idsBefore });
     }
     for (const o of reply.options ?? []) shown.add(dishKey(o.dishes.find((d) => d.dishId === mainOf(o))?.name ?? o.headline));
     shownBefore.push(before);
@@ -275,10 +280,13 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
   }
 
   // --- R1 on every replacement. ---
-  for (const { reply: r, dismissed, shownBefore: before } of dismissReplies) {
+  for (const x of dismissReplies) {
+    const { reply: r, dismissed, shownBefore: before } = x;
     if (r.replaces !== dismissed) fail(`R1 replaces is ${r.replaces}, expected ${dismissed}`);
-    if ((r.options ?? []).length > 1) fail("R1 more than one card");
-    for (const o of r.options ?? []) {
+    const fresh = freshOf(x);
+    if (fresh.length > 1) fail("R1 more than one card");
+    if (r.pick && fresh.length && r.options?.[0]?.optionId !== fresh[0]!.optionId) fail("R1 hero swap: options[0] is not the fresh card");
+    for (const o of fresh) {
       const name = dishKey(o.dishes.find((x) => x.dishId === mainOf(o))?.name ?? o.headline);
       if (before.has(name)) fail(`R1 ${name} was shown before in this conversation`);
       if (e.maxTotalRupees && o.bill.grandTotalPaise > e.maxTotalRupees * 100) fail(`R1 ₹${o.bill.grandTotalPaise / 100} over the budget`);
@@ -337,8 +345,12 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
   } else if (e.type === "replaced") {
     if (!dismissReplies.length) fail("no dismissal ran");
     const last = dismissReplies[dismissReplies.length - 1]!;
-    if (last.reply !== r || (r.options ?? []).length !== 1) fail(`expected one replacement card, got "${r.text}"`);
-    if (e.slot !== undefined && st && r.options?.[0] && st.lastOptionIds[e.slot] !== r.options[0].optionId) fail(`R1 the new card is not in slot ${e.slot}`);
+    const fresh = freshOf(last);
+    if (last.reply !== r || fresh.length !== 1) fail(`expected one replacement card, got "${r.text}"`);
+    // 0007 slot swap on a runner-up; on the hero (0013) the pick takes slot 0 and the fresh card the last row.
+    if (r.pick && st) {
+      if (st.lastOptionIds[0] !== r.pick || st.lastOptionIds[st.lastOptionIds.length - 1] !== fresh[0]?.optionId) fail("R1 hero swap: the pick is not first or the fresh card is not last");
+    } else if (e.slot !== undefined && st && r.options?.[0] && st.lastOptionIds[e.slot] !== r.options[0].optionId) fail(`R1 the new card is not in slot ${e.slot}`);
   } else if (e.type === "undone") {
     const d = lastDismissed;
     if (!d || r.options?.[0]?.optionId !== d) fail(`undo did not bring back ${d}: "${r.text}"`);
@@ -349,7 +361,7 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
     if (!r.options || r.options.length !== 0 || !r.replaces) fail(`expected options [] with replaces, got "${r.text}" (${r.options?.length ?? "no"} cards)`);
   }
   if (e.everyDismissReplaced) {
-    for (const x of dismissReplies) if ((x.reply.options ?? []).length !== 1) fail(`a dismissal had no replacement: "${x.reply.text}"`);
+    for (const x of dismissReplies) if (freshOf(x).length !== 1) fail(`a dismissal had no replacement: "${x.reply.text}"`);
   }
   return { grade: g, reply: r, turnsMs };
 }

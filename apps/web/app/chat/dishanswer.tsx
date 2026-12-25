@@ -2,12 +2,13 @@
 // Round 12 §4.6: a dish answer ("is dal makhani spicy?") shows the dish as a card you can act on, in the
 // hero's anatomy: diet mark · name · kitchen · (allergy line) · food line · ₹ all-in · time · ★ · Not this.
 // The ₹ and the time come only from a fresh quote; the words about the food only from the menu.
-// "Order · ₹X" and "Something else" are pinned in Chat's bottom bar.
+// Round 16: Order sits on the card (opens the bill); nothing is pinned.
 import type { Bill, Diet, Eta, Photo, ReplyAction } from "@newworld/orders/types";
 import { DishTile, familyFor } from "./tiles";
 import { DietMark } from "./parts";
 import { FactLine, NotThis, allergyLineOf } from "./results";
 import { CLAUSE_MAX, foodLine } from "./foodline";
+import { rupees } from "../../lib/format";
 import { followUpOf } from "./answers";
 
 export interface DishCardInfo {
@@ -34,7 +35,12 @@ export function DishAnswerCard({
   onNotThis,
   onOtherKitchens,
   onAction,
+  onOrder,
+  orderDisabled,
 }: {
+  /** Round 16: one portion, the quote on screen. Opens the bill, never pays. */
+  onOrder?: () => void;
+  orderDisabled?: boolean;
   info?: DishCardInfo;
   quote?: DishCardQuote;
   actions?: ReplyAction[];
@@ -53,7 +59,7 @@ export function DishAnswerCard({
   const food = foodLine([{ description: info.description, spiceLevel: info.spiceLevel, serves: info.serves, qty: 1 }], CLAUSE_MAX.card);
   const allergy = allergyLineOf([{ allergens: info.allergens }], avoid);
   // Every next step the agent offered, up to 3. A plain "order 1 of this dish" is left out:
-  // the pinned primary already does that. "2 of these, ₹431" or a serves-2 dish stay.
+  // the card's Order already does that. "2 of these, ₹431" or a serves-2 dish stay.
   const steps = (actions ?? [])
     .filter((x) => x.input && !(x.input.type === "order_dish" && x.input.dishId === dishId && (x.input.qty ?? 1) === 1))
     .slice(0, 3);
@@ -82,8 +88,18 @@ export function DishAnswerCard({
         </span>
         {live && (
           <div className="res-hero__foot">
-            <span />
             <NotThis name={info.name} onClick={onNotThis} />
+            {onOrder && quote?.state === "ok" && (
+              <button
+                type="button"
+                className="adv-order"
+                disabled={orderDisabled}
+                onClick={onOrder}
+                aria-label={`Order ${info.name} from ${info.restaurantName}, ${rupees(quote.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`}
+              >
+                Order
+              </button>
+            )}
           </div>
         )}
       </article>

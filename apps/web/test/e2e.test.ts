@@ -184,7 +184,9 @@ test("learned panel: read, edit in place, forget (allergies stay)", async () => 
 
 test("card edits: removing a dish re-quotes the rest and never orders; replies say what allergies left out", async () => {
   await req("POST", "/api/dev/reset");
-  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "Dinner for two under ₹900" } });
+  // Round 16 review: a named two-dish order (a burger no longer drags kulchas along, so "dinner for two" may
+  // now be all one-dish cards); the removal path is what this test is about.
+  const chat = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, input: { type: "text", text: "2 butter naan and dal makhani" } });
   const cust = await ok<GetCustomerResponse>("GET", `/api/customers/${CUSTOMER}`);
   if (cust.customer.tasteProfile.allergens.length) assert.match(chat.reply.filtered ?? "", /^Left out /, "allergy filter is said in one line");
   const card = chat.reply.options?.find((o) => o.dishes.length > 1);
@@ -759,7 +761,7 @@ function assertForward(r: ChatResponse["reply"], at: string) {
   assert.ok((r.suggestions?.length ?? 0) <= 4, `${at}: at most 4 chips`);
 }
 
-test("round 13: biryani → 3 more appended → which is best → highlighted close → Order → the bill equals the close", async () => {
+test("round 13 + 16: biryani → 3 more appended → which is best → one pick (0013 §2) → Order on the card → the bill equals the card", async () => {
   await req("POST", "/api/dev/reset");
   // A non-veg demo customer: enough biryanis near them for a second page.
   const C = "cus_demo2";
@@ -792,29 +794,40 @@ test("round 13: biryani → 3 more appended → which is best → highlighted cl
   assert.ok(!/nothing with biryani fits/i.test(r2.reply.text), "never contradicts the list it just showed");
   assert.equal(r2.reply.thread?.dishWord, "biryani", "still on biryani");
 
-  // 3. "which is best for me?": one card already on screen, ringed, with the confidence close.
+  // 3. "which is best for me?" (decision 0013 §2): exactly one card, the hero already on screen, with its
+  //    reasons; chips exactly Why this? · Show 2 others; no "Order this" action (Order is on the card).
   const r3 = await say(cid, "which is best for me?");
   assertForward(r3.reply, "best");
-  assert.ok(!r3.reply.options?.length, `no new list: ${r3.reply.text}`);
   const onScreen = [...page0, ...page1];
-  const hi = r3.reply.highlight;
-  assert.ok(hi && onScreen.some((o) => o.optionId === hi), `highlights a card on screen: ${hi}`);
-  const close = r3.reply.close;
-  assert.ok(close, `the confidence close: ${r3.reply.text}`);
-  const picked = onScreen.find((o) => o.optionId === hi)!;
-  assert.ok(picked.dishes.some((d) => d.dishId === close.dishId), "the close is about the highlighted card");
-  assert.ok(Number.isInteger(close.totalPaise) && close.totalPaise > 0 && close.totalPaise % 100 === 0, "the close's ₹ is a whole-rupee quote");
-  assert.ok(close.line.includes(`₹${(close.totalPaise / 100).toLocaleString("en-IN")}`), `the close line says the quoted total: ${close.line}`);
-  assert.ok(r3.reply.actions?.some((a) => a.input?.type === "order_dish"), "Order this is offered");
+  const one = r3.reply.options ?? [];
+  assert.equal(one.length, 1, `one card, not a list: ${r3.reply.text}`);
+  assert.equal(r3.reply.onePick, true, "flagged as a one pick");
+  const picked = one[0]!;
+  assert.equal(r3.reply.pick, picked.optionId, "pick names the card");
+  assert.deepEqual(r3.reply.runnerUps ?? [], [], "no runner-ups on a one pick");
+  assert.equal(picked.optionId, page0[0]!.optionId, "the hero on screen (nothing was dismissed)");
+  assert.ok(onScreen.some((o) => o.optionId === picked.optionId), "a card already on screen, not a new quote");
+  assert.ok(isBiryani(picked), `still biryani: ${picked.headline}`);
+  assert.ok((picked.reasons?.length ?? 0) >= 1 && picked.reasons!.length <= 3, `1–3 reasons: ${JSON.stringify(picked.reasons)}`);
+  for (const x of picked.reasons!) assert.doesNotMatch(`${x.claim} ${x.evidence}`, /\b(?:best|safe|perfect)\b|!/i, "no banned word in a reason");
+  assert.deepEqual(r3.reply.suggestions, ["Why this?", "Show 2 others"], "the one-pick chips, exactly");
+  assert.ok(!r3.reply.actions?.some((a) => a.label === "Order this" || a.input?.type === "order_dish" || a.input?.type === "choose_option"), "no Order action next to the answer");
+  assert.equal(r3.reply.close, undefined, "no separate close: the card is the answer");
+  assert.ok(r3.reply.spoken && r3.reply.spoken.includes(picked.dishes[0]!.name), `spoken names the pick: ${r3.reply.spoken}`);
+  assert.ok(r3.reply.text.includes(picked.restaurant.name), `the line names the pick: ${r3.reply.text}`);
   assert.ok(!r3.reply.confirmation, "no bill before the customer taps Order");
 
-  // 4. Order (the pinned primary on the close): the bill opens at exactly the close's total. Never pays.
-  const r4 = await ok<ChatResponse>("POST", "/api/chat", { customerId: C, conversationId: cid, input: { type: "order_dish", dishId: close.dishId, qty: close.qty } });
+  // 4. Order on the card: the bill opens at exactly the card's quoted total. Never pays.
+  const r4 = await ok<ChatResponse>("POST", "/api/chat", { customerId: C, conversationId: cid, input: { type: "choose_option", optionId: picked.optionId } });
   const card = r4.reply.confirmation;
   assert.ok(card, "Order opens the bill");
   assertBill(card.bill);
-  assert.equal(card.bill.grandTotalPaise, close.totalPaise, "the bill's total equals the close's quoted total");
-  assert.equal(card.lines.find((l) => l.dishId === close.dishId)?.qty, close.qty, "the same dish and quantity");
+  assert.equal(card.bill.grandTotalPaise, picked.bill.grandTotalPaise, "the bill's total equals the card's quoted total");
+  assert.deepEqual(
+    card.lines.map((l) => [l.dishId, l.qty]).sort(),
+    picked.dishes.map((d) => [d.dishId, d.qty]).sort(),
+    "the same dishes and quantities",
+  );
   const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${C}`);
   assert.notEqual(order.status, "paid", "only the Pay tap confirms");
   await req("POST", "/api/dev/reset");
@@ -853,5 +866,6 @@ test("round 15: Koramangala only, so the UI never offers an area choice (decisio
   const ui = ["Chat.tsx", "home.tsx", "parts.tsx", "setup.tsx"].map(read).join("\n");
   assert.ok(!/AreaSheet|AreaQ|onChangeArea|Change the area/.test(ui), "no area picker, no Change control");
   assert.ok(!/Where should we deliver\?|Areas in Bengaluru/.test(ui), "no area question in first run or the profile");
-  assert.ok(/to \{area\}/.test(read("home.tsx")) && /to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
+  // Round 16 §8: the home moment that said "to {area}" is deleted; the order card still shows the place.
+  assert.ok(/to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
 });

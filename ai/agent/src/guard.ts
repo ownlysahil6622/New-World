@@ -8,6 +8,7 @@ import type {
   Cart,
   CartLine,
   ConfirmationCard,
+  Course,
   Customer,
   Diet,
   Dish,
@@ -157,18 +158,28 @@ export function bannedAllergens(c: Customer, s: ConversationState): Set<Allergen
   return new Set([...c.tasteProfile.allergens, ...s.extraAllergens]);
 }
 
-/** Throws unless the dish is safe for this customer in this conversation. */
-export function assertSafe(d: Dish, c: Customer, s: ConversationState): void {
-  if (DIET_RANK[d.diet] > DIET_RANK[effectiveDiet(c, s)]) {
-    throw new GuardError("diet", `${d.name} is ${d.diet}, customer eats ${effectiveDiet(c, s)}`);
-  }
+/** Why the dish is not safe for this customer in this conversation, or undefined when it is. */
+function unsafeWhy(d: Dish, c: Customer, s: ConversationState): [GuardError["code"], string] | undefined {
+  if (DIET_RANK[d.diet] > DIET_RANK[effectiveDiet(c, s)]) return ["diet", `${d.name} is ${d.diet}, customer eats ${effectiveDiet(c, s)}`];
   const banned = bannedAllergens(c, s);
   const hit = d.allergens.find((a) => banned.has(a));
-  if (hit) throw new GuardError("allergen", `${d.name} contains ${hit}`);
+  if (hit) return ["allergen", `${d.name} contains ${hit}`];
   // Round 9: the profile's Jain and vegan flags are hard rules here too (the service checks them; this is belt and braces).
   const p = c.tasteProfile;
-  if (p.jain && !(d.jain === true || d.tags.includes("jain"))) throw new GuardError("diet", `${d.name} is not marked Jain`);
-  if (p.vegan && (d.diet !== "veg" || d.allergens.some((a) => a === "dairy" || a === "egg"))) throw new GuardError("diet", `${d.name} is not vegan`);
+  if (p.jain && !(d.jain === true || d.tags.includes("jain"))) return ["diet", `${d.name} is not marked Jain`];
+  if (p.vegan && (d.diet !== "veg" || d.allergens.some((a) => a === "dairy" || a === "egg"))) return ["diet", `${d.name} is not vegan`];
+  return undefined;
+}
+
+/** Throws unless the dish is safe for this customer in this conversation. */
+export function assertSafe(d: Dish, c: Customer, s: ConversationState): void {
+  const why = unsafeWhy(d, c, s);
+  if (why) throw new GuardError(why[0], why[1]);
+}
+
+/** The same test as assertSafe, without building an error (filters run it on thousands of dishes a turn). */
+export function isSafe(d: Dish, c: Customer, s: ConversationState): boolean {
+  return !unsafeWhy(d, c, s);
 }
 
 /** Round 9: the customer has answered "Anything you can't eat?" (even with "nothing"). Silence is never "no allergies". */
@@ -228,25 +239,58 @@ export class GuardedTools {
     return this.search(q, true);
   }
 
-  private search(q: Omit<MenuSearchQuery, "customerId">, markSeen: boolean): DishHit[] {
+  /**
+   * Round 16 review (latency): every query is a full scan of the catalogue, and one turn repeats the same
+   * query (collectHits, the reasons' form pool, the language context). The answer for one exact query is
+   * fixed within a turn, so it is kept for the turn. The key is the final query sent, so a diet or allergy
+   * said mid-turn is a new key; the safety filter below still runs on every call.
+   */
+  private searchMemo = new Map<string, DishHit[]>();
+
+  /**
+   * The same hits as one query per course ("main", "combo", ...), merged in that order, but with one scan
+   * when the whole answer fits in a page (under 50 hits): then it is grouped by course in the same order
+   * the per-course queries would return it. Only falls back to a query per course when the page is full.
+   */
+  searchByCourse(q: Omit<MenuSearchQuery, "customerId" | "courses">, courses: readonly Course[], markSeen = true): DishHit[] {
+    const page = this.search({ ...q, limit: 50 }, markSeen);
+    const raw = this.searchMemo.get(this.keyOf({ ...q, limit: 50 }));
+    if (raw && raw.length < 50) {
+      const at = new Map(courses.map((c, i) => [c, i] as const));
+      return page.filter((h) => at.has(h.dish.course)).map((h, i) => [h, i] as const).sort((a, b) => at.get(a[0].dish.course)! - at.get(b[0].dish.course)! || a[1] - b[1]).map(([h]) => h);
+    }
+    return courses.flatMap((course) => this.search({ ...q, courses: [course], limit: 50 }, markSeen));
+  }
+
+  private finalQuery(q: Omit<MenuSearchQuery, "customerId">): MenuSearchQuery {
     const extra = new Set<Allergen>([...(q.excludeAllergens ?? []), ...this.state.extraAllergens]);
     // The model (or parser) may tighten diet, never loosen it.
     const diet = q.diet && DIET_RANK[q.diet] < DIET_RANK[effectiveDiet(this.customer, this.state)] ? q.diet : effectiveDiet(this.customer, this.state);
-    const hits = this.orders.searchMenu({
+    return {
       ...q,
       customerId: this.customer.id,
       diet,
-      excludeAllergens: [...extra].filter((a) => ALLERGENS.includes(a)),
+      excludeAllergens: [...extra].filter((a) => ALLERGENS.includes(a)).sort(),
       limit: Math.min(Math.max(q.limit ?? 20, 1), 50),
-    });
+    };
+  }
+
+  private keyOf(q: Omit<MenuSearchQuery, "customerId">): string {
+    const f = this.finalQuery(q);
+    return JSON.stringify(Object.keys(f).sort().map((k) => [k, (f as unknown as Record<string, unknown>)[k]]));
+  }
+
+  private search(q: Omit<MenuSearchQuery, "customerId">, markSeen: boolean): DishHit[] {
+    const key = this.keyOf(q);
+    let hits = this.searchMemo.get(key);
+    if (!hits) {
+      hits = this.orders.searchMenu(this.finalQuery(q));
+      this.searchMemo.set(key, hits);
+    }
     const safe: DishHit[] = [];
     for (const h of hits) {
       // Belt and braces: the service filters already; drop anything that slips through.
-      try {
-        assertSafe(h.dish, this.customer, this.state);
-      } catch {
-        continue;
-      }
+      if (!isSafe(h.dish, this.customer, this.state)) continue;
       if (markSeen) this.state.seenDishIds.add(h.dish.id);
       safe.push(h);
     }
@@ -273,6 +317,25 @@ export class GuardedTools {
   }
 
   /**
+   * Round 16 review (latency): every kitchen in range and open now that has at least one available dish
+   * this customer may eat, from one listRestaurants call plus the menus menuNames reads anyway. It replaced
+   * ~650 cuisine-by-cuisine menu searches on a customer's first message. Undefined when the service has
+   * no listRestaurants (the eval's fake): the caller keeps the search-based way. Words only, never carted.
+   */
+  kitchensNearby(): Array<Pick<Restaurant, "id" | "name" | "cuisines">> | undefined {
+    const list = (this.orders as OrdersService & { listRestaurants?: (cid: string) => Array<{ restaurant: Restaurant; openNow: boolean; inRange: boolean }> }).listRestaurants;
+    if (typeof list !== "function") return undefined;
+    const out: Array<Pick<Restaurant, "id" | "name" | "cuisines">> = [];
+    for (const k of list.call(this.orders, this.customer.id)) {
+      if (!k.inRange || !k.openNow) continue;
+      const menu = this.kitchen(k.restaurant.id);
+      if (!menu?.dishes.some((d) => d.available && isSafe(d, this.customer, this.state))) continue;
+      out.push({ id: k.restaurant.id, name: k.restaurant.name, cuisines: k.restaurant.cuisines });
+    }
+    return out;
+  }
+
+  /**
    * Names of every available dish at these kitchens that the customer may eat (diet and allergies,
    * profile and chat). For understanding words only ("2 butter naan and dal makhani" names two real
    * dishes): never adds to seenDishIds, so nothing here can be carted without a search that clears it.
@@ -282,11 +345,7 @@ export class GuardedTools {
     for (const rid of new Set(restaurantIds)) {
       for (const d of this.kitchen(rid)?.dishes ?? []) {
         if (!d.available) continue;
-        try {
-          assertSafe(d, this.customer, this.state);
-        } catch {
-          continue;
-        }
+        if (!isSafe(d, this.customer, this.state)) continue;
         out.add(d.name);
       }
     }
@@ -320,6 +379,14 @@ export class GuardedTools {
   /** Read-only restaurant lookup (for trust facts on a card, never for carting). */
   restaurant(restaurantId: string): Restaurant | undefined {
     return this.kitchen(restaurantId)?.restaurant;
+  }
+
+  /**
+   * Round 16: a kitchen's whole menu, read-only, for reasons about the kitchen ("Known for it": its most
+   * ordered dish). Never for carting: nothing here is added to seenDishIds.
+   */
+  kitchenMenu(restaurantId: string): Dish[] {
+    return this.kitchen(restaurantId)?.dishes ?? [];
   }
 
   restaurantName(restaurantId: string): string {

@@ -1,7 +1,7 @@
-{"id":"t01","customerId":"cus_demo","turns":["dinner for two"],"expect":{"type":"options","minOptions":2,"atLeast":5,"restaurantsAtLeast":4,"rankedByScore":true,"shortText":true,"checkKinds":["spice","budget"],"social":true,"people":2}}
-{"id":"t02","customerId":"cus_veg","turns":["dinner for two under 700"],"expect":{"type":"options","minOptions":2,"atLeast":4,"diet":"veg","maxTotalRupees":700,"people":2,"rankedByScore":true,"checkKinds":["diet","allergy","spice","budget"],"someCheck":"under budget","social":true}}
-{"id":"t03","customerId":"cus_hsr","turns":["dinner for two"],"expect":{"type":"options","minOptions":2,"atLeast":4,"allergens":["gluten","shellfish"],"checkKinds":["allergy","spice"],"someNearMiss":true,"rankedByScore":true}}
-{"id":"t04","customerId":"cus_demo","turns":["lunch for one"],"expect":{"type":"options","minOptions":2,"atLeast":5,"priceSpread":1.3,"restaurantsAtLeast":4}}
+{"id":"t01","customerId":"cus_demo","turns":["dinner for two"],"expect":{"type":"options","minOptions":2,"atLeast":3,"restaurantsAtLeast":3,"rankedByScore":true,"shortText":true,"checkKinds":["spice","budget"],"social":true,"people":2}}
+{"id":"t02","customerId":"cus_veg","turns":["dinner for two under 700"],"expect":{"type":"options","minOptions":2,"atLeast":3,"diet":"veg","maxTotalRupees":700,"people":2,"rankedByScore":true,"checkKinds":["diet","allergy","spice","budget"],"someCheck":"under budget","social":true}}
+{"id":"t03","customerId":"cus_hsr","turns":["dinner for two"],"expect":{"type":"options","minOptions":2,"atLeast":3,"allergens":["gluten","shellfish"],"checkKinds":["allergy","spice"],"someNearMiss":true,"rankedByScore":true}}
+{"id":"t04","customerId":"cus_demo","turns":["lunch for one"],"expect":{"type":"options","minOptions":2,"atLeast":3,"priceSpread":1.3,"restaurantsAtLeast":3}}
 {"id":"t05","customerId":"cus_demo","turns":["cheapest thing you have"],"expect":{"type":"options","minOptions":2,"rankedByPrice":true,"nearCheapest":1.25}}
 {"id":"t06","customerId":"cus_demo","turns":["something quick, fastest you have"],"expect":{"type":"options","minOptions":1,"rankedByEta":true,"fastestK":3}}
 {"id":"t07","customerId":"cus_demo","turns":["butter chicken for two"],"expect":{"type":"options","minOptions":2,"hero":"butter chicken","people":2}}
@@ -19,7 +19,7 @@
 {"id":"t19","customerId":"cus_demo","turns":["dinner for two under 800","less spicy"],"expect":{"type":"options","minOptions":1,"atMost":2,"maxTotalRupees":800,"spice":[0,1]}}
 {"id":"t20","customerId":"cus_veg","turns":["breakfast for one"],"expect":{"type":"options","minOptions":2,"atLeast":3,"diet":"veg","tags":["breakfast"],"checkKinds":["diet","allergy"]}}
 {"id":"t21","customerId":"cus_demo","turns":["biryani for one"],"expect":{"type":"options","minOptions":2,"hero":"biryani","keywords":["biryani"]}}
-{"id":"t22","customerId":"cus_demo","turns":["dinner for 4 under 2000"],"expect":{"type":"options","minOptions":2,"atLeast":4,"people":4,"maxTotalRupees":2000,"rankedByScore":true}}
+{"id":"t22","customerId":"cus_demo","turns":["dinner for 4 under 2000"],"expect":{"type":"options","minOptions":2,"atLeast":3,"people":4,"maxTotalRupees":2000,"rankedByScore":true}}
 {"id":"t23","customerId":"cus_hsr","turns":["kerala food for two"],"expect":{"type":"options","minOptions":1,"allergens":["gluten","shellfish"],"checkKinds":["allergy"]}}
 {"id":"t24","customerId":"cus_demo","turns":["dal makhani"],"expect":{"type":"options","minOptions":1,"hero":"dal makhani","someCheck":"ordered this 3×"},"real":{"expect":{"type":"options","minOptions":1,"hero":"dal makhani"},"why":"The 'ordered this 3x' check needs the fake customer's order history; the seed customer never ordered dal makhani."}}
 {"id":"t25","customerId":"cus_veg","turns":["masala dosa"],"expect":{"type":"options","minOptions":1,"hero":"masala dosa","someCheck":"ordered this 2×"},"real":{"expect":{"type":"options","minOptions":1,"hero":"masala dosa"},"why":"The 'ordered this 2x' check needs the fake customer's order history; the seed customer never ordered masala dosa."}}

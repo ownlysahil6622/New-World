@@ -3,10 +3,11 @@
 // the fixed bottom action bar and the keyboard lift. CSS only for motion; no animation library.
 import { useEffect, type ReactNode } from "react";
 
-export type OrbState = "idle" | "listening" | "thinking" | "speaking";
+/** Round 16: "paused" is the voice bar's still, grey orb. */
+export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "paused";
 
 /** The living orb. Layers: halo, two ripples, body (swirl + mind), sheen. Decorative: the button around it carries the label. */
-export function Orb({ state = "idle", size = "dock" }: { state?: OrbState; size?: "mini" | "dock" | "stage" }) {
+export function Orb({ state = "idle", size = "dock" }: { state?: OrbState; size?: "mini" | "dock" }) {
   return (
     <span className={`orb orb--${size}`} data-state={state} aria-hidden="true">
       <span className="orb__halo" />

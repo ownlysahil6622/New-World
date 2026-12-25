@@ -48,6 +48,11 @@ export interface R13Check {
   milderThanBefore?: boolean;
   /** At least this many cards were on screen when the turn was sent (the first list plus "more" pages). */
   screenAtLeast?: number;
+  /**
+   * Round 16 (decision 0013 §2): a one-pick answer about the screen: exactly one card, `onePick`, the card was
+   * already on screen (never a new one), chips exactly "Why this?" · "Show 2 others", no "Order this" chip.
+   */
+  pickOnScreen?: boolean;
 }
 
 export type R13Turn = string | { chip: string } | { action: string };
@@ -203,7 +208,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     if (BANNED_ANSWER_WORDS.test(r.text)) fail(`@${n} S2 banned word: "${r.text}"`, "trust");
     // K4: no dead end, ever.
     const chips = (r.suggestions ?? []).length;
-    if (!r.options?.length && !r.confirmation && !r.actions?.length && !(chips >= 1 && chips <= 4)) fail(`@${n} K4 dead end: "${r.text}"`);
+    // Round 16: a question with its own options (`ask`, decision 0013 §6) is a way forward too.
+    if (!r.options?.length && !r.confirmation && !r.actions?.length && !(chips >= 1 && chips <= 4) && !(r.ask && r.ask.options.length >= 2)) fail(`@${n} K4 dead end: "${r.text}"`);
     if (/I can help you order food/.test(r.text) && i > 0) fail(`@${n} K4 generic fallback in a thread`);
     if (/Nothing with \w+ fits/.test(r.text) && replies.slice(0, i).some((p) => p.options?.length)) fail(`@${n} K4 "nothing fits" right after showing cards: "${r.text}"`, "honesty");
     // K9: every ₹ said comes from a quote of this conversation; spice and serves claims equal the dish.
@@ -313,6 +319,12 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     if (chk.cardsMatch) {
       if (!cards.length) fail(`${at} expected cards matching /${chk.cardsMatch}/, got none: "${r.text}"`);
       for (const o of cards) if (!re(chk.cardsMatch).test(mainOf(o).name)) fail(`${at} ${mainOf(o).name} does not match /${chk.cardsMatch}/`);
+    }
+    if (chk.pickOnScreen) {
+      if (!r.onePick || cards.length !== 1) fail(`${at} one pick: expected exactly one card with onePick, got ${cards.length}: "${r.text}"`);
+      else if (!before.some((x) => x.optionId === cards[0]!.optionId)) fail(`${at} one pick: the card was not on screen`);
+      if ((r.suggestions ?? []).join(" | ") !== "Why this? | Show 2 others") fail(`${at} one pick: chips are ${(r.suggestions ?? []).join(" | ")}`);
+      if ((r.actions ?? []).some((a) => /order/i.test(a.label))) fail(`${at} one pick: an Order chip`);
     }
     if (chk.screenAtLeast && before.length < chk.screenAtLeast) fail(`${at} only ${before.length} cards on screen, expected the whole thread (${chk.screenAtLeast}+)`);
     if (chk.noCards && cards.length) fail(`${at} expected no cards, got ${cards.length}`);

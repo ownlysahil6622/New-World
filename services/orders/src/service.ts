@@ -257,11 +257,24 @@ function linesKey(restaurantId: string, lines: CartLine[]): string {
 }
 
 /** Open now, in Bengaluru time. open === close means open all day. close < open wraps midnight. */
+// Round 16 review (latency): searchMenu asks this for every kitchen on every call; the clock and the
+// "HH:MM" strings are worked out once instead of once per kitchen.
+let lastNowMs = NaN;
+let lastNowMin = 0;
+const HHMM = new Map<string, number>();
+const toMin = (s: string) => {
+  let m = HHMM.get(s);
+  if (m === undefined) HHMM.set(s, (m = Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5))));
+  return m;
+};
 export function isOpenAt(openHours: { open: string; close: string }, nowMs: number): boolean {
   if (openHours.open === openHours.close) return true;
-  const ist = new Date(nowMs + IST_OFFSET_MS);
-  const t = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-  const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  if (nowMs !== lastNowMs) {
+    const ist = new Date(nowMs + IST_OFFSET_MS);
+    lastNowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    lastNowMs = nowMs;
+  }
+  const t = lastNowMin;
   const o = toMin(openHours.open);
   const c = toMin(openHours.close);
   return o < c ? t >= o && t < c : t >= o || t < c;
@@ -273,6 +286,47 @@ function tokens(s: string): string[] {
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length > 1)
     .map((t) => (t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t));
+}
+
+/**
+ * Round 16 review (latency): a dish's search words, worked out once. Every searchMenu call used to
+ * re-tokenise the whole catalogue (2,000+ dishes), and one agent turn makes dozens of calls. Keyed by
+ * dish id and re-checked against every field the words come from, so an edited dish or kitchen (or a
+ * reset that reloads the catalogue) gets fresh words, and an unchanged one never pays twice.
+ */
+interface DishWords { name: string; description: string; tags: string[]; rName: string; rCuisines: string[]; hay: Set<string>; nameToks: Set<string> }
+const DISH_TOKENS = new Map<string, DishWords>();
+const sameList = (a: readonly string[], b: readonly string[]) => a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+function dishTokens(d: Dish, r: Restaurant): DishWords {
+  const hit = DISH_TOKENS.get(d.id);
+  if (hit && hit.name === d.name && hit.description === d.description && hit.rName === r.name && sameList(hit.tags, d.tags) && sameList(hit.rCuisines, r.cuisines)) return hit;
+  const e: DishWords = {
+    name: d.name,
+    description: d.description,
+    tags: [...d.tags],
+    rName: r.name,
+    rCuisines: [...r.cuisines],
+    hay: new Set(tokens([d.name, d.tags.join(" "), r.cuisines.join(" "), r.name, d.description].join(" "))),
+    nameToks: new Set(tokens(d.name + " " + d.tags.join(" "))),
+  };
+  DISH_TOKENS.set(d.id, e);
+  return e;
+}
+
+/**
+ * Round 16 review (latency): a deep copy for the catalogue's plain data (dishes, kitchens: strings,
+ * numbers, booleans, arrays and plain objects only). The same contract as structuredClone (the caller
+ * gets its own copy, and the catalogue can never be changed through it) at a fraction of the cost, which
+ * mattered because one agent turn copies a few thousand dishes out of searchMenu and getRestaurant.
+ */
+function plainClone<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(plainClone) as T;
+  if (v !== null && typeof v === "object") {
+    const o: Record<string, unknown> = {};
+    for (const k of Object.keys(v)) o[k] = plainClone((v as Record<string, unknown>)[k]);
+    return o as T;
+  }
+  return v;
 }
 
 /** Round 11: small edit distance for typo-tolerant name lookup. Stops early past `max`. */
@@ -801,18 +855,18 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         if (cuisines?.length && !r.cuisines.some((x) => cuisines.includes(x))) continue;
         for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
           if (!d.available) continue;
-          if (dishConflict(d, diet, exclList, tp)) continue;
-          if (q.jain && !d.jain) continue;
+          // The cheap filters first (round 16 review, latency); the same dishes pass as before.
           if (q.courses?.length && !q.courses.includes(d.course)) continue;
+          if (q.jain && !d.jain) continue;
+          if (dishConflict(d, diet, exclList, tp)) continue;
           if (tags?.length && !d.tags.some((x) => tags.includes(x))) continue;
           if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
           if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
           if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
 
-          const hay = new Set(tokens([d.name, d.tags.join(" "), r.cuisines.join(" "), r.name, d.description].join(" ")));
+          const { hay, nameToks } = dishTokens(d, r);
           let score = 0;
           if (qTokens.length) {
-            const nameToks = new Set(tokens(d.name + " " + d.tags.join(" ")));
             let matched = 0;
             for (const tk of qTokens) {
               if (nameToks.has(tk)) (matched++, (score += 10));
@@ -838,7 +892,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         }
       }
       scored.sort((a, b) => b.score - a.score || a.hit.dish.id.localeCompare(b.hit.dish.id));
-      return structuredClone(scored.slice(0, limit).map((x) => x.hit));
+      return plainClone(scored.slice(0, limit).map((x) => x.hit));
     },
 
     lookupDish(q: DishLookupQuery): DishLookupHit[] {
@@ -898,7 +952,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     getRestaurant(id) {
       const r = s.cat.restaurants.get(id);
       if (!r) return undefined;
-      return structuredClone({ restaurant: r, dishes: s.cat.dishesByRestaurant.get(id) ?? [] });
+      return plainClone({ restaurant: r, dishes: s.cat.dishesByRestaurant.get(id) ?? [] });
     },
 
     getDish(id) {

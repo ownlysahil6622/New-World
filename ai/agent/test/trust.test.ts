@@ -21,16 +21,18 @@ function setup(demoData = false) {
 
 const key = (o: OptionCard) => `${o.restaurant.id}|${o.dishes.map((d) => `${d.dishId}x${d.qty}`).join(",")}`;
 
-test("a choice request returns up to 7 ranked rows, at most 2 per restaurant, hero first", async () => {
+test("a choice request returns a hero and 2 runner-ups (round 16), at most 2 per restaurant, hero first", async () => {
   const { say } = setup(true);
   const r = await say("dinner for two");
   const opts = r.options ?? [];
-  assert.ok(opts.length >= 5 && opts.length <= 7, `got ${opts.length}`);
+  assert.equal(opts.length, 3, `got ${opts.length}`);
+  assert.equal(r.pick, opts[0]!.optionId);
+  assert.deepEqual(r.runnerUps, opts.slice(1).map((o) => o.optionId));
   const per = new Map<string, number>();
   for (const o of opts) per.set(o.restaurant.id, (per.get(o.restaurant.id) ?? 0) + 1);
   assert.ok([...per.values()].every((n) => n <= 2));
-  for (let i = 1; i < opts.length; i++) assert.ok(opts[i - 1]!.match!.score >= opts[i]!.match!.score, "best match first");
-  assert.match(r.text, new RegExp(`^${opts.length} fit .*Best for you: `));
+  assert.ok(opts.slice(1).every((o) => opts[0]!.match!.score >= o.match!.score), "best match first");
+  assert.match(r.text, /^(?:Try|My pick is|Go for) /);
 });
 
 test("the score adds up: Spice 30 + Budget 25 + History 25 + Asked-for 20, no hidden base", async () => {

@@ -1,7 +1,7 @@
 "use client";
-// Round 11 (round11-light-spec §3): the pinned bottom stack. One action row ([Something else] [Primary · ₹X])
-// and one rounded composer (text field + mic; the mic becomes a send arrow once there is text).
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+// The rounded composer (text field + mic; the mic becomes a send arrow once there is text). Round 16: the pinned
+// [Something else] [Order] row is gone: Order lives on each card. In voice mode the voice bar takes its place.
+import { forwardRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { BrowseIcon } from "./orb";
 
 export function MicIcon() {
@@ -99,45 +99,3 @@ export function autosize(el: HTMLTextAreaElement | null) {
   el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
 }
 
-/**
- * The main button's label on one line: the full label if it fits, else the short one ("Order · ₹156").
- * The aria-label on the button always carries the full sentence.
- */
-export function FitLabel({ long, short }: { long: ReactNode; short: ReactNode }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [fits, setFits] = useState(true);
-  useLayoutEffect(() => {
-    setFits(true);
-  }, [long]);
-  // Web fonts can arrive after the first measure and widen the text: measure again then.
-  useEffect(() => {
-    let live = true;
-    document.fonts?.ready.then(() => live && setFits(true));
-    return () => {
-      live = false;
-    };
-  }, []);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || !fits) return;
-    if (el.scrollWidth > el.clientWidth + 1) setFits(false);
-  });
-  return (
-    <span ref={ref} className="fitlabel">
-      {fits ? long : short}
-    </span>
-  );
-}
-
-/** [Something else] [Primary]: same height, same row, never below each other (spec §6). */
-/** Round 13 §1 rule 6: with nothing in focus there is no primary, and "Something else" runs full width. */
-export function ActionRow({ onElse, elseDisabled, children }: { onElse: () => void; elseDisabled?: boolean; children?: ReactNode }) {
-  return (
-    <div className="actionrow" data-solo={!children || undefined}>
-      <button type="button" className="btn btn--secondary actionrow__else" disabled={elseDisabled} onClick={onElse}>
-        Something else
-      </button>
-      {children}
-    </div>
-  );
-}

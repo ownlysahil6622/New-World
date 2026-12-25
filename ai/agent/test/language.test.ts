@@ -200,7 +200,9 @@ test("clarify: nothing to go on -> one short question with quick replies", async
   const r = await agent.handleTurn({ customerId: "cus_demo", input: { type: "text", text: "I'm hungry" } });
   assert.equal(r.reply.options, undefined);
   assert.match(r.reply.text, /\?/);
-  assert.ok((r.reply.suggestions?.length ?? 0) >= 2 && (r.reply.suggestions?.length ?? 0) <= 3);
+  // Round 16 (0013 §6): cold start asks with its own options (2 to 6), not chips.
+  const n = r.reply.ask?.options.length ?? r.reply.suggestions?.length ?? 0;
+  assert.ok(n >= 2 && n <= 6, `${n} options`);
   // "kuch bhi chalega" is permission to choose: no question.
   const k = await agent.handleTurn({ customerId: "cus_demo", input: { type: "text", text: "kuch bhi chalega" } });
   assert.ok(k.reply.options?.length);

@@ -57,6 +57,15 @@ export function withSetup(base: OrdersService, current: () => { setup?: Setup; c
     searchMenu(q) {
       return base.searchMenu(q).filter((h: DishHit) => !unavailable(h.dish.id) && !closed(h.restaurant.id));
     },
+    // The real service's kitchen list (the agent reads it for words): a case's closed kitchens read closed.
+    ...(typeof (base as { listRestaurants?: unknown }).listRestaurants === "function"
+      ? {
+          listRestaurants(cid: string) {
+            const all = (base as unknown as { listRestaurants: (c: string) => Array<{ restaurant: Restaurant; openNow: boolean }> }).listRestaurants(cid);
+            return all.map((k) => (closed(k.restaurant.id) ? { ...k, restaurant: { ...k.restaurant, openHours: CLOSED_HOURS }, openNow: false } : k));
+          },
+        }
+      : {}),
     buildCart(cid, rid, lines) {
       if (closed(rid)) throw Object.assign(new Error("closed"), { code: "bad_request" });
       for (const l of lines) if (unavailable(l.dishId)) throw Object.assign(new Error("sold out"), { code: "dish_unavailable" });

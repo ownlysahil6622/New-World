@@ -104,7 +104,12 @@ export async function runR15(agent: OrderingAgent, orders: OrdersService & { _qu
       // place (or removes it when nothing replaces it). Only cards still on screen count.
       let page: Array<{ optionId: string; dishes: Array<{ dishId: string; name: string }> }> = [];
       for (const x of replies.slice(0, n - 1)) {
-        if (x.replaces) {
+        // Round 16 (decision 0013): Not this on the hero sends the whole new list (pick first), which is the page.
+        if (x.replaces && x.pick && (x.options?.length ?? 0) > 1) {
+          const byId = new Map(x.options!.map((o) => [o.optionId, o] as const));
+          page = [x.pick, ...(x.runnerUps ?? [])].map((id) => byId.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
+        }
+        else if (x.replaces) {
           const i = page.findIndex((c) => c.optionId === x.replaces);
           if (i >= 0) page.splice(i, 1, ...(x.options ?? []).slice(0, 1));
         } else if (x.options?.length) page = [...x.options];

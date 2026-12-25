@@ -94,26 +94,17 @@ export function ThreadAnchor({ thread, onEdit, onClear, disabled }: { thread: Th
   );
 }
 
-// ---------- The "more" divider ----------
-
-export function BatchDivider({ label }: { label: string }) {
-  return (
-    <div className="batch" role="separator" aria-label={label}>
-      <span className="batch__label">{label}</span>
-    </div>
-  );
-}
-
 // ---------- Reply chips: every reply ends with somewhere to go ----------
 
 /** Words to send (echoed as the customer's message), a structured action, or a one-tap tweak. */
-export type Chip = { label: string; text?: string; action?: ReplyAction; tweak?: Tweak };
+/** Round 16: `local` chips act on the answer on screen ("Why this?" expands the hero's reasons; "Show 2 others"). */
+export type Chip = { label: string; text?: string; action?: ReplyAction; tweak?: Tweak; local?: "why" | "others" };
 
 /** Wrapping chips under a reply. Only the latest reply's chips are live; older rows are not drawn. */
-export function ReplyChips({ chips, busy, onChip, label = "Next steps" }: { chips: Chip[]; busy: boolean; onChip: (c: Chip) => void; label?: string }) {
+export function ReplyChips({ chips, busy, onChip, label = "Next steps", moods }: { chips: Chip[]; busy: boolean; onChip: (c: Chip) => void; label?: string; moods?: boolean }) {
   if (!chips.length) return null;
   return (
-    <div className="replychips" role="group" aria-label={label}>
+    <div className="replychips" data-moods={moods || undefined} role="group" aria-label={label}>
       {chips.map((c) => (
         <button key={c.label} type="button" className="chip chip--btn replychips__chip" disabled={busy} onClick={() => onChip(c)}>
           {c.label}
@@ -215,7 +206,7 @@ export function closeOf(reply: AgentReply): CloseView | undefined {
  * The close well. `compact` when the mention right above already shows the dish: the well then carries
  * only what the mention doesn't (quantity, where it goes, the quoted ₹ and time, what we checked).
  */
-export function CloseWell({ close, avoid, dietWord, compact }: { close: CloseView; avoid?: string[]; dietWord?: string; compact?: boolean }) {
+export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisabled }: { close: CloseView; avoid?: string[]; dietWord?: string; compact?: boolean; /** Round 16: Order lives on the well (opens the bill), not pinned. */ onOrder?: () => void; orderDisabled?: boolean }) {
   const allergy = close.allergens ? allergyLineOf([{ allergens: close.allergens }], avoid) : null;
   // Decision 0007 wording: "no peanuts listed", never "safe" or "allergen-free".
   const checks = [dietWord, ...(avoid?.length && close.allergens && !allergy ? [`no ${avoid.join(", no ")} listed`] : [])].filter(Boolean);
@@ -263,6 +254,17 @@ export function CloseWell({ close, avoid, dietWord, compact }: { close: CloseVie
         </p>
       )}
       {moved && <p className="close__moved">Price changed since I said {rupees(close.totalPaise!)}</p>}
+      {onOrder && (
+        <button
+          type="button"
+          className="adv-order close__order"
+          disabled={orderDisabled}
+          onClick={onOrder}
+          aria-label={`Order ${close.name ?? "this"}, ${rupees(close.totalPaise!)} all-in. You'll see the bill before paying.`}
+        >
+          Order
+        </button>
+      )}
     </div>
   );
 }
