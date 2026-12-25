@@ -157,9 +157,13 @@ test("review: 'the third one' after a Not this swap orders the third card on scr
   const { say } = await chat();
   const list = await say("biryani pls");
   const swap = await say("no not that");
-  assert.equal(swap.options?.length, 1, swap.text);
+  // Round 16 (0013 §1): Not this on the hero sends the reordered list (runner-up 1 is the pick, one fresh card last).
+  assert.ok(swap.pick && swap.options?.length === list.options!.length, swap.text);
+  assert.equal(swap.options!.filter((o) => !list.options!.some((x) => x.optionId === o.optionId)).length, 1, "exactly one fresh card");
   const third = await say("the third one");
-  assert.equal(third.confirmation?.bill.grandTotalPaise, list.options![2]!.bill.grandTotalPaise, third.text);
+  const shown = [swap.pick!, ...swap.runnerUps!].map((id) => swap.options!.find((o) => o.optionId === id)!);
+  assert.ok(!list.options!.some((o) => o.optionId === swap.options![0]!.optionId), "options[0] is the fresh card");
+  assert.equal(third.confirmation?.bill.grandTotalPaise, shown[2]!.bill.grandTotalPaise, third.text);
   const { say: s2 } = await chat();
   const l2 = await s2("show me noodles");
   const r2 = await s2("ok the second one");

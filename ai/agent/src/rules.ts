@@ -436,6 +436,8 @@ export interface Plan {
 
 /** Round 13: the plan behind the cards of the last planned reply, per conversation (not persisted). */
 export const lastPlans = new WeakMap<object, Plan>();
+/** Round 16: the request as asked (before any widening the reply says out loud), for the answer's summary line. */
+export const lastAsks = new WeakMap<object, ParsedRequest>();
 
 /** The main dishes of a candidate, ignoring sides and quantities. */
 function mainKey(c: Candidate): string {
@@ -950,7 +952,7 @@ export function usualCard(tools: GuardedTools, u: Usual, scale = 1): OptionCard 
 }
 
 /** Group needs and exclusions: the planner enforces these on every card, so they may be said back. */
-function askExtras(req: ParsedRequest): string[] {
+export function askExtras(req: ParsedRequest): string[] {
   const bits: string[] = [];
   for (const p of req.parts ?? []) {
     const need = [p.jain ? "Jain" : p.vegan ? "vegan" : p.diet === "non_veg" ? "non-veg" : p.diet === "veg" ? "veg" : "", p.maxSpice !== undefined && p.maxSpice <= 1 ? "mild" : "", ...(p.keywords ?? [])].filter(Boolean).join(" ");
@@ -1191,6 +1193,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
   if (parsed.fasting) return vratReply(ctx, parsed);
 
   tools.state.lastRequest = parsed;
+  lastAsks.set(tools.state, parsed);
   const plan = planCandidates(ctx, parsed);
   lastPlans.set(tools.state, plan);
   const different = parsed.different;

@@ -139,7 +139,7 @@ export function candKey(c: Candidate): string {
 }
 
 /** The plan for this request: the one the engine just made when it is the same request, else a fresh plan. */
-function planFor(ctx: PlanContext, req: ParsedRequest): Plan {
+export function planFor(ctx: PlanContext, req: ParsedRequest): Plan {
   const p = lastPlans.get(ctx.tools.state);
   if (p && p.req === req) return p;
   const plan = planCandidates(ctx, req);
@@ -803,7 +803,7 @@ function forNReply(ctx: PlanContext, th: Thread, cards: OptionCard[], n: number)
 }
 
 /** §2.1: the next unseen fits, honest when they run out, then one widening offered (never applied). */
-function moreReply(ctx: PlanContext, th: Thread, asked: number | undefined, anything: boolean): AgentReply {
+export function moreReply(ctx: PlanContext, th: Thread, asked: number | undefined, anything: boolean): AgentReply {
   const { tools } = ctx;
   const plan = planFor(ctx, th.request);
   const pool = poolOf(plan);

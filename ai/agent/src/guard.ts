@@ -322,6 +322,14 @@ export class GuardedTools {
     return this.kitchen(restaurantId)?.restaurant;
   }
 
+  /**
+   * Round 16: a kitchen's whole menu, read-only, for reasons about the kitchen ("Known for it": its most
+   * ordered dish). Never for carting: nothing here is added to seenDishIds.
+   */
+  kitchenMenu(restaurantId: string): Dish[] {
+    return this.kitchen(restaurantId)?.dishes ?? [];
+  }
+
   restaurantName(restaurantId: string): string {
     return this.kitchen(restaurantId)?.restaurant.name ?? "That place";
   }

@@ -400,7 +400,8 @@ export function grade(
         if (e.social && full.some((o) => o.social?.rating === undefined || o.social?.restaurantRating === undefined)) bad("an option has no social data");
         if (e.noSocial && full.some((o) => o.social)) bad("social data without demo data in the catalogue");
         if (e.hero && full[0] && !full[0].dishes.some((d) => new RegExp(e.hero!, "i").test(d.name))) bad(`hero is ${full[0].headline}, not /${e.hero}/`);
-        if (e.shortText && !/^\d+ fit\b.*Best for you: /.test(reply.text)) bad(`text is not the short ranked line: ${reply.text.slice(0, 80)}`);
+        // Round 16 (decision 0013 §1): the short line names the pick, never a card count.
+        if (e.shortText && !/^(?:Try|My pick is|Go for) (?:the .+ from |your usual from )/.test(reply.text)) bad(`text is not the short pick line: ${reply.text.slice(0, 80)}`);
         if (e.group) {
           for (const o of full) {
             const gr = o.group;
