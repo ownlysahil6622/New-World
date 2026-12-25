@@ -252,6 +252,8 @@ export interface RejectAsk {
   more: boolean;
   /** "not the X one", "X wala nahi": the words point at a card, so one word is enough. */
   pointed: boolean;
+  /** Round 19: the words after the refusal ("some other burger"), "" when none. */
+  rest?: string;
 }
 
 const REJ_WANT = /^(?:no+ |nah+ |nope |ok |okay |hmm+ |actually |but )*(?:i )?(?:do not|dont|don t|didnt|did not|do nt) (?:want|like|need|feel like|fancy)(?: to (?:have|eat|order|get))? (?:the |a |an |any |this |that )?(.+)$/;
@@ -264,7 +266,9 @@ const MORE_WORDS = /\b(?:more|other|others|another|else|different|recommend|sugg
 
 /** "I don't want Kanda Bhaji burger. Recommend me other.", "not the kanda bhaji one", "no kanda bhaji". */
 export function rejectAsk(raw: string): RejectAsk | undefined {
-  const parts = raw.slice(0, 300).split(/[.!?;,]+|\s+(?:can you|could you|please|instead|so|and|but)\s+/i).map((p) => p.trim()).filter(Boolean);
+  // Round 19: "No, I don't want Kanda Bhaji burger." The leading "No," is not the whole refusal.
+  const lead = raw.slice(0, 300).replace(/^\s*(?:(?:no+|nah+|nope|ok(?:ay)?|hmm+|actually|but|so|sorry)\s*[,.!]+\s*)+(?=\S)/i, "");
+  const parts = lead.split(/[.!?;,]+|\s+(?:can you|could you|please|instead|so|and|but)\s+/i).map((p) => p.trim()).filter(Boolean);
   const head = words((parts[0] ?? "").replace(/\bdon[’']?t\b/gi, "dont"));
   const rest = words(parts.slice(1).join(" "));
   if (!head) return undefined;
@@ -284,6 +288,13 @@ export function rejectAsk(raw: string): RejectAsk | undefined {
   if (!name || /^(?:it|this|that|these|those|them|ye|yeh|wo|woh|that one|this one|any of these)$/.test(name)) return undefined;
   const tail = head.slice(head.indexOf(name) + name.length);
   return { name, more: MORE_WORDS.test(`${tail} ${rest}`), pointed };
+}
+
+/** Round 19: the words after a refusal by name ("No, I don't want X. Some other burger." -> "some other burger"). */
+export function rejectRest(raw: string, name: string): string {
+  const t = words(raw.slice(0, 300).replace(/\bdon[’']?t\b/gi, "dont"));
+  const i = t.indexOf(name);
+  return i < 0 ? "" : t.slice(i + name.length).replace(/^\s*(?:one|wala|wali|please|pls)\b/, "").trim();
 }
 
 /** True when the words name an ingredient, diet or allergen rule rather than a dish ("no onion", "no kanda"). */

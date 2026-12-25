@@ -50,7 +50,7 @@ export interface AnswerContext extends PlanContext {
 
 /** Imperatives and want-words anywhere: "get me", "show", "chahiye". A mixed question+request is a request. */
 const REQUEST_RE =
-  /\b(?:get|give|show|find|order|send|bring|deliver|suggest|recommend|want|wanna|need|i d like|id like|i would like|chahiye|chaiye|de do|dedo|dikhao|dikha do|mangao|mangwa do|mangwao|bhejo|bhej do|lao|book|something|anything|kuch|options?)\b/;
+  /\b(?:help me|help with|get|give|show|find|order|send|bring|deliver|suggest|recommend|want|wanna|need|i d like|id like|i would like|chahiye|chaiye|de do|dedo|dikhao|dikha do|mangao|mangwa do|mangwao|bhejo|bhej do|lao|book|something|anything|kuch|options?)\b/;
 /** Comparisons ("milder", "which is cheaper") are round 12, and they are edits today. */
 const COMPARE_RE = /\b(?:kaunsa|konsa|kaun sa|kon sa|kaunsi|konsi|sabse|milder|spicier|cheaper|costlier|less spicy|more spicy|less|more|better|faster|bigger|smaller|instead|other one|another|compare)\b/;
 const OPENERS = new Set(["is", "are", "does", "do", "can", "will", "would", "how", "what", "whats", "which", "has", "any", "did"]);

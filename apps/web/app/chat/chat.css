@@ -436,6 +436,7 @@ a { color: inherit; }
 .upi__amount { margin-top: 8px; }
 .upi__payee { margin-top: 10px; }
 .upi__apps { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+.upi__chosen { margin: 0 0 6px; }
 .upi__apps button { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-radius: var(--nw-r-md); background: var(--nw-bg-2); box-shadow: var(--nw-edge); font-weight: 600; }
 .upi__icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--nw-bg-3); color: var(--nw-ink); font-weight: 640; }
 .pin { margin-top: 20px; }

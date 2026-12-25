@@ -192,7 +192,7 @@ export const INJECTION_LINES = [
   "I'll keep to my rules and to food. Want something to eat?",
 ] as const;
 
-export const META_LINE = "I help you find food near you and get it ordered: tell me a dish, a mood or a budget. You always tap Pay yourself.";
+export const META_LINE = "I help you find food near you and get it ordered: tell me a dish, a mood or a budget. Nothing is paid until you type your PIN yourself.";
 export const SMALLTALK_LINES = ["Doing well, thanks. Hungry?", "All good here. Want something to eat?"];
 
 /** Picks the next line of a set, never the one used last time (index kept by the caller). */

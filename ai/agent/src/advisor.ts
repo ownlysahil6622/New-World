@@ -7,8 +7,9 @@ import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { isSafe, rupees, stop, type GuardedTools } from "./guard.ts";
 import { askExtras, languageContext, lastAsks, lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardSummary } from "./why.ts";
-import { foodKey, getThread, hasMore, liveCard, mainDish, moreReply, onScreen, poolCount, threadChips, type Thread } from "./thread.ts";
+import { foodKey, getThread, hasMore, moreCount, liveCard, mainDish, moreReply, onScreen, poolCount, threadChips, type Thread } from "./thread.ts";
 import { cardKey } from "./dismiss.ts";
+import { dishKey } from "./answer.ts";
 import { ackFor, composeWhy, whyAsk, foodPhrase, isRuleWord, mainOf, markersFor, namesDish, type RejectAsk } from "./convo.ts";
 import { annotateTrust } from "./trust.ts";
 import { normalise } from "./language/normalise.ts";
@@ -193,7 +194,7 @@ export function isWhyThis(raw: string): boolean {
   return !!whyAsk(raw);
 }
 
-const SHOW_TWO = /^(?:show (?:me )?(?:the )?(?:2|two) others?|show (?:me )?(?:the )?other (?:2|two)|(?:the )?other (?:2|two)|show (?:me )?(?:2|two) more|yes show (?:me )?the other (?:2|two)|want the other (?:2|two))$/;
+const SHOW_TWO = /^(?:show (?:me )?(?:the )?(?:1|one) other|show (?:me )?the other one|show (?:me )?(?:the )?(?:2|two) others?|show (?:me )?(?:the )?other (?:2|two)|(?:the )?other (?:2|two)|show (?:me )?(?:2|two) more|yes show (?:me )?the other (?:2|two)|want the other (?:2|two))$/;
 export function isShowTwo(raw: string): boolean {
   return SHOW_TWO.test(clean(raw));
 }
@@ -323,7 +324,7 @@ function closerFor(tools: GuardedTools, rest: number): string {
     rest === 2 ? ["Want the other two?", "Two more below if you'd like a choice.", "Or one of the two below?"]
     : rest === 1 ? ["Want the other one?", "There's one more below."]
     : rest > 2 ? [`Want to hear about the other ${rest}?`, `${rest} more below.`]
-    : ["Want to order it?", "Shall I open the bill?"];
+    : ["Want the details?", "Say something else for another."];
   for (let i = 0; i < list.length; i++) {
     const c = list[(v + i) % list.length]!;
     if (!(a.lastSpoken ?? "").endsWith(c)) return c;
@@ -368,6 +369,8 @@ export interface RejectHit {
   reply?: AgentReply;
   /** The words for "No Kanda Bhaji Burger, then." */
   said: string;
+  /** Round 19: refused by name though not on screen; the turn goes on with these words (the rest of the sentence). */
+  continueWith?: string;
 }
 
 /**
@@ -392,6 +395,25 @@ export function rejectNamed(ctx: PlanContext, ask: RejectAsk): RejectHit | undef
   }
   if (hits.length) return undefined;
   const gone = (a.rejected ?? []).find((r) => namesDish(ask.name, r.name));
+  if (!gone && (many || !isRuleWord(ask.name, tools.customer.tasteProfile.spiceLevel))) {
+    // Round 19 (0008 #8): a dish refused by name that is not on screen (or never was): every dish of that name
+    // near you stays out for the thread, whichever kitchen makes it, unless a kitchen was named.
+    const menu = tools.lookupDish(ask.name, { openNow: false, limit: 30 }).filter((h) => namesDish(ask.name, h.dish.name));
+    if (menu.length) {
+      const kitchen = menu.find((h) => namesDish(h.restaurant.name, ask.name.replace(/^.*?\b(?:from|at)\b/, "")) && /\b(?:from|at)\b/.test(ask.name));
+      const keys = kitchen ? [`${dishKey(kitchen.dish.name)}@${kitchen.restaurant.id}`] : [...new Set(menu.map((h) => dishKey(h.dish.name)))];
+      const said = saidName(ask.name, menu[0]!.dish.name);
+      a.rejected = [...(a.rejected ?? []).filter((r) => !keys.includes(r.key)), ...keys.map((key) => ({ key, name: said }))];
+      tools.state.dismissed ??= new Set();
+      if (!kitchen) for (const k of keys) tools.state.dismissed.add(k);
+      const rest = (ask.rest ?? "").trim();
+      const p = rest ? parseRequest(rest, tools.customer.tasteProfile.spiceLevel) : undefined;
+      const th = getThread(tools);
+      if (p && p.kind === "order" && (p.keywords.length || p.dishForms?.length || p.budgetPaise || p.diet)) return { said, continueWith: rest };
+      if (th && th.food) return { said, continueWith: foodPhrase(th.request) ?? th.topic };
+      return { said, reply: { text: `OK, no ${said}. What would you like instead?`, suggestions: ["Something light", "Biryani", "Surprise me"] } };
+    }
+  }
   if (!gone) {
     // "Not the paneer one" with no such card on screen: ask, never guess (and never read it as a diet rule).
     if (ask.pointed && screen.length && !isRuleWord(ask.name, tools.customer.tasteProfile.spiceLevel)) {
@@ -629,6 +651,14 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
       spokenLead = o === "Top of the list:" ? "My pick is" : o;
       pick = pickLine(tools, hero, o, prevText, turn);
     }
+    // Round 19 polish: "what's the cheapest burger?" leads with the cheapest (the list is ranked by total,
+    // so the hero is the floor), its ₹ from the card's own quote. Never "Yes, 118 burgers near you."
+    if (req?.cheapest && !asked && !again) {
+      const what = foodPhrase(req, { plural: false }) ?? "dish";
+      head = "";
+      pick = `The cheapest ${what} near you is ${nameFrom(tools, hero)}, ${rupees(hero.bill.grandTotalPaise)} all in.`;
+      spokenLead = `The cheapest ${what} is`;
+    }
     // What every card is ("These are veg, under ₹200") only when the acknowledgement did not just say it.
     let sum = ackSaid ? "" : summaryOf(ctx, cards, reply.text);
     // Round 18 review: "Here are 5 veg burgers." rather than "Here are 5 burgers. ... These are veg."
@@ -713,9 +743,22 @@ function untrack(tools: GuardedTools, cut: OptionCard[], kept: OptionCard[]): vo
   for (const id of ids) th.shown?.delete(id);
 }
 
+/** Round 19: the one-pick chip names the real count left ("Show 1 other"); none when nothing is left. */
+export function othersChip(ctx: PlanContext): string | undefined {
+  const st = ctx.tools.state;
+  const pick = onScreen(ctx.tools)[0];
+  const n = moreCount(ctx, 2) || Math.min(2, (adv(st).others ?? []).filter((c) => st.options.has(c.optionId) && c.optionId !== pick?.optionId).length);
+  return n >= 2 ? "Show 2 others" : n === 1 ? "Show 1 other" : undefined;
+}
+
+function onePickChips(ctx: PlanContext): string[] {
+  const o = othersChip(ctx);
+  return o ? ["Why this?", o] : ["Why this?", "Something else"];
+}
+
 /** Chips for an advisor answer: Why this? · Show more (only when there is more) · one refine. */
 export function advisorChips(ctx: PlanContext, reply: AgentReply): string[] {
-  if (reply.onePick) return [...ONE_PICK_CHIPS];
+  if (reply.onePick) return onePickChips(ctx);
   const chips = ["Why this?"];
   if (!reply.count && hasMore(ctx)) chips.push("Show more");
   const refine = threadChips(ctx, reply.options ?? []).find((c) => /^(?:Milder|Cheaper)$/.test(c));
@@ -833,7 +876,7 @@ export function onePickReply(ctx: PlanContext, raw: string, opts: OnePickOpts): 
     runnerUps: [],
     onePick: true,
     spoken: spokenFor(tools, card, "Want to know why, or see 2 others?", "I'd get"),
-    suggestions: [...ONE_PICK_CHIPS],
+    suggestions: onePickChips(ctx),
     ...(filtered ? { filtered } : {}),
   };
 }
@@ -876,7 +919,7 @@ export function whyThisReply(ctx: PlanContext, card: OptionCard): AgentReply {
   const { tools } = ctx;
   const a = adv(tools.state);
   const screen = onScreen(tools);
-  const chips = screen.length <= 1 ? ["Show 2 others"] : hasMore(ctx) ? ["Show more"] : ["Something else"];
+  const chips = screen.length <= 1 ? [othersChip(ctx) ?? "Something else"] : hasMore(ctx) ? ["Show more"] : ["Something else"];
   const prior = a.why?.optionId === card.optionId ? a.why : undefined;
   const isHero = screen[0]?.optionId === card.optionId;
   const five = reasonsFor(tools, card, { top: a.top ?? [], hero: isHero ? undefined : screen[0], max: 5 });
@@ -907,7 +950,7 @@ export function whyThisReply(ctx: PlanContext, card: OptionCard): AgentReply {
     replaces: card.optionId,
     highlight: card.optionId,
     pick: isHero ? card.optionId : undefined,
-    spoken: `The ${dish}: ${spokenBody}. Want to order it?`,
+    spoken: `The ${dish}: ${spokenBody}.`,
     suggestions: chips,
   };
 }
@@ -1110,7 +1153,7 @@ export function heroSwap(ctx: PlanContext, reply: AgentReply, dismissedId: strin
     options: fresh ? [cards.find((c) => c.optionId === fresh.optionId)!, ...cards.filter((c) => c.optionId !== fresh.optionId)] : cards,
     pick: hero.optionId,
     runnerUps: cards.slice(1).map((c) => c.optionId),
-    spoken: spokenFor(tools, hero, cards.length > 1 ? "Want the others?" : "Want to order it?", "Then try"),
+    spoken: spokenFor(tools, hero, cards.length > 1 ? "Want the others?" : "Want the details?", "Then try"),
   };
   // Two in a row: one question (0013). 0007's reason actions stay on the wire (they re-rank without teaching
   // the profile, and round 11 holds them); the advisor UI shows the ask's chips in their place.

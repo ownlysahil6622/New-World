@@ -174,7 +174,8 @@ function signatureDish(r: CatalogueRestaurant, vegOnly: boolean): { name: string
 
 // ---------- The panel ----------
 
-export type ExploreView = { tab: "browse"; restaurantId?: string } | { tab: "orders" };
+/** Round 19: `dishId` opens that dish's detail sheet on its menu (an answer's "See it"). */
+export type ExploreView = { tab: "browse"; restaurantId?: string; dishId?: string } | { tab: "orders" };
 
 /** Per customer: switching profile never shows someone else's filtered menus. */
 let cached: { customerId: string; data: CatalogueResponse } | null = null;
@@ -273,6 +274,17 @@ export function Explore({
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
   }, [view.tab, restaurant?.id]);
+  // Round 19: "See it" on a named-dish answer opens that dish's sheet, once, when the menu has loaded.
+  const wantDish = view.tab === "browse" ? view.dishId : undefined;
+  const shownDish = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!restaurant || !wantDish || shownDish.current === wantDish) return;
+    const d = restaurant.dishes.find((x) => x.id === wantDish);
+    if (!d) return;
+    shownDish.current = wantDish;
+    openDish(restaurant, d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant, wantDish]);
 
   const back = () => {
     if (restaurant) {

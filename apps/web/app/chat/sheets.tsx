@@ -5,6 +5,7 @@ import { useDialog } from "./a11y";
 import type { Payment } from "@newworld/orders/types";
 import { rupees } from "../../lib/format";
 import { ActionBar } from "./orb";
+import { upiStartStep } from "./act";
 
 /**
  * Bottom sheet: focus moved in and kept inside, Escape to close, focus returned on close.
@@ -59,14 +60,18 @@ type Step = "app" | "pin" | "processing";
 
 export function UpiSheet({
   payment,
+  app: said,
   onCancel,
   onResult,
 }: {
   payment: Payment;
+  /** Round 19 (decision 0014): the app the customer named ("pay with app A"). The sheet opens at the PIN step. */
+  app?: "A" | "B" | "C";
   onCancel: () => void;
   onResult: (outcome: "success" | "failure") => void;
 }) {
-  const [step, setStep] = useState<Step>("app");
+  const [app, setApp] = useState<"A" | "B" | "C" | undefined>(said);
+  const [step, setStep] = useState<Step>(upiStartStep(said));
   // The 4 digits live only in this component's state. Never stored, never sent.
   const [digits, setDigits] = useState("");
 
@@ -123,7 +128,13 @@ export function UpiSheet({
         <ul className="upi__apps" aria-label="Choose a UPI app (simulated)">
           {["A", "B", "C"].map((x) => (
             <li key={x}>
-              <button type="button" onClick={() => setStep("pin")}>
+              <button
+                type="button"
+                onClick={() => {
+                  setApp(x as "A" | "B" | "C");
+                  setStep("pin");
+                }}
+              >
                 <span className="upi__icon" aria-hidden="true">
                   {x}
                 </span>
@@ -134,7 +145,15 @@ export function UpiSheet({
         </ul>
       )}
       {step === "pin" && (
-        <div className="pin">
+        <div className="pin" data-app={app}>
+          {app && (
+            <p className="t-caption ink3 upi__chosen">
+              UPI app {app} ·{" "}
+              <button type="button" className="btn--text btn--inline" onClick={() => (setDigits(""), setStep("app"))}>
+                Change
+              </button>
+            </p>
+          )}
           <p className="t-label" id="pin-label">
             Enter any 4 digits (simulated)
           </p>

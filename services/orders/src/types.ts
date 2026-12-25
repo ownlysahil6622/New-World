@@ -646,6 +646,12 @@ export interface AgentReply {
   ask?: { question: string; options: { label: string; text: string }[] };
   /** Round 16: at most 2 sentences for voice: the pick, one reason, then a question. */
   spoken?: string;
+  /**
+   * Round 19 (decision 0014): what the screen should do next, said by the customer in words.
+   * "order": open the bill for that card (never pays). "pay": open the UPI sheet, with `app` pre-chosen
+   * so it sits at the PIN step. The PIN is only ever typed by the customer; nothing here can pay.
+   */
+  act?: { kind: "order"; optionId: string } | { kind: "pay"; app?: "A" | "B" | "C" };
 }
 
 /** Round 13: see AgentReply.close. Every number comes from the quote `quoteId`; the bill uses the same quote. */

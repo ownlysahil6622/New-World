@@ -14,7 +14,9 @@ import { INTENT_SCHEMA, INTENT_SYSTEM_PROMPT, describePrevious, escalationReason
 import { costUsd, LlmFallback } from "./llm.ts";
 import { groupCap, languageContext, mergeFollowUp, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardFacts, claimedSpice, SPICE_WORDS } from "./why.ts";
+import { INGREDIENT_WORDS } from "./language/ingredients.ts";
 
+const INGREDIENT_SET: ReadonlySet<string> = new Set(INGREDIENT_WORDS);
 const SPICE_LEVEL_OF: Record<string, number> = { "no spice": 0, "spice-free": 0, mild: 1, medium: 2, "medium spice": 2, hot: 3, "very hot": 4 };
 
 /**
@@ -36,6 +38,10 @@ export function mergeWithLocal(model: ParsedRequest, local: ParsedRequest, prev:
   if (out.kind === "order" || (out.kind === "unknown" && local.kind === "order")) {
     out.kind = "order";
     if (!out.keywords.length && local.keywords.length) out.keywords = local.keywords;
+    // Round 19 (0008 #9): an ingredient the customer said ("veg with paneer") always constrains the search,
+    // whatever the model read. Only ingredient words from the customer's own words are added.
+    const said = local.keywords.filter((k) => INGREDIENT_SET.has(k) && !out.keywords.includes(k) && !(out.excludeKeywords ?? []).includes(k));
+    if (said.length) out.keywords = [...out.keywords, ...said];
     if (!out.people && local.people) out.people = local.people;
     if (!out.budgetPaise && local.budgetPaise) out.budgetPaise = local.budgetPaise;
     out.spice ??= local.spice;
