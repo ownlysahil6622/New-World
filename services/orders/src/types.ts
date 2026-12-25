@@ -508,8 +508,21 @@ export interface CardDish {
 }
 
 /** One of the (usually two) suggestions. Every number is hydrated from a Quote, never from model text. */
+/** Round 16 (decision 0013 §4): one reason to trust a card. Built from data only; no evidence, no reason. */
+export interface Reason {
+  kind: "top_nearby" | "known_for" | "taste" | "loved" | "fast" | "value" | "contrast" | "near";
+  /** Short bold claim, e.g. "Known for it". */
+  claim: string;
+  /** The number or source behind it, e.g. "1 in 3 orders here (sample)". */
+  evidence: string;
+  /** A near miss ("a bit milder than you like"): always shown, never hidden. */
+  near?: boolean;
+}
+
 export interface OptionCard {
   optionId: string; // "opt_..."
+  /** Round 16: up to 3 (5 after "Why this?"), strongest first. A runner-up's first is its contrast with the hero. */
+  reasons?: Reason[];
   quoteId: string;
   restaurant: { id: string; name: string; area: string };
   /** Short title, e.g. "Chicken dum biryani for two". */
@@ -621,6 +634,18 @@ export interface AgentReply {
   thread?: ThreadAnchor | null;
   /** Round 13: set on a "more" reply (a batch appended under the list, or the honest "that's all"). */
   more?: { requested: number; added: number; totalNearby: number };
+  /** Round 16 (decision 0013 §7): the hero optionId; always options[0] when set. */
+  pick?: string;
+  /** Round 16: ordered optionIds after the hero (options[1..]). */
+  runnerUps?: string[];
+  /** Round 16: the N the customer asked for ("5 burgers"), honoured; absent when none was said. */
+  count?: number;
+  /** Round 16: true for "which one should I try?" replies: exactly one card. */
+  onePick?: boolean;
+  /** Round 16: cold start ("What are you in the mood for?"): no cards; each option's `text` is sent when tapped. */
+  ask?: { question: string; options: { label: string; text: string }[] };
+  /** Round 16: at most 2 sentences for voice: the pick, one reason, then a question. */
+  spoken?: string;
 }
 
 /** Round 13: see AgentReply.close. Every number comes from the quote `quoteId`; the bill uses the same quote. */
