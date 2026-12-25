@@ -2,10 +2,11 @@
 // name ending in "." never doubles the full stop. Real seed, Wed 19:30 IST, rules mode.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { AgentReply, OrdersService } from "@newworld/orders/types";
+import type { AgentReply, OptionCard, OrdersService } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
 import { GuardedTools, newConversation, stop, tidyStops } from "../src/guard.ts";
 import { collectHits, parseRequest } from "../src/rules.ts";
+import { EVIDENCE_MAX, TOP_MIN_COUNT, ahead, dishForm, formPool, topNearby, trustStrength } from "../src/reasons.ts";
 
 const NOW = new Date("2026-12-23T19:30:00+05:30");
 
@@ -58,5 +59,101 @@ test("a name that ends in '.' takes no second full stop, on screen or spoken", a
   for (const t of ["show me burgers from Mumbai Vada Pav Co.", "which one should I try?", "why this?"]) {
     const r = await say(t);
     for (const line of [r.text, r.spoken ?? ""]) assert.doesNotMatch(line, /(?<!\.)\.\.(?!\.)/, line);
+  }
+});
+
+// --- Fix round (Sahil: "fix them") ---
+
+async function talkTo(customerId = "cus_demo2") {
+  const orders = await realOrders();
+  const agent = createAgent(orders, { mode: "rules", now: () => NOW, onTurn: () => {} });
+  let conv: string | undefined;
+  const say = async (text: string): Promise<AgentReply> => {
+    const r = await agent.handleTurn({ customerId, conversationId: conv, input: { type: "text", text } });
+    conv = r.conversationId;
+    return r.reply;
+  };
+  const tools = () => new GuardedTools(orders, orders.getCustomer(customerId)!, newConversation(customerId));
+  return { say, orders, tools };
+}
+
+test("trust ties: a rating tie goes to the dish more people rated; still tied, nobody is top", () => {
+  assert.equal(ahead({ rating: 4.8, ratingCount: 956 }, { rating: 4.8, ratingCount: 120 }), true);
+  assert.equal(ahead({ rating: 4.8, ratingCount: 120 }, { rating: 4.8, ratingCount: 956 }), false);
+  assert.equal(ahead({ rating: 4.8, ratingCount: 500 }, { rating: 4.8, ratingCount: 500 }), false, "a full tie: nobody is ahead");
+  assert.equal(ahead({ rating: 4.9, ratingCount: 101 }, { rating: 4.8, ratingCount: 3000 }), true, "the rating comes first");
+});
+
+test("trust ties: every top-rated-nearby burger and biryani is strictly ahead of its whole form pool, and says what earned it", async () => {
+  const { tools } = await talkTo();
+  const t = tools();
+  for (const form of ["burger", "biryani"]) {
+    const pool = formPool(t, form).filter((d) => d.rating !== undefined && (d.ratingCount ?? 0) >= TOP_MIN_COUNT);
+    // A dish is ranked in its own form ("Double Egg Omelette Burger" is an omelette).
+    const tops = pool.filter((d) => dishForm(d.name) === form && topNearby(t, d));
+    assert.equal(tops.length <= 1, true, `${form}: one top at most`);
+    for (const d of tops) {
+      for (const x of pool) if (x.id !== d.id) assert.ok(ahead(d, x), `${d.name} vs ${x.name}`);
+      const r = topNearby(t, d)!;
+      const tied = pool.some((x) => x.id !== d.id && x.rating === d.rating);
+      assert.match(r.evidence, tied ? new RegExp(`^${d.rating} from [\\d,]+ \\(sample\\)$`) : new RegExp(`^${d.rating}, top of ${pool.length} \\(sample\\)$`));
+      assert.ok(r.evidence.length <= EVIDENCE_MAX, r.evidence);
+    }
+  }
+});
+
+test("trust: 'Hey, I would like to get a burger today' leads with a card that carries a trust reason", async () => {
+  const { say, tools } = await talkTo();
+  const r = await say("Hey, I would like to get a burger today");
+  const hero = r.options![0]!;
+  assert.ok(hero.reasons?.some((x) => x.kind === "top_nearby" || x.kind === "known_for"), JSON.stringify(hero.reasons));
+  assert.ok(trustStrength(tools(), hero) > 0);
+  assert.match(r.text, /what they sell most|top-rated|their top-rated/);
+});
+
+test("a kitchen by name: only that kitchen, only the dish form asked, never the usual from elsewhere", async () => {
+  const cases: Array<[string, RegExp, RegExp]> = [
+    ["burger from Smash & Bun", /^Smash & Bun$/, /burger/i],
+    ["burgers from Mumbai Vada Pav Co.", /^Mumbai Vada Pav Co\.$/, /burger/i],
+    ["show me biryani from Saffron Handi Biryani", /^Saffron Handi Biryani$/, /biryani/i],
+    // Said aloud, "&" is "and" (Steve's check).
+    ["burger from smash and bun", /^Smash & Bun$/, /burger/i],
+    ["burgers from griddle and grind", /^Griddle & Grind Burgers$/, /burger/i],
+  ];
+  for (const [text, kitchen, form] of cases) {
+    const { say, orders } = await talkTo();
+    const r = await say(text);
+    assert.ok(r.options?.length, `${text}: ${r.text}`);
+    for (const o of r.options!) {
+      assert.match(o.restaurant.name, kitchen, `${text}: ${o.headline} from ${o.restaurant.name}`);
+      assert.ok(o.dishes.some((d) => form.test(orders.getDish(d.dishId)!.name)), `${text}: ${o.headline}`);
+    }
+  }
+});
+
+test("a kitchen by name with fewer than asked says how many it has; without the dish it says so and shows nothing", async () => {
+  const { say, orders } = await talkTo();
+  const r = await say("show me 7 burgers from Smash & Bun");
+  const n = r.options?.length ?? 0;
+  assert.ok(n > 0 && r.options!.every((o) => o.restaurant.name === "Smash & Bun"));
+  const has = new Set(orders.getRestaurant(r.options![0]!.restaurant.id)!.dishes.filter((d) => d.available && /burger/i.test(d.name) && !d.allergens.includes("shellfish")).map((d) => d.id));
+  if (has.size < 7) assert.match(r.text, new RegExp(`^Smash & Bun has only ${n} burgers? that fits? you\\.`), r.text);
+  const none = await (await talkTo()).say("biryani from Smash & Bun");
+  assert.equal(none.options?.length ?? 0, 0);
+  assert.match(none.text, /^Smash & Bun has no biryani that fits you\. Want to see what it does have\?$/);
+});
+
+test("the cheaper slot keeps the dish asked for: no burger beside a curry", async () => {
+  const { say, orders } = await talkTo();
+  const r = await say("butter chicken for two");
+  const mainName = (o: OptionCard) => {
+    const ds = o.dishes.map((d) => orders.getDish(d.dishId)!).filter((d) => !["bread", "drink", "side", "dessert"].includes(d.course));
+    return ds[0]?.name ?? "";
+  };
+  const hero = r.options![0]!;
+  const heroForm = dishForm(mainName(hero)) ?? "";
+  for (const o of r.options!.slice(1)) {
+    if (o.bill.grandTotalPaise <= hero.bill.grandTotalPaise * 0.85) assert.equal(dishForm(mainName(o)) ?? "", heroForm, `${o.headline} is the cheaper choice for ${hero.headline}`);
+    assert.doesNotMatch(mainName(o), /burger/i, o.headline);
   }
 });

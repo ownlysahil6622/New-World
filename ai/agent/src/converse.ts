@@ -285,6 +285,10 @@ export function foodIntent(ctx: TalkCtx, raw: string): AgentReply | undefined {
 }
 
 function openKitchens(tools: GuardedTools): Array<{ id: string; name: string; cuisines: string[] }> {
+  // Round 17: every open kitchen in range with something the customer may eat, not only those on the
+  // first search pages (a kitchen asked for by name was missed once the catalogue passed 4,000 dishes).
+  const near = tools.kitchensNearby();
+  if (near) return near.map((k) => ({ id: k.id, name: k.name, cuisines: k.cuisines }));
   const by = new Map<string, { id: string; name: string; cuisines: string[] }>();
   for (const h of collectHits(tools, { kind: "order", keywords: [], allergens: [] })) by.set(h.restaurant.id, { id: h.restaurant.id, name: h.restaurant.name, cuisines: h.restaurant.cuisines });
   return [...by.values()];
@@ -352,13 +356,15 @@ function moodReply(ctx: TalkCtx, raw: string): AgentReply {
 /** "from Thukpa Bar", "Thukpa Bar wala": the thread's food at that kitchen; if it has none, say so and offer its menu. */
 function fromRestaurant(ctx: TalkCtx, raw: string): AgentReply | undefined {
   const { tools } = ctx;
-  const t = ` ${clean(raw)} `;
+  // "Smash and Bun" said aloud is "Smash & Bun" on the menu: "and" never decides a kitchen's name.
+  const noAnd = (x: string) => x.replace(/ (?:and|n) /g, " ");
+  const t = noAnd(` ${clean(raw)} `);
   if (!/\b(?:from|at|wala|wali|waala|se|ka|ki|ke)\b/.test(t)) return undefined;
   const ks = openKitchens(tools);
   let hit: { id: string; name: string } | undefined;
   let best = 0;
   for (const k of ks) {
-    const nt = clean(k.name).split(" ").filter(Boolean);
+    const nt = noAnd(` ${clean(k.name)} `).split(" ").filter(Boolean);
     const full = ` ${nt.join(" ")} `;
     if (t.includes(full) && nt.join(" ").length > best) {
       hit = k;
@@ -371,22 +377,31 @@ function fromRestaurant(ctx: TalkCtx, raw: string): AgentReply | undefined {
     const m = /\b(?:from|at) ([a-z]+(?: [a-z]+)?)\s*$/.exec(t.trim());
     if (m) {
       const ws = m[1]!.split(" ").filter((w) => w.length >= 4 && !NAME_FILLERS.has(w));
-      const cand = ks.filter((k) => ws.length && ws.every((w) => clean(k.name).split(" ").includes(w)));
+      const cand = ks.filter((k) => ws.length && ws.every((w) => noAnd(` ${clean(k.name)} `).split(" ").includes(w)));
       if (cand.length === 1) hit = cand[0];
     }
   }
   if (!hit) return undefined;
   const th = getThread(tools);
-  const base: ParsedRequest = th ? { ...th.request } : { kind: "order", keywords: [], allergens: [] };
+  // Round 17: the food said in the same breath wins ("burgers from Mumbai Vada Pav Co."): the kitchen's
+  // name is taken out first, so its own words ("vada pav") are never read as the dish.
+  const name = noAnd(` ${clean(hit.name)} `).trim();
+  const rest = ` ${t} `.replace(` ${name} `, " ").replace(/\b(?:from|at|wala|wali|waala|se|ka|ki|ke)\b/g, " ").replace(/\s+/g, " ").trim();
+  const own = rest && hasFoodSignal(rest) ? parseRequest(rest, tools.customer.tasteProfile.spiceLevel, ctx.lang) : undefined;
+  const saidFood = own && own.kind === "order" && (own.keywords.length || own.dishForms?.length || own.named?.length) ? own : undefined;
+  const whole = /^(?:show |see )?(?:the )?(?:menu|everything|anything|all|all dishes|dishes|food|what it has)$/.test(rest);
+  const base: ParsedRequest = saidFood ?? (th && !whole ? { ...th.request } : { kind: "order", keywords: [], allergens: [] });
   const req: ParsedRequest = { ...base, kind: "order", onlyRestaurantIds: [hit.id], cheaper: false, different: false };
   const plan = planCandidates(ctx, req);
   if (plan.candidates.length) return replyForRequest(ctx, req);
-  const what = th?.food ? th.noun : "dishes";
+  const asked = saidFood ?? (th?.food ? th.request : undefined);
+  const what = saidFood ? (saidFood.dishForms?.[0] ?? saidFood.named?.[0] ?? saidFood.keywords[0]!) : th?.food ? th.noun : "dishes";
   const open: ParsedRequest = { kind: "order", keywords: [], allergens: [], onlyRestaurantIds: [hit.id] };
   if (!planCandidates(ctx, open).candidates.length) return { text: `${hit.name} has nothing right now that fits you.`, suggestions: foodChips(ctx) };
-  if (th) {
-    th.offers = [{ label: clean(`show ${hit.name}`), kind: "switch", request: open }, { label: "keep these", kind: "keep" }];
-    return { text: `${hit.name} has no ${what} that fit you. Want to see what it does have?`, suggestions: [`Show ${hit.name}`, "Keep these"] };
+  if (th || asked) {
+    if (th) th.offers = [{ label: clean(`show ${hit.name}`), kind: "switch", request: open }, { label: "keep these", kind: "keep" }];
+    // Nothing from another kitchen, and nothing else from this one, without a yes.
+    return { text: `${hit.name} has no ${what} that fits you. Want to see what it does have?`, suggestions: th ? [`Show ${hit.name}`, "Keep these"] : [`Menu from ${hit.name}`, "Something else"] };
   }
   return replyForRequest(ctx, open);
 }

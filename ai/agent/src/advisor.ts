@@ -363,7 +363,15 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   if (!asked && cards.length === ADVISE_CARDS) {
     const h = cards[0]!.bill.grandTotalPaise;
     const cheaper = (c: OptionCard) => c.bill.grandTotalPaise <= h * 0.85;
-    const low = all.slice(ADVISE_CARDS).filter(cheaper).sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0];
+    // Round 17: the cheaper choice keeps the dish asked for: the same dish form as the hero (a burger for a
+    // burger), or, when the hero has no form (a curry), a dish with no other form. Never a burger for a curry.
+    const formOf = (c: OptionCard) => {
+      const d = mainDish(tools, c);
+      return d ? dishForm(d.name) ?? "" : undefined;
+    };
+    const heroForm = formOf(cards[0]!);
+    const relative = (c: OptionCard) => heroForm === undefined || formOf(c) === heroForm;
+    const low = all.slice(ADVISE_CARDS).filter((c) => cheaper(c) && relative(c)).sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0];
     if (low && !cards.slice(1).some(cheaper)) cards[cards.length - 1] = low;
   }
   // Decision 0008: a dish the customer loved keeps one row when it fits the ask (never the hero).
@@ -399,7 +407,12 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
     else if (asked) {
       const noun = nounOf(tools, cards, n);
       if (asked > COUNT_CAP && all.length >= COUNT_CAP) head = `${COUNT_CAP} at a time, say more for the rest.`;
-      else if (n < asked) head = n === 1 ? `Only 1 ${noun} fits near you.` : `Only ${n} ${noun} fit near you.`;
+      else if (n < asked) {
+        // Round 17: a kitchen asked for by name says how many it has, and nothing comes from elsewhere.
+        const only = (st.lastRequest as ParsedRequest | undefined)?.onlyRestaurantIds;
+        const at = only?.length === 1 ? cards[0]!.restaurant.name : undefined;
+        head = at ? `${at} has only ${n} ${n === 1 ? noun.replace(/s$/, "") : noun} that ${n === 1 ? "fits" : "fit"} you.` : n === 1 ? `Only 1 ${noun} fits near you.` : `Only ${n} ${noun} fit near you.`;
+      }
       else head = `Here ${n === 1 ? "is" : "are"} ${n} ${noun}.`;
     }
     const pick = again ? `Still ${nameFrom(tools, hero)} for you.` : asked ? stop(`My pick is ${nameFrom(tools, hero)}`) : opener(tools, hero);

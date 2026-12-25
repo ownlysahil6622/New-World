@@ -10,6 +10,7 @@ import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
 import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
+import { dishTrust } from "./reasons.ts";
 import { ist, openAt } from "./nudge.ts";
 
 // ---------------------------------------------------------------------------
@@ -610,7 +611,20 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   // row is its cheapest fitting meal and the list starts at the true floor. Otherwise best fit first.
   const better = req.cheapest
     ? (a: Candidate, b: Candidate) => a.estPaise - b.estPaise || b.score - a.score
-    : (a: Candidate, b: Candidate) => b.score - a.score || a.estPaise - b.estPaise;
+    : (a: Candidate, b: Candidate) => b.score - a.score || trustOf(b) - trustOf(a) || a.estPaise - b.estPaise;
+  // Round 17: dishes a kitchen fits equally well (a burger house's ten burgers all score the same) are
+  // told apart by trust (decision 0013): the one rated top nearby, then the one it is known for. Before,
+  // the first in search order won the tie and the hero rarely carried a trust reason.
+  const trustMemo = new Map<string, number>();
+  const trustOf = (c: Candidate): number => {
+    const l = c.lines.find((x) => !x.side && !["bread", "drink", "side", "dessert"].includes(x.hit.dish.course)) ?? c.lines[0]!;
+    const id = l.hit.dish.id;
+    if (!trustMemo.has(id)) {
+      const d = tools.dish(id);
+      trustMemo.set(id, d ? dishTrust(tools, d) : 0);
+    }
+    return trustMemo.get(id)!;
+  };
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
   const all: Candidate[] = [];
@@ -761,7 +775,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       else if (softBudget && est > softBudget) score -= 2;
       const cand = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
       scored.push(cand);
-      if (!best || (req.cheapest ? better(cand, best) < 0 : score > best.score)) best = cand;
+      if (!best || (req.cheapest ? better(cand, best) < 0 : score > best.score + 1e-9 || (Math.abs(score - best.score) <= 1e-9 && trustOf(cand) > trustOf(best)))) best = cand;
     }
     all.push(...scored);
     for (const c of scored) {
@@ -875,6 +889,23 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
   const usualRests = new Set(tools.getUsuals().map((u) => u.restaurantId));
   const pool = plan.candidates.filter((c) => !exclude.has(c.restaurantId));
   let order: Candidate[] = pool;
+  // Round 17: a kitchen asked for by name ("burgers from Benne Crust") shows that kitchen's fitting dishes,
+  // one row per main dish, as many as asked: the two-rows-per-place rule is for lists across kitchens.
+  const onlyR = new Set(plan.req.onlyRestaurantIds ?? []);
+  if (onlyR.size && max > 1) {
+    const seenMain = new Set<string>();
+    for (const c of plan.all ?? pool) {
+      if (cards.length >= max || !onlyR.has(c.restaurantId) || exclude.has(c.restaurantId)) continue;
+      const k = mainKey(c);
+      if (seenMain.has(k)) continue;
+      const card = quoteCandidate(tools, plan, c, usualRests);
+      if (card) {
+        seenMain.add(k);
+        cards.push(card);
+      }
+    }
+    return cards;
+  }
   if (max > 2) {
     const chosen = pool.slice(0, max);
     // Only a near-the-cut candidate may be swapped in, so variety never brings in a weak meal.
@@ -1244,7 +1275,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
-  if (usual && options.length && !different && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
+  if (usual && options.length && !different && !parsed.onlyRestaurantIds?.length && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
     const card = usualCard(tools, usual);
     const fits =
       card &&

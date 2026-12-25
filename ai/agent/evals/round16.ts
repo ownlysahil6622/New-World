@@ -108,6 +108,29 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     return orders.getDish((mains[0] ?? card.dishes[0])!.dishId);
   };
 
+  // Every available dish of a form this customer may eat, open and in range: from the kitchens' own menus
+  // when the service lists kitchens (the real one), else the menu search. Diet and allergy checked here.
+  const RANK = { veg: 0, egg: 1, non_veg: 2 } as const;
+  const formPools = new Map<string, Dish[]>();
+  const formPoolOf = (form: string): Dish[] => {
+    if (formPools.has(form)) return formPools.get(form)!;
+    const re = new RegExp(`\\b${form}(?:s|es)?\\b`, "i");
+    const tp = customer.tasteProfile;
+    const banned = new Set([...tp.allergens, ...(st?.extraAllergens ?? [])]);
+    const diet = st?.dietOverride && RANK[st.dietOverride] < RANK[tp.diet] ? st.dietOverride : tp.diet;
+    const ok = (y: Dish) => y.available && re.test(y.name) && RANK[y.diet] <= RANK[diet] && !y.allergens.some((a) => banned.has(a)) && (!tp.jain || y.jain === true || y.tags.includes("jain")) && (!tp.vegan || (y.diet === "veg" && !y.allergens.some((a) => a === "dairy" || a === "egg")));
+    const list = (orders as { listRestaurants?: (cid: string) => Array<{ restaurant: { id: string }; openNow: boolean; inRange: boolean }> }).listRestaurants;
+    const out = new Map<string, Dish>();
+    if (typeof list === "function") {
+      for (const k of list.call(orders, c.customerId)) if (k.inRange && k.openNow) for (const y of orders.getRestaurant(k.restaurant.id)?.dishes ?? []) if (ok(y)) out.set(y.id, y);
+    } else {
+      for (const course of ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"] as const)
+        for (const h of orders.searchMenu({ customerId: c.customerId, text: form, courses: [course], limit: 50 })) if (h.dish.available && re.test(h.dish.name)) out.set(h.dish.id, h.dish);
+    }
+    formPools.set(form, [...out.values()]);
+    return formPools.get(form)!;
+  };
+
   // --- A4: every reason on every turn, re-verified. ---
   const verify = (card: OptionCard, x: Reason, i: number, all: Reason[], snap: Snap): string | undefined => {
     if (x.claim.length > 18) return `claim over 18: "${x.claim}"`;
@@ -120,17 +143,26 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     const hero = snap.hero;
     switch (x.kind) {
       case "top_nearby": {
+        // Round 17: "4.8, top of 27 (sample)" when the rating alone is ahead; "4.8 from 956 (sample)" when the
+        // number of ratings broke a rating tie. Re-checked against the whole form pool, not a capped search.
         const m = /^([\d.]+), top of (\d+) \(sample\)$/.exec(x.evidence);
-        if (!m || Number(m[1]) !== d.rating || (d.ratingCount ?? 0) < 100) return `top_nearby rating: ${x.evidence} vs ${d.rating}/${d.ratingCount}`;
+        const t = /^([\d.]+) from ([\d,]+k?) \(sample\)$/.exec(x.evidence);
+        const said = m ?? t;
+        if (!said || Number(said[1]) !== d.rating || (d.ratingCount ?? 0) < 100) return `top_nearby rating: ${x.evidence} vs ${d.rating}/${d.ratingCount}`;
         const form = dishForm(d.name);
         if (!form) return "top_nearby on a dish with no form";
-        const re = new RegExp(`\\b${form}(?:s|es)?\\b`, "i");
-        const pool = new Map<string, Dish>();
-        for (const course of ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"] as const)
-          for (const h of orders.searchMenu({ customerId: c.customerId, text: form, courses: [course], limit: 50 })) if (h.dish.available && re.test(h.dish.name) && h.dish.rating !== undefined && (h.dish.ratingCount ?? 0) >= 100) pool.set(h.dish.id, h.dish);
-        if (Number(m[2]) !== pool.size || pool.size < 3) return `top_nearby set: said ${m[2]}, found ${pool.size}`;
-        const higher = [...pool.values()].find((p) => p.id !== d.id && p.rating! >= d.rating!);
-        if (higher) return `top_nearby but ${higher.name} is rated ${higher.rating}`;
+        const pool = formPoolOf(form).filter((p) => p.rating !== undefined && (p.ratingCount ?? 0) >= 100);
+        if (pool.length < 3 || !pool.some((p) => p.id === d.id)) return `top_nearby set: found ${pool.length}`;
+        if (m) {
+          if (Number(m[2]) !== pool.length) return `top_nearby set: said ${m[2]}, found ${pool.length}`;
+          const higher = pool.find((p) => p.id !== d.id && p.rating! >= d.rating!);
+          if (higher) return `top_nearby but ${higher.name} is rated ${higher.rating}`;
+          return undefined;
+        }
+        const n = d.ratingCount!.toLocaleString("en-IN");
+        if (t![2] !== (n.length <= 6 ? n : `${Math.round(d.ratingCount! / 1000)}k`)) return `top_nearby count: ${x.evidence} vs ${d.ratingCount}`;
+        const ahead = pool.find((p) => p.id !== d.id && (p.rating! > d.rating! || (p.rating === d.rating && (p.ratingCount ?? 0) >= d.ratingCount!)));
+        if (ahead) return `top_nearby but ${ahead.name} is ${ahead.rating} from ${ahead.ratingCount}`;
         return undefined;
       }
       case "known_for": {
@@ -140,7 +172,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
           return undefined;
         }
         if (x.evidence === "top rated here (sample)") {
-          if (d.rating === undefined || (d.ratingCount ?? 0) < 50 || menu.some((y) => y.id !== d.id && (y.ratingCount ?? 0) >= 50 && (y.rating ?? 0) >= d.rating!)) return `known_for: ${d.name} is not the strict top rated here`;
+          if (d.rating === undefined || (d.ratingCount ?? 0) < 50 || menu.some((y) => y.id !== d.id && (y.ratingCount ?? 0) >= 50 && ((y.rating ?? 0) > d.rating! || (y.rating === d.rating && (y.ratingCount ?? 0) >= d.ratingCount!)))) return `known_for: ${d.name} is not the strict top rated here`;
           return undefined;
         }
         return `known_for evidence: ${x.evidence}`;
@@ -281,7 +313,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     if (chk.exactly !== undefined) {
       const want = Math.min(chk.exactly, 7);
       if (rep.count !== chk.exactly) fail(`${at} A3 count is ${rep.count}, asked ${chk.exactly}`);
-      if (opts.length !== want && !(opts.length < want && /^Only \d+/.test(rep.text))) fail(`${at} A3 ${opts.length} cards for ${chk.exactly} asked: "${rep.text}"`);
+      if (opts.length !== want && !(opts.length < want && /^Only \d+|^.+ has only \d+ /.test(rep.text))) fail(`${at} A3 ${opts.length} cards for ${chk.exactly} asked: "${rep.text}"`);
       if (chk.exactly > 7 && !/7 at a time/.test(rep.text)) fail(`${at} A3 over 7 asked and the line does not say 7 at a time`);
       const said = /^Here (?:is|are) (\d+) /.exec(rep.text);
       if (said && Number(said[1]) !== opts.length) fail(`${at} A3 says ${said[1]}, shows ${opts.length}`, "honesty");

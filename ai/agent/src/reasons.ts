@@ -7,7 +7,7 @@
 // value. A runner-up's first reason is its contrast with the hero. A near miss (a bit milder than you
 // like) is always shown, in the last slot when the card is full (decision 0004).
 import type { Dish, OptionCard, Reason } from "@newworld/orders/types";
-import { rupees, type GuardedTools } from "./guard.ts";
+import { isSafe, rupees, type GuardedTools } from "./guard.ts";
 import { mainDishId } from "./trust.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
 import type { Course } from "@newworld/orders/types";
@@ -68,7 +68,15 @@ export function formPool(tools: GuardedTools, form: string): Dish[] {
   if (hit) return hit;
   const re = new RegExp(`\\b${form}(?:s|es)?\\b`, "i");
   const byId = new Map<string, Dish>();
-  for (const h of tools.searchByCourse({ text: form }, ALL_COURSES, false)) if (h.dish.available && re.test(h.dish.name)) byId.set(h.dish.id, h.dish);
+  // Round 17: the whole set, not the first 50 search hits per course (536 burgers fill those pages, and
+  // "top of 36" would then count only the nearest). Every open kitchen in range, every dish the customer
+  // may eat (the same guard test the cart uses). Words only: nothing here becomes cartable.
+  const near = tools.kitchensNearby();
+  if (near) {
+    for (const k of near) for (const d of tools.kitchenMenu(k.id)) if (d.available && re.test(d.name) && isSafe(d, tools.customer, tools.state)) byId.set(d.id, d);
+  } else {
+    for (const h of tools.searchByCourse({ text: form }, ALL_COURSES, false)) if (h.dish.available && re.test(h.dish.name)) byId.set(h.dish.id, h.dish);
+  }
   const out = [...byId.values()];
   m.set(form, out);
   return out;
@@ -93,8 +101,16 @@ export function topNearby(tools: GuardedTools, d: Dish): Reason | undefined {
   if (!form || d.rating === undefined || (d.ratingCount ?? 0) < TOP_MIN_COUNT) return undefined;
   const set = formPool(tools, form).filter((x) => x.rating !== undefined && (x.ratingCount ?? 0) >= TOP_MIN_COUNT);
   if (set.length < TOP_MIN_SET || !set.some((x) => x.id === d.id)) return undefined;
-  if (!set.every((x) => x.id === d.id || x.rating! < d.rating!)) return undefined;
-  return { kind: "top_nearby", claim: "Top rated nearby", evidence: `${d.rating}, top of ${set.length} (sample)` };
+  // Round 17: a rating tie goes to the dish more people rated (4.8 from 956 is ahead of 4.8 from 120);
+  // still tied, nobody is top. The evidence says what earned it: the count when the count decided.
+  if (!set.every((x) => x.id === d.id || ahead(d, x))) return undefined;
+  const byCount = set.some((x) => x.id !== d.id && x.rating === d.rating);
+  return { kind: "top_nearby", claim: "Top rated nearby", evidence: byCount ? `${d.rating} from ${count(d.ratingCount!)} (sample)` : `${d.rating}, top of ${set.length} (sample)` };
+}
+
+/** Strictly ahead on ratings: a higher rating, or the same rating from more people. */
+export function ahead(d: Pick<Dish, "rating" | "ratingCount">, x: Pick<Dish, "rating" | "ratingCount">): boolean {
+  return d.rating! > x.rating! || (d.rating === x.rating && (d.ratingCount ?? 0) > (x.ratingCount ?? 0));
 }
 
 export function knownFor(tools: GuardedTools, d: Dish): Reason | undefined {
@@ -104,7 +120,7 @@ export function knownFor(tools: GuardedTools, d: Dish): Reason | undefined {
     return { kind: "known_for", claim: "Known for it", evidence: "top seller here (sample)" };
   }
   const rated = menu.filter((x) => x.rating !== undefined && (x.ratingCount ?? 0) >= KNOWN_MIN_COUNT);
-  if (d.rating !== undefined && (d.ratingCount ?? 0) >= KNOWN_MIN_COUNT && rated.length >= 2 && rated.every((x) => x.id === d.id || x.rating! < d.rating!)) {
+  if (d.rating !== undefined && (d.ratingCount ?? 0) >= KNOWN_MIN_COUNT && rated.length >= 2 && rated.every((x) => x.id === d.id || ahead(d, x))) {
     return { kind: "known_for", claim: "Known for it", evidence: "top rated here (sample)" };
   }
   return undefined;
@@ -186,6 +202,11 @@ export function contrast(tools: GuardedTools, card: OptionCard, hero: OptionCard
  * How strong a card's trust signal is, from the same tests its reasons use: 2 = top rated nearby,
  * 1 = known for it (its kitchen's top seller or top rated), 0 = neither. For choosing the hero.
  */
+/** The trust signal of one dish: top rated nearby (2), known for it (1), neither (0). */
+export function dishTrust(tools: GuardedTools, d: Dish): number {
+  return topNearby(tools, d) ? 2 : knownFor(tools, d) ? 1 : 0;
+}
+
 export function trustStrength(tools: GuardedTools, card: OptionCard): number {
   const d = main(tools, card);
   if (!d) return 0;
