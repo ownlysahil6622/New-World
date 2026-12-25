@@ -502,7 +502,10 @@ export function useFocusOnce(selector: string | null, done: () => void) {
     if (!selector) return;
     const raf = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(selector);
-      if (el) el.focus({ preventScroll: true });
+      // Someone typing keeps their cursor: the next message must land in the box (Steve's live test).
+      // The answer is still announced through the log's live region.
+      const typing = document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement;
+      if (el && !typing) el.focus({ preventScroll: true });
       doneRef.current();
     });
     return () => cancelAnimationFrame(raf);

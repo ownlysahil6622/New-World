@@ -2998,7 +2998,7 @@ function visibleCards(m: OptionsMsg): OptionCard[] {
 /** "Andhra one", "the Meghana's one": a restaurant or dish word, 4+ letters, in a short utterance. */
 /** Words that make a typed line a new request rather than a pick from the cards on screen. */
 function isFreshAsk(t: string): boolean {
-  return /\b(food|something|anything|under|below|budget|for \d|for (two|three|four|five|six)|order|want|need|get me|show me|craving|veg|vegan|jain|spicy|cheap|cheaper|dinner|lunch|breakfast|snack|people|\d{2,})\b|₹/i.test(t);
+  return /\b(food|something|anything|under|below|budget|for \d|for (two|three|four|five|six)|order|want|need|get me|show me|give me|craving|veg|vegan|jain|spicy|cheap|cheaper|dinner|lunch|breakfast|snack|people|recommend|suggest|top|list|options|others|another|more|\d+|two|three|four|five|six|seven)\b|₹/i.test(t);
 }
 
 function mentions(t: string, c: OptionCard): boolean {
