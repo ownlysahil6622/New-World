@@ -271,7 +271,7 @@ export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: stri
   }
 
   const previous = ctx.tools.state.lastRequest as ParsedRequest | undefined;
-  const lang = ctx.lang ?? languageContext(ctx.tools);
+  const lang = ctx.lang ?? languageContext(ctx.tools, ctx.clock?.());
   const spice = ctx.tools.customer.tasteProfile.spiceLevel;
   const local = mergeFollowUp(previous, parseRequest(text, spice, lang), text);
   const parsed = groupCap(

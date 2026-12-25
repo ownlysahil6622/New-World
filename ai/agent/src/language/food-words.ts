@@ -11,6 +11,7 @@ breakfast brunch lunch dinner supper nashta tiffin dessert desserts sweets mitha
 order orders ordering reorder deliver delivery delivered deliveries eta arrive arriving arrival menu menus price prices
 priced cost costs costly cheap cheaper cheapest affordable expensive budget rupees rupee rs inr bill fee fees packaging
 kitchen kitchens restaurant restaurants cafe dhaba canteen mess hotel bakery chef portion portions serving servings serves
+hygiene hygienic rating ratings reviews quantity
 plate plates bowl bowls thali combo cart checkout usual favourite favorite craving cravings crave mood comfort healthy
 health healthier light lighter heavy filling protein calories calorie carbs fibre fiber fat fats nutrition nutritious
 vegetarian veg nonveg vegan jain eggetarian halal allergy allergies allergic allergen allergens intolerant intolerance

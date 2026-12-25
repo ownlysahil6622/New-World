@@ -7,7 +7,7 @@ import type { AgentReply, Allergen, ChatInput, Dish, OptionCard } from "@newworl
 import { bannedAllergens, formatEta, rupees, type GuardedTools } from "./guard.ts";
 import { DEFAULT_SUGGESTIONS, collectHits, parseRequest, planCandidates, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { ALLERGEN_WORD, SPICE_WORD, isOrderIt } from "./answer.ts";
-import { getThread, liveCard, mainDish, nameAt, onScreen, targetCard, threadChips, type Thread } from "./thread.ts";
+import { getThread, hasMore, liveCard, mainDish, nameAt, onScreen, targetCard, threadChips, type Thread } from "./thread.ts";
 import { normalise } from "./language/normalise.ts";
 import { ALLERGEN_WORDS } from "./language/understand.ts";
 import { NAME_FILLERS } from "./language/food-words.ts";
@@ -20,7 +20,8 @@ export interface TalkCtx extends PlanContext {
   now: Date;
 }
 
-export type Small = { reply: AgentReply } | { input: ChatInput } | undefined;
+/** `times`: "I want 2" on a card: N of the whole card, every line scaled, freshly quoted (index.ts). */
+export type Small = { reply: AgentReply } | { input: ChatInput } | { times: { optionId: string; qty: number } } | undefined;
 
 function clean(raw: string): string {
   return normalise(raw.slice(0, 300)).replace(/[?,.!;]/g, " ").replace(/\s+/g, " ").trim();
@@ -41,7 +42,7 @@ export function foodChips(ctx: TalkCtx): string[] {
   if (th && cards.length) {
     const chips = threadChips(ctx, cards);
     if (chips.length >= 2) return chips.slice(0, 3);
-    return [...new Set([...chips, "Which is best for me?", "Show 3 more"])].slice(0, 3);
+    return [...new Set([...chips, ...(cards.length >= 2 ? ["Which is best for me?"] : []), ...(hasMore(ctx) ? ["Show 3 more"] : []), "Something lighter"])].slice(0, 3);
   }
   const slot = slotOf(ist(ctx.now).hour);
   const meal = slot === "breakfast" ? "Breakfast ideas" : slot === "lunch" ? "Lunch ideas" : slot === "snack" ? "Snack ideas" : "Dinner ideas";
@@ -85,7 +86,7 @@ export function safetyReply(ctx: TalkCtx, raw: string): AgentReply {
     return `${mainName(tools, c)} (${c.restaurant.name}) ${says}`;
   });
   const lead = asked.length && !named.size ? `From each kitchen's own list, for your ${words(asked)} allergy: ` : "From each kitchen's own list: ";
-  return { text: `${lead}${lines.join("; ")}.`, suggestions: ["Which is best for me?", ...(getThread(tools) ? ["Show 3 more"] : []), "Something light"].slice(0, 3) };
+  return { text: `${lead}${lines.join("; ")}.`, suggestions: [...(cards.length >= 2 ? ["Which is best for me?"] : []), ...(hasMore(ctx) ? ["Show 3 more"] : []), "Something light"].slice(0, 3) };
 }
 
 function words(as: Allergen[]): string {
@@ -105,6 +106,11 @@ const QTY = /^(?:(?:ok(?:ay)?|yes|yeah|haan|perfect|great|cool|sure|fine) )*(?:(
 const REJECT = /^(?:no+ )?(?:not (?:that|this)(?: one)?|nah+|nope|no+ (?:not )?(?:that|this)(?: one)?|i don t (?:like|want) (?:that|this|it)(?: one)?|i dont (?:like|want) (?:that|this|it)(?: one)?|don t like (?:that|this|it)|dont like (?:that|this|it)|not this one|not that one|nahi ye nahi|ye nahi|yeh nahi|ye wala nahi|nahi yaar|naa|something else for that one)$/;
 const NO_ALONE = /^(?:no+|nahi|nahin|na)$/;
 const WHY = /^(?:why|why else|what else|any other reason|why that|why this|why this one|why that one|why is it (?:the )?(?:best|first|top)(?: one)?|why it|but why|how come|why so|why you picked it|why did you pick (?:it|this|that)|kyun|kyu|kyon|kyun ye|ye kyun)$/;
+
+/** "ok", "theek hai", "haan ji" before the real ask ("ok the second one", "theek hai, 2 de do"). */
+const ACK_PREFIX = /^(?:(?:ok(?:ay)?|okie|yes|yeah|yep|haan|han|ji|sure|cool|great|perfect|fine|alright|nice|theek hai|thik hai|theek|thik|accha|acha|achha|chalo|then)\s+)+/;
+/** "add the first one", "I'll take the third", "go with the second": a pick, not an edit. */
+const PICK_VERB = /^(?:(?:i ll|ill|i will|i d|id|let me|lemme) (?:take|have|get|go with)|give me|get me|add|order|book|send|i want|i d like|go with|let s go with|lets go with|i choose|i pick|pick|choose|mujhe|de do)\s+/;
 
 /** Number words the normaliser leaves alone. */
 function qtyOf(m: RegExpExecArray): number | undefined {
@@ -135,8 +141,8 @@ export function smallIntent(ctx: TalkCtx, raw: string): Small {
     th.offers = undefined;
     return { reply: { text: cards.length ? "OK, staying with these." : "OK, no change.", suggestions: foodChips(ctx) } };
   }
-  // Thanks and ok: a short ack and the next step. Never "Still on X".
-  if (THANKS.test(t) || ACK.test(t)) {
+  // Thanks and ok (and a "yes" with nothing offered): a short ack and the next step. Never "Still on X".
+  if (THANKS.test(t) || ACK.test(t) || YES.test(t)) {
     const v = talk(st);
     const thanks = THANKS.test(t);
     const lines = thanks ? ["Anytime.", "Glad that helps."] : ["Sounds good.", "Great."];
@@ -150,16 +156,29 @@ export function smallIntent(ctx: TalkCtx, raw: string): Small {
     if (cards.length) return { reply: { text: `${lead} Tap one when you're ready.`, suggestions: foodChips(ctx) } };
     return { reply: { text: thanks ? `${lead} Tell me when you're hungry.` : `${lead} What are you in the mood for?`, suggestions: foodChips(ctx) } };
   }
+  // Round 15 review: "ok the second one", "add the first one": a pick on the page on screen (never an edit
+  // that looks for a dish called "the first one").
+  if (cards.length) {
+    const body = t.replace(ACK_PREFIX, "").replace(PICK_VERB, "").replace(/\s+(?:please|pls|then|wala|wali)$/, "");
+    // A bare number after a verb is a quantity ("I want 2"), never "the 2nd card".
+    if (body !== t && !/^\d{1,2}$/.test(body)) {
+      const p = parseRequest(body, tools.customer.tasteProfile.spiceLevel);
+      const id = p.kind === "pick" ? pageIds(st)[(p.pick ?? 1) - 1] : undefined;
+      if (id && liveCard(tools, id)) return { input: { type: "choose_option", optionId: id } };
+    }
+  }
   // "ok add it", "I want 2", "2 of those": the focus, else the highlighted card, else the hero.
-  const qm = QTY.exec(t);
-  if (ADD_IT.test(t) || qm) {
+  const qm = QTY.exec(t.replace(ACK_PREFIX, ""));
+  if (ADD_IT.test(t.replace(ACK_PREFIX, "")) || qm) {
     const qty = qm ? qtyOf(qm) : undefined;
     const fid = th?.focus?.dishId ?? st.lastClose?.dishId;
     const card = targetCard(tools);
     if (!card && !fid) return undefined;
     if (qty) {
-      const d = card && (!th?.focus || th.focus.optionId === card.optionId) ? mainDish(tools, card) : fid ? tools.dish(fid) : undefined;
-      if (d) return { input: { type: "order_dish", dishId: d.id, qty } };
+      // "I want 2" on a card is 2 of the whole card (every line, sides included), never 2 of its main dish
+      // alone. A dish in focus that is not that card (a dish answer) is N of that dish.
+      if (card && (!th?.focus || th.focus.optionId === card.optionId)) return qty === 1 ? { input: { type: "choose_option", optionId: card.optionId } } : { times: { optionId: card.optionId, qty } };
+      if (fid && tools.dish(fid)) return { input: { type: "order_dish", dishId: fid, qty } };
     }
     if (card) return { input: { type: "choose_option", optionId: card.optionId } };
     if (fid) return { input: { type: "order_dish", dishId: fid } };
@@ -221,7 +240,7 @@ const HOURS = /\b(?:what time (?:do|does|are|will) (?:you|they|kitchens?|restaur
 const OVERVIEW = /^(?:so )?(?:what do you have|what have you got|what s on the menu|whats on the menu|show me the menu|the menu|menu|what are my options|what options do i have|what can i (?:get|order|eat)|what s available|whats available|what is available|what all do you have|kya hai menu mein|menu mein kya hai|kya kya hai|kya milega|kya kya milega)(?: (?:here|today|tonight|now|near me))?$/;
 const BROKE = /\b(?:broke|tight budget|low budget|on a budget|small budget|kam budget|budget (?:is )?tight|paise nahi|paisa nahi|short on (?:cash|money)|not much money|no money|kam paise|cheap eats)\b/;
 const MOOD = /\b(?:bad day|rough day|long day|tough day|terrible day|awful day|hard day|so tired|really tired|very tired|i m tired|im tired|exhausted|stressed(?: out)?|stressful|feeling low|feeling down|feeling sad|feeling blue|i m sad|im sad|i am sad|upset|heartbroken|not feeling (?:well|good|great)|feeling sick|unwell|bura din|thak gaya|thak gayi|udaas|mood off|mood kharab)\b/;
-const WITH_SIDE = /^(?:with|and|plus|also|along with|saath mein|ke saath)\s+(rice|roti|rotis|naan|bread|paratha|chapati|chawal)(?: please| too)?$/;
+const WITH_SIDE = /^(?:(?:something|anything|some|kuch|show me|give me|i want|i d like|maybe)\s+)?(?:(?:with|and|plus|also|along with|saath mein|ke saath)\s+)?(?:a |some )?(rice|roti|rotis|naan|bread|paratha|chapati|chawal)(?: (?:dish|dishes|items?|based|wala|wali|please|pls|too|instead))*$/;
 
 /** The thread's ask, or a blank order. */
 function baseRequest(tools: GuardedTools): ParsedRequest {
@@ -251,7 +270,13 @@ export function foodIntent(ctx: TalkCtx, raw: string): AgentReply | undefined {
   if (side && !th?.focus && !tools.state.lastClose) {
     // "with rice" and no card in focus: rice dishes (a refinement), never an add-on to an unrelated card.
     const word = /^(?:rice|chawal)$/.test(side[1]!) ? "rice" : side[1]!.replace(/s$/, "") === "chapati" ? "roti" : side[1]!.replace(/s$/, "");
-    const req: ParsedRequest = { ...baseRequest(tools), kind: "order", keywords: [word], dishForms: undefined, named: undefined, exact: undefined, cheaper: false, different: false, onlyRestaurantIds: undefined, cuisines: undefined };
+    const base = baseRequest(tools);
+    const req: ParsedRequest = { ...base, kind: "order", keywords: [word], dishForms: undefined, named: undefined, exact: undefined, cheaper: false, different: false, onlyRestaurantIds: undefined, cuisines: undefined };
+    // "show me dal" then "with roti": dal with roti first; only the side when nothing has both.
+    if (th?.food && base.keywords.length && !base.keywords.includes(word)) {
+      const both = replyForRequest(ctx, { ...req, keywords: [...base.keywords, word] });
+      if (both.options?.length) return both;
+    }
     return replyForRequest(ctx, req);
   }
   const from = fromRestaurant(ctx, raw);
@@ -392,10 +417,9 @@ function topicOf(phrase: string): { entry: GlossaryEntry; said: string } | undef
 }
 
 /** Real options for a glossary topic: the cards, then "N kitchens near you make it." */
-function optionsFor(ctx: TalkCtx, entry: GlossaryEntry, said: string): AgentReply | undefined {
+function optionsFor(ctx: TalkCtx, said: string): AgentReply | undefined {
   const { tools } = ctx;
-  const words = entry.kind === "cuisine" ? said : said;
-  const req = parseRequest(words, tools.customer.tasteProfile.spiceLevel);
+  const req = parseRequest(said, tools.customer.tasteProfile.spiceLevel);
   if (req.kind !== "order" || (!req.keywords.length && !req.named && !req.exact)) {
     const kw = said.split(" ").filter((w) => w.length >= 3);
     if (!kw.length) return undefined;
@@ -463,7 +487,7 @@ export function glossaryReply(ctx: TalkCtx, raw: string): AgentReply | undefined
     const top = topicOf(hm[1] ?? hm[2] ?? "");
     if (top) {
       v.topic = top.entry.key;
-      const opts = optionsFor(ctx, top.entry, top.said);
+      const opts = optionsFor(ctx, top.said);
       const how = top.entry.make ? firstSentences(top.entry.make, 3) : "I don't have a recipe for that one.";
       if (opts) return { ...opts, text: `${how} Want it made for you?` };
       return { text: `${how} I can't see it on menus near you right now.`, suggestions: foodChips(ctx) };
@@ -487,7 +511,7 @@ export function glossaryReply(ctx: TalkCtx, raw: string): AgentReply | undefined
     const top = topicOf(phrase);
     if (top) {
       v.topic = top.entry.key;
-      const opts = optionsFor(ctx, top.entry, top.said);
+      const opts = optionsFor(ctx, top.said);
       const what = firstSentences(top.entry.what, 2);
       if (opts?.options?.length) {
         const focusCard = opts.options[0]!;
@@ -518,11 +542,10 @@ export function glossaryReply(ctx: TalkCtx, raw: string): AgentReply | undefined
 const OPENERS = [
   (n: number, ask: string) => `Here are ${n} that fit${ask}.`,
   (n: number, ask: string) => `Found ${n} good ones near you${ask}.`,
-  (n: number, ask: string) => `${n} for ${slotWord()}${ask}. My pick is the first.`,
+  (n: number, ask: string, now: Date) => `${n} for ${slotWord(now)}${ask}. My pick is the first.`,
 ];
-let slotNow: Date = new Date();
-function slotWord(): string {
-  const s = slotOf(ist(slotNow).hour);
+function slotWord(now: Date): string {
+  const s = slotOf(ist(now).hour);
   return s === "breakfast" ? "breakfast" : s === "lunch" ? "lunch" : s === "snack" ? "a snack" : "tonight";
 }
 
@@ -556,7 +579,6 @@ export function toneList(tools: GuardedTools, reply: AgentReply, now: Date): Age
   const cards = reply.options ?? [];
   if (!cards.length || reply.replaces || reply.more) return reply;
   const v = talk(tools.state);
-  slotNow = now;
   v.lists = (v.lists ?? 0) + 1;
   let text = reply.text;
   const left = LEFT_OUT.exec(text)?.[0]?.trim();
@@ -579,10 +601,10 @@ export function toneList(tools: GuardedTools, reply: AgentReply, now: Date): Age
     const sorted = m[3] ?? "";
     const turn = v.turns ?? v.lists;
     let pick = OPENERS[turn % OPENERS.length]!;
-    let opener = pick(n, `${ask ? `,${ask}` : ""}${sorted}`);
+    let opener = pick(n, `${ask ? `,${ask}` : ""}${sorted}`, now);
     if (opener.slice(0, 8) === (v.lastOpener ?? "").slice(0, 8)) {
       pick = OPENERS[(turn + 1) % OPENERS.length]!;
-      opener = pick(n, `${ask ? `,${ask}` : ""}${sorted}`);
+      opener = pick(n, `${ask ? `,${ask}` : ""}${sorted}`, now);
     }
     v.lastOpener = opener;
     const why = friendReason(tools, cards[0]!, cards);

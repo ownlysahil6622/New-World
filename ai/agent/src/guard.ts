@@ -185,6 +185,12 @@ export class GuardedTools {
   readonly customer: Customer;
   readonly state: ConversationState;
   private notesCache?: TasteNote[];
+  /** Round 15 review: a GuardedTools lives for one turn; the service clones a whole menu per getRestaurant. */
+  private kitchenCache = new Map<string, ReturnType<OrdersService["getRestaurant"]>>();
+  private kitchen(rid: string): ReturnType<OrdersService["getRestaurant"]> {
+    if (!this.kitchenCache.has(rid)) this.kitchenCache.set(rid, this.orders.getRestaurant(rid));
+    return this.kitchenCache.get(rid);
+  }
   constructor(orders: OrdersService, customer: Customer, state: ConversationState) {
     this.orders = orders;
     this.customer = customer;
@@ -205,7 +211,24 @@ export class GuardedTools {
     return this.orders.checkGroupCart(this.customer.id, lines, group, quote);
   }
 
+  /** Round 15 review: identity of the menu behind these tools, for per-service caches (never the service itself). */
+  cacheScope(): object {
+    return this.orders;
+  }
+
+  /**
+   * Round 15 review: the same guarded search for finding kitchens and words only. It does not mark the
+   * dishes as seen, so nothing found here can be carted without a real searchMenu that clears it.
+   */
+  peekMenu(q: Omit<MenuSearchQuery, "customerId">): DishHit[] {
+    return this.search(q, false);
+  }
+
   searchMenu(q: Omit<MenuSearchQuery, "customerId">): DishHit[] {
+    return this.search(q, true);
+  }
+
+  private search(q: Omit<MenuSearchQuery, "customerId">, markSeen: boolean): DishHit[] {
     const extra = new Set<Allergen>([...(q.excludeAllergens ?? []), ...this.state.extraAllergens]);
     // The model (or parser) may tighten diet, never loosen it.
     const diet = q.diet && DIET_RANK[q.diet] < DIET_RANK[effectiveDiet(this.customer, this.state)] ? q.diet : effectiveDiet(this.customer, this.state);
@@ -224,7 +247,7 @@ export class GuardedTools {
       } catch {
         continue;
       }
-      this.state.seenDishIds.add(h.dish.id);
+      if (markSeen) this.state.seenDishIds.add(h.dish.id);
       safe.push(h);
     }
     return safe;
@@ -239,7 +262,7 @@ export class GuardedTools {
     const diet = effectiveDiet(this.customer, this.state);
     const out: Array<{ dish: Dish; allergens: Allergen[]; diet: boolean }> = [];
     for (const rid of new Set(restaurantIds)) {
-      for (const d of this.orders.getRestaurant(rid)?.dishes ?? []) {
+      for (const d of this.kitchen(rid)?.dishes ?? []) {
         if (!d.available) continue;
         const allergens = d.allergens.filter((a) => banned.has(a));
         const dietHit = DIET_RANK[d.diet] > DIET_RANK[diet];
@@ -257,7 +280,7 @@ export class GuardedTools {
   menuNames(restaurantIds: Iterable<string>): string[] {
     const out = new Set<string>();
     for (const rid of new Set(restaurantIds)) {
-      for (const d of this.orders.getRestaurant(rid)?.dishes ?? []) {
+      for (const d of this.kitchen(rid)?.dishes ?? []) {
         if (!d.available) continue;
         try {
           assertSafe(d, this.customer, this.state);
@@ -296,11 +319,11 @@ export class GuardedTools {
 
   /** Read-only restaurant lookup (for trust facts on a card, never for carting). */
   restaurant(restaurantId: string): Restaurant | undefined {
-    return this.orders.getRestaurant(restaurantId)?.restaurant;
+    return this.kitchen(restaurantId)?.restaurant;
   }
 
   restaurantName(restaurantId: string): string {
-    return this.orders.getRestaurant(restaurantId)?.restaurant.name ?? "That place";
+    return this.kitchen(restaurantId)?.restaurant.name ?? "That place";
   }
 
   dishCourse(dishId: string) {
@@ -373,7 +396,7 @@ export class GuardedTools {
   /** Builds a card from a stored quote. The caller supplies only words. */
   hydrateOption(quoteId: string, headline: string, whyThis: string, isUsual = false): OptionCard {
     const q = this.liveQuote(quoteId);
-    const r = this.orders.getRestaurant(q.restaurantId)?.restaurant;
+    const r = this.kitchen(q.restaurantId)?.restaurant;
     if (!r) throw new GuardError("off_menu", `restaurant ${q.restaurantId} missing`);
     const dishes: CardDish[] = q.lines.map((l) => {
       const d = this.orders.getDish(l.dishId);

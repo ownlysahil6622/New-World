@@ -7,7 +7,7 @@ import type { GroupPart, ParsedRequest } from "../rules.ts";
 import { FuzzyMatcher } from "./fuzzy.ts";
 import { CHILD_WORDS, COMMON_WORDS, DISH_FORMS, FOOD_ALIASES, GENERIC_MENU_WORDS, GROUP_WORDS, NOT_FOOD, OFF_LIMITS, PAY_WORDS, PERSON_COUNTS, PERSON_WORDS, PHRASES, SIDE_WORDS, SPELLINGS } from "./lexicon.ts";
 import { normalise, translatePhrases } from "./normalise.ts";
-import { NAME_FILLERS } from "./food-words.ts";
+import { FOOD_SIGNAL_WORDS, NAME_FILLERS, SERVICE_WORDS } from "./food-words.ts";
 import { hasOffSignal } from "../scope.ts";
 
 /** Round 15: cuisine words that are a hard filter on the kitchen's cuisines ("show me thai food"). */
@@ -66,6 +66,9 @@ export interface Normalised {
   canonical: string;
 }
 
+/** Round 15 review: the gate's own food and service words are real words too ("khilao" became "kilo"). */
+const KNOWN_WORDS: ReadonlySet<string> = new Set([...FOOD_SIGNAL_WORDS, ...SERVICE_WORDS]);
+
 /** Normalise + fuzzy-correct + translate phrases. */
 export function canonicalise(raw: string, lang: LanguageContext = {}): Normalised {
   let words = normalise(raw);
@@ -74,7 +77,7 @@ export function canonicalise(raw: string, lang: LanguageContext = {}): Normalise
   if (m && !hasOffSignal(raw)) {
     words = words
       .split(" ")
-      .map((w) => (LEXICON_WORDS.has(w) || COMMON_WORDS.has(w) ? w : (m.match(w)?.word ?? w)))
+      .map((w) => (LEXICON_WORDS.has(w) || COMMON_WORDS.has(w) || KNOWN_WORDS.has(w) ? w : (m.match(w)?.word ?? w)))
       .flatMap((w) => (SPELLINGS[w] ?? w).split(" "))
       .join(" ");
   }
@@ -260,8 +263,18 @@ function personsIn(t: string, profile: SpiceLevel, lang: LanguageContext): { per
   return { persons: [...persons.values()], rest: ` ${rest.join(" , ")} ` };
 }
 
+// Round 15 review: lists show up to 7 cards, so picks go to the 7th ("the third one" after a Not this swap
+// was not a pick at all and fell through to "Still on biryani").
 const PICK_RE =
-  /^(?:option |number |no )?(1|2|1 st|2 nd|first|second|pehla|pehli|pahla|dusra|doosra|dusri|the first|the second|top|upar wala|neeche wala)(?: one| option| wala| wali| vala| please| card)*$/;
+  /^(?:option |number |no |the )?([1-7]|[1-7] (?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|pehla|pehli|pahla|dusra|doosra|dusri|teesra|teesri|tisra|chautha|chauthi|top|upar wala|neeche wala)(?: one| option| wala| wali| vala| please| card)*$/;
+const PICK_N: Array<[RegExp, number]> = [
+  [/^(?:2|second|dusr|doosr|neeche)/, 2],
+  [/^(?:3|third|teesr|tisr)/, 3],
+  [/^(?:4|fourth|chauth)/, 4],
+  [/^(?:5|fifth)/, 5],
+  [/^(?:6|sixth)/, 6],
+  [/^(?:7|seventh)/, 7],
+];
 
 /**
  * The language layer's reading of one message. Same shape as the old regex parser, plus
@@ -276,7 +289,7 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   const pick = words.match(PICK_RE);
   if (pick) {
     out.kind = "pick";
-    out.pick = /2|second|dusr|doosr|neeche/.test(pick[1]!) ? 2 : 1;
+    out.pick = PICK_N.find(([re]) => re.test(pick[1]!))?.[1] ?? 1;
     return out;
   }
 

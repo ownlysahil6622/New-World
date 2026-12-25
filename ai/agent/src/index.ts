@@ -7,7 +7,7 @@ import { GuardedTools, allergiesConfirmed, newConversation, rupees, formatEta, t
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
 import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
-import { foodChips, foodIntent, serviceIntent, isSafetyAsk, safetyReply, smallIntent, toneList } from "./converse.ts";
+import { foodChips, foodIntent, serviceIntent, isSafetyAsk, safetyReply, smallIntent, toneList, type Small } from "./converse.ts";
 import type { FuzzyMatcher } from "./language/fuzzy.ts";
 import { llmTurn } from "./llm.ts";
 import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
@@ -159,12 +159,26 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     return s;
   }
 
+  // Round 15 review: estimates only (every ₹ shown comes from a quote). Kept for a minute, because the
+  // service clones a kitchen's whole menu on every getRestaurant and the planner asks per candidate.
+  const kitchenFacts = new Map<string, { at: number; pack: number; prep: number | undefined }>();
+  function facts(rid: string) {
+    const t = Date.now();
+    let f = kitchenFacts.get(rid);
+    if (!f || t - f.at > 60_000) {
+      const r = orders.getRestaurant(rid)?.restaurant;
+      f = { at: t, pack: r?.packagingFeePaise ?? 0, prep: r?.prepTimeMinutes };
+      kitchenFacts.set(rid, f);
+    }
+    return f;
+  }
+
   function packagingPaise(rid: string): number {
-    return orders.getRestaurant(rid)?.restaurant.packagingFeePaise ?? 0;
+    return facts(rid).pack;
   }
 
   function prepMinutes(rid: string): number | undefined {
-    return orders.getRestaurant(rid)?.restaurant.prepTimeMinutes;
+    return facts(rid).prep;
   }
 
   function confirmationReply(tools: GuardedTools, quoteId: string, lead: string, group?: GroupCardInfo): AgentReply {
@@ -224,6 +238,34 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
   }
 
+  /**
+   * Round 15 review: "I want 2" on a card. N of the whole card: every line of its quote times N, built and
+   * quoted fresh, and the bill opened on that quote (so the bill and the confirmation are the same ₹). A
+   * group card is set for its diners, so it is never scaled. Never pays.
+   */
+  function orderCardTimes(tools: GuardedTools, optionId: string, n: number): AgentReply {
+    const opt = tools.state.options.get(optionId);
+    const q = opt ? tools.state.quotes.get(opt.quoteId) : undefined;
+    if (!opt || !q) return { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
+    if (opt.group) return { text: "That card is already set for your group, so I can't multiply it. Tap it to order, or tell me how many people.", suggestions: ["Show others"] };
+    try {
+      const lines = q.lines.map((l) => ({ dishId: l.dishId, qty: Math.min(20, l.qty * n) }));
+      for (const l of lines) {
+        const d = tools.dish(l.dishId);
+        if (!d) throw new Error("a dish on that card is gone");
+        tools.allowDish(d);
+      }
+      const nq = tools.quote(tools.buildCart(q.restaurantId, lines).id);
+      const what = nq.lines.map((l) => `${l.qty} × ${l.name}`).join(" + ");
+      const r = confirmationReply(tools, nq.id, `${n} of those: ${what}.`);
+      noteTap(tools.state, `option ${optionId} x${n}`);
+      focusOption(tools, optionId, "pick");
+      return r;
+    } catch (e) {
+      return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+    }
+  }
+
   async function handleTurn(input: AgentTurnInput): Promise<ChatResponse> {
     const started = performance.now();
     const customer = orders.getCustomer(input.customerId);
@@ -277,7 +319,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let gateMs: number | undefined;
     const talkState = talk(state);
     const tctx = { ...ctx, now: now() };
-    if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text) && !inp.focus) {
+    // Round 15 review: a question typed while a dish sheet is open (`focus`) skips the small intents (it is
+    // about that dish), but never the injection check or the gate: it used to reach the model unchecked.
+    const focused = inp.type === "text" && !!inp.focus;
+    let swapped: ChatInput | undefined;
+    if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text)) {
       const g0 = performance.now();
       const raw = inp.text.slice(0, 1000);
       const refusal = (lines: readonly string[]): AgentReply => {
@@ -290,28 +336,42 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (focused) {
+        const sc = scope(raw, { hasThread: true });
+        scopeSeen = sc.scope;
+        if (sc.scope === "off") pre = refusal(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES);
+        else if (sc.scope === "mixed" && sc.foodText) inp = { ...inp, text: sc.foodText };
       } else if (isSafetyAsk(raw, hasCards)) {
         // A safety question about the screen runs before every other follow-up.
         pre = safetyReply(tctx, raw);
       } else {
+        const apply = (small: Small): boolean => {
+          if (!small) return false;
+          if ("reply" in small) pre = small.reply;
+          else if ("times" in small) pre = orderCardTimes(tools, small.times.optionId, small.times.qty);
+          else swapped = small.input;
+          return true;
+        };
         const small = smallIntent(tctx, raw) ?? ((pre = serviceIntent(tctx, raw)) ? { reply: pre } : undefined);
-        if (small && "reply" in small) pre = small.reply;
-        else if (small && "input" in small) {
-          saidReject = small.input.type === "dismiss";
-          inp = small.input;
-        } else {
+        if (!apply(small)) {
           let matcher: FuzzyMatcher | undefined;
-          const sc = scope(raw, { hasThread: !!state.thread && hasCards, menuHas: (w) => (matcher ??= languageContext(tools).matcher!).has(w) });
+          const sc = scope(raw, { hasThread: !!state.thread && hasCards, menuHas: (w) => (matcher ??= languageContext(tools, now()).matcher!).has(w) });
           scopeSeen = sc.scope;
           if (sc.scope === "off") pre = refusal(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES);
           else if (sc.meta) pre = { text: META_LINE, suggestions: foodChips(tctx) };
           else if (sc.smalltalk) pre = { text: rotate(SMALLTALK_LINES, talkState.lastText, talkState.turns ?? 0), suggestions: foodChips(tctx) };
           else {
-            // Mixed: only the food part goes on; the rest is never touched.
-            if (sc.scope === "mixed" && sc.foodText) inp = { ...inp, text: sc.foodText };
-            pre = foodIntent(tctx, sc.scope === "mixed" && sc.foodText ? sc.foodText : raw);
+            // Mixed: only the food part goes on; the rest is never touched. The food part gets the small
+            // intents too ("who won? also add the first one" is a pick).
+            const food = sc.scope === "mixed" && sc.foodText ? sc.foodText : raw;
+            if (food !== raw) inp = { ...inp, text: food };
+            if (food === raw || !apply(smallIntent(tctx, food))) pre = foodIntent(tctx, food);
           }
         }
+      }
+      if (swapped) {
+        saidReject = swapped.type === "dismiss";
+        inp = swapped;
       }
       gateMs = Math.round((performance.now() - g0) * 100) / 100;
     }
@@ -463,7 +523,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const r = await hybridTurn(client, { tools, packagingPaise, prepMinutes, clock: now }, text, {
             lastOrderCuisine: lastOrderCuisine(customer.orderHistory[0]?.restaurantId),
             onPick: (n) => {
-              const o = state.options.get(state.lastOptionIds[n - 1] ?? "");
+              const o = state.options.get(pageIds(state)[n - 1] ?? "");
               return o ? confirmationReply(tools, o.quoteId, "Done.", o.group) : undefined;
             },
           });

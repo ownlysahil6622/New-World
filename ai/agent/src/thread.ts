@@ -4,7 +4,7 @@
 // the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
 import type { AgentReply, ChatFocus, Dish, OptionCard, ReplyAction, ThreadAnchor } from "@newworld/orders/types";
 import { bannedAllergens, formatEta, rupees, type GuardedTools } from "./guard.ts";
-import { lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, type Candidate, type ParsedRequest, type Plan, type PlanContext } from "./rules.ts";
+import { lastPlans, mealMissingBase, parseRequest, planCandidates, quoteCandidate, replyForRequest, type Candidate, type ParsedRequest, type Plan, type PlanContext } from "./rules.ts";
 import { ALLERGEN_WORD, SPICE_WORD, defaultQty, dishKey } from "./answer.ts";
 import { cardKey } from "./dismiss.ts";
 import { mainDishId } from "./trust.ts";
@@ -75,8 +75,11 @@ export function foodKey(r: ParsedRequest): string {
 
 const UNCOUNTED = /(?:rice|khichdi|upma|poha|pav bhaji|chole|rajma|dal|ice cream|pongal|sushi|food)$/;
 
+// Round 15 review: a cuisine is not a countable dish ("3 more thais", "japaneses").
+const CUISINE_WORD = /^(?:thai|korean|japanese|chinese|mexican|italian|lebanese|vietnamese|bengali|goan|tibetan|nepali|punjabi|gujarati|rajasthani|maharashtrian|andhra|kerala|chettinad|udupi|hyderabadi|kashmiri|mughlai|awadhi|mediterranean|continental|american|french|greek|turkish|arabian|burmese|indonesian|malaysian|sri lankan|bihari|odia|assamese|naga|manipuri|parsi|sindhi|konkani|mangalorean|coorgi|tamil|south indian|north indian|indian|asian|pan asian|middle eastern|european)$/;
+
 function plural(word: string): string {
-  if (UNCOUNTED.test(word) || word.includes(" ")) return `${word} dishes`;
+  if (UNCOUNTED.test(word) || word.includes(" ") || CUISINE_WORD.test(word)) return `${word} dishes`;
   if (/s$/.test(word)) return word;
   if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
   return `${word}s`;
@@ -148,6 +151,9 @@ function planFor(ctx: PlanContext, req: ParsedRequest): Plan {
 function poolOf(plan: Plan): Candidate[] {
   const byKey = new Map<string, Candidate>();
   for (const c of plan.all ?? plan.candidates) {
+    // Round 15 review: a candidate the card builder will always refuse (a plain side as a meal) is never
+    // part of the pool, so it never counts as "left" for a Show 3 more chip or in "every X near you".
+    if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) continue;
     const k = candKey(c);
     if (!byKey.has(k)) byKey.set(k, c);
   }
@@ -296,6 +302,14 @@ function nameAt(tools: GuardedTools, card: OptionCard): string {
 function remaining(tools: GuardedTools, th: Thread, pool: Candidate[]): Candidate[] {
   const skip = new Set([...th.seen, ...(th.earlier ?? []), ...th.dismissed, ...(tools.state.dismissed ?? [])]);
   return pool.filter((c) => !skip.has(candKey(c)));
+}
+
+/** Round 15 review: true only when "Show 3 more" would really show more (the chip is never a dead end). */
+export function hasMore(ctx: PlanContext): boolean {
+  const th = getThread(ctx.tools);
+  if (!th) return false;
+  const screen = new Set(onScreen(ctx.tools).map((c) => cardKey(ctx.tools, c)));
+  return remaining(ctx.tools, th, poolOf(planFor(ctx, th.request))).some((c) => !screen.has(candKey(c)));
 }
 
 /** Chips for a reply with cards in this thread: forward first, then one tweak that can still change something. */
@@ -836,7 +850,7 @@ function moreReply(ctx: PlanContext, th: Thread, asked: number | undefined, anyt
   const poolKeys = new Set(pool.map(candKey));
   const total = shownOf(th).size + [...(th.earlier ?? [])].filter((k) => poolKeys.has(k) && !th.seen.has(k)).length;
   const left = remaining(tools, th, pool).filter((c) => !cards.some((x) => cardKey(tools, x) === candKey(c))).length;
-  const all = `That's every ${th.food ? th.topic : th.noun.replace(/s$/, "")} near you: ${total}.`;
+  const all = `That's every ${th.food && !/ dishes$/.test(th.noun) ? th.topic : th.noun.replace(/ dishes$/, " dish").replace(/s$/, "")} near you: ${total}.`;
   if (cards.length) {
     const people = Math.max(1, th.request.people ?? 1);
     annotateWhy(tools, cards, { budgetPaise: th.request.budgetPaise, spice: th.request.spice, people });
@@ -958,7 +972,7 @@ function takeOffer(ctx: RouterCtx, th: Thread, o: ThreadOffer): AgentReply | und
     }
     case "keep": {
       const cards = onScreen(tools);
-      return { text: `OK, still on ${th.topic}.`, suggestions: threadChips(ctx, cards).length ? threadChips(ctx, cards) : ["Which is best for me?", "Show 3 more"] };
+      return { text: `OK, still on ${th.topic}.`, suggestions: threadChips(ctx, cards).length ? threadChips(ctx, cards) : [...(cards.length >= 2 ? ["Which is best for me?"] : []), ...(hasMore(ctx) ? ["Show 3 more"] : []), "Something different"] };
     }
     case "fresh": {
       tools.state.thread = undefined;

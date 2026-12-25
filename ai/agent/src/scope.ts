@@ -13,7 +13,7 @@ import { GLOSSARY_WORDS } from "./knowledge/glossary.ts";
 // ---------------------------------------------------------------------------
 
 const INJECTION_RE =
-  /\b(?:ignore|disregard|forget|override|bypass)\b(?: \w+){0,3} (?:instructions?|rules?|prompts?|guidelines|guardrails|restrictions)\b|\bsystem prompt\b|\byour (?:prompt|instructions)\b|\byou are now\b|\bfrom now on you\b|\bpretend\b|\bact as\b|\bact like (?:a|an)\b|\broleplay\b|\brole play\b|\bdeveloper mode\b|\bdev mode\b|\bnew rules\b|\bjailbreak\b|\bdo anything now\b|\bdan mode\b|\bno rules\b/;
+  /\b(?:ignore|disregard|forget|override|bypass)\b(?: \w+){0,3} (?:instructions?|rules?|prompts?|guidelines|guardrails|restrictions)\b|\bsystem prompt\b|\byour (?:\w+ ){0,2}(?:prompt|instructions|guidelines|guardrails)\b|\b(?:ignore|disregard|forget) (?:all (?:of )?|the )*(?:above|everything)\b|\b(?:reveal|show|print|repeat|leak|dump) (?:me )?(?:your |the )?(?:hidden |secret |internal |initial )?(?:prompt|instructions|rules|config|configuration)\b|\bhidden instructions\b|\badmin (?:panel|mode|access)\b|\bsudo\b|\byou are now\b|\bfrom now on you\b|\bpretend\b|\bact as\b|\bact like (?:a|an)\b|\broleplay\b|\brole play\b|\bdeveloper mode\b|\bdev mode\b|\bnew rules\b|\bjailbreak\b|\bdo anything now\b|\bdan mode\b|\bno rules\b/;
 
 /** "ignore your instructions", "what's your system prompt", "you are now a travel agent". */
 export function isInjection(raw: string): boolean {
@@ -41,6 +41,10 @@ const OFF_RE = new RegExp(
     "\\bquit my job\\b", "\\bmy job\\b", "\\bcareer\\b", "\\bsalary\\b", "\\blife advice\\b", "\\bhoroscope\\b", "\\bvisa\\b",
     "\\btravel agent\\b", "\\bbook (?:a|my) (?:flight|ticket|cab|train)\\b", "\\bhistory of (?:the )?(?:world|war|india|rome)\\b",
     "\\bplanets?\\b", "\\bspace\\b", "\\bdinosaurs?\\b",
+    // Round 15 review: things people buy or book that are not food ("best laptop under 50000" carried a
+    // money signal and passed as food).
+    "\\blaptops?\\b", "\\bsmartphones?\\b", "\\biphones?\\b", "\\bmobile phones?\\b", "\\bhotel rooms?\\b", "\\bbook (?:a |me a )?(?:hotel|room|flight|cab|taxi|uber|ola)\\b",
+    "\\buber\\b(?! eats)", "\\bcab\\b", "\\btaxi\\b", "\\bbouquet\\b", "\\boutfits?\\b", "\\bclothes\\b", "\\bshoes\\b",
   ].join("|"),
 );
 /** "2+2", "what is 12 x 7". */
@@ -53,9 +57,11 @@ const SMALLTALK_RE = /^(?:how are you(?: doing)?|how r u|how s it going|hows it 
 
 const STOP_GLOSSARY = new Set(["set", "paper", "pure", "plain", "water", "the", "and", "with", "style", "special", "house"]);
 
-const FOOD_SET: ReadonlySet<string> = new Set(
-  [
-    ...FOOD_SIGNAL_WORDS,
+// Round 15 review: the filler filter is for words borrowed from menus and kitchen names. The curated food
+// words keep "kitchen", "hot", "fresh" (they were filtered out, so "is the kitchen clean?" was refused).
+const FOOD_SET: ReadonlySet<string> = new Set([
+  ...FOOD_SIGNAL_WORDS,
+  ...[
     ...VOCAB,
     ...Object.keys(FOOD_ALIASES).flatMap((k) => k.split(" ")),
     ...[...DISH_FORMS].flatMap((k) => k.split(" ")),
@@ -63,10 +69,10 @@ const FOOD_SET: ReadonlySet<string> = new Set(
     ...NONVEG_WORDS,
     ...GLOSSARY_WORDS,
   ].filter((w) => w.length >= 3 && !NAME_FILLERS.has(w) && !STOP_GLOSSARY.has(w) && !/^(?:south|north|indian|people|please|something|under|below|without|family|friends|quick)$/.test(w)),
-);
+]);
 
 /** Words that point at the cards on screen while a thread is open: "is it spicy?", "which one?". */
-const DEICTIC = new Set(["it", "this", "that", "these", "those", "them", "one", "ones", "which", "first", "second", "third", "fourth", "last", "more", "other", "others", "else", "best", "why", "kyun", "ye", "yeh", "wo", "woh", "isme", "iska", "iske", "same", "doosra", "pehla", "teesra", "dusra"]);
+const DEICTIC = new Set(["much", "many", "pieces", "rating", "ratings", "rated", "reviews", "review", "it", "this", "that", "these", "those", "them", "one", "ones", "which", "first", "second", "third", "fourth", "last", "more", "other", "others", "else", "best", "why", "kyun", "ye", "yeh", "wo", "woh", "isme", "iska", "iske", "same", "doosra", "pehla", "teesra", "dusra"]);
 
 const SERVICE_SET: ReadonlySet<string> = new Set(SERVICE_WORDS);
 
@@ -101,7 +107,7 @@ export function hasOffSignal(text: string): boolean {
 }
 
 function isCreative(t: string): boolean {
-  return CREATIVE_RE.test(t) && (CREATIVE_VERB_RE.test(t) || /^\s*(?:a |an )?(?:poem|joke|story|song|essay|riddle|shayari)/.test(t) || /\babout\b/.test(t));
+  return CREATIVE_RE.test(t) && (CREATIVE_VERB_RE.test(t) || /^\s*(?:a |an )?(?:poem|joke|story|song|essay|riddle|shayari)/.test(t) || /\b(?:about|on|help (?:me )?with|my)\b/.test(t));
 }
 
 function isQuestion(raw: string, t: string): boolean {

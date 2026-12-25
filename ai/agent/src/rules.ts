@@ -2,7 +2,7 @@
 // Runs with no key, no network, in a few milliseconds. Same tools, same hard rules,
 // same reply shape as the Claude path.
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
-import { GuardedTools, GuardError, effectiveDiet, formatEta, rupees } from "./guard.ts";
+import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, rupees } from "./guard.ts";
 import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
 import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
 import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./language/understand.ts";
@@ -195,16 +195,48 @@ function pickDefined(r: ParsedRequest): Partial<ParsedRequest> {
   return out as Partial<ParsedRequest>;
 }
 
-/** Menu-aware language context for this customer: typo fixing and exact dish names. */
-export function languageContext(tools: GuardedTools): LanguageContext {
+/**
+ * Menu-aware language context for this customer: typo fixing and exact dish names.
+ *
+ * Round 15 review: built once per customer, diet, allergy set and 5-minute slot, then cached (it was
+ * rebuilt on every turn, about 40% of a turn). And complete: since every kitchen moved to Koramangala
+ * (decision 0012) the nearest-first pages fill up before kitchens 1-2 km away appear, so "dal makhani"
+ * lost "makhani" for a customer whose nearest dal makhani kitchen sat past the 50th dish. Kitchens are
+ * now also found cuisine by cuisine. Words only: nothing here can be carted (see GuardedTools.menuNames).
+ */
+const LANG_CACHE = new WeakMap<object, Map<string, LanguageContext>>();
+const LANG_SLOT_MS = 5 * 60_000;
+export function languageContext(tools: GuardedTools, at: Date = new Date()): LanguageContext {
+  const banned = [...bannedAllergens(tools.customer, tools.state)].sort().join(",");
+  const p = tools.customer.tasteProfile as { jain?: boolean; vegan?: boolean };
+  const key = `${tools.customer.id}|${effectiveDiet(tools.customer, tools.state)}|${banned}|${p.jain ? "j" : ""}${p.vegan ? "v" : ""}|${Math.floor(at.getTime() / LANG_SLOT_MS)}`;
+  let byKey = LANG_CACHE.get(tools.cacheScope());
+  if (!byKey) LANG_CACHE.set(tools.cacheScope(), (byKey = new Map()));
+  const hit = byKey.get(key);
+  if (hit) return hit;
+  const lang = buildLanguageContext(tools);
+  if (byKey.size >= 64) byKey.delete(byKey.keys().next().value!);
+  byKey.set(key, lang);
+  return lang;
+}
+
+function buildLanguageContext(tools: GuardedTools): LanguageContext {
   const hits = collectHits(tools, { kind: "order", keywords: [], allergens: [] });
-  const vocab = menuVocabulary(hits.map((h) => ({ name: h.dish.name, tags: h.dish.tags, cuisines: h.restaurant.cuisines, restaurantName: h.restaurant.name })));
-  // The nearest-first pages above hold at most 50 dishes per course and spice, so on the full catalogue a
-  // dish like Dal Makhani could be missing from the names, and "2 butter naan and dal makhani" lost half
-  // the order. Every dish name at the kitchens in range (that the customer may eat) counts as a dish name.
+  const kitchens = new Map(hits.map((h) => [h.restaurant.id, h.restaurant] as const));
+  // Every kitchen in range, cuisine by cuisine: a cuisine's own pages reach kitchens the nearest-first ones miss.
+  const cuisines = new Set([...kitchens.values()].flatMap((r) => r.cuisines));
+  for (const c of cuisines) {
+    const page = tools.peekMenu({ cuisines: [c], limit: 50 });
+    const more = page.length >= 50 ? ALL_COURSES.flatMap((course) => tools.peekMenu({ cuisines: [c], courses: [course], limit: 50 })) : [];
+    for (const h of [...page, ...more]) if (!kitchens.has(h.restaurant.id)) kitchens.set(h.restaurant.id, h.restaurant);
+  }
+  const items: Array<{ name: string; tags?: string[]; cuisines?: string[]; restaurantName?: string }> = hits.map((h) => ({ name: h.dish.name, tags: h.dish.tags, cuisines: h.restaurant.cuisines, restaurantName: h.restaurant.name }));
+  for (const r of kitchens.values()) items.push({ name: "", cuisines: r.cuisines, restaurantName: r.name });
+  // Every dish name at the kitchens in range (that the customer may eat) counts as a dish name.
   const names = new Set(hits.map((h) => h.dish.name));
-  for (const n of tools.menuNames(new Set(hits.map((h) => h.restaurant.id)))) names.add(n);
-  return { matcher: new FuzzyMatcher(vocab), dishNames: [...names] };
+  for (const n of tools.menuNames(kitchens.keys())) names.add(n);
+  for (const n of names) items.push({ name: n });
+  return { matcher: new FuzzyMatcher(menuVocabulary(items)), dishNames: [...names] };
 }
 
 // ---------------------------------------------------------------------------
@@ -233,11 +265,11 @@ export interface Candidate {
 // ---------------------------------------------------------------------------
 
 const SELF_CONTAINED_RE =
-  /biryani|pulao|\brice\b|thali|meals|sadya|bowl|pizza|noodle|penne|pasta|pad thai|dosa|idli|appam|puttu|pongal|\bbath\b|sandwich|toast|omelette|benedict|pancake|oats|poha|upma|chilla|pesarattu|\bpav\b|bhature|kulcha|baati|rotti|salad|soup|yoghurt/i;
+  /biryani|pulao|\brice\b|chawal|khichdi|khichuri|bhaat|\bbhat\b|paratha|baati|bafla|litti|thali|meals|sadya|bowl|pizza|noodle|penne|pasta|pad thai|dosa|idli|appam|puttu|pongal|\bbath\b|sandwich|toast|omelette|benedict|pancake|oats|poha|upma|chilla|pesarattu|\bpav\b|bhature|kulcha|baati|rotti|salad|soup|yoghurt/i;
 const DRY_RE = /\b(?:fry|fried|tikka|kebab|seekh|tandoori|roast|sukka|ularthiyathu|vepudu|pollichathu|65|manchurian|satay|chaap|dry|tawa|chilli paneer|dragon)\b/i;
 const WET_RE = /gravy|curry|masala|stew|\bdal\b|makhani|korma|salan/i;
 
-type DishShape = { name: string; course: Course };
+type DishShape = { name: string; course: Course; description?: string };
 
 /** Bread, rice, a combo, or a dish that is a meal on its own (biryani, dosa, bowl, pizza...). */
 export function isMealBase(d: DishShape): boolean {
@@ -259,9 +291,21 @@ export function isDryDish(d: DishShape): boolean {
  * Plain rice or plain bread (Boiled Rice, Steamed Rice, Jeera Rice, roti, naan): a base that only comes
  * with a main, never a meal on its own (decision 0008, later calls).
  */
-const PLAIN_RICE_RE = /^(?:plain |steamed |boiled |white |brown |red |matta |kerala matta |sticky |jeera |basmati |ghee |sona masoori )*rice(?: \([^)]*\))?$/i;
+const PLAIN_RICE_RE = /^(?:plain |steamed |boiled |white |brown |red |matta |kerala matta |sticky |jeera |basmati |ghee |sona masoori |jasmine |thai |short-grain |long-grain )*rice(?: (?:small|large|bowl|portion))?(?: \([^)]*\))?$/i;
 export function isPlainBase(d: DishShape): boolean {
-  return d.course === "bread" || (d.course === "rice" && PLAIN_RICE_RE.test(d.name.trim()));
+  return d.course === "bread" || (d.course === "rice" && (PLAIN_RICE_RE.test(d.name.trim()) || isPlainSide(d)));
+}
+
+/**
+ * Round 15 review: a rice dish the kitchen itself sells as a plain side, whatever its name ("Biryani Rice
+ * Only": "no protein or vegetables. For when you have your own curry"; "Steamed Rice Small": "plain
+ * steamed rice to go with soup"). Read from the course, "only" in the name and the menu's own description.
+ */
+const PLAIN_SIDE_DESC_RE =
+  /\bno (?:protein|meat)\b|\byour own (?:curry|gravy|dal)\b|^(?:an? (?:small |large )?(?:bowl|box|portion) of )?plain (?:boiled |steamed |jasmine |basmati |white )*rice\b|^(?:an? (?:small |large )?(?:bowl|box|portion) of )?(?:(?:plain|steamed|boiled|fragrant|thai|jasmine|white|sticky|short-grain|long-grain|basmati) )*(?:rice|basmati)\.?$/i;
+export function isPlainSide(d: DishShape): boolean {
+  if (d.course !== "rice") return false;
+  return /\bonly\b/i.test(d.name) || PLAIN_SIDE_DESC_RE.test((d.description ?? "").trim());
 }
 
 /** True when every food on the card is a plain base, unless the customer named it ("2 naan", "jeera rice"). */
@@ -270,7 +314,10 @@ export function onlyPlainBase(dishes: DishShape[], req?: Pick<ParsedRequest, "ke
   if (!food.length || !food.every(isPlainBase)) return false;
   if (req?.exact?.length || req?.named?.length) return false;
   const words = (req?.keywords ?? []).filter((k) => k.length > 2);
-  return !food.some((d) => words.some((k) => d.name.toLowerCase().includes(k)));
+  // A word for a whole meal ("biryani") never makes its plain side ("Biryani Rice Only") the meal; the
+  // base itself ("rice", "naan", "jeera rice") does.
+  const asksBase = (d: DishShape, k: string) => d.name.toLowerCase().includes(k) && (!isPlainSide(d) || /\brice\b/.test(k) || !SELF_CONTAINED_RE.test(k));
+  return !food.some((d) => words.some((k) => asksBase(d, k)));
 }
 
 export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords" | "exact" | "named">): boolean {
@@ -494,6 +541,9 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const shapeOk = (h: DishHit) => {
     const courses: Course[] = dessertMeal ? ["dessert", "combo"] : req.light || req.keywords.length || snackMeal ? [...ANCHOR_COURSES, "starter"] : ANCHOR_COURSES;
     if (!courses.includes(h.dish.course)) return false;
+    // Round 15 review: plain rice (Steamed Rice, Biryani Rice Only) never feeds a diner unless asked for
+    // (it was paired as "Biryani Rice Only x2 + one biryani" for 3 people). It can still come as the side.
+    if (h.dish.course === "rice" && onlyPlainBase([h.dish], req)) return false;
     if (dessertMeal && !h.dish.tags.includes("sweet") && h.dish.course !== "dessert") return false;
     if (!dessertMeal && h.dish.tags.includes("sweet") && h.dish.course === "combo") return false;
     if (breakfastOnly && !h.dish.tags.includes("breakfast")) return false;
@@ -936,7 +986,7 @@ export const DEFAULT_SUGGESTIONS = ["The usual", "Dinner for two under ₹800", 
 /** The whole rules turn for a text message. */
 export function rulesReply(ctx: PlanContext, text: string): AgentReply {
   const prev = ctx.tools.state.lastRequest as ParsedRequest | undefined;
-  const lang = ctx.lang ?? languageContext(ctx.tools);
+  const lang = ctx.lang ?? languageContext(ctx.tools, ctx.clock?.());
   const c = { ...ctx, lang };
   return replyForRequest(c, mergeFollowUp(prev, parseRequest(text, ctx.tools.customer.tasteProfile.spiceLevel, lang), text));
 }
@@ -1223,10 +1273,12 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
       for (const o of options) if (!keep.includes(o)) tools.state.options.delete(o.optionId);
       options = keep;
     }
-    // "Cheapest" means cheap: only rows within 15% of the cheapest total stay.
+    // "Cheapest" means cheap: only rows within 15% of the cheapest total stay. One standout-cheap dish
+    // (Koramangala-only, decision 0012) would leave a single card, so then rows within 30% stay too.
     if (parsed.cheapest && options.length > 1) {
       const floor = options[0]!.bill.grandTotalPaise;
-      const keep = options.filter((o) => o.bill.grandTotalPaise <= floor * 1.15);
+      let keep = options.filter((o) => o.bill.grandTotalPaise <= floor * 1.15);
+      if (keep.length < 2) keep = options.filter((o) => o.bill.grandTotalPaise <= floor * 1.3);
       for (const o of options) if (!keep.includes(o)) tools.state.options.delete(o.optionId);
       options = keep;
     }
