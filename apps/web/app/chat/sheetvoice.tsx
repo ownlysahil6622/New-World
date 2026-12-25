@@ -15,7 +15,10 @@ export function SheetVoice({
   onTalk,
   onSend,
   locked,
+  recap,
 }: {
+  /** Round 23: the line is the pre-pay recap: shown in full (up to 4 lines), not clamped to 2. */
+  recap?: boolean;
   /** null: not in a voice conversation (the strip shows the last line and a Talk button). */
   state: BarState | null;
   /** The assistant's latest line (or what it is saying now). */
@@ -53,7 +56,7 @@ export function SheetVoice({
               {word}
             </p>
           )}
-          <p className="svoice__line" data-heard={shown === heard && !!heard ? "" : undefined}>
+          <p className="svoice__line" data-heard={shown === heard && !!heard ? "" : undefined} data-recap={recap && shown === line ? "" : undefined}>
             {shown}
           </p>
         </div>

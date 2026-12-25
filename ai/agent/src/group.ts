@@ -3,11 +3,13 @@
 // card that says who each dish is for. The planner (rules.ts) picks the dishes; this file names
 // the diners, builds the assignments and runs the ONE hard gate (orders.checkGroupCart) before a
 // card is shown. A card the gate rejects is never shown.
-import type { Allergen, Dish, GroupAssignment, GroupCardInfo, GroupDiner, GroupRequest, MatchCheck, OptionCard, Quote } from "@newworld/orders/types";
+import type { Allergen, Dish, GroupAssignment, GroupCardInfo, GroupDietSplit, GroupDiner, GroupRequest, MatchCheck, OptionCard, Quote } from "@newworld/orders/types";
+import { GROUP_MAX as SERVICE_GROUP_MAX } from "@newworld/orders/group";
 import { bannedAllergens, type GuardedTools } from "./guard.ts";
 
 export const GROUP_MIN = 2;
-export const GROUP_MAX = 6;
+/** Round 23 (decision 0018): the service's own limit (was 6). */
+export const GROUP_MAX = SERVICE_GROUP_MAX;
 /** forLabel for a dish the whole table shares. Same value as services/orders/src/group.ts. */
 export const GROUP_SHARED = "Everyone";
 
@@ -15,7 +17,7 @@ export const GROUP_SHARED = "Everyone";
 export interface PartLike {
   label: string;
   count: number;
-  diet?: "veg" | "non_veg";
+  diet?: "veg" | "non_veg" | "egg";
   jain?: boolean;
   vegan?: boolean;
 }
@@ -133,13 +135,31 @@ export function buildGroup(
     if (checks.some((c) => !c.ok)) return undefined;
     assignments.push({ dishId: l.dishId, qty: l.qty, forLabel: l.forLabel, checks });
   }
-  const group: GroupRequest = { size, diners, ...(budgetPaise ? { budgetPaise } : {}) };
+  // Round 23 (decision 0018): the table's diet split and the group allergy go to the gate with the diners.
+  const allergens = [...bannedAllergens(tools.customer, tools.state)].sort();
+  const group: GroupRequest = { size, diners, dietSplit: dietSplitOf(diners), ...(allergens.length ? { allergens } : {}), ...(budgetPaise ? { budgetPaise } : {}) };
+  let warnings: string[] = [];
   try {
-    tools.checkGroupCart(assignments, group, quote);
+    const full = tools.checkGroupOrder(assignments, group, quote);
+    if (full) warnings = full.warnings.map((w) => w.message);
+    else tools.checkGroupCart(assignments, group, quote);
   } catch {
     return undefined;
   }
-  return { size, diners, assignments };
+  return { size, diners, assignments, ...(warnings.length ? { warnings } : {}) };
+}
+
+/** The diet counts of these diners (a diner with no diet eats anything: non_veg). Always adds up to the size. */
+export function dietSplitOf(diners: GroupDiner[]): GroupDietSplit {
+  const out: Required<GroupDietSplit> = { veg: 0, non_veg: 0, egg: 0, jain: 0, vegan: 0 };
+  for (const d of diners) out[d.jain ? "jain" : d.vegan ? "vegan" : (d.diet ?? "non_veg")] += d.count;
+  return Object.fromEntries(Object.entries(out).filter(([, n]) => n > 0)) as GroupDietSplit;
+}
+
+/** The gate's warnings for a group card or bill, as one line ("" when none). Never blocking. */
+export function groupWarningLine(group: GroupCardInfo | undefined): string {
+  const w = group?.warnings ?? [];
+  return w.length ? `Worth knowing: ${w.slice(0, 2).map((x) => x.replace(/\.$/, "")).join("; ")}.` : "";
 }
 
 /**

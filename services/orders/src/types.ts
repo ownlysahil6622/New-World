@@ -686,6 +686,11 @@ export interface AgentReply {
    * place", "show me Smash & Bun"). Shown as restaurant cards, visibly different from dish cards.
    */
   restaurants?: RestaurantCard[];
+  /**
+   * Round 23 (decision 0017 §6): a side-by-side comparison of cards in `options`, in column order.
+   * `text` holds the verdict line, shown above the comparison.
+   */
+  compare?: { optionIds: string[] };
 }
 
 /** Round 13: see AgentReply.close. Every number comes from the quote `quoteId`; the bill uses the same quote. */
@@ -828,14 +833,38 @@ export interface TasteNotesResponse {
 export interface GroupDiner {
   label: string;
   count: number;
-  diet?: "veg" | "non_veg";
+  /** Round 23 (additive): "egg" = veg or egg dishes, never meat or fish. */
+  diet?: "veg" | "egg" | "non_veg";
   jain?: boolean;
   vegan?: boolean;
+  /** Round 23 (additive): this diner's allergies. Like the group's, they apply to the WHOLE order. */
+  allergens?: Allergen[];
+}
+/**
+ * Round 23 (decision 0018): "dinner for 10, 3 are veg" -> { veg: 3, non_veg: 7 }. Each count is a whole
+ * number >= 0; they add up to GroupRequest.size. Diners built from it are labelled "3 veg", "7 non-veg",
+ * "1 egg", "2 Jain", "1 vegan" (see dinersFromSplit).
+ */
+export interface GroupDietSplit {
+  veg?: number;
+  non_veg?: number;
+  egg?: number;
+  jain?: number;
+  vegan?: number;
 }
 export interface GroupRequest {
-  size: number; // 2..6, enforced
-  diners: GroupDiner[]; // "one is veg" -> [{label:"1 veg",count:1,diet:"veg"},{label:"3 others",count:3}]
+  size: number; // 2..20, enforced (round 23; was 2..6)
+  /**
+   * "one is veg" -> [{label:"1 veg",count:1,diet:"veg"},{label:"3 others",count:3}].
+   * Round 23: may be left empty when dietSplit is given; then the diners are built from the split.
+   * When both are given they must agree (diners with no diet count as non_veg).
+   */
+  diners: GroupDiner[];
   budgetPaise?: number; // whole group, checked against bill.grandTotalPaise
+  /** Round 23 (additive): the table's diet counts. */
+  dietSplit?: GroupDietSplit;
+  /** Round 23 (additive): a group allergy ("one of us is allergic to peanuts"). Applies to EVERY line. */
+  allergens?: Allergen[];
 }
 export interface GroupAssignment {
   dishId: string;
@@ -843,11 +872,53 @@ export interface GroupAssignment {
   forLabel: string;
   checks: MatchCheck[];
 }
+/** Round 23: how well one diner group is fed. Servings = qty x Dish.serves of mains (main, rice, combo). */
+export interface GroupCoverage {
+  label: string;
+  count: number;
+  /** The diet the group's dishes must keep; undefined for "eats anything". */
+  need?: "veg" | "egg" | "Jain" | "vegan";
+  /** Servings from lines for this label. */
+  ownServings: number;
+  /** Servings this group takes from shared ("Everyone") lines. */
+  sharedServings: number;
+  covered: boolean;
+}
+/** Round 23: breads against curry, about 2 pieces per person who has a curry. */
+export interface GroupBreadCheck {
+  curryEaters: number;
+  /** GROUP_BREADS_PER_PERSON x curryEaters. */
+  target: number;
+  /** Pieces in the cart, from Dish.portion ("2 pieces") or 1 per portion when unknown. */
+  pieces: number;
+}
+/** Round 23: worth saying, never blocking. */
+export interface GroupWarning {
+  code: "many_of_one" | "bread_short" | "bread_over";
+  message: string;
+  dishId?: string;
+}
+/** Round 23: the full result of the group gate (OrdersService.checkGroupOrder). */
+export interface GroupCheckResult {
+  size: number;
+  /** The diners actually checked: the request's, or the ones built from dietSplit. Use these labels in forLabel. */
+  diners: GroupDiner[];
+  assignments: GroupAssignment[];
+  /** Same as checkGroupCart returns. */
+  checks: MatchCheck[];
+  coverage: GroupCoverage[];
+  /** Present when some line is a curry or dal. */
+  breads?: GroupBreadCheck;
+  warnings: GroupWarning[];
+}
+
 /** OptionCard.group and ConfirmationCard.group. */
 export interface GroupCardInfo {
   size: number;
   diners: GroupDiner[];
   assignments: GroupAssignment[];
+  /** Round 23 (additive): checkGroupOrder's warnings in plain words (too few breads, many of one dish). Never blocking. */
+  warnings?: string[];
 }
 
 // ---------- Round 8: local metrics (device only) ----------
@@ -1280,11 +1351,20 @@ export interface OrdersService {
   answerDoor(customerId: string, orderId: string, answer: DoorAnswer): DoorAnswerResponse;
   /**
    * The one hard group gate (services/orders/src/group.ts). Throws bad_request when the size is
-   * outside 2-6, a diner's dish breaks their diet/Jain/vegan need, the lines do not match the
+   * outside 2-20 (round 23), a diner's dish breaks their diet/Jain/vegan need, the lines do not match the
    * assignments, or (with a quote) the total is over budget; allergen_conflict for profile
    * allergens. Returns the checks that passed, for the trust sheet.
    */
   checkGroupCart(customerId: string, lines: GroupAssignment[], group: GroupRequest, quote?: Quote): MatchCheck[];
+  /**
+   * Round 23 (decision 0018): the same gate, sizes 2-20, with the full result: the diners checked
+   * (built from group.dietSplit when diners is empty), servings per diner group, the bread check and
+   * warnings (many of one dish, too few or too many breads). Throws exactly as checkGroupCart does,
+   * plus bad_request when a diner group's servings are not covered or a dish quantity is beyond a
+   * normal order, and allergen_conflict for group or diner allergens.
+   * Optional on the contract so test fakes still compile; always present on the real service (OrdersServiceImpl).
+   */
+  checkGroupOrder?(customerId: string, lines: GroupAssignment[], group: GroupRequest, quote?: Quote): GroupCheckResult;
 
   // Dev
   reset(): void;

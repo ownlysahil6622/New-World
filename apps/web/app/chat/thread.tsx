@@ -8,9 +8,9 @@
 // the close's quoted total), never from arithmetic in the UI.
 import { useEffect, useRef, useState } from "react";
 import type { AgentReply, Diet, OptionCard, ReplyAction, Tweak } from "@newworld/orders/types";
-import { etaRange, rupees } from "../../lib/format";
+import { allergenWords, etaRange, rupees } from "../../lib/format";
 import { DietMark, type CardQuote } from "./parts";
-import { allergyLineOf, etaOf, nameOf, totalOf } from "./results";
+import { BlockedNote, allergyLineOf, etaOf, nameOf, totalOf } from "./results";
 import { cardDiet, foodLine, CLAUSE_MAX, ROW_LINE_MAX } from "./foodline";
 import { DishTile, FoodIcon, familyFor } from "./foodtile";
 import { categoryOf, tileIcon } from "./swatch.ts";
@@ -228,10 +228,10 @@ export function closeOf(reply: AgentReply): CloseView | undefined {
  * The close well. `compact` when the mention right above already shows the dish: the well then carries
  * only what the mention doesn't (quantity, where it goes, the quoted ₹ and time, what we checked).
  */
-export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisabled }: { close: CloseView; avoid?: string[]; dietWord?: string; compact?: boolean; /** Round 16: Order lives on the well (opens the bill), not pinned. */ onOrder?: () => void; orderDisabled?: boolean }) {
-  const allergy = close.allergens ? allergyLineOf([{ allergens: close.allergens }], avoid) : null;
+export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisabled, blocked }: { close: CloseView; avoid?: string[]; dietWord?: string; compact?: boolean; /** Round 16: Order lives on the well (opens the bill), not pinned. */ onOrder?: () => void; orderDisabled?: boolean; /** Round 23: ruled out by the customer's rules: the reason stands where Order was. */ blocked?: { kind: "allergy" | "diet"; label: string } | null }) {
+  const allergy = close.allergens && !blocked ? allergyLineOf([{ allergens: close.allergens }], avoid) : null;
   // Decision 0007 wording: "no peanuts listed", never "safe" or "allergen-free".
-  const checks = [dietWord, ...(avoid?.length && close.allergens && !allergy ? [`no ${avoid.join(", no ")} listed`] : [])].filter(Boolean);
+  const checks = [dietWord, ...(avoid?.length && close.allergens && !allergy ? [`no ${avoid.map((x) => allergenWords([x])).join(", no ")} listed`] : [])].filter(Boolean);
   const hasParts = (compact || !!close.name) && close.totalPaise !== undefined;
   if (!hasParts)
     return (
@@ -241,7 +241,7 @@ export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisab
     );
   const moved = close.movedToPaise !== undefined && close.movedToPaise !== close.totalPaise;
   return (
-    <div className="close" data-compact={compact || undefined} role="group" aria-label={`Your order: ${close.name ?? "this"} times ${close.qty}, ${rupees(close.totalPaise!)} all-in`}>
+    <div className="close" data-compact={compact || undefined} data-blocked={blocked ? blocked.kind : undefined} role="group" aria-label={`Your order: ${close.name ?? "this"} times ${close.qty}, ${rupees(close.totalPaise!)} all-in`}>
       {!compact && (
         <p className="close__name">
           {close.diet && <DietMark diet={close.diet} />}
@@ -276,7 +276,8 @@ export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisab
         </p>
       )}
       {moved && <p className="close__moved">Price changed since I said {rupees(close.totalPaise!)}</p>}
-      {onOrder && (
+      {blocked && <BlockedNote block={blocked} className="close__order" />}
+      {onOrder && !blocked && (
         <button
           type="button"
           className="adv-order close__order"

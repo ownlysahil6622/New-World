@@ -12,6 +12,7 @@ import { useDialog } from "./a11y";
 import { ActionBar } from "./orb";
 import { DietMark, Spinner, Stepper, type CardQuote } from "./parts";
 import { DishTile, familyFor } from "./foodtile";
+import { mergeLines } from "./mergelines";
 import { creditOf } from "./support";
 import { AllergyLine, CheckMark, FactLine, allergyLineOf, etaOf, fmtCount, nameOf, totalOf } from "./results";
 import { CLAUSE_MAX, cardDiet, foodLine } from "./foodline";
@@ -192,7 +193,7 @@ export function TrustSheet({
             )}
             {(!single || group) && (
               <ul className="tr__dishes" aria-label={group ? "What's in it and who it's for" : "What's in it"}>
-                {card.dishes.map((d) => (
+                {mergeLines(card.dishes).map((d) => (
                   <li key={d.dishId}>
                     <DietMark diet={d.diet} />
                     <span className="tr__dish">

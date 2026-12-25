@@ -32,6 +32,9 @@ import { TopK, deepFreeze, intersectSorted, tokens, unionSorted } from "./menu-i
 import { checkGroupAssignments } from "./group.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
+  GroupAssignment,
+  GroupCheckResult,
+  GroupRequest,
   Allergen,
   DishLookupHit,
   DishLookupQuery,
@@ -100,6 +103,8 @@ export interface OrdersServiceOptions {
 
 /** The contract interface plus read helpers the agent and routes may use. */
 export interface OrdersServiceImpl extends OrdersService {
+  /** Round 23 (decision 0018): always present on the real service. See OrdersService.checkGroupOrder. */
+  checkGroupOrder(customerId: string, lines: GroupAssignment[], group: GroupRequest, quote?: Quote): GroupCheckResult;
   /** Stored quote (copy), or undefined if unknown. Use it to hydrate option cards. */
   getQuote(quoteId: string): Quote | undefined;
   getCart(cartId: string): Cart | undefined;
@@ -1698,6 +1703,11 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     checkGroupCart(customerId, lines, group, quote) {
       const c = mustCustomer(customerId);
       return checkGroupAssignments(c, (id) => s.cat.dishes.get(id), lines, group, quote).checks;
+    },
+
+    checkGroupOrder(customerId, lines, group, quote) {
+      const c = mustCustomer(customerId);
+      return structuredClone(checkGroupAssignments(c, (id) => s.cat.dishes.get(id), lines, group, quote));
     },
 
     getWallet(customerId) {

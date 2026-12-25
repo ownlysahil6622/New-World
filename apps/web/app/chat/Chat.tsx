@@ -10,6 +10,7 @@ import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from
 import { firstRunSeen, markFirstRunSeen, msFromFirstOpen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { BillSheet, TrackingView, type CardQuote, type ConfirmState } from "./parts";
+import { cartLines, mergeLines } from "./mergelines";
 import { nameOf, promiseLine, type DismissVia } from "./results";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
@@ -28,7 +29,11 @@ import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { Composer, autosize } from "./composer";
 import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
 import { DIET_WORDS, ProfileSheet, dietChoiceOf } from "./setup";
-import { profilePatch } from "./saidprofile";
+import { profilePatch, saidAllergens } from "./saidprofile";
+import { blockOf, humanize, nameTheDish, rulesOf, type Block, type Rules } from "./blocked.ts";
+import { compareCards, notAPick } from "./comparecols.ts";
+import { CompareView } from "./compare";
+import { isPayMoment, isRecapReply } from "./paymoment.ts";
 import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { RestaurantList } from "./restaurants";
@@ -38,7 +43,7 @@ import { categoryOf } from "./swatch.ts";
 import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, greetingFor, moodsFor, MOOD_QUESTION, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
 import { DoorMoment, punctuality } from "./door";
 import { groupOf as cardGroupOf, mealOf, metric, partyLine, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
-import type { Diet } from "@newworld/orders/types";
+import type { Allergen, Diet } from "@newworld/orders/types";
 import { CloseWell, MentionCard, ReplyChips, ThreadAnchor, closeOf, facetLabel, plural, type Chip, type CloseView, type Reply13, type ThreadView } from "./thread";
 
 const POLL_MS = 3000;
@@ -67,7 +72,7 @@ type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" |
 /** Round 13: every reply ends with 2–3 chips (a guiding question: up to 4; round 16 moods: up to 6). Cleared when the next turn starts. */
 type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are the moods (44 high). */ moods?: boolean } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
-  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; replyActions?: ReplyAction[] }
+  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; replyActions?: ReplyAction[]; /** Round 23: the pre-pay recap (said with a bill or a pay act): shown in full on the bill strip. */ recap?: boolean }
   | { kind: "allergy"; text: string }
   | {
       kind: "options";
@@ -116,6 +121,8 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       batch?: string;
       /** Round 13: the card the agent pointed at wears the accent ring while it is the focus. */
       ring?: string;
+      /** Round 23 (decision 0017 §6): these cards side by side, in this column order, under the verdict line. */
+      compare?: string[];
     }
   | {
       /** Round 13 §4: the agent points at a card already on screen; the reply brings it down as a row. */
@@ -247,6 +254,9 @@ export default function Chat() {
   const [draft, setDraft] = useState("");
   const [sheet, setSheet] = useState<SheetState>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  /** Round 23: allergies said in this chat (questions too: "is it safe for a nut allergy?"). Cards on screen that
+   *  conflict are blocked at once, before (and whether or not) the profile save comes back. */
+  const [chatAllergies, setChatAllergies] = useState<Allergen[]>([]);
   const [usuals, setUsuals] = useState<Usual[]>([]);
   const [activeOrders, setActiveOrders] = useState<string[]>([]);
   const [learned, setLearned] = useState<LearnedProfile | null>(null);
@@ -341,6 +351,11 @@ export default function Chat() {
   const tracked = useRef(new Map<string, { group: number; delivered: boolean }>());
   const msgsRef = useRef<Msg[]>(msgs);
   msgsRef.current = msgs;
+  /** Round 23: the customer's hard rules now: saved diet and allergies plus allergies said in this chat. */
+  const rules: Rules | undefined = rulesOf(customer ? { allergens: customer.tasteProfile.allergens, diet: dietChoiceOf(customer.tasteProfile) } : undefined, chatAllergies);
+  const rulesRef = useRef(rules);
+  rulesRef.current = rules;
+  const avoidNow = rules?.allergens as string[] | undefined;
   const stageRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   /** Round 16: what to focus once the next render lands (the new answer's line, the new hero, the first new row). */
@@ -539,7 +554,8 @@ export default function Chat() {
 
   const push = useCallback((...m: NewMsg[]) => {
     // Ids made outside the updater: React may run an updater twice in development.
-    const items = m.map((x) => ({ id: mid(), at: nowIso(), ...x }) as Msg);
+    // Round 23: service codes never reach the screen ("contains tree_nut" → "contains tree nuts").
+    const items = m.map((x) => ({ id: mid(), at: nowIso(), ...(x.kind === "agent" || x.kind === "allergy" ? { ...x, text: humanize(x.text) } : x) }) as Msg);
     setMsgs((prev) => [...prev, ...items]);
   }, []);
   const patch = useCallback(<K extends Msg["kind"]>(id: string, kind: K, f: (m: Extract<Msg, { kind: K }>) => Partial<Extract<Msg, { kind: K }>>) => {
@@ -917,6 +933,8 @@ export default function Chat() {
   async function saveProfile(input: ProfileInput) {
     const { customer: c } = await profileApi.update(customerId.current, input);
     setCustomer(c);
+    // Round 23: the profile under You is the last word; an allergy removed there no longer blocks cards.
+    setChatAllergies((prev) => prev.filter((a) => c.tasteProfile.allergens.includes(a)));
     if (me?.kind === "own") {
       const next: Me = { ...me, input };
       saveMe(next);
@@ -1197,12 +1215,15 @@ export default function Chat() {
       const closeId = close ? (sameWell?.id ?? mid()) : undefined;
       const mentionId = pointed && !sameWell ? mid() : undefined;
       // Round 16 §2: the line over an answer names the pick and its reason, never a count.
-      const answerLine = reply.options?.length && !more ? advisorLine(net.heroGone ? "" : words, reply.options[0], !!reply.pick) : "";
-      const lineText = asked ? asked.question || words : answerLine || (reply.answer || pointed || close ? words : firstSentence(words, hasCards));
+      // Round 23: a compare's line is the agent's verdict, word for word; a recap (bill or pay) is never cut short.
+      const cmp = more ? null : compareCards(reply);
+      const recap = isRecapReply(reply);
+      const answerLine = cmp || (reply.answer && reply.options?.length) ? words : reply.options?.length && !more ? advisorLine(net.heroGone ? "" : words, reply.options[0], !!reply.pick) : "";
+      const lineText = asked ? asked.question || words : answerLine || (reply.answer || pointed || close || recap ? words : firstSentence(words, hasCards));
       // A "more" batch has no serif line: its rows join the list. Round 19: unless it answers a refusal
       // ("Not the Kanda Bhaji burger, something else"): then the refusal is acknowledged in words first.
       const refusedMore = more && /^(?:It's already gone|No [A-Z])/.test(words.trim());
-      if (lineText && !more) out.push({ kind: "agent", text: lineText, rid, request: requestLabel.current });
+      if (lineText && !more) out.push({ kind: "agent", text: lineText, rid, request: requestLabel.current, ...(recap ? { recap: true } : {}) });
       else if (refusedMore) out.push({ kind: "agent", text: words.trim(), rid, request: requestLabel.current });
       if (pointed && mentionId && !sameWell) out.push({ id: mentionId, kind: "mention", srcMsgId: pointed.msgId, card: pointed.card, ring: true });
       if (close && closeId && sameWell) patch(closeId, "close", (m) => ({ close: { ...m.close, qty: close.qty, totalPaise: close.totalPaise, eta: close.eta, quoteId: close.quoteId, line: close.line, with: close.with, movedToPaise: undefined } }));
@@ -1241,7 +1262,8 @@ export default function Chat() {
           pick: reply.pick,
           onePick: reply.onePick,
           count: reply.count,
-          shown: shownNow,
+          shown: cmp ? reply.options.length : shownNow,
+          ...(cmp ? { compare: cmp.map((c) => c.optionId) } : {}),
         });
         firstFoodShown("chat");
         if (more) setLiveSaid(`${n} more ${plural(cur?.noun, n)} added.`);
@@ -1287,7 +1309,8 @@ export default function Chat() {
 
       // Round 13 §7: every reply ends with chips, in the reply, never pinned. Round 16: an answer's chips are
       // the refines (or "Why this?" · "Show 2 others" on a one-pick); a cold-start ask's are the moods.
-      if (!reply.confirmation) {
+      // Round 23 (§7): a pay act is the pay moment: no browse chips.
+      if (!reply.confirmation && reply.act?.kind !== "pay") {
         const chips = asked
           ? asked.options.slice(0, 6).map((o) => ({ label: o.label, text: o.text }))
           : reply.options?.length
@@ -1414,7 +1437,8 @@ export default function Chat() {
             push({ kind: "agent", tone: "error", text: "That just sold out. I can find the nearest swap.", action: again ? { label: "Find a swap", kind: "send", text: again } : undefined });
           else if (e.code === "quote_expired" || e.code === "not_found")
             push({ kind: "agent", tone: "error", text: "That option has expired, so prices may have changed.", action: again ? { label: "Show fresh options", kind: "send", text: again } : undefined });
-          else if (e.code === "allergen_conflict") push({ kind: "agent", tone: "error", text: "That has something your profile says to avoid, so I left it out." });
+          else if (e.code === "allergen_conflict")
+            push({ kind: "agent", tone: "error", text: e.message && /\bcontains\b|\bfit\b|\bnot (?:marked|vegan)\b/.test(e.message) ? `${humanize(e.message).replace(/\.$/, "")}, so I can't order it for you.` : "That has something your profile says to avoid, so I left it out." });
           else push({ kind: "agent", tone: "error", text: "I didn't catch that. Try saying it another way." });
         }
         return e;
@@ -1488,8 +1512,12 @@ export default function Chat() {
       await tellFresh();
       const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
       conversationId.current = res.conversationId;
-      const r = res.reply;
-      const spot = r.answer ? answerSpot(r.answer.dishId) : null;
+      const r0 = res.reply;
+      // Round 23 (§4): an answer that also brings cards ("No. It lists tree nuts. Here are 2 similar dishes…")
+      // is a conversation turn, so the new cards are seen; its line names the dish instead of "It".
+      const withCards = !!r0.answer && !!r0.options?.length;
+      const r: AgentReply = withCards && r0.answer ? { ...r0, text: nameTheDish(r0.text, dishNameFor(r0.answer.dishId, r0).name) } : r0;
+      const spot = r.answer && !withCards ? answerSpot(r.answer.dishId) : null;
       // Counted here when it stays next to the dish or found no dish; renderReply counts the rest.
       if (!r.answer || spot) metric({ type: "dish_question", kind: r.answer?.kind ?? "unknown", resolved: !!r.answer });
       if (key && spot?.key !== key) setAnswers((a) => ({ ...a, [key]: undefined }));
@@ -1578,6 +1606,7 @@ export default function Chat() {
   }
   /** "Order · ₹X" on the answer card: one portion, the same as the quote on screen. Opens the bill, never pays. */
   function orderDishCard(m: Extract<Msg, { kind: "dish" }>) {
+    if (m.info && refuseBlocked(m.info.name, blockOf([m.info], rulesRef.current))) return;
     track({ type: "tap", name: "dish_card_order" });
     sourceNext.current = "chat";
     void send({ type: "order_dish", dishId: m.dishId, qty: 1 });
@@ -1874,6 +1903,7 @@ export default function Chat() {
   }
   /** "Order · ₹X" on the close: the same dish and quantity; the bill must say the close's number. Never pays. */
   function orderClose(m: Extract<Msg, { kind: "close" }>) {
+    if (m.close.allergens && refuseBlocked(m.close.name ?? "That dish", blockOf([{ allergens: m.close.allergens, diet: m.close.diet }], rulesRef.current))) return;
     track({ type: "tap", name: "close_order" });
     sourceNext.current = "chat";
     expectTotal.current = m.close.totalPaise;
@@ -1949,16 +1979,26 @@ export default function Chat() {
   }
 
   // ---------- Cards ----------
+  /** Round 23: a card the customer's rules now rule out is never ordered (taps, voice and acts all land here). */
+  function refuseBlocked(name: string, b: Block | null, viaVoice = false): boolean {
+    if (!b) return false;
+    const line = b.kind === "allergy" ? `${name} ${b.label.toLowerCase()}, so I won't order it. Want something similar without it?` : `${name} doesn't fit your diet (${b.label.toLowerCase()}), so I won't order it.`;
+    track({ type: "tap", name: "order_blocked", detail: b.label });
+    push({ kind: "agent", text: line });
+    if (viaVoice) sayRef.current(line);
+    return true;
+  }
   async function choose(msgId: string, card: OptionCard, viaVoice = false) {
+    if (refuseBlocked(nameOf(card), blockOf(card.dishes, rulesRef.current), viaVoice)) return;
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
     const edits = m?.qtys?.[card.optionId];
     track({ type: "tap", name: "choose", detail: `${card.restaurant.name}${edits ? " (quantities changed)" : ""}${viaVoice ? " by voice" : ""}` });
     // The agent's best pick (its first option) taken as offered: the "first pick accepted" target.
     if (m && m.cards[0]?.optionId === card.optionId) metric({ type: "first_pick_accepted", source: m.via ?? "chat" });
-    if (edits && card.dishes.some((d) => (edits[d.dishId] ?? d.qty) !== d.qty)) {
+    if (edits && mergeLines(card.dishes).some((d) => (edits[d.dishId] ?? d.qty) !== d.qty)) {
       // Quantities changed on the card: price this exact cart and open its confirmation card.
       patch(msgId, "options", () => ({ chosenId: card.optionId }));
-      const lines = card.dishes.map((d) => ({ dishId: d.dishId, qty: edits[d.dishId] ?? d.qty }));
+      const lines = cartLines(mergeLines(card.dishes).map((d) => ({ dishId: d.dishId, qty: edits[d.dishId] ?? d.qty })));
       const ok = await checkoutLines(card.restaurant.id, lines, "card_edit", { viaVoice });
       if (!ok) patch(msgId, "options", () => ({ chosenId: undefined }));
       else saveTook(m?.took);
@@ -2113,7 +2153,7 @@ export default function Chat() {
             : e.code === "allergen_conflict"
               ? "Something here has an ingredient your profile says to avoid, so I can't order it."
               : e.code === "bad_request" && e.message
-                ? e.message
+                ? humanize(e.message)
                 : "Couldn't get the bill just now. Nothing was ordered.";
       track({ type: "reply", kind: "error", options: 0, text: `${e.code}: ${e.message}`, request: `(checkout from ${source})`, ms: 0, replyId: "" });
       if (opts.inExplore) setShopError(text);
@@ -2158,7 +2198,7 @@ export default function Chat() {
     const id = card.optionId;
     const n = (quoteSeq.current.get(id) ?? 0) + 1;
     quoteSeq.current.set(id, n);
-    const unchanged = card.dishes.every((d) => (q[d.dishId] ?? d.qty) === d.qty);
+    const unchanged = mergeLines(card.dishes).every((d) => (q[d.dishId] ?? d.qty) === d.qty);
     const dish = card.dishes.find((d) => d.dishId === dishId);
     track({ type: "tap", name: "change_qty", detail: `${dish?.name ?? dishId} x${qty} (${card.restaurant.name})` });
     patch(msgId, "options", (o) => {
@@ -2169,7 +2209,7 @@ export default function Chat() {
     });
     if (unchanged) return;
     try {
-      const r = await shopApi.quote(customerId.current, card.restaurant.id, card.dishes.map((d) => ({ dishId: d.dishId, qty: q[d.dishId] ?? d.qty })));
+      const r = await shopApi.quote(customerId.current, card.restaurant.id, cartLines(mergeLines(card.dishes).map((d) => ({ dishId: d.dishId, qty: q[d.dishId] ?? d.qty }))));
       if (quoteSeq.current.get(id) !== n) return;
       patch(msgId, "options", (o) => ({ quotes: { ...o.quotes, [id]: { state: "ok", bill: r.bill, eta: r.eta } } }));
     } catch {
@@ -2378,6 +2418,8 @@ export default function Chat() {
     }
     track({ type: "request", text: t, via: viaVoice ? "voice" : "typed" });
     rememberSaid(t);
+    const heard = saidAllergens(t);
+    if (heard.length) setChatAllergies((prev) => (heard.every((a) => prev.includes(a)) ? prev : [...new Set([...prev, ...heard])]));
     setPending(null);
     lowTries.current = 0;
     const list = msgsRef.current;
@@ -2463,7 +2505,8 @@ export default function Chat() {
         setTrust(null);
         return void choose(hit.m.id, hit.c, viaVoice);
       }
-      const n = ordinal(t);
+      // Round 23: "compare the first two" or "not the first one" is never a pick (it used to open the bill).
+      const n = notAPick(t) ? undefined : ordinal(t);
       if (n && shown[n - 1] && shown[n - 1]!.c.optionId !== shown[n - 1]!.m.soldOutId) {
         const hit = shown[n - 1]!;
         push({ kind: "you", text: t, state: "sent" });
@@ -2659,6 +2702,8 @@ export default function Chat() {
     }
   }
   const bill = billAt >= 0 ? (msgs[billAt] as Extract<Msg, { kind: "confirm" }>) : null;
+  // Round 23 (§7): while the bill or UPI sheet is open, no browse chips or "Show more" anywhere.
+  const payMoment = isPayMoment({ billOpen: !!bill, upiOpen: sheet?.type === "upi" });
   // The cart's bill is already on screen: no second "View bill" under it.
   const cartBillOpen = msgs.some((m, i) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying") && !isCollapsed(m, i) && !m.dismissed);
   // The agent's line over an answer is drawn by the answer itself (round 16 §2).
@@ -2719,7 +2764,9 @@ export default function Chat() {
   // Round 20: the line on the bill's voice strip. What it said about this bill, else its newest line,
   // else an invitation (a bill opened by a tap has no line of its own).
   const lastAgentAt = msgs.reduce((at, m, i) => (m.kind === "agent" ? i : at), -1);
-  const agentLine = lastAgentAt > billAt ? (msgs[lastAgentAt] as Extract<Msg, { kind: "agent" }>) : undefined;
+  // Round 23: the recap said with the bill (drawn just above it) counts as the bill's own line.
+  const recapAbove = billAt > 0 ? msgs.slice(Math.max(0, billAt - 3), billAt).reverse().find((m): m is Extract<Msg, { kind: "agent" }> => m.kind === "agent" && !!m.recap) : undefined;
+  const agentLine = lastAgentAt > billAt ? (msgs[lastAgentAt] as Extract<Msg, { kind: "agent" }>) : recapAbove;
   const spokeAboutBill = convo && !!sayingLine && !!bill && sayingAt.current >= Date.parse(bill.at) - 2000;
   // The newer of the two wins: what it last said out loud, or its last line in the conversation.
   const stripLine =
@@ -2760,11 +2807,32 @@ export default function Chat() {
     const isLive = liveIdx.has(i) && !explore;
     const lv = isLive ? advisorLive(live ?? m) : undefined;
     const vis = visibleCards(m);
-    const st = (c: OptionCard) => ({ chosen: m.chosenId === c.optionId, dimmed: !!m.chosenId && m.chosenId !== c.optionId, soldOut: m.soldOutId === c.optionId });
+    const st = (c: OptionCard) => ({ chosen: m.chosenId === c.optionId, dimmed: !!m.chosenId && m.chosenId !== c.optionId, soldOut: m.soldOutId === c.optionId, blocked: blockOf(c.dishes, rules) });
     const row = (c: OptionCard) => (
-      <RunnerRow key={c.optionId} card={c} quote={m.quotes?.[c.optionId]} live={lv && { ...lv, onPromote: (x) => promote(m.id, x), onOrder: (x) => void choose(m.id, x) }} avoid={customer?.tasteProfile.allergens} answer={lv?.answers[c.optionId] ?? answers[`opt:${c.optionId}`]} onOpen={() => openTrust(m.id, c)} {...st(c)} />
+      <RunnerRow key={c.optionId} card={c} quote={m.quotes?.[c.optionId]} live={lv && { ...lv, onPromote: (x) => promote(m.id, x), onOrder: (x) => void choose(m.id, x) }} avoid={avoidNow} answer={lv?.answers[c.optionId] ?? answers[`opt:${c.optionId}`]} onOpen={() => openTrust(m.id, c)} {...st(c)} />
     );
     if (m.batch) return <div className="adv-rows adv-rows--more">{vis.map(row)}</div>;
+    // Round 23 (§6): "A or B": the verdict line, then the two side by side, one Order each.
+    const cmpCols = m.compare ? m.compare.map((id) => m.cards.find((c) => c.optionId === id)).filter((c): c is OptionCard => !!c) : [];
+    if (cmpCols.length >= 2) {
+      const vline = m.line ?? headlineOf(i);
+      return (
+        <div className="adv adv--compare">
+          {vline && <AdvisorLine text={vline} />}
+          <CompareView
+            cards={cmpCols}
+            quotes={m.quotes}
+            pick={m.pick}
+            chosenId={m.chosenId}
+            live={!!lv && !lv.offline}
+            busy={busy}
+            blockOf={(c) => blockOf(c.dishes, rules)}
+            onOrder={(c) => void choose(m.id, c)}
+            onOpen={(c) => openTrust(m.id, c)}
+          />
+        </div>
+      );
+    }
     const hero = vis[0];
     const rows = vis.slice(1);
     const line = m.line ?? headlineOf(i);
@@ -2793,7 +2861,7 @@ export default function Chat() {
             quote={m.quotes?.[hero.optionId]}
             live={lv}
             whyOpen={m.whyOpen}
-            avoid={customer?.tasteProfile.allergens}
+            avoid={avoidNow}
             answer={lv?.answers[hero.optionId]}
             fresh={m.heroKey}
             onOpen={() => openTrust(m.id, hero)}
@@ -2925,7 +2993,7 @@ export default function Chat() {
           // The agent's line over an answer is drawn by the answer; the empty turn keeps the scroll anchor.
           if (m.kind === "agent" && i + 1 < msgs.length && headlineOf(i + 1) !== undefined) return <div key={m.id} className="turn turn--anchor" data-mid={m.id} data-kind={m.kind} />;
           const answerHere = m.kind === "options" && !isCollapsed(m, i);
-          const more = answerHere ? moreButton(i) : null;
+          const more = answerHere && !payMoment ? moreButton(i) : null;
           const chips = m.chips?.filter((c) => !(more && /^show (\d+ )?more$/i.test(c.label)));
           return (
             <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind} data-past={i < pastIdx || undefined}>
@@ -2963,8 +3031,9 @@ export default function Chat() {
                   closeDiet={m.kind === "close" ? closeDietWord(m.close) : undefined}
                   closeCompact={m.kind === "close" && msgs[i - 1]?.kind === "mention" && (msgs[i - 1] as Extract<Msg, { kind: "mention" }>).card.dishes.some((d) => d.dishId === m.close.dishId)}
                   closeOrder={m.kind === "close" && closeLive && closeMsg?.id === m.id ? () => orderClose(m) : undefined}
+                  closeBlocked={m.kind === "close" && m.close.allergens ? blockOf([{ allergens: m.close.allergens, diet: m.close.diet }], rules) : null}
                   onReplyAction={runReplyAction}
-                  avoid={customer?.tasteProfile.allergens}
+                  avoid={avoidNow}
                   dishCard={
                     m.kind === "dish"
                       ? {
@@ -2973,6 +3042,7 @@ export default function Chat() {
                           onOther: () => otherKitchens(m, "other_kitchens"),
                           onOrder: () => orderDishCard(m),
                           orderDisabled: busy || shopBusy || offline,
+                          blocked: m.info ? blockOf([m.info], rules) : null,
                         }
                       : undefined
                   }
@@ -2980,7 +3050,7 @@ export default function Chat() {
               )}
               {more}
               {/* Round 13 §7: the reply's chips, under its content. Only the latest reply has them. */}
-              {chips && chips.length > 0 && !busy && (
+              {chips && chips.length > 0 && !busy && !payMoment && (
                 <ReplyChips chips={chips} busy={busy} onChip={tapChip} moods={m.moods} label={m.moods ? "Moods" : m.kind === "agent" && /\?\s*$/.test(m.text) ? "Answers" : answerHere ? "Refine" : "Next steps"} />
               )}
               {answerHere && sampleAfter.has(i) && <p className="t-caption ink3 res-sample">Ratings are sample data.</p>}
@@ -3163,6 +3233,7 @@ export default function Chat() {
             <SheetVoice
               state={voiceBarOn ? barState : null}
               line={stripLine}
+              recap={!!agentLine?.recap && stripLine === agentLine.text}
               heard={maskPin(barState === "thinking" ? heardLine : [voice.final, voice.interim].filter(Boolean).join(" "))}
               onPause={onBarPause}
               onTalk={voiceOk ? () => startVoice("tap") : undefined}
@@ -3192,7 +3263,7 @@ export default function Chat() {
             restaurant={trust.restaurant}
             budgetPaise={m.budgetPaise}
             ask={m.ask}
-            canOrder={!m.chosenId && !soldOut && !offline}
+            canOrder={!m.chosenId && !soldOut && !offline && !blockOf(card.dishes, rules)}
             busy={busy}
             chosen={m.chosenId === card.optionId}
             soldOut={soldOut}
@@ -3207,7 +3278,7 @@ export default function Chat() {
               void choose(m.id, card);
             }}
             onClose={() => setTrust(null)}
-            avoid={customer?.tasteProfile.allergens}
+            avoid={avoidNow}
             dishAsk={{
               answer: answers[`sheet:${card.optionId}`],
               busy,
@@ -3535,10 +3606,11 @@ function MessageBody({
   closeDiet,
   closeCompact,
   closeOrder,
+  closeBlocked,
 }: {
   m: Msg;
   /** Round 12 §4.6: what a dish answer's card can do (round 16: its own Order). */
-  dishCard?: { live: boolean; onNotThis: () => void; onOther: () => void; onOrder: () => void; orderDisabled: boolean };
+  dishCard?: { live: boolean; onNotThis: () => void; onOther: () => void; onOrder: () => void; orderDisabled: boolean; blocked?: Block | null };
   /** The customer's own allergens (the allergy line). */
   avoid?: string[];
   onReplyAction: (a: ReplyAction) => void;
@@ -3561,6 +3633,7 @@ function MessageBody({
   closeCompact?: boolean;
   /** Round 16: the close's own Order (opens the bill at the quote's total). */
   closeOrder?: () => void;
+  closeBlocked?: Block | null;
   creditedPaise?: number;
   onTrack?: () => void;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
@@ -3651,7 +3724,7 @@ function MessageBody({
     case "mention":
       return <MentionCard card={m.card} ring={!!ring} avoid={avoid} onOpen={() => onMention(m.card)} />;
     case "close":
-      return <CloseWell close={m.close} avoid={avoid} dietWord={closeDiet} compact={closeCompact} onOrder={closeOrder} orderDisabled={busy} />;
+      return <CloseWell close={m.close} avoid={avoid} dietWord={closeDiet} compact={closeCompact} onOrder={closeOrder} orderDisabled={busy} blocked={closeBlocked} />;
     case "dish":
       if (m.gone) return null;
       return (
@@ -3668,6 +3741,7 @@ function MessageBody({
           onAction={onReplyAction}
           onOrder={dishCard?.live ? dishCard.onOrder : undefined}
           orderDisabled={dishCard?.orderDisabled}
+          blocked={dishCard?.blocked}
         />
       );
     case "restaurants":

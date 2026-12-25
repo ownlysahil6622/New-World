@@ -153,6 +153,8 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
 
   // Spice (30): the main dishes against what was asked, else the profile. 30 a match, 15 one step off, 0 further.
   // Nothing spicy to judge (a dessert, a drink): half, and no check line.
+  // Round 23 (0017 #10): salads, desserts and keto dishes get no spice note (the points stay, so the rank does not move).
+  const noNote = mains.length > 0 && ctx.spice?.source !== "said" && mains.every((d) => /\bsalad\b|\bketo\b/.test(d.text));
   if (mains.length) {
     const hot = Math.max(...mains.map((d) => d.spice));
     const mild = Math.min(...mains.map((d) => d.spice));
@@ -168,12 +170,12 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
         ? hot === mild ? `${cap(SPICE_WORDS[hot]!)}${hot ? " spice" : ""}, as you asked` : "Spice as you asked"
         : noted?.shift ? `${cap(SPICE_WORDS[hi]!)}, as you noted`
         : hi === 0 ? "No spice, as you like" : `Matches your ${SPICE_WORDS[hi]} spice`;
-      checks.push({ kind: "spice", label, ok: true });
+      if (!noNote) checks.push({ kind: "spice", label, ok: true });
       pts.Spice = 30;
     } else {
       const spicier = hot > hi;
       const off = spicier ? hot - hi : lo - mild;
-      checks.push({ kind: "spice", label: `${off === 1 ? "Slightly " : ""}${spicier ? (off === 1 ? "spicier" : "Spicier") : off === 1 ? "milder" : "Milder"} than ${whom}`, ok: false });
+      if (!noNote) checks.push({ kind: "spice", label: `${off === 1 ? "Slightly " : ""}${spicier ? (off === 1 ? "spicier" : "Spicier") : off === 1 ? "milder" : "Milder"} than ${whom}`, ok: false });
       pts.Spice = off === 1 ? 15 : 0;
     }
   } else {

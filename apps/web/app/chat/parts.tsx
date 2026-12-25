@@ -1,6 +1,7 @@
 "use client";
 // Presentational pieces in the Ember look (docs/design/2030-visual-direction.md §8).
 // Behaviour rules: docs/design/2030-spec.md §5–6.
+import { mergeLines } from "./mergelines";
 import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { creditOf } from "./support";
@@ -165,7 +166,7 @@ export function BillSheet({
             </button>
           </div>
           <ul className="bill__items">
-            {card.lines.map((l) => {
+            {mergeLines(card.lines).map((l) => {
               const d = dietOf?.(l.dishId);
               return (
                 <li key={l.dishId}>

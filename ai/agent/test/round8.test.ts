@@ -252,14 +252,21 @@ test("groups: one restaurant, a cart for 4, who each dish is for, every veg-dine
   assert.deepEqual(trust(orders, "cus_demo", reply), []);
 });
 
-test("groups: more than 6 with a diet need -> one question; the answer keeps the veg diner", async () => {
+test("groups: up to 20 with a diet need get a real group card; no '2 to 6' refusal (round 23, decision 0018)", async () => {
   const orders = createFakeOrdersService();
   const a = await say(orders, "cus_demo", "dinner for 7, one is veg");
-  assert.match(a.reply.text, /2 to 6/);
-  assert.ok(!a.reply.options?.length);
-  const b = await say(orders, "cus_demo", "dinner for 7, one is veg", "For 6");
-  assert.ok(b.reply.options?.length);
-  for (const o of b.reply.options!) assert.equal(o.group?.size, 6);
+  assert.ok(a.reply.options?.length, a.reply.text);
+  for (const o of a.reply.options!) {
+    assert.equal(o.group?.size, 7);
+    assert.ok(o.group!.diners.some((d) => d.diet === "veg" && d.count === 1), "the veg diner is kept");
+  }
+  const twelve = await say(orders, "cus_demo", "dinner for 12, 4 veg");
+  assert.ok(twelve.reply.options?.length, twelve.reply.text);
+  for (const o of twelve.reply.options!) {
+    assert.equal(o.group?.size, 12);
+    // At most 3 of one dish for one diner group (decision 0017 #2).
+    for (const x of o.group!.assignments) assert.ok(x.qty <= 3 || orders.getDish(x.dishId)?.course === "bread", `${x.qty} x ${orders.getDish(x.dishId)?.name}`);
+  }
 });
 
 test("groups: the safety hole is closed: when nothing fits a veg diner, it says so and never drops the group", async () => {

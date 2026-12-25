@@ -227,6 +227,18 @@ export const GENERIC_MENU_WORDS = new Set(
 );
 
 /** Food words that point at a dish or cuisine even though no dish carries the exact word. */
+/** Round 23: plain Indian sweets, by the names people say. Each is a dish form (every card must be that sweet). */
+export const SWEET_ALIASES: Record<string, string[]> = {
+  "gulab jamun": ["gulab jamun"], jamun: ["jamun"], rasmalai: ["rasmalai", "ras malai"], "ras malai": ["rasmalai", "ras malai"],
+  rasgulla: ["rasgulla", "rosogolla"], rosogolla: ["rosogolla", "rasgulla"], jalebi: ["jalebi"], kheer: ["kheer"], payasam: ["payasam"],
+  halwa: ["halwa"], ladoo: ["ladoo", "laddu"], laddu: ["laddu", "ladoo"], barfi: ["barfi", "burfi"], burfi: ["burfi", "barfi"],
+  "kaju katli": ["kaju katli"], phirni: ["phirni"], rabri: ["rabri", "rabdi"], rabdi: ["rabdi", "rabri"], malpua: ["malpua"],
+  sandesh: ["sandesh"], "mysore pak": ["mysore pak"], basundi: ["basundi"], shrikhand: ["shrikhand"], "shahi tukda": ["shahi tukda"],
+  "double ka meetha": ["double ka meetha"], "qubani ka meetha": ["qubani ka meetha"], "gajar halwa": ["gajar halwa", "gajar ka halwa"],
+  "moong dal halwa": ["moong dal halwa"], peda: ["peda"], modak: ["modak"], "kalakand": ["kalakand"], "mishti doi": ["mishti doi"],
+};
+export const SWEET_WORDS: ReadonlySet<string> = new Set(Object.values(SWEET_ALIASES).flat());
+
 export const FOOD_ALIASES: Record<string, string[]> = {
   biryani: ["biryani"], dosa: ["dosa"], idli: ["idli"], pizza: ["pizza"], pasta: ["penne", "pasta"], paneer: ["paneer"],
   chicken: ["chicken"], mutton: ["mutton"], fish: ["fish", "meen", "fry"], prawn: ["prawn"], noodles: ["noodles"],
@@ -255,6 +267,9 @@ export const FOOD_ALIASES: Record<string, string[]> = {
   tamil: ["tamil", "chettinad"], karnataka: ["karnataka"], "military hotel": ["military hotel"], millet: ["millet"],
   mezze: ["mezze", "lebanese", "middle eastern"], pho: ["pho"], "dim sum": ["dim sum", "dumpling", "momos"],
   waffles: ["waffle"], waffle: ["waffle"], crepes: ["crepe"], crepe: ["crepe"], bakery: ["bakery"], shakes: ["shake"], shake: ["shake"],
+  // Round 23 (0017 #9): plain Indian sweets by name. They were in the typo vocabulary only, so "gulab jamun" had no
+  // food word at all and fell to an unrelated pick (the seed has 83 Gulab Jamun dishes).
+  ...SWEET_ALIASES,
 };
 
 /**
@@ -267,6 +282,7 @@ export const DISH_FORMS = new Set([
   "shawarma", "soup", "salad", "paratha", "parotta", "khichdi", "upma", "poha", "samosa", "pancakes", "omelette", "ramen",
   "tacos", "sushi", "appam", "pongal", "kulfi", "ice cream", "ice-cream", "pav bhaji", "rajma", "chole", "kebab", "bowl",
   "vada", "dhokla", "manchurian", "pakora", "steak", "meals",
+  ...Object.keys(SWEET_ALIASES),
 ]);
 
 /** Customer words for people other than the speaker. */

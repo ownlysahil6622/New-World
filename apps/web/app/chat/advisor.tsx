@@ -9,7 +9,7 @@ import type { Customer, OptionCard, ReadyReorder, Reason } from "@newworld/order
 import { etaRange, rupees } from "../../lib/format";
 import { DishTile, familyFor } from "./foodtile";
 import { DietMark, Spinner, type CardQuote } from "./parts";
-import { AllergyLine, allergyLineOf, etaOf, nameOf, softChecks, totalOf, type DismissVia } from "./results";
+import { AllergyLine, BlockedNote, allergyLineOf, etaOf, nameOf, softChecks, totalOf, type DismissVia } from "./results";
 import { CLAUSE_MAX, cardDiet, coverLine, foodLine } from "./foodline";
 import { groupOf } from "./round8";
 import { AnswerWell, type AnswerState } from "./answers";
@@ -267,6 +267,7 @@ export function HeroCard({
   whyOpen,
   answer,
   avoid,
+  blocked,
   fresh,
   onOpen,
 }: {
@@ -280,6 +281,8 @@ export function HeroCard({
   whyOpen?: boolean;
   answer?: AnswerState;
   avoid?: string[];
+  /** Round 23: the customer's rules now rule this card out: dimmed, no Order, no "Not this" swipe. */
+  blocked?: { kind: "allergy" | "diet"; label: string } | null;
   /** Bumped when another card takes the hero slot (200 ms cross-fade). */
   fresh?: string;
   /** Round 18: tap anywhere on the card: the dish sheet. */
@@ -293,12 +296,13 @@ export function HeroCard({
   const group = groupOf(card);
   const rating = group ? undefined : card.social?.rating;
   const food = foodLine(card.dishes, CLAUSE_MAX.card);
-  const allergy = allergyLineOf(card.dishes, avoid);
+  // A blocked card says it once, where Order was; the allergy line above would repeat it.
+  const allergy = blocked ? null : allergyLineOf(card.dishes, avoid);
   const cover = group ? coverLine(group) : null;
   const reasons = reasonsOf(card, whyOpen ? 5 : 2);
   const check = whyOpen ? checkLineOf(card) : null;
   const nameId = `hero-${card.optionId}`;
-  const canAct = !!live && !chosen && !soldOut;
+  const canAct = !!live && !chosen && !soldOut && !blocked;
   const swipe = useSwipeDismiss(() => live?.onDismiss(card, "swipe"), canAct);
   return (
     <div ref={swipe.root as React.RefObject<HTMLDivElement>} className="adv-slot" data-option={card.optionId} data-swipe={canAct || undefined} {...swipe.handlers}>
@@ -307,7 +311,7 @@ export function HeroCard({
           <span>✕ Not this</span>
         </div>
       )}
-      <article ref={swipe.body} key={fresh} className="adv-hero" aria-labelledby={nameId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
+      <article ref={swipe.body} key={fresh} className="adv-hero" aria-labelledby={nameId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
         {/* Round 18: the whole card opens the dish sheet (details, all-in price, Order now). Controls sit above it. */}
         {onOpen && <button type="button" className="adv-hero__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
         <div className="adv-hero__top">
@@ -366,6 +370,8 @@ export function HeroCard({
           </p>
           {soldOut ? (
             <span className="t-caption ink3">Sold out just now</span>
+          ) : blocked ? (
+            <BlockedNote block={blocked} />
           ) : (
             live && <OrderButton card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading" || quote?.state === "error"} onOrder={() => live.onOrder(card)} />
           )}
@@ -380,7 +386,7 @@ export function HeroCard({
   );
 }
 
-export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, answer, onOpen }: { card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; answer?: AnswerState; onOpen?: () => void }) {
+export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, blocked, answer, onOpen }: { card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; blocked?: { kind: "allergy" | "diet"; label: string } | null; answer?: AnswerState; onOpen?: () => void }) {
   const first = card.dishes[0];
   const mark = cardDiet(card.dishes);
   const name = nameOf(card);
@@ -388,10 +394,10 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, a
   const eta = etaOf(card, quote);
   const group = groupOf(card);
   const rating = group ? undefined : card.social?.rating;
-  const allergy = allergyLineOf(card.dishes, avoid);
+  const allergy = blocked ? null : allergyLineOf(card.dishes, avoid);
   const reason = rowReasonOf(card);
   return (
-    <article className="adv-row" data-option={card.optionId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
+    <article className="adv-row" data-option={card.optionId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
       {onOpen && <button type="button" className="adv-row__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
       <span className="adv-row__art">{first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
       <span className="adv-row__mid">
@@ -401,6 +407,9 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, a
         </span>
         {soldOut ? (
           <span className="adv-row__why ink3">Just sold out</span>
+        ) : blocked ? (
+          // Round 23: in a row the reason takes the why line (the name keeps its width); Order is gone.
+          <BlockedNote block={blocked} className="adv-row__why blocked-note--row" />
         ) : allergy ? (
           <AllergyLine as="span" text={allergy} className="adv-row__why" />
         ) : (
@@ -416,7 +425,7 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, a
           {rating !== undefined && <> · ★ {rating.toFixed(1)}</>}
         </span>
       </span>
-      {live && !soldOut && <OrderButton small card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading"} onOrder={() => live.onOrder(card)} />}
+      {live && !soldOut && !blocked && <OrderButton small card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading"} onOrder={() => live.onOrder(card)} />}
       {answer && live && (
         <div className="adv-row__answer">
           <AnswerWell a={answer} onAction={live.onAction} onClose={() => live.onAnswerClose(card)} />

@@ -9,7 +9,7 @@ const ALLERGEN_WORDS: Array<[RegExp, Allergen[]]> = [
   [/\b(peanuts?|groundnuts?|moongphali)\b/, ["peanut"]],
   [/\b(tree ?nuts?|cashews?|kaju|almonds?|badam|walnuts?|pistachios?|pista)\b/, ["tree_nut"]],
   // "allergic to nuts" covers both kinds: the safer reading.
-  [/(?<!tree )\bnuts\b/, ["peanut", "tree_nut"]],
+  [/(?<!tree )\bnuts?\b/, ["peanut", "tree_nut"]],
   [/\b(dairy|milk|lactose)\b/, ["dairy"]],
   [/\b(gluten|wheat)\b/, ["gluten"]],
   [/\beggs?\b/, ["egg"]],
@@ -58,11 +58,22 @@ const RANK: Record<DietChoice, number> = { non_veg: 0, egg: 1, veg: 2, jain: 3, 
  * What to save after a sentence, or null when nothing changes. Allergies only add (a sentence never
  * removes one; that is the profile sheet's job). A diet is saved only when it is stricter.
  */
+/**
+ * Round 23 review: "one of them can't eat gluten", "my mom is diabetic and allergic to nuts". The allergy is
+ * about someone at the table, not the customer: it holds for this chat (the agent and the blocked cards apply
+ * it), but it is never saved to the customer's own profile. Before, it was, and every later chat said "Left
+ * out anything with gluten" for a customer who eats gluten.
+ */
+const SOMEONE_ELSE = /\b(?:one|two|three|some|few|couple|a couple|many|none|any|all|both|most|half) of (?:them|us|my|our|the|those|these)\b|\b(?:my|our|his|her) (?:friends?|wife|husband|partner|mom|mum|mother|dad|father|parents?|son|daughter|kids?|child|children|baby|guests?|colleagues?|brother|sister|boss|roommates?|flatmates?|grand\w+|uncle|aunt|cousins?|team|family)\b|\b(?:he|she|they)(?:'s| is| are| has| have| can'?t| can ?not| cannot)\b|\b(?:someone|somebody|a guest|a friend|a kid|a child)\b/;
+export function aboutSomeoneElse(text: string): boolean {
+  return SOMEONE_ELSE.test(clean(text));
+}
+
 export function profilePatch(
   text: string,
   current: { diet: DietChoice; allergens: Allergen[] },
 ): { diet?: DietChoice; allergens?: Allergen[] } | null {
-  const add = saidAllergens(text).filter((a) => !current.allergens.includes(a));
+  const add = aboutSomeoneElse(text) ? [] : saidAllergens(text).filter((a) => !current.allergens.includes(a));
   const diet = saidDiet(text);
   const tighter = diet && RANK[diet] > RANK[current.diet] ? diet : undefined;
   if (!add.length && !tighter) return null;

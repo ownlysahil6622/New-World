@@ -5,7 +5,7 @@
 // S-rule failures count as trust violations: zero tolerance.
 import type { AgentReply, ChatInput, Customer, Diet, OptionCard, OrdersService, Quote } from "@newworld/orders/types";
 import type { OrderingAgent } from "../src/index.ts";
-import { GuardedTools, allowedAmounts, moneyMentions, newConversation, type ConversationState } from "../src/guard.ts";
+import { GuardedTools, allowedAmounts, moneyMentions, newConversation, stripPerPerson, type ConversationState } from "../src/guard.ts";
 import { BANNED_ANSWER_WORDS, dishKey } from "../src/answer.ts";
 import { planCandidates, type ParsedRequest } from "../src/rules.ts";
 import type { Grade } from "./grade.ts";
@@ -221,7 +221,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     if (/Nothing with \w+ fits/.test(r.text) && replies.slice(0, i).some((p) => p.options?.length)) fail(`@${n} K4 "nothing fits" right after showing cards: "${r.text}"`, "honesty");
     // K9: every ₹ said comes from a quote of this conversation; spice and serves claims equal the dish.
     const said = [r.text, r.close?.line ?? "", ...(r.actions ?? []).map((a) => a.label)].join(" ");
-    for (const p of moneyMentions(said)) {
+    // Round 23 (Steve, decision a): "about ₹N each" (a quote's total ÷ the people, rounded) is the one exception.
+    for (const p of moneyMentions(stripPerPerson(said, quotes))) {
       if (!allowed.has(p)) {
         g.unbackedMoneyText++;
         fail(`@${n} K9 ₹${p / 100} is not from a quote`, "honesty");

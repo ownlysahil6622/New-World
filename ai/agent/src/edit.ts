@@ -12,6 +12,7 @@ import { canonicalise } from "./language/understand.ts";
 import { NONVEG_WORDS, SIDE_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
+import { breadQty as tableBreadQty } from "./portion.ts";
 
 type Line = { dishId: string; qty: number };
 interface Shown {
@@ -22,7 +23,7 @@ interface Shown {
 export type Edit =
   | { kind: "spice"; dir: 1 | -1 }
   | { kind: "cheaper" }
-  | { kind: "add"; what: string; qty: number }
+  | { kind: "add"; what: string; qty: number; said?: boolean }
   | { kind: "remove"; what: string }
   | { kind: "people"; to?: number; plus?: number };
 
@@ -78,7 +79,7 @@ export function parseEdit(text: string): Edit | undefined {
   if (m) {
     const what = m[2]!.trim();
     if (/^(?:more|one more|person|people|guest|log)$/.test(what)) return { kind: "people", plus: 1 };
-    return { kind: "add", what, qty: m[1] ? Number(m[1]) : 1 };
+    return { kind: "add", what, qty: m[1] ? Number(m[1]) : 1, ...(m[1] ? { said: true } : {}) };
   }
   return undefined;
 }
@@ -190,11 +191,22 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
     case "add": {
       // The hero first. If its kitchen has no such thing, the next row down that does (top three),
       // so "add a drink" is not a dead end when the best place sells no drinks.
+      // Round 23 (0017 #8): an edit never swaps what is on the card for another kitchen's dish. A lower row is used
+      // only when its main dish is the same dish, and the reply says the kitchen changed.
       let first: EditResult | undefined;
-      for (const row of all.slice(0, 3)) {
+      const mainName = (s: Shown) => {
+        const d = s.lines.map((l) => tools.dish(l.dishId)).find((x) => x && !SIDE.includes(x.course));
+        return d ? d.name.toLowerCase().replace(/\s*\([^)]*\)/g, "").trim() : "";
+      };
+      const heroMain = mainName(all[0]!);
+      for (const [i, row] of all.slice(0, 3).entries()) {
+        if (i > 0 && (!heroMain || mainName(row) !== heroMain)) continue;
         const r = addItem(ctx, [row], menu, edit, req, people);
         first ??= r;
-        if (r.reply.options?.length || st.pending) return r;
+        if (r.reply.options?.length || st.pending) {
+          if (i > 0 && r.reply.options?.length) return { ...r, reply: { ...r.reply, text: `${tools.restaurantName(all[0]!.quote.restaurantId)} doesn't have ${article(edit.what)}, so this is the same dish from ${tools.restaurantName(row.quote.restaurantId)}. ${r.reply.text}` } };
+          return r;
+        }
       }
       return first!;
     }
@@ -299,7 +311,7 @@ function findItem(what: string, rm: DishHit[]): { hit?: DishHit; alt?: DishHit }
   return { hit };
 }
 
-function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHit[], edit: { what: string; qty: number }, req: ParsedRequest, people: number): EditResult {
+function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHit[], edit: { what: string; qty: number; said?: boolean }, req: ParsedRequest, people: number): EditResult {
   const added: string[] = [];
   const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
   const missing: Array<{ rest: string; alt?: DishHit }> = [];
@@ -311,8 +323,10 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
     }
     const lines = s.lines.map((l) => ({ ...l }));
     const have = lines.find((l) => l.dishId === hit.dish.id);
-    if (have) have.qty += edit.qty;
-    else lines.push({ dishId: hit.dish.id, qty: edit.qty });
+    // Round 23 (0017 #2): a bread for a table with no count said is about 2 pieces a head ("add naan" for 3 is 6).
+    const qty = hit.dish.course === "bread" && !edit.said && people >= 2 ? tableBreadQty(hit.dish, people) : edit.qty;
+    if (have) have.qty += qty;
+    else lines.push({ dishId: hit.dish.id, qty });
     edited.push({ restaurantId: s.quote.restaurantId, lines });
     added.push(hit.dish.name);
   }
@@ -339,6 +353,8 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
     };
   }
   const names = [...new Set(added)];
+  const addedQty = edited[0]?.lines.find((l) => ctx.tools.dish(l.dishId)?.name === names[0])?.qty ?? 1;
+  if (names.length === 1 && addedQty > 1) names[0] = `${addedQty} × ${names[0]}`;
   const say = (cards: OptionCard[]) => `Added ${names.join(" / ")}${shown.length > 1 && edited.length > 1 ? " to both" : ""}. ${totalWords(cards)}${missing.length && edited.length ? ` ${missing[0]!.rest} doesn't have ${article(edit.what)}.` : ""}`;
   const note = missing.length ? `${missing[0]!.rest} doesn't have ${article(edit.what)}. ` : "";
   return showEdited(ctx, edited, req, people, say, ["Cheaper", "Less spicy", "Something else"], undefined, note);

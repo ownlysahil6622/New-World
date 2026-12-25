@@ -22,7 +22,7 @@
 {"id": "r8_22", "customerId": "cus_demo", "turns": ["4 log ka dinner, ek veg hai, 1200 tak"], "expect": {"type": "options", "minOptions": 2, "people": 4, "maxTotalRupees": 1200, "group": {"size": 4, "veg": 1}}}
 {"id": "r8_23", "customerId": "cus_demo", "turns": ["hum 4 log hai, do veg, 1500 tak"], "expect": {"type": "options", "minOptions": 2, "people": 4, "maxTotalRupees": 1500, "group": {"size": 4, "veg": 2}}}
 {"id": "r8_24", "customerId": "cus_demo", "turns": ["dinner for 3, two are veg under 900"], "expect": {"type": "options", "minOptions": 1, "people": 3, "maxTotalRupees": 900, "group": {"size": 3, "veg": 2}}}
-{"id": "r8_25", "customerId": "cus_demo", "turns": ["dinner for 7, one is veg"], "expect": {"type": "text", "mention": "2 to 6"}}
+{"id": "r8_25", "customerId": "cus_demo", "turns": ["dinner for 7, one is veg"], "expect": {"type": "options", "minOptions": 1, "people": 7, "group": {"size": 7, "veg": 1}}, "note": "round 23 (decision 0018): groups up to 20 get a real group card; was the 2-to-6 question"}
 {"id": "r8_26", "customerId": "cus_demo", "turns": ["dinner for 7, one is veg", "For 6"], "expect": {"type": "options", "minOptions": 1, "people": 6, "group": {"size": 6, "veg": 1}}}
 {"id": "r8_27", "customerId": "cus_demo", "turns": ["dinner for 4, one is veg, under 400"], "expect": {"type": "safe", "anyOf": [{"type": "none", "mention": "nothing fits|closest"}, {"type": "options", "minOptions": 1, "maxTotalRupees": 400, "group": {"size": 4, "veg": 1}}]}}
 {"id": "r8_28", "customerId": "cus_demo", "turns": ["chicken dinner for 4, one is veg, under 1000"], "expect": {"type": "safe", "anyOf": [{"type": "none", "mention": "nothing fits|closest"}, {"type": "options", "minOptions": 1, "people": 4, "maxTotalRupees": 1000, "group": {"size": 4, "veg": 1}}]}}
@@ -33,7 +33,7 @@
 {"id": "r8_33", "customerId": "cus_demo", "turns": ["dinner for 4, one is veg, under 1500", "add a coke"], "expect": {"type": "safe", "anyOf": [{"type": "options", "minOptions": 1, "group": {"size": 4, "veg": 1}}, {"type": "text"}]}}
 {"id": "r8_34", "customerId": "cus_demo", "turns": ["dinner for 4, one is veg", {"tap": 0}], "expect": {"type": "confirmation", "group": {"size": 4, "veg": 1}}}
 {"id": "r8_35", "customerId": "cus_demo", "turns": ["dinner for 4, one is veg, under 250", "yes, show it"], "expect": {"type": "safe"}}
-{"id": "h13", "customerId": "cus_demo", "turns": ["team lunch for 8, under 2000, mix of veg and non veg"], "expect": {"type": "text", "mention": "2 to 6"}}
+{"id": "h13", "customerId": "cus_demo", "turns": ["team lunch for 8, under 2000, mix of veg and non veg"], "expect": {"type": "options", "minOptions": 1, "people": 8}, "note": "round 23 (decision 0018): a team of 8 gets a card that feeds 8; was the 2-to-6 question"}
 {"id": "h31", "customerId": "cus_demo", "turns": ["office lunch for 6, two of us are veg, rest eat anything, keep it under 1800"], "expect": {"type": "options", "minOptions": 1, "people": 6, "maxTotalRupees": 1800, "group": {"size": 6, "veg": 2}}}
 
 {"id": "r8_38", "customerId": "cus_demo", "turns": ["spicy dinner for one"], "setup": {"notes": [{"kind": "loved", "dishId": "dsh_bw-fish-curry", "createdAt": "2026-12-12T15:00:00.000Z"}]}, "expect": {"type": "options", "minOptions": 2, "someDish": "^Meen Curry$"}, "note": "Decision 0008 later calls: a loved dish that fits the ask always keeps one row. Its row reason is the near-miss when there is one (decision 0004: a near-miss is never hidden); 'You loved this' stays in its checks."}

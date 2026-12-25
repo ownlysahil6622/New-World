@@ -2,6 +2,7 @@
 // The door moment (decision 0005, feature 2). Replaces "How was it?": a calm full screen when the food
 // arrives, three pinned answers, no stars and no forms. "Something's wrong" is the round 4 one-tap credit.
 // Each answer becomes a note under You → "What I've learned", which the customer can delete.
+import { mergeLines } from "./mergelines";
 import { useEffect, useRef, useState } from "react";
 import type { Diet, Order } from "@newworld/orders/types";
 import { ApiFailure } from "../../lib/api";
@@ -59,7 +60,7 @@ export function DoorMoment({
   const [again, setAgain] = useState<number | null | "loading">(null);
 
   // The main dish: the biggest line on the bill (lines come in menu order, so a coffee can be first).
-  const byWeight = [...order.lines].sort((a, b) => b.lineTotalPaise - a.lineTotalPaise);
+  const byWeight = mergeLines(order.lines).sort((a, b) => b.lineTotalPaise - a.lineTotalPaise);
   const main = byWeight[0];
   const when = punctuality(order);
   const dishes = byWeight.map((l) => `${l.name}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(" + ");
