@@ -12,6 +12,7 @@ import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { BillSheet, TrackingView, type CardQuote, type ConfirmState } from "./parts";
 import { nameOf, promiseLine, type DismissVia } from "./results";
 import { TrustSheet } from "./trust";
+import { inDisplayOrder, isOwnAnswer } from "./display";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -961,7 +962,9 @@ export default function Chat() {
 
   // ---------- Agent turn ----------
   const renderReply = useCallback(
-    (reply: AgentReply, fromText: boolean) => {
+    (reply0: AgentReply, fromText: boolean) => {
+      // Round 18 review: the hero is always reply.pick (the card the line names), whatever the wire order.
+      const reply = inDisplayOrder(reply0);
       const out: NewMsg[] = [];
       // Steve: if the customer spoke, the agent answers out loud (short line only; payment is still a tap).
       const spokeToUs = byVoiceNext.current;
@@ -1324,6 +1327,9 @@ export default function Chat() {
       // Not on screen (or not an answer): the conversation, like any other turn. New cards (a search, a why
       // about the sheet's dish) close the sheet so they are seen.
       if (r.options?.length) setTrust(null);
+      // Round 18 review: a question that became a conversation turn is now the last request (it used to keep
+      // the one before, so "…recommend me more?" made the next search read as a "more" batch).
+      lastRequest.current = text;
       clearChips();
       push({ kind: "you", text, state: "sent" });
       byVoiceNext.current = viaVoice;
@@ -1443,9 +1449,11 @@ export default function Chat() {
     patch(msgId, "options", (o) => {
       // Round 16 §6: the agent sent the whole new answer (a new pick and its runner-ups): it takes the slot.
       if (wasHero && r.pick && r.options && r.options.length > 1) {
-        hero = r.options[0];
+        // The wire puts the fresh card first (0007 + 0013); the display order is pick, then runnerUps.
+        const shownCards = inDisplayOrder(r).options!;
+        hero = shownCards[0];
         return {
-          cards: r.options,
+          cards: shownCards,
           pick: r.pick,
           shown: Math.min(Math.max(o.shown ?? 3, 1), r.options.length),
           fresh: undefined,
@@ -2906,7 +2914,7 @@ const MORE_WORDS = /\b(more|aur|else|other options|others)\b/i;
 function isMoreBatch(r: Reply13, cur: ThreadView | null, all: Msg[], said: string): boolean {
   if (!cur) return false;
   if (r.more || r.kind === "more") return !!r.options?.length;
-  if (r.kind) return false;
+  if (r.kind || isOwnAnswer(r)) return false;
   if (r.thread && r.thread.dishWord !== cur.dish) return false;
   if (!MORE_WORDS.test(said)) return false;
   const shown = new Set(all.flatMap((m) => (m.kind === "options" && m.threadId === cur.id ? m.cards.map((c) => c.optionId) : [])));
