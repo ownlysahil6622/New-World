@@ -63,7 +63,10 @@ export function UpiSheet({
   app: said,
   onCancel,
   onResult,
+  voice,
 }: {
+  /** Round 20: the conversation strip, paused at the PIN step (decision 0014). */
+  voice?: ReactNode;
   payment: Payment;
   /** Round 19 (decision 0014): the app the customer named ("pay with app A"). The sheet opens at the PIN step. */
   app?: "A" | "B" | "C";
@@ -117,6 +120,7 @@ export function UpiSheet({
         </>
       }
     >
+      {voice}
       <p className="t-eyebrow ink3 upi__eyebrow">Pay with UPI (simulated)</p>
       <p className="t-hero num upi__amount">{rupees(payment.amountPaise)}</p>
       <p className="t-label ink2 upi__payee">

@@ -21,8 +21,10 @@ for (const turns of convs) {
     for (const o of r.options ?? []) console.log(`   ${o.optionId === r.pick ? "[PICK]" : "      "} ${o.dishes.map((d: any) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} · ${o.restaurant.name} · ₹${o.bill.grandTotalPaise / 100} · ${o.eta.maxMinutes} min · m${o.match?.score ?? "-"}\n           reasons: ${(o.reasons ?? []).map((x: any) => `${x.claim} · ${x.evidence}${x.near ? " (near)" : ""}`).join(" | ")}`);
     const f = [r.count ? `count=${r.count}` : "", r.onePick ? "onePick" : "", r.spoken ? `spoken="${r.spoken}"` : ""].filter(Boolean).join("  ");
     if (f) console.log(`   ${f}`);
+    for (const p of r.restaurants ?? []) console.log(`   [PLACE] ${p.name} · ${p.distanceKm} km · ${p.eta.minMinutes}-${p.eta.maxMinutes} min · ${p.rating ?? "-"} · ${p.topDishes.map((d: any) => `${d.name} ₹${d.priceRupees}`).join(", ")}`);
     if (r.ask) console.log(`   ask: ${r.ask.question} [${r.ask.options.map((o: any) => `${o.label}→"${o.text}"`).join(" | ")}]`);
     if (r.suggestions?.length) console.log(`   chips: ${r.suggestions.join(" | ")}`);
+    if (r.act) console.log(`   act: ${JSON.stringify(r.act)}${r.confirmation ? " +bill" : ""}`);
     if (r.actions?.length) console.log(`   actions: ${r.actions.map((a: any) => a.label).join(" | ")}`);
   }
 }

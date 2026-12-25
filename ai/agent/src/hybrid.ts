@@ -68,6 +68,14 @@ export function mergeWithLocal(model: ParsedRequest, local: ParsedRequest, prev:
     out.usualScale = local.usualScale;
     out.people = local.people ?? out.people;
   }
+  // Round 20 review: the local reading's time limit, price floor and sort are hard (the model's intent has no
+  // field for them). A floor the model misread as a ceiling ("more than 250" -> under 250) is dropped.
+  if (local.minBudgetPaise) {
+    out.minBudgetPaise ??= local.minBudgetPaise;
+    if (!local.budgetPaise && out.budgetPaise && out.budgetPaise <= out.minBudgetPaise) out.budgetPaise = undefined;
+  }
+  if (local.maxEtaMin && (!out.maxEtaMin || local.maxEtaMin < out.maxEtaMin)) out.maxEtaMin = local.maxEtaMin;
+  out.sortBy ??= local.sortBy;
   if (local.budgetPaise && local.budgetPaise === out.budgetPaise) out.budgetInWords = local.budgetInWords;
   else if (out.budgetPaise) out.budgetInWords = true; // the model's figure: never echo a number the customer did not type
   out.cheapest = out.cheapest || local.cheapest || undefined;

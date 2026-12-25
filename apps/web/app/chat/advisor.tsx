@@ -7,7 +7,7 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Customer, OptionCard, ReadyReorder, Reason } from "@newworld/orders/types";
 import { etaRange, rupees } from "../../lib/format";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, familyFor } from "./foodtile";
 import { DietMark, Spinner, type CardQuote } from "./parts";
 import { allergyLineOf, etaOf, nameOf, softChecks, totalOf, type DismissVia } from "./results";
 import { CLAUSE_MAX, cardDiet, coverLine, foodLine } from "./foodline";
@@ -63,6 +63,9 @@ export function advisorLine(text: string, hero: OptionCard | undefined, fromPick
   if (t && fromPick && !COUNT_COPY.test(t)) return two(t);
   if (!hero) return two(t);
   const first = t.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() ?? t;
+  // Review r20 (0009 #8): "List down 5 burgers with ratings" is answered with the sorted list and its ratings
+  // ("Here are 5 burgers, highest rated first: ... 4.7, ..."). That count is the answer asked for: keep it.
+  if (/^\s*here are \d+ [^:.]{1,60}\bfirst:/i.test(first)) return first;
   if (t && !COUNT_COPY.test(first) && !/^(?:only one thing fits|two good fits|here's exactly what you asked for)/i.test(first)) return first;
   return `Try the ${nameOf(hero)} from ${hero.restaurant.name.replace(/\.$/, "")}.`;
 }
@@ -112,18 +115,6 @@ export function unsampled(text: string): string {
 }
 
 // ---------- Marks ----------
-
-/** The placeholder-art marker (round 12 §3) on the small hero art: drawn, not a photo of this dish. */
-function ArtMark() {
-  return (
-    <span className="tile__glyph adv-artmark" aria-hidden="true">
-      <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M10.5 2.5l3 3-6.5 6.5-3.5.5.5-3.5z" />
-        <path d="M3 13.5c1 .2 2-.3 2.2-1.3" />
-      </svg>
-    </span>
-  );
-}
 
 function Tick() {
   return (
@@ -309,7 +300,6 @@ export function HeroCard({
   const nameId = `hero-${card.optionId}`;
   const canAct = !!live && !chosen && !soldOut;
   const swipe = useSwipeDismiss(() => live?.onDismiss(card, "swipe"), canAct);
-  const drawn = !first?.photo || !!first.photo.placeholder || !first.photo.url;
   return (
     <div ref={swipe.root as React.RefObject<HTMLDivElement>} className="adv-slot" data-option={card.optionId} data-swipe={canAct || undefined} {...swipe.handlers}>
       {canAct && (
@@ -327,9 +317,9 @@ export function HeroCard({
                 name={first.name}
                 family={familyFor(first.name, card.headline)}
                 diet={first.diet}
+                id={first.dishId}
                 photo={first.photo}
                 size="small"
-                badge={drawn ? <ArtMark /> : undefined}
               />
             )}
           </span>
@@ -403,7 +393,7 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, a
   return (
     <article className="adv-row" data-option={card.optionId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
       {onOpen && <button type="button" className="adv-row__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
-      <span className="adv-row__art">{first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
+      <span className="adv-row__art">{first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
       <span className="adv-row__mid">
         <span className="adv-row__name" tabIndex={-1}>
           {mark && <DietMark diet={mark} />}

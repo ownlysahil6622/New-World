@@ -257,7 +257,8 @@ export interface RejectAsk {
 }
 
 const REJ_WANT = /^(?:no+ |nah+ |nope |ok |okay |hmm+ |actually |but )*(?:i )?(?:do not|dont|don t|didnt|did not|do nt) (?:want|like|need|feel like|fancy)(?: to (?:have|eat|order|get))? (?:the |a |an |any |this |that )?(.+)$/;
-const REJ_NOT = /^(?:no+ |nah+ )?not (?:the |this |that )(.+?)(?: one| wala| wali)?$/;
+// Round 20 (Sahil's live test): "Not Tikki Chole burger" (no article) names a dish too, when it is 2+ words.
+const REJ_NOT = /^(?:no+ |nah+ )?not (?:(?:the |this |that )(.+?)|((?!(?:too|so|very|that|this|really|now|today|spicy|veg|for|in|with|from|more|less|under|over|above)\b)[a-z]+(?: [a-z]+)+?))(?: one| wala| wali)?$/;
 const REJ_NOT_ONE = /^(?:no+ |nah+ )?not (?:the |this |that )?(.+?) (?:one|wala|wali)$/;
 const REJ_NO = /^(?:no+|nah+) (?:more )?(?:the )?(.+?)(?: please| pls| for me)?$/;
 const REJ_DROP = /^(?:please )?(?:remove|skip|drop|hatao|hata do|cancel) (?:the |that |this )?(.+?)(?: please| pls)?$/;
@@ -279,7 +280,7 @@ export function rejectAsk(raw: string): RejectAsk | undefined {
     name = m[1];
     pointed = true;
   } else if ((m = REJ_NOT.exec(head))) {
-    name = m[1];
+    name = m[1] ?? m[2];
     pointed = true;
   } else if ((m = REJ_WANT.exec(head) ?? REJ_NO.exec(head) ?? REJ_DROP.exec(head))) name = m[1];
   else if ((m = REJ_HI.exec(head))) name = m[1];

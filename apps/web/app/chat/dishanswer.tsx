@@ -4,7 +4,7 @@
 // The ₹ and the time come only from a fresh quote; the words about the food only from the menu.
 // Round 16: Order sits on the card (opens the bill); nothing is pinned.
 import type { Bill, Diet, Eta, Photo, ReplyAction } from "@newworld/orders/types";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, familyFor } from "./foodtile";
 import { DietMark } from "./parts";
 import { FactLine, NotThis, allergyLineOf } from "./results";
 import { CLAUSE_MAX, foodLine } from "./foodline";
@@ -68,7 +68,7 @@ export function DishAnswerCard({
     <div className="dishanswer">
       <article className="res-hero" aria-label={`${info.name} from ${info.restaurantName}`}>
         <span className="res-hero__art">
-          <DishTile name={info.name} family={familyFor(info.name, info.restaurantName)} diet={info.diet} photo={info.photo} restaurantName={info.restaurantName} />
+          <DishTile name={info.name} id={dishId} family={familyFor(info.name, info.restaurantName)} diet={info.diet} photo={info.photo} restaurantName={info.restaurantName} />
         </span>
         <span className="res-hero__body">
           <span className="res-hero__name">

@@ -11,7 +11,7 @@ import { useDialog } from "./a11y";
 import { ActionBar } from "./orb";
 import { Spinner } from "./parts";
 import { ReportIssue } from "./report";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, familyFor } from "./foodtile";
 import { REASONS, metric, minutesEarlyOf, type DoorAnswer, type DoorAnswerResponse, type NotForMeReason } from "./round8";
 import type { IssueKind, ReportResult } from "./support";
 

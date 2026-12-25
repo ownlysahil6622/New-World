@@ -21,7 +21,7 @@ export interface VoiceState {
   /** The card (or dish) the last details or explain answer was about; order intent defaults to it. */
   about?: { optionId?: string; dishId: string };
   /** The bill opened on this turn (any path), until a new list replaces it. */
-  bill?: { optionId?: string; turn: number };
+  bill?: { optionId?: string; turn: number; conf?: import("@newworld/orders/types").ConfirmationCard };
   /** The customer wants onion or garlic: no Jain picks for the rest of the thread. */
   notJain?: boolean;
   /** The last word explained, so asking again gets it said another way. */
@@ -110,7 +110,8 @@ function appOf(tail: string): UpiApp | null | undefined {
  * Bare app words ("A", "app B", "use C") count only while a bill is open.
  */
 export function payIntent(raw: string, billOpen: boolean): { app?: UpiApp } | undefined {
-  const t = core(raw).replace(/^(?:i want to|i d like to|id like to|i would like to|lets|let s|let me)\s+/, "");
+  // Round 20: "No, let's pay", "okay let's pay", "yes pay": the leading word is not a refusal.
+  const t = core(core(raw).replace(/^(?:no|nope|nahi|na)\s+/, "")).replace(/^(?:i want to|i d like to|id like to|i would like to|lets|let s|let me|we can|can we|can i|i ll|i will)\s+/, "").replace(/^(?:go (?:to|and) |now )/, "");
   const m = /^(?:pay|make (?:the )?payment|do (?:the )?payment|complete (?:the )?payment|proceed to (?:pay|payment|checkout)|go to (?:payment|checkout)|checkout|check out|pay the bill|pay for (?:it|this|that))(?: (?:it|now|for it|for this|the bill|bill))?(?: (?:with|using|via|through|by|on|in) (.+))?$/.exec(t);
   if (m) {
     const app = m[1] ? appOf(m[1]) : null;

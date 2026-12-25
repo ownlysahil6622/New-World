@@ -23,6 +23,8 @@ import type {
   OrdersService,
   Quote,
   Restaurant,
+  RestaurantCard,
+  RestaurantCardQuery,
   TasteNote,
   Usual,
 } from "@newworld/orders/types";
@@ -288,7 +290,9 @@ export class GuardedTools {
       this.searchMemo.set(key, hits);
     }
     const safe: DishHit[] = [];
+    const km = kmMemo(this.orders, this.customer.id);
     for (const h of hits) {
+      km.set(h.restaurant.id, h.distanceKm);
       // Belt and braces: the service filters already; drop anything that slips through.
       if (!isSafe(h.dish, this.customer, this.state)) continue;
       if (markSeen) this.state.seenDishIds.add(h.dish.id);
@@ -387,6 +391,56 @@ export class GuardedTools {
    */
   kitchenMenu(restaurantId: string): Dish[] {
     return this.kitchen(restaurantId)?.dishes ?? [];
+  }
+
+  /**
+   * Round 20: restaurant cards from the service (Werner's listRestaurantCards: open, in range, at least one
+   * fitting dish, diet and allergens filtered like searchMenu). Undefined when the service has none (the eval
+   * fake): the caller builds them from searchMenu. Belt and braces: every top dish is re-checked here, and a
+   * diet or allergy said in chat is passed on.
+   */
+  restaurantCards(q: RestaurantCardQuery): RestaurantCard[] | undefined {
+    const fn = this.orders.listRestaurantCards;
+    if (typeof fn !== "function") return undefined;
+    const diet = effectiveDiet(this.customer, this.state);
+    const qq: RestaurantCardQuery = { ...q, diet: q.diet && DIET_RANK[q.diet] < DIET_RANK[diet] ? q.diet : diet, excludeAllergens: [...new Set([...(q.excludeAllergens ?? []), ...this.state.extraAllergens])] };
+    let cards: RestaurantCard[];
+    try {
+      cards = fn.call(this.orders, this.customer.id, qq);
+    } catch {
+      return undefined;
+    }
+    const km = kmMemo(this.orders, this.customer.id);
+    const out: RestaurantCard[] = [];
+    for (const c of cards) {
+      km.set(c.restaurantId, c.distanceKm);
+      const topDishes = c.topDishes.filter((t) => {
+        const d = this.orders.getDish(t.dishId);
+        return !!d && d.available && d.restaurantId === c.restaurantId && isSafe(d, this.customer, this.state);
+      });
+      if (!topDishes.length) continue;
+      for (const t of topDishes) this.state.seenDishIds.add(t.dishId);
+      out.push({ ...c, topDishes });
+    }
+    return out;
+  }
+
+  /**
+   * Round 20: how far a kitchen is from the customer, in km: the service's own figure from any search this
+   * customer ran, else the same formula from the kitchen's and the address's coordinates (rounded to 0.1 km).
+   */
+  distanceKm(restaurantId: string): number {
+    const memo = kmMemo(this.orders, this.customer.id);
+    const hit = memo.get(restaurantId);
+    if (hit !== undefined) return hit;
+    const r = this.restaurant(restaurantId);
+    const a = this.customer.address?.location;
+    if (!r?.location || !a) return 99;
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const h = Math.sin(rad(r.location.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(r.location.lat)) * Math.sin(rad(r.location.lng - a.lng) / 2) ** 2;
+    const km = Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 10) / 10;
+    memo.set(restaurantId, km);
+    return km;
   }
 
   restaurantName(restaurantId: string): string {
@@ -511,6 +565,15 @@ export class GuardedTools {
       return this.orders.placeOrder(q.id).confirmation;
     }
   }
+}
+
+const KM = new WeakMap<object, Map<string, Map<string, number>>>();
+function kmMemo(orders: object, customerId: string): Map<string, number> {
+  let byCus = KM.get(orders);
+  if (!byCus) KM.set(orders, (byCus = new Map()));
+  let m = byCus.get(customerId);
+  if (!m) byCus.set(customerId, (m = new Map()));
+  return m;
 }
 
 function clip(s: string, n: number): string {

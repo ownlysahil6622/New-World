@@ -1283,3 +1283,78 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
   html { background: var(--nw-bg); }
   .app { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); }
 }
+
+/* ---------- Round 20 (research 0009) ---------- */
+
+/* Item 16: placeholder art is a colour tile with one dish icon (foodtile.tsx). The shade is inline (per dish). */
+.tile.tile--swatch { display: grid; place-items: center; color: #4A3A2C; }
+.tile--swatch .tile__icon { width: 46%; height: 46%; max-width: 64px; max-height: 64px; opacity: 0.88; }
+.tile--card.tile--swatch .tile__icon { width: auto; height: 38%; }
+.ctile .tile__nophoto { display: none; } /* a category tile has its own label; the aria-label still says it */
+.tile__nophoto { position: absolute; left: 10px; bottom: 8px; padding: 2px 7px; border-radius: var(--nw-r-xs); background: rgba(255, 255, 255, 0.72); color: #4A3A2C; font-size: 0.6875rem; font-weight: 560; line-height: 1.4; }
+/* Denser cards: the tile is a marker, not a hero. */
+.adv-hero__art { width: 72px; min-height: 0; height: 72px; align-self: flex-start; }
+.adv-row { min-height: 72px; padding: 10px 0; }
+.adv-row__art { width: 48px; height: 48px; border-radius: 10px; }
+.adv-row__answer { padding-left: 60px; }
+.dish__art { height: 168px; }
+.tr__art { height: 112px; } /* round 20: a colour tile, not a photo: 144 -> 112 */
+.res-hero__art { height: 96px; }
+
+/* Item 4: restaurant cards: a different shape from dish cards. Storefront mark, name first, dishes as text rows. */
+.rlist { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.rcard { position: relative; padding: 12px 14px 6px; border-radius: 16px; background: var(--nw-bg-2); box-shadow: var(--nw-edge); animation: adv-in 200ms var(--nw-ease-out) both; }
+.rcard[data-lead] { padding: 14px 16px 8px; box-shadow: var(--nw-edge), var(--nw-shadow-card); }
+.rcard__open { position: absolute; inset: 0; z-index: 1; width: 100%; border-radius: inherit; }
+.rcard__open:focus-visible { box-shadow: inset 0 0 0 3px var(--nw-accent); }
+.rcard__open:active ~ * { opacity: 0.92; }
+.rcard__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rcard__mark { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--nw-bg-3); color: var(--nw-ink-2); box-shadow: inset 0 0 0 1px var(--nw-line); }
+.rcard[data-lead] .rcard__mark { width: 40px; height: 40px; }
+.rcard__id { flex: 1; min-width: 0; }
+.rcard__name { font-size: 1.0625rem; line-height: 1.25; font-weight: 650; letter-spacing: -0.015em; color: var(--nw-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcard[data-lead] .rcard__name { font-size: 1.25rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rcard__cuisines { font-size: var(--nw-caption-size); line-height: 1.35; color: var(--nw-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcard__go { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: var(--nw-caption-size); font-weight: 600; color: var(--nw-accent-ink); }
+.rcard__facts { margin-top: 8px; font-size: 0.8125rem; line-height: 1.5; font-weight: 520; color: var(--nw-ink-2); }
+.rcard__dishes { margin-top: 6px; border-top: 1px solid var(--nw-line); }
+.rcard__dish { position: relative; z-index: 2; width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 0.875rem; color: var(--nw-ink); }
+.rcard__dishes li + li .rcard__dish { border-top: 1px solid var(--nw-line); }
+.rcard__dishname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 520; }
+.rcard__dishrating { flex: none; font-size: 0.75rem; color: var(--nw-ink-3); }
+.rcard__dishprice { flex: none; font-weight: 600; }
+.rcard:not([data-lead]) .rcard__dish { min-height: 36px; font-size: 0.8125rem; }
+.turn[data-kind="restaurants"] > .res-sample { padding: 8px 0 0; }
+/* Explore: places wear the storefront too, never a dish tile. */
+.place__art--store { display: grid; place-items: center; background: var(--nw-bg-3); color: var(--nw-ink-2); box-shadow: inset 0 0 0 1px var(--nw-line); }
+.menu__store { width: 52px; height: 52px; margin: 18px 0 12px; border-radius: 14px; display: grid; place-items: center; background: var(--nw-bg-3); color: var(--nw-ink-2); box-shadow: inset 0 0 0 1px var(--nw-line); }
+
+/* Item 9: category choices ("what should I eat today?"): larger chips with the dish icon and a count. */
+.catchips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; animation: chips-in var(--nw-dur-snappy) var(--nw-ease-out) both; }
+.turn[data-kind="options"] > .catchips { padding: 0 var(--nw-gutter); }
+.turn[data-kind="restaurants"] > .catchips, .turn[data-kind="restaurants"] > .replychips { padding: 0; }
+.catchip { min-height: 52px; padding: 6px 12px 6px 8px; display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-content: center; align-items: center; border-radius: 14px; background: var(--nw-bg-2); box-shadow: inset 0 0 0 1px var(--nw-line-strong); text-align: left; color: var(--nw-ink); transition: transform var(--nw-dur-press) var(--nw-ease-out); }
+.catchip:active:not(:disabled) { transform: scale(0.98); background: var(--nw-bg-3); }
+.catchip:disabled { opacity: 0.6; }
+.catchip__icon { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--nw-bg-3); color: #4A3A2C; }
+.catchip__name { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.2; overflow: hidden; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.catchip__count { grid-column: 2; line-height: 1.2; font-size: 0.75rem; font-weight: 560; color: var(--nw-ink-3); }
+@media (prefers-reduced-motion: reduce) { .rcard, .catchips { animation: none; } }
+
+/* Round 20 (live test): the conversation strip on the bill and UPI sheets. The assistant is still there. */
+.svoice { flex: none; margin: 18px var(--nw-gutter) 0; padding: 8px 8px 8px 10px; border-radius: 14px; background: var(--nw-bg-3); box-shadow: inset 0 0 0 1px var(--nw-line); }
+.sheet .svoice + .sheet__scroll { padding-top: 10px; }
+.svoice__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.svoice__mid { flex: 1; min-width: 0; }
+.svoice__word { font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nw-ink-3); line-height: 1.3; }
+.svoice[data-state="listening"] .svoice__word { color: var(--nw-accent-ink); }
+.svoice__line { font-family: var(--nw-font-serif); font-size: 0.9375rem; line-height: 1.3; color: var(--nw-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.svoice__line[data-heard] { font-family: var(--nw-font); font-style: italic; color: var(--nw-ink-2); }
+.svoice__btn { flex: none; min-height: 36px; padding: 0 12px; border-radius: var(--nw-r-pill); background: var(--nw-bg-2); box-shadow: inset 0 0 0 1px var(--nw-line-strong); font-size: 0.8125rem; font-weight: 600; color: var(--nw-ink); }
+.svoice__btn--quiet { background: none; box-shadow: none; color: var(--nw-ink-2); padding: 0 8px; }
+.svoice__btn:disabled { color: var(--nw-ink-3); }
+.svoice__form { display: flex; gap: 8px; margin-top: 8px; }
+.svoice__input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--nw-bg-2); box-shadow: inset 0 0 0 1px var(--nw-line-strong); font: inherit; font-size: 1rem; color: var(--nw-ink); }
+.svoice__input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--nw-accent); }
+.upi__eyebrow { margin-top: 4px; }
+.sheet__scroll > .svoice { margin: 0 0 12px; }

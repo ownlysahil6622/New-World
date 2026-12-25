@@ -652,6 +652,11 @@ export interface AgentReply {
    * so it sits at the PIN step. The PIN is only ever typed by the customer; nothing here can pay.
    */
   act?: { kind: "order"; optionId: string } | { kind: "pay"; app?: "A" | "B" | "C" };
+  /**
+   * Round 20: restaurants, when the customer asks for places ("nearest burger place", "a proper burger
+   * place", "show me Smash & Bun"). Shown as restaurant cards, visibly different from dish cards.
+   */
+  restaurants?: RestaurantCard[];
 }
 
 /** Round 13: see AgentReply.close. Every number comes from the quote `quoteId`; the bill uses the same quote. */
@@ -704,6 +709,22 @@ export interface ReplyAction {
 export interface ChatFocus {
   optionId?: string;
   dishId?: string;
+}
+
+/**
+ * Round 20 (additive): the bill the customer is looking at when they speak or type, so "is it spicy?" or
+ * "make it 2" is read against that bill, and "let's pay" never gets "still on burger". The web opens the
+ * UPI sheet itself for pay words; this tells the agent the same thing. Old clients omit it.
+ */
+export interface ChatBillContext {
+  /** The bill sheet is open on screen (not folded into the conversation). */
+  open: boolean;
+  /** The bill's order (ConfirmationCard.orderId). */
+  orderId: string;
+  /** The option card it came from, when it came from one. */
+  optionId?: string;
+  /** The bill's grand total on screen, in paise. */
+  totalPaise?: number;
 }
 
 /** `similar` tweak: an ordinary tweak, or "without the allergen that blocked it", or "a veg one like it". */
@@ -944,7 +965,7 @@ export interface WalletResponse {
 // POST /api/chat
 export type ChatInput =
   /** Round 11: `focus` is set while a trust sheet is open (decision 0007 §1.6). Old clients omit it. */
-  | { type: "text"; text: string; focus?: ChatFocus }
+  | { type: "text"; text: string; focus?: ChatFocus; bill?: ChatBillContext }
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }
   /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
@@ -1070,6 +1091,33 @@ export interface DishHit {
   distanceKm: number;
 }
 
+/** Round 20: see OrdersService.listRestaurantCards. Every field optional; all filters are AND. */
+export interface RestaurantCardQuery {
+  /** A dish form, e.g. "burger", "pizza", "biryani": a fitting dish must have it as a word (plural ok) in its name or tags. */
+  dishForm?: string;
+  /** Free words, matched like searchMenu text (dish name, tags, cuisines, restaurant name, description): any word matches. */
+  keywords?: string[];
+  /** A restaurant name ("Smash & Bun"): every word must match a word of the name, small typos allowed ("and", "the", "&" ignored). */
+  name?: string;
+  /** Can only be stricter than the profile (as in searchMenu). */
+  diet?: Diet;
+  /** Added to the profile's allergens (as in searchMenu). */
+  excludeAllergens?: Allergen[];
+  /** Per dish menu price, as in searchMenu ("under ₹250"). */
+  maxPricePaise?: number;
+  /** Per dish menu price, at least ("more than ₹250"). */
+  minPricePaise?: number;
+  /**
+   * "nearest" (default): distance, then name. "rating": restaurant rating (unrated last), then
+   * ratingCount, then distance. "fastest": ETA, then distance.
+   */
+  sort?: "nearest" | "rating" | "fastest";
+  /** Default true: only kitchens open now. */
+  openNow?: boolean;
+  /** Default 5, max 20. */
+  limit?: number;
+}
+
 /**
  * Round 11: read-only catalogue lookup by dish name (decision 0007 §1.3 rule 5).
  * For honest answers only: it also returns dishes the customer can't eat, so it must never feed
@@ -1102,6 +1150,18 @@ export interface OrdersService {
    * exact first, nearest first. Never mutates anything. Throws bad_request / not_found.
    */
   lookupDish(q: DishLookupQuery): DishLookupHit[];
+  /**
+   * Round 20: restaurants as RestaurantCards, for "nearest burger place", "a proper burger
+   * place", "best rated pizza place", "show me Smash & Bun". Only kitchens open now (unless openNow: false) and in range, and only
+   * those with at least one dish that fits the ask AND the customer: diet and allergens are filtered
+   * exactly as searchMenu does (profile diet / Jain / vegan / allergens, tightened by q.diet and
+   * q.excludeAllergens; available dishes only). A place with nothing the customer can eat never shows.
+   * topDishes: up to 3 fitting dishes, best match first, then most ordered this week. `reasons` is left
+   * for the agent. Every number comes from the catalogue (distance, ETA, rating); prices are menu
+   * prices, so the all-in total still needs a quote. Throws bad_request / not_found (customer).
+   * Optional on the contract so the eval fake compiles; the real service always has it.
+   */
+  listRestaurantCards?(customerId: string, q?: RestaurantCardQuery): RestaurantCard[];
 
   // Customer
   getCustomer(id: string): Customer | undefined;
@@ -1168,4 +1228,19 @@ export interface AgentTurnInput {
 export interface Agent {
   mode: AgentMode;
   handleTurn(input: AgentTurnInput): Promise<ChatResponse>;
+}
+
+/** Round 20: one restaurant in an answer. Every number comes from the service (distance, ETA); topDishes carry MENU prices, not all-in totals. */
+export interface RestaurantCard {
+  restaurantId: string;
+  name: string;
+  cuisines: string[];
+  distanceKm: number;
+  eta: Eta;
+  rating?: number;
+  ratingCount?: number;
+  /** Up to 3 dishes that fit the ask and the customer's diet and allergens, with menu price in rupees. */
+  topDishes: Array<{ dishId: string; name: string; priceRupees: number; rating?: number }>;
+  /** Why this place, same shape as dish reasons. */
+  reasons?: Reason[];
 }

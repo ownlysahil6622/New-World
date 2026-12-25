@@ -96,11 +96,14 @@ export function BillSheet({
   pulse,
   requoting,
   dietOf,
+  voice,
   onPay,
   onChange,
   onRefresh,
   onClose,
 }: {
+  /** Round 20: the conversation strip (SheetVoice) at the top: the assistant is still there while the bill is open. */
+  voice?: ReactNode;
   card: ConfirmationCard;
   /** Re-opened from a collapsed line: Pay waits for the fresh total. */
   requoting?: boolean;
@@ -130,6 +133,7 @@ export function BillSheet({
     <div className="scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="sheet sheet--glass" role="dialog" aria-modal="true" aria-label={`Order summary from ${card.restaurant.name}, total ${rupees(total)}`} ref={ref} tabIndex={-1}>
         <span className="grabber" aria-hidden="true" />
+        {voice}
         <div className="sheet__scroll bill">
           <div className="bill__top">
             <span className="testpay">Test payment · no real money moves</span>

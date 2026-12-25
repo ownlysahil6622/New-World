@@ -12,7 +12,8 @@ import { etaRange, rupees } from "../../lib/format";
 import { DietMark, type CardQuote } from "./parts";
 import { allergyLineOf, etaOf, nameOf, totalOf } from "./results";
 import { cardDiet, foodLine, CLAUSE_MAX, ROW_LINE_MAX } from "./foodline";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, FoodIcon, familyFor } from "./foodtile";
+import { categoryOf, tileIcon } from "./swatch.ts";
 
 // ---------- The thread as the UI keeps it ----------
 
@@ -96,6 +97,34 @@ export type Chip = { label: string; text?: string; action?: ReplyAction; tweak?:
 /** Wrapping chips under a reply. Only the latest reply's chips are live; older rows are not drawn. */
 export function ReplyChips({ chips, busy, onChip, label = "Next steps", moods }: { chips: Chip[]; busy: boolean; onChip: (c: Chip) => void; label?: string; moods?: boolean }) {
   if (!chips.length) return null;
+  // Round 20 (research 0009 item 9): "what should I eat today?" gets category choices ("Burgers · 90").
+  // Labels with a count are categories: a tidy wrap of larger chips, each with its dish icon and the count.
+  const cats = chips.map((c) => categoryOf(c.label));
+  if (cats.filter((c) => c.count !== undefined).length >= Math.max(2, Math.ceil(chips.length / 2))) {
+    return (
+      <div className="catchips" role="group" aria-label="Categories">
+        {chips.map((c, i) => {
+          const cat = cats[i]!;
+          return (
+            <button
+              key={c.label}
+              type="button"
+              className="catchip"
+              disabled={busy}
+              onClick={() => onChip(c)}
+              aria-label={cat.count !== undefined ? `${cat.name}, ${cat.count} ${cat.count === 1 ? "option" : "options"}` : cat.name}
+            >
+              <span className="catchip__icon" aria-hidden="true">
+                <FoodIcon icon={tileIcon(cat.name)} size={22} />
+              </span>
+              <span className="catchip__name">{cat.name}</span>
+              {cat.count !== undefined && <span className="catchip__count num" aria-hidden="true">{cat.count} {cat.count === 1 ? "option" : "options"}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="replychips" data-moods={moods || undefined} role="group" aria-label={label}>
       {chips.map((c) => (
@@ -139,7 +168,7 @@ export function MentionCard({
         aria-haspopup="dialog"
         aria-label={`${name} from ${card.restaurant.name}.${allergy ? ` ${allergy}.` : ""}${food ? ` ${food}.` : ""} ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes. Opens details and checks.`}
       >
-        <span className="res-row__art">{first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
+        <span className="res-row__art">{first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
         <span className="res-row__mid">
           <span className="res-row__name">
             {mark && <DietMark diet={mark} />}
