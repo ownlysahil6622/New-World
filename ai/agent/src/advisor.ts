@@ -5,7 +5,7 @@
 // from the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { rupees, type GuardedTools } from "./guard.ts";
-import { askExtras, lastAsks, lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { askExtras, languageContext, lastAsks, lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardSummary } from "./why.ts";
 import { foodKey, getThread, hasMore, liveCard, mainDish, moreReply, onScreen, threadChips, type Thread } from "./thread.ts";
 import { annotateTrust } from "./trust.ts";
@@ -14,7 +14,7 @@ import { DISH_FORMS, NONVEG_WORDS } from "./language/lexicon.ts";
 import { ALLERGEN_WORDS } from "./language/understand.ts";
 import { ist, slotOf } from "./nudge.ts";
 import { talk } from "./page.ts";
-import { dishForm, reasonsFor, sayReason, type TopEntry } from "./reasons.ts";
+import { dishForm, missedChecks, profileFit, reasonsFor, sayReason, trustStrength, type TopEntry } from "./reasons.ts";
 
 /** Most cards one answer shows (0013 §3, Steve's call 1): a count above it shows 7 and says so. */
 export const COUNT_CAP = 7;
@@ -44,6 +44,8 @@ export interface AdvisorState {
   others?: OptionCard[];
   /** The chips sent with the advisor answer on screen, so an off-topic refusal can continue them. */
   chips?: string[];
+  /** The card the last one-pick answer named ("Still the ..." when asked again). */
+  onePickId?: string;
 }
 
 export function adv(state: GuardedTools["state"]): AdvisorState {
@@ -116,7 +118,11 @@ export function countOf(raw: string): CountAsk | undefined {
     const justOne = n === 1 && /(?:^|\b)(?:just|only|sirf|bas)\s+$/.test(before);
     const order = (ORDER_VERB.test(before) || justOne) && !m[1];
     const list = !!m[1] || LIST_VERB.test(before);
-    const bare = !before.trim() && after.split(" ").length <= 2 && /s\b/.test(after.split(" ")[0]!);
+    // "5 burgers", "3 pizzas for 2 people": a bare plural food, alone or followed by who it is for.
+    const aw = after.split(" ");
+    // Plural as typed (normalise singularises "pizzas"): "3 pizzas" is a count, "3 pizza" may be an order.
+    const plural = /s\b/.test(aw[0]!) || new RegExp(`\\b${m[2]}\\s+${aw[0]}(?:s|es)\\b`).test(raw.toLowerCase());
+    const bare = !before.trim() && plural && (aw.length <= 2 || /^(?:for|please|today|tonight|now)\b/.test(aw.slice(1).join(" ")) || /^[a-z]+ (?:for|please|today|tonight)\b/.test(aw.slice(1).join(" ")));
     if (!order && !list && !bare) continue;
     const text = `${before}${after}${t.slice(m.index! + m[0].length)}`.replace(/\s+/g, " ").trim();
     return { text, count: n, order };
@@ -133,12 +139,17 @@ const ONE_PICK = [
   /^(?:can you |could you )?(?:tell me |say )?which (?:one |dish )?(?:should|would|do|shall|can) i (?:try|get|order|have|pick|choose|eat|go for)\b/,
   /^(?:can you |could you )?(?:tell me |say )?which ([a-z ]{2,30}?) (?:that )?(?:should|would|do|shall|can) i (?:try|get|order|have|pick|choose|eat|go for)\b/,
   /^(?:can you |could you |please )?(?:just )?give me (?:just )?one\b/,
-  /^(?:just )?(?:one|ek)(?: [a-z]+)? (?:please|pls|for me)$/,
+  // "one dessert please" (the trailing please is stripped before matching), "ek biryani", "one for me".
+  /^(?:just )?(?:one|ek)(?=\s)(?: (?!more\b|aur\b|extra\b|person\b|people\b|of\b|by\b|sec\b|second\b|minute\b|min\b|log\b|banda\b)[a-z]+)?(?: (?:please|pls|for me))?$/,
   /^(?:just|only|sirf|bas) (?:one|ek|1)(?: (?:please|pls|for me|today))?$/,
   /^(?:what s|whats|what is|which is|which s) (?:the )?(?:best|right|good) (?:one |dish |thing )?for me\b/,
   /^(?:which one is (?:the )?best(?: one)?(?: for me)?|which is best(?: for me)?|best one(?: for me)?)$/,
   /^(?:your pick|you pick|you choose|choose for me|you decide|pick (?:one )?for me|pick one|pick me one|choose one for me|recommend one|recommend me one\b.*|suggest one|suggest me one\b.*|what do you recommend|what would you (?:get|pick|recommend|order)|which do you recommend|what should i (?:get|order|try|have|eat)\b.*)$/,
   /^(?:konsa lu|kaunsa lu|konsa lun|kaunsa best hai|konsa best hai|kaunsa accha hai|konsa accha hai|aap batao(?: konsa| kaunsa)?|tum bolo|tum batao|koi ek batao|ek batao|ek suggest karo|konsa order karu|kya order karu|kya try karu)$/,
+  // "ek accha burger batao", "koi ek achha pizza suggest karo", "ek biryani bolo": one good <food>, tell me.
+  /^(?:koi )?(?:ek|1) (?:(?:accha|acha|achha|achchha|badhiya|badiya|mast|best|good|nice) )?[a-z]+(?: [a-z]+)? (?:batao|bata do|bataiye|bolo|suggest karo|suggest kar do|recommend karo|dikhao|dikha do)$/,
+  // "which burger is best for me", "which one is good"
+  /^which (?:[a-z]+ )?(?:one )?is (?:the )?(?:best|right|good)(?: one)?(?: for me)?(?: today| tonight| now)?$/,
 ];
 /** Need cards on screen: with nothing on screen these start the unsure flow or a list, as before. */
 const ONE_PICK_SCREEN = /^(?:help me (?:pick|choose|decide)|anything|anything is fine|kuch bhi|kuch bhi chalega)$/;
@@ -147,8 +158,21 @@ const SURPRISE = /^(?:surprise me|surprise me please|i dont know surprise me|i d
 export type OnePickKind = "pick" | "surprise" | "screen";
 
 /** True when the words ask for exactly one recommendation (after the greeting strip). */
+/** Typed or misheard spellings of the few words the one-pick phrases hang on ("whcih burgr shud i try"). */
+const ONE_PICK_TYPOS: Array<[RegExp, string]> = [
+  [/\b(?:whcih|wich|whihc|whch|wihch|which1)\b/g, "which"],
+  [/\b(?:shud|shld|shoud|shoul|sould|shuld)\b/g, "should"],
+  [/\b(?:wat|wht|whta)\b/g, "what"],
+  [/\b(?:recomend|reccomend|recommed|recommand|reccommend)\b/g, "recommend"],
+  [/\b(?:u|yu)\b/g, "you"],
+  [/\b(?:pls|plz|plss)\b/g, "please"],
+  [/\b(?:tri|trie)\b/g, "try"],
+];
+
 export function onePickKind(raw: string): OnePickKind | undefined {
-  const t = clean(raw).replace(/^(?:ok(?:ay)? |so |and |please |pls |hmm+ )+/, "").replace(/ (?:please|pls|yaar|bhai|na)$/, "");
+  let t0 = clean(raw).toLowerCase();
+  for (const [re, w] of ONE_PICK_TYPOS) t0 = t0.replace(re, w);
+  const t = t0.replace(/^(?:ok(?:ay)? |so |and |please |pls |hmm+ )+/, "").replace(/ (?:please|pls|yaar|bhai|na)$/, "");
   if (SURPRISE.test(t)) return "surprise";
   if (ONE_PICK_SCREEN.test(t)) return "screen";
   if (ONE_PICK.some((re) => re.test(t))) return "pick";
@@ -192,6 +216,16 @@ function sentence(tools: GuardedTools, card: OptionCard, avoid?: string): string
   // Never the same reason sentence as the last turn (decision 0011 R5): the next one, or none.
   if (avoid) return said.find((x) => !avoid.includes(x));
   return said[0] ?? sayReason(tools, card, rs[0]);
+}
+
+/** Two reasons as one sentence ("It's the top-rated burger near you (sample ratings), and it's the heat you like"), not said last turn. */
+function becauseOf(tools: GuardedTools, card: OptionCard, prev: string): string | undefined {
+  const said = (card.reasons ?? []).filter((r) => r.kind !== "contrast").map((r) => sayReason(tools, card, r)).filter((x): x is string => !!x);
+  const join = (x: string, y: string) => `${x}, and ${y.charAt(0).toLowerCase()}${y.slice(1)}`;
+  const tries: string[] = [];
+  for (let i = 0; i < said.length; i++) for (let j = i + 1; j < said.length; j++) tries.push(join(said[i]!, said[j]!));
+  tries.push(...said);
+  return tries.find((x) => !prev.includes(`${x}.`)) ?? undefined;
 }
 
 /** ≤ 2 sentences for voice: the pick, one reason, then a question. */
@@ -255,6 +289,53 @@ function nounOf(tools: GuardedTools, cards: OptionCard[], n: number): string {
 }
 
 // ---------------------------------------------------------------------------
+// The hero must earn trust (Steve, round 16 review)
+// ---------------------------------------------------------------------------
+
+/**
+ * How much more a challenger may cost than the planner's first card, all in: 25% more, or up to ₹100 more
+ * on a small bill (25% of ₹213 is ₹53, too tight to matter), and never more than 50% more.
+ */
+export const TRUST_PRICE_SHARE = 0.25;
+export const TRUST_PRICE_FLOOR_PAISE = 10000;
+export const TRUST_PRICE_CEIL_SHARE = 0.5;
+export function trustPriceRoom(heroPaise: number): number {
+  return Math.min(Math.max(heroPaise * TRUST_PRICE_SHARE, TRUST_PRICE_FLOOR_PAISE), heroPaise * TRUST_PRICE_CEIL_SHARE);
+}
+/** Challengers come from the first cards of the ranked list only (the same window `value` reads). */
+export const TRUST_WINDOW = 5;
+
+/**
+ * The planner ranks by fit; the hero is the one card we put our name to, so it must also be the one a
+ * customer would trust. When a card in the first five has a clearly stronger trust signal than the
+ * planner's first (top rated nearby beats known for it beats neither), costs not much more all in (see
+ * trustPriceRoom), and
+ * fits the profile at least as well (no more missed checks, and no lower Spice + Budget + History parts of
+ * the match score), it leads and the old first card becomes
+ * runner-up 1 (its contrast then reads "₹85 less"). Never when the customer ranked the list themselves:
+ * the cheapest, cheaper, faster, light on the wallet, a named dish or kitchen, or their usual first.
+ * A budget they set still holds: every card here already fits it.
+ */
+export function trustFirst(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest | undefined, text = ""): OptionCard[] {
+  const first = cards[0];
+  if (!first || cards.length < 2 || first.group || first.isUsual) return cards;
+  if (req && (req.cheapest || req.cheaper || req.fastest || req.named?.length || req.exact?.length || req.onlyRestaurantIds?.length || req.kind === "usual")) return cards;
+  if (/^Keeping it light on the wallet/.test(text)) return cards;
+  const lovedId = lastPlans.get(tools.state)?.lovedOptionId;
+  const strength = new Map(cards.slice(0, TRUST_WINDOW).map((c) => [c.optionId, trustStrength(tools, c)] as const));
+  const base = strength.get(first.optionId)!;
+  let best: OptionCard | undefined;
+  for (const c of cards.slice(1, TRUST_WINDOW)) {
+    const s = strength.get(c.optionId)!;
+    if (s <= base || c.group || c.optionId === lovedId) continue;
+    if (c.bill.grandTotalPaise > first.bill.grandTotalPaise + trustPriceRoom(first.bill.grandTotalPaise)) continue;
+    if (missedChecks(c) > missedChecks(first) || profileFit(c) < profileFit(first)) continue;
+    if (!best || s > strength.get(best.optionId)!) best = c;
+  }
+  return best ? [best, ...cards.filter((c) => c !== best)] : cards;
+}
+
+// ---------------------------------------------------------------------------
 // §1 / §3 Shaping a list into an answer
 // ---------------------------------------------------------------------------
 
@@ -271,7 +352,7 @@ export interface ShapeOpts {
 export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts = {}): AgentReply {
   const { tools } = ctx;
   const st = tools.state;
-  const all = reply.options ?? [];
+  const all = trustFirst(tools, reply.options ?? [], st.lastRequest as ParsedRequest | undefined, reply.text);
   if (!all.length) return reply;
   const a = adv(st);
   const asked = opts.count;
@@ -291,13 +372,16 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   if (loved && !cards.includes(loved) && cards.length >= 2 && !asked) cards[cards.length - 1] = loved;
   const cut = all.filter((c) => !cards.includes(c));
   for (const c of cut) st.options.delete(c.optionId);
-  st.lastOptionIds = st.lastOptionIds.filter((id) => !cut.some((c) => c.optionId === id));
-  if (!st.lastOptionIds.length) st.lastOptionIds = cards.map((c) => c.optionId);
+  // The screen's order is the answer's order (hero first): "the second one", More's contrast and "which one
+  // should I try?" all read it, and the hero may have moved up (trustFirst) or a row been swapped in.
+  const kept = st.lastOptionIds.filter((id) => !cut.some((c) => c.optionId === id));
+  st.lastOptionIds = [...cards.map((c) => c.optionId), ...kept.filter((id) => !cards.some((c) => c.optionId === id))];
   untrack(tools, cut, cards);
   a.top = topOf(all);
   a.list = true;
   a.heroStreak = 0;
   a.why = undefined;
+  a.onePickId = undefined;
   a.count = asked;
   const hero = cards[0]!;
   annotateReasons(tools, cards, hero, a.top);
@@ -429,42 +513,57 @@ export function onePickReply(ctx: PlanContext, raw: string, opts: OnePickOpts): 
   const st = tools.state;
   const th = getThread(tools);
   const screen = onScreen(tools);
-  const parsed = parseRequest(raw, tools.customer.tasteProfile.spiceLevel);
+  // Menu-aware reading (typo fixing, exact dish names), as the rules turn reads it: "burgr" is a burger.
+  const parsed = parseRequest(raw, tools.customer.tasteProfile.spiceLevel, ctx.lang ?? languageContext(tools, ctx.clock?.() ?? opts.now));
+  // A need said in the same breath ("just give me one, no dairy", "veg only"): the full request path reads it,
+  // keeps it for the conversation and re-plans under it. A one pick never answers past a new allergy or diet.
+  if (parsed.allergens.length || parsed.diet || parsed.jain || parsed.vegan || parsed.excludeKeywords?.length) return undefined;
   const food = opts.kind === "pick" ? foodWords(parsed) : [];
+  // Anything asked besides "one": a food, a meal ("ek accha dessert batao"), a cuisine, light or a heat.
+  const asks = food.length > 0 || !!parsed.meal || !!parsed.cuisines?.length || !!parsed.light || parsed.spice?.source === "said";
   if (opts.kind === "screen" && !screen.length) return undefined;
   if (th?.asking && opts.kind !== "pick") return undefined;
   let card: OptionCard | undefined;
   let lead = "";
   let filtered: string | undefined;
   let top: TopEntry[] | undefined;
-  if (food.length && (!th || !sameFood(th, parsed))) {
+  if (opts.kind === "pick" && asks && (!th || !sameFood(th, parsed))) {
     const req: ParsedRequest = { ...parsed, kind: "order", people: undefined, anything: undefined, clarify: undefined };
     const r = replyForRequest(ctx, req);
     if (!r.options?.length) return r;
-    card = r.options[0]!;
-    top = topOf(r.options);
-    for (const o of r.options.slice(1)) st.options.delete(o.optionId);
+    const ranked = trustFirst(tools, r.options, req, r.text);
+    card = ranked[0]!;
+    top = topOf(ranked);
+    for (const o of ranked.slice(1)) st.options.delete(o.optionId);
     lead = keptLead(r.text);
     filtered = r.filtered;
     if (filtered) lead = `${lead}`;
-  } else if (screen.length && th) {
+  } else if (screen.length && th && opts.kind !== "surprise") {
     card = screen[0]!;
     top = adv(st).top;
     adv(st).others = screen.slice(1);
-  } else if (th && !food.length) {
-    const r = replyForRequest(ctx, { ...th.request, cheaper: false, different: false });
+  } else if (th && !asks && opts.kind !== "surprise") {
+    const req: ParsedRequest = { ...th.request, cheaper: false, different: false };
+    const r = replyForRequest(ctx, req);
     if (!r.options?.length) return r;
-    card = r.options[0]!;
-    top = topOf(r.options);
-    for (const o of r.options.slice(1)) st.options.delete(o.optionId);
+    const ranked = trustFirst(tools, r.options, req, r.text);
+    card = ranked[0]!;
+    top = topOf(ranked);
+    for (const o of ranked.slice(1)) st.options.delete(o.optionId);
   } else {
     const slot = slotOf(ist(opts.now).hour);
     const req: ParsedRequest = { kind: "order", keywords: [], allergens: [], ...(slot ? { meal: slot } : {}) };
     const r = replyForRequest(ctx, req);
     if (!r.options?.length) return r;
-    card = r.options[0]!;
-    top = topOf(r.options);
-    for (const o of r.options.slice(1)) st.options.delete(o.optionId);
+    let ranked = trustFirst(tools, r.options, req, r.text);
+    // "Surprise me" is never the usual or a card already on screen, when anything else fits.
+    if (opts.kind === "surprise") {
+      const fresh = ranked.filter((c) => !c.isUsual && !screen.some((x) => x.optionId === c.optionId || (x.restaurant.id === c.restaurant.id && x.headline === c.headline)));
+      if (fresh.length) ranked = [...fresh, ...ranked.filter((c) => !fresh.includes(c))];
+    }
+    card = ranked[0]!;
+    top = topOf(ranked);
+    for (const o of ranked.slice(1)) st.options.delete(o.optionId);
     filtered = r.filtered;
   }
   if (opts.qty && opts.qty > 1 && !card.group) card = scaled(ctx, card, opts.qty) ?? card;
@@ -477,11 +576,14 @@ export function onePickReply(ctx: PlanContext, raw: string, opts: OnePickOpts): 
   a.heroStreak = 0;
   st.lastOptionIds = [card.optionId];
   annotateReasons(tools, [card], undefined, a.top);
-  const why = sentence(tools, card, talk(st).lastText);
+  // One pick is a recommendation with its because (0006 #8): two reasons in one sentence, never the same
+  // sentence as the turn before (0011 R5), so a pick taken from the list on screen adds something new.
+  const why = becauseOf(tools, card, talk(st).lastText ?? "");
   const qty = opts.qty && opts.qty > 1 ? `${opts.qty} of ` : "";
-  const name = card.isUsual ? `Your usual from ${card.restaurant.name}` : `${qty ? cap(qty) : "The "}${qty ? "the " : ""}${dishOf(tools, card)} from ${card.restaurant.name}`;
-  let text = `${lead}${name}.${why ? ` ${why}.` : ""}${filtered ? leftOutOnce(tools, ` ${filtered}`) : ""}`.replace(/\s+/g, " ").trim();
-  if (text === talk(st).lastText) text = text.replace(/^The /, "Still the ").replace(/^Your usual/, "Still your usual");
+  const again = a.onePickId === card.optionId || (talk(st).lastText ?? "").startsWith(`The ${dishOf(tools, card)} from ${card.restaurant.name}.`);
+  const name = card.isUsual ? `${again ? "Still your" : "Your"} usual from ${card.restaurant.name}` : `${qty ? cap(qty) : again ? "Still the " : "The "}${qty ? "the " : ""}${dishOf(tools, card)} from ${card.restaurant.name}`;
+  const text = `${lead}${name}.${why ? ` ${why}.` : ""}${filtered ? leftOutOnce(tools, ` ${filtered}`) : ""}`.replace(/\s+/g, " ").trim();
+  a.onePickId = card.optionId;
   return {
     text,
     options: [card],
@@ -722,6 +824,8 @@ export function heroSwap(ctx: PlanContext, reply: AgentReply, dismissedId: strin
     runnerUps: cards.slice(1).map((c) => c.optionId),
     spoken: spokenFor(tools, hero, cards.length > 1 ? "Want the others?" : "Want to order it?", "Then try"),
   };
+  // Two in a row: one question (0013). 0007's reason actions stay on the wire (they re-rank without teaching
+  // the profile, and round 11 holds them); the advisor UI shows the ask's chips in their place.
   if (a.heroStreak >= 2) out.ask = WHAT_WAS_OFF;
   return out;
 }

@@ -425,8 +425,16 @@ export default function Chat() {
   };
   // Keep listening: whenever the conversation is on and nothing else is happening, listen again.
   const otherSurface = !!(explore || trackerId || door || sheet || needsSetup || confirmNeeded);
+  // The trust sheet (a dish's details) pauses the conversation when it opens, and never listens again on its
+  // own while open; its own mic still asks one question about that dish (round 16 review).
+  const trustOpen = !!trust;
+  const convoLive = useRef({ convo, paused });
+  convoLive.current = { convo, paused };
   useEffect(() => {
-    if (!convo || paused || voice.listening || busy || speaking || pending || otherSurface || !voiceOk) return;
+    if (trustOpen && convoLive.current.convo && !convoLive.current.paused) pauseConvo();
+  }, [trustOpen, pauseConvo]);
+  useEffect(() => {
+    if (!convo || paused || voice.listening || busy || speaking || pending || otherSurface || trustOpen || !voiceOk) return;
     const t = setTimeout(() => {
       if (Date.now() - quietSince.current >= QUIET_MS) return pauseConvo("Paused after a quiet spell");
       voice.start("tap", LISTEN_MS);
@@ -434,7 +442,7 @@ export default function Chat() {
     return () => clearTimeout(t);
     // voice.start is stable
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [convo, paused, voice.listening, busy, speaking, pending, otherSurface, voiceOk, pauseConvo]);
+  }, [convo, paused, voice.listening, busy, speaking, pending, otherSurface, trustOpen, voiceOk, pauseConvo]);
   // Another surface opened (Browse, the tracker, the door, a sheet): pause, so the mic is never on unseen.
   useEffect(() => {
     if (convo && !paused && otherSurface) pauseConvo();

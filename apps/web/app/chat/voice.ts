@@ -44,7 +44,6 @@ function recogniser(): SRCtor | undefined {
 
 export type Lang = "auto" | "en" | "hi";
 export const LANG_CODE: Record<Lang, string> = { auto: "en-IN", en: "en-IN", hi: "hi-IN" };
-export const LANG_LABEL: Record<Lang, string> = { auto: "Auto", en: "EN", hi: "हि" };
 
 /** unknown until mounted; denied is remembered for the session ("not asked again"). */
 export type Support = "unknown" | "supported" | "unsupported" | "denied";

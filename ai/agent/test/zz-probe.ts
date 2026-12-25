@@ -18,7 +18,7 @@ for (const turns of convs) {
     const ms = Math.round(performance.now() - t0);
     conv = res.conversationId; const r = res.reply as any; last = r;
     console.log(`C: ${typeof t === "string" ? t : JSON.stringify(t)}   (${ms} ms)\nA: ${r.text}`);
-    for (const o of r.options ?? []) console.log(`   ${o.optionId === r.pick ? "[PICK]" : "      "} ${o.dishes.map((d: any) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} · ${o.restaurant.name} · ₹${o.bill.grandTotalPaise / 100} · ${o.eta.maxMinutes} min\n           reasons: ${(o.reasons ?? []).map((x: any) => `${x.claim} · ${x.evidence}${x.near ? " (near)" : ""}`).join(" | ")}`);
+    for (const o of r.options ?? []) console.log(`   ${o.optionId === r.pick ? "[PICK]" : "      "} ${o.dishes.map((d: any) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} · ${o.restaurant.name} · ₹${o.bill.grandTotalPaise / 100} · ${o.eta.maxMinutes} min · m${o.match?.score ?? "-"}\n           reasons: ${(o.reasons ?? []).map((x: any) => `${x.claim} · ${x.evidence}${x.near ? " (near)" : ""}`).join(" | ")}`);
     const f = [r.count ? `count=${r.count}` : "", r.onePick ? "onePick" : "", r.spoken ? `spoken="${r.spoken}"` : ""].filter(Boolean).join("  ");
     if (f) console.log(`   ${f}`);
     if (r.ask) console.log(`   ask: ${r.ask.question} [${r.ask.options.map((o: any) => `${o.label}→"${o.text}"`).join(" | ")}]`);

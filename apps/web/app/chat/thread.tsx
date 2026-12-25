@@ -94,16 +94,6 @@ export function ThreadAnchor({ thread, onEdit, onClear, disabled }: { thread: Th
   );
 }
 
-// ---------- The "more" divider ----------
-
-export function BatchDivider({ label }: { label: string }) {
-  return (
-    <div className="batch" role="separator" aria-label={label}>
-      <span className="batch__label">{label}</span>
-    </div>
-  );
-}
-
 // ---------- Reply chips: every reply ends with somewhere to go ----------
 
 /** Words to send (echoed as the customer's message), a structured action, or a one-tap tweak. */

@@ -1045,9 +1045,6 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 @keyframes facet-tint { 0%, 70% { background: var(--nw-accent-tint); } 100% { background: transparent; } }
 
 /* §2 The "more" divider: a hairline with its caption centred on it. */
-.batch { position: relative; display: flex; justify-content: center; margin: 20px 0 12px; }
-.batch::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--nw-line); }
-.batch__label { position: relative; padding: 0 8px; background: var(--nw-bg); font-size: var(--nw-caption-size); font-weight: 560; color: var(--nw-ink-3); }
 .res-rows[data-batch] { margin-top: 0; }
 .res-rows[data-batch] > .pick-slot { animation: pick-in var(--nw-dur-gentle) var(--nw-spring-gentle) both; }
 .res-rows[data-batch] > .pick-slot:nth-child(2) { animation-delay: 40ms; }
@@ -1058,7 +1055,6 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .replychips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; animation: chips-in var(--nw-dur-snappy) var(--nw-ease-out) both; }
 .turn[data-kind="agent"] .replychips { padding-left: 34px; }
 .turn[data-kind="options"] > .replychips { padding: 0 var(--nw-gutter); }
-.turn[data-kind="options"] > .batch { margin-left: var(--nw-gutter); margin-right: var(--nw-gutter); }
 .replychips__chip { max-width: 100%; }
 @keyframes chips-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 

@@ -144,3 +144,4 @@ contract gives them `pick`, `spoken` and per-card reasons. No model call; LLM/hy
 2. "Top rated nearby" is said now when the data test proves it, labelled sample data like every rating.
 3. The reply fields above are already in `services/orders/src/types.ts` (Steve), so agent and UI build in parallel against them.
 Status: accepted.
+4. Trust-first hero (Carmack's review): a runner-up with a stronger trust signal (top rated nearby > known for it) that fits at least as well becomes the hero if it costs at most the hero plus max(25%, ₹100), capped at 50%. Never on cheapest, cheaper, fastest, budget, named-dish, usual or group asks; the cheaper card then reads "₹N less".

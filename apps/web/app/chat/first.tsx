@@ -1,6 +1,6 @@
 "use client";
 // Round 9 (decision 0006): the pieces a first-time customer meets after the one question.
-// "I took: …" with Edit, the one-tap tweak chips under the picks, and the first bill's three checked lines.
+// "I took: …" with Edit, the tweak chip words, and the first bill's three checked lines.
 // Every word that states a fact comes from the service (took.text, firstBill.*); this file only lays it out.
 import { useState } from "react";
 import type { DietChoice, FirstBillLines, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
@@ -13,23 +13,6 @@ export const TWEAK_WORDS: Record<Tweak, string> = {
   lighter: "Lighter",
   different_cuisine: "Other cuisine",
 };
-const TWEAK_ORDER: Tweak[] = ["cheaper", "milder", "lighter", "different_cuisine"];
-
-/** Cheaper · Milder · Lighter · Other cuisine: only the ones the agent says can still change something. */
-export function TweakChips({ tweaks, busy, onTweak }: { tweaks: Tweak[]; busy: boolean; onTweak: (t: Tweak) => void }) {
-  const list = TWEAK_ORDER.filter((t) => tweaks.includes(t));
-  if (!list.length) return null;
-  return (
-    <>
-      {list.map((t) => (
-        <button key={t} type="button" className="pick pick--glass tweak" disabled={busy} onClick={() => onTweak(t)}>
-          {TWEAK_WORDS[t]}
-        </button>
-      ))}
-    </>
-  );
-}
-
 /** "I took: veg · under ₹500 · mild · for 2" with Edit. The text is the agent's, shown as is. */
 export function TookRow({ took, busy, onEdit }: { took: TookLine; busy: boolean; onEdit: () => void }) {
   return (

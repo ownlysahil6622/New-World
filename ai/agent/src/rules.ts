@@ -223,8 +223,11 @@ export function languageContext(tools: GuardedTools, at: Date = new Date()): Lan
 function buildLanguageContext(tools: GuardedTools): LanguageContext {
   const hits = collectHits(tools, { kind: "order", keywords: [], allergens: [] });
   const kitchens = new Map(hits.map((h) => [h.restaurant.id, h.restaurant] as const));
-  // Every kitchen in range, cuisine by cuisine: a cuisine's own pages reach kitchens the nearest-first ones miss.
-  const cuisines = new Set([...kitchens.values()].flatMap((r) => r.cuisines));
+  // Every kitchen in range: from the service's kitchen list when it has one (round 16 review: one call instead
+  // of ~650 searches), else cuisine by cuisine, since a cuisine's own pages reach kitchens the nearest-first ones miss.
+  const nearby = tools.kitchensNearby();
+  if (nearby) for (const r of nearby) if (!kitchens.has(r.id)) kitchens.set(r.id, r as (typeof hits)[number]["restaurant"]);
+  const cuisines = nearby ? new Set<string>() : new Set([...kitchens.values()].flatMap((r) => r.cuisines));
   for (const c of cuisines) {
     const page = tools.peekMenu({ cuisines: [c], limit: 50 });
     const more = page.length >= 50 ? ALL_COURSES.flatMap((course) => tools.peekMenu({ cuisines: [c], courses: [course], limit: 50 })) : [];
@@ -266,6 +269,8 @@ export interface Candidate {
 
 const SELF_CONTAINED_RE =
   /biryani|pulao|\brice\b|chawal|khichdi|khichuri|bhaat|\bbhat\b|paratha|baati|bafla|litti|thali|meals|sadya|bowl|pizza|noodle|penne|pasta|pad thai|dosa|idli|appam|puttu|pongal|\bbath\b|sandwich|toast|omelette|benedict|pancake|oats|poha|upma|chilla|pesarattu|\bpav\b|bhature|kulcha|baati|rotti|salad|soup|yoghurt/i;
+/** Round 16 review: food already in its own bread or wrap; a kitchen's kulcha or naan never rides along with it ("Tikki Burger + Two Butter Kulchas"). */
+const IN_BREAD_RE = /\b(?:burgers?|wraps?|rolls?|frankie|kathi|shawarma|tacos?|burrito|hot ?dogs?|subs?|sliders?|vada pav|dabeli|kulcha wrap)\b/i;
 const DRY_RE = /\b(?:fry|fried|tikka|kebab|seekh|tandoori|roast|sukka|ularthiyathu|vepudu|pollichathu|65|manchurian|satay|chaap|dry|tawa|chilli paneer|dragon)\b/i;
 const WET_RE = /gravy|curry|masala|stew|\bdal\b|makhani|korma|salan/i;
 
@@ -273,7 +278,7 @@ type DishShape = { name: string; course: Course; description?: string };
 
 /** Bread, rice, a combo, or a dish that is a meal on its own (biryani, dosa, bowl, pizza...). */
 export function isMealBase(d: DishShape): boolean {
-  return d.course === "rice" || d.course === "bread" || d.course === "combo" || SELF_CONTAINED_RE.test(d.name);
+  return d.course === "rice" || d.course === "bread" || d.course === "combo" || SELF_CONTAINED_RE.test(d.name) || (d.course === "main" && IN_BREAD_RE.test(d.name));
 }
 
 /** Starters, sides and dry mains (fry, roast, sukka, tikka...) that need bread or rice to be a meal. */
@@ -350,7 +355,7 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Named dishes too ("dal makhani" in "2 butter naan and dal makhani"), so every kitchen that has them is seen.
   const asked = [...new Set([...(req.keywords ?? []), ...(req.dishForms ?? []), ...(req.exact ?? []).map((e) => e.name), ...(req.named ?? [])])].filter((k) => k.length > 2);
   for (const text of asked) {
-    for (const course of ALL_COURSES) tools.searchMenu({ ...base, courses: [course], text }).forEach((h) => seen.set(h.dish.id, h));
+    tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
   // Round 15: a kitchen asked for by name: every dish on its menu that the customer may eat.
   const onlyR = new Set(req.onlyRestaurantIds ?? []);
@@ -362,7 +367,7 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Round 15: a cuisine asked for: its kitchens directly, so a niche cuisine is never crowded out.
   const cuisineRes = (req.cuisines ?? []).map((c) => new RegExp(`(?:^|[^a-z])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z])`, "i"));
   if (cuisineRes.length) {
-    for (const course of ALL_COURSES) tools.searchMenu({ ...base, courses: [course], cuisines: req.cuisines }).forEach((h) => seen.set(h.dish.id, h));
+    tools.searchByCourse({ ...base, cuisines: req.cuisines }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
   // Round 9: tweaks only ever remove hits; the diet and allergy filters above are untouched.
   const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
@@ -647,7 +652,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       for (const a of anchors) {
         const qty = Math.ceil(people / a.dish.serves);
         combos.push([{ hit: a, qty }]);
-        const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name);
+        const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name) && !IN_BREAD_RE.test(a.dish.name) && !SELF_CONTAINED_RE.test(a.dish.name);
         if (curry && breads.length) {
           combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
         }
@@ -657,7 +662,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
             const each = Math.ceil(people / 2);
             const pair = [{ hit: a, qty: each }, { hit: b, qty: Math.max(1, people - each) }];
             combos.push(pair);
-            const curryA = curry || (b.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa/i.test(b.dish.name));
+            const curryA = curry || (b.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa/i.test(b.dish.name) && !IN_BREAD_RE.test(b.dish.name) && !SELF_CONTAINED_RE.test(b.dish.name));
             if (curryA && breads.length && (a.dish.course === "main" || b.dish.course === "main")) {
               combos.push([...pair, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
             }
@@ -1498,8 +1503,8 @@ function closedNow(ctx: PlanContext, req: ParsedRequest, what: string): { what: 
   const seen = new Set<string>();
   // "sushi" is also maki and nigiri; the dish itself must carry the word (a ramen is not sushi).
   const words = [...new Set([what, ...(FOOD_ALIASES[what] ?? [])])];
-  for (const text of words) for (const course of ALL_COURSES) {
-    for (const h of tools.searchMenu({ diet: req.diet, excludeAllergens: req.allergens, courses: [course], text, openNow: false, limit: 50 })) {
+  for (const text of words) {
+    for (const h of tools.searchByCourse({ diet: req.diet, excludeAllergens: req.allergens, text, openNow: false }, ALL_COURSES)) {
       if (seen.has(h.restaurant.id)) continue;
       const name = `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase();
       if (!words.some((w) => name.includes(w))) continue;

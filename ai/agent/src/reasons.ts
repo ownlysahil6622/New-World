@@ -68,9 +68,7 @@ export function formPool(tools: GuardedTools, form: string): Dish[] {
   if (hit) return hit;
   const re = new RegExp(`\\b${form}(?:s|es)?\\b`, "i");
   const byId = new Map<string, Dish>();
-  for (const course of ALL_COURSES) {
-    for (const h of tools.peekMenu({ text: form, courses: [course], limit: 50 })) if (h.dish.available && re.test(h.dish.name)) byId.set(h.dish.id, h.dish);
-  }
+  for (const h of tools.searchByCourse({ text: form }, ALL_COURSES, false)) if (h.dish.available && re.test(h.dish.name)) byId.set(h.dish.id, h.dish);
   const out = [...byId.values()];
   m.set(form, out);
   return out;
@@ -184,6 +182,31 @@ export function contrast(tools: GuardedTools, card: OptionCard, hero: OptionCard
   return undefined;
 }
 
+/**
+ * How strong a card's trust signal is, from the same tests its reasons use: 2 = top rated nearby,
+ * 1 = known for it (its kitchen's top seller or top rated), 0 = neither. For choosing the hero.
+ */
+export function trustStrength(tools: GuardedTools, card: OptionCard): number {
+  const d = main(tools, card);
+  if (!d) return 0;
+  if (topNearby(tools, d)) return 2;
+  if (knownFor(tools, d)) return 1;
+  return 0;
+}
+
+/** Checks of the card's profile match that did not pass (a near miss on spice, say). Lower fits better. */
+export function missedChecks(card: OptionCard): number {
+  return card.match?.checks.filter((c) => !c.ok).length ?? 0;
+}
+
+/**
+ * How well the card fits the customer's profile: the match score's Spice, Budget and History parts.
+ * Asked-for is left out on purpose: it is the planner's own rank, the very order a trust swap overrides.
+ */
+export function profileFit(card: OptionCard): number {
+  return (card.match?.parts ?? []).filter((p) => p.label !== "Asked-for").reduce((n, p) => n + p.points, 0);
+}
+
 /** The near miss from the card's own spice check (decision 0004), or undefined. */
 export function nearMiss(card: OptionCard, d: Dish | undefined): Reason | undefined {
   const c = card.match?.checks.find((x) => x.kind === "spice" && !x.ok);
@@ -213,7 +236,8 @@ export function allReasons(tools: GuardedTools, card: OptionCard, ctx: ReasonCtx
     if (kf) out.push(kf);
   }
   out.push(...tasteReasons(tools, card, d));
-  if (d) {
+  // "Well rated · 4.8" under "Top rated nearby · 4.8" says the same number twice: the slot goes to news.
+  if (d && !out.some((r) => r.kind === "top_nearby")) {
     const lv = loved(d);
     if (lv) out.push(lv);
   }
