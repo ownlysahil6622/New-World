@@ -20,7 +20,10 @@ function storage(): Storage | undefined {
 export function loadMe(): Me | null {
   try {
     const m = JSON.parse(storage()?.getItem(KEY) ?? "null") as Me | null;
-    return m && typeof m.customerId === "string" ? m : null;
+    if (!m || typeof m.customerId !== "string") return null;
+    // Decision 0012: Koramangala only. An area saved before that would fail a profile rebuild.
+    if (m.kind === "own" && m.input?.area && m.input.area !== "Koramangala") m.input = { ...m.input, area: "Koramangala" };
+    return m;
   } catch {
     return null;
   }

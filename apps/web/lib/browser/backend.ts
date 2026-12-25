@@ -47,6 +47,24 @@ function fresh(): Backend {
   return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {} }) };
 }
 
+/**
+ * Decision 0012: we deliver only in Koramangala. A phone that saved its state before that still holds
+ * customers in other areas (far kitchens, long ETAs, high fees). Move each of them before import:
+ * a seeded demo customer gets its seed address back; anyone else gets the area's own address,
+ * the same one updateCustomer() gives. Orders already placed keep their own snapshot.
+ */
+function moveToKoramangala(seed: OrdersServiceImpl, snapshot: OrdersStateSnapshot): void {
+  const customers = (snapshot as unknown as { customers?: Map<string, { address?: { area?: string } }> }).customers;
+  if (!(customers instanceof Map)) return;
+  const area = seed.listAreas()[0];
+  if (!area) return;
+  for (const [id, c] of customers) {
+    if (!c.address || c.address.area === area.area) continue;
+    const fromSeed = seed.getCustomer(id)?.address;
+    c.address = fromSeed ? structuredClone(fromSeed) : { label: "Home", line: `${area.area}, Bengaluru`, area: area.area, location: { ...area.location } };
+  }
+}
+
 function load(): Backend {
   if (b) return b;
   b = fresh();
@@ -55,6 +73,7 @@ function load(): Backend {
     if (raw) {
       const saved = JSON.parse(raw, reviver) as { v: number; orders: OrdersStateSnapshot; conversations: never[]; learned: Map<string, never> };
       if (saved.v === VERSION) {
+        moveToKoramangala(b.orders, saved.orders);
         b.orders.importState(saved.orders);
         b.agent.importConversations(saved.conversations);
         importLearnedMeta(saved.learned);
