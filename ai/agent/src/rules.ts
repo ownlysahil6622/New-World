@@ -5,7 +5,7 @@ import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, Sp
 import { GuardedTools, GuardError, effectiveDiet, formatEta, rupees } from "./guard.ts";
 import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
 import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
-import { understand, canonicalise, type LanguageContext } from "./language/understand.ts";
+import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./language/understand.ts";
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
@@ -87,6 +87,10 @@ export interface ParsedRequest {
   excludeCuisines?: string[];
   /** Round 9: "Something else" on the first plate leaves that dish out (collectHits). */
   excludeDishIds?: string[];
+  /** Round 15: "from Thukpa Bar": only these kitchens (collectHits). */
+  onlyRestaurantIds?: string[];
+  /** Round 15: "show me thai food": a cuisine is a hard filter on the kitchen's cuisines (collectHits). */
+  cuisines?: string[];
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -121,7 +125,7 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
   }
   if (next.kind !== "order" && next.kind !== "unknown") return next;
   const t = ` ${canonicalise(raw).canonical} ${raw.toLowerCase()} `;
-  const CHEAPER = /cheaper|less expensive|lower price|cheapest|kam price|thoda sasta/;
+  const CHEAPER = /cheaper|less expensive|lower price|cheapest|kam price|thoda sasta|aur sasta|\bsasta\b|\bsasti\b|\bsaste\b|sasta wala|kam daam|kam paise|kam keemat|less money|lower cost/;
   const DIFFERENT = /something else|other options|more options|different|another|kuch aur|dusra kuch|aur dikhao/;
   const isRefinement =
     prev.kind === "order" && !next.people && !next.keywords.length && !next.meal && !next.parts && !next.exact &&
@@ -301,11 +305,29 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   for (const text of asked) {
     for (const course of ALL_COURSES) tools.searchMenu({ ...base, courses: [course], text }).forEach((h) => seen.set(h.dish.id, h));
   }
+  // Round 15: a kitchen asked for by name: every dish on its menu that the customer may eat.
+  const onlyR = new Set(req.onlyRestaurantIds ?? []);
+  if (onlyR.size) {
+    for (const name of tools.menuNames(onlyR)) {
+      for (const h of tools.searchMenu({ ...base, text: name })) if (onlyR.has(h.restaurant.id)) seen.set(h.dish.id, h);
+    }
+  }
+  // Round 15: a cuisine asked for: its kitchens directly, so a niche cuisine is never crowded out.
+  const cuisineRes = (req.cuisines ?? []).map((c) => new RegExp(`(?:^|[^a-z])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z])`, "i"));
+  if (cuisineRes.length) {
+    for (const course of ALL_COURSES) tools.searchMenu({ ...base, courses: [course], cuisines: req.cuisines }).forEach((h) => seen.set(h.dish.id, h));
+  }
   // Round 9: tweaks only ever remove hits; the diet and allergy filters above are untouched.
   const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
   const exD = new Set(req.excludeDishIds ?? []);
-  if (!exC.size && !exD.size) return [...seen.values()];
-  return [...seen.values()].filter((h) => !exD.has(h.dish.id) && !h.restaurant.cuisines.some((x) => exC.has(x.toLowerCase())));
+  if (!exC.size && !exD.size && !onlyR.size && !cuisineRes.length) return [...seen.values()];
+  return [...seen.values()].filter(
+    (h) =>
+      !exD.has(h.dish.id) &&
+      !h.restaurant.cuisines.some((x) => exC.has(x.toLowerCase())) &&
+      (!onlyR.size || onlyR.has(h.restaurant.id)) &&
+      (!cuisineRes.length || cuisineRes.some((re) => h.restaurant.cuisines.some((x) => re.test(x)))),
+  );
 }
 
 function dishText(h: DishHit): string {
@@ -384,7 +406,8 @@ function nameMatches(h: DishHit, kws: string[]): boolean {
 /** The dish is the named form: in its name or its own tags (not the restaurant's cuisine). */
 function formMatches(h: DishHit, forms: string[]): boolean {
   const t = `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase();
-  return forms.some((k) => t.includes(k));
+  // Round 15: the form starts a word ("onigiri" is not a nigiri, "mithai" is not thai).
+  return forms.some((k) => new RegExp(`(?:^|[^a-z])${escapeRe(k)}`).test(t));
 }
 
 function excludedBy(h: DishHit, ex: string[] | undefined): boolean {
@@ -883,7 +906,13 @@ function askExtras(req: ParsedRequest): string[] {
     const need = [p.jain ? "Jain" : p.vegan ? "vegan" : p.diet === "non_veg" ? "non-veg" : p.diet === "veg" ? "veg" : "", p.maxSpice !== undefined && p.maxSpice <= 1 ? "mild" : "", ...(p.keywords ?? [])].filter(Boolean).join(" ");
     if (need) bits.push(`${need} for ${/^(?:you|your |the )/.test(p.label) ? p.label : p.count > 1 ? `${p.count}` : `1`}`);
   }
-  if (req.excludeKeywords?.length) bits.push(`no ${orList(req.excludeKeywords)}`);
+  if (req.excludeKeywords?.length) {
+    // Round 15: "not fried" excludes a family of words; say it the way the customer did.
+    const fried = FRIED_WORDS.every((w) => req.excludeKeywords!.includes(w));
+    const rest = req.excludeKeywords.filter((w) => !fried || !FRIED_WORDS.includes(w));
+    if (fried) bits.push("nothing fried");
+    if (rest.length) bits.push(`no ${orList(rest)}`);
+  }
   return bits;
 }
 
@@ -1187,7 +1216,10 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     if (!plan.exact) options = rankOptions(options, parsed.fastest ? "fastest" : parsed.cheapest ? "cheapest" : "match", fit);
     // A named dish: when the best row has it by name, rows without any asked word in a dish name go.
     if (fit && options.length > 1 && fit(options[0]!) > 0) {
-      const keep = options.filter((o) => fit(o) > 0);
+      // Round 15: a protein the customer named ("chicken stew") and the best row has is never swapped for a veg one.
+      const mainText = (o: OptionCard) => o.dishes.filter((d) => !["bread", "drink", "side", "dessert"].includes(tools.dishCourse(d.dishId) ?? "main")).map((d) => d.name.toLowerCase()).join(" ");
+      const proteins = parsed.keywords.filter((k) => NONVEG_WORDS.includes(k) && mainText(options[0]!).includes(k));
+      const keep = options.filter((o) => fit(o) > 0 && proteins.every((k) => mainText(o).includes(k)));
       for (const o of options) if (!keep.includes(o)) tools.state.options.delete(o.optionId);
       options = keep;
     }

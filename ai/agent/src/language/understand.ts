@@ -7,6 +7,19 @@ import type { GroupPart, ParsedRequest } from "../rules.ts";
 import { FuzzyMatcher } from "./fuzzy.ts";
 import { CHILD_WORDS, COMMON_WORDS, DISH_FORMS, FOOD_ALIASES, GENERIC_MENU_WORDS, GROUP_WORDS, NOT_FOOD, OFF_LIMITS, PAY_WORDS, PERSON_COUNTS, PERSON_WORDS, PHRASES, SIDE_WORDS, SPELLINGS } from "./lexicon.ts";
 import { normalise, translatePhrases } from "./normalise.ts";
+import { NAME_FILLERS } from "./food-words.ts";
+import { hasOffSignal } from "../scope.ts";
+
+/** Round 15: cuisine words that are a hard filter on the kitchen's cuisines ("show me thai food"). */
+export const CUISINE_WORDS = new Set([
+  // Cuisines from outside India: the kitchen must cook it. Indian regional words stay soft (a dish tag counts).
+  "thai", "chinese", "korean", "japanese", "lebanese", "middle eastern", "mediterranean", "mexican", "vietnamese", "sri lankan",
+  "tibetan", "himalayan", "arabian", "italian", "continental",
+]);
+
+/** Round 15: "not fried", "kuch fried nahi": fried by tags and name words. */
+export const FRIED_WORDS = ["fried", "fry", "pakora", "pakoda", "bhaji", "bhajji", "65", "crispy", "fritter", "tempura", "vada", "bajji", "croquette", "cutlet", "nuggets"];
+const NOT_FRIED = /\b(?:not|no|non|without|avoid|nothing|kuch|koi|bina)(?: \w+){0,2} (?:fried|fry|deep fried|oily)\b|\b(?:fried|fry|oily)(?: \w+){0,2} (?:nahi|nahin|na|mat|not)\b/;
 
 /** What the language layer may know about the live menu. All optional. */
 export interface LanguageContext {
@@ -57,7 +70,8 @@ export interface Normalised {
 export function canonicalise(raw: string, lang: LanguageContext = {}): Normalised {
   let words = normalise(raw);
   const m = lang.matcher;
-  if (m) {
+  // Round 15 (decision 0011 §2 rule b): a sentence with an off-topic signal is never corrected into food.
+  if (m && !hasOffSignal(raw)) {
     words = words
       .split(" ")
       .map((w) => (LEXICON_WORDS.has(w) || COMMON_WORDS.has(w) ? w : (m.match(w)?.word ?? w)))
@@ -92,7 +106,17 @@ function foodWordsIn(t: string, lang: LanguageContext): string[] {
     for (const w of t.split(" ")) {
       if (w.length < 4 || COMMON_WORDS.has(w) || GENERIC_MENU_WORDS.has(w) || LEXICON_WORDS.has(w)) continue;
       if (out.some((k) => k.split(" ").includes(w))) continue;
-      if (menu.has(w) && lang.dishNames?.some((n) => n.toLowerCase().split(/[^a-z]+/).includes(w))) out.push(w);
+      if (!menu.has(w)) continue;
+      const names = lang.dishNames?.filter((n) => n.toLowerCase().split(/[^a-z]+/).includes(w)) ?? [];
+      if (!names.length) continue;
+      // Round 15 (rule c): an English filler in a dish name ("open", "white", "royal") can't name a dish
+      // alone; it needs a second name word from that same dish in the message.
+      if (NAME_FILLERS.has(w)) {
+        const said = new Set(t.split(" "));
+        const second = names.some((n) => n.toLowerCase().split(/[^a-z]+/).some((x) => x !== w && x.length >= 3 && !NAME_FILLERS.has(x) && !GENERIC_MENU_WORDS.has(x) && said.has(x)));
+        if (!second) continue;
+      }
+      out.push(w);
     }
   }
   return [...new Set(out)];
@@ -370,6 +394,9 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   const forms = wished.filter((k) => DISH_FORMS.has(k)).flatMap((k) => FOOD_ALIASES[k] ?? [k]);
   if (forms.length) out.dishForms = [...new Set(forms)];
   if (excluded.length) out.excludeKeywords = [...new Set(excluded.flatMap((k) => FOOD_ALIASES[k] ?? [k]))];
+  if (NOT_FRIED.test(t) || NOT_FRIED.test(` ${words} `)) out.excludeKeywords = [...new Set([...(out.excludeKeywords ?? []), ...FRIED_WORDS])];
+  const cuisines = wished.filter((k) => CUISINE_WORDS.has(k));
+  if (cuisines.length) out.cuisines = [...new Set(cuisines.flatMap((k) => FOOD_ALIASES[k] ?? [k]))];
   if (out.keywords.includes("comfort") && !out.spice) {
     // Comfort food is gentle: keep it at or below the customer's usual heat, and mild for a mild eater.
     out.spice = { min: 0, max: clampSpice(Math.max(1, profileSpice - 1)), target: clampSpice(Math.min(profileSpice, 1)), source: "said" };

@@ -2,6 +2,8 @@
 // "biryni" -> biryani, "panner" -> paneer, "chiken" -> chicken, "dosaa" -> dosa.
 // Damerau-Levenshtein distance plus a sound-alike key; conservative on short words.
 import { COMMON_WORDS, VOCAB } from "./lexicon.ts";
+import { ENGLISH_WORDS } from "./english.ts";
+import { NAME_FILLERS } from "./food-words.ts";
 
 /** Optimal string alignment distance (adjacent swaps count as one edit). */
 export function editDistance(a: string, b: string, max = 3): number {
@@ -77,13 +79,17 @@ export class FuzzyMatcher {
   match(word: string): FuzzyHit | undefined {
     if (this.set.has(word)) return { word, distance: 0 };
     if (word.length < 4 || !/^[a-z]+$/.test(word) || COMMON_WORDS.has(word)) return undefined;
+    // Round 15 (decision 0011 §2 rule a): a real English word is never corrected ("cricket" stays cricket,
+    // "write" stays write, "know" stays know). Only typos outside the word list are.
+    if (ENGLISH_WORDS.has(word)) return undefined;
     const sk = this.byKey.get(soundKey(word));
-    if (sk && Math.abs(sk.length - word.length) <= 3) return { word: sk, distance: 1 };
+    // Rule b: a correction lands on a food word, never on a filler from a kitchen name ("open", "royal").
+    if (sk && Math.abs(sk.length - word.length) <= 3 && !NAME_FILLERS.has(sk)) return { word: sk, distance: 1 };
     const max = allowed(word.length);
     let best: FuzzyHit | undefined;
     let tie = false;
     for (const w of this.words) {
-      if (Math.abs(w.length - word.length) > max) continue;
+      if (Math.abs(w.length - word.length) > max || NAME_FILLERS.has(w)) continue;
       const d = editDistance(word, w, max);
       if (d > max) continue;
       // Two edits only when the first letter agrees ("chiken" yes, "kitchen" no).

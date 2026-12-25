@@ -11,6 +11,7 @@ import { mainDishId } from "./trust.ts";
 import { annotateWhy } from "./why.ts";
 import { normalise } from "./language/normalise.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
+import { pageIds, talk } from "./page.ts";
 
 // ---------------------------------------------------------------------------
 // State
@@ -630,7 +631,9 @@ export function threadReply(ctx: RouterCtx, raw: string, focus?: ChatFocus): Age
   const rest = core(t).replace(LOOK, "");
   if (cards.length && rest !== core(t)) {
     const p = parseRequest(rest, tools.customer.tasteProfile.spiceLevel);
-    const id = p.kind === "pick" ? tools.state.lastOptionIds[(p.pick ?? 1) - 1] : undefined;
+    // Round 15: an ordinal reads the page on screen; "go back to the first one" reads the whole list.
+    const ids = /\bback\b/.test(t) ? tools.state.lastOptionIds : pageIds(tools.state);
+    const id = p.kind === "pick" ? ids[(p.pick ?? 1) - 1] : undefined;
     const card = id ? liveCard(tools, id) : undefined;
     if (card) return closeOnCard(ctx, card, "pronoun");
   }
@@ -1075,12 +1078,31 @@ function answerAsking(ctx: PlanContext, th: Thread, t: string): AgentReply | und
 /** For the agent: a deictic question ("is it spicy?") with no focus of its own reads the thread's focus. */
 export function threadFocusFor(tools: GuardedTools, raw: string): ChatFocus | undefined {
   const th = getThread(tools);
-  if (!th?.focus) return undefined;
+  if (!th) return undefined;
   const t = clean(raw);
   if (!/\b(?:it|this|that|that one|this one|ye|yeh|wo|woh|isme|iska|iske)\b/.test(t)) return undefined;
   if (/\b(?:first|second|third|fourth|last|pehla|doosra|teesra|1st|2nd|3rd)\b/.test(t)) return undefined;
-  return th.focus.optionId && liveCard(tools, th.focus.optionId) ? { optionId: th.focus.optionId } : { dishId: th.focus.dishId };
+  if (th.focus) return th.focus.optionId && liveCard(tools, th.focus.optionId) ? { optionId: th.focus.optionId } : { dishId: th.focus.dishId };
+  // Round 15 (decision 0011 §3): right after a list, "it" is the highlighted card, else the hero (best match).
+  const card = targetCard(tools);
+  return card ? { optionId: card.optionId } : undefined;
 }
+
+/** What "it" means with no focus: the highlighted card on screen, else the hero of the page on screen. */
+export function targetCard(tools: GuardedTools): OptionCard | undefined {
+  const th = getThread(tools);
+  if (th?.focus?.optionId) {
+    const f = liveCard(tools, th.focus.optionId);
+    if (f && tools.state.lastOptionIds.includes(f.optionId)) return f;
+  }
+  const h = talk(tools.state).highlight;
+  const hc = h ? liveCard(tools, h) : undefined;
+  if (hc && tools.state.lastOptionIds.includes(hc.optionId)) return hc;
+  const first = pageIds(tools.state)[0];
+  return first ? liveCard(tools, first) : undefined;
+}
+
+export { getThread, onScreen, liveCard, mainDish, nameAt };
 
 /** Typed "start fresh" / "start over" / "new search": the same as the ✕ on the anchor. */
 export const START_FRESH = /^(?:start (?:fresh|over|again)|fresh start|new search|start a new search|reset|clear(?: (?:it|this|all|everything))?|naye se|shuru se|phir se shuru)$/;

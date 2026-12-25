@@ -5,7 +5,7 @@
 {"id": "r13_05", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "aur dikhao"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3}}}
 {"id": "r13_06", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "5 aur dikhao"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 5}}}
 {"id": "r13_07", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "more", "more", "more"], "grade": {"4": {"rules": ["K5", "K4", "K6"], "chipMatches": "nearby|longer wait|up to|spicier"}}}
-{"id": "r13_08", "customerId": "cus_demo", "food": "", "turns": ["show me biryani", "more", {"chip": "nearby"}], "grade": {"3": {"rules": ["K9", "K4"], "cardsMatch": "pulao|fried rice"}}}
+{"id": "r13_08", "customerId": "cus_demo", "food": "", "turns": ["show me biryani", "more", "more", {"chip": "nearby"}], "grade": {"4": {"rules": ["K9", "K4"], "cardsMatch": "pulao|fried rice"}}, "note": "round 15: a second more, because the real seed now has 12 veg biryanis in range (Koramangala data); the pivot is still graded after the list runs out"}
 {"id": "r13_09", "customerId": "cus_demo", "food": "biryani", "turns": ["biryani under 300", "more"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3, "maxTotalRupees": 300}}}
 {"id": "r13_10", "customerId": "cus_demo", "food": "biryani", "turns": ["veg biryani", "more"], "grade": {"2": {"rules": ["K1", "K2", "K4"], "more": 3, "everyVeg": true}}}
 {"id": "r13_11", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani", "which one is best for me?"], "grade": {"2": {"rules": ["K3", "K10"]}}}

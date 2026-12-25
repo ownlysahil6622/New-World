@@ -6,6 +6,7 @@
 //
 // Models only read and write words. Carts, quotes, diet, allergens and every rupee come from
 // the rules engine and the order service, so a model mistake cannot reach the customer.
+import { PROMPT_SCOPE_RULES } from "./prompt-rules.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { AgentReply } from "@newworld/orders/types";
 import { allowedAmounts, moneyIsBacked, moneyMentions, rupees, formatEta, emptyUsage, type UsageTotals } from "./guard.ts";
@@ -85,6 +86,9 @@ Rules:
 - Use only rupee amounts that appear in the cards or in the customer's message. Never invent prices, fees, discounts, offers or delivery times.
 - Never say an order is placed or paid. The customer taps a card, then taps Pay with UPI.
 - If there are no cards, say plainly that nothing fits and suggest one change.
+
+${PROMPT_SCOPE_RULES}
+
 Return only the message text.`;
 
 export interface ModelCall {
