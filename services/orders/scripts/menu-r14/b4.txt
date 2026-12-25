@@ -1,0 +1,221 @@
+# Round 14 Koramangala budget, file b4 (Western and quick bites, every dish Rs 120-220)
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@jsd|sandwich-depot|Sandwich Depot|Koramangala|12.9281|77.6152|street-food,sandwiches,fast-food|12|10|08:00|23:00|Bombay grilled sandwiches off the griddle, a club for one and hot bread pakora.
+Bombay Veg Grilled Sandwich|Three layers of white bread with potato, cucumber, tomato, onion, beetroot and green chutney, grilled with butter.|149|v|1|G,D|1|mn|b,c|1 sandwich, 6 pieces
+Cheese Chutney Grilled Sandwich|White bread spread with green chutney and butter, filled with grated cheese and grilled till it melts.|139|v|1|G,D|1|mn|b|1 sandwich, 4 pieces
+Jain Cheese Grilled Sandwich|Cucumber, tomato, capsicum and cheese with coriander chutney, grilled with butter. No onion, garlic or potato.|159|vj|1|G,D|1|mn|-|1 sandwich, 4 pieces
+Masala Toast Sandwich|Spiced potato bhaji between buttered white bread, toasted on the griddle, with ketchup on the side.|129|v|1|G,D|1|mn|b,c|1 sandwich, 4 pieces
+Aloo Tikki Grilled Sandwich|A crisp spiced potato patty with onion, tomato, cheese and green chutney, grilled in buttered bread.|155|v|1|G,D|1|mn|c|1 sandwich, 4 pieces
+Paneer Tikka Grilled Sandwich|Tandoori-spiced paneer cubes, onion and capsicum with mint chutney and cheese, grilled with butter.|189|v|2|G,D|1|mn|h|1 sandwich, 4 pieces
+Corn Cheese Grilled Sandwich|Sweet corn, capsicum and cheese with a pinch of black pepper, grilled in buttered white bread.|169|v|0|G,D|1|mn|-|1 sandwich, 4 pieces
+Schezwan Cheese Grilled Sandwich|Cheese, cabbage and capsicum with Schezwan chilli sauce made with soy sauce, grilled with butter.|165|v|2|G,D,S|1|mn|-|1 sandwich, 4 pieces
+Mushroom Cheese Grilled Sandwich|Sautéed mushrooms, onion and cheese with a little garlic butter, grilled in white bread.|179|v|1|G,D|1|mn|-|1 sandwich, 4 pieces
+Pizza Sandwich|Pizza sauce, onion, capsicum, olives, oregano and cheese, grilled in buttered bread till crisp.|175|v|1|G,D|1|mn|-|1 sandwich, 4 pieces
+Veg Club Sandwich for One|Three slices of toasted bread with cheese, cucumber, tomato, lettuce and eggless mayo, with a small pack of salted chips.|199|v|0|G,D|1|mn|-|1 club, 4 triangles
+Egg Mayo Club Sandwich|Toasted three-decker with chopped boiled egg in mayo, lettuce, tomato and cheese, with salted chips.|209|e|0|G,D,E|1|mn|h|1 club, 4 triangles
+Chicken Tikka Club Sandwich|Toasted three-decker of chicken tikka, lettuce, tomato and mayo, with salted chips.|219|n|1|G,D,E|1|mn|h|1 club, 4 triangles
+Egg Bhurji Grilled Sandwich|Spiced two-egg bhurji with onion and green chilli, grilled in buttered bread with cheese.|169|e|2|G,D,E|1|mn|b,h|1 sandwich, 4 pieces
+Chicken Keema Grilled Sandwich|Dry chicken keema with onion and coriander, grilled in buttered bread with cheese.|215|n|2|G,D|1|mn|h|1 sandwich, 4 pieces
+Chicken Mayo Cold Sandwich|Shredded boiled chicken in mayo with celery and black pepper, in soft white bread, not toasted.|179|n|0|G,E|1|mn|l|1 sandwich, 2 halves
+Veg Coleslaw Cold Sandwich|Shredded cabbage, carrot and sweet corn in eggless mayo, in soft white bread, not toasted.|125|v|0|G,D|1|mn|l|1 sandwich, 2 halves
+Bread Pakora|Two bread slices stuffed with spiced potato, dipped in gram flour batter and deep fried, with green chutney and ketchup.|120|v|1|G|1|st|c|2 pieces
+Paneer Bread Pakora|Bread layered with a slice of paneer and green chutney, dipped in gram flour batter and fried.|145|v|1|G,D|1|st|c|2 pieces
+Chilli Cheese Toast|Thick toast under cheese, green chilli and coriander, grilled till it bubbles.|135|v|2|G,D|1|st|-|4 pieces
+Masala Fries|Plain salted fries tossed in a chaat masala and red chilli mix.|129|v|1|-|1|sd|-|1 regular box
+Chocolate Cheese Sandwich|Grated chocolate and cheese grilled in buttered bread, a Bombay street favourite.|149|v|0|G,D|1|ds|s|1 sandwich, 4 pieces
+Sandwich and Cold Coffee Combo|Bombay veg grilled sandwich with a 250 ml glass of cold coffee.|209|v|1|G,D|1|cb|b|1 sandwich + 250 ml
+Masala Chaas|Spiced buttermilk with roasted cumin, ginger and coriander.|120|v|0|D|1|dr|l|300 ml
+Cold Coffee|Chilled milk blended with coffee and sugar, served sealed.|129|v|0|D|1|dr|s|300 ml
+
+@jfr|frankie-roll-co|Frankie Roll Co.|Koramangala|12.9297|77.6188|street-food,rolls,mumbai|12|10|12:00|01:00|Mumbai frankies rolled to order, veg, egg and chicken, open till one in the morning.
+Classic Veg Frankie|Spiced potato patty, onion, frankie masala and tangy masala water rolled in a soft maida roti.|129|v|2|G|1|mn|c,n|1 roll
+Cheese Veg Frankie|The classic veg frankie with grated cheese melted over the filling before rolling.|149|v|2|G,D|1|mn|c,n|1 roll
+Paneer Tikka Frankie|Tandoori-spiced paneer with onion and mint chutney, rolled in a maida roti.|179|v|2|G,D|1|mn|h,n|1 roll
+Schezwan Paneer Frankie|Paneer and capsicum tossed in Schezwan chilli sauce made with soy sauce, rolled in a maida roti.|185|v|3|G,D,S|1|mn|n|1 roll
+Chilli Mushroom Frankie|Mushrooms stir-fried with onion, capsicum and soy sauce, rolled in a maida roti.|169|v|2|G,S|1|mn|n|1 roll
+Soya Chaap Frankie|Grilled soya chaap in a spiced marinade with onion and green chutney, rolled in a maida roti.|175|v|2|G,S|1|mn|h,n|1 roll
+Jain Paneer Frankie|Paneer, capsicum and cabbage in frankie masala, rolled in a maida roti. No onion, garlic or potato.|179|vj|1|G,D|1|mn|-|1 roll
+Aloo Tikki Wrap|Crisp spiced potato patty with lettuce, tomato and eggless mayo, rolled in a maida roti.|139|v|1|G,D|1|mn|c|1 roll
+Egg Frankie|Maida roti cooked with a beaten egg on one side, rolled with spiced potato, onion and frankie masala.|149|e|2|G,E|1|mn|n|1 roll
+Double Egg Frankie|Two eggs cooked onto the roti, rolled with spiced potato, onion and frankie masala.|165|e|2|G,E|1|mn|h,n|1 roll
+Egg Cheese Frankie|Egg-coated roti with spiced potato, onion and melted cheese, rolled tight.|175|e|2|G,D,E|1|mn|n|1 roll
+Egg Bhurji Frankie|Spicy egg bhurji with onion and green chilli, rolled in a maida roti.|169|e|2|G,E|1|mn|h,n|1 roll
+Chicken Tikka Frankie|Curd-marinated chicken tikka with onion and mint chutney, rolled in a maida roti.|195|n|2|G,D|1|mn|h,n|1 roll
+Chicken Tikka Egg Frankie|Chicken tikka with onion and mint chutney, rolled in an egg-coated maida roti.|215|n|2|G,D,E|1|mn|h,n|1 roll
+Chicken Seekh Frankie|Sliced chicken seekh kebab with onion, lemon and green chutney, rolled in a maida roti.|205|n|2|G|1|mn|h,n|1 roll
+Chicken Schezwan Frankie|Chicken strips tossed in Schezwan chilli sauce made with soy sauce, rolled with onion.|199|n|3|G,S|1|mn|h,n|1 roll
+Chicken Keema Frankie|Spiced chicken keema with onion and coriander, rolled in a maida roti.|209|n|2|G|1|mn|h,n|1 roll
+Chicken Mayo Wrap|Shredded grilled chicken with lettuce, tomato and mayo, rolled in a maida roti.|189|n|0|G,E|1|mn|h|1 roll
+Veg Frankie and Lime Soda Combo|Classic veg frankie with a 300 ml fresh lime soda, sweet or salted.|179|v|2|G|1|cb|n|1 roll + 300 ml
+Chicken Frankie and Fries Combo|Chicken tikka frankie with a regular box of salted fries.|219|n|2|G,D|1|cb|n|1 roll + regular fries
+Salted Fries|Plain salted fries, fried to order.|120|v|0|-|1|sd|-|1 regular box
+Peri Peri Fries|Fries shaken with a hot peri peri seasoning.|139|v|2|-|1|sd|-|1 regular box
+Cheese Fries|Fries topped with warm cheese sauce and a pinch of oregano.|159|v|0|D|1|sd|c|1 regular box
+Fresh Lime Soda|Fresh lime with soda, sweet, salted or mixed.|120|v|0|-|1|dr|l|300 ml
+Masala Cold Coffee|Cold coffee blended with milk, sugar and a pinch of cinnamon.|135|v|0|D|1|dr|s|300 ml
+
+@jpb|pasta-bowl-kitchen|Pasta Bowl Kitchen|Koramangala|12.9318|77.6221|italian,pasta,continental|15|15|12:00|23:00|Small pasta bowls made to order, garlic bread and baked mac and cheese, priced for one.
+Penne Arrabbiata|Penne in a garlicky tomato sauce with chilli flakes and basil, finished with grated cheese.|179|v|2|G,D|1|mn|n|1 small bowl
+Penne Alfredo|Penne in a cream and cheese sauce with black pepper and a little nutmeg.|199|v|0|G,D|1|mn|c,n|1 small bowl
+Pink Sauce Penne|Penne in tomato sauce mixed with cream, onion, garlic and basil, topped with cheese.|199|v|1|G,D|1|mn|c,n|1 small bowl
+Spaghetti Aglio Olio|Spaghetti tossed in olive oil with sliced garlic, chilli flakes and parsley. Vegan.|169|v|2|G|1|mn|l,n|1 small bowl
+Basil Pesto Fusilli|Fusilli in basil and cashew pesto with cherry tomatoes and grated cheese.|219|v|0|G,D,T|1|mn|n|1 small bowl
+Mushroom Cream Pasta|Penne with sautéed mushrooms, garlic and thyme in a cream sauce.|215|v|0|G,D|1|mn|c,n|1 small bowl
+Jain Tomato Basil Penne|Penne in a tomato and basil sauce with capsicum and olives, topped with cheese. No onion or garlic.|179|vj|1|G,D|1|mn|-|1 small bowl
+Jain Alfredo Fusilli|Fusilli in a cream and cheese sauce with sweet corn and capsicum. No onion or garlic.|199|vj|0|G,D|1|mn|c|1 small bowl
+Egg Carbonara Spaghetti|Spaghetti in egg yolk, cheese and cracked black pepper, with sautéed mushrooms.|209|e|0|G,D,E|1|mn|h,n|1 small bowl
+Chicken Arrabbiata Penne|Penne in spicy garlic tomato sauce with grilled chicken pieces and grated cheese.|219|n|2|G,D|1|mn|h,n|1 small bowl
+Chicken Pink Sauce Fusilli|Fusilli with grilled chicken in a tomato and cream sauce with basil.|219|n|1|G,D|1|mn|h,c|1 small bowl
+Classic Mac and Cheese|Elbow macaroni baked in a cheddar cheese sauce under a crisp breadcrumb top.|189|v|0|G,D|1|mn|c|1 small bowl
+Chilli Mac and Cheese|Mac and cheese with chopped jalapeño and red chilli flakes, baked till golden.|199|v|2|G,D|1|mn|c|1 small bowl
+Corn and Spinach Mac|Elbow macaroni with sweet corn and spinach in a cheese sauce, baked with a crumb top.|209|v|0|G,D|1|mn|c|1 small bowl
+Veg Lasagne Slice|Layers of pasta sheets, vegetable tomato ragù, white sauce and cheese, baked and cut to order.|220|v|1|G,D|1|mn|c,n|1 slice
+Pasta and Garlic Bread Combo|A small bowl of penne arrabbiata with two pieces of cheese garlic bread.|219|v|2|G,D|1|cb|n|1 small bowl + 2 pieces
+Garlic Bread|Baguette slices with garlic butter and parsley, toasted crisp.|129|v|0|G,D|1|br|-|4 pieces
+Cheese Garlic Bread|Garlic butter baguette slices topped with mozzarella and baked.|159|v|0|G,D|1|br|-|4 pieces
+Chilli Cheese Garlic Bread|Cheese garlic bread with green chilli and chilli flakes on top.|169|v|2|G,D|1|br|-|4 pieces
+Tomato Bruschetta|Toasted bread rubbed with garlic, topped with chopped tomato, basil and olive oil. Vegan.|145|v|0|G|1|st|l|4 pieces
+Roast Tomato Soup|Roasted tomato and basil soup finished with a swirl of cream.|139|v|0|D|1|st|l,c|250 ml
+Garden Salad|Lettuce, cucumber, cherry tomato and carrot ribbons with a lemon and mustard dressing.|149|v|0|M|1|sd|l|1 bowl
+Fudge Brownie|A square of dense chocolate brownie, served warm.|135|e|0|G,D,E|1|ds|s|1 piece
+Eggless Coffee Mousse Cup|Light coffee mousse set with whipped cream and dusted with cocoa.|149|v|0|D|1|ds|s|1 cup
+Iced Lemon Tea|Brewed black tea chilled with lemon and a little sugar.|129|v|0|-|1|dr|l|300 ml
+
+@jab|anda-bhurji-cart|Anda Bhurji Cart|Koramangala|12.9334|77.6263|street-food,egg,mumbai|10|10|18:00|02:00|Egg bhurji, omelettes and egg curry off a hot tawa, pav on the side, open till two at night.
+Anda Bhurji Pav|Two-egg bhurji with onion, tomato and green chilli cooked in butter, with two buttered pav.|129|e|2|G,D,E|1|mn|h,n|1 plate, 2 pav
+Double Anda Bhurji Pav|Four-egg bhurji with onion, tomato and green chilli cooked in butter, with three buttered pav.|169|e|2|G,D,E|1|mn|h,n|1 plate, 3 pav
+Cheese Bhurji Pav|Two-egg butter bhurji finished with grated cheese, with two buttered pav.|159|e|2|G,D,E|1|mn|h,n|1 plate, 2 pav
+Masala Omelette Pav|Two-egg omelette with onion, tomato, green chilli and coriander, with two buttered pav.|135|e|2|G,D,E|1|mn|h,b|1 omelette, 2 pav
+Cheese Omelette Pav|Two-egg omelette folded over grated cheese, with two buttered pav.|149|e|1|G,D,E|1|mn|h,b|1 omelette, 2 pav
+Half Fry Pav|Two eggs fried sunny side up with salt and pepper, with two buttered pav.|129|e|0|G,D,E|1|mn|b,h|2 eggs, 2 pav
+Boiled Egg Masala Pav|Two boiled eggs halved and tossed in a thick onion-tomato masala, with two buttered pav.|145|e|2|G,D,E|1|mn|h,n|4 halves, 2 pav
+Egg Ghotala|Mumbai-style mash of boiled egg and egg bhurji with cheese and pav bhaji masala, with two pav.|189|e|2|G,D,E|1|mn|h,n|1 plate, 2 pav
+Kolhapuri Anda Curry Pav|Two boiled eggs in a fiery Kolhapuri coconut and red chilli curry, with two buttered pav.|175|e|3|G,D,E|1|mn|h,n|1 bowl, 2 pav
+Egg Curry with Pav|Two boiled eggs in onion-tomato curry, with two buttered pav.|159|e|2|G,D,E|1|mn|h,n|1 bowl, 2 pav
+Egg Curry Rice|Two boiled eggs in onion-tomato curry over a bed of steamed rice.|169|e|2|E|1|mn|h,c,n|1 bowl
+Egg Bhurji Rice Bowl|Two-egg butter bhurji over jeera rice with a little onion salad.|165|e|2|D,E|1|mn|h,n|1 bowl
+Egg Fried Rice|Rice wok-tossed with scrambled egg, spring onion and soy sauce.|159|e|1|G,E,S|1|mn|n|1 box
+Mini Egg Biryani Handi|Rice cooked with whole spices, curd and ghee over two boiled eggs, with raita. For one.|199|e|2|D,E|1|mn|n|1 mini handi
+Egg Masala Noodles|Wheat noodles tossed with scrambled egg, onion, capsicum and masala.|149|e|2|G,E|1|mn|n,c|1 bowl
+Omelette Sandwich|Masala omelette in buttered toast with green chutney and ketchup.|129|e|1|G,D,E|1|mn|b|1 sandwich, 2 halves
+Cheese Omelette Grilled Sandwich|Two-egg omelette and cheese grilled in buttered bread with green chutney.|155|e|1|G,D,E|1|mn|b|1 sandwich, 4 pieces
+Bread Omelette|Street-style omelette cooked onto two slices of bread with onion and chilli, with ketchup.|120|e|1|G,E|1|mn|b|1 plate
+Anda Paratha Roll|Wheat paratha with an egg cooked in, rolled with onion, chutney and chaat masala.|149|e|2|G,E|1|mn|n|1 roll
+Anda Masala Fry|Four boiled egg halves pan-fried in a dry red masala with curry leaves.|155|e|2|E|1|st|h|4 halves
+Egg Pakoda|Boiled egg halves dipped in gram flour batter and deep fried, with green chutney.|135|e|1|E|1|st|h|4 halves
+Late Night Bhurji Combo|Anda bhurji pav with one boiled egg masala and a small cup of masala chai.|209|e|2|G,D,E|1|cb|n,h|1 plate + 150 ml chai
+Masala Chai Flask|Ginger and cardamom masala chai in a sealed flask, enough for four cutting glasses.|120|v|0|D|2|dr|-|400 ml flask
+Extra Butter Pav|Four soft pav toasted on the tawa with butter.|120|v|0|G,D|1|br|-|4 pav
+Mumbai Egg Paratha|Wheat paratha layered with beaten egg, served with pickle and a small cup of curd.|149|e|1|G,D,E|1|mn|b|1 paratha
+
+@jms|mini-pizza-slice-shop|Slice Shop|Koramangala|12.9356|77.6291|pizza,italian,fast-food|15|15|11:00|23:30|Single slices and 7-inch mini pizzas, baked hot so you only pay for what you eat.
+Margherita Slice|One slice of thin-crust pizza with tomato sauce, mozzarella and basil.|129|v|0|G,D|1|mn|-|1 large slice
+Double Cheese Slice|One slice loaded with mozzarella and cheddar over tomato sauce.|145|v|0|G,D|1|mn|c|1 large slice
+Farmhouse Slice|One slice topped with onion, capsicum, tomato, mushroom, sweet corn and mozzarella.|149|v|1|G,D|1|mn|-|1 large slice
+Corn and Cheese Slice|One slice with sweet corn, mozzarella and a sprinkle of oregano.|139|v|0|G,D|1|mn|-|1 large slice
+Jain Margherita Slice|Tomato sauce, mozzarella and basil on thin crust. No onion or garlic.|135|vj|0|G,D|1|mn|-|1 large slice
+Paneer Tikka Slice|Tandoori paneer, onion and capsicum with mozzarella on one slice.|159|v|2|G,D|1|mn|h|1 large slice
+Chicken Tikka Slice|Chicken tikka, onion and mozzarella on one slice.|165|n|2|G,D|1|mn|h|1 large slice
+Chicken Pepperoni Slice|Chicken pepperoni and mozzarella on tomato sauce.|169|n|1|G,D|1|mn|h|1 large slice
+BBQ Chicken Slice|Smoky barbecue chicken, onion and mozzarella on one slice.|175|n|1|G,D|1|mn|h|1 large slice
+Margherita Mini Pizza|Seven-inch pizza with tomato sauce, mozzarella and basil.|179|v|0|G,D|1|mn|c|7-inch, 4 slices
+Veggie Mini Pizza|Seven-inch pizza with onion, capsicum, tomato, olives and mozzarella.|199|v|1|G,D|1|mn|-|7-inch, 4 slices
+Jain Veggie Mini Pizza|Seven-inch pizza with capsicum, tomato, sweet corn, olives and mozzarella. No onion or garlic.|199|vj|0|G,D|1|mn|-|7-inch, 4 slices
+Mushroom Olive Mini Pizza|Seven-inch pizza with sautéed mushrooms, black olives, garlic and mozzarella.|209|v|0|G,D|1|mn|-|7-inch, 4 slices
+Cheese Burst Mini Pizza|Seven-inch pizza with a cheese-filled crust, tomato sauce and mozzarella.|219|v|0|G,D|1|mn|c|7-inch, 4 slices
+Paneer Makhani Mini Pizza|Seven-inch pizza with paneer in a buttery tomato and cashew makhani sauce, onion and mozzarella.|215|v|1|G,D,T|1|mn|-|7-inch, 4 slices
+Peri Peri Paneer Mini Pizza|Seven-inch pizza with peri peri paneer, red onion, capsicum and mozzarella.|215|v|2|G,D|1|mn|-|7-inch, 4 slices
+Chicken Tikka Mini Pizza|Seven-inch pizza with chicken tikka, onion and mozzarella.|219|n|2|G,D|1|mn|h|7-inch, 4 slices
+Chicken Pepperoni Mini Pizza|Seven-inch pizza with chicken pepperoni over tomato sauce and mozzarella.|220|n|1|G,D|1|mn|h|7-inch, 4 slices
+Two Slice Combo|Any two veg slices from margherita, corn and cheese or farmhouse, with a 300 ml lemonade.|209|v|0|G,D|1|cb|-|2 slices + 300 ml
+Slice and Soda Combo|One margherita slice with a 300 ml lime soda.|179|v|0|G,D|1|cb|-|1 slice + 300 ml
+Garlic Breadsticks|Baked dough sticks brushed with garlic butter, with a tomato dip.|129|v|0|G,D|1|br|-|6 sticks
+Jalapeño Poppers|Crumbed jalapeño halves filled with cream cheese, fried crisp.|149|v|2|G,D|1|st|p|6 pieces
+Potato Wedges|Skin-on potato wedges, baked then fried, with a spiced salt.|135|v|1|-|1|sd|-|1 box
+Choco Lava Cake|Small chocolate cake with a molten centre, served warm.|129|e|0|G,D,E|1|ds|s|1 cake
+Lemonade|Fresh lemon juice with sugar and a pinch of salt, chilled.|120|v|0|-|1|dr|l|300 ml
+
+@jfc|crispy-coop-fried-chicken|Crispy Coop|Koramangala|12.9372|77.6317|fried-chicken,burgers,fast-food|15|15|12:00|23:30|Buttermilk fried chicken, popcorn chicken and burgers, fried fresh in small batches.
+Two-Piece Fried Chicken|Two bone-in pieces marinated in buttermilk, dipped in egg, dredged in seasoned flour and fried crisp.|179|n|1|G,D,E|1|mn|h,c|2 pieces
+Three-Piece Fried Chicken|Three bone-in pieces marinated in buttermilk, dipped in egg, dredged in seasoned flour and fried crisp.|219|n|1|G,D,E|1|mn|h,c|3 pieces
+Spicy Hot Fried Chicken|Two bone-in pieces in a fiery chilli flour coat over a buttermilk and egg dip.|189|n|3|G,D,E|1|mn|h|2 pieces
+Chicken Strips|Boneless chicken breast strips in a buttermilk and egg dip and crisp flour coat, with a dip.|175|n|1|G,D,E|1|mn|h|4 strips
+Popcorn Chicken|Bite-size boneless chicken in a peppery flour coat over a buttermilk and egg dip.|159|n|1|G,D,E|1|st|h,p|1 regular box
+Popcorn Chicken Large|A large box of bite-size crisp popcorn chicken with a dip.|209|n|1|G,D,E|1|mn|h,p|1 large box
+Hot Wings|Six chicken wing pieces in a light flour coat, fried and tossed in hot sauce.|199|n|3|G|1|st|p|6 pieces
+Crispy Chicken Burger|Fried chicken fillet with lettuce and mayo in a toasted bun.|169|n|1|G,D,E|1|mn|h|1 burger
+Hot Crispy Chicken Burger|Spicy fried chicken fillet with jalapeños, lettuce and chilli mayo in a toasted bun.|179|n|3|G,D,E|1|mn|h|1 burger
+Grilled Chicken Burger|Grilled chicken thigh with lettuce, tomato and mayo in a toasted bun.|189|n|1|G,E|1|mn|h,l|1 burger
+Double Chicken Burger|Two fried chicken fillets with cheese, lettuce and mayo in a toasted bun.|219|n|1|G,D,E|1|mn|h|1 burger
+Crispy Veg Burger|Crumbed vegetable patty with lettuce, tomato and eggless mayo in a toasted bun.|129|v|1|G,D|1|mn|-|1 burger
+Paneer Crunch Burger|Crumbed and fried paneer slab with lettuce, onion and spicy sauce in a toasted bun.|159|v|2|G,D|1|mn|-|1 burger
+Popcorn Chicken Rice Bowl|Popcorn chicken over buttered rice with pepper gravy and a little coleslaw.|199|n|1|G,D,E|1|mn|h,c|1 bowl
+Strips and Fries Box|Three chicken strips with a regular box of salted fries and a dip.|209|n|1|G,D,E|1|cb|h|3 strips + fries
+Burger and Fries Combo|Crispy chicken burger with a regular box of fries.|215|n|1|G,D,E|1|cb|h|1 burger + fries
+Chicken Popcorn Wrap|Popcorn chicken, lettuce and mayo rolled in a soft wheat wrap.|179|n|1|G,D,E|1|mn|h|1 wrap
+Chicken Loaded Fries|Fries topped with popcorn chicken, cheese sauce and jalapeños.|199|n|2|G,D,E|1|sd|p|1 box
+Regular Fries|Plain salted fries, fried to order.|120|v|0|-|1|sd|-|1 regular box
+Cajun Spiced Fries|Fries tossed in a smoky Cajun spice mix.|135|v|1|-|1|sd|-|1 regular box
+Coleslaw|Shredded cabbage and carrot in a mayo dressing.|120|e|0|E|1|sd|l|1 tub
+Buttered Corn on the Cob|A whole corn cob, boiled and brushed with butter and salt.|129|v|0|D|1|sd|l|1 cob
+Mashed Potato and Gravy|Mashed potato with butter and a peppery gravy thickened with flour, made with vegetable stock.|135|v|1|G,D|1|sd|c|1 tub
+Vanilla Sundae|Vanilla soft serve with chocolate sauce.|129|v|0|D|1|ds|s|1 cup
+Peach Iced Tea|Brewed black tea chilled with peach syrup.|120|v|0|-|1|dr|-|300 ml
+
+@jhd|hot-dog-and-fries-co|Dogs & Fries|Koramangala|12.9389|77.6342|hot-dogs,fast-food,american|10|10|13:00|00:30|Hot dogs including veg, loaded fries and nachos, grilled to order until half past midnight.
+Classic Chicken Hot Dog|Grilled chicken frank in a toasted bun with mustard, ketchup and chopped onion.|149|n|0|G,M|1|mn|-|1 hot dog
+Chilli Cheese Chicken Dog|Chicken frank in a toasted bun under bean chilli and cheese sauce.|179|n|2|G,D|1|mn|c|1 hot dog
+Peri Peri Chicken Dog|Chicken frank with peri peri mayo and pickled onion in a toasted bun.|175|n|2|G,E|1|mn|-|1 hot dog
+BBQ Chicken Dog|Chicken frank glazed in barbecue sauce with crisp onion, in a toasted bun.|179|n|1|G,M|1|mn|-|1 hot dog
+Jalapeño Cheese Chicken Dog|Chicken frank with jalapeños and cheese sauce in a toasted bun.|185|n|2|G,D|1|mn|-|1 hot dog
+Chicken Keema Chilli Dog|Chicken frank topped with spicy chicken keema and cheese in a toasted bun.|189|n|2|G,D|1|mn|h|1 hot dog
+Mini Dog Trio|Three small chicken franks in mini buns: classic, cheese and peri peri mayo.|219|n|1|G,D,E,M|1|mn|p|3 mini hot dogs
+Veg Hot Dog|Grilled soya and vegetable frank in a toasted bun with mustard, ketchup and pickled onion.|139|v|0|G,S,M|1|mn|-|1 hot dog
+Cheese Veg Dog|Grilled soya and vegetable frank with cheese sauce in a toasted bun.|159|v|0|G,D,S|1|mn|-|1 hot dog
+Masala Paneer Dog|Spiced grilled paneer fingers with onion and mint chutney in a toasted bun.|169|v|2|G,D|1|mn|-|1 hot dog
+Bombay Masala Dog|Spiced potato bhaji and green chutney in a toasted bun with sev on top.|135|v|2|G|1|mn|c|1 hot dog
+Chicken Dog and Fries Combo|Classic chicken hot dog with a regular box of salted fries.|199|n|0|G,M|1|cb|-|1 hot dog + fries
+Veg Dog and Fries Combo|Veg hot dog with a regular box of salted fries.|179|v|0|G,S,M|1|cb|-|1 hot dog + fries
+Loaded Veg Fries|Fries topped with cheese sauce, jalapeños, tomato salsa and sour cream.|169|v|1|D|1|sd|p|1 box
+Chilli Chicken Loaded Fries|Fries topped with spicy shredded chicken, cheese sauce and spring onion.|199|n|2|D|1|mn|p|1 large box
+Nachos with Salsa|Corn chips with tomato salsa and warm cheese sauce.|149|v|1|D|1|st|p|1 box
+Loaded Bean Nachos|Corn chips layered with spiced beans, cheese sauce, salsa, jalapeños and sour cream.|179|v|2|D|1|st|p|1 box
+Chicken Nachos|Corn chips with spiced shredded chicken, cheese sauce, salsa and jalapeños.|209|n|2|D|1|mn|p|1 box
+Plain Salted Fries|Plain salted fries, fried to order.|120|v|0|-|1|sd|-|1 regular box
+Garlic Herb Fries|Fries tossed with garlic, parsley and salt.|139|v|0|-|1|sd|-|1 regular box
+Peri Peri Wedges|Skin-on potato wedges tossed in peri peri seasoning.|145|v|2|-|1|sd|-|1 box
+Onion Rings|Battered onion rings fried crisp, with a ketchup dip.|139|v|0|G|1|st|-|8 rings
+Cinnamon Churros|Fried dough sticks rolled in cinnamon sugar, with chocolate sauce.|139|v|0|G,D|1|ds|s|4 churros
+Vanilla Milkshake|Vanilla ice cream blended with chilled milk.|149|v|0|D|1|dr|s|300 ml
+Chocolate Milkshake|Chocolate ice cream blended with chilled milk and cocoa.|159|v|0|D|1|dr|s|300 ml
+
+@jfl|falafel-pita-house|Falafel Pita House|Koramangala|12.9266|77.6205|middle-eastern,lebanese,healthy|12|10|11:30|23:00|Falafel wraps, hummus bowls and mujaddara, mostly vegetarian and fried fresh to order.
+Classic Falafel Wrap|Four falafel in a pita with hummus, pickled turnip, lettuce, tomato and tahini. Vegan.|169|v|1|G,Z|1|mn|l|1 wrap
+Spicy Falafel Wrap|Falafel with harissa, hummus, pickles, onion and lettuce in a pita.|175|v|2|G,Z|1|mn|-|1 wrap
+Falafel and Feta Wrap|Falafel, crumbled feta, cucumber, tomato and tahini in a pita.|199|v|1|G,D,Z|1|mn|-|1 wrap
+Paneer Shawarma Wrap|Spiced grilled paneer with pickles, onion and garlic toum in a pita, tahini on the side.|189|v|1|G,D,Z|1|mn|h|1 wrap
+Chicken Shawarma Wrap|Chicken marinated in curd and spices, with garlic toum, pickles and tahini in a pita.|199|n|1|G,D,Z|1|mn|h|1 wrap
+Falafel Plate|Five falafel with hummus, chopped salad, pickles and a warm pita.|209|v|1|G,Z|1|mn|h|1 plate
+Hummus and Pita|A bowl of hummus with olive oil, paprika and a warm pita.|159|v|0|G,Z|1|mn|l|1 bowl + 1 pita
+Spiced Chickpea Hummus Bowl|Hummus topped with warm spiced chickpeas, olive oil and parsley, with a pita.|179|v|1|G,Z|1|mn|h,l|1 bowl + 1 pita
+Mushroom Hummus Bowl|Hummus topped with garlic-sautéed mushrooms and sumac, with a pita.|199|v|0|G,Z|1|mn|l|1 bowl + 1 pita
+Chicken Hummus Bowl|Hummus topped with curd-marinated grilled chicken, with a pita.|219|n|1|G,D,Z|1|mn|h|1 bowl + 1 pita
+Mujaddara Bowl|Brown lentils and rice cooked with cumin, topped with crisp fried onion, with cucumber yoghurt.|169|v|0|D|1|mn|c,h|1 bowl
+Vegan Mujaddara Plate|Lentils and rice with crisp onion, chopped salad and lemon. Vegan.|159|v|0|-|1|mn|l,h|1 plate
+Fattoush Salad|Lettuce, cucumber, tomato, radish and mint with sumac dressing and toasted pita chips.|149|v|0|G|1|mn|l|1 bowl
+Falafel Fattoush Bowl|Fattoush salad topped with four falafel and a drizzle of tahini.|199|v|1|G,Z|1|mn|l,h|1 bowl
+Falafel Wrap and Lentil Soup Combo|Classic falafel wrap with a cup of red lentil soup.|219|v|1|G,Z|1|cb|-|1 wrap + 200 ml
+Baba Ganoush and Pita|Smoky roasted brinjal with tahini and garlic, with a warm pita.|159|v|0|G,Z|1|st|l|1 bowl + 1 pita
+Falafel Bites|Six small falafel with a tahini dip.|139|v|1|Z|1|st|p|6 pieces
+Muhammara and Pita|Roasted red pepper and walnut dip with a warm pita.|169|v|1|G,T|1|st|-|1 bowl + 1 pita
+Red Lentil Soup|Red lentil soup with cumin and lemon. Vegan.|129|v|0|-|1|st|l|250 ml
+Za'atar Manakish|Flatbread baked with olive oil and za'atar, a thyme and sesame blend.|145|v|0|G,Z|1|br|b|1 flatbread
+Cheese Manakish|Flatbread baked with melted cheese and nigella seeds.|165|v|0|G,D|1|br|b|1 flatbread
+Tabbouleh|Parsley, tomato and mint with fine bulgur, lemon and olive oil.|139|v|0|G|1|sd|l|1 bowl
+Batata Harra|Fried potato cubes tossed with garlic, coriander and chilli.|139|v|2|-|1|sd|-|1 box
+Pistachio Baklava|Layers of filo pastry, butter and pistachio in sugar syrup.|149|v|0|G,D,T|1|ds|s|2 pieces
+Mint Lemonade|Fresh lemon and mint blended with sugar and ice.|125|v|0|-|1|dr|l|300 ml

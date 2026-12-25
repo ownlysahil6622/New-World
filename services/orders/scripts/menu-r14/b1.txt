@@ -1,0 +1,221 @@
+# Round 14 Koramangala budget, file b1 (South Indian everyday eating, every dish Rs 120-220)
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@qda|vinayaka-darshini|Vinayaka Darshini|Koramangala|12.9311|77.6142|south indian,tiffin,breakfast|10|10|06:30|22:30|Standing-counter Bengaluru tiffin: soft idli, crisp vada, kesari bath and strong coffee from early morning.
+Idli Vada Plate|Two steamed rice idlis and one crisp urad dal vada, with coconut chutney and sambar.|120|v|1|M|1|mn|b,l|2 idli, 1 vada
+Thatte Idli Plate|One large plate-sized idli, steamed thin and soft, with a dab of butter, chutney and sambar.|125|v|1|D,M|1|mn|b,l|1 large idli
+Rava Idli Plate|Two semolina idlis set with curd, cashew and carrot, served with green chutney and sagu.|135|v|1|G,D,T,M|1|mn|b|2 pieces
+Ghee Podi Idli|Six button idlis tossed in ghee and spicy lentil podi with sesame, with coconut chutney.|149|v|2|D,Z|1|mn|b|6 mini idlis
+Masala Dosa|Crisp rice-lentil dosa with red chutney inside and a spiced potato-onion filling. Chutney and sambar on the side.|135|v|1|M|1|mn|b,c|1 dosa
+Benne Masala Dosa|Thick, soft-centred Davangere-style dosa cooked with butter, with potato palya and coconut chutney.|169|v|1|D,M|1|mn|b,c|1 dosa
+Set Dosa|Three small spongy dosas with vegetable sagu and coconut chutney.|129|v|1|M|1|mn|b,l|3 dosas
+Khara Bath|Savoury semolina upma with vegetables, ghee, curry leaves and cashew, with coconut chutney.|125|v|1|G,D,T,M|1|mn|b|1 plate
+Kesari Bath|Sweet semolina pudding cooked with ghee, sugar, saffron colour, raisins and cashew.|120|v|0|G,D,T|1|ds|s,b|1 cup
+Chow Chow Bath|Khara bath and kesari bath side by side on one plate, with coconut chutney. The classic pairing.|159|v|1|G,D,T,M|1|cb|b,s|1 plate, 2 halves
+Ven Pongal|Soft rice and moong dal cooked with ghee, black pepper, ginger and cashew, with chutney and sambar.|139|v|1|D,T,M|1|mn|b,c|1 bowl
+Bisi Bele Bath|Rice, toor dal and vegetables cooked with spice powder and tamarind, finished with ghee and boondi.|149|v|2|D,M|1|mn|c|1 bowl
+Medu Vada Pair|Two crisp urad dal vadas with coconut chutney and sambar.|120|v|1|M|1|st|b|2 pieces
+Sambar Vada|Two urad dal vadas soaked in hot sambar, with chopped onion and coriander on top.|129|v|1|M|1|st|c|2 pieces in a bowl
+Mangalore Bajji|Four soft fried fritters of maida and curd with green chilli and coconut bits, with chutney.|125|v|1|G,D,M|1|st|-|4 pieces
+Mini Meals|Rice, sambar, rasam, one palya, curd and a papad, packed in one compartment box.|179|v|1|D,M|1|cb|c,n|1 box
+Lemon Rice Plate|Rice tossed with lemon, turmeric, peanuts and curry leaves, with a spoon of coconut chutney.|129|v|1|P,M|1|mn|l|1 plate
+Curd Rice Plate|Soft rice mashed with curd, tempered with mustard, curry leaf and green chilli, with pickle. No onion or garlic.|125|vj|1|D,M|1|mn|l,c|1 plate
+Puri Sagu|Three puffed wheat puris with mixed vegetable sagu.|139|v|1|G,M|1|mn|b|3 puris
+Rava Masala Dosa|Lacy semolina dosa with onion and cumin, filled with potato palya, with chutney and sambar.|165|v|1|G,M|1|mn|b|1 dosa
+Onion Uttapam|Thick rice-lentil pancake topped with onion, green chilli and coriander, with chutney and sambar.|145|v|1|M|1|mn|b|1 uttapam
+Paddu Plate|Eight crisp-edged rice-lentil dumplings cooked in a cast-iron pan with onion and chilli, with chutney.|135|v|1|M|1|st|b|8 pieces
+Filter Coffee Large|Strong chicory filter coffee with hot milk and sugar, frothed and sealed for travel.|120|v|0|D|1|dr|-|250 ml
+Tiffin for Two|Four idlis, two vadas, one masala dosa and one kesari bath, with chutney and sambar.|219|v|1|G,D,T,M|2|cb|b,p|serves 2
+Badam Milk|Warm milk simmered with ground almonds, saffron and cardamom.|130|v|0|D,T|1|dr|s|250 ml
+
+@qam|annapurna-andhra-mess|Annapurna Andhra Mess|Koramangala|12.9327|77.6188|andhra,south indian,meals|15|10|11:30|23:00|Andhra-style meals with fiery pulusu, gongura and podi rice. Honest mess portions, veg and non-veg.
+Andhra Veg Meals Mini|Rice, pappu, one fry, sambar, rasam, curd, pickle and podi with ghee, in a compact box.|189|v|3|D,M,Z|1|cb|c,n|1 box
+Gongura Pappu Rice|Toor dal cooked sour with gongura leaves, over rice, with a papad and ghee.|149|v|2|D,M|1|mn|c|1 bowl
+Tomato Pappu Rice|Tangy tomato and toor dal over rice, tempered with garlic, red chilli and mustard, with a fry.|139|v|2|M|1|mn|c|1 bowl
+Podi Rice with Ghee|Hot rice mixed with kandi podi of roasted lentils and garlic, and a generous spoon of ghee.|129|v|2|D|1|mn|c|1 bowl
+Guntur Chilli Chicken Fry|Bone-in chicken pieces fried dry with Guntur chillies, curry leaves and garlic.|219|n|3|-|1|st|h|6 pieces
+Chicken Pulusu Rice Bowl|Chicken pieces in a tamarind-chilli pulusu over rice, with onion slices.|209|n|3|M|1|mn|h,n|1 bowl
+Egg Pulusu Rice Bowl|Two boiled eggs simmered in sour tamarind and onion gravy, over rice.|159|e|3|E,M|1|mn|h|1 bowl
+Egg Podi Fry|Two boiled eggs halved and fried with spicy podi and curry leaves.|129|e|2|E|1|st|h|4 halves
+Kodi Kura with Rice|Home-style Andhra chicken curry with onion, tomato and spices, with a portion of rice.|219|n|3|-|1|cb|h,n|1 box
+Fish Pulusu Rice Bowl|Two pieces of rohu cooked in a sour tamarind and chilli gravy, over rice.|219|n|3|F,M|1|mn|h,n|1 bowl
+Gutti Vankaya Curry with Rice|Small brinjals stuffed with peanut and sesame masala, cooked in gravy, with rice.|179|v|2|P,Z,M|1|cb|c|1 box
+Bendakaya Fry Rice|Okra fried crisp with peanut and chilli powder, over rice with rasam.|159|v|2|P,M|1|mn|-|1 bowl
+Pesarattu|Green moong dosa with ginger and green chilli, with ginger chutney.|139|v|2|M|1|mn|b,h|1 dosa
+Upma Pesarattu|Green moong dosa filled with semolina upma, with ginger chutney.|165|v|2|G,M|1|mn|b|1 dosa
+Andhra Pulihora|Tamarind rice with peanuts, chana dal, red chilli and curry leaves.|135|v|2|P,M|1|mn|-|1 bowl
+Mirchi Bajji|Three long green chillies stuffed with tamarind and dipped in besan batter, fried, with onion.|120|v|3|-|1|st|-|3 pieces
+Punugulu|Ten crisp fried dumplings of idli batter, with peanut chutney.|125|v|1|P|1|st|-|10 pieces
+Chicken Fry Piece Pulao|Mild pulao rice with fried bone-in chicken pieces and raita, for one.|219|n|2|D|1|mn|h|1 box
+Egg Fried Rice Andhra Style|Rice stir-fried with scrambled egg, onion, green chilli and podi.|149|e|2|E|1|mn|-|1 plate
+Ulavacharu Rice|Rice with thick horse-gram rasam finished with a little cream.|155|v|1|D|1|mn|c|1 bowl
+Majjiga Pulusu|Buttermilk curry with bottle gourd and coconut, tempered with mustard, with rice.|145|v|1|D,M|1|mn|l|1 bowl
+Rasam Rice|Peppery tomato and garlic rasam over soft rice, with a fryum.|120|v|2|M|1|mn|l,c|1 bowl
+Chicken 65 Andhra|Boneless chicken marinated in curd and chilli, fried and tossed with curry leaves.|209|n|3|D|1|st|h,p|200 g
+Mango Pickle Curd Rice|Curd rice with a spoon of avakaya mango pickle made with mustard and sesame oil.|129|v|2|D,M,Z|1|mn|l|1 bowl
+Andhra Thali for Two|Rice, pappu, two curries, rasam, sambar, curd, pickle and podi for two people.|219|v|3|D,M,Z|2|cb|p,n|serves 2
+
+@qmm|madurai-mess|Madurai Mess|Koramangala|12.9364|77.6211|tamil,chettinad,south indian|20|10|12:00|23:30|Tamil mess food: kari dosa, parotta with salna, kothu off the tawa and meals. Mostly non-veg.
+Kari Dosa|Thick dosa topped with an egg and spiced mutton keema, cooked on the tawa, with chicken gravy.|219|n|3|E|1|mn|h,n|1 dosa
+Egg Dosa|Dosa with an egg spread over it, pepper and onion, with salna and chutney.|139|e|2|E,M|1|mn|b,h|1 dosa
+Parotta Salna|Two flaky maida parottas with veg salna for dipping.|129|v|2|G|1|mn|c,n|2 parottas
+Chicken Salna Parotta|Two flaky parottas with spicy chicken salna, including two pieces of chicken.|189|n|3|G|1|mn|h,n|2 parottas
+Chicken Kothu Parotta|Shredded parotta chopped on the tawa with egg, chicken, onion and salna.|209|n|3|G,E|1|mn|h,n|1 plate
+Egg Kothu Parotta|Shredded parotta chopped on the tawa with two eggs, onion, chilli and salna.|165|e|2|G,E|1|mn|n|1 plate
+Veg Kothu Parotta|Shredded parotta chopped with vegetables, onion and veg salna.|145|v|2|G|1|mn|n|1 plate
+Bun Parotta|Two thick, soft Madurai bun parottas with veg salna.|139|v|2|G,D|1|mn|c|2 pieces
+Mutton Chukka Mini|Small portion of bone-in mutton pieces dry-roasted with pepper, fennel and curry leaves.|219|n|3|-|1|st|h|150 g
+Chicken Chukka|Boneless chicken dry-roasted with pepper, shallots and curry leaves.|199|n|3|-|1|st|h|200 g
+Nattu Kozhi Rasam|Country chicken broth with pepper, garlic and shallots, a few small pieces of chicken.|149|n|3|-|1|st|h,l|300 ml
+Chicken Biryani Mini Handi|Seeraga samba rice cooked with chicken, mint and spices, two pieces of chicken, with onion raita.|219|n|2|D|1|mn|h|1 mini handi
+Egg Biryani for One|Seeraga samba biryani rice with two boiled eggs, with onion raita.|169|e|2|D,E|1|mn|-|1 box
+Kuska|Plain biryani rice cooked in chicken stock with spices, with salna and onion raita.|135|n|2|D|1|mn|c|1 box
+Veg Meals Tamil Style|Rice, sambar, kara kuzhambu, rasam, kootu, poriyal, curd and appalam.|189|v|2|D,M|1|cb|c,n|1 box
+Chicken Kuzhambu Meals|Rice with chicken kuzhambu, rasam, poriyal, curd and appalam.|219|n|3|D,M|1|cb|h,n|1 box
+Fish Fry Plate|One piece of seer fish rubbed with chilli masala and shallow-fried, with onion and lemon.|219|n|3|F|1|st|h|1 piece
+Kalakki|Soft half-cooked omelette folded with salna and pepper, Madurai style.|120|e|2|E|1|sd|h|1 piece
+Egg Podimas|Scrambled eggs with onion, green chilli and curry leaves.|125|e|2|E,M|1|sd|h|1 bowl
+Idiyappam with Chicken Kurma|Four rice string hoppers with chicken kurma made with coconut and cashew.|199|n|2|T|1|mn|h|4 pieces
+Plain Kal Dosa Pair|Two soft, thick dosas with chicken salna and chutney.|149|n|2|M|1|mn|-|2 dosas
+Jigarthanda|Madurai cold drink of milk, almond gum, sarsaparilla syrup and a scoop of ice cream.|129|v|0|D,T|1|dr|s|300 ml
+Paruthi Paal|Warm cottonseed milk with jaggery, dry ginger and cardamom.|120|v|0|D|1|dr|s|250 ml
+Pepper Chicken Rice Bowl|Pepper chicken dry fry over rice, with salna and onion.|209|n|3|-|1|mn|h,n|1 bowl
+Parotta Salna Pack for Two|Four flaky parottas with veg salna and chicken salna for two.|219|n|3|G|2|cb|p,n|serves 2
+
+@qck|chaya-kada|Chaya Kada|Koramangala|12.9298|77.6253|kerala,snacks,south indian|15|10|07:00|01:00|Kerala tea-shop counter: puttu, appam, pazham pori and egg roast, with sweet chaya until one at night.
+Puttu Kadala|Steamed rice puttu with coconut layers and black chickpea curry.|139|v|2|M|1|mn|b,c|1 puttu
+Appam with Veg Stew|Two lacy appams with vegetable stew in coconut milk.|149|v|1|-|1|mn|b,l|2 appams
+Appam with Egg Roast|Two appams with two eggs in a slow-cooked onion and tomato roast.|169|e|2|E|1|mn|b,h|2 appams
+Kerala Egg Roast|Two boiled eggs in thick roasted onion and tomato masala with coconut oil.|129|e|2|E|1|sd|h|2 eggs
+Idiyappam with Egg Curry|Four rice string hoppers with egg curry in coconut milk.|165|e|2|E|1|mn|b,h|4 pieces
+Pazham Pori|Two ripe nendran banana slices dipped in maida batter and fried.|120|v|0|G|1|st|s|2 pieces
+Parippu Vada|Three crisp chana dal fritters with onion, ginger and curry leaves.|120|v|1|-|1|st|-|3 pieces
+Ulli Vada|Three crunchy onion fritters in besan batter, with green chilli.|120|v|2|-|1|st|-|3 pieces
+Chicken Puffs|Two flaky maida pastries filled with spiced chicken masala.|130|n|2|G,D|1|st|-|2 puffs
+Egg Puffs|Two flaky maida pastries filled with half a boiled egg and onion masala.|125|e|2|G,D,E|1|st|-|2 puffs
+Porotta Chicken Fry|Two layered maida porottas with chicken fry in roasted coconut and pepper masala.|209|n|3|G|1|mn|h,n|2 porottas
+Kerala Porotta with Veg Kurma|Two layered maida porottas with vegetable kurma in coconut gravy.|149|v|1|G|1|mn|n|2 porottas
+Chicken Curry with Appam|Two appams with Kerala chicken curry in coconut milk.|209|n|2|-|1|mn|h,n|2 appams
+Kappa and Fish Curry|Mashed tapioca with sour red fish curry made with kudampuli.|219|n|3|F|1|mn|h,n|1 plate
+Kappa Puzhukku|Tapioca cooked soft with crushed coconut, green chilli and curry leaves.|129|v|1|M|1|mn|c|1 bowl
+Kerala Meals Mini|Matta rice, sambar, avial, thoran, pickle and buttermilk curry.|179|v|1|D,M|1|cb|c,n|1 box
+Fish Fry Meals|Matta rice with one piece of masala-fried fish, fish curry, thoran and pickle.|219|n|3|F,M|1|cb|h,n|1 box
+Egg Omelette Porotta|One porotta with a double-egg onion omelette, chopped together on the tawa.|149|e|2|G,E|1|mn|n|1 plate
+Chicken Kothu Porotta|Shredded porotta with chicken, egg and onion masala off the tawa.|199|n|2|G,E|1|mn|n,h|1 plate
+Sukhiyan|Three sweet green gram and jaggery balls in a rice batter shell, fried.|120|v|0|-|1|ds|s|3 pieces
+Unniyappam|Six small sweet dumplings of rice, banana and jaggery, fried in ghee.|125|v|0|D|1|ds|s|6 pieces
+Sulaimani|Black tea with lemon, mint and a little sugar.|120|vj|0|-|1|dr|l|250 ml
+Chaya and Pazham Pori|A glass of sweet milk tea with two pazham pori.|149|v|0|G,D|1|cb|s|1 tea, 2 pieces
+Night Thattukada Plate|Two porottas, a portion of chicken roast and a single-egg omelette, the way roadside stalls serve it after dark.|219|n|3|G,E|1|cb|n,h|1 plate
+Puttu Egg Roast Combo|One puttu with Kerala egg roast and a pappadam.|159|e|2|E|1|cb|b,h|1 plate
+
+@qmt|mangalore-tiffin-room|Mangalore Tiffin Room|Koramangala|12.9339|77.6297|mangalorean,udupi,south indian|15|10|07:00|22:30|Mangalore buns, goli baje, neer dosa and a kori rotti sized for one, cooked the coast way.
+Mangalore Buns|Two soft, slightly sweet fried buns of maida, banana and curd, with coconut chutney.|125|v|0|G,D|1|br|b,s|2 buns
+Goli Baje|Six fluffy fried balls of maida and curd with green chilli, ginger and coconut, with chutney.|120|v|1|G,D|1|st|-|6 pieces
+Neer Dosa with Coconut Chutney|Three thin, soft rice crepes with coconut chutney.|129|v|0|M|1|mn|b,l|3 dosas
+Neer Dosa with Chicken Ghassi|Three neer dosas with chicken in roasted coconut and red chilli ghassi.|209|n|3|-|1|mn|h,n|3 dosas
+Neer Dosa with Veg Kurma|Three neer dosas with vegetable kurma in coconut gravy.|155|v|1|-|1|mn|l|3 dosas
+Kori Rotti for One|Crisp rice-wafer rotti with Mangalorean chicken curry poured over before eating.|219|n|3|-|1|mn|h,n|1 bowl, rotti packed separately
+Kane Fry Rice Plate|Two pieces of ladyfish coated in rava and red masala, fried, with rice and fish curry.|219|n|3|G,F|1|cb|h,n|1 plate
+Bangude Masala Fry|One mackerel coated in red masala and pan-fried.|189|n|3|F|1|st|h|1 fish
+Fish Curry Rice|Boiled red rice with Mangalorean fish curry made with coconut and tamarind.|199|n|3|F|1|mn|h,n|1 bowl
+Kundapura Chicken Rice Bowl|Kundapura-style chicken in a ghee-roasted coconut masala, over rice.|219|n|3|D|1|mn|h,n|1 bowl
+Paneer Ghee Roast Mini|Paneer cubes in tangy red ghee roast masala, small portion.|189|v|3|D|1|sd|-|150 g
+Mushroom Ghee Roast with Neer Dosa|Mushrooms in ghee roast masala with two neer dosas.|179|v|3|D|1|mn|-|1 plate
+Udupi Masala Dosa|Crisp dosa with sweetish potato palya, with coconut chutney and Udupi sambar with jaggery.|139|v|1|M|1|mn|b|1 dosa
+Crisp Udupi Ambade|Three thin, crisp urad dal vadas fried Udupi style, with coconut chutney.|120|v|1|M|1|st|b|3 pieces
+Kotte Kadubu|Two idlis steamed in jackfruit leaf cups, with chutney and sambar.|139|v|1|M|1|mn|b|2 kadubu
+Sannas with Chicken Sukka|Two soft, fluffy rice sannas with dry coconut chicken sukka.|209|n|2|-|1|mn|h|2 sannas
+Sannas with Veg Sukka|Two rice sannas with dry jackfruit and coconut sukka.|159|v|1|-|1|mn|-|2 sannas
+Pathrode|Four slices of colocasia leaf rolls with spiced rice paste, steamed and pan-fried.|145|v|1|-|1|st|-|4 slices
+Mangalore Meals Mini|Red rice, saaru, sambar, one palya, buttermilk and pickle.|179|v|1|D,M|1|cb|c,n|1 box
+Fish Thali Mini|Red rice, fish curry, one fried mackerel, palya and pickle.|219|n|3|F,M|1|cb|h,n|1 box
+Egg Ghee Roast|Two boiled eggs in red ghee roast masala.|135|e|3|D,E|1|sd|h|2 eggs
+Kadala Manoli|Ivy gourd stir-fried with chana and coconut, a Mangalorean side.|129|v|1|M|1|sd|l|1 bowl
+Godambi Kesari|Semolina kesari with lots of cashew, ghee and saffron.|129|v|0|G,D,T|1|ds|s|1 cup
+Buns and Coffee|Two Mangalore buns with a filter coffee.|165|v|0|G,D|1|cb|b,s|2 buns, 200 ml
+Neer Dosa Chicken Combo for Two|Six neer dosas with chicken ghassi and coconut chutney for two.|219|n|3|M|2|cb|p,h|serves 2
+
+@qmo|mudde-oota-mane|Mudde Oota Mane|Koramangala|12.9256|77.6233|karnataka,meals,south indian|20|10|11:00|22:30|Karnataka home meals: ragi mudde with saaru, bisi bele bath, akki rotti and simple palyas.
+Ragi Mudde Bassaru|Two ragi balls with bassaru, a sour lentil and greens broth, and a palya.|149|v|2|M|1|mn|c,h|2 mudde
+Ragi Mudde Naati Koli Saaru|Two ragi balls with country chicken saaru, two pieces of chicken.|219|n|3|-|1|mn|h,n|2 mudde
+Ragi Mudde Mutton Saaru Mini|One ragi ball with mutton saaru, two small pieces of mutton.|219|n|3|-|1|mn|h,n|1 mudde
+Ragi Mudde Soppu Saaru|Two ragi balls with green leaf saaru made with dal.|139|v|2|M|1|mn|l,h|2 mudde
+Akki Rotti with Chutney|One thick rice rotti with onion, dill and green chilli, with coconut chutney.|125|v|1|M|1|mn|b|1 rotti
+Akki Rotti with Ennegai|Rice rotti with stuffed brinjal curry made with peanut and sesame.|169|v|2|P,Z,M|1|mn|-|1 rotti
+Jolada Rotti Oota|Two jowar rottis with ennegai, kalu palya, chutney powder and curd.|189|v|2|D,P,Z,M|1|cb|c,h|2 rottis
+Bisi Bele Bath with Boondi|Bisi bele bath with ghee and boondi, served hot.|149|v|2|D,M|1|mn|c|1 bowl
+Vangi Bath|Brinjal rice cooked with vangi bath powder and peanuts.|139|v|2|P,M|1|mn|-|1 bowl
+Puliyogare|Tamarind rice cooked with jaggery, sesame and peanuts.|129|v|2|P,Z,M|1|mn|-|1 bowl
+Mosaranna|Curd rice with pomegranate, mustard and curry leaves. No onion or garlic.|125|vj|0|D,M|1|mn|l|1 bowl
+Chitranna|Lemon rice with peanuts, chana dal and curry leaves.|120|v|1|P,M|1|mn|l|1 bowl
+Karnataka Oota|Rice, chapati, palya, kosambari, saaru, huli, curd and payasa on a plate.|209|v|2|G,D,M|1|cb|c,n|1 plate
+Mini Oota|Rice, saaru, huli, one palya, curd and pickle.|169|v|2|D,M|1|cb|c|1 box
+Kosambari|Soaked moong dal with cucumber, coconut, lemon and mustard tempering.|120|v|0|M|1|sd|l|1 bowl
+Kai Holige|One flatbread stuffed with chana dal and jaggery, cooked with ghee.|129|v|0|G,D|1|ds|s|1 holige
+Obbattu Saaru Oota|Obbattu with saaru and rice, a festival-style plate.|179|v|1|G,D,M|1|cb|s,c|1 plate
+Chicken Saaru Rice|Rice with spicy Karnataka chicken saaru.|209|n|3|-|1|mn|h,n|1 bowl
+Ragi Dosa|Thin ragi dosa with onion and chilli, with coconut chutney.|135|v|1|M|1|mn|b,l|1 dosa
+Soppina Palya|Stir-fried amaranth greens with coconut.|120|vj|0|M|1|sd|l|1 bowl
+Kalu Palya|Sprouted horse gram with coconut and chilli.|125|v|1|M|1|sd|h|1 bowl
+Ragi Malt|Ragi flour cooked with milk and jaggery.|120|v|0|D|1|dr|l|250 ml
+Majjige|Spiced buttermilk with green chilli, ginger and coriander.|120|v|0|D|1|dr|l|300 ml
+Shavige Bath|Vermicelli upma with vegetables and curry leaves.|129|v|1|G,M|1|mn|b|1 plate
+Mudde Oota for Two|Four ragi mudde with soppu saaru, chicken saaru, palya and curd for two.|219|n|3|D,M|2|cb|p,h|serves 2
+
+@qdc|dosa-camp|Dosa Camp|Koramangala|12.9282|77.6176|dosa,south indian|15|10|07:00|23:00|Only dosas: twenty-plus styles off one long tawa, three fresh chutneys and filter coffee.
+Plain Dosa|Crisp golden rice-lentil dosa, folded, with coconut chutney and sambar.|120|v|1|M|1|mn|b,l|1 dosa
+Ghee Roast Dosa|Paper-thin dosa roasted in ghee until it shatters, with coconut, tomato and mint chutneys and sambar.|149|v|1|D,M|1|mn|b|1 dosa
+Paper Roast|Extra-long, very thin crisp dosa rolled into a cone, with three chutneys and sambar. Best eaten fast.|159|v|1|M|1|mn|b|1 dosa
+Mysore Masala Dosa|Dosa spread with red garlic and chilli chutney inside, filled with potato-onion palya, with chutney and sambar.|155|v|2|M|1|mn|b,c|1 dosa
+Open Butter Masala Dosa|Dosa served open, topped with butter, red chutney and smashed potato palya, with sambar.|169|v|2|D,M|1|mn|b,c|1 dosa
+Onion Rava Dosa|Lacy semolina and rice flour dosa with onion, cumin, green chilli and pepper, with chutney and sambar.|159|v|1|G,M|1|mn|b|1 dosa
+Cheese Chilli Dosa|Dosa topped with grated cheese, green chilli and onion, melted on the tawa, with tomato chutney.|179|v|2|D,M|1|mn|-|1 dosa
+Paneer Masala Dosa|Dosa filled with paneer bhurji cooked with onion, tomato and capsicum, with chutney and sambar.|199|v|2|D,M|1|mn|h|1 dosa
+Egg Dosa Camp Style|Dosa with two eggs spread over it as it cooks, pepper and onion on top, with chutney and sambar.|159|e|2|E,M|1|mn|b,h|1 dosa
+Chicken Keema Dosa|Dosa filled with chicken keema cooked with onion, tomato and pepper, with chicken salna.|219|n|2|M|1|mn|h,n|1 dosa
+Neer Dosa Set|Three thin, soft rice crepes folded in quarters, with coconut chutney and jaggery-coconut.|129|v|0|M|1|mn|b,l|3 dosas
+Ragi Masala Dosa|Crisp ragi and rice dosa with potato palya, coconut chutney and sambar.|149|v|1|M|1|mn|b,l|1 dosa
+Pesarattu Dosa|Green moong dosa with ginger, cumin and green chilli, with ginger chutney.|139|v|2|M|1|mn|b,h|1 dosa
+Adai Avial|Thick dosa of mixed lentils and rice with red chilli, with avial of vegetables in coconut and curd.|165|v|1|D,M|1|mn|b,h|1 adai
+Benne Dosa|Thick, soft-centred Davangere-style dosa cooked with butter, with potato palya and coconut chutney.|165|v|1|D,M|1|mn|b,c|1 dosa
+Podi Ghee Dosa|Dosa spread with ghee and spicy lentil podi with sesame, with coconut chutney.|139|v|2|D,Z,M|1|mn|b|1 dosa
+Schezwan Dosa|Dosa spread with schezwan sauce and stir-fried cabbage, carrot and capsicum with soy sauce.|169|v|3|G,S|1|mn|-|1 dosa
+Jain Plain Dosa|Crisp plain dosa with coconut chutney and a tomato sambar made with no onion or garlic.|125|vj|1|M|1|mn|b|1 dosa
+Jain Ghee Roast|Thin ghee-roasted dosa with coconut chutney and tomato chutney, no onion or garlic.|149|vj|0|D,M|1|mn|b|1 dosa
+Chocolate Dosa|Thin crisp dosa spread with chocolate hazelnut spread, cut in triangles. A sweet one for children.|149|v|0|D,T|1|ds|s|1 dosa
+Spring Dosa|Dosa rolled around stir-fried cabbage, carrot and capsicum with a little soy sauce, cut in rolls.|169|v|1|G,S|1|mn|-|6 rolls
+Set Dosa with Sagu|Three small spongy dosas with vegetable sagu and coconut chutney.|135|v|1|M|1|mn|b,l|3 dosas
+Extra Chutney Trio|Coconut, tomato-onion and mint chutney, made each morning, in sealed cups.|120|v|1|M|1|sd|-|3 x 80 ml
+Filter Coffee|Strong chicory filter coffee with hot milk and sugar, frothed and sealed for travel.|120|v|0|D|1|dr|-|250 ml
+Dosa Combo for Two|Two masala dosas and one ghee roast dosa, with three chutneys and sambar for two.|219|v|1|D,M|2|cb|p,b|serves 2
+
+@qcr|chitranna-rice-co|Chitranna Rice Co.|Koramangala|12.9375|77.6326|south indian,rice bowls|10|10|10:30|22:30|Variety rice bowls: lemon, puliyogare, vangi bath, curd rice and ghee rice, each with a side that suits it.
+Lemon Rice Bowl|Rice tossed with lemon, turmeric, roasted peanuts, chana dal and curry leaves, with a papad.|120|v|1|P,M|1|mn|l|1 bowl
+Puliyogare Bowl|Tamarind rice cooked with jaggery, roasted sesame, peanuts and curry leaves, with a spoon of curd.|129|v|2|D,P,Z,M|1|mn|-|1 bowl
+Vangi Bath Bowl|Rice with brinjal cooked in vangi bath powder, peanuts and a little ghee, with raita.|139|v|2|D,P,M|1|mn|-|1 bowl
+Curd Rice Bowl|Soft rice mashed with curd, pomegranate and mustard tempering, with mango pickle. No onion or garlic.|125|vj|0|D,M|1|mn|l,c|1 bowl
+Ghee Rice with Dal Fry|Jeera ghee rice with fried cashew, with yellow dal fry tempered with garlic and mustard.|149|v|1|D,T,M|1|mn|c|1 bowl
+Ghee Rice with Veg Kurma|Jeera ghee rice with fried cashew, with mixed vegetable kurma in coconut gravy.|159|v|1|D,T|1|mn|c|1 bowl
+Ghee Rice with Chicken Curry|Jeera ghee rice with fried cashew, with home-style chicken curry, three pieces.|219|n|2|D,T|1|mn|h,n|1 bowl
+Coconut Rice Bowl|Rice with fresh grated coconut, cashew, urad dal and curry leaves, with tomato chutney.|135|v|1|T,M|1|mn|-|1 bowl
+Tomato Rice Bowl|Rice cooked with tomato, onion, garlic and spices, with raita.|129|v|2|D,M|1|mn|-|1 bowl
+Pudina Rice Bowl|Rice cooked with mint, coriander, green chilli and peas, with raita.|135|v|1|D,M|1|mn|l|1 bowl
+Bisi Bele Bath Bowl|Rice, toor dal and vegetables cooked with spice powder and tamarind, finished with ghee and boondi.|149|v|2|D,M|1|mn|c|1 bowl
+Ven Pongal Bowl|Soft rice and moong dal with ghee, black pepper, ginger and cashew, with coconut chutney.|139|v|1|D,T,M|1|mn|b,c|1 bowl
+Egg Fried Rice Bowl|Rice stir-fried with scrambled egg, onion, pepper and curry leaves, with raita.|149|e|1|D,E|1|mn|h|1 bowl
+Chicken Pulao Bowl|Mild pulao rice cooked with chicken, mint and whole spices, two pieces, with raita.|209|n|2|D|1|mn|h|1 bowl
+Rice Trio Box|Three small portions in one box: lemon rice, puliyogare and curd rice, with pickle.|179|v|2|D,P,Z,M|1|cb|c|1 box
+Rice and Two Sides Box|Lemon or tomato rice with potato palya, two masala vadas and raita.|189|v|2|D,P,M|1|cb|c|1 box
+Potato Palya|Potato dry-cooked with onion, turmeric, mustard and curry leaves.|120|v|1|M|1|sd|-|1 bowl
+Masala Vada Side|Three crisp chana dal vadas with onion, fennel and curry leaves.|120|v|1|-|1|sd|-|3 pieces
+Cucumber Raita|Thick curd with grated cucumber, roasted cumin and salt.|120|v|0|D|1|sd|l|1 bowl
+Beans Palya|Beans stir-fried with grated coconut, mustard and curry leaves.|125|v|0|M|1|sd|l|1 bowl
+Chicken Fry Side|Bone-in chicken fried dry with red chilli, garlic and curry leaves.|199|n|3|-|1|sd|h|150 g
+Gobi Manchurian Side|Fried cauliflower tossed in a garlic, chilli and soy sauce glaze.|149|v|2|G,S|1|sd|-|1 bowl
+Semiya Payasam|Vermicelli cooked in milk with sugar, cardamom, cashew and raisins.|129|v|0|G,D,T|1|ds|s|150 ml
+Neer Majjige|Thin spiced buttermilk with ginger, green chilli and curry leaves.|120|v|0|D|1|dr|l|300 ml
+Rice Feast for Two|Lemon rice, puliyogare and curd rice bowls with potato palya and masala vadas for two.|219|v|2|D,P,Z,M|2|cb|p|serves 2

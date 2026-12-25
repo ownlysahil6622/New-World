@@ -1,0 +1,221 @@
+# Round 14 Koramangala, file b3 (Asian street food on a budget, every dish Rs 120-220)
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@xth|thukpa-bar|Thukpa Bar|Koramangala|12.9263|77.6137|tibetan,noodles,soups|15|10|11:30|23:00|Tibetan noodle soups, hand-pulled thenthuk, steamed tingmo and small shapta plates, all priced for one.
+Veg Thukpa|Wheat noodles in a clear ginger-garlic vegetable broth with cabbage, carrot, spinach and spring onion.|149|v|1|G|1|mn|c,l|1 bowl
+Chicken Thukpa|Wheat noodles in a slow-simmered chicken broth with shredded chicken, cabbage, spinach and spring onion.|179|n|1|G|1|mn|c,h|1 bowl
+Egg Thukpa|Wheat noodles in vegetable broth with greens, topped with a sliced boiled egg and spring onion.|159|e|1|G,E|1|mn|c|1 bowl
+Veg Thenthuk|Hand-pulled flat wheat noodle pieces cooked in a tomato-ginger broth with radish, spinach and spring onion.|155|v|1|G|1|mn|c|1 bowl
+Chicken Thenthuk|Hand-pulled flat wheat noodle pieces in chicken broth with tender chicken, radish, tomato and greens.|189|n|1|G|1|mn|c,h|1 bowl
+Spicy Mixed Thukpa|Wheat noodles in a chilli-laced chicken broth with chicken, a boiled egg and bok choy, finished with sepen chilli paste.|209|n|3|G,E|1|mn|c,h,n|1 large bowl
+Chicken Shapta for One|Thin-sliced chicken stir-fried hot with green chilli, onion, capsicum and a splash of soy sauce, with two tingmo.|215|n|2|G,S|1|cb|h,n|1 plate, 2 tingmo
+Paneer Shapta for One|Paneer strips stir-fried with green chilli, onion and capsicum in a light soy glaze, with two steamed tingmo.|199|v|2|G,D,S|1|cb|n|1 plate, 2 tingmo
+Tofu Shapta Rice Bowl|Firm tofu stir-fried with chilli, onion and capsicum in soy sauce, over steamed rice. Vegan.|175|v|2|G,S|1|mn|l,n|1 bowl
+Veg Thukpa and Tingmo Meal|A bowl of veg thukpa with one steamed tingmo, a small potato-chilli side and sepen chutney.|189|v|1|G|1|cb|c|1 bowl, 1 tingmo, 1 side
+Chicken Thukpa and Tingmo Meal|A bowl of chicken thukpa with one steamed tingmo and sepen chutney on the side.|219|n|1|G|1|cb|c,h|1 bowl, 1 tingmo
+Gyathuk Noodle Bowl|Wheat noodles with minced chicken, tomato and chilli sauce, served in a little broth with fresh coriander.|185|n|2|G|1|mn|c|1 bowl
+Ting Sha Potato Curry with Rice|Tibetan potato and green pea curry cooked with ginger, garlic and tomato, with steamed rice.|149|v|1|-|1|mn|c|1 plate
+Plain Tingmo Pair|Two soft steamed wheat-flour buns, spiral-folded and brushed with a little oil. Good with any soup or shapta.|120|v|0|G|1|br|-|2 pieces
+Spring Onion Tingmo Pair|Two steamed spiral buns rolled with spring onion, garlic and a pinch of Sichuan pepper.|129|v|0|G|1|br|-|2 pieces
+Aloo Dum Tibetan Style|Baby potatoes tossed in chilli, garlic, sesame and spring onion. A spicy side for thukpa.|135|v|3|Z|1|sd|-|1 small bowl
+Laphing Cold Noodles|Cold mung-bean jelly noodles in a chilli-garlic, soy and vinegar dressing with sesame and coriander.|139|v|3|G,S,Z|1|st|l|1 plate
+Veg Momo Soup|Five small cabbage and carrot momos floating in a clear ginger broth with spring onion.|155|v|1|G|1|st|c,l|1 bowl, 5 momos
+Chicken Momo Soup|Five small chicken momos in clear chicken broth with spring onion and a little chilli oil.|175|n|1|G|1|st|c,h|1 bowl, 5 momos
+Steamed Rice Small|A small bowl of plain steamed rice to go with soup or shapta.|120|vj|0|-|1|ri|-|1 small bowl
+Sepen Chilli Fried Rice|Rice wok-tossed with Tibetan red chilli paste, cabbage, spring onion and a little soy sauce.|159|v|3|G,S|1|ri|n|1 bowl
+Chicken Sepen Fried Rice|Rice wok-tossed with chicken, Tibetan red chilli paste, cabbage and soy sauce.|189|n|3|G,S|1|ri|n,h|1 bowl
+Butter Tea|Tibetan salted tea churned with butter and a little milk.|129|v|0|D|1|dr|c|250 ml
+Sweet Milk Tea|Black tea simmered with milk and sugar, the Tibetan cafe way.|120|v|0|D|1|dr|s|250 ml
+Dresil Sweet Rice|Sweet buttered rice with raisins and a little sugar, the Tibetan New Year rice, in a small bowl.|135|v|0|D|1|ds|s|1 small bowl
+
+@xbk|burmese-khow-suey-stall|Khow Suey Stall|Koramangala|12.9371|77.6143|burmese,soups,noodles|15|10|12:00|23:00|Burmese bowls for one: coconut khow suey with all the crunchy toppings, atho salads, mohinga and samosa soup.
+Veg Khow Suey|Wheat noodles in a mild coconut-milk curry with vegetables, topped with fried garlic, fried onion, lime, spring onion and chilli flakes.|179|v|1|G|1|mn|c|1 bowl, toppings on side
+Chicken Khow Suey|Wheat noodles in coconut-milk chicken curry, topped with fried garlic, fried onion, boiled egg, lime and chilli flakes.|215|n|1|G,E|1|mn|c,h|1 bowl, toppings on side
+Egg Khow Suey|Wheat noodles in coconut-milk curry with vegetables and a boiled egg, plus fried garlic, onion and lime.|189|e|1|G,E|1|mn|c|1 bowl, toppings on side
+Peanut Khow Suey|Wheat noodles in coconut curry thickened with roasted peanuts and gram flour, with crisp onions and lime.|185|v|1|G,P|1|mn|c|1 bowl
+Mini Khow Suey Bowl|A smaller veg khow suey for a light meal: coconut curry over noodles with fried garlic and lime.|139|v|1|G|1|mn|l|1 small bowl
+Veg Atho Noodle Salad|Wheat noodles tossed by hand with cabbage, onion, tamarind, chilli oil, roasted gram flour and fried garlic.|149|v|2|G|1|mn|l|1 plate
+Chicken Atho|Wheat noodles tossed with shredded chicken, cabbage, onion, tamarind, chilli oil and fried garlic.|179|n|2|G|1|mn|h|1 plate
+Egg Atho|Wheat noodles tossed with boiled egg, cabbage, onion, tamarind and chilli oil, with fried garlic on top.|159|e|2|G,E|1|mn|-|1 plate
+Rice Noodle Atho|Thin rice noodles tossed with cabbage, onion, tamarind, chilli oil and roasted gram flour. Gluten-free.|155|v|2|-|1|mn|l|1 plate
+Fish Mohinga|Rice noodles in a lemongrass and banana-stem fish broth seasoned with fish sauce, with a split-pea fritter and lime.|209|n|2|F|1|mn|c,h|1 bowl
+Samosa Soup|Two crushed veg samosas in a tangy yellow-lentil and cabbage broth with mint, onion and lime.|149|v|2|G|1|mn|c|1 bowl
+Samosa Atho|Crushed samosas tossed with cabbage, onion, tamarind, chilli powder and a ladle of lentil soup.|155|v|2|G|1|st|-|1 plate
+Khow Suey Rice Bowl|Steamed rice with veg coconut curry, fried garlic, fried onion and lime. For those who prefer rice.|165|v|1|-|1|mn|c|1 bowl
+Chicken Khow Suey Rice Bowl|Steamed rice with coconut chicken curry, fried garlic, fried onion and lime wedges.|199|n|1|-|1|mn|c,h|1 bowl
+Tea Leaf Salad|Fermented tea leaves with cabbage, tomato, fried split peas, roasted peanuts, sesame and garlic oil.|169|v|1|P,Z|1|st|l|1 plate
+Shan Chickpea Fritters|Set yellow chickpea-flour slices, fried crisp, with a sweet chilli tamarind dip.|139|v|1|-|1|st|-|6 pieces
+Fried Gram Fritter Bites|Split-pea and onion fritters fried until crunchy, with tamarind dip.|125|v|1|-|1|st|-|6 pieces
+Crispy Garlic Rice|Rice fried with plenty of crisp garlic and spring onion. Pairs with any curry here.|129|v|0|-|1|ri|-|1 bowl
+Coconut Rice|Rice cooked in coconut milk with a pinch of salt and fried shallots on top.|135|v|0|-|1|ri|-|1 bowl
+Khow Suey and Samosa Meal|A small veg khow suey with two mini samosas and tamarind dip.|199|v|1|G|1|cb|c|1 small bowl, 2 samosas
+Chicken Curry Rice Meal|Burmese chicken curry with potato, a bowl of rice, crisp garlic and a small cabbage salad.|219|n|2|-|1|cb|h|1 plate
+Toppings Pack|Extra fried garlic, fried onion, roasted gram flour, chilli flakes, lime and spring onion.|120|v|1|-|1|sd|-|1 box
+Shwe Yin Aye|Coconut milk with sago, tapioca jelly, agar strands and soft white bread, served chilled.|145|v|0|G|1|ds|s|1 cup
+Sanwin Makin|Baked Burmese semolina cake with coconut milk, butter and a few poppy seeds.|129|e|0|G,D,E|1|ds|s|1 slice
+Burmese Lime Tea|Strong black tea with condensed milk and a squeeze of lime, served iced.|125|v|0|D|1|dr|s|300 ml
+
+@xfr|fried-rice-cart|Fried Rice Cart|Koramangala|12.9302|77.6196|indo-chinese,chinese,street-food|12|10|17:00|02:00|Indo-Chinese street wok: fried rice, hakka noodles, chilli chicken and manchurian, open till 2 am.
+Veg Fried Rice|Rice wok-tossed on high flame with carrot, beans, cabbage, spring onion and a dash of soy sauce.|129|v|1|G,S|1|mn|n|1 box
+Egg Fried Rice|Rice tossed with scrambled egg, spring onion and a little soy sauce, on a smoky wok.|145|e|1|G,S,E|1|mn|n|1 box
+Chicken Fried Rice|Rice tossed with chicken pieces, egg, spring onion and soy sauce.|169|n|1|G,S,E|1|mn|n,h|1 box
+Schezwan Veg Fried Rice|Rice wok-tossed with vegetables and red Schezwan chilli-garlic sauce.|145|v|3|G,S|1|mn|n|1 box
+Schezwan Chicken Fried Rice|Rice tossed with chicken, egg and fiery Schezwan chilli-garlic sauce.|179|n|3|G,S,E|1|mn|n,h|1 box
+Paneer Fried Rice|Rice tossed with cubes of paneer, capsicum, spring onion and soy sauce.|165|v|1|G,D,S|1|mn|n|1 box
+Veg Hakka Noodles|Wheat noodles wok-tossed with cabbage, carrot, capsicum and soy sauce.|135|v|1|G,S|1|mn|n|1 box
+Chicken Hakka Noodles|Wheat noodles tossed with chicken, egg, cabbage, capsicum and soy sauce.|175|n|1|G,S,E|1|mn|n,h|1 box
+Schezwan Egg Noodles|Wheat noodles tossed with scrambled egg, vegetables and Schezwan chilli-garlic sauce.|159|e|3|G,S,E|1|mn|n|1 box
+Triple Schezwan Rice|Fried rice and crisp fried noodles topped with veg in Schezwan gravy, in one box.|199|v|3|G,S|1|mn|n,c|1 large box
+Chicken Triple Schezwan Rice|Fried rice and crisp noodles under a chicken Schezwan gravy, with a fried egg on top.|219|n|3|G,S,E|1|mn|n,c,h|1 large box
+Gobi Manchurian Dry|Cauliflower florets in a light maida-cornflour batter, fried and tossed in soy, garlic and chilli.|149|v|2|G,S|1|st|n,p|1 box
+Gobi Manchurian Gravy with Fried Rice|Gobi manchurian in garlic-soy gravy over a box of veg fried rice.|189|v|2|G,S|1|cb|n,c|1 box
+Veg Manchurian Balls Gravy|Fried mixed-vegetable balls in a garlic, ginger and soy gravy.|155|v|2|G,S|1|st|n|8 balls
+Chilli Chicken Dry|Boneless chicken in an egg-and-cornflour batter, fried and tossed with onion, capsicum, green chilli and soy sauce.|189|n|3|G,S,E|1|st|n,h,p|1 box
+Chilli Chicken Gravy with Fried Rice|Chilli chicken in a soy-garlic gravy over a box of egg fried rice.|215|n|3|G,S,E|1|cb|n,h,c|1 box
+Chilli Paneer Dry|Paneer cubes fried crisp and tossed with onion, capsicum, green chilli and soy sauce.|179|v|3|G,D,S|1|st|n,p|1 box
+Chilli Paneer Noodles Combo|Chilli paneer gravy over veg hakka noodles in one box.|209|v|3|G,D,S|1|cb|n|1 box
+Mushroom Pepper Dry|Button mushrooms tossed with crushed black pepper, garlic, spring onion and soy sauce.|159|v|2|G,S|1|st|n|1 box
+Chicken Lollipop|Five frenched chicken wings in a spiced egg batter, fried and served with Schezwan dip.|199|n|2|G,S,E|1|st|n,p|5 pieces
+Veg Spring Rolls|Four crisp wheat-pastry rolls filled with cabbage, carrot and glass noodles, with sweet chilli sauce.|139|v|1|G|1|st|p|4 rolls
+Hot and Sour Veg Soup|Thick, peppery soup with cabbage, carrot, mushroom and tofu, sharpened with vinegar and soy sauce.|125|v|2|G,S|1|st|n,c|1 cup
+Chicken Manchow Soup|Soy-garlic chicken soup with vegetables, topped with crisp fried noodles.|145|n|2|G,S|1|st|n,c|1 cup
+American Chopsuey|Crisp fried noodles under a sweet-tangy tomato sauce with vegetables and a fried egg on top.|179|e|1|G,S,E|1|mn|n|1 plate
+Burnt Garlic Fried Rice|Rice tossed with deep-browned garlic, spring onion and white pepper. Only rice, garlic and salt.|139|v|1|-|1|mn|n|1 box
+
+@xbd|bao-and-dumpling-bar|Bao & Dumpling Bar|Koramangala|12.9284|77.6271|chinese,dumplings,bao|15|15|12:00|23:30|Steamed bao, pan-fried potstickers and wontons in chilli oil, sold in small plates so one person can mix.
+Crispy Paneer Bao|Two soft steamed bao filled with fried paneer, pickled cucumber, spring onion and sriracha mayo.|179|e|2|G,D,E|1|mn|-|2 bao
+Fried Chicken Bao|Two steamed bao with crisp fried chicken, slaw, pickled cucumber and gochujang mayo.|199|n|2|G,S,E|1|mn|h|2 bao
+Braised Chicken Bao|Two steamed bao with soy-braised pulled chicken, crushed peanuts, coriander and pickled onion.|195|n|1|G,S,P|1|mn|h|2 bao
+Mushroom Hoisin Bao|Two steamed bao with hoisin-glazed mushrooms, cucumber, spring onion and sesame seeds.|169|v|1|G,S,Z|1|mn|-|2 bao
+Teriyaki Tofu Bao|Two steamed bao with seared tofu in teriyaki glaze, slaw and toasted sesame. Vegan.|165|v|1|G,S,Z|1|mn|l|2 bao
+Veg Potstickers|Six pan-fried dumplings of cabbage, carrot and glass noodles, crisp on the base, with black vinegar dip.|149|v|1|G,S|1|mn|-|6 pieces
+Chicken Potstickers|Six pan-fried chicken and cabbage dumplings with ginger and spring onion, crisp on the base, with chilli-soy dip.|175|n|1|G,S|1|mn|h|6 pieces
+Corn and Cheese Potstickers|Six pan-fried dumplings of sweet corn and cheese with spring onion, with sweet chilli dip.|165|v|0|G,D|1|mn|c|6 pieces
+Veg Wontons in Chilli Oil|Eight vegetable wontons boiled and dressed in chilli oil, black vinegar, soy sauce, garlic and sesame.|159|v|3|G,S,Z|1|mn|n|8 pieces
+Chicken Wontons in Chilli Oil|Eight chicken wontons dressed in chilli oil, black vinegar, soy sauce, garlic and sesame.|189|n|3|G,S,Z|1|mn|n,h|8 pieces
+Prawn Har Gow|Four translucent steamed dumplings of chopped prawn and bamboo shoot in a wheat-starch wrapper.|219|n|0|G,H|1|st|h|4 pieces
+Veg Wonton Soup|Six vegetable wontons in a clear ginger and spring onion broth with bok choy.|145|v|0|G,S|1|mn|c,l|1 bowl, 6 wontons
+Chicken Wonton Soup|Six chicken wontons in clear chicken broth with bok choy, spring onion and white pepper.|175|n|0|G,S|1|mn|c,l,h|1 bowl, 6 wontons
+Dumpling and Bao Box|Four veg potstickers and one mushroom hoisin bao, with black vinegar dip.|199|v|1|G,S,Z|1|cb|-|4 dumplings, 1 bao
+Chicken Dumpling and Bao Box|Four chicken potstickers and one fried chicken bao with chilli-soy dip.|219|n|2|G,S,E|1|cb|h|4 dumplings, 1 bao
+Chilli Oil Noodles|Wheat noodles tossed in chilli oil, soy sauce, black vinegar, garlic and sesame, topped with spring onion.|155|v|3|G,S,Z|1|mn|n|1 bowl
+Sesame Cold Noodles|Chilled wheat noodles in a sesame paste and soy dressing with cucumber and chilli oil.|165|v|2|G,S,Z|1|mn|l|1 bowl
+Smashed Cucumber Salad|Cucumber smashed and dressed with garlic, black vinegar, sesame oil and chilli.|125|v|2|Z|1|sd|l|1 bowl
+Scallion Pancake|Flaky pan-fried wheat flatbread layered with spring onion, cut into wedges, with soy dip.|135|v|0|G,S|1|br|-|1 pancake, 6 wedges
+Egg Fried Rice Small|A small box of rice tossed with scrambled egg and spring onion, to go with dumplings.|129|e|0|E|1|ri|-|1 small box
+Steamed Jasmine Rice|A bowl of plain steamed jasmine rice.|120|vj|0|-|1|ri|-|1 bowl
+Crispy Chicken Gyoza Plate|Five pan-fried chicken gyoza with a crisp lattice skirt, served with ponzu-soy dip.|185|n|1|G,S|1|st|-|5 pieces
+Custard Bao|Two steamed bao filled with warm sweet egg custard.|135|e|0|G,D,E|1|ds|s|2 bao
+Black Sesame Bao|Two steamed bao filled with sweet roasted black sesame paste.|129|v|0|G,Z|1|ds|s|2 bao
+Iced Jasmine Tea|Cold-brewed jasmine green tea, lightly sweetened.|120|vj|0|-|1|dr|l|350 ml
+
+@xon|onigiri-and-don|Onigiri & Don|Koramangala|12.9327|77.6129|japanese,rice-bowls|15|15|11:00|22:30|Japanese rice for one: hand-shaped onigiri, small donburi, curry rice and miso soup at everyday prices.
+Tuna Mayo Onigiri Pair|Two rice triangles filled with tuna and egg mayo, wrapped in crisp nori.|165|n|0|E,F|1|st|h|2 pieces
+Salmon Flake Onigiri Pair|Two rice triangles filled with salted grilled salmon flakes, wrapped in nori.|199|n|0|F|1|st|h|2 pieces
+Teriyaki Chicken Onigiri Pair|Two rice triangles filled with soy-glazed chicken, wrapped in nori.|169|n|0|G,S|1|st|h|2 pieces
+Umeboshi Onigiri Pair|Two rice triangles with salted pickled plum in the centre, wrapped in nori. Sharp and simple.|129|vj|0|-|1|st|l|2 pieces
+Sesame Kombu Onigiri Pair|Two rice triangles mixed with toasted sesame and seasoned kombu, wrapped in nori.|135|v|0|G,S,Z|1|st|l|2 pieces
+Grilled Miso Onigiri|Two rice triangles brushed with sweet miso and grilled until the edges crisp.|139|v|0|S|1|st|c|2 pieces
+Chicken Oyakodon Small|Chicken and onion simmered in a light soy-dashi broth, set with egg, over a small bowl of rice.|199|n|0|G,S,E,F|1|mn|c,h|1 small bowl
+Gyudon-Style Chicken Bowl|Thin-sliced chicken and onion simmered in sweet soy sauce over rice, with pickled ginger.|189|n|0|G,S|1|mn|c,h|1 small bowl
+Tamago Don|Soft folded egg omelette in sweet soy sauce over rice, with spring onion and nori.|155|e|0|G,S,E|1|mn|c|1 small bowl
+Tofu Teriyaki Don|Seared tofu in teriyaki glaze over rice with stir-fried cabbage and sesame. Vegan.|169|v|0|G,S,Z|1|mn|l|1 small bowl
+Chicken Katsu Curry Rice Small|Panko-crumbed chicken cutlet, sliced, over rice with Japanese curry sauce made with a wheat roux.|219|n|1|G,S,E,D|1|mn|c,h|1 small plate
+Veg Curry Rice|Mild Japanese curry with potato, carrot and onion over rice, with a few pickles. The roux has wheat and milk.|159|v|1|G,D,S|1|mn|c|1 plate
+Pumpkin Croquette Curry Rice|Japanese veg curry over rice with one crisp panko-coated pumpkin croquette.|185|v|1|G,D,S|1|mn|c|1 plate
+Chicken Karaage Don|Soy and ginger marinated fried chicken over rice with shredded cabbage and Japanese mayo.|209|n|1|G,S,E|1|mn|h|1 small bowl
+Veg Yakisoba|Wheat noodles stir-fried with cabbage, carrot and onion in a sweet-savoury yakisoba sauce.|159|v|1|G,S|1|mn|n|1 plate
+Chicken Yakisoba|Wheat noodles stir-fried with chicken, cabbage and onion in yakisoba sauce, with pickled ginger.|185|n|1|G,S|1|mn|n,h|1 plate
+Onigiri and Miso Meal|One umeboshi and one grilled miso onigiri with a cup of veg miso soup and pickles.|179|v|0|S|1|cb|l|2 onigiri, 1 soup
+Chicken Onigiri Meal|Two teriyaki chicken onigiri, a cup of veg miso soup and a small cabbage salad.|209|n|0|G,S|1|cb|h|2 onigiri, 1 soup, 1 salad
+Veg Miso Soup|Miso soup made on kombu seaweed stock with tofu cubes, wakame and spring onion. Vegan.|120|v|0|S|1|sd|l|250 ml
+Dashi Miso Soup|Classic miso soup on bonito dashi with tofu, wakame and spring onion.|125|n|0|S,F|1|sd|l|250 ml
+Japanese Pickles|Small plate of rice-bran pickled cucumber, radish and cabbage.|120|v|0|-|1|sd|l|1 small plate
+Edamame with Sea Salt|Steamed young soybeans in the pod, tossed with flaky salt.|135|vj|0|S|1|st|l,h|1 bowl
+Steamed Japanese Rice|A bowl of short-grain rice with a sprinkle of toasted sesame salt.|120|v|0|Z|1|ri|-|1 bowl
+Matcha Mochi|Two soft rice-cake rounds filled with sweet red bean, dusted with matcha.|149|vj|0|-|1|ds|s|2 pieces
+Iced Barley Tea|Roasted barley tea, served cold and unsweetened.|120|vj|0|G|1|dr|l|350 ml
+
+@xks|korean-street-kimbap|Kimbap Street|Koramangala|12.9389|77.6177|korean,street-food,snacks|12|10|12:00|23:30|Korean street snacks: kimbap rolls, chewy tteokbokki, corn dogs and ramyeon cups, all under one budget.
+Veg Kimbap|Rice and vegetable roll in nori with spinach, carrot, pickled radish, cucumber and sesame oil, cut in ten.|159|v|0|Z|1|mn|l|10 pieces
+Egg and Veg Kimbap|Rice roll in nori with egg strip, spinach, carrot, pickled radish and sesame oil.|169|e|0|E,Z|1|mn|l|10 pieces
+Tuna Mayo Kimbap|Rice roll in nori with tuna mayo, perilla leaf, egg, pickled radish and sesame oil.|209|n|0|E,F,Z|1|mn|h|10 pieces
+Bulgogi Chicken Kimbap|Rice roll in nori with soy-garlic chicken bulgogi, egg, spinach and pickled radish.|209|n|1|G,S,E,Z|1|mn|h|10 pieces
+Kimchi Cheese Kimbap|Rice roll in nori with chopped kimchi, cheese, spinach, carrot and sesame oil. Our kimchi is vegan, salted with sea salt.|179|v|1|D,Z|1|mn|-|10 pieces
+Cheese Tteokbokki|Chewy rice cakes simmered in a sweet-spicy gochujang sauce with cabbage and spring onion, topped with melted cheese.|189|v|2|G,S,D|1|mn|c,n|1 bowl
+Classic Veg Tteokbokki|Rice cakes in a gochujang sauce made on vegetable stock with cabbage and spring onion.|165|v|2|G,S|1|mn|c,n|1 bowl
+Rabokki|Rice cakes and instant wheat noodles together in sweet-spicy gochujang sauce with a boiled egg.|199|e|2|G,S,E|1|mn|c,n|1 bowl
+Fish Cake Tteokbokki|Rice cakes and sliced fish cake in gochujang sauce with a boiled egg and spring onion.|209|n|2|G,S,E,F|1|mn|c,n|1 bowl
+Mozzarella Corn Dog|Mozzarella on a stick in an eggless wheat batter, rolled in panko, fried and finished with sugar and ketchup.|149|v|0|G,D|1|st|p|1 piece
+Chicken Sausage Corn Dog|Chicken sausage on a stick in wheat batter, rolled in panko, fried and served with mustard and ketchup.|159|n|0|G,E,M|1|st|p|1 piece
+Half and Half Corn Dog|Half chicken sausage, half mozzarella on one stick, in panko-crusted wheat batter, with ketchup and mustard.|175|n|0|G,D,E,M|1|st|p|1 piece
+Potato Corn Dog|Mozzarella corn dog in eggless batter studded with crisp potato cubes, with sugar and ketchup.|169|v|0|G,D|1|st|p|1 piece
+Shin-Style Ramyeon Cup|Spicy wheat ramyeon cooked to order in a vegetable chilli broth with cabbage and spring onion.|135|v|3|G,S|1|mn|c,n|1 cup
+Egg Cheese Ramyeon Cup|Spicy wheat ramyeon with a soft egg and a slice of cheese melted into the chilli broth.|159|e|3|G,S,E,D|1|mn|c,n|1 cup
+Kimchi Fried Rice|Rice fried with chopped kimchi, gochujang and sesame oil, topped with a fried egg.|175|e|2|G,S,E,Z|1|mn|c,n|1 bowl
+Chicken Kimchi Fried Rice|Rice fried with chicken, kimchi, gochujang and sesame oil, topped with a fried egg.|199|n|2|G,S,E,Z|1|mn|c,n,h|1 bowl
+Kimbap and Tteokbokki Set|Half a veg kimbap roll with a small bowl of veg tteokbokki.|219|v|2|G,S,Z|1|cb|c|5 kimbap pieces, 1 small bowl
+Korean Fried Chicken Cup|Boneless fried chicken bites in sweet-spicy gochujang glaze with sesame, in a paper cup.|199|n|2|G,S,Z|1|st|p,h|1 cup, about 8 pieces
+Soy Garlic Popcorn Chicken|Crisp chicken bites tossed in soy-garlic glaze with spring onion.|189|n|1|G,S|1|st|p,h|1 cup, about 8 pieces
+Gyeran-ppang Egg Bread|Sweet wheat muffin baked with a whole egg on top, the Korean street-cart snack.|129|e|0|G,D,E|1|br|b|1 piece
+Kimchi Small|A small tub of vegan napa cabbage kimchi, fermented with chilli, garlic and sea salt.|120|v|2|-|1|sd|-|100 g
+Hotteok|Pan-fried yeasted wheat pancake filled with brown sugar, cinnamon and chopped peanuts.|129|v|0|G,P|1|ds|s|1 piece
+Banana Milk|Chilled milk blended with ripe banana and a little sugar.|125|v|0|D|1|dr|s|300 ml
+Iced Citron Tea|Korean yuzu citron marmalade stirred into iced water.|129|vj|0|-|1|dr|l|350 ml
+
+@xnp|thakali-nepali-kitchen|Thakali Kitchen|Koramangala|12.9258|77.6227|nepali,thakali,himalayan|18|10|11:30|22:30|Nepali home food: a thakali dal-bhat set for one, aloo tama, choila and sel roti, cooked in mustard oil and ghee.
+Veg Thakali Set for One|Rice, black lentil dal, seasonal saag, aloo tama, potato achar and gundruk, with a spoon of ghee.|209|v|2|D,M|1|cb|c|1 thali
+Chicken Thakali Set for One|Rice, black lentil dal, saag, Nepali chicken curry, tomato achar and gundruk, with ghee.|220|n|2|D,M|1|cb|c,h|1 thali
+Mini Dal Bhat|Rice, black lentil dal, one vegetable and tomato achar. A lighter everyday plate.|155|v|1|D|1|cb|c,l|1 plate
+Jain Dal Bhat|Rice, yellow moong dal, cabbage and pea tarkari and tomato achar, made with no onion, garlic, ginger or potato.|165|vj|1|D|1|cb|c|1 plate
+Aloo Tama|Potato, bamboo shoot and black-eyed beans in a sour, spiced tomato broth.|149|v|2|M|1|mn|c|1 bowl
+Aloo Tama with Rice|A bowl of aloo tama with steamed rice and tomato achar.|175|v|2|M|1|mn|c|1 plate
+Chicken Choila|Smoky grilled chicken tossed with mustard oil, chilli, garlic, ginger and fenugreek tempering.|199|n|3|M|1|st|h,p|1 plate
+Chicken Choila with Beaten Rice|Chicken choila with crunchy beaten rice and a little pickled radish.|215|n|3|M|1|cb|h|1 plate
+Aloo Sadeko|Boiled potato tossed with mustard oil, roasted sesame, chilli, lime and coriander.|125|v|2|M,Z|1|st|l|1 bowl
+Chicken Sekuwa|Skewered chicken pieces marinated in Nepali spices and mustard oil, grilled over charcoal, with achar.|209|n|2|M|1|st|h|4 skewers
+Nepali Chicken Curry with Rice|Bone-in chicken curry cooked in mustard oil with tomato and timur pepper, served with rice.|219|n|2|M|1|mn|c,h|1 plate
+Egg Curry with Rice|Two boiled eggs in onion-tomato curry with timur, served with rice.|159|e|2|E,M|1|mn|c|1 plate
+Gundruk Soup|Fermented mustard greens soup with tomato, soybeans and garlic.|125|v|1|S,M|1|sd|l|1 bowl
+Kwati Mixed Bean Soup|Nine-bean sprout soup with ajwain, ginger and garlic, cooked in ghee.|149|v|1|D|1|mn|c,h|1 bowl
+Kwati with Rice|Nine-bean sprout soup served with steamed rice and tomato achar.|175|v|1|D|1|mn|c,h|1 plate
+Veg Jhol Momo|Eight veg momos in a warm, tangy sesame-tomato soup.|169|v|2|G,Z|1|mn|c|8 momos
+Chicken Jhol Momo|Eight chicken momos in a warm, tangy sesame-tomato soup.|199|n|2|G,Z|1|mn|c,h|8 momos
+Chicken Thukpa Nepali Style|Wheat noodles in spiced chicken broth with greens and tomato.|179|n|2|G|1|mn|c|1 bowl
+Sel Roti Pair|Two ring-shaped sweet rice-flour breads with a little wheat, ghee and milk, fried crisp outside.|129|v|0|G,D|1|br|b,s|2 pieces
+Sel Roti with Aloo Tarkari|Two sel roti with a bowl of dry spiced potato curry.|169|v|1|G,D|1|cb|b|2 pieces, 1 bowl
+Bhuteko Bhat|Rice fried with garlic, cumin, turmeric and a little ghee, Nepali style.|139|v|1|D|1|ri|-|1 bowl
+Plain Rice Bowl|A bowl of steamed rice.|120|vj|0|-|1|ri|-|1 bowl
+Timur Tomato Achar|Roasted tomato pickle with timur pepper and mustard oil. Small tub.|120|v|2|M|1|sd|-|80 g
+Juju Dhau|Thick sweet set curd from Bhaktapur, in a small clay-style cup.|135|v|0|D|1|ds|s|1 cup
+Nepali Masala Chiya|Milk tea brewed with ginger, cardamom and cinnamon.|120|v|0|D|1|dr|c|200 ml
+
+@xhw|hawker-lane|Hawker Lane|Koramangala|12.9356|77.6283|singaporean,malaysian,street-food|15|10|11:00|23:30|Singapore and Malaysian hawker plates for one: mee goreng, nasi lemak, roti canai and kaya toast.
+Veg Mee Goreng|Yellow wheat noodles fried with tofu, potato, cabbage, tomato and sweet soy sauce, with lime.|165|v|2|G,S|1|mn|n|1 plate
+Egg Mee Goreng|Yellow wheat noodles fried with egg, tofu, cabbage and sweet soy sauce, finished with lime.|175|e|2|G,S,E|1|mn|n|1 plate
+Chicken Mee Goreng|Yellow wheat noodles fried with chicken, egg, cabbage, sweet soy sauce and chilli, with lime.|199|n|2|G,S,E|1|mn|n,h|1 plate
+Prawn Mee Goreng|Yellow wheat noodles fried with prawns, egg, cabbage, sweet soy sauce and chilli. Cooked with shrimp paste.|219|n|2|G,S,E,H|1|mn|n|1 plate
+Nasi Lemak for One|Coconut rice with sambal made with shrimp paste, fried anchovies, roasted peanuts, a boiled egg and cucumber.|189|n|2|E,P,F,H|1|cb|c|1 plate
+Chicken Nasi Lemak|Coconut rice with a fried chicken leg, shrimp-paste sambal, anchovies, peanuts, egg and cucumber.|219|n|2|E,P,F,H|1|cb|c,h|1 plate
+Veg Nasi Lemak|Coconut rice with a vegan chilli-tamarind sambal, fried tofu, roasted peanuts and cucumber.|169|v|2|S,P|1|cb|c|1 plate
+Roti Canai with Dhal|Two flaky griddled wheat flatbreads with a bowl of yellow lentil dhal.|139|v|1|G,D|1|mn|b,c|2 pieces
+Roti Canai with Chicken Curry|Two flaky griddled wheat flatbreads with a bowl of Malaysian chicken curry.|189|n|2|G,D|1|mn|c,h|2 pieces
+Roti Telur|Flaky griddled wheat flatbread folded around a beaten egg and onion, with dhal.|155|e|1|G,D,E|1|mn|b|1 piece
+Kaya Butter Toast Set|Toasted bread with coconut-egg kaya jam and cold butter, two soft-boiled eggs with soy sauce, and kopi.|179|e|0|G,D,E,S|1|cb|b|1 set
+Kaya Toast|Two slices of toasted bread with coconut-egg kaya jam and a slab of cold butter.|125|e|0|G,D,E|1|br|b,s|2 slices
+Hainanese Chicken Rice Small|Poached chicken over rice cooked in chicken stock, with chilli-ginger sauce and sweet soy.|209|n|1|G,S|1|mn|c,h,l|1 small plate
+Char Kway Teow|Flat rice noodles fried over high heat with prawns, egg, bean sprouts, chives and dark soy sauce.|215|n|2|G,S,E,H|1|mn|n|1 plate
+Veg Char Kway Teow|Flat rice noodles wok-fried with tofu, bean sprouts, chives and dark soy sauce. Vegan.|169|v|2|G,S|1|mn|n|1 plate
+Chicken Satay|Five charcoal-grilled chicken skewers with peanut sauce, cucumber and onion.|199|n|1|P|1|st|h,p|5 skewers
+Tofu Satay|Five grilled tofu skewers with peanut sauce, cucumber and onion.|165|v|1|S,P|1|st|p|5 skewers
+Laksa Small|Rice noodles in a spicy coconut curry broth made with shrimp paste, with prawns, tofu puffs and bean sprouts.|219|n|3|S,H|1|mn|c,n|1 small bowl
+Veg Curry Laksa|Rice noodles in coconut curry broth with tofu puffs, bean sprouts and boiled vegetables. Vegan curry paste.|179|v|2|S|1|mn|c|1 bowl
+Kangkung Belacan|Water spinach stir-fried with garlic, chilli and shrimp paste.|149|n|2|H|1|sd|-|1 plate
+Plain Coconut Rice|Rice steamed in coconut milk with pandan leaf.|125|v|0|-|1|ri|-|1 bowl
+Ondeh Ondeh|Pandan glutinous rice balls filled with palm sugar, rolled in grated coconut.|129|vj|0|-|1|ds|s|5 pieces
+Chendol Cup|Shaved ice with coconut milk, palm sugar syrup, red beans and green pandan jelly.|145|v|0|-|1|ds|s|1 cup
+Teh Tarik|Black tea and condensed milk pulled until frothy.|120|v|0|D|1|dr|c|250 ml
+Kopi|Dark-roast coffee with sweetened condensed milk, hawker style.|120|v|0|D|1|dr|b|200 ml

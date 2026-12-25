@@ -1,0 +1,221 @@
+# Round 14 Koramangala, file b5 (every dish Rs 120-220)
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@obh|biryani-for-one|Biryani For One|Koramangala|12.9268|77.6141|biryani,hyderabadi,north indian|25|10|11:00|01:00|Sealed mini handi biryanis sized for one hungry person, with raita and salan on the side. Open till 1 am.
+Chicken Dum Biryani Mini Handi|Basmati rice and bone-in chicken cooked dum in a sealed clay handi with fried onion, mint and ghee. With a cup of onion raita.|199|n|2|D|1|mn|c,n|1 mini handi, about 450 g
+Boneless Chicken Biryani Mini Handi|Boneless chicken thigh layered with saffron-tinted basmati, fried onion and mint, sealed and slow cooked. With onion raita.|215|n|2|D|1|mn|c,n,h|1 mini handi, about 450 g
+Egg Dum Biryani Mini Handi|Two boiled eggs browned in masala, layered with basmati, fried onion and mint and cooked dum. With onion raita.|159|e|2|D,E|1|mn|c,n|1 mini handi, 2 eggs
+Veg Dum Biryani Mini Handi|Beans, carrot, peas and potato in yoghurt masala, layered with basmati and fried onion and cooked dum. With onion raita.|145|v|2|D|1|mn|c,n|1 mini handi, about 450 g
+Paneer Tikka Biryani Mini Handi|Tandoor-charred paneer cubes layered with basmati, fried onion and mint in a sealed handi. With onion raita.|189|v|2|D|1|mn|c,n|1 mini handi, about 450 g
+Mutton Biryani Mini Handi|Three pieces of bone-in goat mutton, slow cooked and layered with basmati, fried onion and ghee. A small handi, with raita.|220|n|2|D|1|mn|c,n|1 mini handi, 3 mutton pieces
+Chicken 65 Biryani Mini Handi|Basmati biryani rice topped with crisp chilli-fried chicken 65 and curry leaves. With onion raita.|205|n|3|G,D|1|mn|n|1 mini handi, about 450 g
+Mushroom Biryani Mini Handi|Button mushrooms in a peppery masala, layered with basmati and fried onion and cooked dum. With onion raita.|155|v|2|D|1|mn|c,n|1 mini handi, about 450 g
+Chicken Keema Biryani Mini Handi|Minced chicken cooked with peas and garam masala, layered with basmati and sealed. With onion raita.|199|n|2|D|1|mn|c,n|1 mini handi, about 450 g
+Ambur Chicken Biryani for One|Tamil-style short-grain seeraga samba rice cooked with chicken, red chilli paste and mint. Served with a cup of brinjal curry.|189|n|3|-|1|mn|n|1 box, about 450 g
+Soya Chunk Biryani Mini Handi|Soya chunks soaked in spiced yoghurt, layered with basmati and fried onion and cooked dum. With onion raita.|139|v|2|D,S|1|mn|h,n|1 mini handi, about 450 g
+Biryani Rice Only|Plain dum-cooked biryani rice with whole spices, fried onion and mint, no protein or vegetables. For when you have your own curry.|120|v|1|D|1|ri|-|1 box, about 350 g
+Chicken Biryani and Kebab Box|Mini chicken dum biryani with two pieces of chicken seekh kebab and onion raita.|220|n|2|D|1|cb|n,h|1 box
+Egg Biryani and Egg Masala Box|Small egg biryani with a half-portion of egg masala curry and onion raita.|179|e|2|D,E|1|cb|n|1 box, 3 eggs in all
+Veg Biryani and Paneer 65 Box|Small veg biryani with four pieces of crisp paneer 65 and onion raita.|189|v|2|G,D|1|cb|n|1 box
+Late Night Chicken Biryani Box|Mini chicken biryani, one boiled egg, mirchi salan and raita. Built for the 11 pm hunger.|209|n|2|D,E,P,Z|1|cb|n,c|1 box
+Mirchi Ka Salan|Long green chillies in a tangy peanut, sesame and coconut gravy with tamarind. The classic biryani partner.|129|v|2|P,Z|1|sd|-|200 ml
+Bagara Baingan|Small brinjals simmered in a peanut, sesame and tamarind gravy, Hyderabadi style.|139|v|2|P,Z|1|sd|-|200 ml
+Boondi Raita Large|Thick curd with crisp gram flour boondi, roasted cumin and coriander.|120|v|0|D|1|sd|l|250 ml
+Chicken 65 Starter|Boneless chicken marinated in chilli and curry leaves, fried crisp. Seven to eight pieces.|199|n|3|G|1|st|h,p|200 g
+Paneer 65 Starter|Paneer cubes in a red chilli batter, fried crisp with curry leaves and green chilli.|179|v|3|G,D|1|st|p|180 g
+Egg 65|Four boiled egg halves coated in spiced batter, fried and tossed with curry leaves.|135|e|3|G,E|1|st|-|4 halves
+Double Ka Meetha|Hyderabadi bread pudding of fried bread soaked in saffron milk and sugar syrup, topped with almonds.|129|v|0|G,D,T|1|ds|s|1 cup, about 150 g
+Phirni Matka|Ground rice set in reduced milk with cardamom and pistachio, chilled in a small clay pot.|125|v|0|D,T|1|ds|s|1 matka, 120 g
+Masala Chaas Bottle|Spiced buttermilk with roasted cumin, ginger, green chilli and coriander.|120|v|1|D|1|dr|l|500 ml
+
+@otb|thali-in-a-box|Thali in a Box|Koramangala|12.9311|77.6172|north indian,south indian,bengali,jain|20|15|11:00|23:00|Complete small meals packed in one box: dal, sabzi, rice or rotis and a little something sweet.
+North Indian Mini Thali|Dal tadka, seasonal sabzi, jeera rice, two phulkas, salad and a gulab jamun in one box.|169|v|1|G,D|1|cb|c|1 box
+Rajma Chawal Box|Kidney beans slow cooked in onion-tomato masala, with steamed rice, onion salad and a pickle.|149|v|1|-|1|cb|c|1 box, about 450 g
+Chole Chawal Box|Punjabi chickpea curry with tea-leaf colour and amchur, with jeera rice and onion salad.|145|v|2|-|1|cb|c|1 box, about 450 g
+Dal Makhani Rice Box|Black urad dal and rajma slow cooked with butter and cream, with jeera rice and a phulka.|175|v|1|G,D|1|cb|c,n|1 box
+Paneer Butter Masala Box|Paneer in tomato butter gravy with jeera rice, two phulkas and onion salad.|199|v|1|G,D,T|1|cb|c,n|1 box
+Chicken Curry Rice Box|Homestyle bone-in chicken curry with steamed rice, two phulkas and onion salad.|215|n|2|G|1|cb|c,n|1 box, 3 chicken pieces
+Egg Curry Rice Box|Two boiled eggs in onion-tomato gravy with steamed rice, a phulka and salad.|165|e|2|G,E|1|cb|c|1 box, 2 eggs
+South Indian Mini Meals|Sambar, rasam, poriyal, kootu, curd, rice, papad and a spoon of payasam.|159|v|2|D|1|cb|c|1 box
+Curd Rice and Pickle Box|Soft curd rice tempered with mustard seeds, curry leaves and ginger, with lime pickle and a papad.|120|v|1|D,M|1|mn|l,c|1 box, about 400 g
+Sambar Rice Box|Bisi-style rice and toor dal cooked with sambar spices and vegetables, with a papad and raita.|139|v|2|D|1|mn|c|1 box, about 450 g
+Lemon Rice and Poriyal Box|Turmeric lemon rice with peanuts and curry leaves, beans poriyal and curd.|135|v|1|D,P,M|1|cb|l|1 box
+Jain Mini Thali|Dal, cabbage and peas sabzi, rice, two phulkas and a sweet, all with no onion, garlic or root vegetables.|175|vj|1|G,D|1|cb|-|1 box
+Jain Paneer Rice Box|Paneer in a tomato and cashew gravy, with jeera rice and a phulka. No onion, garlic or root vegetables.|189|vj|1|G,D,T|1|cb|-|1 box
+Jain Moong Dal Khichdi|Yellow moong dal and rice cooked soft with ghee, cumin and turmeric, with papad and kadhi. No onion or garlic.|139|vj|0|D|1|mn|l,c|1 bowl, about 400 g
+Bengali Fish Curry Box|Rohu fish steak in a light mustard and nigella jhol with potato, steamed rice and dal.|219|n|2|F,M|1|cb|n|1 box, 1 fish piece
+Bengali Veg Box|Masoor dal, aloo posto, begun bhaja and rice, with a little tomato chutney.|169|v|1|-|1|cb|c|1 box
+Kadhi Chawal Box|Gram flour and curd kadhi with fried pakoras, over steamed rice with a pickle.|140|v|1|D|1|cb|c|1 box, about 450 g
+Dal Khichdi Box|Moong and toor dal khichdi with ghee, served with papad, pickle and curd.|135|v|1|D|1|mn|l,c|1 bowl, about 400 g
+Aloo Paratha Meal|Two stuffed potato parathas with butter, curd and mango pickle.|149|v|1|G,D|1|mn|b,c|2 parathas
+Chicken Keema Pav Box|Spiced minced chicken with peas, two buttered pav and chopped onion and lime.|199|n|2|G,D|1|mn|n|1 box, 2 pav
+Extra Phulka Pair|Two soft whole-wheat phulkas, lightly brushed with ghee.|120|v|0|G,D|1|br|-|2 phulkas
+Jeera Rice|Basmati rice tempered with cumin and ghee.|125|v|0|D|1|ri|-|1 box, about 300 g
+Dal Tadka Bowl|Yellow toor and moong dal with a cumin, garlic and red chilli tadka.|129|v|1|D|1|sd|c|300 ml
+Gulab Jamun Pair|Two warm khoya gulab jamun in cardamom sugar syrup.|120|v|0|G,D|1|ds|s|2 pieces
+Sweet Lassi|Thick churned curd with sugar and a pinch of cardamom.|125|v|0|D|1|dr|s|300 ml
+
+@opb|protein-bowl-lab|Protein Bowl Lab|Koramangala|12.9356|77.6198|healthy,bowls,salads|15|10|10:00|23:00|High-protein bowls built for one, with the protein grams counted honestly on each dish.
+Grilled Chicken Rice Bowl|Grilled chicken breast over brown rice with sautéed greens, cucumber and a mint yoghurt dressing. About 32 g protein.|215|n|1|D|1|mn|h,l|1 bowl, 120 g chicken
+Tandoori Chicken Quinoa Bowl|Tandoori chicken tikka on red quinoa with onion, tomato and mint chutney. About 30 g protein.|219|n|2|D|1|mn|h|1 bowl, 110 g chicken
+Peri Peri Chicken Bowl|Peri peri grilled chicken on herbed rice with charred corn, capsicum and lettuce. About 30 g protein.|209|n|2|-|1|mn|h|1 bowl, 110 g chicken
+Chicken Keema Millet Bowl|Lean chicken mince cooked with peas, over foxtail millet with cucumber raita. About 28 g protein.|199|n|2|D|1|mn|h|1 bowl
+Egg Bhurji Brown Rice Bowl|Four-egg masala bhurji over brown rice with sautéed spinach. About 26 g protein.|169|e|2|E|1|mn|h,b|1 bowl, 4 eggs
+Boiled Egg and Chickpea Bowl|Three boiled eggs, spiced chickpeas, cucumber, tomato and lettuce with lemon dressing. About 25 g protein.|159|e|1|E|1|mn|h,l|1 bowl, 3 eggs
+Masala Omelette Bowl|Three-egg masala omelette sliced over red rice with a tomato and onion salad. About 21 g protein.|145|e|2|E|1|mn|h,b|1 bowl, 3 eggs
+Paneer Tikka Bowl|Grilled paneer tikka over brown rice with onion, capsicum and mint yoghurt. About 24 g protein.|199|v|2|D|1|mn|h|1 bowl, 100 g paneer
+Paneer Bhurji Millet Bowl|Crumbled paneer cooked with tomato and green chilli over little millet, with sautéed greens. About 22 g protein.|189|v|2|D|1|mn|h|1 bowl, 100 g paneer
+Soya Chunk Masala Bowl|Soya chunks in a dry masala over brown rice with cucumber and onion. About 27 g protein. Vegan.|149|v|2|S|1|mn|h|1 bowl
+Tofu Teriyaki Bowl|Pan-seared tofu in a soy and jaggery glaze over brown rice with broccoli and sesame. About 20 g protein. Vegan.|179|v|1|G,S,Z|1|mn|h|1 bowl, 120 g tofu
+Chana Masala Quinoa Bowl|Spiced chickpea masala over quinoa with onion, tomato and coriander. About 18 g protein. Vegan.|155|v|2|-|1|mn|h|1 bowl
+Rajma Brown Rice Bowl|Kidney bean curry over brown rice with a lemon onion salad. About 17 g protein. Vegan.|145|v|1|-|1|mn|h,c|1 bowl
+Moong Sprout Power Bowl|Steamed moong sprouts, paneer cubes, cucumber, tomato and pomegranate with chaat masala. About 20 g protein.|165|v|1|D|1|mn|h,l|1 bowl
+Grilled Chicken Salad|Grilled chicken breast, lettuce, cucumber, cherry tomato and sweet corn with a lemon herb dressing. About 30 g protein.|209|n|0|-|1|mn|h,l|1 bowl, 120 g chicken
+Paneer and Chickpea Salad|Paneer cubes and chickpeas with lettuce, cucumber, onion and a mint dressing. About 22 g protein.|179|v|1|D|1|mn|h,l|1 bowl
+Chicken Wrap with Greens|Grilled chicken, lettuce and hung curd dip rolled in a whole-wheat roti. About 28 g protein.|185|n|1|G,D|1|mn|h|1 wrap
+Chicken Breast Add-on|One extra grilled chicken breast portion, sliced. About 25 g protein.|135|n|1|-|1|sd|h|100 g
+Boiled Egg Add-on|Three boiled eggs, halved, with salt and pepper on the side. About 18 g protein.|120|e|0|E|1|sd|h|3 eggs
+Roasted Chana Chaat|Roasted black chana with onion, tomato, green chilli and lime. About 12 g protein. Vegan.|120|v|1|-|1|st|h,l|1 cup
+Chicken Tikka Bites|Six pieces of chicken breast tikka from the tandoor with mint chutney. About 24 g protein.|179|n|2|D|1|st|h|6 pieces
+Peanut Butter Banana Smoothie|Banana, peanut butter, oats and milk blended thick. About 15 g protein.|159|v|0|P,D,G|1|dr|h|400 ml
+Whey-free Soy Milk Smoothie|Soy milk blended with banana, dates and cocoa. About 12 g protein. Vegan.|149|v|0|S|1|dr|h|400 ml
+Greek Yoghurt Berry Cup|Thick hung yoghurt layered with mixed berry compote and roasted seeds. About 14 g protein.|139|v|0|D|1|ds|h,l|1 cup, 200 g
+Double Protein Chicken and Egg Bowl|Grilled chicken and two boiled eggs over brown rice with greens. About 40 g protein.|220|n|1|E|1|mn|h|1 large bowl
+
+@ood|odia-dalma-ghar|Odia Rosei|Koramangala|12.9283|77.6293|odia,homestyle|20|10|11:30|22:30|Odia home kitchen food for one: dalma, pakhala, santula and mustard fish, cooked the way it is in Bhubaneswar.
+Dalma Bhata|Toor dal cooked with raw papaya, pumpkin and brinjal, finished with roasted cumin and ghee, with steamed rice.|149|v|1|D|1|cb|c|1 box
+Dalma Bhata with Aloo Bhaja|Dalma with steamed rice and crisp julienned potato fry.|165|v|1|D|1|cb|c|1 box
+Pakhala Bhata Thali|Fermented water rice with curd, roasted cumin and mint, with badi chura, aloo bharta and saga bhaja.|169|v|1|D|1|cb|l|1 box
+Dahi Pakhala Bowl|Cooked rice soaked in water and curd with ginger, green chilli and curry leaves, served cool.|129|v|1|D|1|mn|l|1 bowl, about 450 g
+Santula with Rice|Mild Odia vegetable stew of papaya, pumpkin, potato and brinjal with a light panch phoron tempering, with rice.|139|v|0|D,M|1|cb|l|1 box
+Machha Besara for One|Rohu fish pieces cooked in a mustard paste gravy with green chilli and turmeric, with steamed rice.|215|n|2|F,M|1|cb|n|1 box, 2 fish pieces
+Machha Jhola Bhata|Light Odia fish curry of rohu with potato and tomato, with steamed rice.|205|n|2|F|1|cb|n,c|1 box, 2 fish pieces
+Prawn Coconut Curry Mini|Small prawns in a coconut milk and mild spice gravy, with steamed rice.|220|n|1|H|1|cb|n|1 box, about 6 prawns
+Mansa Tarkari Bhata|Bone-in goat mutton curry with potato, slow cooked, with steamed rice. A small portion.|220|n|2|-|1|cb|n,c|1 box, 3 pieces
+Chicken Kasa Bhata|Dry roasted Odia chicken curry with onion and whole spices, with steamed rice.|199|n|2|-|1|cb|n|1 box, 3 pieces
+Anda Tarkari Bhata|Two boiled eggs in onion-tomato curry with potato, with steamed rice.|155|e|2|E|1|cb|c|1 box, 2 eggs
+Chhena Tarkari Bhata|Fresh chhena dumplings in a tomato and cumin curry with potato, with steamed rice.|175|v|1|D|1|cb|c|1 box
+Besara Mixed Veg|Seasonal vegetables cooked in a mustard paste with turmeric. A side for rice.|135|v|1|M|1|sd|-|250 ml
+Saga Bhaja|Red amaranth leaves stir-fried with garlic and dry red chilli.|120|v|1|-|1|sd|l|1 cup
+Aloo Bharta Odia Style|Mashed potato with raw mustard oil, onion, green chilli and coriander.|120|v|1|M|1|sd|-|1 cup
+Baigana Poda|Fire-roasted brinjal mashed with mustard oil, onion and green chilli.|125|v|2|M|1|sd|-|1 cup
+Badi Chura|Crushed sun-dried lentil badi fried crisp and mixed with onion, garlic and mustard oil.|120|v|1|M|1|sd|-|1 small cup
+Ghanta Tarkari|Mixed vegetable and white chickpea curry, a festival dish from Odia temple kitchens, with rice.|159|v|1|-|1|cb|c|1 box
+Odia Khichdi with Dalma|Temple-style rice and moong dal khichdi with ghee and ginger, with a cup of dalma.|149|v|0|D|1|mn|c|1 bowl, about 450 g
+Bara Ghuguni|Two crisp urad dal vadas with yellow pea curry, onion and sev. Cuttack street breakfast.|125|v|2|G|1|mn|b|2 vadas, 1 cup ghuguni
+Piaji|Six onion and lentil fritters, fried crisp, with green chilli.|120|v|2|-|1|st|-|6 pieces
+Machha Bhaja|Two pieces of rohu marinated in turmeric and chilli, shallow fried in mustard oil.|169|n|2|F,M|1|st|-|2 pieces
+Chhena Poda Slice|Odia baked cheese dessert of chhena, sugar and cardamom, caramelised on the outside.|135|v|0|D|1|ds|s|1 slice, about 120 g
+Rasabali Pair|Two flattened fried chhena discs soaked in thickened cardamom milk.|145|v|0|G,D|1|ds|s|2 pieces
+Pana|Odia summer drink of bael, jaggery, curd and black pepper.|120|v|0|D|1|dr|l|400 ml
+
+@ocb|chai-bun-tapri|Chai & Bun Tapri|Koramangala|12.9339|77.6264|chai,street food,snacks|10|10|07:00|02:00|Cutting chai, buttered buns and hot snacks from 7 am to 2 am, priced for a break, not a feast.
+Cutting Chai Flask|Strong ginger and cardamom tea boiled with milk and sugar, in a flask for four cutting glasses.|120|v|0|D|1|dr|b,c|4 cups, 400 ml
+Masala Chai Flask|Milk tea boiled with ginger, clove, cinnamon and black pepper, in a flask.|129|v|1|D|1|dr|b,c|4 cups, 400 ml
+Lemongrass Chai Flask|Milk tea brewed with lemongrass and mint.|129|v|0|D|1|dr|c|4 cups, 400 ml
+Bun Maska Chai Combo|Two soft buns split and buttered, with a flask of cutting chai.|159|v|0|G,D|1|cb|b,c|2 buns, 400 ml chai
+Bun Maska Jam|Two soft buns with salted butter and mixed fruit jam.|120|v|0|G,D|1|st|b,s|2 buns
+Bun Omelette|Two-egg masala omelette with onion and green chilli in a buttered bun.|135|e|2|G,D,E|1|mn|b|1 bun
+Double Egg Bun Bhurji|Masala egg bhurji with two buttered buns.|149|e|2|G,D,E|1|mn|b,n|2 buns, 3 eggs
+Samosa Chai Combo|Two Punjabi potato samosas with mint chutney and a flask of cutting chai.|159|v|1|G,D|1|cb|c|2 samosas, 400 ml chai
+Samosa Pair with Chole|Two samosas broken over hot chole, topped with onion, curd and chutneys.|149|v|2|G,D|1|mn|c|1 plate
+Kanda Bhaji Plate|Crisp onion fritters in gram flour with fried green chillies and green chutney.|125|v|2|-|1|st|c|1 plate, about 10 pieces
+Kanda Bhaji Chai Combo|A plate of onion bhajis with a flask of cutting chai. Rain food.|169|v|2|D|1|cb|c|1 plate, 400 ml chai
+Vada Pav Pair|Two spiced potato vadas in pav with dry garlic chutney and fried chilli.|130|v|2|G|1|mn|c|2 vada pav
+Masala Noodles Tapri Style|Instant-style wheat noodles cooked with onion, tomato, peas and a masala tastemaker.|125|v|2|G|1|mn|c,n|1 bowl
+Cheese Masala Noodles|Tapri masala noodles finished with grated cheese.|149|v|2|G,D|1|mn|c,n|1 bowl
+Egg Masala Noodles|Masala noodles tossed with a scrambled egg and spring onion.|149|e|2|G,E|1|mn|c,n|1 bowl
+Noodles and Chai Combo|A bowl of masala noodles with a flask of cutting chai. Exam night food.|179|v|2|G,D|1|cb|c,n|1 bowl, 400 ml chai
+Chicken Keema Bun|Spiced minced chicken with onion in two buttered buns.|185|n|2|G,D|1|mn|n|2 buns
+Bombay Masala Toast|Grilled sandwich of spiced potato, onion, tomato and green chutney with butter.|139|v|2|G,D|1|mn|b|1 sandwich
+Cheese Chilli Toast|Two thick toasts under cheese, green chilli and coriander, grilled.|135|v|2|G,D|1|st|-|2 slices
+Poha Plate|Flattened rice with onion, peas, peanuts, curry leaves and lime, topped with sev.|120|v|1|G,P,M|1|mn|b,l|1 plate
+Upma Plate|Rava upma with mustard seeds, curry leaves, vegetables and a little ghee.|120|v|1|G,D,M|1|mn|b|1 plate
+Misal Pav|Spicy sprouted moth bean curry with farsan, onion and lime, with two pav.|155|v|3|G|1|mn|b|1 plate, 2 pav
+Bread Pakoda|Two potato-stuffed bread slices dipped in gram flour batter and fried.|129|v|2|G|1|st|c|2 pieces
+Biscuit Pack and Chai|A flask of cutting chai with a pack of glucose biscuits for dunking.|125|v|0|G,D|1|cb|c|400 ml chai, 1 pack
+Cold Coffee Tapri Style|Instant coffee shaken with milk, sugar and ice.|139|v|0|D|1|dr|s|350 ml
+
+@ofc|filter-kaapi-bar|Filter Kaapi Bar|Koramangala|12.9374|77.6308|south indian,coffee,sweets|10|10|06:30|22:30|Decoction filter coffee, badam milk and South Indian sweets and tiffin, the Bengaluru darshini way.
+Filter Kaapi Flask|Chicory-blend decoction with frothed hot milk and sugar, in a flask for three davara tumblers.|129|v|0|D|1|dr|b,c|3 cups, 360 ml
+Strong Filter Kaapi Flask|Extra-decoction filter coffee with less milk, in a flask for three cups.|135|v|0|D|1|dr|b|3 cups, 360 ml
+Jaggery Filter Kaapi Flask|Filter coffee sweetened with jaggery instead of sugar.|139|v|0|D|1|dr|b|3 cups, 360 ml
+Cold Filter Kaapi|Chilled filter coffee decoction with milk and a little sugar over ice.|149|v|0|D|1|dr|-|400 ml
+Kaapi Frappe|Filter coffee blended with milk, ice and a scoop of vanilla ice cream.|179|v|0|D|1|dr|s|400 ml
+Hot Badam Milk|Milk simmered with ground almonds, saffron and cardamom.|139|v|0|D,T|1|dr|c|300 ml
+Cold Badam Milk|Chilled almond and saffron milk with chopped almonds.|145|v|0|D,T|1|dr|s|300 ml
+Rava Kesari|Semolina cooked in ghee with sugar, saffron and cardamom, with cashews and raisins.|129|v|0|G,D,T|1|ds|s|1 cup, 150 g
+Mysore Pak Box|Gram flour, ghee and sugar fudge, the soft melt-in-mouth kind.|179|v|0|D|1|ds|s|4 pieces, 160 g
+Kesari Bath and Coffee Combo|A cup of rava kesari with a flask of filter kaapi.|199|v|0|G,D,T|1|cb|s,b|1 cup kesari, 360 ml coffee
+Chow Chow Bath|Half khara bath and half kesari bath on one plate, with coconut chutney.|149|v|1|G,D,T|1|mn|b|1 plate
+Khara Bath|Rava upma with vegetables, green chilli, curry leaves and ghee, with coconut chutney.|125|v|1|G,D,M|1|mn|b|1 plate
+Idli Vada Plate|Two idlis and one medu vada with sambar and coconut chutney.|135|v|1|-|1|mn|b|3 pieces
+Mini Idli Sambar Bowl|Fourteen mini idlis soaked in sambar with ghee and podi.|149|v|1|D,Z|1|mn|b,c|1 bowl
+Masala Dosa|Crisp rice dosa with potato palya, coconut chutney and sambar.|139|v|1|D|1|mn|b|1 dosa
+Benne Dosa|Davangere-style soft dosa cooked with butter, with potato palya and chutney.|159|v|1|D|1|mn|b,c|1 dosa
+Rava Onion Dosa|Lacy semolina dosa with onion, green chilli and cumin, with chutney and sambar.|155|v|2|G|1|mn|b|1 dosa
+Ghee Pongal|Rice and moong dal cooked soft with ghee, black pepper, cumin and cashew, with chutney and sambar.|145|v|1|D,T|1|mn|b,c|1 bowl
+Bisi Bele Bath|Rice, toor dal and vegetables cooked with bisi bele powder and ghee, with boondi.|149|v|2|D|1|mn|c|1 bowl, about 400 g
+Tiffin and Kaapi Combo|Two idlis, one vada and a flask of filter kaapi.|199|v|1|D|1|cb|b|3 pieces, 360 ml coffee
+Dosa and Kaapi Combo|Masala dosa with chutney and sambar and a flask of filter kaapi.|209|v|1|D|1|cb|b|1 dosa, 360 ml coffee
+Medu Vada Pair|Two crisp urad dal vadas with coconut chutney and sambar.|120|v|1|-|1|st|b|2 vadas
+Mangalore Buns|Two sweet banana and maida puris, soft inside, with coconut chutney.|125|v|0|G|1|st|b,s|2 buns
+Dharwad Peda|Caramelised milk khoa sweets from Dharwad.|159|v|0|D|1|ds|s|4 pieces, 120 g
+Payasam Cup|Vermicelli cooked in milk with ghee, cardamom, cashews and raisins.|125|v|0|G,D,T|1|ds|s|200 ml
+
+@omt|mithai-mandir|Mithai Mandir|Koramangala|12.9302|77.6334|sweets,mithai|10|15|09:00|23:00|Indian sweets in small honest boxes, made fresh each morning. Jain-safe sweets are marked.
+Gulab Jamun Box|Khoya gulab jamun fried slow and soaked in cardamom sugar syrup.|129|v|0|G,D|1|ds|s|4 pieces
+Kala Jamun Box|Darker, deep-fried khoya jamun with a firmer crust, in syrup.|139|v|0|G,D|1|ds|s|4 pieces
+Rasgulla Box|Soft spongy chhena balls in light sugar syrup.|135|v|0|D|1|ds|s|4 pieces
+Rasmalai Box|Flattened chhena discs in saffron and cardamom thickened milk with pistachio.|199|v|0|D,T|1|ds|s|3 pieces
+Kaju Katli 4-piece|Cashew and sugar fudge diamonds with silver leaf. Made with no onion, garlic or root vegetables.|169|vj|0|T|1|ds|s|4 pieces, 80 g
+Kaju Katli 8-piece|Double box of cashew katli diamonds.|220|vj|0|T|1|ds|s,p|8 pieces, 160 g
+Jalebi Quarter Kilo|Crisp saffron jalebis fried in ghee and soaked in sugar syrup.|149|vj|0|G,D|1|ds|s|250 g
+Jalebi with Rabri|Hot jalebis with a cup of chilled rabri.|189|vj|0|G,D|1|ds|s|150 g jalebi, 100 g rabri
+Rabri Cup|Milk slow reduced with sugar and cardamom, layered with its own cream.|159|vj|0|D|1|ds|s|1 cup, 150 g
+Motichoor Laddoo Box|Fine gram flour boondi laddoos made with ghee and melon seeds.|149|vj|0|D|1|ds|s|4 pieces
+Besan Laddoo Box|Roasted gram flour, ghee and sugar laddoos with cardamom.|145|vj|0|D|1|ds|s|4 pieces
+Dry Fruit Laddoo Box|Dates, figs, almonds, cashews and pistachios pressed into laddoos, no added sugar.|215|vj|0|T|1|ds|s|4 pieces
+Milk Cake Box|Grainy, caramelised milk fudge.|165|vj|0|D|1|ds|s|4 pieces, 160 g
+Kalakand Box|Soft milk and chhena fudge with cardamom and pistachio.|175|vj|0|D,T|1|ds|s|4 pieces, 160 g
+Soan Papdi Box|Flaky gram flour and ghee sweet with cardamom and pistachio.|125|vj|0|G,D,T|1|ds|s|6 pieces
+Malai Chop|Chhena slabs filled with sweet malai and pistachio.|179|v|0|D,T|1|ds|s|3 pieces
+Chum Chum Box|Oval chhena sweets in syrup, rolled in desiccated coconut.|159|v|0|D|1|ds|s|4 pieces
+Mishti Doi Cup|Bengali sweet set curd made with caramelised sugar, in a clay cup.|129|v|0|D|1|ds|s|1 cup, 150 g
+Gajar Halwa Cup|Carrot slow cooked in milk and ghee with sugar and cashews.|149|v|0|D,T|1|ds|s,c|1 cup, 150 g
+Moong Dal Halwa Cup|Moong dal roasted long in ghee, cooked with milk and sugar, with almonds.|169|vj|0|D,T|1|ds|s,c|1 cup, 150 g
+Shahi Tukda|Fried bread soaked in saffron syrup and topped with rabri and pistachio.|179|v|0|G,D,T|1|ds|s|2 pieces
+Kesar Pista Kulfi Pair|Two stick kulfis of slow-reduced milk with saffron and pistachio.|139|vj|0|D,T|1|ds|s|2 kulfis
+Samosa and Jalebi Combo|Two potato samosas with green chutney and 100 g of hot jalebi.|169|v|1|G,D|1|cb|c|2 samosas, 100 g jalebi
+Kachori Sabzi Plate|Two crisp dal kachoris with spicy potato sabzi.|149|v|2|G|1|mn|b|2 kachoris
+Thandai Glass|Chilled milk with almonds, fennel, melon seeds, rose and pepper.|145|vj|0|D,T|1|dr|s|300 ml
+
+@ofb|fruit-bowl-and-smoothie|Fruit Bowl & Smoothie|Koramangala|12.9251|77.6219|healthy,juices,salads|10|10|07:00|22:00|Cut-to-order fruit bowls, smoothies, sprout chaats and chia puddings. Fruit is cut when you order.
+Seasonal Fruit Bowl|Today's cut fruit: papaya, watermelon, pineapple, banana and pomegranate, with a lime wedge.|139|vj|0|-|1|mn|l,b|1 bowl, 350 g
+Exotic Fruit Bowl|Kiwi, dragon fruit, blueberries, apple and pomegranate.|215|vj|0|-|1|mn|l|1 bowl, 300 g
+Fruit Bowl with Curd and Granola|Seasonal fruit over thick curd, topped with oat granola and seeds.|179|v|0|G,D,T|1|mn|l,b|1 bowl, 350 g
+Fruit Chaat|Cut fruit tossed with chaat masala, black salt, lime and mint.|135|vj|1|-|1|st|l|1 bowl, 300 g
+Papaya and Lime Bowl|Ripe papaya cubes with lime and a little black salt.|120|vj|0|-|1|st|l,b|1 bowl, 300 g
+Watermelon Feta Bowl|Watermelon cubes with crumbled feta, mint and a drizzle of olive oil.|169|v|0|D|1|st|l|1 bowl, 300 g
+Moong Sprouts Chaat|Steamed moong sprouts with onion, tomato, cucumber, lime and chaat masala.|125|v|1|-|1|mn|l,h|1 bowl, 250 g
+Mixed Sprouts and Pomegranate Chaat|Moong, chana and moth sprouts with pomegranate, cucumber and lemon.|139|v|1|-|1|mn|l,h|1 bowl, 250 g
+Chickpea and Corn Salad Bowl|Chickpeas, sweet corn, cucumber, tomato and lime with fresh coriander.|149|vj|1|-|1|mn|l,h|1 bowl, 300 g
+Mango Chia Pudding|Chia seeds set in coconut milk with Alphonso mango pulp. Vegan.|159|vj|0|-|1|ds|l,s|1 jar, 200 g
+Cocoa Chia Pudding|Chia set in almond milk with cocoa and dates, topped with banana. Vegan.|165|vj|0|T|1|ds|l,s|1 jar, 200 g
+Berry Chia Pudding|Chia set in milk with mixed berry compote.|169|vj|0|D|1|ds|l,s|1 jar, 200 g
+Banana Oat Smoothie|Banana, oats, milk and a few dates blended thick.|139|v|0|G,D|1|dr|b|400 ml
+Mango Smoothie|Ripe mango, curd and a little sugar blended. Seasonal mango or frozen pulp.|149|vj|0|D|1|dr|s|400 ml
+Strawberry Banana Smoothie|Strawberries and banana blended with curd.|159|vj|0|D|1|dr|s|400 ml
+Green Smoothie|Spinach, apple, banana, cucumber and mint with coconut water. Vegan.|155|v|0|-|1|dr|l|400 ml
+Dates and Almond Smoothie|Dates, almonds and milk blended with a pinch of cardamom.|179|vj|0|D,T|1|dr|h|400 ml
+Peanut Butter Cocoa Smoothie|Banana, peanut butter, cocoa and milk.|169|v|0|P,D|1|dr|h|400 ml
+Mixed Berry Smoothie Bowl|Thick berry and banana smoothie topped with granola, sliced banana and chia.|199|v|0|G,D,T|1|mn|l,b|1 bowl, 400 g
+Acai-style Purple Bowl|Frozen jamun and berry blend topped with kiwi, banana, granola and seeds.|219|v|0|G,T|1|mn|l,b|1 bowl, 400 g
+Fresh Watermelon Juice|Pressed watermelon with mint, no sugar added.|120|vj|0|-|1|dr|l|400 ml
+ABC Juice|Apple, beetroot and carrot pressed fresh with a little lemon.|139|v|0|-|1|dr|l|400 ml
+Sweet Lime Juice|Fresh pressed mosambi, no sugar or ice added unless you ask.|129|vj|0|-|1|dr|l|400 ml
+Fruit and Sprouts Combo|A small seasonal fruit bowl with a moong sprouts chaat.|199|v|1|-|1|cb|l,h|2 small bowls
+Smoothie and Fruit Bowl Combo|A banana oat smoothie with a small seasonal fruit bowl.|215|v|0|G,D|1|cb|l,b|400 ml, 250 g fruit
