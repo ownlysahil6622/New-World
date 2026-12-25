@@ -283,10 +283,11 @@ function findItem(what: string, rm: DishHit[]): { hit?: DishHit; alt?: DishHit }
   const breads = byPrice(rm.filter((h) => h.dish.course === "bread"));
   const name = (h: DishHit) => h.dish.name.toLowerCase();
   if (/^(?:drink|cold drink|beverage|something to drink|thanda|soft drink)$/.test(w)) {
-    return { hit: drinks.find((h) => /cola|coke|pepsi|soda|lime/.test(name(h))) ?? drinks[0] };
+    // Whole words: "chocolate" has "cola" in it (a protein shake was added for "a coke").
+    return { hit: drinks.find((h) => /\b(?:cola|coke|pepsi|soda|lime)\b/.test(name(h))) ?? drinks[0] };
   }
   if (/^(?:coke|cola|coca cola|pepsi|thums up|thumbs up|soda)$/.test(w)) {
-    const hit = drinks.find((h) => (/coke|cola/.test(w) ? /cola|coke/ : /pepsi|thums|soda/).test(name(h))) ?? drinks.find((h) => /cola|coke|pepsi|thums/.test(name(h)));
+    const hit = drinks.find((h) => (/coke|cola/.test(w) ? /\b(?:cola|coke)\b/ : /\b(?:pepsi|thums|soda)\b/).test(name(h))) ?? drinks.find((h) => /\b(?:cola|coke|pepsi|thums)\b/.test(name(h)));
     return hit ? { hit } : { alt: drinks[0] };
   }
   if (/^(?:dessert|sweet|meetha|mithai|something sweet|sweet dish)$/.test(w)) return { hit: desserts[0] };
@@ -324,7 +325,7 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
       return {
         reply: {
           text: `You're set to ${diet === "veg" ? "veg" : "eggetarian"}, so I can't add ${blocked}.`,
-          suggestions: ["Add a drink", "Add dessert"],
+          suggestions: ["Add a drink", "Something else"],
         },
       };
     }
@@ -333,14 +334,14 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
     return {
       reply: {
         text: `${missing.length > 1 ? "Neither place has" : `${m.rest} doesn't have`} ${article(edit.what)}.${alt ? ` Add ${alt.dish.name} instead?` : ""}`,
-        suggestions: alt ? [`Add ${alt.dish.name}`, "No thanks"] : ["Add a drink", "Add dessert"],
+        suggestions: alt ? [`Add ${alt.dish.name}`, "No thanks"] : ["Add a drink", "Something else"],
       },
     };
   }
   const names = [...new Set(added)];
   const say = (cards: OptionCard[]) => `Added ${names.join(" / ")}${shown.length > 1 && edited.length > 1 ? " to both" : ""}. ${totalWords(cards)}${missing.length && edited.length ? ` ${missing[0]!.rest} doesn't have ${article(edit.what)}.` : ""}`;
   const note = missing.length ? `${missing[0]!.rest} doesn't have ${article(edit.what)}. ` : "";
-  return showEdited(ctx, edited, req, people, say, ["Add dessert", "Cheaper", "Less spicy"], undefined, note);
+  return showEdited(ctx, edited, req, people, say, ["Cheaper", "Less spicy", "Something else"], undefined, note);
 }
 
 function article(what: string): string {

@@ -33,6 +33,7 @@ import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { RestaurantList } from "./restaurants";
 import { SheetVoice } from "./sheetvoice";
+import { addTurnedDown, avoidIds, cardAvoided, keepCards, keepRestaurants, readTurnedDown, removeTurnedDown, turnedDownKey, turnedDownOf, withoutTurnedDown, type TurnedDown } from "./turneddown";
 import { categoryOf } from "./swatch.ts";
 import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, greetingFor, moodsFor, MOOD_QUESTION, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
 import { DoorMoment, punctuality } from "./door";
@@ -310,6 +311,10 @@ export default function Chat() {
   const [answers, setAnswers] = useState<Record<string, AnswerState | undefined>>({});
   const [undo, setUndo] = useState<null | { key: number; msgId: string; card: OptionCard; replacementId?: string; line?: string; text: string }>(null);
   const [dismissStreak, setDismissStreak] = useState(0);
+  // Round 22 (Sahil): dishes this customer turned down, kept on this phone. Never shown again; sent on every text turn.
+  const [turnedDown, setTurnedDownState] = useState<TurnedDown[]>([]);
+  const turnedDownRef = useRef<TurnedDown[]>([]);
+  const avoidSet = new Set(turnedDown.map((e) => e.dishId));
   const [micPulse, setMicPulse] = useState(false);
   /** The mic was pressed inside a trust sheet: the spoken question is about that dish. */
   const [liveSaid, setLiveSaid] = useState("");
@@ -636,6 +641,16 @@ export default function Chat() {
       /* no saved cart */
     }
     const restored = BROWSER_BACKEND && restoreUi();
+    // Round 22: this customer's turned-down dishes; a restored transcript loses any card they refused.
+    let td: TurnedDown[] = [];
+    try {
+      td = readTurnedDown(localStorage.getItem(turnedDownKey(id)));
+    } catch {
+      /* private mode: nothing saved */
+    }
+    turnedDownRef.current = td;
+    setTurnedDownState(td);
+    if (td.length) setMsgs((all) => pruneTurnedDown(all, new Set(td.map((e) => e.dishId))));
     api.customer(id).then(
       ({ customer: c, usuals: u }) => {
         setCustomer(c);
@@ -837,7 +852,33 @@ export default function Chat() {
    * come from the conversation ("I'm allergic to peanuts") or the profile under You. Nothing claims a
    * check nobody asked for: with no allergy given, the bill says "No allergies mentioned".
    */
-  async function startNew() {
+  /**
+   * Round 22 (Carmack's bug): the in-page backend makes the customer only once the menu has downloaded
+   * (1–3 s on 4G). One start at a time; a send made meanwhile waits for it (whenCustomer), never errors.
+   */
+  const starting = useRef<Promise<boolean> | null>(null);
+  const newVisitor = useRef(false);
+  const [firstVisit, setFirstVisit] = useState(false);
+  async function startNew(): Promise<boolean> {
+    starting.current ??= startNewOnce().finally(() => {
+      starting.current = null;
+    });
+    return starting.current;
+  }
+  /** Resolves true once this phone has a customer to order as; false if making one failed (the caller offers Retry). */
+  async function whenCustomer(): Promise<boolean> {
+    if (customerId.current) return true;
+    if (starting.current) return (await starting.current) && !!customerId.current;
+    // A first visit whose start failed: a tap or Retry tries again.
+    if (newVisitor.current) return (await startNew()) && !!customerId.current;
+    return false;
+  }
+  const whenCustomerRef = useRef(whenCustomer);
+  whenCustomerRef.current = whenCustomer;
+  async function startNewOnce(): Promise<boolean> {
+    newVisitor.current = true;
+    setFirstVisit(true);
+    customerId.current = "";
     setStartFailed(false);
     try {
       const input: ProfileInput = { diet: "non_veg", allergens: [] };
@@ -851,8 +892,10 @@ export default function Chat() {
       clearLocal();
       setCustomer(c);
       boot(c.id);
+      return true;
     } catch {
       setStartFailed(true);
+      return false;
     }
   }
   /** Per-customer things on this phone: the transcript, the cart, a dismissed nudge. */
@@ -1073,8 +1116,14 @@ export default function Chat() {
   // ---------- Agent turn ----------
   const renderReply = useCallback(
     (reply0: AgentReply, fromText: boolean) => {
+      // Round 22: dishes turned down in words ("I don't want the paneer burger") are saved first, then
+      // nothing turned down is drawn (the safety net under the agent's own filter). A removed hero promotes the next.
+      if (reply0.rejected?.length) turnDownRef.current(reply0.rejected.filter((x): x is string => typeof x === "string").map((dishId) => ({ dishId, ...dishNameFor(dishId, reply0) })));
+      const net = withoutTurnedDown(reply0, new Set(turnedDownRef.current.map((e) => e.dishId)));
+      const allGone = net.removed > 0 && !net.reply.options?.length;
+      const netReply: AgentReply = net.heroGone || allGone ? { ...net.reply, spoken: undefined, ...(allGone ? { text: "Everything that fits is something you turned down. Tell me what you'd like instead, or undo one under You." } : {}) } : net.reply;
       // Round 18 review: the hero is always reply.pick (the card the line names), whatever the wire order.
-      const reply = inDisplayOrder(reply0);
+      const reply = inDisplayOrder(netReply);
       const out: NewMsg[] = [];
       // Steve: if the customer spoke, the agent answers out loud (short line only; payment is still a tap).
       const spokeToUs = byVoiceNext.current;
@@ -1148,7 +1197,7 @@ export default function Chat() {
       const closeId = close ? (sameWell?.id ?? mid()) : undefined;
       const mentionId = pointed && !sameWell ? mid() : undefined;
       // Round 16 §2: the line over an answer names the pick and its reason, never a count.
-      const answerLine = reply.options?.length && !more ? advisorLine(words, reply.options[0], !!reply.pick) : "";
+      const answerLine = reply.options?.length && !more ? advisorLine(net.heroGone ? "" : words, reply.options[0], !!reply.pick) : "";
       const lineText = asked ? asked.question || words : answerLine || (reply.answer || pointed || close ? words : firstSentence(words, hasCards));
       // A "more" batch has no serif line: its rows join the list. Round 19: unless it answers a refusal
       // ("Not the Kanda Bhaji burger, something else"): then the refusal is acknowledged in words first.
@@ -1283,7 +1332,9 @@ export default function Chat() {
     async (input0: ChatInput, echo?: string, retryOf?: string): Promise<ApiFailure | null> => {
       // Round 20: words said while a bill is on screen carry that bill, so the agent reads them against it.
       const billCtx = input0.type === "text" && !input0.bill ? billContextRef.current() : undefined;
-      const input: ChatInput = billCtx && input0.type === "text" ? { ...input0, bill: billCtx } : input0;
+      // Round 22: every text turn carries this phone's turned-down dishes (fresh on a retry too).
+      const avoid = input0.type === "text" ? avoidIds(turnedDownRef.current) : undefined;
+      const input: ChatInput = input0.type === "text" ? { ...input0, ...(billCtx ? { bill: billCtx } : {}), avoidDishIds: avoid } : input0;
       let userMsgId = retryOf;
       if (echo !== undefined && !retryOf) {
         userMsgId = mid();
@@ -1321,6 +1372,8 @@ export default function Chat() {
       const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
       try {
         if (!navigator.onLine) throw new ApiFailure(0, "network", "Offline");
+        // Round 22: a first visit's tap can come before its customer exists: think, then send (or offer Retry).
+        if (!(await whenCustomerRef.current())) throw new ApiFailure(0, "network", "No customer yet");
         await tellFresh();
         const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
         conversationId.current = res.conversationId;
@@ -1429,7 +1482,9 @@ export default function Chat() {
     requestLabel.current = text;
     sentAt.current = Date.now();
     try {
-      const input: ChatInput = { type: "text", text, ...(focus && { focus }) };
+      const avoid = avoidIds(turnedDownRef.current);
+      const input: ChatInput = { type: "text", text, ...(focus && { focus }), ...(avoid && { avoidDishIds: avoid }) };
+      if (!(await whenCustomerRef.current())) throw new ApiFailure(0, "network", "No customer yet");
       await tellFresh();
       const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
       conversationId.current = res.conversationId;
@@ -1516,6 +1571,8 @@ export default function Chat() {
   function otherKitchens(m: Extract<Msg, { kind: "dish" }>, via: "not_this" | "other_kitchens") {
     track({ type: "tap", name: `dish_card_${via}` });
     patch(m.id, "dish", () => ({ gone: true }));
+    // Round 22: "Not this" turns down this kitchen's dish; the same dish from other kitchens can still show.
+    if (via === "not_this") turnDown([{ dishId: m.dishId, name: m.info?.name, kitchen: m.info?.restaurantName }]);
     const name = m.info?.name;
     void send({ type: "text", text: name ?? "Something else" });
   }
@@ -1542,6 +1599,73 @@ export default function Chat() {
     }
   }
 
+  // ---------- Round 22: turned-down dishes (on this phone only) ----------
+  function saveTurnedDown(next: TurnedDown[]) {
+    if (next === turnedDownRef.current) return;
+    turnedDownRef.current = next;
+    setTurnedDownState(next);
+    try {
+      if (next.length) localStorage.setItem(turnedDownKey(customerId.current), JSON.stringify(next));
+      else localStorage.removeItem(turnedDownKey(customerId.current));
+    } catch {
+      /* private mode: kept for this visit only */
+    }
+  }
+  /** Save dishes as turned down and take every copy of them off the screen (a removed hero promotes the next). */
+  function turnDown(add: Array<Omit<TurnedDown, "at">>) {
+    const before = turnedDownRef.current;
+    const next = addTurnedDown(before, add);
+    if (next === before) return;
+    saveTurnedDown(next);
+    const fresh = new Set(next.filter((e) => !before.some((b) => b.dishId === e.dishId)).map((e) => e.dishId));
+    if (fresh.size) setMsgs((all) => pruneTurnedDown(all, fresh));
+    // A dish turned down in words may arrive with only its id: its name comes from the menu, for the list under You.
+    const unnamed = next.filter((e) => !e.name).map((e) => e.dishId);
+    if (unnamed.length)
+      loadCatalogue(customerId.current).then(
+        (cat) => {
+          const names: Array<Omit<TurnedDown, "at">> = [];
+          for (const r of cat.restaurants) for (const d of r.dishes) if (unnamed.includes(d.id)) names.push({ dishId: d.id, name: d.name, kitchen: r.name });
+          if (names.length) saveTurnedDown(addTurnedDown(turnedDownRef.current, names));
+        },
+        () => {},
+      );
+  }
+  const turnDownRef = useRef(turnDown);
+  turnDownRef.current = turnDown;
+  /** A turned-down id's name and kitchen, from a card already on screen or in this reply. */
+  function dishNameFor(dishId: string, r?: AgentReply): { name?: string; kitchen?: string } {
+    const cards = [...(r?.options ?? []), ...msgsRef.current.flatMap((m) => (m.kind === "options" ? m.cards : m.kind === "mention" ? [m.card] : []))];
+    for (const c of cards) {
+      const d = c.dishes.find((x) => x.dishId === dishId);
+      if (d) return { name: d.name, kitchen: c.restaurant.name };
+    }
+    for (const m of msgsRef.current) {
+      if (m.kind !== "restaurants") continue;
+      for (const c of m.cards) {
+        const d = c.topDishes.find((x) => x.dishId === dishId);
+        if (d) return { name: d.name, kitchen: c.name };
+      }
+    }
+    const known = dishIndex[dishId];
+    return known ? { name: known.name } : {};
+  }
+  function undoTurnedDown(dishId: string) {
+    track({ type: "tap", name: "turned_down_undo" });
+    saveTurnedDown(removeTurnedDown(turnedDownRef.current, dishId));
+  }
+  function clearTurnedDown() {
+    track({ type: "tap", name: "turned_down_clear" });
+    saveTurnedDown([]);
+  }
+  // "Clear my data" means all of it (feedback.tsx), the turned-down list included.
+  useEffect(() => {
+    const onClear = () => saveTurnedDown([]);
+    window.addEventListener("nw:clear-feedback", onClear);
+    return () => window.removeEventListener("nw:clear-feedback", onClear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ---------- Round 11: "Not this", a fresh pick in the same slot, and Undo (decision 0007 §2, spec §5) ----------
   async function dismissPick(msgId: string, card: OptionCard, via: DismissVia, wasHero: boolean) {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "options" }> => x.id === msgId && x.kind === "options");
@@ -1556,7 +1680,10 @@ export default function Chat() {
     try {
       const res = await api.chat(customerId.current, conversationId.current, { type: "dismiss", optionId: card.optionId }, GIVE_UP_MS);
       conversationId.current = res.conversationId;
-      r = res.reply;
+      // Round 22: nothing turned down (this card's dish included) can take the freed slot.
+      const refused = turnedDownOf(card);
+      const avoidNow = new Set([...turnedDownRef.current.map((e) => e.dishId), ...(refused ? [refused.dishId] : [])]);
+      r = withoutTurnedDown(res.reply, avoidNow).reply;
     } catch {
       // Nothing changed: the pick comes back where it was.
       if (el) {
@@ -1621,6 +1748,9 @@ export default function Chat() {
       const dup = (c: OptionCard) => c.optionId === up.optionId || (c.restaurant.id === up.restaurant.id && c.dishes[0]?.dishId === up.dishes[0]?.dishId);
       setMsgs((all) => all.map((x) => (x.kind === "options" && x.batch && x.id !== msgId && x.cards.some(dup) ? { ...x, cards: x.cards.filter((c) => !dup(c)) } : x)));
     }
+    // Round 22: the refused dish is saved on this phone; any other copy of it on screen goes too.
+    const refused = turnedDownOf(card);
+    if (refused) turnDown([refused]);
     metric({ type: "dismissed", replaced: !!next });
     if (!next) track({ type: "tap", name: "pool_exhausted" });
     setDismissStreak((n) => n + 1);
@@ -1650,6 +1780,9 @@ export default function Chat() {
       return;
     }
     const back = r.options?.[0];
+    // Round 22: Undo also takes the dish off the turned-down list.
+    const refused = turnedDownOf(u.card);
+    if (refused) saveTurnedDown(removeTurnedDown(turnedDownRef.current, refused.dishId));
     if (!back) {
       setLiveSaid(r.text);
       return;
@@ -2418,6 +2551,7 @@ export default function Chat() {
   /** "Start over": forget who this phone is and run setup again (the demo data resets too). */
   async function startOver() {
     track({ type: "tap", name: "start_over" });
+    saveTurnedDown([]);
     clearLocal();
     saveMe(null);
     await api.reset().catch(() => {});
@@ -2756,9 +2890,9 @@ export default function Chat() {
           <div className="home">
             <MoodStart
               greeting={greetingFor(customer, nowParam())}
-              moods={customer && ready !== "loading" ? moodsFor(customer, readyNow) : []}
+              moods={customer && ready !== "loading" ? moodsFor(customer, readyNow) : !customer && firstVisit ? moodsFor(null, null) : []}
               picked={moodPicked}
-              busy={busy || !customer}
+              busy={busy || (!customer && !firstVisit)}
               onMood={pickMood}
               onMic={voiceOk ? () => (setMicTried(true), voice.listening ? voice.stop() : startVoice("tap")) : undefined}
               listening={voice.listening}
@@ -2929,6 +3063,7 @@ export default function Chat() {
       {explore && (
         <Explore
           customerId={customerId.current}
+          avoid={avoidSet}
           view={explore}
           cart={cart}
           busy={shopBusy}
@@ -3123,6 +3258,9 @@ export default function Chat() {
           notes={notes}
           dishName={(id) => dishIndex[id]?.name}
           onDeleteNote={deleteNote}
+          turnedDown={turnedDown}
+          onUndoTurnedDown={undoTurnedDown}
+          onClearTurnedDown={clearTurnedDown}
           onOrders={() => {
             setSheet(null);
             openExplore({ tab: "orders" }, "you_panel");
@@ -3303,6 +3441,42 @@ function isAdvisorAsk(t: string): boolean {
 }
 
 /** Round 16: the cards of one answer that are on screen (hero + runner-ups shown so far; a batch shows all). */
+/**
+ * Round 22: the transcript without any card or restaurant dish row whose dish was turned down. A list that
+ * loses its hero promotes the next card (its line names the new hero); counts follow what is left.
+ */
+function pruneTurnedDown(all: Msg[], avoid: ReadonlySet<string>): Msg[] {
+  if (!avoid.size) return all;
+  let changed = false;
+  const out = all.map((m): Msg => {
+    if (m.kind === "options") {
+      const cards = keepCards(m.cards, avoid);
+      if (cards === m.cards) return m;
+      changed = true;
+      const heroGone = !m.batch && !!m.cards[0] && cards[0] !== m.cards[0];
+      const hero = cards[0];
+      return {
+        ...m,
+        cards,
+        ...(m.pick && !cards.some((c) => c.optionId === m.pick) ? { pick: hero?.optionId } : {}),
+        ...(m.count && cards.length < m.count ? { count: undefined } : {}),
+        ...(m.ring && !cards.some((c) => c.optionId === m.ring) ? { ring: undefined } : {}),
+        ...(heroGone ? { heroKey: hero?.optionId, whyOpen: false, line: hero ? `Then try the ${nameOf(hero)}.` : m.line } : {}),
+      };
+    }
+    if (m.kind === "restaurants") {
+      const cards = keepRestaurants(m.cards, avoid);
+      if (cards === m.cards) return m;
+      changed = true;
+      return { ...m, cards };
+    }
+    return m;
+  });
+  // A row the agent pointed at ("which is less spicy?") goes with its card.
+  const kept = out.filter((m) => !(m.kind === "mention" && cardAvoided(m.card, avoid)));
+  return changed || kept.length !== out.length ? kept : all;
+}
+
 function visibleCards(m: OptionsMsg): OptionCard[] {
   return m.batch ? m.cards : m.cards.slice(0, Math.max(1, m.shown ?? m.cards.length));
 }

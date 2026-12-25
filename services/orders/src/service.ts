@@ -1,7 +1,8 @@
 // In-memory OrdersService (docs/decisions/0002). No network, no real money.
 //
 // Design notes:
-// - Every read returns a copy, so callers can never mutate the store.
+// - Callers can never mutate the store: reads return copies, except catalogue dishes, which are frozen
+//   and shared (round 22, decision 0016: copying 12k dishes per turn was a quarter of the turn).
 // - Tracking is derived from the clock on every read (status = f(paidAt, now)).
 // - Retries are safe: placeOrder on the same quote, confirmOrder on an order already
 //   awaiting payment, and replaying the same payment outcome all return the current state.
@@ -26,7 +27,8 @@ import {
   formatRupees,
   travelMinutes,
 } from "./pricing.ts";
-import { ALLERGENS, DIETS, loadCatalogue, type Catalogue } from "./seed.ts";
+import { ALLERGENS, DIETS, DISH_KINDS, loadCatalogue, type Catalogue } from "./seed.ts";
+import { TopK, deepFreeze, intersectSorted, tokens, unionSorted } from "./menu-index.ts";
 import { checkGroupAssignments } from "./group.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
@@ -48,7 +50,10 @@ import type {
   DishHit,
   IssueKind,
   LatLng,
+  MenuCount,
+  MenuCountQuery,
   MenuSearchQuery,
+  MenuSearchResult,
   NotForMeReason,
   Order,
   OrderEvent,
@@ -105,6 +110,10 @@ export interface OrdersServiceImpl extends OrdersService {
   listRestaurants(customerId: string): Array<{ restaurant: Restaurant; distanceKm: number; openNow: boolean; inRange: boolean }>;
   /** Round 20: always present on the real service (optional only on the OrdersService contract). See types.ts. */
   listRestaurantCards(customerId: string, q?: RestaurantCardQuery): RestaurantCard[];
+  /** Round 22: the hits plus a non-enumerable `total` (see MenuSearchResult in types.ts). */
+  searchMenu(q: MenuSearchQuery): MenuSearchResult;
+  /** Round 22: always present on the real service. See OrdersService.countMenu in types.ts. */
+  countMenu(customerId: string, q?: MenuCountQuery): MenuCount;
   readonly trackingSpeed: number;
   /** Areas we deliver to (one per restaurant area), with a central point. For first-run setup. */
   listAreas(): ServiceArea[];
@@ -284,39 +293,6 @@ export function isOpenAt(openHours: { open: string; close: string }, nowMs: numb
   return o < c ? t >= o && t < c : t >= o || t < c;
 }
 
-function tokens(s: string): string[] {
-  return s
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 1)
-    .map((t) => (t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t));
-}
-
-/**
- * Round 16 review (latency): a dish's search words, worked out once. Every searchMenu call used to
- * re-tokenise the whole catalogue (2,000+ dishes), and one agent turn makes dozens of calls. Keyed by
- * dish id and re-checked against every field the words come from, so an edited dish or kitchen (or a
- * reset that reloads the catalogue) gets fresh words, and an unchanged one never pays twice.
- */
-interface DishWords { name: string; description: string; tags: string[]; rName: string; rCuisines: string[]; hay: Set<string>; nameToks: Set<string> }
-const DISH_TOKENS = new Map<string, DishWords>();
-const sameList = (a: readonly string[], b: readonly string[]) => a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
-function dishTokens(d: Dish, r: Restaurant): DishWords {
-  const hit = DISH_TOKENS.get(d.id);
-  if (hit && hit.name === d.name && hit.description === d.description && hit.rName === r.name && sameList(hit.tags, d.tags) && sameList(hit.rCuisines, r.cuisines)) return hit;
-  const e: DishWords = {
-    name: d.name,
-    description: d.description,
-    tags: [...d.tags],
-    rName: r.name,
-    rCuisines: [...r.cuisines],
-    hay: new Set(tokens([d.name, d.tags.join(" "), r.cuisines.join(" "), r.name, d.description].join(" "))),
-    nameToks: new Set(tokens(d.name + " " + d.tags.join(" "))),
-  };
-  DISH_TOKENS.set(d.id, e);
-  return e;
-}
-
 /**
  * Round 16 review (latency): a deep copy for the catalogue's plain data (dishes, kitchens: strings,
  * numbers, booleans, arrays and plain objects only). The same contract as structuredClone (the caller
@@ -356,6 +332,8 @@ function wordMatches(q: string, nameWords: readonly string[]): boolean {
 }
 
 const MAX_LOOKUP_NAME = 100;
+/** Same order as String#localeCompare (default locale), several times faster in a hot sort. */
+const collate = new Intl.Collator().compare;
 /** Words ignored in a restaurant name query ("Smash and Bun" = "Smash & Bun"). */
 const NAME_FILLER = new Set(["and", "the", "n"]);
 
@@ -643,6 +621,193 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   }
 
   // ---------------------------------------------------------------------------
+  // Round 22: menu matching over the index (searchMenu and countMenu share it, so counts and pages agree)
+  // ---------------------------------------------------------------------------
+
+  /** !dishConflict(...), without building a message or an array: the hot loop calls it 12k times. */
+  function dishFits(d: Dish, diet: Diet, excl: ReadonlySet<Allergen>, strict: { jain?: boolean; vegan?: boolean }): boolean {
+    if (DIET_RANK[d.diet] > DIET_RANK[diet]) return false;
+    for (const a of d.allergens) if (excl.has(a)) return false;
+    if (strict.jain && !d.jain) return false;
+    if (strict.vegan) {
+      if (d.diet !== "veg") return false;
+      for (const a of d.allergens) if (a === "dairy" || a === "egg") return false;
+    }
+    return true;
+  }
+
+  /** The kitchen part of a DishHit, built once per kitchen object (reset() makes new kitchens). */
+  const hitRestaurants = new WeakMap<Restaurant, DishHit["restaurant"]>();
+  function hitRestaurant(r: Restaurant): DishHit["restaurant"] {
+    let h = hitRestaurants.get(r);
+    if (!h) {
+      h = Object.freeze({
+        id: r.id, name: r.name, area: r.area, cuisines: Object.freeze([...r.cuisines]) as string[],
+        rating: r.rating, ratingCount: r.ratingCount, onTimePct: r.onTimePct, hygiene: r.hygiene,
+      });
+      hitRestaurants.set(r, h);
+    }
+    return h;
+  }
+
+  /**
+   * Round 22 (latency): a frozen copy of a kitchen, rebuilt only when setKitchenClosed swaps its hours.
+   * listRestaurants used to structuredClone all 148 kitchens (with reviews) on every call.
+   */
+  const kitchenSnaps = new WeakMap<Restaurant, { hours: Restaurant["openHours"]; snap: Restaurant }>();
+  function kitchenSnapshot(r: Restaurant): Restaurant {
+    const hit = kitchenSnaps.get(r);
+    if (hit && hit.hours === r.openHours) return hit.snap;
+    const snap = deepFreeze(plainClone(r));
+    kitchenSnaps.set(r, { hours: r.openHours, snap });
+    return snap;
+  }
+
+  /**
+   * Round 22 (latency): what this customer may eat right now, as one byte per dish (open, in range,
+   * available, diet / allergens / Jain / vegan), plus each kitchen's distance. One turn asks the menu
+   * many times with the same hard rules and different filters, so this is kept for the last few rule
+   * sets and only the query's own filters run per call. Any reset or setKitchenClosed starts it over.
+   */
+  interface FitView { fit: Uint8Array; km: Float64Array; rs: Array<Restaurant | undefined> }
+  let fitEpoch = 0;
+  const fitViews = new Map<string, FitView>();
+  function fitView(c: Customer, diet: Diet, excl: ReadonlySet<Allergen>, openNow: boolean): FitView {
+    const ix = s.cat.index;
+    const t = now();
+    const tp = c.tasteProfile;
+    const minute = Math.floor(t / 60_000);
+    const loc = c.address.location;
+    const key = `${fitEpoch}|${minute}|${loc.lat},${loc.lng}|${diet}|${[...excl].sort().join(",")}|${tp.jain ? 1 : 0}${tp.vegan ? 1 : 0}${openNow ? 1 : 0}`;
+    const hit = fitViews.get(key);
+    if (hit) return hit;
+    const n = ix.restIds.length;
+    const km = new Float64Array(n).fill(NaN);
+    const rs = new Array<Restaurant | undefined>(n);
+    for (let k = 0; k < n; k++) {
+      const r = s.cat.restaurants.get(ix.restIds[k]!);
+      if (!r) continue;
+      const d = distanceKm(r.location, loc);
+      if (d > radiusKm) continue;
+      if (openNow && !isOpenAt(r.openHours, t)) continue;
+      km[k] = d;
+      rs[k] = r;
+    }
+    const fit = new Uint8Array(ix.dishes.length);
+    for (let i = 0; i < fit.length; i++) {
+      const d = ix.dishes[i]!;
+      if (rs[ix.restOrd[i]!] && d.available && dishFits(d, diet, excl, tp)) fit[i] = 1;
+    }
+    const v = { fit, km, rs };
+    if (fitViews.size >= 16) fitViews.delete(fitViews.keys().next().value!);
+    fitViews.set(key, v);
+    return v;
+  }
+
+  interface PreparedMenu {
+    ix: Catalogue["index"];
+    tp: TasteProfile;
+    q: MenuCountQuery;
+    view: FitView;
+    /** Kitchens allowed by q.cuisines (by kitchen position), when given. */
+    rAllow?: Uint8Array;
+    qTokens: string[];
+    tags?: string[];
+    likes: string[];
+    dislikes: string[];
+    /** Candidate dish positions (ascending), or undefined for "every dish". */
+    cand?: readonly number[];
+    excludeIds?: Set<string>;
+    kinds?: Set<string>;
+  }
+
+  function prepareMenu(customerId: string, q: MenuCountQuery): PreparedMenu {
+    const c = mustCustomer(customerId);
+    const tp = c.tasteProfile;
+    const ix = s.cat.index;
+    // Hard rules from the profile; the query can only tighten them.
+    const diet = stricterDiet(tp.diet, q.diet);
+    const excl = new Set<Allergen>([...tp.allergens, ...(q.excludeAllergens ?? [])]);
+    const view = fitView(c, diet, excl, q.openNow ?? true);
+    let rAllow: Uint8Array | undefined;
+    if (q.cuisines?.length) {
+      const cuisines = q.cuisines.map((x) => x.toLowerCase());
+      rAllow = new Uint8Array(ix.restIds.length);
+      view.rs.forEach((r, k) => {
+        if (r && r.cuisines.some((x) => cuisines.includes(x))) rAllow![k] = 1;
+      });
+    }
+    const qTokens = q.text ? tokens(q.text) : [];
+    // Kinds: `kind` and `kinds` both apply when both are given.
+    let kinds: Set<string> | undefined;
+    if (q.kinds?.length) kinds = new Set(q.kinds);
+    if (q.kind !== undefined) kinds = kinds ? (kinds.has(q.kind) ? new Set([q.kind]) : new Set()) : new Set([q.kind]);
+    // Candidates: intersect the posting lists we have (text words: any word; kinds: any; courses: any).
+    const lists: (readonly number[])[] = [];
+    if (qTokens.length) lists.push(unionSorted(qTokens.map((tk) => ix.byToken.get(tk) ?? [])));
+    if (kinds) lists.push(unionSorted([...kinds].map((k) => ix.byKind.get(k) ?? [])));
+    if (q.courses?.length) lists.push(unionSorted(q.courses.map((k) => ix.byCourse.get(k) ?? [])));
+    let cand: readonly number[] | undefined;
+    if (lists.length) {
+      lists.sort((a, b) => a.length - b.length);
+      cand = lists[0]!;
+      for (let k = 1; k < lists.length && cand.length; k++) cand = intersectSorted(cand, lists[k]!);
+    }
+    return {
+      ix, tp, q, view, rAllow, qTokens, cand, kinds,
+      tags: q.tags?.length ? q.tags.map((x) => x.toLowerCase()) : undefined,
+      likes: tp.likes.flatMap(tokens),
+      dislikes: tp.dislikes.flatMap(tokens),
+      excludeIds: q.excludeDishIds?.length ? new Set(q.excludeDishIds) : undefined,
+    };
+  }
+
+  /** Calls `fn` for every dish that passes every filter, with searchMenu's score (higher first). */
+  function eachMatch(m: PreparedMenu, fn: (i: number, r: Restaurant, km: number, score: number) => void): void {
+    const { ix, q, tp, qTokens, tags, likes, dislikes, kinds, excludeIds, rAllow } = m;
+    const { fit, km, rs } = m.view;
+    const restOrd = ix.restOrd;
+    const courses = q.courses?.length ? q.courses : undefined;
+    const { style, crust, size, jain, minSpice, maxSpice, maxPricePaise } = q;
+    const n = m.cand ? m.cand.length : ix.dishes.length;
+    for (let j = 0; j < n; j++) {
+      const i = m.cand ? m.cand[j]! : j;
+      if (!fit[i]) continue;
+      const k = restOrd[i]!;
+      if (rAllow && !rAllow[k]) continue;
+      const d = ix.dishes[i]!;
+      // The cheap filters first (round 16 review, latency).
+      if (courses && !courses.includes(d.course)) continue;
+      if (kinds && !(d.kind && kinds.has(d.kind))) continue;
+      if (style !== undefined && d.style !== style) continue;
+      if (crust !== undefined && d.crust !== crust) continue;
+      if (size !== undefined && d.size !== size) continue;
+      if (jain && !d.jain) continue;
+      if (minSpice !== undefined && d.spiceLevel < minSpice) continue;
+      if (maxSpice !== undefined && d.spiceLevel > maxSpice) continue;
+      if (maxPricePaise !== undefined && d.pricePaise > maxPricePaise) continue;
+      if (excludeIds?.has(d.id)) continue;
+      if (tags && !d.tags.some((x) => tags.includes(x))) continue;
+      const w = ix.words[i]!;
+      let score = 0;
+      if (qTokens.length) {
+        let matched = 0;
+        for (const tk of qTokens) {
+          if (w.nameToks.has(tk)) (matched++, (score += 10));
+          else if (w.hay.has(tk)) (matched++, (score += 4));
+        }
+        if (matched === 0) continue;
+      }
+      if (likes.length && likes.some((l) => w.hay.has(l))) score += 3;
+      if (dislikes.length && dislikes.some((l) => w.hay.has(l))) score -= 5;
+      score -= Math.abs(d.spiceLevel - tp.spiceLevel);
+      const dk = km[k]!;
+      score -= dk * 0.3;
+      fn(i, rs[k]!, dk, score);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Order lifecycle (derived from the clock)
   // ---------------------------------------------------------------------------
 
@@ -836,69 +1001,41 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   const service: OrdersServiceImpl = {
     trackingSpeed: speed,
 
-    searchMenu(q: MenuSearchQuery): DishHit[] {
+    searchMenu(q: MenuSearchQuery): MenuSearchResult {
       if (!q || typeof q.customerId !== "string") throw new OrdersError("bad_request", "customerId is required.");
-      const c = mustCustomer(q.customerId);
-      const tp = c.tasteProfile;
-      // Hard rules from the profile; the query can only tighten them.
-      const diet = stricterDiet(tp.diet, q.diet);
-      const excluded = new Set<Allergen>([...tp.allergens, ...(q.excludeAllergens ?? [])]);
-      const exclList = [...excluded];
-      const openNow = q.openNow ?? true;
+      const m = prepareMenu(q.customerId, q);
       const limit = Math.max(1, Math.min(50, Math.floor(q.limit ?? 20)));
-      const qTokens = q.text ? tokens(q.text) : [];
-      const cuisines = q.cuisines?.map((x) => x.toLowerCase());
-      const tags = q.tags?.map((x) => x.toLowerCase());
-      const likes = tp.likes.flatMap(tokens);
-      const dislikes = tp.dislikes.flatMap(tokens);
-      const t = now();
+      const perR = q.maxPerRestaurant === undefined ? 0 : Math.max(1, Math.floor(q.maxPerRestaurant));
+      type Scored = { i: number; score: number; km: number; r: Restaurant };
+      const cmp = (a: Scored, b: Scored) => b.score - a.score || collate(m.ix.dishes[a.i]!.id, m.ix.dishes[b.i]!.id);
+      const top = new TopK<Scored>(limit, cmp);
+      const byR = perR ? new Map<string, TopK<Scored>>() : undefined;
+      let total = 0;
+      eachMatch(m, (i, r, km, score) => {
+        total++;
+        const x = { i, score, km, r };
+        if (!byR) return void top.offer(x);
+        let t = byR.get(r.id);
+        if (!t) byR.set(r.id, (t = new TopK<Scored>(perR, cmp)));
+        t.offer(x);
+      });
+      if (byR) for (const t of byR.values()) for (const x of t.items) top.offer(x);
+      const hits = top.items.map(({ i, km, r }): DishHit => ({ dish: m.ix.dishes[i]!, restaurant: hitRestaurant(r), distanceKm: km }));
+      Object.defineProperty(hits, "total", { value: total, enumerable: false });
+      return hits as MenuSearchResult;
+    },
 
-      const scored: Array<{ hit: DishHit; score: number }> = [];
-      for (const r of s.cat.restaurants.values()) {
-        const km = distanceKm(r.location, c.address.location);
-        if (km > radiusKm) continue;
-        if (openNow && !isOpenAt(r.openHours, t)) continue;
-        if (cuisines?.length && !r.cuisines.some((x) => cuisines.includes(x))) continue;
-        for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
-          if (!d.available) continue;
-          // The cheap filters first (round 16 review, latency); the same dishes pass as before.
-          if (q.courses?.length && !q.courses.includes(d.course)) continue;
-          if (q.jain && !d.jain) continue;
-          if (dishConflict(d, diet, exclList, tp)) continue;
-          if (tags?.length && !d.tags.some((x) => tags.includes(x))) continue;
-          if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
-          if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
-          if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
-
-          const { hay, nameToks } = dishTokens(d, r);
-          let score = 0;
-          if (qTokens.length) {
-            let matched = 0;
-            for (const tk of qTokens) {
-              if (nameToks.has(tk)) (matched++, (score += 10));
-              else if (hay.has(tk)) (matched++, (score += 4));
-            }
-            if (matched === 0) continue;
-          }
-          if (likes.some((l) => hay.has(l))) score += 3;
-          if (dislikes.some((l) => hay.has(l))) score -= 5;
-          score -= Math.abs(d.spiceLevel - tp.spiceLevel);
-          score -= km * 0.3;
-          scored.push({
-            hit: {
-              dish: d,
-              restaurant: {
-                id: r.id, name: r.name, area: r.area, cuisines: r.cuisines,
-                rating: r.rating, ratingCount: r.ratingCount, onTimePct: r.onTimePct, hygiene: r.hygiene,
-              },
-              distanceKm: km,
-            },
-            score,
-          });
-        }
-      }
-      scored.sort((a, b) => b.score - a.score || a.hit.dish.id.localeCompare(b.hit.dish.id));
-      return plainClone(scored.slice(0, limit).map((x) => x.hit));
+    countMenu(customerId: string, q: MenuCountQuery = {}): MenuCount {
+      if (typeof customerId !== "string") throw new OrdersError("bad_request", "customerId is required.");
+      if (q === null || typeof q !== "object") throw new OrdersError("bad_request", "Bad menu query.");
+      const m = prepareMenu(customerId, q);
+      let dishes = 0;
+      const kitchens = new Set<string>();
+      eachMatch(m, (_i, r) => {
+        dishes++;
+        kitchens.add(r.id);
+      });
+      return { dishes, kitchens: kitchens.size };
     },
 
     lookupDish(q: DishLookupQuery): DishLookupHit[] {
@@ -915,44 +1052,54 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const onlyOpen = q.openNow ?? true;
       const limit = Math.max(1, Math.min(50, Math.floor(q.limit ?? 10)));
       const t = now();
-
+      const ix = s.cat.index;
+      // Round 22: candidates from the name-word index (every query word must hit a name word, typos
+      // allowed), not a tokenise-everything scan of 12k names.
+      let cand: number[] | undefined;
+      for (const w of new Set(qWords)) {
+        const lists: (readonly number[])[] = [];
+        for (const [v, l] of ix.byNameWord) if (v === w || (w.length >= 5 && v.length >= 4 && within(w, v, 1))) lists.push(l);
+        const u = unionSorted(lists);
+        cand = cand ? intersectSorted(cand, u) : u;
+        if (!cand.length) return [];
+      }
+      const kitchens = new Map<string, { km: number; open: boolean } | null>();
       const exact: DishLookupHit[] = [];
       const close: DishLookupHit[] = [];
-      for (const r of s.cat.restaurants.values()) {
-        const km = distanceKm(r.location, c.address.location);
-        if (km > radiusKm) continue;
-        const open = isOpenAt(r.openHours, t);
-        if (onlyOpen && !open) continue;
-        for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
-          if (!d.available) continue;
-          const nWords = tokens(d.name);
-          const isExact = nWords.join(" ") === qKey;
-          if (!isExact && !qWords.every((w) => wordMatches(w, nWords))) continue;
-          const conflict = profileConflict(d, tp);
-          const hit: DishLookupHit = {
-            dish: d,
-            restaurant: {
-              id: r.id, name: r.name, area: r.area, cuisines: r.cuisines,
-              rating: r.rating, ratingCount: r.ratingCount, onTimePct: r.onTimePct, hygiene: r.hygiene,
-            },
-            distanceKm: km,
-            match: isExact ? "exact" : "close",
-            openNow: open,
-            ...(conflict ? { conflict } : {}),
-          };
-          (isExact ? exact : close).push(hit);
+      for (const i of cand!) {
+        const d = ix.dishes[i]!;
+        if (!d.available) continue;
+        let k = kitchens.get(d.restaurantId);
+        if (k === undefined) {
+          const r = s.cat.restaurants.get(d.restaurantId)!;
+          const km = distanceKm(r.location, c.address.location);
+          const open = isOpenAt(r.openHours, t);
+          kitchens.set(d.restaurantId, (k = km > radiusKm || (onlyOpen && !open) ? null : { km, open }));
         }
+        if (!k) continue;
+        const isExact = ix.nameWords[i]!.join(" ") === qKey;
+        const conflict = profileConflict(d, tp);
+        const hit: DishLookupHit = {
+          dish: d,
+          restaurant: hitRestaurant(s.cat.restaurants.get(d.restaurantId)!),
+          distanceKm: k.km,
+          match: isExact ? "exact" : "close",
+          openNow: k.open,
+          ...(conflict ? { conflict } : {}),
+        };
+        (isExact ? exact : close).push(hit);
       }
       const pool = exact.length ? exact : close;
+      const nWords = (h: DishLookupHit) => ix.nameWords[ix.pos.get(h.dish.id)!]!.length;
       pool.sort(
         (a, b) =>
           Number(b.openNow) - Number(a.openNow) ||
           // Close matches: fewer extra words first ("Dal Makhani" before "Dal Makhani Thali").
-          tokens(a.dish.name).length - tokens(b.dish.name).length ||
+          nWords(a) - nWords(b) ||
           a.distanceKm - b.distanceKm ||
-          a.dish.id.localeCompare(b.dish.id),
+          collate(a.dish.id, b.dish.id),
       );
-      return structuredClone(pool.slice(0, limit));
+      return pool.slice(0, limit);
     },
 
     listRestaurantCards(customerId: string, q: RestaurantCardQuery = {}): RestaurantCard[] {
@@ -960,13 +1107,17 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       if (q === null || typeof q !== "object") throw new OrdersError("bad_request", "Bad restaurant query.");
       if (q.sort !== undefined && !["nearest", "rating", "fastest"].includes(q.sort))
         throw new OrdersError("bad_request", `Unknown sort "${String(q.sort)}".`);
+      if (q.kind !== undefined && !(DISH_KINDS as readonly string[]).includes(q.kind))
+        throw new OrdersError("bad_request", `Unknown kind "${String(q.kind)}".`);
       const c = mustCustomer(customerId);
       const tp = c.tasteProfile;
       // The same hard rules as searchMenu: the profile, tightened (never loosened) by the query.
       const diet = stricterDiet(tp.diet, q.diet);
-      const exclList = [...new Set<Allergen>([...tp.allergens, ...(q.excludeAllergens ?? [])])];
+      const excl = new Set<Allergen>([...tp.allergens, ...(q.excludeAllergens ?? [])]);
       const openNow = q.openNow ?? true;
       const limit = Math.max(1, Math.min(20, Math.floor(q.limit ?? 5)));
+      const kind = q.kind;
+      const minKind = kind ? Math.max(1, Math.floor(q.minKindDishes ?? 2)) : 0;
       const form = q.dishForm ? tokens(q.dishForm)[0] : undefined;
       const formRe = form ? new RegExp(`\\b${form.replace(/[^a-z0-9]/g, "")}(?:s|es)?\\b`) : undefined;
       const kTokens = (q.keywords ?? []).flatMap((k) => (typeof k === "string" ? tokens(k) : []));
@@ -974,9 +1125,12 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         throw new OrdersError("bad_request", "name must be a short string.");
       const nameWords = q.name ? tokens(q.name).filter((w) => !NAME_FILLER.has(w)) : [];
       const t = now();
+      const ix = s.cat.index;
 
       const cards: RestaurantCard[] = [];
       for (const r of s.cat.restaurants.values()) {
+        // Round 22 specialist rule first (cheapest): a pizza place has 2+ pizzas on the menu.
+        if (kind && (ix.kindCount.get(r.id)?.get(kind) ?? 0) < minKind) continue;
         if (nameWords.length) {
           const rWords = tokens(r.name);
           if (!nameWords.every((w) => wordMatches(w, rWords))) continue;
@@ -985,9 +1139,11 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         if (km > radiusKm) continue;
         if (openNow && !isOpenAt(r.openHours, t)) continue;
         const fits: Array<{ d: Dish; score: number }> = [];
-        for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
+        for (const i of ix.byRestaurant.get(r.id) ?? []) {
+          const d = ix.dishes[i]!;
+          if (kind && d.kind !== kind) continue;
           if (!d.available) continue;
-          if (dishConflict(d, diet, exclList, tp)) continue;
+          if (!dishFits(d, diet, excl, tp)) continue;
           if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
           if (q.minPricePaise !== undefined && d.pricePaise < q.minPricePaise) continue;
           let score = 0;
@@ -997,7 +1153,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
             else continue;
           }
           if (kTokens.length) {
-            const { hay, nameToks } = dishTokens(d, r);
+            const { hay, nameToks } = ix.words[i]!;
             let matched = 0;
             for (const tk of kTokens) {
               if (nameToks.has(tk)) (matched++, (score += 10));
@@ -1013,7 +1169,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
             b.score - a.score ||
             (b.d.ordersThisWeek ?? 0) - (a.d.ordersThisWeek ?? 0) ||
             (b.d.rating ?? 0) - (a.d.rating ?? 0) ||
-            a.d.id.localeCompare(b.d.id),
+            collate(a.d.id, b.d.id),
         );
         cards.push({
           restaurantId: r.id,
@@ -1031,13 +1187,15 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           })),
         });
       }
-      const byName = (a: RestaurantCard, b: RestaurantCard) => a.name.localeCompare(b.name) || a.restaurantId.localeCompare(b.restaurantId);
+      // Round 22: a strict total order. Every sort ends on name then id, so equal kitchens never swap
+      // between calls, and the whole list is sorted before the limit (no "first N found, then sorted").
+      const byName = (a: RestaurantCard, b: RestaurantCard) => collate(a.name, b.name) || collate(a.restaurantId, b.restaurantId);
       const sort = q.sort ?? "nearest";
       cards.sort((a, b) =>
         sort === "rating"
           ? (b.rating ?? 0) - (a.rating ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0) || a.distanceKm - b.distanceKm || byName(a, b)
           : sort === "fastest"
-            ? a.eta.minMinutes - b.eta.minMinutes || a.distanceKm - b.distanceKm || byName(a, b)
+            ? a.eta.minMinutes - b.eta.minMinutes || a.eta.maxMinutes - b.eta.maxMinutes || a.distanceKm - b.distanceKm || byName(a, b)
             : a.distanceKm - b.distanceKm || byName(a, b),
       );
       return cards.slice(0, limit);
@@ -1046,12 +1204,13 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     getRestaurant(id) {
       const r = s.cat.restaurants.get(id);
       if (!r) return undefined;
-      return plainClone({ restaurant: r, dishes: s.cat.dishesByRestaurant.get(id) ?? [] });
+      // Round 22: the kitchen is copied (setKitchenClosed changes it); the dishes are the frozen shared ones.
+      return { restaurant: plainClone(r), dishes: [...(s.cat.dishesByRestaurant.get(id) ?? [])] };
     },
 
     getDish(id) {
-      const d = s.cat.dishes.get(id);
-      return d ? structuredClone(d) : undefined;
+      // Round 22: frozen, shared. Read it; never change it.
+      return s.cat.dishes.get(id);
     },
 
     getCustomer(id) {
@@ -1223,7 +1382,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       return [...s.cat.restaurants.values()]
         .map((r) => {
           const km = distanceKm(r.location, c.address.location);
-          return { restaurant: structuredClone(r), distanceKm: km, openNow: isOpenAt(r.openHours, t), inRange: km <= radiusKm };
+          return { restaurant: kitchenSnapshot(r), distanceKm: km, openNow: isOpenAt(r.openHours, t), inRange: km <= radiusKm };
         })
         .sort((a, b) => a.distanceKm - b.distanceKm || a.restaurant.name.localeCompare(b.restaurant.name));
     },
@@ -1551,11 +1710,15 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     reset() {
       s = init();
       savedHours.clear();
+      fitEpoch++;
+      fitViews.clear();
     },
 
     setKitchenClosed(restaurantId, closed) {
       const r = s.cat.restaurants.get(restaurantId);
       if (!r) throw new OrdersError("not_found", `No restaurant ${String(restaurantId)}.`);
+      fitEpoch++;
+      fitViews.clear();
       if (closed) {
         if (!savedHours.has(restaurantId)) savedHours.set(restaurantId, r.openHours);
         // A one-minute window at 03:00: closed at every hour a test or demo runs.
@@ -1577,6 +1740,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const fresh = init();
       const { [ALLERGY_AWARE]: allergyAware, ...saved } = snapshot as unknown as Omit<State, "cat"> & { [ALLERGY_AWARE]?: boolean };
       s = { ...fresh, ...saved, cat: fresh.cat };
+      fitEpoch++;
+      fitViews.clear();
       // A snapshot saved by an older build may predate a seed customer (Meera, round 3): add any
       // seed customer it lacks, so the demo picker never points at a customer that isn't there.
       // Anything that did not come back as a Map (hand-edited or corrupt storage) starts fresh.

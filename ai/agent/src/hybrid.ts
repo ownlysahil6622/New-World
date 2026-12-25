@@ -76,6 +76,15 @@ export function mergeWithLocal(model: ParsedRequest, local: ParsedRequest, prev:
   }
   if (local.maxEtaMin && (!out.maxEtaMin || local.maxEtaMin < out.maxEtaMin)) out.maxEtaMin = local.maxEtaMin;
   out.sortBy ??= local.sortBy;
+  // Round 22: the kind, its variant and size, eggless and seed tags come from the customer's own words (the model's
+  // intent has no field for them); they are hard filters, as named dish forms are.
+  if (local.kindAsk && out.kind === "order") {
+    out.kindAsk = local.kindAsk;
+    if (local.meal === "dessert") (out.meal = "dessert"), (out.light = undefined);
+  }
+  if (local.eggless) out.eggless = true;
+  if (local.needTags?.length) out.needTags = local.needTags;
+  if (local.dessertLater) out.dessertLater = true;
   if (local.budgetPaise && local.budgetPaise === out.budgetPaise) out.budgetInWords = local.budgetInWords;
   else if (out.budgetPaise) out.budgetInWords = true; // the model's figure: never echo a number the customer did not type
   out.cheapest = out.cheapest || local.cheapest || undefined;

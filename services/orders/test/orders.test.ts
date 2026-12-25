@@ -57,7 +57,7 @@ describe("seed", () => {
   test("the bundled seed is valid", () => {
     assert.deepEqual(validateSeed(seedRestaurants, seedCustomers), []);
     const { svc } = setup();
-    assert.deepEqual(svc.stats(), { restaurants: 129, dishes: 4203 });
+    assert.deepEqual(svc.stats(), { restaurants: 148, dishes: 12203 });
     assert.ok(svc.getCustomer("cus_demo"), "default UI customer exists");
     assert.ok(svc.getCustomer("cus_demo2"));
   });
@@ -343,11 +343,11 @@ describe("menu search filters", () => {
     throwsCode(() => svc.searchMenu({ customerId: "cus_nobody" }), "not_found");
   });
 
-  test("results are copies: mutating them does not change the store", () => {
+  test("results cannot change the store (round 22: dishes are frozen and shared, not copied)", () => {
     const { svc } = setup();
     const h = svc.searchMenu({ customerId: "cus_demo", limit: 1 })[0]!;
-    h.dish.allergens.push("peanut");
-    h.dish.pricePaise = 1;
+    assert.throws(() => h.dish.allergens.push("peanut"), TypeError);
+    assert.throws(() => { h.dish.pricePaise = 1; }, TypeError);
     const again = svc.getDish(h.dish.id)!;
     assert.ok(!again.allergens.includes("peanut"));
     assert.notEqual(again.pricePaise, 1);
@@ -561,8 +561,8 @@ test("listRestaurants: every restaurant, nearest first, with distance and open/i
     assert.equal(typeof x.openNow, "boolean");
     assert.equal(x.inRange, x.distanceKm <= 10);
   }
-  // Copies: changing the result never changes the catalogue.
-  list[0]!.restaurant.name = "changed";
+  // Round 22: frozen snapshots, so changing the result throws and never changes the catalogue.
+  assert.throws(() => { list[0]!.restaurant.name = "changed"; }, TypeError);
   assert.notEqual(svc.listRestaurants("cus_demo")[0]!.restaurant.name, "changed");
   assert.throws(() => svc.listRestaurants("cus_nobody"), OrdersError);
 });

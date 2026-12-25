@@ -41,6 +41,33 @@ export type Course =
   | "drink"
   | "combo";
 
+/**
+ * Round 22 (additive): what a dish IS, so the assistant can filter "pizza", "momos", "cake" exactly instead of
+ * guessing from words ("fish cake" is not cake, "Pizza Burger" is a burger). "other" when unsure.
+ */
+export type DishKind =
+  | "pizza" | "momos" | "dumpling" | "dosa" | "uttapam" | "idli" | "vada" | "noodles"
+  | "fried_rice" | "manchurian" | "chinese_other" | "soup" | "cake" | "pastry" | "cheesecake" | "brownie"
+  | "waffle" | "ice_cream" | "kulfi" | "sundae" | "sorbet" | "gelato" | "shake" | "dessert_other"
+  | "salad" | "bowl" | "burger" | "biryani" | "rice" | "curry" | "dal" | "bread"
+  | "kebab" | "dry_fry" | "roll" | "sandwich" | "pasta" | "thali" | "chaat" | "snack"
+  | "egg" | "fried_chicken" | "hot_dog" | "sushi" | "drink" | "other";
+/** Momo cooking style or dosa style, e.g. "steamed", "tandoori", "masala", "rava", "set", "ghee_roast". */
+export type DishStyle = string;
+export type PizzaCrust = "regular" | "thin" | "cheese_burst" | "pan" | "wood_fired" | "whole_wheat" | "gluten_free";
+export type DishSize = "regular" | "medium" | "large";
+
+/** Round 22 (additive): optional fields on a dish. */
+export interface DishVariantFields {
+  kind?: DishKind;
+  /** Momos: steamed | fried | pan_fried | tandoori | jhol | kurkure | chilli | afghani | butter_garlic. Dosa: masala | rava | set | paper | plain | ... */
+  style?: DishStyle;
+  crust?: PizzaCrust;
+  size?: DishSize;
+  /** Cakes and cheesecakes: weight in grams (500, 1000 ...). `serves` stays the source of truth for people. */
+  weightG?: number;
+}
+
 export type ISODateTime = string; // e.g. "2026-12-23T19:30:00.000Z"
 
 export interface LatLng {
@@ -96,7 +123,7 @@ export interface SeedRestaurant {
   dishes: SeedDish[];
 }
 
-export interface SeedDish {
+export interface SeedDish extends DishVariantFields {
   /** Stable id, "dsh_" + kebab slug, unique across the whole file. */
   id: string;
   name: string;
@@ -176,7 +203,7 @@ export interface RestaurantReview {
   text: string;
 }
 
-export interface Dish {
+export interface Dish extends DishVariantFields {
   id: string;
   restaurantId: string;
   name: string;
@@ -592,6 +619,8 @@ export interface FirstBillLines {
 }
 
 export interface AgentReply {
+  /** Round 22: dish ids the customer just turned down in words ("I don't want X"). The app saves them to avoidDishIds. */
+  rejected?: string[];
   /** Always present. Plain, short, WhatsApp-style. */
   text: string;
   /** 0 or 2 cards (1 only when just one thing fits, e.g. "the usual"). */
@@ -965,7 +994,7 @@ export interface WalletResponse {
 // POST /api/chat
 export type ChatInput =
   /** Round 11: `focus` is set while a trust sheet is open (decision 0007 §1.6). Old clients omit it. */
-  | { type: "text"; text: string; focus?: ChatFocus; bill?: ChatBillContext }
+  | { type: "text"; text: string; focus?: ChatFocus; bill?: ChatBillContext; /** Round 22: dish ids this customer turned down (kept on the device). Never shown again. */ avoidDishIds?: string[] }
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }
   /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
@@ -1082,6 +1111,39 @@ export interface MenuSearchQuery {
   excludeAllergens?: Allergen[]; // added to the profile's allergens
   openNow?: boolean; // default true
   limit?: number; // default 20, max 50
+  // ---- Round 22 (additive). All AND with the rest. ----
+  /** Only dishes of this kind ("pizza", "momos", "cake" ...). A dish with no kind never matches. */
+  kind?: DishKind;
+  /** Only dishes of any of these kinds. With `kind` too, both apply (the dish must be in both). */
+  kinds?: DishKind[];
+  /** Exact style, lowercase ("steamed", "tandoori", "masala", "rava"). */
+  style?: DishStyle;
+  crust?: PizzaCrust;
+  size?: DishSize;
+  /** At most this many hits from one kitchen in the page (best first). `total` still counts every match. */
+  maxPerRestaurant?: number;
+  /** Never return these dishes (e.g. ones the customer turned down). Also left out of `total`. */
+  excludeDishIds?: string[];
+}
+
+/**
+ * Round 22: what searchMenu returns. Still a plain DishHit[] (old callers unchanged), plus a
+ * non-enumerable `total`: every dish that matched the query, beyond the page and before
+ * maxPerRestaurant. Non-enumerable so deepEqual and JSON see just the array; copying the array
+ * (spread, map, filter) drops it, so read it off the result itself.
+ * Hits are shared, frozen catalogue objects: read them, never change them.
+ */
+export type MenuSearchResult = DishHit[] & { readonly total: number };
+
+/** Round 22: countMenu's query: the searchMenu filters without paging. */
+export type MenuCountQuery = Omit<MenuSearchQuery, "customerId" | "limit" | "maxPerRestaurant">;
+
+/** Round 22: exact counts for a query, after the same diet / allergen / Jain / vegan filtering as searchMenu. */
+export interface MenuCount {
+  /** Dishes that match. */
+  dishes: number;
+  /** Kitchens with at least one matching dish. */
+  kitchens: number;
 }
 
 export interface DishHit {
@@ -1116,6 +1178,14 @@ export interface RestaurantCardQuery {
   openNow?: boolean;
   /** Default 5, max 20. */
   limit?: number;
+  /**
+   * Round 22 (additive): a specialist filter. Only kitchens with at least `minKindDishes` (default 2)
+   * available dishes of this kind on the menu, and at least one of them fitting this customer; topDishes
+   * are then dishes of this kind only. "Pizza place" = a kitchen with 2+ pizzas, not a cafe with one.
+   */
+  kind?: DishKind;
+  /** Default 2 when `kind` is set. 1 turns the specialist rule off. */
+  minKindDishes?: number;
 }
 
 /**
@@ -1162,6 +1232,12 @@ export interface OrdersService {
    * Optional on the contract so the eval fake compiles; the real service always has it.
    */
   listRestaurantCards?(customerId: string, q?: RestaurantCardQuery): RestaurantCard[];
+  /**
+   * Round 22: exact dish and kitchen counts for a query ("we have 312 pizzas from 41 kitchens"), with
+   * the same filters as searchMenu (profile diet / Jain / vegan / allergens, tightened by the query;
+   * open now and in range unless openNow: false). Optional on the contract so the eval fake compiles.
+   */
+  countMenu?(customerId: string, q?: MenuCountQuery): MenuCount;
 
   // Customer
   getCustomer(id: string): Customer | undefined;

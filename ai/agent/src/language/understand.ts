@@ -32,7 +32,7 @@ export interface LanguageContext {
 export const ALLERGEN_WORDS: Array<[RegExp, Allergen[]]> = [
   [/peanuts?|groundnuts?/, ["peanut"]],
   [/tree ?nuts?|cashews?|almonds?|walnuts?|pistachios?|pista/, ["tree_nut"]],
-  [/\bnuts?\b/, ["peanut", "tree_nut"]],
+  [/(?<!tree )\bnuts?\b/, ["peanut", "tree_nut"]],
   [/dairy|milk|lactose|paneer|cheese|ghee|butter|curd|dahi|cream/, ["dairy"]],
   [/gluten|wheat|maida|atta/, ["gluten"]],
   [/\beggs?\b/, ["egg"]],
@@ -99,7 +99,19 @@ function spiceIn(t: string, profile: SpiceLevel): ParsedRequest["spice"] {
 }
 
 /** Food words in a stretch of text: lexicon aliases first, then real menu words. */
+const FOOD_WORDS_CACHE = new WeakMap<LanguageContext, Map<string, string[]>>();
 function foodWordsIn(t: string, lang: LanguageContext): string[] {
+  let byText = FOOD_WORDS_CACHE.get(lang);
+  if (!byText) FOOD_WORDS_CACHE.set(lang, (byText = new Map()));
+  const hit = byText.get(t);
+  if (hit) return [...hit];
+  const out = foodWordsInUncached(t, lang);
+  if (byText.size >= 500) byText.delete(byText.keys().next().value!);
+  byText.set(t, out);
+  return [...out];
+}
+
+function foodWordsInUncached(t: string, lang: LanguageContext): string[] {
   const out: string[] = [];
   for (const k of Object.keys(FOOD_ALIASES)) {
     if (new RegExp(`\\b${k}(?:e?s)?\\b`).test(t)) out.push(k);
@@ -162,17 +174,39 @@ function negatedFood(t: string, lang: LanguageContext): string[] {
 }
 
 /** "masala dosa x 3 and 1 filter coffee" -> exact lines, when the names are real menu dishes. */
+// Round 22 (speed): 6,700 menu names cleaned and sorted once per name list, not on every message (it was 14% of
+// a warm turn). Indexed by first word, so a message is checked only against names that start with one of its words.
+const NAMES_CACHE = new WeakMap<readonly string[], string[]>();
+const SPLIT_CACHE = new WeakMap<string[], string[][]>();
+function splitOf(names: string[]): string[][] {
+  let out = SPLIT_CACHE.get(names);
+  if (!out) SPLIT_CACHE.set(names, (out = names.map((n) => n.split(" "))));
+  return out;
+}
+function namesOf(dishNames: readonly string[]): string[] {
+  let names = NAMES_CACHE.get(dishNames);
+  if (!names) {
+    names = [...new Set(dishNames.map((n) => n.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z0-9]+/).filter((w) => w && w !== "with").join(" ")))]
+      .filter((n) => n.length >= 3)
+      .sort((a, b) => b.split(" ").length - a.split(" ").length || b.length - a.length);
+    NAMES_CACHE.set(dishNames, names);
+  }
+  return names;
+}
+
 function exactItems(words: string, lang: LanguageContext): Array<{ name: string; qty?: number; partial?: boolean }> {
   if (!lang.dishNames?.length) return [];
   const toks = words.split(" ");
-  const names = [...new Set(lang.dishNames.map((n) => n.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z0-9]+/).filter((w) => w && w !== "with").join(" ")))]
-    .filter((n) => n.length >= 3)
-    .sort((a, b) => b.split(" ").length - a.split(" ").length || b.length - a.length);
+  const names = namesOf(lang.dishNames);
   const used = new Array<boolean>(toks.length).fill(false);
   const found: Array<{ name: string; qty?: number; at: number; partial?: boolean }> = [];
   const textNoWith = toks.map((w) => (w === "with" ? "" : w));
-  for (const name of names) {
-    const nt = name.split(" ");
+  const tokSet = new Set(toks);
+  const split = splitOf(names);
+  for (let ni = 0; ni < names.length; ni++) {
+    const nt = split[ni]!;
+    if (!tokSet.has(nt[0]!)) continue; // a name starts with one of the message's words, or it is not there
+    const name = names[ni]!;
     for (let i = 0; i < toks.length; i++) {
       // Skip "with" inside the customer's words too ("appam with veg stew").
       let j = i;
@@ -308,15 +342,21 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   }
 
   // Allergies: "no peanuts", "allergic to dairy", "gluten free", "egg allergy", "vegan".
+  // Round 22 safety hotfix: a chunk ends where a question about a dish starts ("I have a nut allergy, is the
+  // butter chicken safe?" read "butter" as dairy). A chunk starts on a word, never on a comma.
   const allergyChunks = [
-    ...t.matchAll(/(?:allergic to|allergy to|allergies|allergy|no|without|avoid|skip|free of|cannot have|can not have|can t have|intolerant to|bina)\s+([a-z ,&]+?)(?= [.,!?;]| and | but | for | under | below | please |$| \d)/g),
+    ...t.matchAll(/(?:allergic to|allergy to|allergies|no|without|avoid|skip|free of|cannot have|can not have|can t have|intolerant to|bina)\s+([a-z][a-z ,&]*?)(?= [.,!?;]| and | but | for | under | below | please | is | are | can | could | does | do | should | will | would | kya | ok | okay | safe | chalega | in | on | with | hai |$| \d)/g),
   ].map((m) => m[1]!);
   for (const m of t.matchAll(/([a-z]+(?: nut)?) (?:se |ki |ka |ke )?(?:free|allergy|allergic|intolerance|intolerant)\b/g)) allergyChunks.push(m[1]!);
-  // Any clause that talks about an allergy: every allergen word in it counts ("mujhe peanuts se allergy hai").
+  // A clause that talks about an allergy: only the words tied to the allergy word count ("mujhe peanuts se
+  // allergy hai", "without nuts and dairy"), never a dish named in the same clause ("fish curry no onion" banned
+  // fish; "nut allergy, is the butter chicken safe" banned dairy). Clauses also end where a question starts.
   // Read the words before typo fixing too, so a fix can never hide an allergen.
   for (const text of [t, ` ${normalise(raw)} `]) {
-    for (const clause of text.split(/ (?:,|;|\.|but|lekin|par) /)) {
-      if (/allerg|intoleran|cannot eat|can not eat|can t eat|cant eat|nahi kha|kha nahi|nahi khata|nahi khati|nahi khate|avoid|no |without |bina /.test(clause)) allergyChunks.push(clause);
+    for (const clause of ` ${text} `.split(/ (?:,|;|\.|\?|!|but|lekin|par|is|are|was|can|could|does|do|should|will|would|kya) /)) {
+      const after = /\b(?:allergic to|allergy to|allergies to|allergies|intolerant to|cannot eat|can not eat|can t eat|cant eat|cannot have|can t have|avoid|avoiding|no|without|bina)\b(.*)$/.exec(clause);
+      if (after) allergyChunks.push(after[1]!.split(/ (?:in|on|for|from|with|please) /)[0]!);
+      for (const m of clause.matchAll(/((?:[a-z]+ ){0,5})(?:se |ki |ka |ke )?(?:allerg[a-z]*|intoleran[a-z]*|nahi kha[a-z]*|kha nahi)\b/g)) allergyChunks.push(m[1]!);
     }
   }
   for (const chunk of allergyChunks) {
@@ -416,7 +456,13 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   }
 
   // Exact items: "masala dosa x3 and 1 filter coffee".
-  const exact = exactItems(words, lang);
+  // Round 22: a dish name is read from the words as typed too ("Kanda Bhaji Burger": canonicalising made it
+  // "pyaaz bhaji burger", which no menu has).
+  let exact = exactItems(words, lang);
+  if (!exact.length && lang.dishNames?.length) {
+    const typed = raw.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    if (typed !== words) exact = exactItems(typed, lang);
+  }
   if (exact.length >= 2 || exact.some((e) => e.qty !== undefined)) out.exact = exact;
   else if (exact.length === 1 && exact[0]!.name.includes(" ") && !excluded.some((k) => exact[0]!.name.includes(k))) out.named = [exact[0]!.name];
 

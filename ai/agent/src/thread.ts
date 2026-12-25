@@ -33,6 +33,8 @@ export interface ThreadOffer {
 export interface Thread {
   /** The current ask: food, budget, spice, people, diet extras. */
   request: ParsedRequest;
+  /** Round 22: the narrow ask ran out and the thread went on with the dish form alone (once). */
+  broadened?: boolean;
   /** The short name we say back, singular: "biryani", "light food". */
   topic: string;
   /** Plural, for counts: "biryanis", "light dishes". */
@@ -336,7 +338,8 @@ export function threadChips(ctx: PlanContext, cards: OptionCard[]): string[] {
   const cheapest = Math.min(...cards.map((c) => c.bill.grandTotalPaise));
   const left = remaining(tools, th, pool);
   const mains = (c: Candidate) => c.lines.filter((l) => !l.side && !SIDE.has(l.hit.dish.course));
-  if (pool.some((c) => Math.max(...mains(c).map((l) => l.hit.dish.spiceLevel)) < mildest)) chips.push("Milder");
+  // Round 22: a dessert has no heat to lower (its mains list is empty): never a Milder chip for ice cream.
+  if (pool.some((c) => mains(c).length > 0 && Math.max(...mains(c).map((l) => l.hit.dish.spiceLevel)) < mildest)) chips.push("Milder");
   else if (pool.some((c) => c.estPaise < cheapest - 2000)) chips.push("Cheaper");
   if (left.length) chips.push("Show 3 more");
   else if (chips.length < 3) chips.push("Something lighter");
@@ -887,6 +890,22 @@ export function moreReply(ctx: PlanContext, th: Thread, asked: number | undefine
     if (!left) th.offers = widenings(ctx, th).map((o) => o.offer);
     return { text, options: cards, suggestions: [...new Set(chips)].slice(0, 3), more: { requested: want, added: n, totalNearby: total } };
   }
+  // Round 22: "paneer burger" ran out, "any other option?": other burgers are the same food, not a widening (K6
+  // holds: still burgers). Said plainly, with the count of the narrower ask first.
+  const forms = th.request.dishForms ?? [];
+  const extra = th.request.keywords.filter((k) => !forms.includes(k));
+  if (forms.length && (extra.length || th.request.named?.length) && !th.broadened) {
+    const broader: ParsedRequest = { ...th.request, keywords: [...forms], named: undefined, exact: undefined };
+    const saved = th.request;
+    th.request = broader;
+    th.broadened = true;
+    const r = moreReply(ctx, th, asked, anything);
+    if (r.options?.length) {
+      tools.state.lastRequest = broader;
+      return { ...r, text: `That's every ${[...extra, ...(saved.named ?? [])].slice(0, 1).concat(extra.length ? [forms[0]!] : []).join(" ")} near you: ${total}. Here are other ${forms[0]}s; closest: ${r.options[0] ? headOf(tools, r.options[0]) : ""}.` };
+    }
+    th.request = saved;
+  }
   // None left: the real count, then one widening as a question with chips. Never other food without a yes (K6).
   const widen = widenings(ctx, th);
   th.offers = [...widen.map((o) => o.offer), { label: "something different", kind: "fresh" }];
@@ -1013,7 +1032,7 @@ function lighterReply(ctx: PlanContext, th: Thread, cards: OptionCard[]): AgentR
   const { tools } = ctx;
   const refined: ParsedRequest = { ...th.request, light: true, different: false, cheaper: false };
   if (planCandidates(ctx, refined).candidates.length) return undefined; // the food can be light: the normal refine path
-  const dishless: ParsedRequest = { ...refined, keywords: [], dishForms: undefined, named: undefined, exact: undefined };
+  const dishless: ParsedRequest = { ...refined, keywords: [], dishForms: undefined, kindAsk: undefined, named: undefined, exact: undefined };
   const alt = planCandidates(ctx, dishless);
   if (!alt.candidates.length) return undefined;
   const lightest = [...cards].sort((a, b) => (mainDish(tools, a)?.spiceLevel ?? 0) - (mainDish(tools, b)?.spiceLevel ?? 0) || a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;

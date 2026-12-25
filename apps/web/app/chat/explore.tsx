@@ -15,6 +15,7 @@ import { ReportIssue } from "./report";
 import { Sheet } from "./sheets";
 import { ActionBar, Lock } from "./orb";
 import type { IssueKind, ReportResult } from "./support";
+import { withoutAvoided } from "./turneddown";
 
 // ---------- Cart (one restaurant per cart) ----------
 
@@ -184,6 +185,7 @@ export async function loadCatalogue(customerId: string): Promise<CatalogueRespon
 
 export function Explore({
   customerId,
+  avoid,
   view,
   cart,
   busy,
@@ -197,6 +199,8 @@ export function Explore({
   onReport,
 }: {
   customerId: string;
+  /** Round 22: dish ids this customer turned down. Never shown here: not in Browse, search, a menu or "Fits what you asked". */
+  avoid?: ReadonlySet<string>;
   view: ExploreView;
   cart: Cart | null;
   busy: boolean;
@@ -210,7 +214,9 @@ export function Explore({
   credits: Record<string, number>;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
 }) {
-  const [data, setData] = useState<CatalogueResponse | null>(cached?.customerId === customerId ? cached.data : null);
+  const [data0, setData] = useState<CatalogueResponse | null>(cached?.customerId === customerId ? cached.data : null);
+  const avoidKey = avoid?.size ? [...avoid].sort().join("|") : "";
+  const data = useMemo(() => withoutAvoided(data0, avoid), [data0, avoidKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
   const [orders, setOrders] = useState<PastOrder[] | null>(null);

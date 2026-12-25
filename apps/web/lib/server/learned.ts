@@ -6,7 +6,7 @@
 // aloud" is a UI preference, also kept here.
 // Diet and allergens are shown, never changed here.
 import type { Allergen, Customer, NotForMeReason, OrdersService, SpiceLevel, TasteInsight, TasteInsights, TasteNote } from "@newworld/orders/types";
-import { allergiesConfirmed } from "@newworld/orders";
+import { allergiesConfirmed } from "@newworld/orders/core";
 
 export type Source = string; // "from 6 orders" | "you told me" | "from your profile" | "You asked for less spicy 2 times."
 

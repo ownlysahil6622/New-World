@@ -371,7 +371,7 @@ export function placeDishes(ctx: PlanContext, rid: string): Turn20 {
   const name = tools.restaurantName(rid);
   const req: ParsedRequest = { kind: "order", keywords: form ? [form] : [], ...(form && DISH_FORMS.has(form) ? { dishForms: [form] } : {}), allergens: [], onlyRestaurantIds: [rid] };
   let reply = replyForRequest(ctx, req);
-  if (!reply.options?.length && form) reply = replyForRequest(ctx, { ...req, keywords: [], dishForms: undefined });
+  if (!reply.options?.length && form) reply = replyForRequest(ctx, { ...req, keywords: [], dishForms: undefined, kindAsk: undefined });
   mem.places = undefined;
   mem.offer = undefined;
   return { reply, prefix: `At ${name}: ` };
@@ -569,6 +569,9 @@ const CATEGORIES: Array<{ form: string; label: string; text: string; re: RegExp 
   { form: "pasta", label: "Pasta", text: "pasta", re: /pasta|penne|spaghetti/i },
 ];
 
+/** Round 22: the dish kind behind a category chip, for exact counts (forms without a kind keep the word count). */
+const CATEGORY_KIND: Record<string, string> = { biryani: "biryani", burger: "burger", roll: "roll", pizza: "pizza", dosa: "dosa", momos: "momos", noodles: "noodles", thali: "thali", sandwich: "sandwich", chaat: "chaat", pasta: "pasta" };
+
 /** 4-6 categories open now that fit the customer, each with how many dishes, their usual foods first. */
 export function categories(ctx: Ctx20): Turn20 {
   const { tools } = ctx;
@@ -581,6 +584,13 @@ export function categories(ctx: Ctx20): Turn20 {
     for (const c of CATEGORIES) if (c.re.test(d.name)) mine.set(c.form, (mine.get(c.form) ?? 0) + 1);
   }
   for (const c of CATEGORIES) {
+    // Round 22: true counts from the service (every matching dish, not a 50-row page) when it can count by kind.
+    const kind = CATEGORY_KIND[c.form];
+    const exact = kind ? tools.countMenu({ kinds: [kind] as never }) : undefined;
+    if (exact && exact.dishes >= 2) {
+      counts.push({ c, n: exact.dishes, mine: mine.get(c.form) ?? 0 });
+      continue;
+    }
     const ids = new Set<string>();
     for (const h of tools.searchByCourse({ text: c.form, limit: 50 }, ["main", "combo", "rice", "starter"], false)) {
       if (h.dish.available && c.re.test(`${h.dish.name} ${h.dish.tags.join(" ")}`) && isSafe(h.dish, tools.customer, st)) ids.add(h.dish.id);

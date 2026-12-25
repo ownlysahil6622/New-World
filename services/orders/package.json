@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./core": "./src/core.ts",
     "./types": "./src/types.ts",
     "./taste": "./src/taste.ts",
     "./group": "./src/group.ts"

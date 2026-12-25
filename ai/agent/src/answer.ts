@@ -87,16 +87,30 @@ interface Asked {
   diet?: "veg" | "non_veg" | "eggless";
   whatsIn?: boolean;
   enoughFor?: number;
+  /** Round 22 safety: "is it safe for / ok for / can I eat": the customer asks whether they may eat it. */
+  safety?: boolean;
 }
 
+/**
+ * Round 22 safety hotfix: a safety framing asks "may I eat it?", not "does it contain X?", so the polarity
+ * flips: contains -> "No.", not listed -> "No X is listed..., but the kitchen can't promise". Never "Yes, safe".
+ */
+export const SAFETY_RE =
+  /\b(?:safe|safely|ok for|okay for|ok with|okay with|fine for|alright for|all right for|can i eat|can i have|can i order|could i eat|could i have|should i eat|good for (?:someone|somebody|a person|people|me|my|us|him|her|kids?|a kid|a child|an?)|suitable|chalega|chal jayega|chal jaega|kha sakte|kha sakta|kha sakti|kha sakun|kha sakoon|kha lu|kha loon)\b|\bcan (?:a|an|my|someone|somebody|people|kids?)\b[a-z ]{0,40}\b(?:have|eat)\b/;
+/** The customer says they (or someone they order for) have the allergy: it is saved for the chat, as a request would. */
+const ALLERGY_SAID_RE = /\b(?:allerg[a-z]*|intoleran[a-z]*)\b/;
+/** Plural allergen words take "are". */
+const PLURAL_ALLERGEN = new Set<Allergen>(["peanut", "tree_nut"]);
+
 const ALLERGEN_ASK: Array<[RegExp, Allergen[], string]> = [
+  // "Tree nut" first: it is the specific group, never read as "nut" (peanuts and tree nuts).
+  [/\btree nuts?\b/, ["tree_nut"], "tree nuts"],
   [/\b(?:nuts?|meva)\b/, ["peanut", "tree_nut"], "nuts"],
   [/\b(?:peanuts?|groundnuts?|moongphali|mungfali)\b/, ["peanut"], "peanuts"],
   [/\b(?:cashews?|kaju)\b/, ["tree_nut"], "cashew"],
   [/\b(?:almonds?|badam)\b/, ["tree_nut"], "almond"],
   [/\b(?:pistachios?|pista)\b/, ["tree_nut"], "pistachio"],
   [/\b(?:walnuts?|akhrot)\b/, ["tree_nut"], "walnut"],
-  [/\btree nuts?\b/, ["tree_nut"], "tree nuts"],
   [/\b(?:dairy|milk|doodh|malai|lactose)\b/, ["dairy"], "dairy"],
   [/\b(?:gluten|maida|atta|wheat)\b/, ["gluten"], "gluten"],
   [/\b(?:eggs?|anda|ande)\b/, ["egg"], "egg"],
@@ -228,6 +242,10 @@ interface One {
   /** Price/ETA: from a quote, never merged across kitchens. */
   quoted?: boolean;
   noOrder?: boolean;
+  /** Round 22 safety: the dish lists what the customer asked about; similar dishes without it follow. */
+  safetyLabel?: string;
+  /** Kitchen-specific detail for the lead ("(the menu mentions cashew)"); left out when kitchens share one answer. */
+  note?: string;
 }
 
 function joinWords(ws: string[]): string {
@@ -280,6 +298,8 @@ interface OneOpts {
   people?: number;
   /** Several kitchens share a "serves" answer: the portion text (which differs) is left out. */
   noPortion?: boolean;
+  /** Round 22 safety: "it" now points at a different dish than the last answer: name it, so an allergy answer is never misread. */
+  nameIt?: boolean;
 }
 
 function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}): One {
@@ -337,14 +357,34 @@ function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}
       const specific = asked.word && SPECIFIC.has(asked.word) ? asked.word : undefined;
       const named = specific ? mentions(text, specific) : false;
       const banned = bannedAllergens(tools.customer, tools.state);
+      // "Nut" means peanuts and tree nuts: say both (conservative).
+      const label = asked.word === "nuts" ? "peanuts or tree nuts" : joinWords(asks.map((a) => ALLERGEN_WORD[a])).replace(/ and ([^,]+)$/, " or $1");
+      if (asked.safety) {
+        if (!asks.length) {
+          // "Is it safe for me?" with no allergy known: ask, never guess.
+          const lead = "Tell me what you can't eat and I'll check it against the menu.";
+          return withConflict({ lead, verdict: "unknown", allowD: false, key: lead, noOrder: true });
+        }
+        if (listed.length || named) {
+          // Which nut the menu text names, when it names one: "It lists tree nuts (the menu mentions cashew)."
+          const nutWord = listed.some((a) => a === "tree_nut" || a === "peanut") ? [...SPECIFIC, "peanut"].find((w) => mentions(text, w)) : undefined;
+          const lead = listed.length ? `No. It lists ${joinWords(listed.map((a) => ALLERGEN_WORD[a]))}.` : `No. The menu mentions ${specific}.`;
+          const o = withConflict({ lead, verdict: "no", allowD: false, key: lead, ...(nutWord ? { note: `(the menu mentions ${nutWord})` } : {}) }, { allergensSaid: asks });
+          // The asked allergen is the lead; repeat only what else conflicts (diet, another allergy).
+          if (o.conflict?.startsWith("You avoid")) delete o.conflict;
+          return { ...o, blocked: true, safetyLabel: label };
+        }
+        const verb = asks.length === 1 && !PLURAL_ALLERGEN.has(asks[0]!) ? "is" : "are";
+        const lead = `No ${label} ${verb} listed for it, but the kitchen can't promise there's no trace. Tell me if it's severe.`;
+        return withConflict({ lead, verdict: "unknown", allowD: false, key: lead });
+      }
       if (listed.length || named) {
         const lead = named ? `Yes, the menu mentions ${specific}.` : `Yes, it lists ${joinWords(listed.map((a) => ALLERGEN_WORD[a]))}.`;
         return withConflict({ lead, verdict: "yes", allowD: false, key: lead }, { allergensSaid: listed.length ? listed : asks.filter((a) => banned.has(a)) });
       }
-      const label = specific ? joinWords(asks.map((a) => ALLERGEN_WORD[a])) : asked.word === "nuts" ? "nuts" : joinWords(asks.map((a) => ALLERGEN_WORD[a]));
       let lead = `No ${label} on the kitchen's allergen list.`;
       // Cross-contact only for allergens in the customer's own profile or said in chat (decision 0008 §5).
-      if (asks.some((a) => banned.has(a))) lead += " Kitchens can cross-contact, so tell them if it's severe.";
+      if (asks.some((a) => banned.has(a))) lead += " Kitchens can cross-contact; tell them if severe.";
       return withConflict({ lead, verdict: "no", allowD: false, key: lead });
     }
     case "ingredient": {
@@ -433,7 +473,12 @@ function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}
 
 function assemble(one: One, d: Dish, merged?: string): string {
   let lead = one.lead;
-  if (merged) {
+  if (one.note && !merged) lead = lead.replace(/([.!?])$/, ` ${one.note}$1`);
+  const safeNo = merged ? /^(No\. It lists [^.]+|No .+? listed for it)([.,].*)$/.exec(lead) : null;
+  if (safeNo) {
+    // Safety answers keep "No." first; the shared-kitchens note goes after what is listed.
+    lead = `${safeNo[1]} (${merged})${safeNo[2]}`;
+  } else if (merged) {
     // "(same at both kitchens near you)" goes inside the first sentence.
     const m = /^(.+?)([.!?])(\s.*)?$/.exec(lead);
     lead = m ? `${m[1]} (${merged})${m[2]}${m[3] ?? ""}` : `${lead} (${merged})`;
@@ -474,11 +519,43 @@ function actionsFor(d: Dish, one: One, asked: Asked): ReplyAction[] {
 function replyFor(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}, merged?: { n: number }): AgentReply {
   const one = answerOne(ctx, d, asked, opts);
   const mergedWords = merged ? (merged.n === 2 ? "same at both kitchens near you" : `same at all ${merged.n} kitchens near you`) : undefined;
-  const text = assemble(one, d, mergedWords);
+  const text = opts.nameIt ? `${d.name}: ${assemble(one, d, mergedWords)}` : assemble(one, d, mergedWords);
   ctx.tools.state.lastAsked = { dishId: d.id, restaurantId: d.restaurantId };
   const answer: DishAnswer = { kind: asked.kind, dishId: d.id, restaurantId: d.restaurantId, verdict: one.verdict, ...(one.blocked ? { blocked: true } : {}) };
   const enough = asked.kind === "serves" && !one.blocked && asked.enoughFor && asked.enoughFor > d.serves ? forPeopleActions(ctx, d, asked.enoughFor) : undefined;
+  if (one.safetyLabel) {
+    // Round 22 safety: "No. It lists tree nuts." then dishes like it that list none of it, every card through
+    // the guard (the allergy is saved for the chat before this runs, so search and quotes both exclude it).
+    const cards = safeAlternatives(ctx, d, 2);
+    const details: ReplyAction = { label: "See dish details", open: { dishId: d.id, restaurantId: d.restaurantId } };
+    if (!cards.length) return { text: `${text} I can't find a close match without ${one.safetyLabel} near you right now.`, answer, actions: actionsFor(d, one, asked).slice(0, 3) };
+    const more = cards.length === 1 ? `Here's 1 similar dish with no ${one.safetyLabel} listed.` : `Here are ${cards.length} similar dishes with no ${one.safetyLabel} listed.`;
+    return { text: `${text} ${more}`, answer, options: cards, actions: [details] };
+  }
   return { text, answer, actions: (enough ?? actionsFor(d, one, asked)).slice(0, 3) };
+}
+
+/** Up to `n` cards like `d` from different kitchens, skipping turned-down dishes; every card passes the guard. */
+function safeAlternatives(ctx: PlanContext, d: Dish, n: number): OptionCard[] {
+  const { tools } = ctx;
+  const st = tools.state;
+  const skip = new Set([...(st.dismissed ?? []), dishKey(d.name)]);
+  const cards: OptionCard[] = [];
+  const kitchens = new Set<string>();
+  for (const { h } of similarHits(ctx, d, "without_allergen")) {
+    if (cards.length >= n) break;
+    if (kitchens.has(h.restaurant.id) || skip.has(dishKey(h.dish.name))) continue;
+    const card = cardForHit(ctx, h);
+    if (!card) continue;
+    kitchens.add(h.restaurant.id);
+    skip.add(dishKey(h.dish.name));
+    cards.push(card);
+  }
+  if (cards.length) {
+    st.lastOptionIds = cards.map((c) => c.optionId);
+    st.cardSource = { kind: "similar", dishId: d.id, tweak: "without_allergen" };
+  }
+  return cards;
 }
 
 /**
@@ -529,7 +606,9 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
   // 1. A question marker.
   const opener = tokens.some((w, i) => OPENERS.has(w) && (i === 0 || ["and", "but", "so", "aur"].includes(tokens[i - 1]!)));
   const hinglish = HINGLISH_ANY.test(body) || HINGLISH_END.test(body);
-  if (!hasQ && !opener && !hinglish) return undefined;
+  // Round 22 safety: "I have a nut allergy, is the butter chicken safe?" is a question about that dish.
+  const safety = SAFETY_RE.test(body);
+  if (!hasQ && !opener && !hinglish && !safety) return undefined;
 
   // 2. The dish name, if one is said: on screen first, then the menu (longest exact name wins).
   const cards = liveCards(tools);
@@ -577,12 +656,20 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
 
   // 3. The fact asked, from the words that are not the dish name.
   const rest = span ? [...tokens.slice(0, span.start), "_", ...tokens.slice(span.end)] : tokens;
-  const asked = askedOf(rest);
+  const deictic = DEICTIC_RE.test(body);
+  const prevAsked = tools.state.lastAsked?.dishId;
+  // A safety framing alone marks a question only when it points at a dish (named or "it").
+  if (!hasQ && !opener && !hinglish && !span && !deictic) return undefined;
+  let asked = askedOf(rest);
+  // "Is the butter chicken safe for me?": no allergen said, so check the ones we know (profile and chat).
+  if (!asked && safety && (span || deictic)) asked = { kind: "allergen", at: 0, allergens: [...bannedAllergens(tools.customer, tools.state)].sort(), word: "yours" };
   if (!asked) return undefined;
   // Word order when "?" is the only marker: "dal makhani spicy?" asks, "spicy dal makhani?" requests.
-  if (!opener && !hinglish && span && asked.at < span.start) return undefined;
-
-  const deictic = DEICTIC_RE.test(body);
+  if (!opener && !hinglish && !safety && span && asked.at < span.start) return undefined;
+  if (asked.kind === "allergen" && safety) asked.safety = true;
+  // An allergy said or asked about with a safety framing is saved for the chat, exactly as a request saves
+  // it ("no peanuts"): every card and answer after this leaves it out. Only ever grows (never removed here).
+  if (asked.kind === "allergen" && asked.word !== "yours" && (safety || ALLERGY_SAID_RE.test(body))) for (const a of asked.allergens ?? []) tools.state.extraAllergens.add(a);
   const people = Math.max(1, (tools.state.lastRequest as ParsedRequest | undefined)?.people ?? 1);
   const target = resolve();
   if (!target) return undefined;
@@ -599,7 +686,13 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
       actions: [{ label: "Show me something like it", input: { type: "text", text: target.name } }],
     };
   }
-  if (target.kind === "dish") return replyFor(ctx, target.dish, asked, { card: target.card, people });
+  if (target.kind === "dish") {
+    // Round 22 safety: after "No. It lists tree nuts. Here are 2 similar dishes", "does it contain nuts?" points at a
+    // new card. An allergen or diet answer about a different dish than the last one names that dish first.
+    const SAFETY_KINDS = new Set<Kind>(["allergen", "diet", "jain", "vegan", "ingredient"]);
+    const nameIt = !span && !!prevAsked && prevAsked !== target.dish.id && SAFETY_KINDS.has(asked.kind);
+    return replyFor(ctx, target.dish, asked, { card: target.card, people, nameIt });
+  }
 
   // Several kitchens: one answer when they agree, else "which kitchen?" (§1.3 rule 5).
   const kmOf = target.km;
@@ -619,6 +712,23 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
     // Shared "serves" answers keep only the number when portions differ by kitchen.
     const noPortion = asked.kind === "serves" && ones.some((o) => o.lead !== ones[0]!.lead);
     return replyFor(ctx, d, asked, { people, noPortion }, { n: order.length });
+  }
+  if (asked.safety) {
+    // Round 22 safety: kitchens disagree on an allergen. Say which list it; never a "yes" for any of them.
+    const listing = order.filter((_, k) => ones[k]!.safetyLabel);
+    if (listing.length) {
+      const names = [...new Set(listing.map((d) => tools.restaurantName(d.restaurantId)))];
+      const lab = ones.find((o) => o.safetyLabel)!.safetyLabel!;
+      const clear = order.filter((_, k) => !ones[k]!.safetyLabel && !ones[k]!.blocked);
+      const acts: ReplyAction[] = clear.slice(0, 2).map((d) => ({ label: tools.restaurantName(d.restaurantId), input: { type: "text", text: raw, focus: { dishId: d.id } } }));
+      acts.push({ label: `Something similar without ${lab}`, input: { type: "similar", dishId: listing[0]!.id, tweak: "without_allergen" } });
+      ctx.tools.state.lastAsked = { dishId: listing[0]!.id, restaurantId: listing[0]!.restaurantId };
+      return {
+        text: `It depends on the kitchen: ${joinWords(names.slice(0, 3))}${names.length > 3 ? " and others" : ""} list${names.length === 1 ? "s" : ""} ${lab} in ${order[0]!.name}. Which kitchen do you mean?`,
+        answer: { kind: asked.kind, dishId: listing[0]!.id, restaurantId: listing[0]!.restaurantId, verdict: "no", blocked: true },
+        actions: acts.slice(0, 3),
+      };
+    }
   }
   const shown = order.length > 3 ? order.slice(0, 2) : order;
   const acts: ReplyAction[] = shown.map((d) => ({ label: tools.restaurantName(d.restaurantId), input: { type: "text", text: raw, focus: { dishId: d.id } } }));

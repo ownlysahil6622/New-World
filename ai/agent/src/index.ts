@@ -28,6 +28,7 @@ import { PIN_LINES, currentCard, detailsText, explainAsk, explainText, namedCard
 import { cardKey } from "./dismiss.ts";
 import { dishKey } from "./answer.ts";
 import { noteOffer, r20, turn20, type Turn20 } from "./r20.ts";
+import { askedForAvoided, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "./r22.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick } from "./ask20.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
@@ -279,6 +280,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const customer = orders.getCustomer(input.customerId);
     if (!customer) throw new AgentError("not_found", `customer ${input.customerId}`);
     const state = getState(customer.id, input.conversationId);
+    // Round 22 (Sahil's rule): the device's turned-down dishes, plus any turned down in words in this conversation.
+    const conv22 = state as ConversationState & { rejected22?: string[] };
+    const fromApp = input.input.type === "text" && Array.isArray(input.input.avoidDishIds) ? input.input.avoidDishIds.filter((x): x is string => typeof x === "string").slice(0, 500) : [];
+    state.avoidDishIds = new Set([...fromApp, ...(conv22.rejected22 ?? [])]);
+    state.avoidAllowed = undefined;
     const tools = new GuardedTools(orders, customer, state);
     let usage: UsageTotals = { calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0 };
     let turnMode: AgentMode = "rules";
@@ -357,6 +363,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let rejectCont: { said: string } | undefined;
     let onionTurn = false;
     let t20: Turn20 | undefined;
+    let t22: Turn22 | undefined;
+    /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
+    let turnedDown: string[] = [];
+    let avoidNote: string | undefined;
     if (inp.type === "text" && allergiesConfirmed(customer) && !inp.focus) {
       const g = stripGreeting(inp.text);
       // Round 20 (0009 #2): "Hey, hi. So I want." is a start with nothing after it yet: a warm invite, like a greeting.
@@ -654,6 +664,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         return { text, suggestions: kept?.length ? kept.slice(0, 3) : foodChips(tctx) };
       };
       const hasCards = screenBefore.length > 0;
+      // Round 22: a turned-down dish asked for by name is the customer's call: shown this turn, with a note.
+      const askedAvoid = askedForAvoided(tools, said);
+      if (askedAvoid.length) {
+        state.avoidAllowed = new Set(askedAvoid.map((a) => a.id));
+        avoidNote = `You'd turned down the ${askedAvoid[0]!.name} earlier; here it is since you asked.`;
+        // A fresh search for that dish, never "still my pick" on the old thread.
+        state.thread = undefined;
+      }
+      // Round 22: counts, the one question for a word that spans kinds or a party, and the answers to them.
+      if (!onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus) {
+        t22 = turn22(ctx, raw);
+        if (t22?.rewrite) {
+          raw = t22.rewrite;
+          inp = { ...inp, text: raw };
+        }
+      }
       const generalPath = (): void => {
         const apply = (small: Small): boolean => {
           if (!small) return false;
@@ -684,6 +710,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (t22?.reply) {
+        pre = t22.reply;
+        scopeSeen = "food";
       } else if (!bareGreeting && (t20 = turn20({ ...ctx, now: now(), focusId }, raw, { hasCards, countAsked: !!countAsked }))) {
         // Round 20 (0009): places, sorts, more of the same, the yes to "the others", categories, reviews, past
         // orders, why this order, and the honest "no offers". In code, ₹0; every card from the planner and a quote.
@@ -700,6 +729,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const a = adv(state);
         a.rejected = [...(a.rejected ?? []).filter((r) => r.key !== cardKey(tools, refusedCur)), { key: cardKey(tools, refusedCur), name }];
         rejectedSaid = name;
+        turnedDown = rejectedIdsFor(tools, name, screenBefore, refusedCur);
         swapped = { type: "dismiss", optionId: refusedCur.optionId };
       } else if (focused) {
         const sc = scope(raw, { hasThread: true });
@@ -718,6 +748,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // Round 18 (0007 #8): a dish refused by name comes off (the hero's Not this when it is the hero) and
         // stays out for the thread; already gone: say so, and "recommend me other" shows the next ones.
         rejectedSaid = rejected.said;
+        {
+          const onScreen = rejected.optionId ? screenBefore.find((c) => c.optionId === rejected!.optionId) : undefined;
+          turnedDown = rejectedIdsFor(tools, rejected.said, screenBefore, onScreen);
+        }
         if (rejected.optionId) swapped = { type: "dismiss", optionId: rejected.optionId };
         else if (rejected.continueWith !== undefined) {
           // Round 19 (0008 #8): refused by name though not on screen: it stays out, and the rest of the
@@ -739,6 +773,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         inp = swapped;
       }
       gateMs = Math.round((performance.now() - g0) * 100) / 100;
+      for (const id of turnedDown) state.avoidDishIds!.add(id);
     }
 
     if (!allergiesConfirmed(customer)) {
@@ -1040,6 +1075,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
     // Round 15 (decision 0011 §5): boilerplate once, rotating openers, one friend reason for the hero.
     if (reply.options?.length && !slotReply && !keepScreen && !reply.confirmation && !reply.pick) reply = toneList(tools, reply, now());
+    // Round 22: the size a cake or pizza was planned at, said back (the quote shows the count; this says why).
+    if (reply.options?.length && !slotReply && !keepScreen && !reply.confirmation && !reply.more) {
+      const sz = sizeLine(tools, state.lastRequest as ParsedRequest | undefined, reply.options[0]);
+      if (sz && /^For \d+:/.test(sz)) reply = { ...reply, text: reply.text.replace(/ These are for (?:\d+|two|three|four|five|six|seven|eight|nine|ten)\./, "") };
+      if (sz && !reply.text.includes(sz)) {
+        const at = reply.text.search(/(?<=[.!?])\s/);
+        reply = { ...reply, text: at > 0 ? `${reply.text.slice(0, at)} ${sz}${reply.text.slice(at)}` : `${reply.text} ${sz}` };
+      }
+    }
+    // Round 22: "dessert after biryani": biryani now; the dessert when they ask.
+    if ((state.lastRequest as ParsedRequest | undefined)?.dessertLater && reply.options?.length && !reply.more && inp.type === "text") reply = { ...reply, text: `${reply.text} Say "dessert" when you're ready for one.` };
     trackPage(state, reply);
 
     // Round 13 (decision 0010 §1, §3): the thread follows every path; no dead ends while it is open.
@@ -1091,6 +1137,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     else if (reply.options?.length && !keepScreen && !voiceRouted) vs.bill = undefined;
     if (reply.pick && !keepScreen && !voiceRouted) vs.about = undefined;
 
+    // Round 22 (Sahil's rule): dishes turned down in words go back to the app, and stay out for this conversation.
+    if (turnedDown.length) {
+      conv22.rejected22 = [...new Set([...(conv22.rejected22 ?? []), ...turnedDown])].slice(-500);
+      reply = { ...reply, rejected: turnedDown };
+    }
+    if (avoidNote && (reply.options?.length || reply.answer)) reply = { ...reply, text: `${avoidNote} ${reply.text}`, ...(reply.spoken ? { spoken: `${avoidNote} ${reply.spoken}` } : {}) };
     // Round 17: a kitchen name that ends in "." never leaves a double full stop, on screen or spoken.
     reply = { ...reply, text: tidyStops(reply.text), ...(reply.spoken ? { spoken: tidyStops(reply.spoken) } : {}) };
     if (reply.ask) reply = { ...reply, ask: { ...reply.ask, question: tidyStops(reply.ask.question) } };

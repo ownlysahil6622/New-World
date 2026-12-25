@@ -13,10 +13,10 @@
   "scripts": {
     "dev": "npm run dev -w @newworld/web",
     "build": "npm run build -w @newworld/web",
-    "build:pages": "node scripts/build-pages.mjs",
+    "build:pages": "node --experimental-strip-types --no-warnings scripts/build-pages.mjs",
     "start": "npm run start -w @newworld/web",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
-    "test": "node --test --experimental-strip-types \"services/orders/test/**/*.test.ts\" \"ai/agent/test/**/*.test.ts\" \"apps/web/test/tiles-art.test.ts\" \"apps/web/test/foodline.test.ts\" \"apps/web/test/display.test.ts\" \"apps/web/test/round19.test.ts\" \"apps/web/test/round20.test.ts\" \"apps/web/test/round21.test.ts\"",
+    "test": "node --test --experimental-strip-types \"services/orders/test/**/*.test.ts\" \"ai/agent/test/**/*.test.ts\" \"apps/web/test/tiles-art.test.ts\" \"apps/web/test/foodline.test.ts\" \"apps/web/test/display.test.ts\" \"apps/web/test/round19.test.ts\" \"apps/web/test/round20.test.ts\" \"apps/web/test/round21.test.ts\" \"apps/web/test/round22.test.ts\"",
     "eval": "npm run eval -w @newworld/agent --",
     "eval:live": "npm run eval:live -w @newworld/agent",
     "test:e2e": "npm run test:e2e -w @newworld/web"
