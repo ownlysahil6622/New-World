@@ -39,7 +39,7 @@ function lead(text: string): [string, string] {
 
 function sourceOf(a?: DishAnswer): string {
   if (!a) return "From what the kitchen has told us";
-  if (a.kind === "rating") return "From sample ratings (sample data)";
+  if (a.kind === "rating") return "From sample ratings";
   if (a.kind === "price" || a.kind === "eta") return "From a fresh quote";
   if (a.kind === "allergen" || a.kind === "diet" || a.kind === "jain" || a.kind === "vegan") return "From the kitchen's allergen and diet marks";
   return "From the kitchen's menu";

@@ -211,7 +211,7 @@ function reasonsFor(tools: GuardedTools, card: OptionCard): string[] {
     if (like) out.push(`You like ${like.toLowerCase()}.`);
   }
   const s = card.social;
-  if (s?.rating !== undefined && s.ratingCount) out.push(`${s.ratingCount.toLocaleString("en-IN")} people rate it ${s.rating} (sample data).`);
+  if (s?.rating !== undefined && s.ratingCount) out.push(`${s.ratingCount.toLocaleString("en-IN")} people rate it ${s.rating}.`);
   out.push(`It's here in ${formatEta(card)}.`);
   out.push(`It's ${rupees(card.bill.grandTotalPaise)} all in.`);
   if (d?.serves) out.push(`One portion serves ${d.serves}.`);
@@ -576,7 +576,7 @@ export function friendReason(tools: GuardedTools, card: OptionCard, list: Option
     else if (d.spiceLevel <= 1) bits.push(SPICE_WORD[d.spiceLevel]);
   }
   const s = card.social;
-  if (!bits.length && s?.ratingCount && s.ratingCount >= 300) bits.push("loads of people rate it (sample data)");
+  if (!bits.length && s?.ratingCount && s.ratingCount >= 300) bits.push(`${s.ratingCount.toLocaleString("en-IN")} people rate it`);
   if (card.eta.maxMinutes <= 35) bits.push(`here in ${card.eta.maxMinutes} min`);
   return bits.length ? bits.slice(0, 2).join(" and ") : undefined;
 }

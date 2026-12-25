@@ -374,7 +374,7 @@ export function TrustSheet({
                 </>
               ) : (
                 <>
-                  <span className="num">Order this · {rupees(total)}</span>
+                  <span className="num">Order now · {rupees(total)}</span>
                 </>
               )}
             </button>

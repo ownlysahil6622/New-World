@@ -694,13 +694,13 @@ function closeOnCard(ctx: PlanContext, card: OptionCard, why: FocusWhy, lead?: s
   return closeReply(ctx, d, lead ?? `The ${nameAt(ctx.tools, card)}.`, { optionId: card.optionId, why, card });
 }
 
-/** 1–2 reasons from card data only: the match reason, then the rating (sample data). */
+/** 1–2 reasons from card data only: the match reason, then the rating (sample data: the UI footnote says so). */
 function whyLine(tools: GuardedTools, card: OptionCard, list: OptionCard[]): string {
   const bits: string[] = [];
   const reason = card.match?.reason;
   if (reason && !/%|\bover\b|\bnot\b|hotter|milder than|spicier than/i.test(reason)) bits.push(reason.charAt(0).toLowerCase() + reason.slice(1));
   const s = card.social;
-  if (s?.rating !== undefined && s.ratingCount) bits.push(`${s.ratingCount.toLocaleString("en-IN")} people rate it ${s.rating} (sample data)`);
+  if (s?.rating !== undefined && s.ratingCount) bits.push(`${s.ratingCount.toLocaleString("en-IN")} people rate it ${s.rating}`);
   if (!bits.length) bits.push(`${rupees(card.bill.grandTotalPaise)} all in, ${formatEta(card)}`);
   void list;
   return `Get the ${nameAt(tools, card)}: ${bits.slice(0, 2).join(", and ")}.`;
@@ -764,7 +764,7 @@ function compareReply(ctx: PlanContext, th: Thread, cards: OptionCard[], crit: C
       case "lighter":
         return `${dd && (dd.tags.includes("light") || dd.tags.includes("healthy")) ? "marked light, " : ""}${SPICE_WORD[dd?.spiceLevel ?? 0]}, ${dd?.spiceLevel ?? 0} of 4`;
       case "rating":
-        return dd?.rating !== undefined && dd.ratingCount ? `rated ${dd.rating} by ${dd.ratingCount.toLocaleString("en-IN")} people (sample data)` : "no ratings yet";
+        return dd?.rating !== undefined && dd.ratingCount ? `rated ${dd.rating} by ${dd.ratingCount.toLocaleString("en-IN")} people` : "no ratings yet";
     }
   };
   const word = { milder: "the mildest", spicier: "the spiciest", cheaper: "the cheapest", faster: "the quickest to you", bigger: "the most food", rating: "the best rated", lighter: "the lightest" }[crit];

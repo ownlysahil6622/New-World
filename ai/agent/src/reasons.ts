@@ -4,7 +4,8 @@
 // conversation and the profile (evals/round16.ts re-runs each test independently). In code, ₹0, no model.
 //
 // Order (first that pass, up to 3 on a card, 5 on "Why this?"): top_nearby, known_for, taste, loved, fast,
-// value. A runner-up's first reason is its contrast with the hero. A near miss (a bit milder than you
+// value. Round 18: evidence carries the number itself ("400 orders this week", "4.4 from 3,000"); the one
+// "Ratings are sample data." footnote lives in the UI, not in every string. A runner-up's first reason is its contrast with the hero. A near miss (a bit milder than you
 // like) is always shown, in the last slot when the card is full (decision 0004).
 import type { Dish, OptionCard, Reason } from "@newworld/orders/types";
 import { isSafe, rupees, type GuardedTools } from "./guard.ts";
@@ -105,7 +106,7 @@ export function topNearby(tools: GuardedTools, d: Dish): Reason | undefined {
   // still tied, nobody is top. The evidence says what earned it: the count when the count decided.
   if (!set.every((x) => x.id === d.id || ahead(d, x))) return undefined;
   const byCount = set.some((x) => x.id !== d.id && x.rating === d.rating);
-  return { kind: "top_nearby", claim: "Top rated nearby", evidence: byCount ? `${d.rating} from ${count(d.ratingCount!)} (sample)` : `${d.rating}, top of ${set.length} (sample)` };
+  return { kind: "top_nearby", claim: "Top rated nearby", evidence: byCount ? `${d.rating} from ${count(d.ratingCount!)}` : `${d.rating}, top of ${set.length}` };
 }
 
 /** Strictly ahead on ratings: a higher rating, or the same rating from more people. */
@@ -117,11 +118,11 @@ export function knownFor(tools: GuardedTools, d: Dish): Reason | undefined {
   const menu = tools.kitchenMenu(d.restaurantId).filter((x) => x.available);
   const ordered = menu.filter((x) => x.ordersThisWeek !== undefined);
   if (d.ordersThisWeek !== undefined && ordered.length >= 2 && ordered.every((x) => x.id === d.id || x.ordersThisWeek! < d.ordersThisWeek!)) {
-    return { kind: "known_for", claim: "Known for it", evidence: "top seller here (sample)" };
+    return { kind: "known_for", claim: "Known for it", evidence: `${count(d.ordersThisWeek)} orders this week` };
   }
   const rated = menu.filter((x) => x.rating !== undefined && (x.ratingCount ?? 0) >= KNOWN_MIN_COUNT);
   if (d.rating !== undefined && (d.ratingCount ?? 0) >= KNOWN_MIN_COUNT && rated.length >= 2 && rated.every((x) => x.id === d.id || ahead(d, x))) {
-    return { kind: "known_for", claim: "Known for it", evidence: "top rated here (sample)" };
+    return { kind: "known_for", claim: "Known for it", evidence: `${d.rating}, top rated here` };
   }
   return undefined;
 }
@@ -147,7 +148,7 @@ export function tasteReasons(tools: GuardedTools, card: OptionCard, d: Dish | un
 
 export function loved(d: Dish): Reason | undefined {
   if (d.rating === undefined || d.rating < LOVED_MIN_RATING || (d.ratingCount ?? 0) < LOVED_MIN_COUNT) return undefined;
-  return { kind: "loved", claim: "Well rated", evidence: `${d.rating} from ${count(d.ratingCount!)} (sample)` };
+  return { kind: "loved", claim: "Well rated", evidence: `${d.rating} from ${count(d.ratingCount!)}` };
 }
 
 export function fast(card: OptionCard, top: TopEntry[]): Reason | undefined {
@@ -193,7 +194,7 @@ export function contrast(tools: GuardedTools, card: OptionCard, hero: OptionCard
     return { kind: "contrast", claim: a.spiceLevel < b.spiceLevel ? "Milder" : "Spicier", evidence: `${a.spiceLevel} vs ${b.spiceLevel} of 4` };
   }
   if (a && b && a.rating !== undefined && b.rating !== undefined && (a.ratingCount ?? 0) >= LOVED_MIN_COUNT && (b.ratingCount ?? 0) >= LOVED_MIN_COUNT && Math.round((a.rating - b.rating) * 10) >= 2) {
-    return { kind: "contrast", claim: "Rated higher", evidence: `${a.rating} vs ${b.rating} (sample)` };
+    return { kind: "contrast", claim: "Rated higher", evidence: `${a.rating} vs ${b.rating}` };
   }
   return undefined;
 }
@@ -293,9 +294,9 @@ export function sayReason(tools: GuardedTools, card: OptionCard, r: Reason | und
   const d = main(tools, card);
   switch (r.kind) {
     case "top_nearby":
-      return `It's the top-rated ${d ? dishForm(d.name) ?? "dish" : "dish"} near you (sample ratings)`;
+      return `It's the top-rated ${d ? dishForm(d.name) ?? "dish" : "dish"} near you`;
     case "known_for":
-      return /seller/.test(r.evidence) ? "It's what they sell most (sample data)" : "It's their top-rated dish (sample data)";
+      return /orders this week/.test(r.evidence) ? `It's their top seller, with ${r.evidence}` : "It's their top-rated dish";
     case "taste":
       if (r.claim === "You've had it") return /once/.test(r.evidence) ? "You've ordered it before" : `You've ordered it ${r.evidence.replace(/\D+/g, "")} times`;
       if (r.claim === "Your usual place") return "It's from a place you order from";
@@ -304,7 +305,7 @@ export function sayReason(tools: GuardedTools, card: OptionCard, r: Reason | und
       if (r.claim === "Your kind of heat") return "It's the heat you like";
       return `It's ${r.claim.split(",")[0]!.toLowerCase()}, as you set`;
     case "loved":
-      return `People rate it ${d?.rating ?? r.evidence.split(" ")[0]} (sample data)`;
+      return `People rate it ${d?.rating ?? r.evidence.split(" ")[0]} from ${r.evidence.split(" from ")[1] ?? "many"}`;
     case "fast":
       return /fastest/.test(r.evidence) ? `It's the quickest here, by ${r.evidence.replace(/\D+/g, "")} min` : `It's ${r.evidence}`;
     case "value":

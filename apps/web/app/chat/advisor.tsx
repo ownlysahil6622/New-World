@@ -57,13 +57,14 @@ const COUNT_COPY = /^\s*(?:\d+|one|two|three|four|five|six|seven)\s+(?:fit|fits|
  * `pick` wrote it that way (two sentences at most); an older reply's count line becomes "Try the X from Y."
  */
 export function advisorLine(text: string, hero: OptionCard | undefined, fromPick: boolean): string {
-  const t = text.trim();
+  // "Frankie Roll Co.." : a name that ends in a full stop never gets a second one.
+  const t = unsampled(text).replace(/(?<!\.)\.\.(?=\s|$)/g, ".");
   const two = (s: string) => (s.match(/^(?:.*?[.!?](?:\s|$)){1,2}/)?.[0] ?? s).trim();
   if (t && fromPick && !COUNT_COPY.test(t)) return two(t);
   if (!hero) return two(t);
   const first = t.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() ?? t;
   if (t && !COUNT_COPY.test(first) && !/^(?:only one thing fits|two good fits|here's exactly what you asked for)/i.test(first)) return first;
-  return `Try the ${nameOf(hero)} from ${hero.restaurant.name}.`;
+  return `Try the ${nameOf(hero)} from ${hero.restaurant.name.replace(/\.$/, "")}.`;
 }
 
 /**
@@ -75,7 +76,7 @@ export function reasonsOf(card: OptionCard, max: number): Reason[] {
   if (own.length) {
     const top = own.slice(0, max);
     const near = own.find((r) => r.near || r.kind === "near");
-    if (near && !top.includes(near) && max >= 3) top[Math.min(max, top.length) - 1] = near;
+    if (near && !top.includes(near) && max >= 2) top[Math.min(max, top.length) - 1] = near;
     return top;
   }
   const miss = softChecks(card).find((k) => !k.ok);
@@ -86,9 +87,9 @@ export function reasonsOf(card: OptionCard, max: number): Reason[] {
 function rowReasonOf(card: OptionCard): { text: string; near?: boolean } | undefined {
   const r = reasonsOf(card, 3);
   const near = r.find((x) => x.near || x.kind === "near");
-  if (near) return { text: near.claim, near: true };
-  if (r[0]) return { text: r[0].claim };
-  return card.match?.reason ? { text: card.match.reason } : undefined;
+  if (near) return { text: unsampled(near.claim), near: true };
+  if (r[0]) return { text: unsampled(r[0].claim) };
+  return card.match?.reason ? { text: unsampled(card.match.reason) } : undefined;
 }
 
 /** "Checked against your profile: no fish" from the card's own diet and allergy checks. */
@@ -97,7 +98,32 @@ function checkLineOf(card: OptionCard): string | null {
   return ok.length ? `Checked against your profile: ${ok.join(", ")}` : null;
 }
 
+/**
+ * Round 18: one quiet footnote under each answer says "Ratings are sample data", so a reason or a line never
+ * says it again ("4.4 from 1,200 (sample)" reads "4.4 from 1,200").
+ */
+export function unsampled(text: string): string {
+  return text
+    .replace(/\s*\((?:on )?sample(?: data| ratings?)?\)/gi, "")
+    .replace(/,?\s*on sample data\b/gi, "")
+    .replace(/\s+sample rating\b/gi, " rating")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 // ---------- Marks ----------
+
+/** The placeholder-art marker (round 12 §3) on the small hero art: drawn, not a photo of this dish. */
+function ArtMark() {
+  return (
+    <span className="tile__glyph adv-artmark" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10.5 2.5l3 3-6.5 6.5-3.5.5.5-3.5z" />
+        <path d="M3 13.5c1 .2 2-.3 2.2-1.3" />
+      </svg>
+    </span>
+  );
+}
 
 function Tick() {
   return (
@@ -133,6 +159,7 @@ export function MoodStart({
   onMood,
   onMic,
   listening,
+  invite,
   children,
 }: {
   greeting: string;
@@ -145,6 +172,8 @@ export function MoodStart({
   /** Absent when this browser has no voice (the composer's note says so). */
   onMic?: () => void;
   listening?: boolean;
+  /** Round 18: nothing said or tapped yet: the mic breathes, inviting a tap (static ring under reduced motion). */
+  invite?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -174,7 +203,7 @@ export function MoodStart({
         </p>
       )}
       {onMic && (
-        <div className="mood__mic">
+        <div className="mood__mic" data-invite={(invite && !listening && !busy) || undefined}>
           <button type="button" className="mood__micbtn" aria-label="Talk to New World" aria-pressed={listening || undefined} disabled={busy && !listening} onClick={onMic}>
             <MicIcon />
           </button>
@@ -229,8 +258,8 @@ function ReasonsList({ reasons, full, id }: { reasons: Reason[]; full?: boolean;
       {reasons.map((r) => (
         <li key={`${r.kind}:${r.claim}`} data-near={r.near || r.kind === "near" || undefined}>
           <Tick />
-          <b>{r.claim}</b>
-          {r.evidence && <span>{r.evidence}</span>}
+          <b>{unsampled(r.claim)}</b>
+          {r.evidence && unsampled(r.evidence) && <span>{unsampled(r.evidence)}</span>}
         </li>
       ))}
     </ul>
@@ -248,6 +277,7 @@ export function HeroCard({
   answer,
   avoid,
   fresh,
+  onOpen,
 }: {
   card: OptionCard;
   quote?: CardQuote;
@@ -261,6 +291,8 @@ export function HeroCard({
   avoid?: string[];
   /** Bumped when another card takes the hero slot (200 ms cross-fade). */
   fresh?: string;
+  /** Round 18: tap anywhere on the card: the dish sheet. */
+  onOpen?: () => void;
 }) {
   const first = card.dishes[0];
   const mark = cardDiet(card.dishes);
@@ -272,11 +304,12 @@ export function HeroCard({
   const food = foodLine(card.dishes, CLAUSE_MAX.card);
   const allergy = allergyLineOf(card.dishes, avoid);
   const cover = group ? coverLine(group) : null;
-  const reasons = reasonsOf(card, whyOpen ? 5 : 3);
+  const reasons = reasonsOf(card, whyOpen ? 5 : 2);
   const check = whyOpen ? checkLineOf(card) : null;
   const nameId = `hero-${card.optionId}`;
   const canAct = !!live && !chosen && !soldOut;
   const swipe = useSwipeDismiss(() => live?.onDismiss(card, "swipe"), canAct);
+  const drawn = !first?.photo || !!first.photo.placeholder || !first.photo.url;
   return (
     <div ref={swipe.root as React.RefObject<HTMLDivElement>} className="adv-slot" data-option={card.optionId} data-swipe={canAct || undefined} {...swipe.handlers}>
       {canAct && (
@@ -285,54 +318,67 @@ export function HeroCard({
         </div>
       )}
       <article ref={swipe.body} key={fresh} className="adv-hero" aria-labelledby={nameId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
-        <div className="adv-hero__art">
-          <button type="button" className="adv-hero__open" onClick={() => live?.onDetails(card)} disabled={!live} aria-label={`${name}: details and checks`} aria-haspopup="dialog">
-            {first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
-          </button>
-          {canAct && (
-            <button type="button" className="adv-notthis" onClick={() => live!.onDismiss(card, "tap")} aria-label={`Not this: ${name}`}>
-              <span aria-hidden="true">✕</span> Not this
-            </button>
-          )}
-        </div>
-        <div className="adv-hero__body">
-          <h3 id={nameId} className="adv-hero__name" tabIndex={-1}>
-            {mark && <DietMark diet={mark} />}
-            <span>{name}</span>
-          </h3>
-          <p className="adv-hero__kitchen">{card.restaurant.name}</p>
-          {allergy && <p className="allergy-line">{allergy}</p>}
-          {cover && <p className="food-line res-cover">{cover}</p>}
-          {food && <p className="adv-hero__food">{food}</p>}
-          {(reasons.length > 0 || check) && (
-            <div className="adv-hero__why">
-              <ReasonsList reasons={reasons} full={whyOpen} />
-              {check && (
-                <p className="adv-check">
-                  {check}.{" "}
-                  {live && (
-                    <button type="button" className="btn--text btn--inline" onClick={() => live.onDetails(card)}>
-                      All checks
-                    </button>
-                  )}
-                </p>
+        {/* Round 18: the whole card opens the dish sheet (details, all-in price, Order now). Controls sit above it. */}
+        {onOpen && <button type="button" className="adv-hero__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
+        <div className="adv-hero__top">
+          <span className="adv-hero__art">
+            {first && (
+              <DishTile
+                name={first.name}
+                family={familyFor(first.name, card.headline)}
+                diet={first.diet}
+                photo={first.photo}
+                size="small"
+                badge={drawn ? <ArtMark /> : undefined}
+              />
+            )}
+          </span>
+          <div className="adv-hero__head">
+            <div className="adv-hero__eyebrow">
+              <p className="adv-hero__kitchen">{card.restaurant.name}</p>
+              {canAct && (
+                <button type="button" className="adv-notthis" onClick={() => live!.onDismiss(card, "tap")} aria-label={`Not this: ${name}`}>
+                  <span aria-hidden="true">✕</span> Not this
+                </button>
               )}
             </div>
-          )}
-          <div className="adv-hero__buy">
-            <p className="adv-hero__fact num">
-              <b>{quote?.state === "loading" ? "…" : rupees(total)}</b>
-              <span>
-                {group ? `for ${group.size} · ` : ""}all-in · {etaRange(eta)}
-                {rating !== undefined && <> · ★ {rating.toFixed(1)}</>}
-              </span>
-            </p>
-            {soldOut ? (
-              <span className="t-caption ink3">Sold out just now</span>
-            ) : (
-              live && <OrderButton card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading" || quote?.state === "error"} onOrder={() => live.onOrder(card)} />
+            <h3 id={nameId} className="adv-hero__name" tabIndex={-1}>
+              {mark && <DietMark diet={mark} />}
+              <span>{name}</span>
+            </h3>
+            {food && <p className="adv-hero__food">{food}</p>}
+          </div>
+        </div>
+        {allergy && <p className="allergy-line adv-hero__note">{allergy}</p>}
+        {cover && <p className="food-line res-cover adv-hero__note">{cover}</p>}
+        {(reasons.length > 0 || check) && (
+          <div className="adv-hero__why">
+            <ReasonsList reasons={reasons} full={whyOpen} />
+            {check && (
+              <p className="adv-check">
+                {check}.{" "}
+                {live && (
+                  <button type="button" className="btn--text btn--inline adv-above" onClick={() => live.onDetails(card)}>
+                    All checks
+                  </button>
+                )}
+              </p>
             )}
           </div>
+        )}
+        <div className="adv-hero__buy">
+          <p className="adv-hero__fact num">
+            <b>{quote?.state === "loading" ? "…" : rupees(total)}</b>
+            <span>
+              {group ? `for ${group.size} · ` : ""}all-in · {etaRange(eta)}
+              {rating !== undefined && <> · ★ {rating.toFixed(1)}</>}
+            </span>
+          </p>
+          {soldOut ? (
+            <span className="t-caption ink3">Sold out just now</span>
+          ) : (
+            live && <OrderButton card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading" || quote?.state === "error"} onOrder={() => live.onOrder(card)} />
+          )}
         </div>
         {answer && live && (
           <div className="adv-hero__answer">
@@ -344,7 +390,7 @@ export function HeroCard({
   );
 }
 
-export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, answer }: { card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; answer?: AnswerState }) {
+export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, answer, onOpen }: { card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; answer?: AnswerState; onOpen?: () => void }) {
   const first = card.dishes[0];
   const mark = cardDiet(card.dishes);
   const name = nameOf(card);
@@ -354,10 +400,9 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, a
   const rating = group ? undefined : card.social?.rating;
   const allergy = allergyLineOf(card.dishes, avoid);
   const reason = rowReasonOf(card);
-  const canAct = !!live && !chosen && !soldOut;
   return (
     <article className="adv-row" data-option={card.optionId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
-      {canAct && <button type="button" className="adv-row__open" onClick={() => live!.onPromote(card)} aria-label={`${name} from ${card.restaurant.name}: make it the main pick`} />}
+      {onOpen && <button type="button" className="adv-row__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
       <span className="adv-row__art">{first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
       <span className="adv-row__mid">
         <span className="adv-row__name" tabIndex={-1}>
