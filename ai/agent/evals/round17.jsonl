@@ -1,0 +1,18 @@
+{"id": "r17_01", "customerId": "cus_demo2", "food": "burger", "turns": ["Hey, I would like to get a burger today"], "grade": {"1": {"advise": true, "cardsMatch": "burger", "heroTrust": true}}, "note": "plain burger: hero + 2, reasons verified, the hero earns trust (tie-broken top rated / known for it)"}
+{"id": "r17_02", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani"], "grade": {"1": {"advise": true, "cardsMatch": "biryani"}}}
+{"id": "r17_03", "customerId": "cus_demo2", "food": "burger", "turns": ["burger from Smash & Bun"], "grade": {"1": {"onlyKitchen": "^Smash & Bun$", "cardsMatch": "burger"}}, "note": "no usual biryani card from another kitchen"}
+{"id": "r17_04", "customerId": "cus_demo2", "food": "burger", "turns": ["burgers from Mumbai Vada Pav Co."], "grade": {"1": {"onlyKitchen": "^Mumbai Vada Pav Co\\.$", "cardsMatch": "burger", "textNot": ["Co\\.\\."]}}, "note": "only burgers, only that kitchen; its own words (vada pav) are not the dish"}
+{"id": "r17_05", "customerId": "cus_demo2", "food": "burger", "turns": ["show me 5 burgers"], "grade": {"1": {"exactly": 5, "cardsMatch": "burger"}}}
+{"id": "r17_06", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me 3 biryanis from Saffron Handi Biryani"], "grade": {"1": {"exactly": 3, "onlyKitchen": "^Saffron Handi Biryani$", "cardsMatch": "biryani"}}}
+{"id": "r17_07", "customerId": "cus_demo2", "food": "burger", "turns": ["show me burgers", "which one should I try?"], "grade": {"2": {"one": true, "cardsMatch": "burger"}}}
+{"id": "r17_08", "customerId": "cus_demo2", "food": "biryani", "turns": ["show me biryani", "just give me one"], "grade": {"2": {"one": true, "cardsMatch": "biryani"}}}
+{"id": "r17_09", "customerId": "cus_demo2", "food": "burger", "turns": ["cheapest burger"], "grade": {"1": {"cheapestFirst": true, "cardsMatch": "burger"}}}
+{"id": "r17_10", "customerId": "cus_demo2", "food": "biryani", "turns": ["cheapest biryani"], "grade": {"1": {"cheapestFirst": true, "cardsMatch": "biryani"}}}
+{"id": "r17_11", "customerId": "cus_demo2", "food": "", "turns": ["cheapest thing you have"], "grade": {"1": {"cheapestFirst": true}}}
+{"id": "r17_12", "customerId": "cus_demo", "food": "biryani", "turns": ["show me biryani"], "grade": {"1": {"advise": true, "everyVeg": true, "cardsMatch": "biryani"}}, "note": "veg profile"}
+{"id": "r17_13", "customerId": "cus_demo2", "food": "burger", "turns": ["veg burger"], "grade": {"1": {"everyVeg": true, "cardsMatch": "burger"}}}
+{"id": "r17_14", "customerId": "cus_demo2", "food": "biryani", "turns": ["jain biryani"], "grade": {"1": {"everyJain": true, "cardsMatch": "biryani"}}}
+{"id": "r17_15", "customerId": "cus_demo2", "food": "burger", "turns": ["jain burger"], "grade": {"1": {"everyJain": true, "cardsMatch": "burger"}}}
+{"id": "r17_16", "customerId": "cus_demo2", "food": "", "turns": ["biryani from Smash & Bun"], "grade": {"1": {"noCards": true, "textMatches": ["Smash & Bun has no biryani"]}}, "note": "a kitchen without the dish says so; nothing from elsewhere"}
+{"id": "r17_17", "customerId": "cus_demo2", "food": "", "turns": ["butter chicken for two"], "grade": {"1": {"sameForm": true}}, "note": "the cheaper slot keeps the dish asked for: never a burger beside a curry (every card here keeps the hero's form)"}
+{"id": "r17_18", "customerId": "cus_demo2", "food": "burger", "turns": ["show me 5 burgers", "cheaper"], "grade": {"2": {"cheaperThanBefore": true}}, "note": "cheaper on a burger list: a cheaper burger or the honest 'already the cheapest'"}

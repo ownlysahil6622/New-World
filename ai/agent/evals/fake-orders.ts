@@ -86,7 +86,7 @@ export interface FakeOrdersOptions {
    * seed (89 kitchens, 2,200 dishes; cus_demo veg + peanut, cus_demo2, cus_demo3), for the dish-answer evals
    * and the p95 on the real catalogue size. Default "fixture" (the 203-dish set every older eval uses).
    */
-  catalogue?: "fixture" | "seed";
+  catalogue?: "fixture" | "seed" | "seed17";
 }
 
 /** Deterministic 0..1 from a string (FNV-1a). */
@@ -111,8 +111,10 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   _addNote(customerId: string, note: Omit<TasteNote, "id" | "source"> & { id?: string; orderId?: string }): TasteNote;
 } {
   const now = opts.now ?? (() => new Date());
-  const full = opts.catalogue === "seed";
-  const seedR = readJson<SeedRestaurantsFile>(full ? "./fixtures/catalogue-seed.json" : "./fixtures/catalogue.json");
+  // Round 17: "seed17" reads the live seed menus (4,203 dishes, 1,000 burgers and biryanis added to existing
+  // kitchens) with the snapshot's seed customers, so the round 17 set runs on the same dishes on both services.
+  const full = opts.catalogue === "seed" || opts.catalogue === "seed17";
+  const seedR = readJson<SeedRestaurantsFile>(opts.catalogue === "seed17" ? "../../../services/orders/seed/restaurants.json" : full ? "./fixtures/catalogue-seed.json" : "./fixtures/catalogue.json");
   const seedC = readJson<SeedCustomersFile>(full ? "./fixtures/customers-seed.json" : "./fixtures/customers.json");
 
   let restaurants = new Map<string, Restaurant>();

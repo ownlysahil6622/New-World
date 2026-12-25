@@ -10,6 +10,7 @@ import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
 import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
+import { dishTrust } from "./reasons.ts";
 import { ist, openAt } from "./nudge.ts";
 
 // ---------------------------------------------------------------------------
@@ -357,6 +358,29 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   for (const text of asked) {
     tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
+  // Round 17: a dish the customer loved (decision 0008) is looked up by name, so a kitchen past the
+  // nearest pages still gets its row. The search is the same safe one; a dish the diet rules out stays out.
+  for (const n of tools.notes()) {
+    if (n.kind !== "loved" || !n.dishId || seen.has(n.dishId)) continue;
+    const d = tools.dish(n.dishId);
+    if (d) tools.searchMenu({ ...base, text: d.name }).forEach((h) => h.dish.id === n.dishId && seen.set(h.dish.id, h));
+  }
+  // Round 17: "cheapest" must see the cheapest dishes. The pages above are nearest-and-best-fit first,
+  // capped at 50, so with 4,000+ dishes a ₹60 bakery burger 1 km away fell off every page. Sweep each
+  // course by price, lowest first: a band under 50 rows is every dish at or under that price. The same
+  // diet and allergy filters apply (the service clears them).
+  if (req.cheapest) {
+    for (const course of [...ANCHOR_COURSES, "starter", "bread"] as Course[]) {
+      for (const max of [6000, 9000, 12000, 16000, 22000]) {
+        const band = tools.searchMenu({ ...base, courses: [course], maxPricePaise: max });
+        band.forEach((h) => seen.set(h.dish.id, h));
+        if (band.length >= 50) {
+          for (let s = 0; s <= 4; s++) tools.searchMenu({ ...base, courses: [course], maxPricePaise: max, minSpice: s as SpiceLevel, maxSpice: s as SpiceLevel }).forEach((h) => seen.set(h.dish.id, h));
+          break;
+        }
+      }
+    }
+  }
   // Round 15: a kitchen asked for by name: every dish on its menu that the customer may eat.
   const onlyR = new Set(req.onlyRestaurantIds ?? []);
   if (onlyR.size) {
@@ -583,6 +607,24 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const diners = groupDiners(parts, people);
   /** A dish every diner at the table may eat (veg for a veg diner, Jain for a Jain one, vegan for a vegan one). */
   const sharedOk = (h: DishHit) => parts.every((p) => (!(p.diet === "veg" || p.jain || p.vegan) || h.dish.diet === "veg") && (!p.jain || isJain(h)) && (!p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg")));
+  // Round 17: "cheapest" ranks by the estimated total first (score only breaks ties), so each kitchen's
+  // row is its cheapest fitting meal and the list starts at the true floor. Otherwise best fit first.
+  const better = req.cheapest
+    ? (a: Candidate, b: Candidate) => a.estPaise - b.estPaise || b.score - a.score
+    : (a: Candidate, b: Candidate) => b.score - a.score || trustOf(b) - trustOf(a) || a.estPaise - b.estPaise;
+  // Round 17: dishes a kitchen fits equally well (a burger house's ten burgers all score the same) are
+  // told apart by trust (decision 0013): the one rated top nearby, then the one it is known for. Before,
+  // the first in search order won the tie and the hero rarely carried a trust reason.
+  const trustMemo = new Map<string, number>();
+  const trustOf = (c: Candidate): number => {
+    const l = c.lines.find((x) => !x.side && !["bread", "drink", "side", "dessert"].includes(x.hit.dish.course)) ?? c.lines[0]!;
+    const id = l.hit.dish.id;
+    if (!trustMemo.has(id)) {
+      const d = tools.dish(id);
+      trustMemo.set(id, d ? dishTrust(tools, d) : 0);
+    }
+    return trustMemo.get(id)!;
+  };
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
   const all: Candidate[] = [];
@@ -733,7 +775,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       else if (softBudget && est > softBudget) score -= 2;
       const cand = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
       scored.push(cand);
-      if (!best || score > best.score) best = cand;
+      if (!best || (req.cheapest ? better(cand, best) < 0 : score > best.score + 1e-9 || (Math.abs(score - best.score) <= 1e-9 && trustOf(cand) > trustOf(best)))) best = cand;
     }
     all.push(...scored);
     for (const c of scored) {
@@ -747,13 +789,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       const bestFit = linesFit(best.lines);
       const second = scored
         .filter((c) => c !== best && mainKey(c) !== key && linesFit(c.lines) >= bestFit)
-        .sort((a, b) => b.score - a.score || a.estPaise - b.estPaise)[0];
+        .sort(better)[0];
       if (second) alternates.push(second);
     }
   }
-  candidates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
-  alternates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
-  all.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
+  candidates.sort(better);
+  alternates.sort(better);
+  all.sort(better);
   if (req.fastest) {
     const fast = fastestOnly(ctx, hits, candidates);
     const ids = new Set(fast.map((c) => c.restaurantId));
@@ -847,6 +889,23 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
   const usualRests = new Set(tools.getUsuals().map((u) => u.restaurantId));
   const pool = plan.candidates.filter((c) => !exclude.has(c.restaurantId));
   let order: Candidate[] = pool;
+  // Round 17: a kitchen asked for by name ("burgers from Benne Crust") shows that kitchen's fitting dishes,
+  // one row per main dish, as many as asked: the two-rows-per-place rule is for lists across kitchens.
+  const onlyR = new Set(plan.req.onlyRestaurantIds ?? []);
+  if (onlyR.size && max > 1) {
+    const seenMain = new Set<string>();
+    for (const c of plan.all ?? pool) {
+      if (cards.length >= max || !onlyR.has(c.restaurantId) || exclude.has(c.restaurantId)) continue;
+      const k = mainKey(c);
+      if (seenMain.has(k)) continue;
+      const card = quoteCandidate(tools, plan, c, usualRests);
+      if (card) {
+        seenMain.add(k);
+        cards.push(card);
+      }
+    }
+    return cards;
+  }
   if (max > 2) {
     const chosen = pool.slice(0, max);
     // Only a near-the-cut candidate may be swapped in, so variety never brings in a weak meal.
@@ -1216,7 +1275,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
-  if (usual && options.length && !different && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
+  if (usual && options.length && !different && !parsed.onlyRestaurantIds?.length && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
     const card = usualCard(tools, usual);
     const fits =
       card &&

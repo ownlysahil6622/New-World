@@ -1,0 +1,223 @@
+# Round 17 burger and biryani dishes for existing Koramangala kitchens, file c1 (all biryani)
+# @=slug|prefix opens an existing restaurant
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@=saffron-handi|sh
+Chicken Tikka Biryani|Charcoal-grilled chicken tikka layered with basmati, fried onions and saffron, then dum-cooked in ghee. With raita.|350|n|2|D|1|ri|h,c|1 handi (650 g)
+Boneless Chicken Dum Biryani|Boneless thigh pieces marinated in curd and spices, dum-cooked with basmati, mint and fried onions in ghee. With raita.|340|n|2|D|1|ri|h,c|1 handi (650 g)
+Chicken 65 Biryani|Crisp curry-leaf Chicken 65 folded through spiced dum basmati with mint and fried onions. Cooked in ghee, with raita.|330|n|3|D|1|ri|h,n|1 handi (650 g)
+Mutton Keema Biryani|Minced mutton cooked with green peas and garam masala, layered with basmati and saffron and dum-cooked in ghee. With raita.|380|n|2|D|1|ri|h,c|1 handi (650 g)
+Mutton Dum Biryani (Serves 2)|Bone-in mutton slow-dum-cooked with basmati, saffron and fried onions in ghee. Two portions, with raita and mirchi salan.|780|n|2|D,P,Z|2|ri|h,n|1 large handi (1.3 kg)
+Chicken Dum Biryani Family Pack for Four|Bone-in chicken dum biryani in ghee with saffron basmati and fried onions, for four. With raita and mirchi salan.|1150|n|2|D,P,Z|4|ri|p,h|1 family handi (2.6 kg)
+Prawn Dum Biryani|Medium prawns in a red masala, layered with basmati, mint and fried onions and finished on dum in ghee. With raita.|440|n|2|D,H|1|ri|h,n|1 handi (600 g)
+Fish Tikka Biryani|Tandoor-charred basa tikka laid over saffron dum basmati with mint and fried onions. Cooked in ghee, with raita.|400|n|2|D,F|1|ri|h,n|1 handi (600 g)
+Double Egg Masala Biryani|Two boiled eggs roasted in onion-tomato masala, layered with dum basmati, mint and saffron in ghee. With raita.|240|e|2|D,E|1|ri|c|1 handi (600 g)
+Egg Dum Biryani (Serves 2)|Four masala-roasted boiled eggs dum-cooked with basmati and fried onions in ghee. Two portions, with raita.|420|e|2|D,E|2|ri|c,n|1 large handi (1.2 kg)
+Paneer Makhani Biryani|Paneer cubes in a buttery tomato-cashew makhani gravy, layered with saffron basmati and dum-cooked. With raita.|300|v|1|D,T|1|ri|c|1 handi (600 g)
+Mushroom Dum Biryani|Button mushrooms tossed in garam masala and curd, dum-cooked with basmati, mint and fried onions in ghee. With raita.|260|v|2|D|1|ri|c|1 handi (600 g)
+Kathal Dum Biryani|Raw jackfruit chunks marinated in spiced curd and dum-cooked with basmati, saffron and fried onions in ghee. With raita.|280|v|2|D|1|ri|c,n|1 handi (600 g)
+Soya Chaap Biryani|Tandoori soya chaap (soy and wheat) layered with dum basmati, mint and fried onions in ghee. With raita.|270|v|2|G,D,S|1|ri|h|1 handi (600 g)
+Aloo Dum Biryani|Baby potatoes cooked dum-style in spiced curd, layered with basmati and fried onions. A simple, filling biryani. With raita.|190|v|2|D|1|ri|c|1 handi (550 g)
+Subz Kofta Biryani|Vegetable and paneer koftas in a cashew gravy, layered with saffron basmati and dum-cooked in ghee. With raita.|290|v|1|D,T|1|ri|c,n|1 handi (600 g)
+Jain Paneer Biryani|Paneer, green peas and capsicum dum-cooked with basmati, saffron and whole spices. No onion, garlic or potato. With plain curd raita.|290|vj|1|D|1|ri|c|1 handi (600 g)
+Veg Dum Biryani (Serves 2)|Carrot, beans, peas and cauliflower dum-cooked with basmati, saffron and fried onions in ghee. Two portions, with raita.|450|v|2|D|2|ri|c,n|1 large handi (1.2 kg)
+Shahi Mughlai Veg Biryani|Vegetables in a mild cream and cashew gravy, layered with saffron basmati, raisins and fried onions. With raita.|310|v|1|D,T|1|ri|c,n|1 handi (600 g)
+Mini Veg Biryani|A smaller veg dum biryani with mixed vegetables, mint and fried onions, cooked in ghee. With raita.|160|v|2|D|1|ri|l|1 mini handi (400 g)
+Mini Chicken Biryani|A smaller bone-in chicken dum biryani with saffron basmati and fried onions, cooked in ghee. With raita.|199|n|2|D|1|ri|l|1 mini handi (400 g)
+Chicken Biryani and Chicken 65 Combo|Chicken dum biryani with a side of six pieces of Chicken 65 (cornflour and maida batter), raita and mirchi salan.|430|n|3|G,D,P,Z|1|cb|h,n|1 handi + 6 pieces
+Veg Biryani and Double Ka Meetha Combo|Veg dum biryani with raita, plus Hyderabadi bread pudding soaked in saffron milk and topped with almonds.|300|v|2|G,D,T|1|cb|c,s|1 handi + 1 dessert
+Mutton Biryani and Mirchi Salan Combo|Mutton dum biryani in ghee with a bowl of mirchi salan (green chillies in peanut, sesame and coconut gravy) and raita.|490|n|3|D,P,Z|1|cb|h,n|1 handi + 1 bowl
+Veg Biryani Feast for Four|Mixed-vegetable dum biryani in ghee for four, with a large raita, mirchi salan and fried onions on the side.|820|v|2|D,P,Z|4|ri|p|1 family handi (2.4 kg)
+
+@=nawabi-deg|ndg
+Kacchi Chicken Dum Biryani|Raw marinated chicken and half-cooked basmati sealed together in the deg and cooked through on dum, kacchi style, in ghee. With raita.|360|n|2|D|1|ri|h,c|1 deg portion (650 g)
+Kacchi Gosht Dum Biryani (Serves 2)|Raw-marinated mutton and basmati sealed and slow-cooked in ghee, Hyderabadi kacchi style. Two portions, with raita and salan.|840|n|2|D,P,Z|2|ri|h,n|1 large deg (1.3 kg)
+Nalli Gosht Biryani|Mutton shank on the bone, slow-cooked with saffron basmati in a sealed deg until the marrow is soft. With raita.|540|n|2|D|1|ri|h,n|1 deg portion (750 g)
+Mutton Kofta Biryani|Minced mutton koftas in a light yakhni, layered with basmati, mint and fried onions and dum-cooked in ghee. With raita.|400|n|2|D|1|ri|h|1 deg portion (650 g)
+Murgh Tikka Biryani|Tandoori chicken tikka layered with kacchi-style saffron basmati and finished on dum in ghee. With raita.|380|n|2|D|1|ri|h,n|1 deg portion (650 g)
+Hyderabadi Prawn Biryani|Prawns in a red chilli and curd marinade, layered with basmati, mint and fried onions and dum-cooked in ghee. With raita.|470|n|3|D,H|1|ri|h,n|1 deg portion (600 g)
+Talawa Gosht Biryani|Mutton dum biryani topped with crisp pan-fried mutton pieces in black pepper and curry leaves, old-city style. With raita.|490|n|3|D|1|ri|h,n|1 deg portion (700 g)
+Chicken Biryani Mini Deg|A small sealed deg of kacchi chicken biryani, one hungry person's portion, cooked in ghee. With raita.|220|n|2|D|1|ri|l|1 mini deg (450 g)
+Haleem and Chicken Biryani Combo|Kacchi chicken biryani with a bowl of mutton haleem (wheat, lentils, ghee), topped with fried onions and cashews. With raita.|580|n|2|G,D,T|1|cb|h,n|1 deg portion + 1 bowl
+Anda Masala Biryani|Boiled eggs roasted in a Hyderabadi onion masala, layered with saffron basmati and dum-cooked in ghee. With raita.|250|e|2|D,E|1|ri|c|1 deg portion (600 g)
+Egg Biryani Mini Deg|A small deg of dum biryani with one masala egg, saffron basmati and fried onions, cooked in ghee. With raita.|170|e|2|D,E|1|ri|l|1 mini deg (400 g)
+Paneer Kacchi Biryani|Paneer marinated in curd, mint and green chilli, sealed raw with basmati in the deg and cooked on dum. With raita.|310|v|2|D|1|ri|c|1 deg portion (600 g)
+Subz Kacchi Biryani|Carrot, beans, peas and cauliflower marinated raw and sealed with basmati, saffron and fried onions in ghee. With raita.|270|v|2|D|1|ri|c|1 deg portion (600 g)
+Mushroom Kacchi Biryani|Mushrooms in a curd and mint marinade, dum-cooked with basmati and fried onions in a sealed deg with ghee. With raita.|290|v|2|D|1|ri|c,n|1 deg portion (600 g)
+Kathal Kacchi Biryani|Raw jackfruit marinated in curd and Hyderabadi spices, sealed with basmati and saffron and cooked on dum in ghee. With raita.|300|v|2|D|1|ri|c,n|1 deg portion (600 g)
+Veg Biryani and Bagara Baingan Combo|Subz dum biryani with a bowl of bagara baingan (baby brinjals in peanut, sesame and tamarind gravy) and raita.|340|v|2|D,P,Z|1|cb|c,n|1 deg portion + 1 bowl
+Veg Biryani and Mirchi ka Salan Combo|Subz dum biryani with a bowl of mirchi ka salan (green chillies in peanut, sesame and coconut gravy) and raita.|320|v|3|D,P,Z|1|cb|c|1 deg portion + 1 bowl
+Veg Biryani Mini Deg|A small deg of mixed-vegetable dum biryani with mint and fried onions, cooked in ghee. With raita.|150|v|2|D|1|ri|l|1 mini deg (400 g)
+Aloo Gobi Dum Biryani|Potato and cauliflower roasted with turmeric and garam masala, dum-cooked with basmati and fried onions in ghee. With raita.|230|v|2|D|1|ri|c|1 deg portion (600 g)
+Paneer Biryani Family Pack for Four|Paneer kacchi biryani for four in ghee, with a large raita, mirchi ka salan and fried onions on the side.|1100|v|2|D,P,Z|4|ri|p|1 family deg (2.5 kg)
+Veg Biryani Family Pack for Four|Subz kacchi biryani for four in ghee, with a large raita, mirchi ka salan and fried onions on the side.|900|v|2|D,P,Z|4|ri|p|1 family deg (2.5 kg)
+Zafrani Veg Biryani|Mild saffron biryani with vegetables, cashews, raisins and kewra water, dum-cooked in ghee. With raita.|330|v|1|D,T|1|ri|c,n|1 deg portion (600 g)
+Soya Chunk Kacchi Biryani|Soya chunks marinated in curd and spices, sealed with basmati and fried onions and cooked on dum in ghee. With raita.|240|v|2|D,S|1|ri|h|1 deg portion (600 g)
+Jain Subz Biryani|French beans, peas, capsicum and paneer dum-cooked with basmati, saffron and whole spices. No onion, garlic, ginger or potato. With curd raita.|290|vj|1|D|1|ri|c|1 deg portion (600 g)
+Chicken Biryani and Double ka Meetha Combo|Kacchi chicken biryani with raita, plus double ka meetha: fried bread soaked in saffron milk, topped with almonds.|430|n|2|G,D,T|1|cb|c,s|1 deg portion + 1 dessert
+
+@=hasiru-donne-biryani|hdb
+Boneless Chicken Donne Biryani|Boneless chicken cooked into jeera samba rice with green mint-coriander masala, served in an areca leaf donne. With raita.|260|n|2|D|1|ri|h,c|1 donne (550 g)
+Chicken Fry Piece Donne Biryani|Green-masala donne biryani topped with two pepper-fried chicken pieces. Jeera samba rice, cooked in ghee. With raita.|280|n|3|D|1|ri|h,n|1 donne (600 g)
+Mutton Keema Donne Biryani|Minced mutton cooked into jeera samba rice with mint, coriander and green chilli masala. Cooked in ghee, with raita.|310|n|2|D|1|ri|h|1 donne (550 g)
+Nati Koli Donne Biryani|Country chicken on the bone, slow-cooked with jeera samba rice in green masala. Firmer meat, deeper flavour. With raita.|330|n|2|D|1|ri|h,n|1 donne (600 g)
+Prawn Donne Biryani|Prawns cooked into jeera samba rice with green mint-coriander masala and a little ghee. With raita.|350|n|2|D,H|1|ri|h,n|1 donne (550 g)
+Fish Donne Biryani|Boneless basa pieces folded into green-masala jeera samba rice, cooked in ghee. With raita.|300|n|2|D,F|1|ri|h|1 donne (550 g)
+Chicken Donne Biryani Mini|A small donne of bone-in chicken biryani in green masala and jeera samba rice. Lunch-sized. With raita.|150|n|2|D|1|ri|l|1 small donne (350 g)
+Mutton Donne Biryani for Two|Bone-in mutton donne biryani in green masala for two, cooked in ghee, with raita and two boiled eggs on the side.|640|n|2|D,E|2|ri|h,n|2 donnes (1.1 kg)
+Chicken Donne Biryani and Kebab Combo|Chicken donne biryani with four pieces of Bengaluru-style chicken kebab (fried in a cornflour and maida batter) and raita.|330|n|3|G,D|1|cb|h,n|1 donne + 4 pieces
+Double Egg Donne Biryani|Green-masala jeera samba biryani with two boiled eggs tossed in pepper and curry leaves. Cooked in ghee, with raita.|200|e|2|D,E|1|ri|c|1 donne (500 g)
+Egg Donne Biryani Mini|A small donne of green-masala biryani with one boiled egg. Lunch-sized. With raita.|120|e|2|D,E|1|ri|l|1 small donne (350 g)
+Mushroom Donne Biryani|Button mushrooms cooked into jeera samba rice with mint, coriander and green chilli masala, in ghee. With raita.|190|v|2|D|1|ri|c|1 donne (500 g)
+Baby Corn Donne Biryani|Baby corn and green peas cooked into green-masala jeera samba rice with a little ghee. With raita.|180|v|2|D|1|ri|c|1 donne (500 g)
+Avarekalu Donne Biryani|Fresh hyacinth beans (avarekalu) cooked into green-masala jeera samba rice, a Bengaluru winter favourite. With raita.|190|v|2|D|1|ri|c,h|1 donne (500 g)
+Soya Chunk Donne Biryani|Soya chunks cooked into green-masala jeera samba rice with mint and coriander, in ghee. With raita.|170|v|2|D,S|1|ri|h|1 donne (500 g)
+Kathal Donne Biryani|Raw jackfruit pieces slow-cooked in green masala with jeera samba rice and ghee. With raita.|200|v|2|D|1|ri|c|1 donne (500 g)
+Gobi 65 Donne Biryani|Veg donne biryani topped with crisp Gobi 65 (cauliflower fried in cornflour and maida batter). With raita.|190|v|3|G,D|1|ri|c|1 donne (500 g)
+Veg Donne Biryani Mini|A small donne of green-masala veg biryani with beans, carrot and peas. Lunch-sized. With raita.|110|v|2|D|1|ri|l|1 small donne (350 g)
+Paneer Donne Biryani for Two|Paneer cubes cooked into green-masala jeera samba rice for two, in ghee. With raita.|400|v|2|D|2|ri|c,n|2 donnes (1 kg)
+Veg Donne Biryani Bucket for Four|Green-masala veg donne biryani for four, cooked in ghee, with a large raita.|650|v|2|D|4|ri|p|1 bucket (2 kg)
+Jain Paneer Donne Biryani|Paneer and peas in a mint, coriander and green chilli masala with jeera samba rice. No onion, garlic or ginger. With curd raita.|230|vj|2|D|1|ri|c|1 donne (500 g)
+Jain Veg Donne Biryani|French beans, peas and capsicum in green chilli and coriander masala with jeera samba rice and ghee. No onion, garlic or ginger.|200|vj|2|D|1|ri|c|1 donne (500 g)
+Veg Donne Biryani and Gobi 65 Combo|Veg donne biryani with a side portion of Gobi 65 (cauliflower in cornflour and maida batter) and raita.|240|v|3|G,D|1|cb|c,n|1 donne + 1 side
+Chicken Pepper Donne Biryani|Chicken donne biryani tossed with a dry black pepper and curry leaf chicken roast. Hot. With raita.|280|n|3|D|1|ri|h,n|1 donne (600 g)
+Aloo Donne Biryani|Potato cubes cooked into green-masala jeera samba rice with mint and ghee. Cheap and filling. With raita.|150|v|2|D|1|ri|c|1 donne (500 g)
+
+@=palar-valley-biryani|pvb
+Dindigul Chicken Biryani|Short-grain seeraga samba cooked with chicken, curd, black pepper and lots of ghee, Dindigul style. With onion raita.|290|n|2|D|1|ri|h,c|1 plate (600 g)
+Dindigul Mutton Biryani|Small mutton pieces cooked into seeraga samba with curd, pepper and ghee. Tangy and peppery. With onion raita and dalcha.|370|n|2|D|1|ri|h,n|1 plate (600 g)
+Vaniyambadi Mutton Biryani|Mutton cooked with seeraga samba in red chilli paste and very little spice, Vaniyambadi style. With raita and ennai kathirikai.|360|n|2|D,P,Z|1|ri|h,n|1 plate (600 g)
+Chettinad Chicken Biryani|Chicken in a Chettinad masala of black pepper, fennel and kalpasi, cooked with seeraga samba in ghee. With onion raita.|300|n|3|D|1|ri|h,n|1 plate (600 g)
+Ambur Chicken 65 Biryani|Ambur biryani rice topped with crisp boneless Chicken 65 (fried in a cornflour and maida batter). With onion raita.|290|n|3|G,D|1|ri|h,n|1 plate (600 g)
+Ambur Prawn Biryani|Prawns cooked in red chilli paste with seeraga samba, Ambur style. With onion raita and ennai kathirikai.|390|n|3|D,H,P,Z|1|ri|h,n|1 plate (550 g)
+Seeraga Samba Fish Biryani|Seer fish pieces cooked into seeraga samba with tomato, chilli and mint. With onion raita.|360|n|2|D,F|1|ri|h,n|1 plate (550 g)
+Ambur Chicken Biryani Mini|A small plate of bone-in Ambur chicken biryani in red chilli paste. Lunch-sized. With onion raita.|160|n|2|D|1|ri|l|1 small plate (350 g)
+Ambur Chicken Biryani and Chicken 65 Combo|Ambur chicken biryani with a side of boneless Chicken 65 (cornflour and maida batter), onion raita and dalcha.|390|n|3|G,D|1|cb|h,n|1 plate + 1 side
+Egg Roast Biryani|Two boiled eggs roasted in a Chettinad onion and pepper masala over seeraga samba biryani rice. With onion raita.|210|e|3|D,E|1|ri|c|1 plate (550 g)
+Dindigul Egg Biryani|Seeraga samba cooked with curd, pepper and ghee, Dindigul style, with two boiled eggs. With onion raita.|200|e|2|D,E|1|ri|c|1 plate (550 g)
+Ambur Mushroom Biryani|Mushrooms cooked in red chilli paste with seeraga samba, Ambur style. With onion raita.|200|v|2|D|1|ri|c|1 plate (550 g)
+Chettinad Veg Biryani|Mixed vegetables in a black pepper and fennel Chettinad masala, cooked with seeraga samba in ghee. With onion raita.|200|v|3|D|1|ri|c|1 plate (550 g)
+Dindigul Paneer Biryani|Paneer cooked into seeraga samba with curd, black pepper and ghee, Dindigul style. With onion raita.|240|v|2|D|1|ri|c,h|1 plate (550 g)
+Ambur Soya Biryani|Soya chunks cooked in red chilli paste with seeraga samba. Budget pick, high in protein. With onion raita.|170|v|2|D,S|1|ri|h|1 plate (550 g)
+Kathirikai Biryani|Baby brinjals cooked whole into seeraga samba with red chilli paste and tamarind. With onion raita.|180|v|2|D|1|ri|c|1 plate (550 g)
+Ambur Kathal Biryani|Raw jackfruit cooked in red chilli paste with seeraga samba, Ambur style. With onion raita.|230|v|2|D|1|ri|c,n|1 plate (550 g)
+Ambur Veg Biryani Mini|A small plate of Ambur veg biryani with beans, carrot and peas. Lunch-sized. With onion raita.|120|v|2|D|1|ri|l|1 small plate (350 g)
+Jain Paneer Ambur Biryani|Paneer, peas and capsicum in a Kashmiri red chilli and tomato paste with seeraga samba. No onion, garlic or ginger. With curd raita.|240|vj|2|D|1|ri|c|1 plate (550 g)
+Ambur Veg Biryani for Two|Ambur veg biryani for two in red chilli paste, with onion raita and dalcha.|340|v|2|D|2|ri|c,n|2 plates (1 kg)
+Paneer Biryani Handi for Four|Ambur paneer biryani for four, with a large onion raita, dalcha and ennai kathirikai.|950|v|2|D,P,Z|4|ri|p|1 handi (2.2 kg)
+Veg Biryani and Parotta Combo|Ambur veg biryani with two flaky maida parottas, veg salna and onion raita.|230|v|2|G,D|1|cb|c,n|1 plate + 2 parottas
+Veg Biryani and Ennai Kathirikai Combo|Ambur veg biryani with a bowl of ennai kathirikai (brinjals in peanut, sesame and tamarind gravy) and onion raita.|230|v|2|D,P,Z|1|cb|c|1 plate + 1 bowl
+Coconut Milk Veg Biryani|Seeraga samba cooked in coconut milk with beans, carrot, peas, mint and green chilli. Cooked in oil, served plain. Vegan.|210|v|1|-|1|ri|c,l|1 plate (550 g)
+Ambur Mutton Biryani Mini|A small plate of Ambur mutton biryani in red chilli paste. Lunch-sized. With onion raita.|210|n|2|D|1|ri|l,h|1 small plate (350 g)
+
+@=biryani-for-one|obh
+Chicken Tikka Biryani Mini Handi|Tandoori chicken tikka layered with dum basmati, mint and fried onions in a sealed handi for one. With raita and salan.|215|n|2|D,P,Z|1|ri|h|1 mini handi (450 g)
+Mutton Keema Biryani Mini Handi|Minced mutton and green peas dum-cooked with basmati in a sealed handi for one. With raita and salan.|235|n|2|D,P,Z|1|ri|h|1 mini handi (450 g)
+Prawn Biryani Mini Handi|Prawns in red masala dum-cooked with basmati and mint in a sealed handi for one. With raita and salan.|245|n|3|D,H,P,Z|1|ri|h,n|1 mini handi (450 g)
+Fish Biryani Mini Handi|Boneless basa in a mild masala, dum-cooked with basmati and fried onions in a handi for one. With raita and salan.|229|n|2|D,F,P,Z|1|ri|h|1 mini handi (450 g)
+Chettinad Chicken Biryani Mini Handi|Chicken in a black pepper and fennel Chettinad masala, dum-cooked with basmati in a handi for one. With raita.|209|n|3|D|1|ri|h,n|1 mini handi (450 g)
+Lucknowi Chicken Biryani Mini Handi|Mild, fragrant chicken biryani cooked in yakhni stock with kewra and saffron, in a handi for one. With raita.|215|n|1|D|1|ri|c|1 mini handi (450 g)
+Kolkata Chicken Biryani Mini Handi|Light Kolkata-style chicken biryani with a soft potato and a boiled egg, scented with kewra, for one. With raita.|219|n|1|D,E|1|ri|c|1 mini handi (450 g)
+Chicken Biryani and Salan Box|Chicken dum biryani for one with a large mirchi salan (green chillies in peanut, sesame and coconut gravy) and raita.|229|n|3|D,P,Z|1|cb|h,n|1 mini handi + 1 bowl
+Mutton Biryani and Chicken Seekh Box|Mutton dum biryani for one with two chicken seekh kebabs off the grill, raita and salan.|249|n|2|D,P,Z|1|cb|h,n|1 mini handi + 2 kebabs
+Double Egg Biryani Mini Handi|Dum biryani with two masala-roasted boiled eggs in a sealed handi for one. With raita and salan.|169|e|2|D,E,P,Z|1|ri|c|1 mini handi (450 g)
+Egg Roast Biryani Mini Handi|Boiled eggs roasted in a spicy onion-pepper masala over dum basmati, in a handi for one. With raita.|175|e|3|D,E|1|ri|c,n|1 mini handi (450 g)
+Kathal Biryani Mini Handi|Raw jackfruit marinated in curd and spices, dum-cooked with basmati in a handi for one. With raita and salan.|169|v|2|D,P,Z|1|ri|c|1 mini handi (450 g)
+Aloo Dum Biryani Mini Handi|Baby potatoes in spiced curd, dum-cooked with basmati and fried onions in a handi for one. With raita.|135|v|2|D|1|ri|c|1 mini handi (450 g)
+Paneer Makhani Biryani Mini Handi|Paneer in a buttery tomato-cashew makhani gravy, layered with basmati in a handi for one. With raita.|199|v|1|D,T|1|ri|c|1 mini handi (450 g)
+Corn and Capsicum Biryani Mini Handi|Sweet corn and capsicum dum-cooked with basmati, mint and fried onions in a handi for one. With raita.|149|v|1|D|1|ri|c,l|1 mini handi (450 g)
+Jain Veg Biryani Mini Handi|French beans, peas, capsicum and cauliflower dum-cooked with basmati and whole spices for one. No onion, garlic or potato. With curd.|159|vj|1|D|1|ri|c|1 mini handi (450 g)
+Jain Paneer Biryani Mini Handi|Paneer, peas and capsicum dum-cooked with basmati and saffron for one. No onion, garlic, ginger or potato. With curd raita.|189|vj|1|D|1|ri|c|1 mini handi (450 g)
+Gobi 65 Biryani Mini Handi|Veg dum biryani topped with crisp Gobi 65 (cauliflower in cornflour and maida batter), for one. With raita.|159|v|3|G,D|1|ri|c,n|1 mini handi (450 g)
+Vegan Subz Biryani Mini Handi|Mixed vegetables dum-cooked with basmati, mint and fried onions in oil, for one. Comes with a tomato-onion salad. Vegan.|145|v|2|-|1|ri|l|1 mini handi (450 g)
+Soya Chaap Biryani Mini Handi|Tandoori soya chaap (soy and wheat) layered with dum basmati in a handi for one. With raita.|175|v|2|G,D,S|1|ri|h|1 mini handi (450 g)
+Veg Kofta Biryani Mini Handi|Vegetable koftas in a mild cashew gravy, layered with basmati in a handi for one. With raita.|179|v|1|D,T|1|ri|c,n|1 mini handi (450 g)
+Mushroom Biryani and Salan Box|Mushroom dum biryani for one with a large mirchi salan (green chillies in peanut, sesame and coconut gravy) and raita.|179|v|3|D,P,Z|1|cb|c,n|1 mini handi + 1 bowl
+Veg Biryani and Gulab Jamun Box|Veg dum biryani for one with raita and two gulab jamuns (khoya and maida dumplings in sugar syrup).|175|v|2|G,D|1|cb|c,s|1 mini handi + 2 pieces
+Paneer Tikka Biryani and Chaas Box|Paneer tikka dum biryani for one with raita and a 250 ml bottle of masala chaas.|219|v|2|D|1|cb|c|1 mini handi + 1 bottle
+Ambur Veg Biryani for One|Ambur-style veg biryani in red chilli paste with short-grain seeraga samba, for one. With onion raita.|139|v|2|D|1|ri|c|1 mini handi (450 g)
+
+@=midnight-dhaba-24x7|mdh
+Dhaba Chicken Tikka Biryani|Smoky tandoori chicken tikka layered with basmati, fried onions and garam masala, dhaba style. With raita.|330|n|2|D|1|ri|h,n|1 bowl (650 g)
+Butter Chicken Biryani|Basmati layered with butter chicken in a creamy tomato gravy and dum-cooked. Rich and mild. With raita.|340|n|1|D|1|ri|c,n|1 bowl (650 g)
+Keema Biryani Dhaba Style|Spicy minced mutton and peas cooked with basmati and fried onions in ghee, dhaba style. With raita.|330|n|3|D|1|ri|h,n|1 bowl (650 g)
+Tandoori Chicken Biryani|Half a tandoori chicken, pulled off the bone and layered with spiced basmati and fried onions. With raita and onion salad.|350|n|2|D|1|ri|h,n|1 bowl (700 g)
+Chicken Biryani and Gulab Jamun Box|Chicken dum biryani with raita and two gulab jamuns (khoya and maida dumplings in syrup). A full late-night meal.|360|n|2|G,D|1|cb|c,s|1 bowl + 2 pieces
+Chicken Dum Biryani for Two|Bone-in chicken dum biryani for two in ghee, with raita and onion salad.|600|n|2|D|2|ri|h,n|1 large box (1.2 kg)
+Chicken Biryani Night Bowl|A smaller bowl of bone-in chicken dum biryani for a late-night snack. With raita.|210|n|2|D|1|ri|l|1 bowl (400 g)
+Egg Bhurji Biryani|Spicy egg bhurji with onion and green chilli folded through dum basmati. With raita.|230|e|2|D,E|1|ri|c,n|1 bowl (600 g)
+Double Anda Biryani|Two boiled eggs in dhaba onion-tomato masala layered with basmati and fried onions. With raita.|220|e|2|D,E|1|ri|c|1 bowl (600 g)
+Paneer Tikka Biryani Dhaba Style|Tandoori paneer tikka with onion and capsicum, layered with spiced basmati. With raita.|270|v|2|D|1|ri|c,h|1 bowl (600 g)
+Chole Biryani|Punjabi chole cooked with basmati, whole spices and fried onions. With raita and onion salad.|200|v|2|D|1|ri|c,h|1 bowl (600 g)
+Rajma Masala Biryani|Red kidney beans in a dhaba masala, layered with basmati and fried onions. With raita.|200|v|2|D|1|ri|c,h|1 bowl (600 g)
+Aloo Matar Biryani|Potatoes and green peas cooked with basmati and garam masala. Cheap and filling. With raita.|180|v|2|D|1|ri|c|1 bowl (600 g)
+Soya Chaap Masala Biryani|Soya chaap (soy and wheat) in a spicy dhaba masala, layered with basmati. With raita.|240|v|3|G,D,S|1|ri|h,n|1 bowl (600 g)
+Mushroom Do Pyaza Biryani|Mushrooms cooked with plenty of onions and garam masala, layered with basmati. With raita.|240|v|2|D|1|ri|c,n|1 bowl (600 g)
+Veg Biryani Night Bowl|A smaller bowl of mixed-vegetable dum biryani for a late-night snack. With raita.|160|v|2|D|1|ri|l|1 bowl (400 g)
+Paneer Butter Masala Biryani|Paneer in a creamy tomato and butter gravy, layered with basmati and dum-cooked. With raita.|280|v|1|D|1|ri|c,n|1 bowl (600 g)
+Veg Biryani and Butter Naan Combo|Veg dum biryani with two butter naans, dal fry and raita. A full dhaba meal.|290|v|2|G,D|1|cb|c,n|1 bowl + 2 naans
+Veg Biryani Party Pack for Four|Mixed-vegetable dum biryani for four in ghee, with a large raita and onion salad.|950|v|2|D|4|ri|p|1 party box (2.4 kg)
+Jain Paneer Biryani Dhaba Style|Paneer, peas and capsicum cooked with basmati and whole spices in ghee. No onion, garlic, ginger or potato. With curd raita.|260|vj|1|D|1|ri|c|1 bowl (600 g)
+
+@=nati-military-hotel|nmh
+Boti Donne Biryani|Cleaned mutton tripe and intestine (boti) cooked into green-masala jeera samba rice, military-hotel style. With raita.|280|n|3|D|1|ri|h,n|1 donne (550 g)
+Mutton Kheema Donne Biryani|Minced mutton cooked into jeera samba rice with mint, coriander and green chilli masala in ghee. With raita.|330|n|2|D|1|ri|h|1 donne (550 g)
+Nati Koli Biryani|Country chicken on the bone, slow-cooked with jeera samba rice and green masala. Firmer meat. With raita.|330|n|2|D|1|ri|h,n|1 donne (600 g)
+Mutton Chops Donne Biryani|Mutton donne biryani topped with two pepper-fried mutton chops. With raita.|430|n|3|D|1|ri|h,n|1 donne (700 g)
+Mutton Donne Biryani Half Kg|Half a kilo of mutton donne biryani in green masala, enough for two. With raita.|580|n|2|D|2|ri|h,p|1 box (500 g)
+Chicken Donne Biryani Mini|A small donne of bone-in chicken biryani in green masala. Breakfast or lunch-sized. With raita.|170|n|2|D|1|ri|l,b|1 small donne (350 g)
+Mutton Donne Biryani and Chops Combo|Mutton donne biryani with two pepper-fried mutton chops on the side, raita and a bowl of mutton saaru.|560|n|3|D|1|cb|h,n|1 donne + 2 chops
+Seer Fish Donne Biryani|Seer fish pieces folded into green-masala jeera samba rice. With raita.|390|n|2|D,F|1|ri|h,n|1 donne (550 g)
+Military Prawn Biryani|Prawns in a hot red masala cooked into jeera samba rice, military-hotel style. With raita.|400|n|3|D,H|1|ri|h,n|1 donne (550 g)
+Chicken Donne Biryani for Two|Bone-in chicken donne biryani for two in green masala, with raita.|540|n|2|D|2|ri|h,n|2 donnes (1.1 kg)
+Egg Donne Biryani|Green-masala jeera samba biryani with two boiled eggs. With raita.|180|e|2|D,E|1|ri|c|1 donne (500 g)
+Egg Donne Biryani and Motte Saaru Combo|Egg donne biryani with a bowl of motte saaru (egg curry in coconut and pepper gravy) and raita.|230|e|3|D,E|1|cb|c,n|1 donne + 1 bowl
+Veg Donne Biryani|Beans, carrot and peas cooked into green-masala jeera samba rice with ghee. With raita.|170|v|2|D|1|ri|c|1 donne (500 g)
+Avarekalu Donne Biryani|Fresh hyacinth beans (avarekalu) cooked into green-masala jeera samba rice. With raita.|190|v|2|D|1|ri|c,h|1 donne (500 g)
+Mushroom Donne Biryani|Button mushrooms cooked into green-masala jeera samba rice with ghee. With raita.|200|v|2|D|1|ri|c|1 donne (500 g)
+Paneer Donne Biryani|Paneer cubes cooked into green-masala jeera samba rice with ghee. With raita.|230|v|2|D|1|ri|c,h|1 donne (500 g)
+Palak Soppu Donne Biryani|Spinach and dill greens (soppu) cooked into jeera samba rice with mint and green chilli. With raita.|180|v|2|D|1|ri|c,l|1 donne (500 g)
+Veg Donne Biryani Mini|A small donne of green-masala veg biryani. Breakfast or lunch-sized. With raita.|110|v|2|D|1|ri|l,b|1 small donne (350 g)
+Plain Donne Biryani Rice with Raita|Just the green-masala jeera samba biryani rice, with no vegetable or other pieces, plus raita. Good with a side.|120|v|2|D|1|ri|l|1 donne (400 g)
+Veg Donne Biryani Bucket for Four|Green-masala veg donne biryani for four, cooked in ghee, with a large raita.|680|v|2|D|4|ri|p|1 bucket (2 kg)
+
+@=awadh-dastarkhan|adk
+Galouti Kebab Biryani|Mild Lucknowi pukki biryani topped with three melt-in-the-mouth galouti kebabs of minced mutton. With burani raita.|520|n|1|D|1|ri|h,n|1 handi (650 g)
+Murgh Malai Biryani|Chicken in a cream and cardamom marinade, layered with yakhni-cooked basmati and kewra. Very mild. With burani raita.|380|n|0|D|1|ri|c,n|1 handi (650 g)
+Shami Kebab Biryani|Lucknowi chicken biryani with two shami kebabs (mutton and chana dal patties) on top. With burani raita.|420|n|1|D|1|ri|h,n|1 handi (650 g)
+Nalli Gosht Lucknowi Biryani|Mutton shank slow-cooked in yakhni, then layered with basmati, saffron and kewra in a sealed pot. With burani raita.|560|n|1|D|1|ri|h,n|1 handi (750 g)
+Moradabadi Chicken Biryani|Chicken cooked in yakhni with green chilli and lots of ghee, Moradabadi style, finished with lemon. With raita.|330|n|2|D|1|ri|h|1 handi (600 g)
+Lucknowi Mutton Biryani for Two|Pukki mutton biryani in saffron, kewra and ghee for two, with burani raita.|840|n|1|D|2|ri|h,n|1 large handi (1.3 kg)
+Murgh Yakhni Biryani|Chicken cooked in its own spiced stock, then layered with basmati and saffron and sealed. Mild. With burani raita.|360|n|1|D|1|ri|c|1 handi (600 g)
+Lucknowi Chicken Biryani and Korma Combo|Lucknowi chicken biryani with a bowl of mutton korma in a cashew and curd gravy, and burani raita.|560|n|1|D,T|1|cb|h,n|1 handi + 1 bowl
+Anda Lucknowi Biryani|Boiled eggs in a mild yakhni masala, layered with basmati, saffron and kewra. With burani raita.|260|e|1|D,E|1|ri|c|1 handi (600 g)
+Paneer Pasanda Biryani|Stuffed paneer slices in a cashew and almond pasanda gravy, layered with saffron basmati. With burani raita.|330|v|1|D,T|1|ri|c,n|1 handi (600 g)
+Kathal Lucknowi Biryani|Raw jackfruit slow-cooked in yakhni-style spices, layered with basmati, saffron and kewra. With burani raita.|300|v|1|D|1|ri|c,n|1 handi (600 g)
+Subz Yakhni Biryani|Seasonal vegetables cooked in a light spiced vegetable stock, layered with basmati and saffron. Mild. With burani raita.|270|v|1|D|1|ri|c,l|1 handi (600 g)
+Khumb Awadhi Biryani|Mushrooms cooked with whole spices and kewra, layered with saffron basmati in ghee. With burani raita.|290|v|1|D|1|ri|c|1 handi (600 g)
+Jain Paneer Awadhi Biryani|Paneer and peas in a mild saffron and cardamom yakhni with basmati. No onion, garlic, ginger or potato. With plain curd raita.|320|vj|1|D|1|ri|c|1 handi (600 g)
+Moradabadi Veg Biryani|Vegetables cooked in a green chilli yakhni with ghee and lemon, Moradabadi style. With raita.|240|v|2|D|1|ri|c|1 handi (600 g)
+Subz Awadhi Biryani for Two|Mild vegetable biryani with saffron and kewra for two, with burani raita.|490|v|1|D|2|ri|c,n|1 large handi (1.2 kg)
+Veg Biryani and Sheermal Combo|Subz Awadhi biryani with two saffron sheermal (milk and maida flatbread) and burani raita.|340|v|1|G,D|1|cb|c,n|1 handi + 2 sheermal
+Subz Biryani Dawat for Four|Subz Awadhi biryani for four, with a large burani raita and a bowl of paneer pasanda (cashew gravy).|980|v|1|D,T|4|ri|p|1 dawat handi (2.4 kg)
+Lauki Kofta Awadhi Biryani|Bottle-gourd and gram-flour koftas in a cashew and curd gravy, layered with saffron basmati. With burani raita.|290|v|1|D,T|1|ri|c,n|1 handi (600 g)
+Mini Lucknowi Chicken Biryani|A smaller handi of mild Lucknowi chicken biryani with saffron and kewra. With burani raita.|220|n|1|D|1|ri|l|1 mini handi (400 g)
+
+@=kolkata-cabin|kcb
+Kolkata Chicken Biryani|Light, mildly sweet Kolkata biryani with chicken, a large potato and a boiled egg, scented with kewra and ghee. With raita.|340|n|1|D,E|1|ri|c,n|1 plate (650 g)
+Kolkata Mutton Biryani for Two|Kolkata mutton biryani for two, each with a potato and a boiled egg, cooked in ghee and attar. With raita.|840|n|1|D,E|2|ri|h,n|2 plates (1.3 kg)
+Kolkata Chicken Biryani Mini|A smaller plate of Kolkata chicken biryani with one piece of chicken, potato and egg. With raita.|210|n|1|D,E|1|ri|l|1 small plate (400 g)
+Chingri Biryani|Prawns (chingri) in a mild Kolkata biryani with potato, kewra and ghee. With raita.|480|n|1|D,H|1|ri|h,n|1 plate (600 g)
+Bhetki Biryani|Boneless bhetki fish fillets laid on mild Kolkata biryani rice with potato and kewra. With raita.|460|n|1|D,F|1|ri|h,n|1 plate (600 g)
+Mutton Biryani and Chicken Chaap Combo|Kolkata mutton biryani with potato and egg, plus a chicken chaap in a rich poppy seed, cashew and milk gravy.|620|n|1|D,E,T|1|cb|h,n|1 plate + 1 chaap
+Dim Biryani Kolkata Style|Mild Kolkata biryani with two boiled eggs (dim) and a large potato, scented with kewra and ghee. With raita.|220|e|1|D,E|1|ri|c|1 plate (600 g)
+Dim Aloo Biryani Mini|A smaller plate of Kolkata biryani with one egg and one potato. With raita.|150|e|1|D,E|1|ri|l|1 small plate (400 g)
+Kolkata Aloo Biryani|Kolkata biryani rice with two large ghee-roasted potatoes, kewra and saffron. Simple and mild. With raita.|200|v|1|D|1|ri|c|1 plate (550 g)
+Kolkata Veg Biryani|Mixed vegetables and potato in mild Kolkata biryani rice with kewra and ghee. With raita.|240|v|1|D|1|ri|c|1 plate (550 g)
+Paneer Kolkata Biryani|Paneer cubes and a potato in mild Kolkata biryani rice with kewra and ghee. With raita.|280|v|1|D|1|ri|c,h|1 plate (550 g)
+Mochar Biryani|Banana flower (mocha) cooked with mild spices and layered with Kolkata biryani rice and potato. With raita.|260|v|1|D|1|ri|c,n|1 plate (550 g)
+Echor Biryani|Raw jackfruit (echor) slow-cooked Bengali style, layered with Kolkata biryani rice and potato. With raita.|280|v|1|D|1|ri|c,n|1 plate (550 g)
+Kolkata Veg Biryani for Two|Mild Kolkata veg biryani for two, each with a potato, cooked in ghee. With raita.|460|v|1|D|2|ri|c,n|2 plates (1.1 kg)
+Kolkata Mutton Biryani Mini|A smaller plate of Kolkata mutton biryani with one piece of mutton, potato and egg. With raita.|290|n|1|D,E|1|ri|l,h|1 small plate (400 g)

@@ -65,6 +65,8 @@ export interface Thread {
   offers?: ThreadOffer[];
   /** Overrides the noun phrase built from the request (unsure answers: "rich rice dishes"). */
   label?: string;
+  /** Round 17: how many times in a row "more" has hit the end, so the honest end never repeats its sentences (R5). */
+  ends?: number;
 }
 
 /** The thread's food, for "new versus refine": a different food (or meal) is a new thread. */
@@ -856,6 +858,7 @@ export function moreReply(ctx: PlanContext, th: Thread, asked: number | undefine
     annotateWhy(tools, cards, { budgetPaise: th.request.budgetPaise, spice: th.request.spice, people });
     th.pages.push(cards.map((c) => c.optionId));
     for (const c of cards) th.seen.add(cardKey(tools, c));
+    th.ends = 0;
     th.focus = undefined;
     th.offers = undefined;
     // The batch is appended under the list (Jony §2): everything shown in this thread is on screen, so
@@ -876,12 +879,18 @@ export function moreReply(ctx: PlanContext, th: Thread, asked: number | undefine
   const widen = widenings(ctx, th);
   th.offers = [...widen.map((o) => o.offer), { label: "something different", kind: "fresh" }];
   const shown = onScreen(tools).length;
+  // "More" again at the end: the same count, never the same sentences as the turn before (decision 0011 R5).
+  th.ends = (th.ends ?? 0) + 1;
+  const again = th.ends % 2 === 0;
+  const head = again ? `No more ${th.noun}: that's all ${total} near you.` : all;
   if (anything && !widen.length) {
-    return { text: `${all} Something different, or shall I help you pick from these?`, suggestions: ["Something different", ...(shown >= 2 ? ["Which is best for me?"] : [])], more: { requested: want, added: 0, totalNearby: total } };
+    return { text: `${head} ${again ? "Want something different, or help choosing one of these?" : "Something different, or shall I help you pick from these?"}`, suggestions: ["Something different", ...(shown >= 2 ? ["Which is best for me?"] : [])], more: { requested: want, added: 0, totalNearby: total } };
   }
-  const ask = widen.length ? `Want ${orWords(widen.map((o) => o.say))}?` : `Something different, or help picking from these?`;
+  const ask = widen.length
+    ? again ? `Shall I look at ${orWords(widen.map((o) => o.say))} instead?` : `Want ${orWords(widen.map((o) => o.say))}?`
+    : again ? `Want something different, or help choosing one of these?` : `Something different, or help picking from these?`;
   const chips = [...widen.map((o) => o.chip), shown >= 2 ? "Which is best for me?" : "Something different"];
-  return { text: `${all} ${ask}`, suggestions: [...new Set(chips)].slice(0, 3), more: { requested: want, added: 0, totalNearby: total } };
+  return { text: `${head} ${ask}`, suggestions: [...new Set(chips)].slice(0, 3), more: { requested: want, added: 0, totalNearby: total } };
 }
 
 function headOf(tools: GuardedTools, c: OptionCard): string {

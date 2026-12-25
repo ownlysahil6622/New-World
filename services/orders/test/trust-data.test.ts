@@ -65,7 +65,7 @@ describe("seed ranges (plausible, varied, not all glowing)", () => {
         if (!d.available) assert.equal(d.ordersThisWeek, 0, `${d.id} is not available`);
       }
     }
-    assert.equal(dishes, 3203);
+    assert.equal(dishes, 4203);
   });
 
   test("varied: hygiene is mostly A with some B, ratings spread, mains rated more than drinks", () => {

@@ -523,6 +523,16 @@ function clip(s: string, n: number): string {
 // not on a card (or said by the customer) is treated as made up.
 // ---------------------------------------------------------------------------
 
+/** Ends a sentence that may finish on a name: "Mumbai Vada Pav Co." takes no second full stop (round 17). */
+export function stop(s: string): string {
+  return /[.!?]$/.test(s) ? s : `${s}.`;
+}
+
+/** The last net on every reply line: a name ending in "." never leaves "Co.." (an ellipsis "..." stays). */
+export function tidyStops(s: string): string {
+  return s.replace(/(?<!\.)\.\.(?!\.)/g, ".");
+}
+
 export function rupees(paise: number): string {
   const whole = Math.floor(paise / 100);
   const p = paise % 100;

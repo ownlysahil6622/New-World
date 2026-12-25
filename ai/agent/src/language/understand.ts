@@ -385,7 +385,7 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
     out.diet = "egg";
   }
 
-  if (/\blight\b/.test(t) && !/\bno light\b/.test(t)) out.light = true;
+  if (/\blight(?:er)?\b/.test(t) && !/\bno light\b/.test(t)) out.light = true; // round 17: "something lighter" is a light ask
   if (/\bheavy\b/.test(t) && !out.light) out.heavy = true;
   if (/\bbreakfast\b/.test(t)) out.meal = "breakfast";
   else if (/\blunch\b/.test(t)) out.meal = "lunch";

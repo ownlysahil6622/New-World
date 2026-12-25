@@ -3,7 +3,7 @@
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
-import { GuardedTools, allergiesConfirmed, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
+import { GuardedTools, allergiesConfirmed, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
 import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
@@ -757,6 +757,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
 
+    // Round 17: a kitchen name that ends in "." never leaves a double full stop, on screen or spoken.
+    reply = { ...reply, text: tidyStops(reply.text), ...(reply.spoken ? { spoken: tidyStops(reply.spoken) } : {}) };
+    if (reply.ask) reply = { ...reply, ask: { ...reply.ask, question: tidyStops(reply.ask.question) } };
     // R5: never the same sentence twice in a row.
     if (reply.text === talkState.lastText && /^Still on /.test(reply.text)) reply = { ...reply, text: reply.text.replace(/^Still on ([^:]+): want/, "We're still on $1. Want") };
     talkState.lastText = reply.text;

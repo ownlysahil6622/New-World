@@ -4,7 +4,7 @@
 // In code, ₹0, every mode (rules and the Claude hybrid both pass through here). Every card still comes
 // from the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
-import { rupees, type GuardedTools } from "./guard.ts";
+import { rupees, stop, type GuardedTools } from "./guard.ts";
 import { askExtras, languageContext, lastAsks, lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardSummary } from "./why.ts";
 import { foodKey, getThread, hasMore, liveCard, mainDish, moreReply, onScreen, threadChips, type Thread } from "./thread.ts";
@@ -242,10 +242,10 @@ function opener(tools: GuardedTools, card: OptionCard): string {
   const lists = (v.lists ?? 0);
   for (let i = 0; i < OPENERS.length; i++) {
     const o = OPENERS[(lists + i) % OPENERS.length]!;
-    const line = `${o} ${nameFrom(tools, card)}.`;
+    const line = stop(`${o} ${nameFrom(tools, card)}`);
     if (line !== v.lastOpener) return line;
   }
-  return `${OPENERS[0]} ${nameFrom(tools, card)}.`;
+  return stop(`${OPENERS[0]} ${nameFrom(tools, card)}`);
 }
 
 const LEFT_OUT = /\s*Left out anything with [^.]*\./;
@@ -363,7 +363,15 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   if (!asked && cards.length === ADVISE_CARDS) {
     const h = cards[0]!.bill.grandTotalPaise;
     const cheaper = (c: OptionCard) => c.bill.grandTotalPaise <= h * 0.85;
-    const low = all.slice(ADVISE_CARDS).filter(cheaper).sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0];
+    // Round 17: the cheaper choice keeps the dish asked for: the same dish form as the hero (a burger for a
+    // burger), or, when the hero has no form (a curry), a dish with no other form. Never a burger for a curry.
+    const formOf = (c: OptionCard) => {
+      const d = mainDish(tools, c);
+      return d ? dishForm(d.name) ?? "" : undefined;
+    };
+    const heroForm = formOf(cards[0]!);
+    const relative = (c: OptionCard) => heroForm === undefined || formOf(c) === heroForm;
+    const low = all.slice(ADVISE_CARDS).filter((c) => cheaper(c) && relative(c)).sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0];
     if (low && !cards.slice(1).some(cheaper)) cards[cards.length - 1] = low;
   }
   // Decision 0008: a dish the customer loved keeps one row when it fits the ask (never the hero).
@@ -399,10 +407,15 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
     else if (asked) {
       const noun = nounOf(tools, cards, n);
       if (asked > COUNT_CAP && all.length >= COUNT_CAP) head = `${COUNT_CAP} at a time, say more for the rest.`;
-      else if (n < asked) head = n === 1 ? `Only 1 ${noun} fits near you.` : `Only ${n} ${noun} fit near you.`;
+      else if (n < asked) {
+        // Round 17: a kitchen asked for by name says how many it has, and nothing comes from elsewhere.
+        const only = (st.lastRequest as ParsedRequest | undefined)?.onlyRestaurantIds;
+        const at = only?.length === 1 ? cards[0]!.restaurant.name : undefined;
+        head = at ? `${at} has only ${n} ${n === 1 ? noun.replace(/s$/, "") : noun} that ${n === 1 ? "fits" : "fit"} you.` : n === 1 ? `Only 1 ${noun} fits near you.` : `Only ${n} ${noun} fit near you.`;
+      }
       else head = `Here ${n === 1 ? "is" : "are"} ${n} ${noun}.`;
     }
-    const pick = again ? `Still ${nameFrom(tools, hero)} for you.` : asked ? `My pick is ${nameFrom(tools, hero)}.` : opener(tools, hero);
+    const pick = again ? `Still ${nameFrom(tools, hero)} for you.` : asked ? stop(`My pick is ${nameFrom(tools, hero)}`) : opener(tools, hero);
     const sum = summaryOf(ctx, cards, reply.text);
     // The fee promise once per conversation (decision 0011 R6), as the first list always said it.
     const v = talk(st);
@@ -580,9 +593,9 @@ export function onePickReply(ctx: PlanContext, raw: string, opts: OnePickOpts): 
   // sentence as the turn before (0011 R5), so a pick taken from the list on screen adds something new.
   const why = becauseOf(tools, card, talk(st).lastText ?? "");
   const qty = opts.qty && opts.qty > 1 ? `${opts.qty} of ` : "";
-  const again = a.onePickId === card.optionId || (talk(st).lastText ?? "").startsWith(`The ${dishOf(tools, card)} from ${card.restaurant.name}.`);
+  const again = a.onePickId === card.optionId || (talk(st).lastText ?? "").startsWith(stop(`The ${dishOf(tools, card)} from ${card.restaurant.name}`));
   const name = card.isUsual ? `${again ? "Still your" : "Your"} usual from ${card.restaurant.name}` : `${qty ? cap(qty) : again ? "Still the " : "The "}${qty ? "the " : ""}${dishOf(tools, card)} from ${card.restaurant.name}`;
-  const text = `${lead}${name}.${why ? ` ${why}.` : ""}${filtered ? leftOutOnce(tools, ` ${filtered}`) : ""}`.replace(/\s+/g, " ").trim();
+  const text = `${lead}${stop(name)}${why ? ` ${stop(why)}` : ""}${filtered ? leftOutOnce(tools, ` ${filtered}`) : ""}`.replace(/\s+/g, " ").trim();
   a.onePickId = card.optionId;
   return {
     text,
