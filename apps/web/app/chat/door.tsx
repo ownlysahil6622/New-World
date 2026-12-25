@@ -146,7 +146,7 @@ export function DoorMoment({
       <ActionBar className="door__bar">
         {step === "ask" || step === "sending" ? (
           <>
-            {/* Round 12 §4.9: no clay here. Two equal answers, so the rating is never nudged. */}
+            {/* Round 12 §4.9: no pink here. Two equal answers, so the rating is never nudged. */}
             <p className="t-caption ink3 door__ask">How was it?</p>
             <div className="door__answers">
               <button

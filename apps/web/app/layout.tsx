@@ -37,8 +37,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // Android lifts fixed bars above the keyboard by itself; iOS uses visualViewport (chat/orb.tsx).
   interactiveWidget: "resizes-content",
-  // Light only: the phone's dark setting changes nothing. The browser bar matches the ivory page.
-  themeColor: "#FAF7F2",
+  // Light only: the phone's dark setting changes nothing. The browser bar matches the porcelain page.
+  themeColor: "#FAF8F6",
   colorScheme: "only light",
 };
 

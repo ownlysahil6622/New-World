@@ -17,8 +17,8 @@ const out = join(web, "out");
 const base = process.env.PAGES_BASE_PATH ?? "/New-World";
 
 // Round 11 (docs/design/round11-light-spec.md): one light theme. Canvas and accent from tokens-2030.css.
-const BRAND = "#B5532C"; // --accent (clay); white on it 4.95:1
-const PAPER = "#FAF7F2"; // --bg (ivory canvas)
+const BRAND = "#C2366F"; // --nw-accent (pink); white on it 5.18:1
+const PAPER = "#FAF8F6"; // --nw-bg (porcelain canvas)
 const ON_BRAND = "#FFFFFF"; // --nw-on-brand
 
 // ---------- 1. Static export (build folder is the output, so a running dev server's .next is untouched) ----------
@@ -30,7 +30,7 @@ execFileSync(join(root, "node_modules/.bin/next"), ["build"], {
 });
 if (!existsSync(join(out, "index.html"))) throw new Error("next build did not produce apps/web/out/index.html");
 
-// ---------- 2a. Icons: "NW" monogram on terracotta, plain PNG encoder ----------
+// ---------- 2a. Icons: "NW" monogram on brand pink, plain PNG encoder ----------
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 /** Distance from p to segment ab. */

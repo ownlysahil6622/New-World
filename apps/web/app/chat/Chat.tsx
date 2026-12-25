@@ -101,7 +101,7 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       via?: "first_picks";
       /** Round 11: the pick that just took a refused one's slot ("New" for 4s). */
       fresh?: string;
-      /** Round 11: the pick a typed or spoken question was about (clay hairline for 2s). */
+      /** Round 11: the pick a typed or spoken question was about (pink hairline for 2s). */
       flash?: string;
       /** Round 11: a "Not this" found nothing left that fits, and what the agent offers instead. */
       ended?: boolean;
