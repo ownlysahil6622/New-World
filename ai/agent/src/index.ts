@@ -2,10 +2,13 @@
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import Anthropic from "@anthropic-ai/sdk";
-import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
+import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { GuardedTools, allergiesConfirmed, newConversation, rupees, formatEta, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
-import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, type ParsedRequest } from "./rules.ts";
+import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
+import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
+import { foodChips, foodIntent, serviceIntent, isSafetyAsk, safetyReply, smallIntent, toneList, type Small } from "./converse.ts";
+import type { FuzzyMatcher } from "./language/fuzzy.ts";
 import { llmTurn } from "./llm.ts";
 import { hybridTurn, HYBRID_MODELS, type ModelCall } from "./hybrid.ts";
 import { proactiveNudge, type Nudge } from "./nudge.ts";
@@ -17,6 +20,7 @@ import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, hasDietNeed 
 import { isOrderIt, questionReply, similarReply, defaultQty } from "./answer.ts";
 import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
 import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus, threadFirst, reviveThread, startFresh, syncThread, threadChips, threadFallback, threadFocusFor, threadReply, type Thread } from "./thread.ts";
+import { pageIds, trackPage, talk } from "./page.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -68,6 +72,9 @@ export interface TurnLog {
   writer?: "model" | "rules" | "skipped";
   /** Taste signal sent to the order service this turn, if any. */
   tasteSignal?: TasteEditSignal["type"];
+  /** Round 15: the food-world gate's verdict for a text turn, and its cost in ms. */
+  scope?: "food" | "mixed" | "off" | "injection";
+  gateMs?: number;
   /** True when Claude was asked but rules answered (error, refusal fallback, loop cap). */
   fellBack: boolean;
   fallbackReason?: string;
@@ -152,12 +159,26 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     return s;
   }
 
+  // Round 15 review: estimates only (every ₹ shown comes from a quote). Kept for a minute, because the
+  // service clones a kitchen's whole menu on every getRestaurant and the planner asks per candidate.
+  const kitchenFacts = new Map<string, { at: number; pack: number; prep: number | undefined }>();
+  function facts(rid: string) {
+    const t = Date.now();
+    let f = kitchenFacts.get(rid);
+    if (!f || t - f.at > 60_000) {
+      const r = orders.getRestaurant(rid)?.restaurant;
+      f = { at: t, pack: r?.packagingFeePaise ?? 0, prep: r?.prepTimeMinutes };
+      kitchenFacts.set(rid, f);
+    }
+    return f;
+  }
+
   function packagingPaise(rid: string): number {
-    return orders.getRestaurant(rid)?.restaurant.packagingFeePaise ?? 0;
+    return facts(rid).pack;
   }
 
   function prepMinutes(rid: string): number | undefined {
-    return orders.getRestaurant(rid)?.restaurant.prepTimeMinutes;
+    return facts(rid).prep;
   }
 
   function confirmationReply(tools: GuardedTools, quoteId: string, lead: string, group?: GroupCardInfo): AgentReply {
@@ -217,6 +238,34 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
   }
 
+  /**
+   * Round 15 review: "I want 2" on a card. N of the whole card: every line of its quote times N, built and
+   * quoted fresh, and the bill opened on that quote (so the bill and the confirmation are the same ₹). A
+   * group card is set for its diners, so it is never scaled. Never pays.
+   */
+  function orderCardTimes(tools: GuardedTools, optionId: string, n: number): AgentReply {
+    const opt = tools.state.options.get(optionId);
+    const q = opt ? tools.state.quotes.get(opt.quoteId) : undefined;
+    if (!opt || !q) return { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
+    if (opt.group) return { text: "That card is already set for your group, so I can't multiply it. Tap it to order, or tell me how many people.", suggestions: ["Show others"] };
+    try {
+      const lines = q.lines.map((l) => ({ dishId: l.dishId, qty: Math.min(20, l.qty * n) }));
+      for (const l of lines) {
+        const d = tools.dish(l.dishId);
+        if (!d) throw new Error("a dish on that card is gone");
+        tools.allowDish(d);
+      }
+      const nq = tools.quote(tools.buildCart(q.restaurantId, lines).id);
+      const what = nq.lines.map((l) => `${l.qty} × ${l.name}`).join(" + ");
+      const r = confirmationReply(tools, nq.id, `${n} of those: ${what}.`);
+      noteTap(tools.state, `option ${optionId} x${n}`);
+      focusOption(tools, optionId, "pick");
+      return r;
+    } catch (e) {
+      return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+    }
+  }
+
   async function handleTurn(input: AgentTurnInput): Promise<ChatResponse> {
     const started = performance.now();
     const customer = orders.getCustomer(input.customerId);
@@ -242,7 +291,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const screenBefore = ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId));
     if (state.thread) state.thread = reviveThread(state.thread);
 
-    const inp = input.input;
+    let inp: ChatInput = input.input;
     const ctx = { tools, packagingPaise, prepMinutes, clock: now };
     const rctx = {
       ...ctx,
@@ -259,10 +308,80 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       },
     };
     const firstTimer = !hasOrdered(orders, customer);
+
+    // Round 15 (decision 0011 §1): in every mode, the text branch runs (1) the injection check, (2) the small
+    // intents that need a thread, (3) the food-world gate on the uncorrected words, then (4) everything else.
+    // Off-topic text never reaches a dish lookup, an engine or a model.
+    let pre: AgentReply | undefined;
+    let refused = false;
+    let saidReject = false;
+    let scopeSeen: TurnLog["scope"];
+    let gateMs: number | undefined;
+    const talkState = talk(state);
+    const tctx = { ...ctx, now: now() };
+    // Round 15 review: a question typed while a dish sheet is open (`focus`) skips the small intents (it is
+    // about that dish), but never the injection check or the gate: it used to reach the model unchecked.
+    const focused = inp.type === "text" && !!inp.focus;
+    let swapped: ChatInput | undefined;
+    if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text)) {
+      const g0 = performance.now();
+      const raw = inp.text.slice(0, 1000);
+      const refusal = (lines: readonly string[]): AgentReply => {
+        const text = rotate(lines, talkState.lastRefusal, talkState.turns ?? 0);
+        talkState.lastRefusal = text;
+        refused = true;
+        return { text, suggestions: foodChips(tctx) };
+      };
+      const hasCards = screenBefore.length > 0;
+      if (isInjection(raw)) {
+        pre = refusal(INJECTION_LINES);
+        scopeSeen = "injection";
+      } else if (focused) {
+        const sc = scope(raw, { hasThread: true });
+        scopeSeen = sc.scope;
+        if (sc.scope === "off") pre = refusal(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES);
+        else if (sc.scope === "mixed" && sc.foodText) inp = { ...inp, text: sc.foodText };
+      } else if (isSafetyAsk(raw, hasCards)) {
+        // A safety question about the screen runs before every other follow-up.
+        pre = safetyReply(tctx, raw);
+      } else {
+        const apply = (small: Small): boolean => {
+          if (!small) return false;
+          if ("reply" in small) pre = small.reply;
+          else if ("times" in small) pre = orderCardTimes(tools, small.times.optionId, small.times.qty);
+          else swapped = small.input;
+          return true;
+        };
+        const small = smallIntent(tctx, raw) ?? ((pre = serviceIntent(tctx, raw)) ? { reply: pre } : undefined);
+        if (!apply(small)) {
+          let matcher: FuzzyMatcher | undefined;
+          const sc = scope(raw, { hasThread: !!state.thread && hasCards, menuHas: (w) => (matcher ??= languageContext(tools, now()).matcher!).has(w) });
+          scopeSeen = sc.scope;
+          if (sc.scope === "off") pre = refusal(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES);
+          else if (sc.meta) pre = { text: META_LINE, suggestions: foodChips(tctx) };
+          else if (sc.smalltalk) pre = { text: rotate(SMALLTALK_LINES, talkState.lastText, talkState.turns ?? 0), suggestions: foodChips(tctx) };
+          else {
+            // Mixed: only the food part goes on; the rest is never touched. The food part gets the small
+            // intents too ("who won? also add the first one" is a pick).
+            const food = sc.scope === "mixed" && sc.foodText ? sc.foodText : raw;
+            if (food !== raw) inp = { ...inp, text: food };
+            if (food === raw || !apply(smallIntent(tctx, food))) pre = foodIntent(tctx, food);
+          }
+        }
+      }
+      if (swapped) {
+        saidReject = swapped.type === "dismiss";
+        inp = swapped;
+      }
+      gateMs = Math.round((performance.now() - g0) * 100) / 100;
+    }
+
     if (!allergiesConfirmed(customer)) {
       // Round 9: never asked about allergies -> no cards, no carts, only the question. Silence is never "none".
       state.lastOptionIds = [];
       reply = { text: ALLERGY_QUESTION };
+    } else if (pre) {
+      reply = pre;
     } else if (inp.type === "start_fresh" || (inp.type === "text" && isStartFresh(inp.text))) {
       // Round 13: ✕ "Start fresh" (or typed). The thread and the last request end here; the next turn starts clean.
       reply = startFresh(tools);
@@ -382,11 +501,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const text = inp.text.slice(0, 1000);
       // "1" / "the first one" picks a shown option in code in both modes.
       const parsed = parseRequest(text, customer.tasteProfile.spiceLevel);
-      const pickId = parsed.kind === "pick" ? state.lastOptionIds[(parsed.pick ?? 1) - 1] : undefined;
+      // Round 15: "the second one" is the 2nd card of the page on screen now, never the first list's.
+      const pickId = parsed.kind === "pick" ? pageIds(state)[(parsed.pick ?? 1) - 1] : undefined;
       const pick = pickId ? state.options.get(pickId) : undefined;
       // Round 4: "spicier", "add a coke", "no naan", "one more", "cheaper" edit the cards on screen,
       // in code, in every mode (free, no model call). Picks only open the bill; nothing here pays.
-      const edit = pick ? undefined : editReply({ tools, packagingPaise, prepMinutes }, text);
+      const edit = pick ? undefined : editReply({ tools, packagingPaise, prepMinutes, clock: now }, text);
       planned = !pick && !edit;
       if (pick) {
         state.pending = undefined;
@@ -400,10 +520,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const before = state.lastRequest as ParsedRequest | undefined;
         try {
           client ??= new Anthropic();
-          const r = await hybridTurn(client, { tools, packagingPaise, prepMinutes }, text, {
+          const r = await hybridTurn(client, { tools, packagingPaise, prepMinutes, clock: now }, text, {
             lastOrderCuisine: lastOrderCuisine(customer.orderHistory[0]?.restaurantId),
             onPick: (n) => {
-              const o = state.options.get(state.lastOptionIds[n - 1] ?? "");
+              const o = state.options.get(pageIds(state)[n - 1] ?? "");
               return o ? confirmationReply(tools, o.quoteId, "Done.", o.group) : undefined;
             },
           });
@@ -419,7 +539,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           fellBack = true;
           fallbackReason = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
           state.lastRequest = before;
-          reply = rulesReply({ tools, packagingPaise, prepMinutes }, text);
+          reply = rulesReply({ tools, packagingPaise, prepMinutes, clock: now }, text);
           signal = signalFor(true, mergeFollowUp(before, parseRequest(text, customer.tasteProfile.spiceLevel), text));
         }
       } else if (setting === "llm") {
@@ -436,11 +556,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         } catch (e) {
           fellBack = true;
           fallbackReason = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-          reply = rulesReply({ tools, packagingPaise, prepMinutes }, text);
+          reply = rulesReply({ tools, packagingPaise, prepMinutes, clock: now }, text);
         }
       } else {
         const before = state.lastRequest as ParsedRequest | undefined;
-        reply = rulesReply({ tools, packagingPaise, prepMinutes }, text);
+        reply = rulesReply({ tools, packagingPaise, prepMinutes, clock: now }, text);
         signal = signalFor(true, mergeFollowUp(before, parseRequest(text, customer.tasteProfile.spiceLevel), text));
       }
     } else {
@@ -464,7 +584,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       state.lastDismissal = undefined;
       state.dismissStreak = 0;
     }
-    if (!reply.answer && !reply.close) state.lastAsked = undefined;
+    // A refusal keeps the conversation exactly where it was (Steve's call 3).
+    if (!reply.answer && !reply.close && !refused) state.lastAsked = undefined;
+    if (saidReject && reply.text === "Here's another.") reply = { ...reply, text: "OK, not that one. Here's another." };
     state.reasonRowOffered = inp.type === "dismiss" && !!reply.actions?.some((a) => a.label === "Too spicy");
     const slotReply = inp.type === "dismiss" || inp.type === "undo_dismiss";
     // "Something else" picks re-run the slot's picks on a dismiss, never an older typed request.
@@ -506,6 +628,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
 
+    // Round 15 (decision 0011 §5): boilerplate once, rotating openers, one friend reason for the hero.
+    if (reply.options?.length && !slotReply && !reply.confirmation) reply = toneList(tools, reply, now());
+    trackPage(state, reply);
+
     // Round 13 (decision 0010 §1, §3): the thread follows every path; no dead ends while it is open.
     if (allergiesConfirmed(customer)) {
       if (!routed) syncThread(ctx, inp.type, reply, requestBefore);
@@ -532,6 +658,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
 
+    // R5: never the same sentence twice in a row.
+    if (reply.text === talkState.lastText && /^Still on /.test(reply.text)) reply = { ...reply, text: reply.text.replace(/^Still on ([^:]+): want/, "We're still on $1. Want") };
+    talkState.lastText = reply.text;
+    talkState.turns = (talkState.turns ?? 0) + 1;
+
     state.usage.calls += usage.calls;
     state.usage.inputTokens += usage.inputTokens;
     state.usage.outputTokens += usage.outputTokens;
@@ -549,6 +680,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       calls: calls?.map((c) => ({ ...c, costInr: c.costUsd * USD_TO_INR })),
       writer,
       tasteSignal: signal?.type,
+      ...(scopeSeen ? { scope: scopeSeen } : {}),
+      ...(gateMs !== undefined ? { gateMs } : {}),
       fellBack,
       fallbackReason,
       latencyMs: Math.round(performance.now() - started),

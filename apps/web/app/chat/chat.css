@@ -612,7 +612,6 @@ a { color: inherit; }
 .setup__q legend, .setup__label { display: block; margin-bottom: 10px; }
 .setup__note { margin: -4px 0 10px; }
 .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 8px; }
-.opts--wide { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); } /* long place names never touch the tile edge, even at large text */
 .opts--picks { display: flex; flex-wrap: wrap; }
 .opts label { position: relative; display: block; }
 .opts input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -936,11 +935,6 @@ a { color: inherit; }
 .q1__note { margin-top: 10px; }
 .q1__answer { text-align: center; color: var(--nw-ink-2); padding-bottom: 4px; }
 .q1 .actionbar { gap: 8px; }
-/* "To: <area> · Change" on the first plate */
-.moment__to { margin-top: 10px; font-size: var(--nw-label-size); font-weight: 500; color: var(--nw-ink-2); display: flex; align-items: center; flex-wrap: wrap; }
-.moment__change, .bill__change { min-height: var(--nw-target); padding: 0 6px; margin: -10px 0; font: inherit; font-weight: 680; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
-.moment__change { color: var(--nw-accent-ink); }
-.bill__change { color: var(--nw-ink); }
 /* "I took: …" over the picks */
 .took { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: 0 0 12px; padding: 8px 8px 8px 14px; border-radius: var(--nw-r-md); background: var(--nw-bg-3); font-size: 0.9375rem; font-weight: 580; line-height: 1.35; }
 .took__text { min-width: 0; }
@@ -955,10 +949,6 @@ a { color: inherit; }
 .firstbill { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .firstbill li { display: flex; align-items: flex-start; gap: 10px; font-size: 0.9375rem; font-weight: 580; line-height: 1.35; }
 .firstbill .res-tick { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--nw-ok-ink); }
-/* Area list */
-.areas { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-.area { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-radius: var(--nw-r-md); background: var(--nw-bg-2); box-shadow: var(--nw-edge); text-align: left; font-size: 1rem; }
-.area[aria-pressed="true"] { background: var(--nw-accent-tint); color: var(--nw-accent-ink); box-shadow: inset 0 0 0 1px var(--nw-accent); }
 /* /metrics funnel */
 .funnel { margin-top: 28px; }
 .funnel__tops { margin-top: 12px; }
@@ -1035,7 +1025,6 @@ a { color: inherit; }
 .moment__name { display: flex; gap: 10px; align-items: baseline; margin-top: 0; }
 .moment__name .mark { flex: none; transform: translateY(-0.12em); }
 .moment__where { margin-top: 6px; color: var(--nw-ink-3); display: flex; flex-wrap: wrap; align-items: center; }
-.moment__where .moment__change { margin-left: 4px; font-weight: 600; text-decoration: none; color: var(--nw-accent-ink); }
 .moment .allergy-line { margin-top: 6px; }
 .moment__food { margin-top: 10px; }
 .moment__fact { margin-top: 4px; }
@@ -1079,7 +1068,6 @@ a { color: inherit; }
 .bill__from { margin-top: 14px; }
 .bill__total { margin-top: 6px; }
 .bill__to { margin-top: 6px; display: flex; align-items: center; flex-wrap: wrap; }
-.bill__to .bill__change { margin-left: 2px; color: var(--nw-accent-ink); text-decoration: none; font-weight: 600; }
 .bill__orderhead { margin-top: 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .bill__orderhead .btn--text { margin-right: -12px; }
 .bill__items { margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }

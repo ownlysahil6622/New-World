@@ -47,7 +47,7 @@ export function parseEdit(text: string): Edit | undefined {
   if (/^(?:thoda |little |a bit |bit |slightly |make it |please |pls )*(?:aur |more |even more |extra )?(?:spicy|spicier|very spicy|hotter|more spicy|more spice|more heat)(?: karo| kar do| please| pls| now| banao)*$/.test(c) && /spic|teekha|hot|heat|mirch/.test(w) && (/aur|more|spicier|hotter|extra|zyada|very|thoda|make it/.test(w))) {
     return { kind: "spice", dir: 1 };
   }
-  if (/^(?:something |kuch |make it |thoda )?(?:cheaper|cheapest|sasta|sasti|saste|less expensive|lower price|kam price|kam daam|budget friendly)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai| version)*$/.test(w) ||
+  if (/^(?:something |kuch |make it |thoda |aur |or |even |thoda aur )?(?:cheaper|cheapest|sasta|sasti|saste|less expensive|lower price|kam price|kam daam|budget friendly)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai| version)*$/.test(w) ||
       /^(?:something |kuch )?(?:cheaper|cheapest)(?: one| option| wala| wali| please| pls| karo| kar do| chahiye| hai)*$/.test(c) ||
       // "A cheaper pick" (our own chip) with cards on screen: cheaper than those cards, never a fresh search
       // that drops the budget (it used to show ₹676+ after ₹515 cards for "under 650").
@@ -569,12 +569,18 @@ function makeCheaper(ctx: PlanContext, shown: Shown[], menu: (rid: string) => Di
     if (lines) edited.push({ restaurantId: s.quote.restaurantId, lines, was: s.quote.bill.grandTotalPaise });
   }
   const minWas = Math.min(...shown.map((s) => s.quote.bill.grandTotalPaise));
+  const idsBefore = tools.state.lastOptionIds;
   if (edited.length) {
     const r = showEdited(ctx, edited, req, people, (cards) => `Cheaper: ${cards.length === 1 ? `${rupees(cards[0]!.bill.grandTotalPaise)} all in, was ${rupees(minWasFor(cards[0]!, edited, shown))}.` : "new totals are on the cards."}`, ["Even cheaper", "Add a drink", "Something else"], signal);
     // Only show carts that really got cheaper (fees can move with the cart).
-    const opts = r.reply.options?.filter((o) => o.bill.grandTotalPaise < (edited.find((e) => e.restaurantId === o.restaurant.id)?.was ?? Infinity));
-    if (opts?.length) return { ...r, reply: { ...r.reply, options: opts } };
+    // Round 15: and cheaper than the cheapest card already on screen: "aur sasta" under a ₹193 hero is never a ₹202 card.
+    const opts = r.reply.options?.filter((o) => o.bill.grandTotalPaise < Math.min(minWas, edited.find((e) => e.restaurantId === o.restaurant.id)?.was ?? Infinity));
+    if (opts?.length) {
+      if (opts.length !== r.reply.options!.length) tools.state.lastOptionIds = opts.map((o) => o.optionId);
+      return { ...r, reply: { ...r.reply, options: opts } };
+    }
     if (!r.reply.options) return r;
+    tools.state.lastOptionIds = idsBefore;
   }
   // Same dish nowhere cheaper at these places: the same ask elsewhere, cheaper than what is shown.
   const prevIds = tools.state.lastOptionIds;

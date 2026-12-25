@@ -1,0 +1,221 @@
+# Round 14 Koramangala, file b2: North and West Indian street food and home meals, every dish Rs 120-220
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@vmv|mumbai-vada-pav-co|Mumbai Vada Pav Co.|Koramangala|12.9341|77.6233|street food,maharashtrian|12|10|11:00|01:30|Vada pav, pav bhaji and misal off a hot tawa, open till half past one at night.
+Classic Vada Pav|Two spiced potato vadas in gram-flour batter, fried and tucked into soft pavs with dry garlic-coconut chutney, green chutney and a fried chilli.|129|v|2|G|1|mn|-|2 pieces
+Cheese Vada Pav|Two vada pavs with a slice of cheese melted over each hot vada, plus green and dry garlic chutney.|149|v|2|G,D|1|mn|-|2 pieces
+Butter Pav Bhaji|Mashed mixed-vegetable bhaji cooked on the tawa with butter and tomato, with two butter-toasted pavs, chopped onion and lemon.|169|v|2|G,D|1|mn|c,n|1 bowl bhaji, 2 pav
+Cheese Pav Bhaji|Butter pav bhaji finished with a heap of grated cheese, with two butter-toasted pavs, onion and lemon.|199|v|2|G,D|1|mn|c,n|1 bowl bhaji, 2 pav
+Masala Pav|Two pavs split and tossed on the tawa in butter with onion, tomato, capsicum and bhaji masala.|135|v|2|G,D|1|st|-|2 pav
+Misal Pav|Sprouted moth beans in a spicy red tari, topped with farsan (contains peanuts), onion and coriander, with two pavs and lemon.|159|v|3|G,P|1|mn|h|1 bowl, 2 pav
+Anda Bhurji Pav|Three eggs scrambled on the tawa with butter, onion, tomato and green chilli, with two pavs.|149|e|2|G,D,E|1|mn|h,n|1 plate, 2 pav
+Anda Masala Pav|Two boiled eggs halved into a thick onion-tomato masala, with two butter pavs.|159|e|2|G,D,E|1|mn|h,n|2 eggs, 2 pav
+Chicken Kheema Pav|Minced chicken cooked with onion, tomato, peas and garam masala, with two butter pavs and lemon.|199|n|2|G,D|1|mn|h,n|1 bowl, 2 pav
+Samosa Pav|Two Punjabi potato samosas, each pressed into a pav with tamarind and green chutney.|139|v|2|G|1|mn|-|2 pieces
+Dabeli|Two Kutchi-style butter-toasted pavs filled with sweet-spicy potato, pomegranate, masala peanuts and sev.|139|v|2|G,D,P|1|mn|-|2 pieces
+Bombay Masala Sandwich|White bread layered with spiced potato, cucumber, tomato, onion and green chutney, grilled with butter.|149|v|2|G,D|1|mn|-|1 sandwich, 4 pieces
+Cheese Chutney Sandwich|Cold sandwich of green chutney, butter and grated cheese on white bread, cut in four.|129|v|1|G,D|1|st|l|4 pieces
+Kanda Bhaji|Crisp onion fritters in gram-flour batter with fried green chillies and green chutney.|129|v|2|-|1|st|-|10 to 12 pieces
+Tawa Pulao|Rice tossed on the bhaji tawa with butter, bhaji masala, peas, capsicum and tomato, with onion raita.|179|v|2|D|1|mn|c,n|1 bowl
+Chicken Tawa Pulao|Rice tossed on the tawa with chicken pieces, butter, bhaji masala, peas and capsicum, with onion raita.|215|n|2|D|1|mn|h,n|1 bowl
+Pav Bhaji for Two|Large bowl of butter bhaji with four butter pavs, chopped onion and lemon. Enough for two light eaters.|219|v|2|G,D|2|cb|p|1 large bowl, 4 pav
+Late Night Vada Pav Box|Two vada pavs, six kanda bhajis and fried chillies, with green and dry garlic chutney.|189|v|2|G|1|cb|n|1 box
+Misal Pav with Taak|Misal pav (farsan contains peanuts) with a glass of spiced buttermilk to cool it down.|199|v|3|G,D,P|1|cb|h|1 bowl, 2 pav, 250 ml
+Bun Maska|Two soft buns split and loaded with salted butter and a sprinkle of sugar.|120|v|0|G,D|1|br|b,s|2 buns
+Butter Pav, Four|Four pavs toasted on the tawa with butter and a pinch of bhaji masala.|120|v|0|G,D|1|br|-|4 pav
+Mumbai Bhel|Puffed rice with onion, tomato, boiled potato, sev, raw mango, crushed puris and sweet and green chutneys.|125|v|2|G|1|st|l|1 plate
+Cutting Chai|Strong tea boiled with milk, ginger and cardamom.|120|v|0|D|1|dr|-|2 cups (250 ml)
+Kokum Sherbet|Chilled kokum and sugar cooler with a pinch of roasted cumin and black salt.|120|vj|0|-|1|dr|l|300 ml
+Gulab Jamun, Two|Two warm khoya gulab jamuns in cardamom syrup.|120|v|0|G,D|1|ds|s|2 pieces
+
+@vck|chole-kulche-corner|Chole Kulche Corner|Koramangala|12.9297|77.6187|punjabi,street food,north indian|15|10|10:00|23:00|Delhi street plates: matar kulcha, chole bhature and crisp aloo tikki, made fresh every morning.
+Matar Kulcha|Delhi-style white peas tossed with onion, tomato, green chilli, lemon and chaat masala, with two soft curd-maida kulchas.|129|v|2|G,D|1|mn|-|1 bowl, 2 kulchas
+Chole Kulche|Dark Punjabi chole simmered with tea and whole spices, with two butter-brushed kulchas and pickled onion.|149|v|2|G,D|1|mn|c|1 bowl, 2 kulchas
+Chole Bhature|Two puffed bhaturas of maida and curd with dark chole, pickled onion, green chilli and mustard-oil mango pickle.|169|v|2|G,D,M|1|mn|c|1 bowl, 2 bhature
+Paneer Chole Bhature|Two bhaturas stuffed with spiced paneer, with dark chole, pickled onion and mustard-oil mango pickle.|199|v|2|G,D,M|1|mn|c,h|1 bowl, 2 bhature
+Mini Chole Bhatura|One bhatura with a half bowl of chole and pickled onion, for a lighter lunch.|125|v|2|G,D|1|mn|l|1 bhatura, half bowl
+Aloo Tikki Chaat|Two crisp potato tikkis topped with chole, sweet curd, tamarind and green chutney, onion and sev.|139|v|2|D|1|st|-|2 tikkis
+Tikki Burger|Spiced potato tikki in a toasted bun with onion, tomato and eggless mint mayo (contains milk).|129|v|1|G,D|1|mn|-|1 burger
+Chole Chawal|Dark chole over steamed basmati rice, with sliced onion, lemon and a green chilli.|139|v|2|-|1|mn|c|1 bowl
+Papdi Chaat|Crisp wheat papdis with boiled potato, chickpeas, sweet curd, tamarind and green chutney, sev and pomegranate.|135|v|1|G,D|1|st|-|1 plate
+Dahi Bhalla|Two soft urad dal bhallas topped with sweet curd, tamarind, green chutney and roasted cumin.|139|v|1|D|1|st|l|2 pieces
+Golgappe|Eight crisp semolina puris with spiced potato-chickpea filling, tangy mint water and sweet tamarind water.|120|v|2|G|1|st|-|8 pieces
+Samosa Chole|Two Punjabi samosas broken over hot chole with tamarind and green chutney and chopped onion.|149|v|2|G|1|mn|c|2 samosas, 1 bowl
+Chole Kulche for Two|Large bowl of dark chole with four butter kulchas, pickled onion and green chutney.|219|v|2|G,D|2|cb|p|1 large bowl, 4 kulchas
+Chole Bhature with Lassi|Two bhaturas and dark chole with pickled onion, plus a glass of sweet lassi.|209|v|2|G,D|1|cb|c|1 bowl, 2 bhature, 250 ml
+Matar Kulcha with Masala Chaas|Matar kulcha with two curd-maida kulchas and a glass of spiced buttermilk.|169|v|2|G,D|1|cb|-|1 bowl, 2 kulchas, 250 ml
+Keema Kulcha|Chicken keema cooked dry with peas and onion, with two butter kulchas and lemon.|210|n|2|G,D|1|mn|h,n|1 bowl, 2 kulchas
+Tikki Chole Plate|Two potato tikkis sitting on a bowl of chole, with onion, tamarind and green chutney.|159|v|2|-|1|mn|c|2 tikkis, 1 bowl
+Chana Kulcha Wrap|Butter kulcha rolled around dry chole, onion, green chutney and lemon.|135|v|2|G,D|1|mn|-|1 wrap
+Moong Dal Chilla|Two thin moong dal pancakes filled with crumbled paneer, with green chutney.|149|v|1|D|1|mn|b,h|2 chillas
+Ram Laddoo|Fried moong dal fritters topped with grated radish, green chutney and lemon, as sold on Delhi streets.|129|v|2|-|1|st|l|10 pieces
+Two Butter Kulchas|Two soft kulchas brushed with butter, hot off the tawa.|120|v|0|G,D|1|br|-|2 pieces
+Boondi Raita|Chilled curd with crisp gram-flour boondi and roasted cumin.|120|v|0|D|1|sd|l|250 ml
+Sweet Lassi|Thick churned curd lassi with a layer of malai.|129|v|0|D|1|dr|s|300 ml
+Shikanji|Delhi lemon cooler with black salt and roasted cumin.|120|vj|0|-|1|dr|l|300 ml
+Moong Dal Halwa|Slow-roasted moong dal halwa in ghee with cardamom and sliced almonds.|159|v|0|D,T|1|ds|s|1 cup (120 g)
+
+@vrc|rajma-chawal-house|Rajma Chawal House|Koramangala|12.9319|77.6253|north indian,homestyle,punjabi|15|10|11:00|23:00|Rajma, kadhi and dal over rice, the way it is made at home on a Sunday, priced for every day.
+Rajma Chawal|Jammu-style rajma slow-cooked with onion, tomato and ghee, over steamed rice, with sliced onion and lemon.|149|v|1|D|1|mn|c,n|1 bowl
+Rajma Chawal with Jeera Aloo|Rajma over steamed rice with a side of cumin potatoes and sliced onion.|179|v|1|D|1|cb|c|1 bowl, 1 side
+Kadhi Chawal|Punjabi kadhi of curd and gram flour with soft onion pakoras, tempered with mustard seeds and red chilli, over rice.|149|v|1|D,M|1|mn|c|1 bowl
+Dal Chawal|Yellow toor dal with ghee and cumin tadka over steamed rice, with mustard-oil mango pickle.|129|v|1|D,M|1|mn|c,l|1 bowl
+Dal Makhani Chawal|Black urad and rajma slow-cooked overnight with butter and cream, over jeera rice.|189|v|1|D|1|mn|c,n|1 bowl
+Pindi Chana Chawal|Dry-style dark chickpeas with anardana and whole spices over steamed rice, with onion and lemon.|139|v|2|-|1|mn|c|1 bowl
+Rajma Chawal for Two|Large bowl of rajma, two portions of steamed rice, onion salad and lemon.|219|v|1|D|2|cb|p|2 bowls rice, 1 large rajma
+Homestyle Thali|Dal, seasonal sabzi, jeera aloo, two ghee phulkas, rice, salad and mustard-oil pickle.|199|v|1|G,D,M|1|cb|c,n|1 thali
+Aloo Gobi with Phulka|Dry aloo gobi with ginger, tomato and coriander, with three ghee phulkas.|159|v|1|G,D|1|mn|-|1 bowl, 3 phulkas
+Bhindi Masala with Phulka|Okra stir-fried with onion and amchur, with three ghee phulkas.|169|v|1|G,D|1|mn|-|1 bowl, 3 phulkas
+Lauki Chana Dal Bowl|Bottle gourd and chana dal cooked soft with tomato and cumin, with steamed rice.|139|v|1|-|1|mn|l|1 bowl
+Egg Curry Chawal|Two boiled eggs in a homestyle onion-tomato gravy over steamed rice.|169|e|2|E|1|mn|h,n|1 bowl, 2 eggs
+Chicken Curry Chawal|Homestyle chicken curry with four bone-in pieces, over steamed rice.|215|n|2|-|1|mn|h,n|1 bowl, 4 pieces
+Rajma with Phulka|Jammu-style rajma with three ghee phulkas and sliced onion.|159|v|1|G,D|1|mn|c|1 bowl, 3 phulkas
+Matar Paneer Chawal|Paneer and green peas in a tomato-onion gravy over steamed rice.|199|v|1|D|1|mn|n|1 bowl
+Dal Khichdi|Moong dal and rice khichdi with ghee, cumin and turmeric, with curd and a roasted papad.|139|v|0|D|1|mn|c,l|1 bowl
+Jeera Rice|Basmati rice cooked with ghee and cumin.|120|v|0|D|1|ri|-|1 bowl (250 g)
+Ghee Phulka, Four|Four thin whole-wheat phulkas brushed with ghee.|120|v|0|G,D|1|br|-|4 pieces
+Cucumber Raita|Chilled curd with grated cucumber, roasted cumin and mint.|120|v|0|D|1|sd|l|250 ml
+Jeera Aloo|Potatoes tossed with cumin, green chilli and coriander.|129|v|1|-|1|sd|-|1 bowl (200 g)
+Mixed Veg Pakora|Onion, potato and spinach fritters in gram-flour batter, with mint chutney.|129|v|2|-|1|st|-|8 to 10 pieces
+Paneer Pakora|Four paneer slices with a green chutney layer, dipped in gram-flour batter and fried.|169|v|1|D|1|st|h|4 pieces
+Gajar Halwa|Grated red winter carrots cooked slowly in milk and ghee, with cashews.|149|v|0|D,T|1|ds|s|1 cup (120 g)
+Masala Chaas|Spiced buttermilk with roasted cumin, mint and ginger.|120|v|0|D|1|dr|l|300 ml
+Sunday Rajma Plate|Rajma, jeera rice, boondi raita, onion salad and one gulab jamun.|209|v|1|G,D|1|cb|c,n|1 plate
+
+@vlc|litti-chokha-bihar|Litti Chokha Bihar|Koramangala|12.9273|77.6309|bihari|20|10|11:00|23:00|Coal-roasted litti dipped in ghee, smoky chokha and Champaran handi meat in single portions.
+Litti Chokha|Two wheat littis stuffed with spiced sattu, roasted over coals and dipped in ghee, with brinjal-potato-tomato chokha in mustard oil.|139|v|2|G,D,M|1|mn|c|2 littis, 1 bowl chokha
+Litti Chokha, Four Littis|Four coal-roasted sattu littis dipped in ghee, with a larger bowl of chokha in mustard oil.|189|v|2|G,D,M|1|mn|h|4 littis, 1 bowl chokha
+Litti Chokha for Two|Six coal-roasted sattu littis with ghee, two bowls of chokha in mustard oil and green chutney.|219|v|2|G,D,M|2|cb|p|6 littis, 2 bowls chokha
+Litti with Chicken Curry|Two ghee-dipped littis with Bihari chicken curry cooked in mustard oil, three bone-in pieces.|215|n|2|G,D,M|1|cb|h,n|2 littis, 3 pieces
+Champaran Mutton for One|Bone-in mutton slow-cooked in a sealed clay handi with whole garlic, mustard oil and whole spices. Small handi, four pieces.|220|n|2|M|1|mn|h,n|mini handi, 4 pieces
+Champaran Chicken for One|Bone-in chicken slow-cooked in a sealed clay handi with whole garlic, mustard oil and whole spices.|199|n|2|M|1|mn|h,n|mini handi, 5 pieces
+Champaran Mutton Rice Bowl|Two pieces of handi mutton and its gravy over steamed rice, with sliced onion.|210|n|2|M|1|mn|h,n|1 bowl, 2 pieces
+Sattu Paratha|Two wheat parathas stuffed with sattu, onion, garlic and mustard-oil pickle masala, with curd and chokha.|159|v|2|G,D,M|1|mn|b,h|2 parathas
+Dal Pitha|Six steamed rice-flour dumplings stuffed with spiced chana dal, tempered with mustard oil, garlic and red chilli.|139|v|1|M|1|mn|l|6 pieces
+Dal Bhaat Chokha|Arhar dal with ghee and garlic tadka, steamed rice and potato chokha in mustard oil.|149|v|1|D,M|1|mn|c|1 plate
+Kadhi Bari Chawal|Bihari curd kadhi with soft gram-flour bari dumplings and a mustard-seed tempering, over rice.|159|v|1|D,M|1|mn|c|1 bowl
+Ghugni Chura|Spiced black chana ghugni cooked in mustard oil, with lightly fried flattened rice.|129|v|2|M|1|mn|b|1 plate
+Puri Sabzi|Four wheat puris with Bihari-style potato sabzi cooked in mustard oil.|139|v|2|G,M|1|mn|b|4 puris, 1 bowl
+Sattu Sharbat|Roasted gram-flour drink with lemon, black salt, roasted cumin and green chilli. Salty, no onion.|120|vj|1|-|1|dr|l|350 ml
+Thekua|Four crisp wheat-and-jaggery cookies with fennel and coconut, fried in ghee.|129|v|0|G,D|1|ds|s|4 pieces
+Malpua|Two fennel-scented malpuas fried in ghee and soaked in syrup, with a spoon of rabri.|159|v|0|G,D|1|ds|s|2 pieces
+Baingan Chokha|Fire-roasted brinjal mashed with garlic, green chilli, raw onion and mustard oil.|120|v|2|M|1|sd|l|1 bowl (150 g)
+Aloo Chokha|Mashed boiled potato with mustard oil, raw onion, green chilli and roasted red chilli.|120|v|2|M|1|sd|-|1 bowl (150 g)
+Extra Litti, Two|Two coal-roasted sattu littis dipped in ghee.|129|v|2|G,D,M|1|br|-|2 pieces
+Bihari Fish Curry Rice|Two pieces of rohu in a mustard and garlic gravy over steamed rice. Bone-in, eat with care.|210|n|2|F,M|1|mn|n|1 bowl, 2 pieces
+Litti with Egg Curry|Two ghee-dipped littis with two boiled eggs in a mustard-oil onion gravy.|169|e|2|G,D,E,M|1|cb|h|2 littis, 2 eggs
+Bihari Thali|Arhar dal, rice, potato chokha, brinjal chokha, two ghee rotis and mustard-oil pickle.|199|v|2|G,D,M|1|cb|c,n|1 thali
+Litti Chokha with Sattu Sharbat|Two ghee-dipped littis and chokha in mustard oil, with a glass of salty sattu sharbat.|179|v|2|G,D,M|1|cb|-|2 littis, 350 ml
+Chura Matar|Flattened rice tossed with green peas, ginger, green chilli and ghee. A Bihari winter breakfast.|135|v|1|D|1|mn|b,l|1 plate
+Paneer Litti Chokha|Two littis stuffed with sattu and crumbled paneer, dipped in ghee, with chokha in mustard oil.|179|v|2|G,D,M|1|mn|h|2 littis, 1 bowl chokha
+
+@vip|indori-poha-stop|Indori Poha Stop|Koramangala|12.9357|77.6203|indori,breakfast,street food|10|10|07:00|22:00|Indori poha with hot jalebi from seven in the morning, plus Sarafa-style snacks till night.
+Indori Poha|Steamed flattened rice with onion, mustard seeds, fennel and turmeric, topped with sev, roasted peanuts, jeeravan masala and pomegranate.|120|v|1|M,P|1|mn|b,l|1 plate
+Poha Jalebi|A plate of Indori poha with roasted peanuts, plus three hot maida jalebis.|149|v|1|G,M,P|1|cb|b,s|1 plate, 3 jalebis
+Jain Indori Poha|Poha tempered with mustard seeds, fennel and green chilli, no onion, garlic or potato, topped with sev, roasted peanuts and pomegranate.|125|vj|1|M,P|1|mn|b,l|1 plate
+Usal Poha|Indori poha topped with spicy sprouted moth usal, sev, roasted peanuts and onion.|145|v|3|M,P|1|mn|b,h|1 plate
+Sabudana Khichdi|Sago pearls tossed with cumin, green chilli, crushed peanuts, potato and ghee, with lemon and sweet curd.|149|v|1|D,P|1|mn|b,l|1 plate
+Jain Sabudana Khichdi|Sago pearls with cumin, green chilli, crushed peanuts and ghee, no potato, onion or garlic, with lemon.|149|vj|1|D,P|1|mn|b,l|1 plate
+Bhutte ka Kees|Grated sweet corn cooked in milk and ghee with mustard seeds, green chilli and lemon, topped with coconut. No onion or garlic.|159|vj|1|D,M|1|mn|l|1 bowl
+Garadu Chaat|Indori winter snack: fried yam cubes tossed with jeeravan masala, lemon and green chilli.|149|v|2|-|1|st|-|1 plate
+Khopra Pattice|Two potato patties stuffed with coconut, cashews and raisins, fried crisp, with green and tamarind chutney.|139|v|1|T|1|st|-|2 pieces
+Dal Kachori|Two flaky kachoris stuffed with spiced moong dal, with tamarind chutney and onion.|129|v|2|G|1|st|b|2 pieces
+Kachori with Aloo Sabzi|Two dal kachoris broken into a spicy potato curry, with onion and sev.|159|v|2|G|1|mn|b|2 kachoris, 1 bowl
+Jalebi, Six Pieces|Hot crisp maida jalebis fried in ghee and soaked in saffron syrup.|129|v|0|G,D|1|ds|s|6 pieces
+Rabri Jalebi|Three hot jalebis with chilled rabri spooned over.|169|v|0|G,D|1|ds|s|3 jalebis, 80 g rabri
+Indori Shikanji|Indore's thick sweet milk drink with cardamom and saffron, topped with chopped almonds and pistachios. Served chilled.|139|vj|0|D,T|1|dr|s|250 ml
+Masala Chai|Tea boiled with milk, ginger, cardamom and a little black pepper.|120|v|0|D|1|dr|b|2 cups (250 ml)
+Moong Bhajiya|Moong dal fritters with ginger, green chilli and coriander, with fried chillies and green chutney.|129|v|2|-|1|st|-|10 pieces
+Poha Combo for Two|Two plates of Indori poha, six jalebis and two cups of masala chai.|219|v|1|G,D,M,P|2|cb|b|2 plates, 6 jalebis, 2 cups
+Egg Poha|Indori poha topped with two chopped boiled eggs, onion, sev and roasted peanuts.|149|e|1|E,M,P|1|mn|b,h|1 plate
+Sev Usal|Spicy white pea usal topped with lots of sev, onion and lemon, with two pavs.|149|v|3|G|1|mn|-|1 bowl, 2 pav
+Indori Dahi Vada|Two soft urad vadas in sweet curd with jeeravan masala and tamarind chutney.|139|v|1|D|1|st|l|2 pieces
+Mawa Bati|Two khoya dumplings with a nut centre, fried and soaked in syrup. A Malwa sweet.|149|v|0|G,D,T|1|ds|s|2 pieces
+Indori Breakfast Plate|Indori poha with peanuts, one dal kachori, two jalebis and a cup of masala chai.|199|v|1|G,D,M,P|1|cb|b|1 plate
+Upvas Plate|Fasting plate: sabudana khichdi, two sago vadas, sweet curd and peanut chutney.|189|v|1|D,P|1|cb|b|1 plate
+Dal Bafla|Two baked wheat baflas soaked in ghee, with Malwa-style dal and garlic chutney.|189|v|2|G,D|1|mn|c,n|2 baflas, 1 bowl dal
+Pyaaz Kachori|Two flaky kachoris stuffed with spiced onion, with tamarind chutney.|139|v|2|G|1|st|-|2 pieces
+
+@vgf|gujarati-farsan-ghar|Gujarati Farsan Ghar|Koramangala|12.9309|77.6283|gujarati,snacks,thali|15|10|08:00|22:30|Fresh khaman, khandvi and thepla, mini thalis, and true Jain dishes cooked with no onion, garlic or ginger.
+Khaman Dhokla|Soft steamed gram-flour khaman tempered with mustard seeds, sesame, green chilli and curry leaves, with green chutney.|129|v|1|M,Z|1|st|b,l|8 pieces
+Jain Khaman|Steamed gram-flour khaman tempered with mustard seeds and sesame, chilli-only paste, no ginger, garlic or onion.|135|vj|1|M,Z|1|st|b,l|8 pieces
+White Dhokla|Steamed rice and urad dhokla fermented with curd, topped with crushed black pepper. No onion, garlic or ginger.|129|vj|0|D|1|st|b,l|8 pieces
+Khandvi|Thin gram-flour and buttermilk rolls tempered with mustard seeds, sesame and coconut. No onion, garlic or ginger.|149|vj|1|D,M,Z|1|st|l|10 rolls
+Patra|Colocasia leaves rolled with sweet-sour spiced gram flour, steamed, sliced and tempered with sesame and mustard seeds.|139|v|1|M,Z|1|st|-|8 slices
+Methi Thepla|Three soft wheat and fenugreek theplas with curd and sweet mango chhundo.|135|v|1|G,D|1|mn|b,l|3 theplas
+Jain Thepla Plate|Four methi theplas made with no ginger or garlic, with curd, mango chhundo and chilli pickle in mustard.|159|vj|1|G,D,M|1|mn|b|4 theplas
+Mini Gujarati Thali|Dal, kadhi, one shaak, two ghee rotlis, rice, two khaman pieces and a small shrikhand.|209|v|1|G,D,M,Z|1|cb|c,n|1 thali
+Mini Jain Thali|Jain dal, kadhi, cabbage shaak, two ghee rotlis, rice and khandvi. No onion, garlic, ginger or potato.|219|vj|1|G,D,M,Z|1|cb|c|1 thali
+Kadhi Khichdi|Moong dal khichdi with ghee and a bowl of sweet-sour Gujarati kadhi tempered with mustard seeds and ginger.|149|v|0|D,M|1|mn|c,l|1 bowl, 1 kadhi
+Dal Dhokli|Wheat dhokli pieces simmered in sweet-sour toor dal with peanuts, kokum, jaggery and a mustard-seed tempering.|159|v|1|G,P,M|1|mn|c|1 bowl
+Sev Tameta Nu Shaak|Sweet-spicy tomato curry finished with sev, with three ghee rotlis.|149|v|2|G,D|1|mn|-|1 bowl, 3 rotlis
+Undhiyu with Puri|Winter mixed vegetables, yam, potato, brinjal and methi muthiya slow-cooked in peanut, sesame and coconut green masala, with four puris.|199|v|2|G,P,Z|1|mn|n|1 bowl, 4 puris
+Fafda Jalebi|Crisp gram-flour fafda with papaya sambharo, fried chillies and kadhi chutney, plus two jalebis.|149|v|1|G,D|1|cb|b,s|1 plate, 2 jalebis
+Handvo|Two slices of baked lentil-rice cake with bottle gourd and a sesame crust, fermented with curd, with green chutney.|149|v|1|D,M,Z|1|mn|b|2 slices
+Methi Gota|Fenugreek and gram-flour fritters with sweet kadhi chutney.|129|v|1|D|1|st|-|10 pieces
+Sev Khamani|Crumbled khaman tossed with garlic, sugar, lemon and mustard tempering, topped with sev and pomegranate.|139|v|1|M,Z|1|st|-|1 plate
+Khichu|Steamed rice-flour dough with cumin, green chilli and ajwain, drizzled with peanut oil and methia masala. No onion or garlic.|129|vj|1|P,M|1|st|l|1 bowl
+Lilva Kachori|Four kachoris stuffed with green pigeon peas, coconut and sesame, with tamarind chutney.|149|v|2|G,Z|1|st|-|4 pieces
+Rotli, Four|Four thin wheat rotlis brushed with ghee.|120|vj|0|G,D|1|br|-|4 pieces
+Jain Chhaas|Spiced buttermilk with roasted cumin, mint and salt. No ginger.|120|vj|0|D|1|dr|l|300 ml
+Kesar Shrikhand|Hung curd sweetened with sugar, saffron and cardamom, topped with pistachio.|135|vj|0|D,T|1|ds|s|1 cup (120 g)
+Mohanthal|Gram-flour fudge roasted in ghee with cardamom, saffron and almonds.|139|vj|0|D,T|1|ds|s|2 pieces
+Gujarati Dal Rice|Sweet-sour toor dal with kokum, jaggery and peanuts over rice, with ghee, made without onion, garlic or ginger.|149|vj|1|D,P,M|1|mn|c,l|1 bowl
+Farsan Box for Two|Eight khaman, six khandvi rolls, six patra slices and eight methi gota, with green and kadhi chutneys.|219|v|1|D,M,Z|2|cb|p|1 box
+
+@vak|amritsari-kulcha-hut|Amritsari Kulcha Hut|Koramangala|12.9387|77.6237|punjabi,amritsari|18|10|08:00|23:00|Crisp tandoor kulchas stuffed to order, with chana, onion chutney and tall glasses of lassi.
+Aloo Amritsari Kulcha|Crisp tandoor kulcha stuffed with spiced potato, onion and anardana, brushed with butter, with chana and tamarind-onion chutney.|159|v|2|G,D|1|mn|c|1 kulcha, 1 bowl chana
+Paneer Kulcha|Tandoor kulcha stuffed with spiced paneer, onion and green chilli, brushed with butter, with chana and chutney.|189|v|2|G,D|1|mn|h|1 kulcha, 1 bowl chana
+Mix Kulcha|Tandoor kulcha stuffed with potato, cauliflower, paneer and onion, brushed with butter, with chana and chutney.|179|v|2|G,D|1|mn|c|1 kulcha, 1 bowl chana
+Gobi Kulcha|Tandoor kulcha stuffed with spiced cauliflower and ginger, brushed with butter, with chana and chutney.|165|v|2|G,D|1|mn|-|1 kulcha, 1 bowl chana
+Pyaaz Kulcha|Tandoor kulcha stuffed with onion, green chilli and coriander, brushed with butter, with chana and chutney.|149|v|2|G,D|1|mn|-|1 kulcha, 1 bowl chana
+Paneer Bhurji with Two Kulchas|Paneer scrambled with butter, onion, tomato and green chilli, with two plain butter kulchas.|199|v|2|G,D|1|mn|h|1 bowl, 2 kulchas
+Paneer Bhurji Bowl|Paneer scrambled with butter, onion, tomato and green chilli, served on its own as a lighter, high-protein plate.|179|v|2|D|1|mn|h,l|1 bowl (200 g)
+Amritsari Chana|Dark chana cooked dry with anardana, ginger and green chilli, with onion and lemon.|129|v|2|-|1|sd|-|1 bowl (200 g)
+Kulcha Chana with Lassi|Aloo kulcha with chana and chutney, plus a glass of sweet lassi.|209|v|2|G,D|1|cb|c|1 kulcha, 250 ml lassi
+Mini Kulcha Plate|One small aloo kulcha with a half bowl of chana and chutney, for a light meal.|125|v|2|G,D|1|mn|l|1 small kulcha
+Egg Bhurji Kulcha|Two plain butter kulchas with eggs scrambled with onion, tomato and green chilli.|179|e|2|G,D,E|1|mn|h|1 bowl, 2 kulchas
+Chicken Tikka Kulcha|Kulcha stuffed with chopped tandoori chicken tikka (curd and mustard-oil marinade) and onion, with mint chutney.|219|n|2|G,D,M|1|mn|h,n|1 kulcha
+Amritsari Fish Pakora|Six pieces of basa in ajwain-spiced gram-flour batter, fried, with mint chutney and lemon.|220|n|2|F|1|st|n|6 pieces
+Dal Makhani with Butter Kulcha|Black urad dal slow-cooked with butter and cream, with one plain butter kulcha.|199|v|1|G,D|1|mn|c,n|1 bowl, 1 kulcha
+Sarson da Saag with Makki Roti|Winter mustard greens slow-cooked with ghee and white butter, with two maize rotis and a piece of jaggery.|199|v|1|G,D,M|1|mn|c,n|1 bowl, 2 rotis
+Wadiyan Aloo with Rice|Amritsari sun-dried lentil wadiyan cooked with potato in an onion-tomato gravy, over steamed rice.|169|v|2|-|1|mn|c|1 bowl
+Tandoori Kulcha, Two|Two plain tandoor kulchas with white butter.|129|v|0|G,D|1|br|-|2 pieces
+Amritsari Lassi|Tall steel glass of thick lassi topped with malai.|149|v|0|D|1|dr|s|400 ml
+Namkeen Lassi|Salted lassi with roasted cumin and mint.|129|v|0|D|1|dr|l|350 ml
+Pinni|Two winter pinnis of wheat flour, ghee, jaggery and almonds.|129|v|0|G,D,T|1|ds|s|2 pieces
+Phirni|Ground rice slow-cooked in milk with cardamom, set in a clay bowl and topped with pistachio.|135|v|0|D,T|1|ds|s|1 kulhad (100 g)
+Paneer Tikka Plate|Six paneer cubes marinated in curd, mustard oil and spices, roasted in the tandoor with onion and capsicum, with mint chutney.|210|v|2|D,M|1|st|h|6 pieces
+Achari Aloo Kulcha|Tandoor kulcha stuffed with potato in mustard pickle masala, brushed with butter, with chana and chutney.|169|v|3|G,D,M|1|mn|-|1 kulcha, 1 bowl chana
+Kulcha Breakfast Combo|Aloo kulcha with chana, a small bowl of curd and a cup of masala chai.|199|v|2|G,D|1|cb|b|1 kulcha, 1 curd, 1 chai
+Paneer Kulcha with Lassi|Paneer kulcha with chana and chutney, plus a glass of namkeen lassi.|220|v|2|G,D|1|cb|h|1 kulcha, 250 ml lassi
+
+@vmb|maharashtrian-misal-bhakri|Misal & Bhakri|Koramangala|12.9269|77.6243|maharashtrian|15|10|08:00|23:00|Kolhapuri misal, jowar bhakri, thalipeeth and zunka, cooked the way Maharashtrian homes eat them.
+Kolhapuri Misal|Fiery sprouted matki in Kolhapuri red kat, topped with farsan (contains peanuts), onion and lemon, with two pavs.|159|v|3|G,P|1|mn|h|1 bowl, 2 pav
+Puneri Misal|Milder, slightly sweet misal with poha chivda (contains peanuts) and potato bhaji, with two pavs.|149|v|2|G,P|1|mn|-|1 bowl, 2 pav
+Misal with Bhakri|Kolhapuri matki misal with farsan (contains peanuts) with two jowar bhakris.|169|v|3|P|1|mn|h|1 bowl, 2 bhakris
+Zunka Bhakri|Thick gram-flour zunka cooked with onion, garlic and green chilli, with two jowar bhakris, peanut thecha and raw onion.|139|v|2|P|1|mn|c|1 bowl, 2 bhakris
+Pithla Bhakri|Soft gram-flour pithla tempered with garlic, mustard seeds and green chilli, with two jowar bhakris.|129|v|2|M|1|mn|c|1 bowl, 2 bhakris
+Thalipeeth|Two multigrain thalipeeths of jowar, bajra, wheat and gram flour with onion and coriander, with white butter and curd.|149|v|1|G,D|1|mn|b,h|2 pieces
+Sabudana Thalipeeth|Two pan-roasted sago and potato thalipeeths with crushed peanuts and green chilli, with curd.|149|v|1|D,P|1|mn|b|2 pieces
+Kolhapuri Chicken for One|Four bone-in chicken pieces in Kolhapuri masala of roasted coconut, sesame and dry red chilli, with two jowar bhakris.|219|n|3|Z|1|mn|h,n|1 bowl, 4 pieces, 2 bhakris
+Chicken Kolhapuri Rice Bowl|Two pieces of Kolhapuri chicken with tambda rassa over steamed rice.|199|n|3|Z|1|mn|h,n|1 bowl, 2 pieces
+Egg Curry Bhakri|Two boiled eggs in Kolhapuri-style coconut and sesame gravy, with two jowar bhakris.|169|e|3|E,Z|1|mn|h|2 eggs, 2 bhakris
+Varan Bhaat|Plain toor dal with ghee and lemon over steamed rice. Maharashtrian comfort food.|129|v|0|D|1|mn|c,l|1 bowl
+Masale Bhaat|Goda masala rice with brinjal, peas and cashews, with curd.|169|v|2|D,T,Z|1|mn|n|1 bowl
+Bharli Vangi with Bhakri|Small brinjals stuffed with peanut, coconut, sesame and goda masala, with two jowar bhakris.|179|v|2|P,Z|1|mn|n|1 bowl, 2 bhakris
+Kanda Pohe|Flattened rice with onion, peanuts, mustard seeds, turmeric and curry leaves, finished with lemon and fresh coconut.|120|v|1|M,P|1|mn|b,l|1 plate
+Matki Usal with Chapati|Sprouted moth bean usal with goda masala and coconut, with three wheat chapatis.|149|v|2|G,Z|1|mn|h|1 bowl, 3 chapatis
+Misal and Sol Kadhi|Kolhapuri misal with farsan (contains peanuts) and two pavs, plus a glass of sol kadhi.|189|v|3|G,P|1|cb|-|1 bowl, 2 pav, 250 ml
+Mini Maharashtrian Thali|Varan bhaat, one jowar bhakri, zunka, a dry sabzi, cucumber-peanut koshimbir, thecha and a small shrikhand.|209|v|2|D,P|1|cb|c,n|1 thali
+Kothimbir Vadi|Coriander and gram-flour squares, steamed then fried crisp, with sesame.|135|v|1|Z|1|st|-|6 pieces
+Sabudana Vada|Three crisp sago-potato vadas with crushed peanuts and green chilli, with sweet curd.|139|v|1|D,P|1|st|-|3 pieces
+Batata Bhaji|Dry potato sabzi with mustard seeds, curry leaves, green chilli and turmeric.|120|v|1|M|1|sd|-|1 bowl (200 g)
+Bhakri, Two|Two hand-patted jowar bhakris roasted on the tawa.|120|vj|0|-|1|br|-|2 pieces
+Sol Kadhi|Kokum and coconut milk cooler with a little garlic and green chilli.|120|v|1|-|1|dr|l|250 ml
+Piyush|Thick sweet drink of shrikhand and buttermilk with saffron and cardamom.|139|v|0|D|1|dr|s|300 ml
+Puran Poli|Two wheat polis stuffed with chana dal and jaggery, with a spoon of ghee.|149|v|0|G,D|1|ds|s|2 pieces
+Shira|Rava halwa roasted in ghee with banana and cashews.|120|v|0|G,D,T|1|ds|s|1 cup (120 g)

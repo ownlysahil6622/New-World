@@ -68,6 +68,9 @@ export interface R13Result {
   reply: AgentReply;
   turnsMs: number[];
   transcript: string[];
+  /** Round 15: every reply, and the list on screen (lastOptionIds) after each turn. */
+  replies?: AgentReply[];
+  screens?: string[][];
 }
 
 const DIET_RANK: Record<Diet, number> = { veg: 0, egg: 1, non_veg: 2 };
@@ -93,6 +96,7 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
   const turnsMs: number[] = [];
   const transcript: string[] = [];
   const replies: AgentReply[] = [];
+  const screens: string[][] = [];
   /** Cards on screen before each turn, and the thread's seen keys before each turn. */
   const screenBefore: OptionCard[][] = [];
   const seenBefore: Set<string>[] = [];
@@ -121,6 +125,7 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     conv = res.conversationId;
     reply = res.reply;
     replies.push(reply);
+    screens.push([...(state()?.lastOptionIds ?? [])]);
     highlights.push(reply.highlight);
     for (const o of reply.options ?? []) shownInCase.add(dishKey(mainOf(o).name));
     const cards = (reply.options ?? []).slice(0, 3).map((o) => `${mainOf(o).name} (${o.restaurant.name}, ₹${o.bill.grandTotalPaise / 100})`);
@@ -148,7 +153,7 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     }
   } catch (e) {
     fail(`threw: ${(e as Error).message}`);
-    return { grade: g, reply, turnsMs, transcript };
+    return { grade: g, reply, turnsMs, transcript, replies, screens };
   }
 
   const st = state();
@@ -358,5 +363,5 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
       if (!ok && !/milder|mildest|less spicy|not spicy|no spice/i.test(r.text)) fail(`${at} not milder than ${SPICE_WORDS[mildest]} and not said: "${r.text}"`);
     }
   }
-  return { grade: g, reply, turnsMs, transcript };
+  return { grade: g, reply, turnsMs, transcript, replies, screens };
 }

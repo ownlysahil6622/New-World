@@ -50,7 +50,7 @@ export function spiceSpan(facts: CardFacts[]): string {
   const lo = Math.min(...facts.map((f) => f.mildest));
   const hi = Math.max(...facts.map((f) => f.hottest));
   if (hi === 0) return "no spice";
-  return lo === hi || lo === 0 ? `${SPICE_WORDS[hi]} spice` : `${SPICE_WORDS[lo]} to ${SPICE_WORDS[hi]} spice`;
+  return lo === hi || lo === 0 ? `${SPICE_WORDS[hi]} spice` : `spice from ${SPICE_WORDS[lo]} to ${SPICE_WORDS[hi]}`;
 }
 
 export interface SummaryAsk {

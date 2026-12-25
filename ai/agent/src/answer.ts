@@ -16,6 +16,7 @@ import { INGREDIENT_WORDS, mentions } from "./language/ingredients.ts";
 import { ist, openAt } from "./nudge.ts";
 import { mainDishId } from "./trust.ts";
 import { annotateWhy } from "./why.ts";
+import { pageIds } from "./page.ts";
 import { headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 
 export const SPICE_WORD = ["not spicy", "mild", "medium", "hot", "very hot"] as const;
@@ -120,7 +121,7 @@ function askedOf(tokens: string[]): Asked | undefined {
   const at = (re: RegExp) => indexOfRe(tokens, re);
   const tryRe = (re: RegExp) => (re.test(t) ? at(re) : -1);
   let i: number;
-  if ((i = tryRe(/\b(?:what s in it|whats in it|what is in it|what s in this|what is in this|what does it have|what is it made of|what s it made of|ingredients?|isme kya hai|ismein kya hai|is mein kya hai|kya kya hai|what goes in)\b/)) >= 0)
+  if ((i = tryRe(/\b(?:what s in it|whats in it|what is in it|what s in this|what is in this|what does it have|what is it made of|what s it made of|ingredients?|isme kya hai|ismein kya hai|is mein kya hai|kya kya hai|what goes in|what comes with it|what comes with this|what comes with that|comes with|what do i get|what s included|whats included|what is included|saath mein kya)\b/)) >= 0)
     return { kind: "ingredient", at: i, whatsIn: true };
   // Round 13: "good for two people?", "for 3 of us?", "teen logon ke liye chalega?" are serves questions too.
   if ((i = tryRe(/\b(?:how much food|how much quantity|how big|portion|enough for|serves?|how many people|kitne log|kitne logon|kitne logo|kaafi hai|kafi hai|quantity|(?:good|ok|okay|fine|right) for \d{1,2}|for \d{1,2} of us|\d{1,2} (?:log|logon|logo|people|jan|bande) ke liye)\b/)) >= 0) {
@@ -643,7 +644,7 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
     if (!span) {
       for (const [re, n] of ORDINALS) {
         if (!re.test(body)) continue;
-        const id = tools.state.lastOptionIds[n - 1];
+        const id = pageIds(tools.state)[n - 1];
         const card = cards.find((c) => c.optionId === id);
         if (card) {
           const d = dishOnCard(tools, card, tokens);

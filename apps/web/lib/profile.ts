@@ -31,7 +31,7 @@ export interface DemoCustomer {
 }
 
 export interface SetupResponse {
-  /** Every area we deliver to, for "To: <area> · Change". Sorted by name. */
+  /** Every area we deliver to, sorted by name. Koramangala only for now (decision 0012). */
   areas: ServiceArea[];
   /** Round 9: where a new customer starts: the area with the most kitchens in range. */
   defaultArea: string;

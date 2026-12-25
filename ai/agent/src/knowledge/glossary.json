@@ -1,0 +1,6372 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "key": "dosa",
+      "aliases": [
+        "dosa",
+        "dosai",
+        "dose",
+        "plain dosa",
+        "masala dosa",
+        "masale dose",
+        "mysore masala dosa",
+        "benne dosa",
+        "benne dose",
+        "ghee roast dosa",
+        "paper roast",
+        "paper dosa"
+      ],
+      "kind": "dish",
+      "what": "A thin, crisp pancake of fermented rice and urad dal batter from South India. Masala dosa is filled with spiced potato; it comes with sambar and coconut chutney.",
+      "make": "Soak rice and urad dal, grind and let the batter ferment overnight. Spread a ladle thin on a hot tawa with a little oil. Cook till crisp and fold.",
+      "health": "Dosa is fermented and mostly carbohydrate with some protein from urad dal; ghee or butter versions are richer.",
+      "allergensUsually": []
+    },
+    {
+      "key": "set dosa",
+      "aliases": [
+        "set dosa",
+        "set dose",
+        "sponge dosa"
+      ],
+      "kind": "dish",
+      "what": "Small, thick, soft dosas served in a set of two or three, spongy on top, often with sagu (a mixed vegetable curry). A Karnataka breakfast.",
+      "allergensUsually": []
+    },
+    {
+      "key": "neer dosa",
+      "aliases": [
+        "neer dosa",
+        "neer dose",
+        "neer dosai"
+      ],
+      "kind": "dish",
+      "what": "A very thin, soft, lacy crepe of rice and water batter from coastal Karnataka. No fermentation, mild taste, eaten with chicken curry, coconut chutney or jaggery-coconut.",
+      "make": "Grind soaked rice with coconut and water to a thin batter. Pour onto a hot greased pan and swirl. Cover a minute, then fold without flipping.",
+      "allergensUsually": []
+    },
+    {
+      "key": "rava dosa",
+      "aliases": [
+        "rava dosa",
+        "rava masala dosa",
+        "rava onion dosa",
+        "onion rava dosa",
+        "sooji dosa"
+      ],
+      "kind": "dish",
+      "what": "A crisp, lacy dosa made from a thin batter of semolina, rice flour and maida, often with onion, chilli and cumin. No fermenting needed.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "pesarattu",
+      "aliases": [
+        "pesarattu",
+        "pesarattu dosa",
+        "plain pesarattu",
+        "upma pesarattu",
+        "pesarattu upma",
+        "moong dosa"
+      ],
+      "kind": "dish",
+      "what": "An Andhra crepe of whole green moong ground with ginger and chilli. Often served with upma inside and ginger chutney.",
+      "health": "Pesarattu is made from whole moong, so it has more protein and fibre than a rice dosa.",
+      "allergensUsually": []
+    },
+    {
+      "key": "uttapam",
+      "aliases": [
+        "uttapam",
+        "uttappam",
+        "onion uttapam",
+        "oothappam"
+      ],
+      "kind": "dish",
+      "what": "A thick, soft pancake of dosa batter, topped with onion, tomato, chilli and coriander as it cooks. South Indian breakfast.",
+      "allergensUsually": []
+    },
+    {
+      "key": "adai",
+      "aliases": [
+        "adai",
+        "adai avial",
+        "adai dosa"
+      ],
+      "kind": "dish",
+      "what": "A thick, protein-rich Tamil pancake of rice and mixed lentils with chilli and curry leaves, traditionally eaten with avial or jaggery.",
+      "allergensUsually": []
+    },
+    {
+      "key": "idli",
+      "aliases": [
+        "idli",
+        "idly",
+        "steamed idli",
+        "idli sambar",
+        "thatte idli",
+        "button idli",
+        "ghee podi idli",
+        "ragi idli"
+      ],
+      "kind": "dish",
+      "what": "Soft, steamed cakes of fermented rice and urad dal batter, served with sambar and chutney. Thatte idli is a large flat Karnataka version.",
+      "make": "Soak and grind rice and urad dal separately, mix and ferment overnight. Pour into greased idli moulds. Steam about 10 to 12 minutes till a toothpick comes out clean.",
+      "health": "Idli is steamed, low in fat and fermented; on its own it is mostly carbohydrate, so sambar adds protein.",
+      "allergensUsually": []
+    },
+    {
+      "key": "rava idli",
+      "aliases": [
+        "rava idli",
+        "rava idly",
+        "sooji idli"
+      ],
+      "kind": "dish",
+      "what": "A Karnataka steamed cake of semolina and curd tempered with mustard, cashew and curry leaves. Quicker than rice idli, slightly grainy.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "vada",
+      "aliases": [
+        "vada",
+        "medu vada",
+        "vade",
+        "uddina vade",
+        "sambar vada",
+        "vada sambar",
+        "masala vada",
+        "masala vade",
+        "parippu vada",
+        "maddur vade",
+        "ulli vada"
+      ],
+      "kind": "dish",
+      "what": "Savoury South Indian fritters. Medu vada is a crisp doughnut of urad dal; masala vada is made of coarse chana dal with onion and spices.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sambar",
+      "aliases": [
+        "sambar",
+        "sambhar",
+        "saaru sambar"
+      ],
+      "kind": "dish",
+      "what": "A tamarind and toor dal stew with vegetables and sambar powder, the everyday partner to rice, idli and dosa across South India.",
+      "make": "Cook toor dal soft. Simmer vegetables in tamarind water with sambar powder, then add the dal. Temper mustard, hing and curry leaves in oil and pour over.",
+      "allergensUsually": []
+    },
+    {
+      "key": "rasam",
+      "aliases": [
+        "rasam",
+        "saaru",
+        "chaaru",
+        "tomato rasam",
+        "pepper rasam",
+        "nattu kozhi rasam"
+      ],
+      "kind": "dish",
+      "what": "A thin, tangy South Indian broth of tamarind, tomato, pepper and cumin, drunk as a soup or mixed with rice.",
+      "make": "Simmer tamarind water with crushed tomato, pepper, cumin and garlic. Add a little cooked dal water. Temper mustard, curry leaves and hing in ghee and pour over.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pongal",
+      "aliases": [
+        "pongal",
+        "ven pongal",
+        "khara pongal",
+        "ghee pongal",
+        "millet pongal"
+      ],
+      "kind": "dish",
+      "what": "Soft rice and moong dal cooked together and seasoned with ghee, black pepper, cumin, ginger and cashew. A Tamil and Karnataka breakfast.",
+      "make": "Pressure-cook rice and moong dal with water till very soft. Fry pepper, cumin, ginger, cashew and curry leaves in ghee. Stir into the rice with salt.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "upma",
+      "aliases": [
+        "upma",
+        "uppittu",
+        "khara bath",
+        "vegetable upma",
+        "rava upma"
+      ],
+      "kind": "dish",
+      "what": "Roasted semolina cooked with water, mustard seeds, curry leaves, onion and vegetables. A quick South Indian breakfast. Khara bath is the Karnataka name.",
+      "make": "Dry-roast rava. Temper mustard, urad dal, curry leaves, onion and chilli in oil, add water and salt and bring to boil. Stir in rava till thick.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "bisi bele bath",
+      "aliases": [
+        "bisi bele bath",
+        "bisibelebath",
+        "bisi bele bhath"
+      ],
+      "kind": "dish",
+      "what": "A hot Karnataka one-pot of rice, toor dal and vegetables cooked with tamarind and a special roasted spice powder, finished with ghee and boondi.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "curd rice",
+      "aliases": [
+        "curd rice",
+        "thayir sadam",
+        "mosaranna",
+        "dahi chawal",
+        "daddojanam"
+      ],
+      "kind": "dish",
+      "what": "Soft rice mixed with curd and tempered with mustard, curry leaves, ginger and chilli. Cooling, eaten at the end of a South Indian meal.",
+      "make": "Mash cooked rice and cool it. Mix in curd and salt. Temper mustard, urad dal, curry leaves, ginger and chilli in oil and pour over.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "lemon rice",
+      "aliases": [
+        "lemon rice",
+        "chitranna",
+        "nimmakaya pulihora",
+        "elumichai sadam"
+      ],
+      "kind": "dish",
+      "what": "Rice tossed with lemon juice, turmeric, peanuts and a mustard and curry leaf tempering. Light, tangy and travels well.",
+      "make": "Temper mustard, chana dal, peanuts, curry leaves and chilli in oil. Add turmeric, then cooked rice and salt. Turn off heat and squeeze in lemon.",
+      "allergensUsually": [
+        "peanut"
+      ]
+    },
+    {
+      "key": "puliyogare",
+      "aliases": [
+        "puliyogare",
+        "pulihora",
+        "puliyodarai",
+        "tamarind rice"
+      ],
+      "kind": "dish",
+      "what": "Tamarind rice from Karnataka, Andhra and Tamil Nadu: rice mixed with a cooked paste of tamarind, jaggery, spices and peanuts. Temple food, tangy and nutty.",
+      "allergensUsually": [
+        "peanut"
+      ]
+    },
+    {
+      "key": "vangi bath",
+      "aliases": [
+        "vangi bath",
+        "vangibath",
+        "brinjal rice"
+      ],
+      "kind": "dish",
+      "what": "A Karnataka rice dish of brinjal cooked with a roasted spice powder and tossed with rice.",
+      "allergensUsually": []
+    },
+    {
+      "key": "appam",
+      "aliases": [
+        "appam",
+        "palappam",
+        "hoppers",
+        "plain hoppers",
+        "appam with stew"
+      ],
+      "kind": "dish",
+      "what": "A bowl-shaped pancake of fermented rice and coconut batter, soft and spongy in the middle with crisp lacy edges. Kerala and Sri Lanka; eaten with stew or curry.",
+      "allergensUsually": []
+    },
+    {
+      "key": "idiyappam",
+      "aliases": [
+        "idiyappam",
+        "string hoppers",
+        "nool puttu",
+        "sevai",
+        "shavige"
+      ],
+      "kind": "dish",
+      "what": "Steamed nests of fine rice noodles from Kerala, Tamil Nadu and Sri Lanka, eaten with coconut milk, stew or curry.",
+      "allergensUsually": []
+    },
+    {
+      "key": "puttu",
+      "aliases": [
+        "puttu",
+        "puttu kadala"
+      ],
+      "kind": "dish",
+      "what": "Steamed cylinders of ground rice layered with grated coconut, from Kerala. Usually eaten with kadala curry, banana or fish curry.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kadala curry",
+      "aliases": [
+        "kadala curry",
+        "kadala",
+        "kerala kadala curry"
+      ],
+      "kind": "dish",
+      "what": "A Kerala curry of black chickpeas in roasted coconut and spices. The classic partner to puttu and appam.",
+      "allergensUsually": []
+    },
+    {
+      "key": "stew",
+      "aliases": [
+        "stew",
+        "ishtu",
+        "veg stew",
+        "vegetable stew",
+        "chicken stew",
+        "kerala stew"
+      ],
+      "kind": "dish",
+      "what": "A mild Kerala curry of vegetables or chicken in coconut milk with whole spices, ginger, green chilli and curry leaves. Eaten with appam.",
+      "allergensUsually": []
+    },
+    {
+      "key": "avial",
+      "aliases": [
+        "avial",
+        "aviyal"
+      ],
+      "kind": "dish",
+      "what": "A Kerala and Tamil mix of vegetables cooked in a thick coconut, cumin and green chilli paste, soured with curd and finished with coconut oil and curry leaves.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "thoran",
+      "aliases": [
+        "thoran",
+        "poriyal",
+        "palya",
+        "upperi"
+      ],
+      "kind": "dish",
+      "what": "A dry stir-fry of finely chopped vegetables with grated coconut, mustard seeds and curry leaves. Thoran in Kerala, poriyal in Tamil Nadu, palya in Karnataka.",
+      "allergensUsually": []
+    },
+    {
+      "key": "olan",
+      "aliases": [
+        "olan"
+      ],
+      "kind": "dish",
+      "what": "A gentle Kerala sadya dish of ash gourd and cowpeas in thin coconut milk with green chilli and coconut oil.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sadya",
+      "aliases": [
+        "sadya",
+        "kerala sadya",
+        "onam sadya",
+        "mini sadya"
+      ],
+      "kind": "dish",
+      "what": "A Kerala vegetarian feast served on a banana leaf: rice with sambar, avial, thoran, olan, pachadi, pickles, papad and payasam.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "kerala parotta",
+      "aliases": [
+        "kerala parotta",
+        "parotta",
+        "porotta",
+        "malabar parotta",
+        "bun parotta"
+      ],
+      "kind": "dish",
+      "what": "A flaky, layered flatbread of maida, oil and sometimes egg, coiled and pan-fried, then crushed to open the layers. Kerala and Tamil Nadu.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "kothu parotta",
+      "aliases": [
+        "kothu parotta",
+        "kothu porotta",
+        "kottu roti",
+        "kottu"
+      ],
+      "kind": "dish",
+      "what": "Shredded parotta stir-fried on a griddle with egg, onion, spices and salna or meat, chopped with metal blades. Tamil Nadu and Sri Lanka street food.",
+      "allergensUsually": [
+        "gluten",
+        "egg"
+      ]
+    },
+    {
+      "key": "salna",
+      "aliases": [
+        "salna",
+        "parotta salna",
+        "salna parotta"
+      ],
+      "kind": "dish",
+      "what": "A thin, spicy Tamil gravy of coconut, fennel and whole spices, plain or with chicken or mutton. Served with parotta.",
+      "allergensUsually": []
+    },
+    {
+      "key": "meen curry",
+      "aliases": [
+        "meen curry",
+        "meen kuzhambu",
+        "kerala fish curry",
+        "fish curry kerala"
+      ],
+      "kind": "dish",
+      "what": "Kerala fish curry soured with kodampuli (Malabar tamarind) or tamarind, with chilli, and often coconut. Tangy, spicy, better the next day.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "karimeen pollichathu",
+      "aliases": [
+        "karimeen pollichathu",
+        "pollichathu"
+      ],
+      "kind": "dish",
+      "what": "Pearl spot fish from Kerala's backwaters, coated in a spicy masala, wrapped in banana leaf and roasted on a pan.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "pazham pori",
+      "aliases": [
+        "pazham pori",
+        "ethakka appam",
+        "banana fritters"
+      ],
+      "kind": "dish",
+      "what": "Ripe Kerala banana slices dipped in a sweet maida batter and fried. A tea-time snack.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "unniyappam",
+      "aliases": [
+        "unniyappam",
+        "unni appam"
+      ],
+      "kind": "dish",
+      "what": "Small sweet Kerala fritters of rice, banana and jaggery, cooked in a dimpled pan in ghee or coconut oil.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "paniyaram",
+      "aliases": [
+        "paniyaram",
+        "kuzhi paniyaram",
+        "paddu",
+        "guliyappa",
+        "kara kuzhi paniyaram",
+        "paal paniyaram"
+      ],
+      "kind": "dish",
+      "what": "Round dumplings of dosa batter cooked in a dimpled pan, crisp outside and soft inside. Savoury with onion and chilli, or sweet with jaggery.",
+      "allergensUsually": []
+    },
+    {
+      "key": "ragi mudde",
+      "aliases": [
+        "ragi mudde",
+        "mudde",
+        "ragi ball",
+        "ragi mudde saaru"
+      ],
+      "kind": "dish",
+      "what": "Soft balls of finger millet flour cooked with water. A Karnataka staple swallowed with saaru or soppu (greens) curry, not chewed.",
+      "health": "Ragi mudde is rich in calcium and fibre and is naturally gluten-free.",
+      "allergensUsually": []
+    },
+    {
+      "key": "akki roti",
+      "aliases": [
+        "akki roti",
+        "akki rotti"
+      ],
+      "kind": "dish",
+      "what": "A Karnataka flatbread of rice flour with onion, chilli, coriander and coconut, patted thin by hand and cooked on a griddle.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jolada rotti",
+      "aliases": [
+        "jolada rotti",
+        "jolada roti",
+        "jowar roti",
+        "jowar bhakri",
+        "jolada rotti oota"
+      ],
+      "kind": "dish",
+      "what": "A thin flatbread of jowar (sorghum) flour from north Karnataka and Maharashtra, eaten with ennegai, pulses and chutney powders.",
+      "health": "Jowar roti is gluten-free and has more fibre than a maida bread.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kori rotti",
+      "aliases": [
+        "kori rotti",
+        "kori rotti for one",
+        "kori roti"
+      ],
+      "kind": "dish",
+      "what": "A Mangalorean dish of spicy chicken curry poured over crisp, dry wafers made of rice. The rotti soak up the gravy.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pathrode",
+      "aliases": [
+        "pathrode",
+        "patrode",
+        "patra"
+      ],
+      "kind": "dish",
+      "what": "Colocasia leaves spread with spiced rice or besan paste, rolled, steamed and sliced, then sometimes fried. Pathrode is Mangalorean; patra is Gujarati.",
+      "allergensUsually": []
+    },
+    {
+      "key": "goli baje",
+      "aliases": [
+        "goli baje",
+        "mangalore bajji",
+        "mangalore goli bajji",
+        "goli bajji"
+      ],
+      "kind": "dish",
+      "what": "Soft, fluffy Mangalorean fritters of maida and sour curd with ginger, chilli and coconut. Crisp outside, spongy inside.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "neer majjige",
+      "aliases": [
+        "neer majjige",
+        "majjige",
+        "majjiga",
+        "neer more",
+        "sambharam"
+      ],
+      "kind": "dish",
+      "what": "Thin, salted South Indian buttermilk with ginger, green chilli and curry leaves. Sambharam is the Kerala version.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "kesari bath",
+      "aliases": [
+        "kesari bath",
+        "kesari",
+        "rava kesari",
+        "sheera",
+        "shira",
+        "sooji halwa",
+        "pineapple kesari"
+      ],
+      "kind": "dish",
+      "what": "A sweet of semolina roasted in ghee and cooked with sugar, saffron or colour, cashews and raisins. Known as sheera in Maharashtra.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "chow chow bath",
+      "aliases": [
+        "chow chow bath"
+      ],
+      "kind": "dish",
+      "what": "A Bengaluru breakfast plate of khara bath (savoury upma) and kesari bath (sweet semolina) served side by side.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "gongura pappu",
+      "aliases": [
+        "gongura pappu",
+        "gongura dal"
+      ],
+      "kind": "dish",
+      "what": "Andhra dal cooked with sour gongura (sorrel) leaves, garlic and chilli. Tart and spicy.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pappu",
+      "aliases": [
+        "pappu",
+        "tomato pappu",
+        "andhra dal",
+        "mudda pappu"
+      ],
+      "kind": "dish",
+      "what": "Andhra and Telangana dal, usually toor dal cooked with tomato, green chilli or greens, finished with a garlic and mustard tempering.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pulusu",
+      "aliases": [
+        "pulusu",
+        "chepala pulusu",
+        "majjiga pulusu",
+        "pulusu rice"
+      ],
+      "kind": "dish",
+      "what": "An Andhra tamarind-based curry, tangy and spicy. Chepala pulusu is fish cooked in it; majjiga pulusu is a buttermilk version.",
+      "allergensUsually": []
+    },
+    {
+      "key": "ulavacharu",
+      "aliases": [
+        "ulavacharu",
+        "ulava charu",
+        "ulavacharu rice"
+      ],
+      "kind": "dish",
+      "what": "A thick, dark Andhra soup made from horse gram, slow-cooked and tangy, often finished with cream and mixed with rice.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "punugulu",
+      "aliases": [
+        "punugulu"
+      ],
+      "kind": "dish",
+      "what": "Crisp Andhra fritters made from leftover dosa or idli batter with onion and chilli, eaten with chutney.",
+      "allergensUsually": []
+    },
+    {
+      "key": "mirchi bajji",
+      "aliases": [
+        "mirchi bajji",
+        "mirapakaya bajji",
+        "mirchi vada",
+        "chilli bajji"
+      ],
+      "kind": "dish",
+      "what": "Large, mild green chillies dipped in besan batter and fried, sometimes stuffed with tamarind or potato. Andhra and Rajasthani street snack.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chettinad chicken",
+      "aliases": [
+        "chettinad chicken",
+        "chicken chettinad",
+        "chettinad curry",
+        "chettinad pepper chicken"
+      ],
+      "kind": "dish",
+      "what": "A Tamil chicken curry from the Chettinad region, cooked with freshly roasted black pepper, fennel, dried red chilli, coconut and kalpasi.",
+      "allergensUsually": []
+    },
+    {
+      "key": "biryani",
+      "aliases": [
+        "biryani",
+        "biriyani",
+        "briyani",
+        "dum biryani",
+        "hyderabadi biryani",
+        "lucknowi biryani",
+        "kolkata biryani",
+        "ambur biryani",
+        "thalassery biryani",
+        "malabar biryani",
+        "donne biryani",
+        "kacchi biryani",
+        "veg biryani"
+      ],
+      "kind": "dish",
+      "what": "Layered rice and meat or vegetables cooked together with spices, often sealed and slow-cooked (dum). Styles vary: Hyderabadi, Lucknowi, Kolkata, Ambur, Malabar and more.",
+      "make": "Marinate meat in curd and spices and cook halfway. Layer with par-boiled basmati, fried onion, mint and saffron milk. Seal and cook on low heat till meat is cooked through.",
+      "health": "Biryani is a full meal of rice, fat and protein; a restaurant portion is usually rich in ghee and calories.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "haleem",
+      "aliases": [
+        "haleem",
+        "harees"
+      ],
+      "kind": "dish",
+      "what": "A slow-cooked Hyderabadi stew of wheat, lentils and meat pounded to a thick, smooth porridge, topped with fried onion, lemon and ghee. Famous during Ramzan.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "mirchi ka salan",
+      "aliases": [
+        "mirchi ka salan",
+        "mirchi salan"
+      ],
+      "kind": "dish",
+      "what": "A Hyderabadi curry of green chillies in a peanut, sesame and tamarind gravy. The usual side to biryani.",
+      "allergensUsually": [
+        "peanut",
+        "sesame"
+      ]
+    },
+    {
+      "key": "bagara baingan",
+      "aliases": [
+        "bagara baingan",
+        "baghare baingan"
+      ],
+      "kind": "dish",
+      "what": "Small brinjals cooked whole in a Hyderabadi gravy of peanut, sesame, coconut and tamarind.",
+      "allergensUsually": [
+        "peanut",
+        "sesame"
+      ]
+    },
+    {
+      "key": "dalcha",
+      "aliases": [
+        "dalcha"
+      ],
+      "kind": "dish",
+      "what": "A Hyderabadi dal of chana dal cooked with mutton or vegetables, tamarind and spices, served with rice or biryani.",
+      "allergensUsually": []
+    },
+    {
+      "key": "mandi",
+      "aliases": [
+        "mandi",
+        "mandi rice",
+        "chicken mandi",
+        "mutton mandi",
+        "al mandi"
+      ],
+      "kind": "dish",
+      "what": "A Yemeni and Arabian dish of slow-cooked, smoky meat on fragrant long-grain rice, mildly spiced. Popular in Hyderabad and Kerala.",
+      "allergensUsually": []
+    },
+    {
+      "key": "al faham",
+      "aliases": [
+        "al faham",
+        "alfaham",
+        "peri peri al faham"
+      ],
+      "kind": "dish",
+      "what": "Arabian-style chicken marinated in a spice paste and grilled over charcoal, served with kubbus, garlic toum and salad.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kebab",
+      "aliases": [
+        "kebab",
+        "kabab",
+        "seekh kebab",
+        "murgh malai tikka",
+        "reshmi kebab",
+        "hariyali kebab",
+        "shami kebab",
+        "galouti kebab",
+        "kakori kebab",
+        "hara bhara kebab",
+        "dahi kebab",
+        "dahi ke kebab"
+      ],
+      "kind": "dish",
+      "what": "Minced or chunked meat, paneer or vegetables, spiced and grilled, skewered or pan-fried. Seekh on skewers, galouti and kakori soft and minced, shami pan-fried patties.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tikka",
+      "aliases": [
+        "tikka",
+        "chicken tikka",
+        "paneer tikka",
+        "malai tikka",
+        "tikka kebab"
+      ],
+      "kind": "dish",
+      "what": "Boneless pieces of chicken, paneer or fish marinated in curd and spices and cooked in a tandoor or grill.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "tandoori chicken",
+      "aliases": [
+        "tandoori chicken",
+        "tandoori",
+        "tandoori half",
+        "tandoori full"
+      ],
+      "kind": "dish",
+      "what": "Chicken on the bone marinated in curd, red chilli and spices, then cooked in a clay tandoor till charred at the edges. Punjabi.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "korma",
+      "aliases": [
+        "korma",
+        "qorma",
+        "shahi korma",
+        "navratan korma",
+        "subz shahi korma"
+      ],
+      "kind": "dish",
+      "what": "A Mughlai curry of meat or vegetables braised in curd, fried onion and a paste of nuts, rich and mildly spiced.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "kurma",
+      "aliases": [
+        "kurma",
+        "vegetable kurma",
+        "veg kurma",
+        "chicken kurma"
+      ],
+      "kind": "dish",
+      "what": "A South Indian curry of vegetables or meat in a coconut, poppy seed and spice gravy, eaten with parotta, chapati or appam.",
+      "allergensUsually": [
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "nihari",
+      "aliases": [
+        "nihari"
+      ],
+      "kind": "dish",
+      "what": "A slow-cooked Delhi and Lucknow stew of beef or mutton shank in a rich, spiced gravy, traditionally eaten for breakfast with naan.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "rogan josh",
+      "aliases": [
+        "rogan josh",
+        "roghan josh"
+      ],
+      "kind": "dish",
+      "what": "A Kashmiri mutton curry coloured deep red by Kashmiri chilli and ratanjot, flavoured with fennel, dry ginger and curd. Aromatic rather than very hot.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "yakhni",
+      "aliases": [
+        "yakhni",
+        "yakhni pulao",
+        "nadru yakhni"
+      ],
+      "kind": "dish",
+      "what": "A Kashmiri curd-based gravy, flavoured with fennel and cardamom, cooked with mutton or lotus stem (nadru). Yakhni pulao is rice cooked in meat stock.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "gushtaba",
+      "aliases": [
+        "gushtaba",
+        "rista",
+        "goshtaba"
+      ],
+      "kind": "dish",
+      "what": "Kashmiri wazwan meatballs. Gushtaba are soft mutton balls in a curd gravy; rista are in a red chilli gravy.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "butter chicken",
+      "aliases": [
+        "butter chicken",
+        "murgh makhani",
+        "chicken makhani"
+      ],
+      "kind": "dish",
+      "what": "Tandoori chicken simmered in a mild, creamy tomato and butter gravy. A Punjabi restaurant classic from Delhi.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "paneer butter masala",
+      "aliases": [
+        "paneer butter masala",
+        "paneer makhani",
+        "paneer makhanwala",
+        "butter paneer"
+      ],
+      "kind": "dish",
+      "what": "Cubes of paneer in a smooth, mildly sweet tomato, butter and cream gravy, often thickened with cashew.",
+      "make": "Cook tomato, onion, ginger, garlic and cashew, then blend smooth. Simmer with butter, chilli and kasuri methi. Add paneer and a little cream.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "kadai",
+      "aliases": [
+        "kadai",
+        "kadai paneer",
+        "kadai chicken",
+        "kadhai",
+        "karahi"
+      ],
+      "kind": "dish",
+      "what": "A dry-ish curry cooked in a wok-like kadai with capsicum, onion, tomato and freshly ground coriander and red chilli.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tikka masala",
+      "aliases": [
+        "tikka masala",
+        "chicken tikka masala",
+        "paneer tikka masala"
+      ],
+      "kind": "dish",
+      "what": "Grilled tikka pieces in a spiced, creamy tomato and onion gravy.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "malai kofta",
+      "aliases": [
+        "malai kofta",
+        "kofta curry"
+      ],
+      "kind": "dish",
+      "what": "Fried balls of paneer and potato in a rich cream and cashew gravy. North Indian restaurant dish.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "palak paneer",
+      "aliases": [
+        "palak paneer",
+        "saag paneer"
+      ],
+      "kind": "dish",
+      "what": "Paneer cubes in a smooth spinach gravy with garlic, ginger and spices.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "dal makhani",
+      "aliases": [
+        "dal makhani",
+        "maa ki dal",
+        "dal makhni"
+      ],
+      "kind": "dish",
+      "what": "Whole black urad and rajma slow-cooked for hours with butter and cream till creamy. Punjabi.",
+      "make": "Soak whole urad and rajma overnight and pressure-cook very soft. Simmer long with tomato, ginger, garlic and butter. Finish with cream.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "dal",
+      "aliases": [
+        "dal",
+        "dal tadka",
+        "dal fry",
+        "yellow dal",
+        "toor dal tadka",
+        "moong dal tadka",
+        "dal chawal",
+        "varan"
+      ],
+      "kind": "dish",
+      "what": "Lentils cooked soft and finished with a tadka of spices in ghee or oil. Eaten every day across India with rice or roti.",
+      "make": "Boil toor or moong dal soft with turmeric. Temper ghee with cumin, garlic and chilli. Pour over and add salt and lemon.",
+      "health": "Dal is a good source of plant protein and fibre; a bowl of cooked dal has roughly 7 to 9 g protein.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chole",
+      "aliases": [
+        "chole",
+        "chana masala",
+        "pindi chole",
+        "pindi chana",
+        "amritsari chana",
+        "chole masala",
+        "chole chawal"
+      ],
+      "kind": "dish",
+      "what": "Chickpeas cooked in a spiced onion-tomato gravy. Pindi chole is a dark, dry, tangy version from Rawalpindi.",
+      "make": "Soak chickpeas overnight and pressure-cook soft. Fry onion, ginger, garlic, tomato and chole masala. Add chickpeas with some cooking water and simmer.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chole bhature",
+      "aliases": [
+        "chole bhature",
+        "chole bhatura",
+        "bhatura",
+        "bhature"
+      ],
+      "kind": "dish",
+      "what": "Spicy chickpea curry with bhature, large puffed breads of fermented maida dough fried in oil. Punjabi.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "rajma",
+      "aliases": [
+        "rajma",
+        "rajma chawal",
+        "rajma masala"
+      ],
+      "kind": "dish",
+      "what": "Red kidney beans in a thick onion-tomato gravy, usually eaten with rice. A North Indian home favourite.",
+      "make": "Soak rajma overnight and pressure-cook till fully soft. Fry onion, ginger, garlic and tomato with spices. Add rajma and simmer till thick.",
+      "health": "Rajma is high in fibre and plant protein; kidney beans must always be soaked and fully cooked.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sarson ka saag",
+      "aliases": [
+        "sarson ka saag",
+        "sarson da saag",
+        "saag"
+      ],
+      "kind": "dish",
+      "what": "Mustard greens slow-cooked with spinach and bathua, mashed and finished with ghee or butter. Winter Punjabi dish, eaten with makki ki roti.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "makki ki roti",
+      "aliases": [
+        "makki ki roti",
+        "makki di roti",
+        "makki roti"
+      ],
+      "kind": "dish",
+      "what": "A thick, rustic flatbread of maize flour, cooked on a tawa with ghee or butter. Paired with sarson ka saag.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "kadhi",
+      "aliases": [
+        "kadhi",
+        "kadhi chawal",
+        "punjabi kadhi",
+        "gujarati kadhi",
+        "kadhi pakoda",
+        "kadhi pakora"
+      ],
+      "kind": "dish",
+      "what": "A curd and besan curry, tempered with spices. Punjabi kadhi has pakoras and is tangy; Gujarati kadhi is thinner and slightly sweet.",
+      "make": "Whisk curd with besan, water and turmeric. Simmer and stir till it thickens, 15 to 20 minutes. Temper cumin, fenugreek seeds, curry leaves and red chilli and pour over.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "khichdi",
+      "aliases": [
+        "khichdi",
+        "khichri",
+        "dal khichdi",
+        "moong dal khichdi",
+        "masala khichdi"
+      ],
+      "kind": "dish",
+      "what": "Rice and lentils cooked soft together with turmeric and a little ghee. Comfort food across India.",
+      "make": "Wash rice and moong dal together. Pressure-cook with turmeric, salt and plenty of water till soft. Temper cumin, hing and ginger in ghee and stir in.",
+      "health": "Khichdi is soft and simple, with protein from dal; it is often eaten when someone wants something light.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "aloo gobi",
+      "aliases": [
+        "aloo gobi"
+      ],
+      "kind": "dish",
+      "what": "Potato and cauliflower cooked dry with turmeric, cumin, ginger and coriander. North Indian home cooking.",
+      "allergensUsually": []
+    },
+    {
+      "key": "dum aloo",
+      "aliases": [
+        "dum aloo",
+        "dum aloo kashmiri",
+        "kashmiri dum aloo"
+      ],
+      "kind": "dish",
+      "what": "Small potatoes fried and slow-cooked in gravy. Kashmiri dum aloo uses curd and fennel; Punjabi versions use onion and tomato.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "jeera rice",
+      "aliases": [
+        "jeera rice",
+        "zeera rice",
+        "cumin rice"
+      ],
+      "kind": "dish",
+      "what": "Basmati rice cooked with cumin seeds fried in ghee. A simple side for dal and curries.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "pulao",
+      "aliases": [
+        "pulao",
+        "pilaf",
+        "veg pulao",
+        "vegetable pulao",
+        "matar pulao",
+        "tawa pulao"
+      ],
+      "kind": "dish",
+      "what": "Rice cooked in one pot with whole spices and vegetables or meat in a measured amount of water or stock. Milder and simpler than biryani.",
+      "make": "Fry whole spices and onion in ghee. Add soaked basmati and vegetables, then water in a 1:2 ratio with salt. Cover and cook till the water is absorbed.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "raita",
+      "aliases": [
+        "raita",
+        "boondi raita",
+        "cucumber raita",
+        "onion raita",
+        "mixed raita",
+        "burani raita"
+      ],
+      "kind": "dish",
+      "what": "Whisked curd with cucumber, onion, boondi or herbs, seasoned with roasted cumin and salt. Cools spicy food.",
+      "make": "Whisk curd with a pinch of salt. Stir in grated cucumber or soaked boondi. Top with roasted cumin powder and chilli powder.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "pakora",
+      "aliases": [
+        "pakora",
+        "pakoda",
+        "bhajiya",
+        "bhaji",
+        "onion pakoda",
+        "kanda bhaji",
+        "mixed pakora",
+        "bread pakora",
+        "amritsari pakora"
+      ],
+      "kind": "dish",
+      "what": "Fritters of vegetables, paneer or fish dipped in spiced besan batter and fried. A rainy-day tea snack.",
+      "allergensUsually": []
+    },
+    {
+      "key": "samosa",
+      "aliases": [
+        "samosa",
+        "samosas",
+        "punjabi samosa",
+        "irani samosa"
+      ],
+      "kind": "dish",
+      "what": "A fried triangular pastry of maida filled with spiced potato and peas, or minced meat. Eaten with chutney or chole.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "kachori",
+      "aliases": [
+        "kachori",
+        "khasta kachori",
+        "dal kachori",
+        "pyaaz kachori",
+        "moong dal kachori",
+        "raj kachori"
+      ],
+      "kind": "dish",
+      "what": "A round, flaky fried pastry stuffed with spiced moong dal, onion or peas. Rajasthani and North Indian.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "chaat",
+      "aliases": [
+        "chaat",
+        "papdi chaat",
+        "aloo tikki chaat",
+        "samosa chaat",
+        "dahi puri",
+        "sev puri"
+      ],
+      "kind": "dish",
+      "what": "North Indian street snacks built in layers: crisp bases, potato, curd, tamarind and mint chutneys, sev and chaat masala. Sweet, sour, spicy and crunchy at once.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "pani puri",
+      "aliases": [
+        "pani puri",
+        "golgappa",
+        "golgappe",
+        "phuchka",
+        "puchka",
+        "gupchup",
+        "pani poori"
+      ],
+      "kind": "dish",
+      "what": "Small hollow crisp puris filled with potato or chickpea and spicy, tangy mint-tamarind water, eaten in one bite.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "bhel puri",
+      "aliases": [
+        "bhel puri",
+        "bhel",
+        "mumbai bhel",
+        "jhalmuri"
+      ],
+      "kind": "dish",
+      "what": "Puffed rice tossed with sev, onion, tomato, potato and chutneys. Mumbai bhel uses tamarind chutney; Kolkata jhalmuri uses mustard oil.",
+      "allergensUsually": [
+        "gluten",
+        "peanut"
+      ]
+    },
+    {
+      "key": "dahi bhalla",
+      "aliases": [
+        "dahi bhalla",
+        "dahi vada",
+        "indori dahi vada",
+        "dahi bhalle"
+      ],
+      "kind": "dish",
+      "what": "Soft urad dal dumplings soaked and covered in sweetened curd with tamarind chutney and roasted cumin.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "aloo tikki",
+      "aliases": [
+        "aloo tikki",
+        "tikki",
+        "aloo tikki burger"
+      ],
+      "kind": "dish",
+      "what": "Spiced mashed potato patties shallow-fried till crisp, eaten as chaat with chole and chutneys, or in a burger.",
+      "allergensUsually": []
+    },
+    {
+      "key": "naan",
+      "aliases": [
+        "naan",
+        "butter naan",
+        "garlic naan",
+        "plain naan"
+      ],
+      "kind": "dish",
+      "what": "A soft, leavened flatbread of maida with curd or yeast, slapped onto the wall of a tandoor. Often brushed with butter.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "roti",
+      "aliases": [
+        "roti",
+        "chapati",
+        "chapathi",
+        "phulka",
+        "tandoori roti",
+        "rotli",
+        "fulka"
+      ],
+      "kind": "dish",
+      "what": "Unleavened whole wheat flatbread. Chapati and phulka are cooked on a tawa and puffed on flame; tandoori roti is baked in a tandoor.",
+      "make": "Knead atta with water and a pinch of salt to a soft dough and rest. Roll thin circles. Cook on a hot tawa and puff over flame.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "rumali roti",
+      "aliases": [
+        "rumali roti",
+        "roomali roti"
+      ],
+      "kind": "dish",
+      "what": "A very thin, large, soft flatbread stretched by hand and cooked on an upturned dome griddle, folded like a handkerchief.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "paratha",
+      "aliases": [
+        "paratha",
+        "parantha",
+        "aloo paratha",
+        "gobi paratha",
+        "laccha paratha",
+        "lachha paratha",
+        "methi paratha",
+        "paneer paratha",
+        "mooli paratha",
+        "tawa paratha"
+      ],
+      "kind": "dish",
+      "what": "A layered or stuffed whole wheat flatbread cooked on a tawa with ghee or oil. Aloo, gobi and paneer stuffings are common.",
+      "make": "Roll atta dough, fill with spiced mashed potato and seal. Roll gently into a flat disc. Cook on a hot tawa with ghee on both sides till golden.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "kulcha",
+      "aliases": [
+        "kulcha",
+        "amritsari kulcha",
+        "matar kulcha",
+        "kulcha chole",
+        "chole kulche",
+        "pyaaz kulcha",
+        "tandoori kulcha"
+      ],
+      "kind": "dish",
+      "what": "A soft, leavened flatbread of maida. Amritsari kulcha is stuffed with spiced potato and baked crisp in a tandoor, eaten with chole.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "missi roti",
+      "aliases": [
+        "missi roti"
+      ],
+      "kind": "dish",
+      "what": "A Punjabi and Rajasthani flatbread of besan and wheat flour with onion, chilli and spices.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "bhakri",
+      "aliases": [
+        "bhakri",
+        "rice bhakri",
+        "bajra bhakri",
+        "bajra roti",
+        "bajra rotla"
+      ],
+      "kind": "dish",
+      "what": "A thick, rustic flatbread from Maharashtra and Gujarat made from jowar, bajra, rice or wheat flour.",
+      "allergensUsually": []
+    },
+    {
+      "key": "litti chokha",
+      "aliases": [
+        "litti chokha",
+        "litti",
+        "baati chokha"
+      ],
+      "kind": "dish",
+      "what": "Bihari roasted wheat balls stuffed with spiced sattu, dipped in ghee, served with chokha: mashed roasted brinjal, tomato and potato with mustard oil.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "mustard"
+      ]
+    },
+    {
+      "key": "dal baati churma",
+      "aliases": [
+        "dal baati churma",
+        "dal baati",
+        "dal bafla"
+      ],
+      "kind": "dish",
+      "what": "A Rajasthani meal of baked wheat balls dipped in ghee, eaten with spiced mixed dal and churma, a sweet crumble of wheat, ghee and jaggery.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "gatte ki sabzi",
+      "aliases": [
+        "gatte ki sabzi",
+        "gatte"
+      ],
+      "kind": "dish",
+      "what": "Rajasthani besan dumplings, boiled then simmered in a spiced curd gravy.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "ker sangri",
+      "aliases": [
+        "ker sangri"
+      ],
+      "kind": "dish",
+      "what": "A Rajasthani desert dish of dried ker berries and sangri beans cooked with spices. Tangy and earthy.",
+      "allergensUsually": []
+    },
+    {
+      "key": "laal maas",
+      "aliases": [
+        "laal maas",
+        "lal maas"
+      ],
+      "kind": "dish",
+      "what": "A Rajasthani mutton curry, fiery red from mathania chillies, cooked with curd, garlic and ghee.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "thali",
+      "aliases": [
+        "thali",
+        "meals",
+        "veg thali",
+        "north indian thali",
+        "south indian meals"
+      ],
+      "kind": "dish",
+      "what": "A complete meal on one plate: rice or bread with dal, vegetables, curd, pickle and a sweet. Every region has its own thali.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "pav bhaji",
+      "aliases": [
+        "pav bhaji",
+        "pao bhaji",
+        "butter pav bhaji",
+        "cheese pav bhaji"
+      ],
+      "kind": "dish",
+      "what": "A Mumbai street dish of mashed mixed vegetables in a buttery tomato-spice gravy, eaten with soft pav toasted in butter.",
+      "make": "Boil and mash potato, cauliflower, peas and capsicum. Cook onion, tomato and pav bhaji masala in butter, add the mash and simmer. Serve with butter-toasted pav.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "vada pav",
+      "aliases": [
+        "vada pav",
+        "wada pav",
+        "vadapav",
+        "batata vada"
+      ],
+      "kind": "dish",
+      "what": "Mumbai's street sandwich: a spiced potato fritter in besan batter inside a soft pav with dry garlic chutney and green chutney.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "dabeli",
+      "aliases": [
+        "dabeli",
+        "kutchi dabeli"
+      ],
+      "kind": "dish",
+      "what": "A Kutchi street snack: pav filled with sweet-spicy potato, tamarind and garlic chutney, pomegranate and masala peanuts, toasted on a griddle.",
+      "allergensUsually": [
+        "gluten",
+        "peanut",
+        "dairy"
+      ]
+    },
+    {
+      "key": "misal pav",
+      "aliases": [
+        "misal pav",
+        "misal",
+        "kolhapuri misal",
+        "puneri misal",
+        "misal pav kolhapuri"
+      ],
+      "kind": "dish",
+      "what": "A Maharashtrian spicy curry of sprouted moth beans topped with farsan, onion and lemon, eaten with pav. Kolhapuri is hottest.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "poha",
+      "aliases": [
+        "poha",
+        "kanda poha",
+        "kanda pohe",
+        "indori poha",
+        "avalakki",
+        "aval upma"
+      ],
+      "kind": "dish",
+      "what": "Flattened rice softened and cooked with onion, mustard seeds, turmeric, peanuts and curry leaves. A breakfast across Maharashtra and Madhya Pradesh.",
+      "make": "Rinse thick poha and drain. Temper mustard, peanuts, curry leaves, chilli and onion in oil, add turmeric. Fold in poha and salt, steam briefly and add lemon.",
+      "health": "Poha is light flattened rice; peanuts and vegetables add protein and fibre.",
+      "allergensUsually": [
+        "peanut"
+      ]
+    },
+    {
+      "key": "sabudana khichdi",
+      "aliases": [
+        "sabudana khichdi",
+        "sago khichdi"
+      ],
+      "kind": "dish",
+      "what": "Soaked tapioca pearls stir-fried with potato, peanuts, cumin and green chilli. Common during fasts in Maharashtra.",
+      "make": "Soak sabudana till soft and drain well. Fry cumin, chilli and potato in ghee. Add sabudana, crushed roasted peanuts and salt and toss till translucent.",
+      "health": "Sabudana is mostly starch with little protein; peanuts add protein.",
+      "allergensUsually": [
+        "peanut",
+        "dairy"
+      ]
+    },
+    {
+      "key": "sabudana vada",
+      "aliases": [
+        "sabudana vada"
+      ],
+      "kind": "dish",
+      "what": "Crisp fried patties of soaked sago, potato and crushed peanuts. A Maharashtrian fasting snack.",
+      "allergensUsually": [
+        "peanut"
+      ]
+    },
+    {
+      "key": "thalipeeth",
+      "aliases": [
+        "thalipeeth",
+        "sabudana thalipeeth"
+      ],
+      "kind": "dish",
+      "what": "A Maharashtrian savoury flatbread of mixed roasted grain and lentil flour with onion and spices, patted by hand.",
+      "allergensUsually": []
+    },
+    {
+      "key": "zunka bhakri",
+      "aliases": [
+        "zunka bhakri",
+        "zunka",
+        "pithla bhakri",
+        "pithla"
+      ],
+      "kind": "dish",
+      "what": "Zunka or pithla is a dry or soft besan dish with onion and chilli, eaten with jowar or bajra bhakri. Maharashtrian farm food.",
+      "allergensUsually": []
+    },
+    {
+      "key": "usal",
+      "aliases": [
+        "usal",
+        "matki usal",
+        "sev usal",
+        "kala vatana usal"
+      ],
+      "kind": "dish",
+      "what": "A Maharashtrian curry of sprouted beans such as moth beans, with coconut and goda masala.",
+      "allergensUsually": []
+    },
+    {
+      "key": "keema pav",
+      "aliases": [
+        "keema pav",
+        "kheema pav",
+        "keema"
+      ],
+      "kind": "dish",
+      "what": "Spiced minced mutton or chicken cooked with peas and onion, eaten with buttered pav. Mumbai Irani cafe favourite.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "bun maska",
+      "aliases": [
+        "bun maska",
+        "brun maska",
+        "bun maska chai"
+      ],
+      "kind": "dish",
+      "what": "A soft or crusty bun split and layered with butter, dunked into Irani chai. A Mumbai and Pune Irani cafe classic.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "akuri",
+      "aliases": [
+        "akuri",
+        "akuri on toast",
+        "parsi akuri"
+      ],
+      "kind": "dish",
+      "what": "Parsi spiced scrambled eggs, soft and runny, with onion, tomato, green chilli and coriander.",
+      "allergensUsually": [
+        "egg",
+        "dairy"
+      ]
+    },
+    {
+      "key": "dhansak",
+      "aliases": [
+        "dhansak"
+      ],
+      "kind": "dish",
+      "what": "A Parsi dish of meat or vegetables cooked into a mix of lentils with pumpkin, brinjal and spices, served with caramelised brown rice.",
+      "allergensUsually": []
+    },
+    {
+      "key": "patra ni machhi",
+      "aliases": [
+        "patra ni machhi",
+        "patra ni macchi"
+      ],
+      "kind": "dish",
+      "what": "Parsi fish coated in green coconut-coriander chutney, wrapped in banana leaf and steamed.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "frankie",
+      "aliases": [
+        "frankie",
+        "kathi roll",
+        "roll",
+        "kolkata kathi roll",
+        "egg roll",
+        "paneer roll",
+        "chicken roll"
+      ],
+      "kind": "dish",
+      "what": "A flatbread rolled around spiced fillings like chicken, paneer or egg, with onion and sauce. Kathi rolls come from Kolkata; frankies from Mumbai.",
+      "allergensUsually": [
+        "gluten",
+        "egg"
+      ]
+    },
+    {
+      "key": "dhokla",
+      "aliases": [
+        "dhokla",
+        "khaman",
+        "khaman dhokla",
+        "white dhokla",
+        "dhokla khaman"
+      ],
+      "kind": "dish",
+      "what": "A steamed, spongy Gujarati cake. Khaman is made from besan and is yellow and light; white dhokla is made from fermented rice and urad dal.",
+      "make": "Mix besan, curd or water, salt, sugar and ginger-chilli paste, then add fruit salt. Steam 15 minutes. Temper mustard, curry leaves and chilli with water and pour over.",
+      "allergensUsually": []
+    },
+    {
+      "key": "khandvi",
+      "aliases": [
+        "khandvi"
+      ],
+      "kind": "dish",
+      "what": "Soft, thin Gujarati rolls of besan cooked with curd, spread thin, rolled and tempered with mustard, sesame and coconut.",
+      "allergensUsually": [
+        "dairy",
+        "sesame"
+      ]
+    },
+    {
+      "key": "thepla",
+      "aliases": [
+        "thepla",
+        "methi thepla"
+      ],
+      "kind": "dish",
+      "what": "A soft, spiced Gujarati flatbread of wheat flour and fenugreek leaves. Keeps well and travels.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "handvo",
+      "aliases": [
+        "handvo"
+      ],
+      "kind": "dish",
+      "what": "A baked Gujarati savoury cake of rice and lentil batter with bottle gourd, topped with sesame seeds.",
+      "allergensUsually": [
+        "sesame",
+        "dairy"
+      ]
+    },
+    {
+      "key": "undhiyu",
+      "aliases": [
+        "undhiyu"
+      ],
+      "kind": "dish",
+      "what": "A Gujarati winter dish of mixed vegetables, beans and fenugreek dumplings slow-cooked with coconut, sesame and green spices.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "fafda jalebi",
+      "aliases": [
+        "fafda jalebi",
+        "fafda"
+      ],
+      "kind": "dish",
+      "what": "A Gujarati morning pair: fafda are crisp salted besan strips; jalebi are syrupy fried spirals. Eaten with papaya chutney and fried chillies.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "khakhra",
+      "aliases": [
+        "khakhra"
+      ],
+      "kind": "dish",
+      "what": "A thin, crisp, roasted Gujarati flatbread of wheat flour, often with fenugreek or cumin. A dry snack that keeps for weeks.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "vindaloo",
+      "aliases": [
+        "vindaloo",
+        "pork vindaloo",
+        "chicken vindaloo"
+      ],
+      "kind": "dish",
+      "what": "A Goan curry of pork or chicken in a sharp, hot paste of red chillies, garlic and vinegar. Comes from Portuguese 'vinha d'alhos'.",
+      "allergensUsually": []
+    },
+    {
+      "key": "xacuti",
+      "aliases": [
+        "xacuti",
+        "chicken xacuti",
+        "mushroom xacuti"
+      ],
+      "kind": "dish",
+      "what": "A Goan curry of roasted coconut with up to a dozen roasted spices, including poppy seeds and nutmeg. Deep, complex and medium-hot.",
+      "allergensUsually": []
+    },
+    {
+      "key": "cafreal",
+      "aliases": [
+        "cafreal",
+        "chicken cafreal"
+      ],
+      "kind": "dish",
+      "what": "Goan chicken marinated in a green paste of coriander, chilli, garlic and vinegar, then pan-fried or grilled.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sorpotel",
+      "aliases": [
+        "sorpotel",
+        "pork sorpotel"
+      ],
+      "kind": "dish",
+      "what": "A Goan pork dish of meat and offal in a spiced vinegar gravy, made a day or more ahead. Eaten with sannas or pao.",
+      "allergensUsually": []
+    },
+    {
+      "key": "balchao",
+      "aliases": [
+        "balchao",
+        "balchão",
+        "prawn balchao"
+      ],
+      "kind": "dish",
+      "what": "A Goan pickle-like dish of prawns cooked in a spicy, tangy red chilli and vinegar masala.",
+      "allergensUsually": [
+        "shellfish"
+      ]
+    },
+    {
+      "key": "recheado",
+      "aliases": [
+        "recheado",
+        "recheado pomfret",
+        "pomfret recheado"
+      ],
+      "kind": "dish",
+      "what": "A Goan red masala of chillies, garlic and vinegar; usually stuffed into pomfret or mackerel and fried.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "sol kadhi",
+      "aliases": [
+        "sol kadhi",
+        "solkadhi",
+        "sol kadi"
+      ],
+      "kind": "dish",
+      "what": "A pink Konkan drink of kokum and coconut milk with garlic and green chilli. Cooling, served after fish meals.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kosha mangsho",
+      "aliases": [
+        "kosha mangsho",
+        "kosha",
+        "mutton kosha"
+      ],
+      "kind": "dish",
+      "what": "Bengali mutton slow-cooked in its own juices with onion, ginger and mustard oil till dark and thick. Eaten with luchi or rice.",
+      "allergensUsually": [
+        "mustard"
+      ]
+    },
+    {
+      "key": "macher jhol",
+      "aliases": [
+        "macher jhol",
+        "maacher jhol",
+        "fish jhol"
+      ],
+      "kind": "dish",
+      "what": "A light Bengali fish curry with potato, cumin, turmeric and green chilli, cooked in mustard oil. Everyday comfort food.",
+      "allergensUsually": [
+        "fish",
+        "mustard"
+      ]
+    },
+    {
+      "key": "shorshe ilish",
+      "aliases": [
+        "shorshe ilish",
+        "sorshe ilish",
+        "hilsa in mustard"
+      ],
+      "kind": "dish",
+      "what": "Hilsa fish cooked in a sharp mustard seed paste with green chilli and mustard oil. A Bengali special.",
+      "allergensUsually": [
+        "fish",
+        "mustard"
+      ]
+    },
+    {
+      "key": "chingri malai curry",
+      "aliases": [
+        "chingri malai curry",
+        "chingri malaikari",
+        "prawn malai curry"
+      ],
+      "kind": "dish",
+      "what": "Bengali prawns in a mild coconut milk gravy with whole spices and a little sugar.",
+      "allergensUsually": [
+        "shellfish"
+      ]
+    },
+    {
+      "key": "luchi",
+      "aliases": [
+        "luchi",
+        "luchi alur dom",
+        "puri",
+        "poori",
+        "puri bhaji"
+      ],
+      "kind": "dish",
+      "what": "A deep-fried puffed bread. Luchi is the Bengali maida version; puri is usually made of atta. Eaten with potato curry or chole.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "aloo posto",
+      "aliases": [
+        "aloo posto",
+        "posto"
+      ],
+      "kind": "dish",
+      "what": "Potatoes cooked in a paste of white poppy seeds with green chilli and mustard oil. Mild and nutty. Bengali.",
+      "allergensUsually": [
+        "mustard"
+      ]
+    },
+    {
+      "key": "shukto",
+      "aliases": [
+        "shukto"
+      ],
+      "kind": "dish",
+      "what": "A Bengali mixed vegetable dish with bitter gourd, raw banana and drumstick in a light milk and mustard sauce, eaten at the start of a meal.",
+      "allergensUsually": [
+        "dairy",
+        "mustard"
+      ]
+    },
+    {
+      "key": "ghugni",
+      "aliases": [
+        "ghugni",
+        "ghugni chura",
+        "bara ghuguni"
+      ],
+      "kind": "dish",
+      "what": "A Bengali, Bihari and Odia curry of dried yellow or white peas, served with chura, bara or as a snack.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pakhala",
+      "aliases": [
+        "pakhala",
+        "pakhala bhata",
+        "dahi pakhala"
+      ],
+      "kind": "dish",
+      "what": "An Odia dish of cooked rice soaked in water, sometimes slightly fermented, with curd, eaten with fried fish and vegetables in summer.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "dalma",
+      "aliases": [
+        "dalma",
+        "dalma bhata"
+      ],
+      "kind": "dish",
+      "what": "An Odia dal of toor dal cooked with vegetables like pumpkin and raw banana, finished with roasted cumin.",
+      "allergensUsually": []
+    },
+    {
+      "key": "masor tenga",
+      "aliases": [
+        "masor tenga",
+        "assamese tenga",
+        "tenga"
+      ],
+      "kind": "dish",
+      "what": "A light, sour Assamese fish curry soured with tomato, lemon or elephant apple.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "khar",
+      "aliases": [
+        "khar"
+      ],
+      "kind": "dish",
+      "what": "An Assamese dish cooked with an alkaline liquid filtered from burnt banana peel, usually with raw papaya or pulses.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pitika",
+      "aliases": [
+        "pitika",
+        "aloo pitika",
+        "bengena pitika"
+      ],
+      "kind": "dish",
+      "what": "Assamese mash of potato or roasted brinjal with mustard oil, onion and green chilli.",
+      "allergensUsually": [
+        "mustard"
+      ]
+    },
+    {
+      "key": "smoked pork",
+      "aliases": [
+        "smoked pork",
+        "naga smoked pork",
+        "pork with axone",
+        "pork with bamboo shoot"
+      ],
+      "kind": "dish",
+      "what": "Naga pork smoked over the kitchen fire and cooked with bamboo shoot, axone or raja mircha chilli. Smoky and very hot.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "jadoh",
+      "aliases": [
+        "jadoh"
+      ],
+      "kind": "dish",
+      "what": "A Khasi dish from Meghalaya of red rice cooked with pork, ginger, turmeric and black sesame.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "eromba",
+      "aliases": [
+        "eromba"
+      ],
+      "kind": "dish",
+      "what": "A Manipuri mash of boiled vegetables with fermented fish and chilli.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "momo",
+      "aliases": [
+        "momo",
+        "momos",
+        "steamed momos",
+        "fried momos",
+        "pan-fried momos",
+        "kothey",
+        "tandoori momos",
+        "jhol momo",
+        "jhol momos",
+        "chilli momos"
+      ],
+      "kind": "dish",
+      "what": "Himalayan dumplings of thin wheat dough filled with vegetables, chicken, pork or paneer, steamed or fried, served with tomato-chilli chutney.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "thukpa",
+      "aliases": [
+        "thukpa",
+        "thukpa nepali style",
+        "mixed thukpa"
+      ],
+      "kind": "dish",
+      "what": "A Tibetan and Himalayan noodle soup with vegetables or meat in a light, warming broth.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "thenthuk",
+      "aliases": [
+        "thenthuk",
+        "thantuk"
+      ],
+      "kind": "dish",
+      "what": "A Tibetan soup of hand-pulled flat wheat noodle pieces with vegetables or meat.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "tingmo",
+      "aliases": [
+        "tingmo",
+        "tingmo pair",
+        "tibetan bread"
+      ],
+      "kind": "dish",
+      "what": "A soft, steamed Tibetan bread, folded and twisted, eaten with spicy meat or vegetable curries.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "laphing",
+      "aliases": [
+        "laphing",
+        "laphing cold noodles"
+      ],
+      "kind": "dish",
+      "what": "A Tibetan cold noodle dish of mung bean or starch jelly with chilli oil, garlic and soy sauce.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "sha phaley",
+      "aliases": [
+        "sha phaley",
+        "shapaley",
+        "shapale",
+        "sha phale"
+      ],
+      "kind": "dish",
+      "what": "Tibetan fried bread pockets filled with spiced minced meat or cabbage.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "shapta",
+      "aliases": [
+        "shapta",
+        "shabtak"
+      ],
+      "kind": "dish",
+      "what": "Tibetan stir-fry of thinly sliced meat with chilli, onion and ginger.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "ema datshi",
+      "aliases": [
+        "ema datshi",
+        "ema datse",
+        "kewa datshi",
+        "shamdeh datshi"
+      ],
+      "kind": "dish",
+      "what": "A Bhutanese dish of chillies cooked in a cheese sauce. Kewa datshi uses potato; shamu datshi uses mushroom.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "sel roti",
+      "aliases": [
+        "sel roti",
+        "sel roti pair"
+      ],
+      "kind": "dish",
+      "what": "A Nepali ring-shaped sweet bread of rice flour batter, fried till crisp outside and soft inside.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "dal bhat",
+      "aliases": [
+        "dal bhat",
+        "dal bhaat",
+        "thakali set",
+        "thakali"
+      ],
+      "kind": "dish",
+      "what": "The Nepali everyday meal of lentil soup and rice with vegetable curry, greens and pickles.",
+      "allergensUsually": []
+    },
+    {
+      "key": "hakka noodles",
+      "aliases": [
+        "hakka noodles",
+        "chowmein",
+        "chow mein",
+        "veg hakka noodles",
+        "schezwan noodles",
+        "chilli garlic noodles"
+      ],
+      "kind": "dish",
+      "what": "Indo-Chinese stir-fried wheat noodles with cabbage, capsicum, carrot, soy sauce and vinegar, cooked over high heat.",
+      "make": "Boil noodles, drain and toss with a little oil. Stir-fry garlic and shredded vegetables on high heat. Add noodles, soy sauce, vinegar and pepper and toss.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "fried rice",
+      "aliases": [
+        "fried rice",
+        "veg fried rice",
+        "schezwan fried rice",
+        "egg fried rice",
+        "burnt garlic fried rice",
+        "triple schezwan rice"
+      ],
+      "kind": "dish",
+      "what": "Cooked rice stir-fried on high heat with vegetables, egg or meat, soy sauce and spring onion.",
+      "make": "Use day-old cooked rice kept in the fridge. Stir-fry garlic and vegetables on high heat, add egg if using. Add rice, soy sauce and pepper and toss well.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "manchurian",
+      "aliases": [
+        "manchurian",
+        "gobi manchurian",
+        "veg manchurian",
+        "chicken manchurian",
+        "manchurian dry",
+        "manchurian gravy"
+      ],
+      "kind": "dish",
+      "what": "Indo-Chinese fried balls or florets of vegetables, cauliflower or chicken tossed in a soy, garlic, ginger and chilli sauce, dry or in gravy.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "chilli chicken",
+      "aliases": [
+        "chilli chicken",
+        "chilli paneer",
+        "chilli tofu",
+        "chilli mushroom",
+        "chilli baby corn",
+        "chilli fish"
+      ],
+      "kind": "dish",
+      "what": "Indo-Chinese dish of fried chicken, paneer or tofu tossed with capsicum, onion, green chilli and soy sauce, dry or with gravy.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "chicken 65",
+      "aliases": [
+        "chicken 65",
+        "gobi 65",
+        "65",
+        "paneer 65"
+      ],
+      "kind": "dish",
+      "what": "Spicy deep-fried chicken from Chennai, marinated in red chilli, ginger, garlic and curry leaves. Also made with cauliflower or paneer.",
+      "allergensUsually": []
+    },
+    {
+      "key": "manchow soup",
+      "aliases": [
+        "manchow soup",
+        "manchow"
+      ],
+      "kind": "dish",
+      "what": "Indo-Chinese spicy soup with chopped vegetables, garlic, ginger and soy sauce, topped with crisp fried noodles.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "hot and sour soup",
+      "aliases": [
+        "hot and sour soup",
+        "hot n sour soup"
+      ],
+      "kind": "dish",
+      "what": "A thick soup sharp with vinegar and hot with chilli and pepper, with vegetables, tofu or chicken.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "american chopsuey",
+      "aliases": [
+        "american chopsuey",
+        "chopsuey"
+      ],
+      "kind": "dish",
+      "what": "Indo-Chinese crisp fried noodles topped with a sweet and sour vegetable or chicken sauce, often with a fried egg.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "egg"
+      ]
+    },
+    {
+      "key": "spring roll",
+      "aliases": [
+        "spring roll",
+        "spring rolls",
+        "crispy spring rolls",
+        "cha gio",
+        "vegetable spring rolls"
+      ],
+      "kind": "dish",
+      "what": "Thin wrappers rolled around shredded vegetables or meat and fried till crisp. Found across Chinese, Vietnamese and Indo-Chinese menus.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "khow suey",
+      "aliases": [
+        "khow suey",
+        "khao suey",
+        "khowsuey",
+        "khao soi",
+        "khow suey rice",
+        "peanut khow suey"
+      ],
+      "kind": "dish",
+      "what": "A Burmese coconut curry noodle soup, served with toppings you add yourself: fried garlic, onion, crisp noodles, lemon, chilli and peanuts.",
+      "allergensUsually": [
+        "gluten",
+        "peanut"
+      ]
+    },
+    {
+      "key": "atho",
+      "aliases": [
+        "atho",
+        "atho noodle salad",
+        "burmese atho"
+      ],
+      "kind": "dish",
+      "what": "A Burmese street noodle salad, popular in Chennai, with cabbage, onion, fried garlic, tamarind and chilli. Often served with a broth.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "mohinga",
+      "aliases": [
+        "mohinga"
+      ],
+      "kind": "dish",
+      "what": "Burma's breakfast noodle soup of rice noodles in a fish and lemongrass broth, topped with crisp fritters and egg.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "tea leaf salad",
+      "aliases": [
+        "tea leaf salad",
+        "lahpet thoke",
+        "laphet"
+      ],
+      "kind": "dish",
+      "what": "A Burmese salad of fermented tea leaves with cabbage, tomato and crunchy fried beans, peanuts and sesame.",
+      "allergensUsually": [
+        "peanut",
+        "sesame"
+      ]
+    },
+    {
+      "key": "pad thai",
+      "aliases": [
+        "pad thai",
+        "phad thai",
+        "pad thai tofu",
+        "vegan pad thai"
+      ],
+      "kind": "dish",
+      "what": "Thai stir-fried rice noodles with tamarind, egg, tofu or prawns, bean sprouts and crushed peanuts. Sweet, sour and savoury.",
+      "allergensUsually": [
+        "peanut",
+        "egg",
+        "fish",
+        "soy"
+      ]
+    },
+    {
+      "key": "thai green curry",
+      "aliases": [
+        "thai green curry",
+        "green curry",
+        "thai red curry",
+        "red curry",
+        "panang curry"
+      ],
+      "kind": "dish",
+      "what": "Thai coconut milk curry made with a paste of fresh chilli, lemongrass, galangal and kaffir lime. Green uses fresh green chillies and is usually hotter.",
+      "allergensUsually": [
+        "fish",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "massaman curry",
+      "aliases": [
+        "massaman curry",
+        "massaman"
+      ],
+      "kind": "dish",
+      "what": "A mild, rich Thai curry with coconut milk, potato, peanuts and warm spices like cinnamon and cardamom.",
+      "allergensUsually": [
+        "peanut",
+        "fish"
+      ]
+    },
+    {
+      "key": "tom yum",
+      "aliases": [
+        "tom yum",
+        "tom yum soup",
+        "tom yum goong"
+      ],
+      "kind": "dish",
+      "what": "A hot and sour Thai soup of lemongrass, galangal, kaffir lime, chilli and lime juice, often with prawns.",
+      "allergensUsually": [
+        "fish",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "tom kha",
+      "aliases": [
+        "tom kha",
+        "tom kha gai",
+        "tom kha soup"
+      ],
+      "kind": "dish",
+      "what": "A Thai coconut milk soup with galangal, lemongrass and lime, milder and creamier than tom yum.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "som tam",
+      "aliases": [
+        "som tam",
+        "green papaya salad",
+        "papaya salad",
+        "som tam jay"
+      ],
+      "kind": "dish",
+      "what": "A Thai salad of shredded raw papaya pounded with lime, chilli, garlic, peanuts and fish sauce.",
+      "allergensUsually": [
+        "peanut",
+        "fish",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "pad kra pao",
+      "aliases": [
+        "pad kra pao",
+        "pad krapow",
+        "basil chicken",
+        "thai basil rice"
+      ],
+      "kind": "dish",
+      "what": "A Thai stir-fry of minced meat or tofu with holy basil, garlic and chilli, served over rice, often with a fried egg.",
+      "allergensUsually": [
+        "soy",
+        "fish"
+      ]
+    },
+    {
+      "key": "larb",
+      "aliases": [
+        "larb",
+        "larb gai",
+        "laab"
+      ],
+      "kind": "dish",
+      "what": "A Thai and Lao salad of minced meat with lime, chilli, fresh herbs and toasted ground rice.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "pho",
+      "aliases": [
+        "pho",
+        "phở",
+        "beef pho",
+        "chicken pho",
+        "vegan pho"
+      ],
+      "kind": "dish",
+      "what": "A Vietnamese noodle soup of flat rice noodles in a clear broth simmered with star anise and cinnamon, served with fresh herbs, lime and chilli.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "banh mi",
+      "aliases": [
+        "banh mi",
+        "bánh mì",
+        "tofu banh mi",
+        "banh mi tofu"
+      ],
+      "kind": "dish",
+      "what": "A Vietnamese sandwich in a light, crisp baguette with meat or tofu, pickled carrot and radish, cucumber, coriander and chilli.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "egg"
+      ]
+    },
+    {
+      "key": "bun cha",
+      "aliases": [
+        "bun cha"
+      ],
+      "kind": "dish",
+      "what": "A Hanoi dish of grilled pork patties in a sweet-sour fish sauce dressing, eaten with rice noodles and herbs.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "bun bo hue",
+      "aliases": [
+        "bun bo hue"
+      ],
+      "kind": "dish",
+      "what": "A spicy Vietnamese beef and lemongrass noodle soup from Hue, with round rice noodles.",
+      "allergensUsually": [
+        "fish",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "rice paper rolls",
+      "aliases": [
+        "rice paper rolls",
+        "fresh rice paper rolls",
+        "goi cuon",
+        "summer rolls"
+      ],
+      "kind": "dish",
+      "what": "Fresh, unfried Vietnamese rolls of rice paper filled with rice noodles, herbs, lettuce and prawn or tofu, dipped in peanut or fish sauce.",
+      "allergensUsually": [
+        "peanut",
+        "fish"
+      ]
+    },
+    {
+      "key": "laksa",
+      "aliases": [
+        "laksa",
+        "curry laksa",
+        "laksa small"
+      ],
+      "kind": "dish",
+      "what": "A spicy noodle soup from Malaysia and Singapore. Curry laksa has a rich coconut and chilli broth with noodles, tofu puffs and prawns.",
+      "allergensUsually": [
+        "shellfish",
+        "fish",
+        "soy"
+      ]
+    },
+    {
+      "key": "nasi lemak",
+      "aliases": [
+        "nasi lemak"
+      ],
+      "kind": "dish",
+      "what": "Malaysia's national dish: rice cooked in coconut milk with sambal, fried anchovies, peanuts, cucumber and a boiled or fried egg.",
+      "allergensUsually": [
+        "fish",
+        "peanut",
+        "egg"
+      ]
+    },
+    {
+      "key": "char kway teow",
+      "aliases": [
+        "char kway teow",
+        "char koay teow"
+      ],
+      "kind": "dish",
+      "what": "Malaysian and Singaporean flat rice noodles stir-fried on very high heat with soy, egg, prawns and bean sprouts.",
+      "allergensUsually": [
+        "soy",
+        "egg",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "mee goreng",
+      "aliases": [
+        "mee goreng",
+        "mi goreng"
+      ],
+      "kind": "dish",
+      "what": "Spicy fried yellow noodles from Malaysia and Indonesia, with soy, chilli, egg and vegetables.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "egg"
+      ]
+    },
+    {
+      "key": "roti canai",
+      "aliases": [
+        "roti canai",
+        "roti telur",
+        "roti prata"
+      ],
+      "kind": "dish",
+      "what": "A flaky Malaysian flatbread, a cousin of Kerala parotta, eaten with dal or curry. Roti telur has egg inside.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "satay",
+      "aliases": [
+        "satay",
+        "chicken satay",
+        "tofu satay",
+        "peanut satay"
+      ],
+      "kind": "dish",
+      "what": "Skewers of marinated meat or tofu grilled over charcoal and served with peanut sauce. Malaysian, Indonesian and Thai.",
+      "allergensUsually": [
+        "peanut",
+        "soy"
+      ]
+    },
+    {
+      "key": "kaya toast",
+      "aliases": [
+        "kaya toast",
+        "kaya butter toast"
+      ],
+      "kind": "dish",
+      "what": "Singaporean and Malaysian toast spread with kaya, a coconut and egg jam, and butter, served with soft eggs and kopi.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "dairy"
+      ]
+    },
+    {
+      "key": "chicken rice",
+      "aliases": [
+        "chicken rice",
+        "hainanese chicken rice"
+      ],
+      "kind": "dish",
+      "what": "Poached chicken served on rice cooked in chicken stock with ginger and garlic, with chilli and ginger sauces. Singapore and Malaysia.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "ramen",
+      "aliases": [
+        "ramen",
+        "miso ramen",
+        "shoyu ramen",
+        "tonkotsu ramen",
+        "tantanmen",
+        "shiitake ramen"
+      ],
+      "kind": "dish",
+      "what": "Japanese wheat noodle soup in a rich broth such as pork bone (tonkotsu), soy (shoyu) or miso, with toppings like egg, pork, spring onion and nori.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "egg"
+      ]
+    },
+    {
+      "key": "ramyeon",
+      "aliases": [
+        "ramyeon",
+        "ramyun",
+        "shin ramyeon",
+        "korean ramen"
+      ],
+      "kind": "dish",
+      "what": "Korean instant-style wheat noodles in a spicy red broth, often topped with egg, cheese or vegetables.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "udon",
+      "aliases": [
+        "udon",
+        "udon stir-fry",
+        "yaki udon"
+      ],
+      "kind": "dish",
+      "what": "Thick, chewy Japanese wheat noodles, served in a light dashi broth or stir-fried.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "fish"
+      ]
+    },
+    {
+      "key": "soba",
+      "aliases": [
+        "soba",
+        "peanut soba",
+        "tofu sesame soba"
+      ],
+      "kind": "dish",
+      "what": "Japanese buckwheat noodles, often mixed with wheat, served cold with a dipping sauce or in hot broth.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "yakisoba",
+      "aliases": [
+        "yakisoba",
+        "yasai yakisoba"
+      ],
+      "kind": "dish",
+      "what": "Japanese stir-fried wheat noodles with cabbage and a sweet-savoury sauce.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "sushi",
+      "aliases": [
+        "sushi",
+        "maki",
+        "nigiri",
+        "sushi roll",
+        "maki roll"
+      ],
+      "kind": "dish",
+      "what": "Japanese vinegared rice with raw or cooked fish, vegetables or egg. Maki is rolled in nori; nigiri is a hand-pressed mound topped with fish.",
+      "allergensUsually": [
+        "fish",
+        "soy",
+        "sesame"
+      ]
+    },
+    {
+      "key": "onigiri",
+      "aliases": [
+        "onigiri",
+        "onigiri pair",
+        "rice ball"
+      ],
+      "kind": "dish",
+      "what": "A Japanese rice ball, often triangular and wrapped in nori, with a filling like salmon, tuna mayo or pickled plum.",
+      "allergensUsually": [
+        "fish",
+        "soy"
+      ]
+    },
+    {
+      "key": "poke",
+      "aliases": [
+        "poke",
+        "poke bowl",
+        "salmon poke"
+      ],
+      "kind": "dish",
+      "what": "A Hawaiian bowl of cubed raw fish or tofu marinated in soy and sesame, over rice with vegetables.",
+      "allergensUsually": [
+        "fish",
+        "soy",
+        "sesame"
+      ]
+    },
+    {
+      "key": "gyoza",
+      "aliases": [
+        "gyoza",
+        "potstickers",
+        "crispy gyoza"
+      ],
+      "kind": "dish",
+      "what": "Japanese pan-fried dumplings, crisp on the bottom and steamed on top, with a thin wheat wrapper and minced filling.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "dim sum",
+      "aliases": [
+        "dim sum",
+        "har gow",
+        "siu mai"
+      ],
+      "kind": "dish",
+      "what": "Cantonese small plates, mostly steamed or fried dumplings and buns, traditionally eaten with tea.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "wonton",
+      "aliases": [
+        "wonton",
+        "wontons",
+        "wonton soup",
+        "wontons in chilli oil"
+      ],
+      "kind": "dish",
+      "what": "Chinese dumplings with a thin, silky wheat wrapper, served in clear soup or chilli oil.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "bao",
+      "aliases": [
+        "bao",
+        "gua bao",
+        "steamed bao",
+        "pork belly bao"
+      ],
+      "kind": "dish",
+      "what": "Soft, fluffy Chinese and Taiwanese steamed buns of wheat dough, often folded around braised pork, fried chicken, mushroom or tofu.",
+      "allergensUsually": [
+        "gluten",
+        "soy"
+      ]
+    },
+    {
+      "key": "dumpling",
+      "aliases": [
+        "dumpling",
+        "dumplings",
+        "mandu",
+        "jiaozi"
+      ],
+      "kind": "dish",
+      "what": "A general word for dough wrapped around a filling and steamed, boiled or fried. Momo, gyoza, wonton and mandu are all dumplings.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "katsu curry",
+      "aliases": [
+        "katsu curry",
+        "katsu",
+        "chicken katsu curry",
+        "vegetable katsu curry"
+      ],
+      "kind": "dish",
+      "what": "Japanese breaded and fried cutlet served with rice and a mild, thick, slightly sweet curry sauce.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "soy"
+      ]
+    },
+    {
+      "key": "tempura",
+      "aliases": [
+        "tempura",
+        "vegetable tempura",
+        "prawn tempura"
+      ],
+      "kind": "dish",
+      "what": "Japanese vegetables or seafood in a very light, crisp batter, fried and served with a dipping sauce.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "teriyaki",
+      "aliases": [
+        "teriyaki",
+        "teriyaki don",
+        "tofu teriyaki",
+        "chicken teriyaki"
+      ],
+      "kind": "dish",
+      "what": "Japanese grilled or pan-cooked meat, fish or tofu glazed with a sweet soy, mirin and sugar sauce.",
+      "allergensUsually": [
+        "soy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "donburi",
+      "aliases": [
+        "donburi",
+        "don",
+        "oyakodon",
+        "gyudon",
+        "karaage don",
+        "tamago don"
+      ],
+      "kind": "dish",
+      "what": "A Japanese rice bowl topped with meat, fish, egg or vegetables. Oyakodon is chicken and egg; gyudon is beef and onion.",
+      "allergensUsually": [
+        "soy",
+        "egg"
+      ]
+    },
+    {
+      "key": "karaage",
+      "aliases": [
+        "karaage",
+        "chicken karaage"
+      ],
+      "kind": "dish",
+      "what": "Japanese fried chicken: pieces marinated in soy, ginger and garlic, coated in starch and fried crisp.",
+      "allergensUsually": [
+        "soy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "yakitori",
+      "aliases": [
+        "yakitori"
+      ],
+      "kind": "dish",
+      "what": "Japanese skewers of chicken grilled over charcoal and seasoned with salt or a sweet soy glaze.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "miso soup",
+      "aliases": [
+        "miso soup",
+        "dashi miso soup"
+      ],
+      "kind": "dish",
+      "what": "A light Japanese soup of dashi stock with miso paste, tofu, seaweed and spring onion.",
+      "allergensUsually": [
+        "soy",
+        "fish"
+      ]
+    },
+    {
+      "key": "edamame",
+      "aliases": [
+        "edamame"
+      ],
+      "kind": "dish",
+      "what": "Young green soybeans in the pod, boiled or steamed and salted. A Japanese snack.",
+      "health": "Edamame is high in plant protein and fibre.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "kimbap",
+      "aliases": [
+        "kimbap",
+        "gimbap",
+        "tuna mayo kimbap",
+        "bulgogi kimbap",
+        "kimchi cheese kimbap"
+      ],
+      "kind": "dish",
+      "what": "Korean rice rolls wrapped in seaweed, filled with vegetables, egg, pickled radish and meat or tuna. Seasoned with sesame oil, not vinegar like sushi.",
+      "allergensUsually": [
+        "sesame",
+        "egg",
+        "soy"
+      ]
+    },
+    {
+      "key": "bibimbap",
+      "aliases": [
+        "bibimbap",
+        "dolsot bibimbap",
+        "vegan bibimbap",
+        "vegetable bibimbap"
+      ],
+      "kind": "dish",
+      "what": "A Korean rice bowl topped with seasoned vegetables, meat or tofu, a fried egg and gochujang, mixed together before eating. Dolsot means in a hot stone bowl.",
+      "allergensUsually": [
+        "soy",
+        "sesame",
+        "egg",
+        "gluten"
+      ]
+    },
+    {
+      "key": "tteokbokki",
+      "aliases": [
+        "tteokbokki",
+        "topokki",
+        "cheese tteokbokki",
+        "rabokki"
+      ],
+      "kind": "dish",
+      "what": "Korean chewy rice cakes in a sweet, spicy gochujang sauce, often with fish cakes and egg. Rabokki adds ramyeon.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "fish"
+      ]
+    },
+    {
+      "key": "kimchi",
+      "aliases": [
+        "kimchi",
+        "house vegan kimchi",
+        "vegan kimchi"
+      ],
+      "kind": "dish",
+      "what": "Korean fermented vegetables, usually napa cabbage with chilli, garlic, ginger and salted seafood. Sour, spicy and funky.",
+      "health": "Kimchi is fermented and low in calories but high in salt.",
+      "allergensUsually": [
+        "fish",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "jjigae",
+      "aliases": [
+        "jjigae",
+        "kimchi jjigae",
+        "sundubu jjigae",
+        "doenjang jjigae"
+      ],
+      "kind": "dish",
+      "what": "A Korean stew served bubbling hot. Kimchi jjigae is sour and spicy; sundubu is soft tofu; doenjang is soybean paste.",
+      "allergensUsually": [
+        "soy",
+        "fish"
+      ]
+    },
+    {
+      "key": "bulgogi",
+      "aliases": [
+        "bulgogi",
+        "beef bulgogi",
+        "pork bulgogi",
+        "bulgogi rice"
+      ],
+      "kind": "dish",
+      "what": "Korean thin slices of beef or pork marinated in soy, sugar, garlic and sesame oil, then grilled or pan-fried.",
+      "allergensUsually": [
+        "soy",
+        "sesame",
+        "gluten"
+      ]
+    },
+    {
+      "key": "japchae",
+      "aliases": [
+        "japchae"
+      ],
+      "kind": "dish",
+      "what": "Korean glass noodles of sweet potato starch stir-fried with vegetables, soy and sesame oil.",
+      "allergensUsually": [
+        "soy",
+        "sesame"
+      ]
+    },
+    {
+      "key": "korean fried chicken",
+      "aliases": [
+        "korean fried chicken",
+        "yangnyeom chicken",
+        "dakgangjeong",
+        "soy garlic fried chicken"
+      ],
+      "kind": "dish",
+      "what": "Chicken fried twice for an extra-crisp crust, then glazed in sweet-spicy gochujang (yangnyeom) or soy garlic sauce.",
+      "allergensUsually": [
+        "gluten",
+        "soy",
+        "sesame"
+      ]
+    },
+    {
+      "key": "pajeon",
+      "aliases": [
+        "pajeon",
+        "haemul pajeon",
+        "kimchi pancake",
+        "scallion pancake"
+      ],
+      "kind": "dish",
+      "what": "A Korean savoury pancake with spring onion, seafood or kimchi, crisp at the edges.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "shellfish"
+      ]
+    },
+    {
+      "key": "hotteok",
+      "aliases": [
+        "hotteok"
+      ],
+      "kind": "dish",
+      "what": "A Korean sweet pancake of yeasted dough filled with brown sugar, cinnamon and nuts, pan-fried.",
+      "allergensUsually": [
+        "gluten",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "korean corn dog",
+      "aliases": [
+        "korean corn dog",
+        "corn dog",
+        "mozzarella corn dog",
+        "potato corn dog"
+      ],
+      "kind": "dish",
+      "what": "A sausage or mozzarella on a stick in a yeasted batter, sometimes coated with potato cubes, fried and topped with sugar and sauces.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "dairy"
+      ]
+    },
+    {
+      "key": "shawarma",
+      "aliases": [
+        "shawarma",
+        "shawarma roll",
+        "shawarma wrap",
+        "shawarma plate",
+        "chicken shawarma",
+        "lamb shawarma roll"
+      ],
+      "kind": "dish",
+      "what": "Marinated meat stacked on a vertical spit and slow-roasted, shaved thin and wrapped in flatbread with garlic sauce, pickles and salad. Levantine.",
+      "allergensUsually": [
+        "gluten",
+        "sesame"
+      ]
+    },
+    {
+      "key": "falafel",
+      "aliases": [
+        "falafel",
+        "falafel wrap",
+        "falafel plate",
+        "falafel bites",
+        "chickpea falafel"
+      ],
+      "kind": "dish",
+      "what": "Crisp fried balls of ground soaked chickpeas or fava beans with herbs and spices. Eaten in pita with tahini and salad. Middle Eastern.",
+      "allergensUsually": [
+        "sesame",
+        "gluten"
+      ]
+    },
+    {
+      "key": "hummus",
+      "aliases": [
+        "hummus",
+        "humus",
+        "hummus and pita",
+        "spiced chickpea hummus"
+      ],
+      "kind": "dish",
+      "what": "A smooth dip of cooked chickpeas blended with tahini, lemon, garlic and olive oil. Levantine.",
+      "make": "Blend cooked chickpeas with tahini, lemon juice, garlic and salt, adding cold water till smooth. Finish with olive oil.",
+      "health": "Hummus has plant protein and fibre from chickpeas, and healthy fats from tahini and olive oil.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "baba ganoush",
+      "aliases": [
+        "baba ganoush",
+        "baba ghanoush",
+        "moutabal"
+      ],
+      "kind": "dish",
+      "what": "A smoky Levantine dip of charred, mashed brinjal with tahini, lemon and garlic.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "fattoush",
+      "aliases": [
+        "fattoush",
+        "fattoush salad",
+        "falafel fattoush"
+      ],
+      "kind": "dish",
+      "what": "A Lebanese salad of chopped cucumber, tomato, radish and herbs with crisp toasted pita and a sumac-lemon dressing.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "tabbouleh",
+      "aliases": [
+        "tabbouleh",
+        "tabouleh",
+        "quinoa tabbouleh"
+      ],
+      "kind": "dish",
+      "what": "A Lebanese salad of finely chopped parsley with bulgur wheat, tomato, mint, lemon and olive oil.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "manakish",
+      "aliases": [
+        "manakish",
+        "manakish zaatar",
+        "za'atar manakish",
+        "cheese manakish",
+        "manakeesh"
+      ],
+      "kind": "dish",
+      "what": "A Lebanese flatbread baked with za'atar and olive oil, or with cheese. Breakfast food.",
+      "allergensUsually": [
+        "gluten",
+        "sesame",
+        "dairy"
+      ]
+    },
+    {
+      "key": "shish tawook",
+      "aliases": [
+        "shish tawook",
+        "shish taouk",
+        "shish tawouk"
+      ],
+      "kind": "dish",
+      "what": "Levantine skewers of chicken marinated in garlic, lemon and yoghurt, grilled and served with toum.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "mujaddara",
+      "aliases": [
+        "mujaddara",
+        "mujadara"
+      ],
+      "kind": "dish",
+      "what": "A Levantine dish of lentils and rice or bulgur topped with deeply caramelised onions.",
+      "allergensUsually": []
+    },
+    {
+      "key": "muhammara",
+      "aliases": [
+        "muhammara"
+      ],
+      "kind": "dish",
+      "what": "A Syrian dip of roasted red peppers, walnuts, breadcrumbs and pomegranate molasses.",
+      "allergensUsually": [
+        "tree_nut",
+        "gluten"
+      ]
+    },
+    {
+      "key": "toum",
+      "aliases": [
+        "toum",
+        "garlic toum"
+      ],
+      "kind": "dish",
+      "what": "A Lebanese garlic sauce, whipped white and fluffy from garlic, oil, lemon and salt. Served with grilled chicken and shawarma.",
+      "allergensUsually": []
+    },
+    {
+      "key": "labneh",
+      "aliases": [
+        "labneh"
+      ],
+      "kind": "dish",
+      "what": "Thick, tangy strained yoghurt from the Middle East, eaten as a spread with olive oil and za'atar.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "shakshuka",
+      "aliases": [
+        "shakshuka",
+        "shakshouka"
+      ],
+      "kind": "dish",
+      "what": "Eggs gently cooked in a spiced tomato and pepper sauce. North African and Middle Eastern, eaten with bread.",
+      "make": "Cook onion, garlic, capsicum, tomato, cumin and paprika into a thick sauce. Make wells and crack in eggs. Cover and cook till the eggs are set.",
+      "allergensUsually": [
+        "egg"
+      ]
+    },
+    {
+      "key": "tacos",
+      "aliases": [
+        "tacos",
+        "taco",
+        "tacos baja",
+        "carnitas tacos",
+        "tinga tacos",
+        "black bean tacos"
+      ],
+      "kind": "dish",
+      "what": "Mexican soft corn or wheat tortillas folded around fillings like meat, beans or fish, topped with salsa, onion, coriander and lime.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "burrito",
+      "aliases": [
+        "burrito",
+        "burritos",
+        "burrito bowl",
+        "bean and cheese burrito"
+      ],
+      "kind": "dish",
+      "what": "A large wheat tortilla wrapped around rice, beans, meat or vegetables, cheese and salsa. Mexican-American.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "quesadilla",
+      "aliases": [
+        "quesadilla",
+        "quesadillas"
+      ],
+      "kind": "dish",
+      "what": "A tortilla filled mainly with melted cheese, plus fillings like beans or chicken, folded and griddled.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "nachos",
+      "aliases": [
+        "nachos",
+        "loaded nachos",
+        "nachos grande"
+      ],
+      "kind": "dish",
+      "what": "Fried tortilla chips topped with melted cheese, beans, salsa, jalapeño and sour cream. Tex-Mex.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "guacamole",
+      "aliases": [
+        "guacamole",
+        "guac",
+        "guacamole and chips"
+      ],
+      "kind": "dish",
+      "what": "A Mexican dip of mashed ripe avocado with lime, onion, chilli, tomato and coriander.",
+      "make": "Mash ripe avocado with lime juice and salt. Stir in chopped onion, tomato, green chilli and coriander. Eat fresh; it browns as it sits.",
+      "allergensUsually": []
+    },
+    {
+      "key": "enchiladas",
+      "aliases": [
+        "enchiladas",
+        "enchilada"
+      ],
+      "kind": "dish",
+      "what": "Mexican corn tortillas rolled around a filling, covered in chilli sauce and cheese and baked.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "elote",
+      "aliases": [
+        "elote",
+        "mexican corn"
+      ],
+      "kind": "dish",
+      "what": "Mexican grilled corn on the cob spread with mayonnaise or cream, cheese, chilli powder and lime.",
+      "allergensUsually": [
+        "dairy",
+        "egg"
+      ]
+    },
+    {
+      "key": "churros",
+      "aliases": [
+        "churros",
+        "churro",
+        "cinnamon churros"
+      ],
+      "kind": "dish",
+      "what": "Fried ridged sticks of choux-like dough rolled in cinnamon sugar, dipped in chocolate. Spanish and Mexican.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "egg"
+      ]
+    },
+    {
+      "key": "pizza",
+      "aliases": [
+        "pizza",
+        "margherita",
+        "pepperoni pizza",
+        "farmhouse pizza",
+        "quattro formaggi",
+        "diavola",
+        "marinara pizza"
+      ],
+      "kind": "dish",
+      "what": "Italian flatbread of yeasted dough topped with tomato sauce and cheese, baked hot. Margherita has tomato, mozzarella and basil.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "pasta",
+      "aliases": [
+        "pasta",
+        "penne",
+        "spaghetti",
+        "fusilli",
+        "linguine",
+        "fettuccine",
+        "pink sauce pasta"
+      ],
+      "kind": "dish",
+      "what": "Italian dough of durum wheat and water, sometimes egg, in many shapes, cooked in salted water and tossed with a sauce.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "alfredo",
+      "aliases": [
+        "alfredo",
+        "alfredo pasta",
+        "fettuccine alfredo",
+        "penne alfredo"
+      ],
+      "kind": "dish",
+      "what": "Pasta in a rich, creamy sauce of butter, cream and parmesan. The cream version is Italian-American.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "arrabbiata",
+      "aliases": [
+        "arrabbiata",
+        "penne arrabbiata",
+        "arrabbiata penne"
+      ],
+      "kind": "dish",
+      "what": "An Italian pasta sauce of tomato, garlic and dried red chilli in olive oil. Arrabbiata means angry, for the heat.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "aglio olio",
+      "aliases": [
+        "aglio olio",
+        "spaghetti aglio olio",
+        "aglio e olio"
+      ],
+      "kind": "dish",
+      "what": "Spaghetti tossed with garlic gently fried in olive oil and chilli flakes, finished with parsley. Simple Neapolitan pasta.",
+      "make": "Boil spaghetti in salted water. Gently fry sliced garlic and chilli flakes in olive oil till pale gold. Toss in pasta with a splash of pasta water and parsley.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "pesto",
+      "aliases": [
+        "pesto",
+        "pesto pasta",
+        "basil pesto",
+        "pesto genovese"
+      ],
+      "kind": "dish",
+      "what": "A Genoese sauce of fresh basil, pine nuts, garlic, parmesan and olive oil pounded or blended.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "carbonara",
+      "aliases": [
+        "carbonara",
+        "spaghetti carbonara"
+      ],
+      "kind": "dish",
+      "what": "Roman pasta tossed with egg yolk, pecorino and cured pork, which make a silky sauce off the heat. No cream in the classic version.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "dairy"
+      ]
+    },
+    {
+      "key": "lasagne",
+      "aliases": [
+        "lasagne",
+        "lasagna",
+        "lasagne alla bolognese"
+      ],
+      "kind": "dish",
+      "what": "Layered sheets of pasta baked with meat or vegetable sauce, béchamel and cheese. Italian.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "egg"
+      ]
+    },
+    {
+      "key": "risotto",
+      "aliases": [
+        "risotto",
+        "mushroom risotto"
+      ],
+      "kind": "dish",
+      "what": "An Italian dish of short-grain rice cooked slowly with stock, stirred till creamy, finished with butter and parmesan.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "gnocchi",
+      "aliases": [
+        "gnocchi"
+      ],
+      "kind": "dish",
+      "what": "Small, soft Italian dumplings of potato and flour, boiled and tossed with butter, tomato or pesto.",
+      "allergensUsually": [
+        "gluten",
+        "egg"
+      ]
+    },
+    {
+      "key": "bruschetta",
+      "aliases": [
+        "bruschetta",
+        "bruschetta pomodoro",
+        "tomato bruschetta"
+      ],
+      "kind": "dish",
+      "what": "Italian grilled bread rubbed with garlic and topped with chopped tomato, basil and olive oil.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "burrata",
+      "aliases": [
+        "burrata"
+      ],
+      "kind": "dish",
+      "what": "A fresh Italian cheese: a mozzarella shell filled with soft, creamy curds and cream.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "eggs benedict",
+      "aliases": [
+        "eggs benedict",
+        "ham benedict",
+        "eggs florentine",
+        "spinach and feta benedict"
+      ],
+      "kind": "dish",
+      "what": "Poached eggs on toasted muffin with ham or spinach and hollandaise, a warm butter and egg yolk sauce.",
+      "allergensUsually": [
+        "gluten",
+        "egg",
+        "dairy"
+      ]
+    },
+    {
+      "key": "sri lankan curry",
+      "aliases": [
+        "sri lankan curry",
+        "rice and curry",
+        "lamprais"
+      ],
+      "kind": "dish",
+      "what": "Sri Lankan curries are built on roasted curry powder, coconut and pandan. Lamprais is rice and curries baked in a banana leaf.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pol sambol",
+      "aliases": [
+        "pol sambol"
+      ],
+      "kind": "dish",
+      "what": "A Sri Lankan relish of fresh grated coconut, chilli, onion, lime and salt.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "gulab jamun",
+      "aliases": [
+        "gulab jamun",
+        "gulab jamun pair",
+        "kala jamun"
+      ],
+      "kind": "dessert",
+      "what": "Soft fried balls of khoya and flour soaked in cardamom and rose sugar syrup. Served warm. Kala jamun is fried darker.",
+      "allergensUsually": [
+        "dairy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "jalebi",
+      "aliases": [
+        "jalebi",
+        "jilebi",
+        "imarti",
+        "rabri jalebi"
+      ],
+      "kind": "dessert",
+      "what": "Spirals of fermented batter fried crisp and soaked in sugar syrup. Best hot.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "rasgulla",
+      "aliases": [
+        "rasgulla",
+        "rosogolla",
+        "rasagola"
+      ],
+      "kind": "dessert",
+      "what": "Soft, spongy balls of chhena (fresh cheese) cooked in light sugar syrup. Bengal and Odisha.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "rasmalai",
+      "aliases": [
+        "rasmalai",
+        "ras malai"
+      ],
+      "kind": "dessert",
+      "what": "Flattened chhena dumplings soaked in thickened, sweetened milk with saffron, cardamom and pistachio.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "sandesh",
+      "aliases": [
+        "sandesh",
+        "nolen gur sandesh"
+      ],
+      "kind": "dessert",
+      "what": "A Bengali sweet of fresh chhena kneaded with sugar or date palm jaggery (nolen gur), lightly cooked and shaped.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "mishti doi",
+      "aliases": [
+        "mishti doi",
+        "mishti dahi",
+        "sweet curd"
+      ],
+      "kind": "dessert",
+      "what": "Bengali sweetened curd set in clay pots, caramel-coloured from cooked milk and jaggery or sugar.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "chhena poda",
+      "aliases": [
+        "chhena poda"
+      ],
+      "kind": "dessert",
+      "what": "An Odia baked cheesecake of chhena, sugar and semolina, caramelised and smoky on the outside.",
+      "allergensUsually": [
+        "dairy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "kheer",
+      "aliases": [
+        "kheer",
+        "rice kheer",
+        "chawal ki kheer",
+        "kala bhat kheer"
+      ],
+      "kind": "dessert",
+      "what": "A North Indian rice pudding of rice slow-cooked in milk with sugar, cardamom and nuts.",
+      "make": "Simmer washed rice in full-fat milk on low heat, stirring often, till soft and thick. Add sugar and cardamom. Top with chopped nuts.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "payasam",
+      "aliases": [
+        "payasam",
+        "payasa",
+        "palada payasam",
+        "semiya payasam",
+        "ada pradhaman",
+        "paal payasam",
+        "elaneer payasam"
+      ],
+      "kind": "dessert",
+      "what": "South Indian milk or coconut milk pudding with rice, vermicelli, lentils or rice flakes, sweetened with sugar or jaggery and finished with ghee-fried cashews.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "phirni",
+      "aliases": [
+        "phirni",
+        "firni",
+        "phirni cup"
+      ],
+      "kind": "dessert",
+      "what": "A smooth pudding of ground rice cooked in milk with sugar, cardamom and saffron, set in clay cups and served cold.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "halwa",
+      "aliases": [
+        "halwa",
+        "gajar halwa",
+        "moong dal halwa",
+        "badam halwa",
+        "bread halwa"
+      ],
+      "kind": "dessert",
+      "what": "A dense Indian sweet of carrot, lentils, semolina or nuts cooked slowly with ghee, milk and sugar.",
+      "make": "Grate carrots and cook in milk till it dries up. Add sugar and ghee and stir till glossy. Finish with cardamom and nuts.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "laddoo",
+      "aliases": [
+        "laddoo",
+        "ladoo",
+        "laddu",
+        "besan laddoo",
+        "motichoor laddoo",
+        "rava laddu",
+        "ragi ladoo"
+      ],
+      "kind": "dessert",
+      "what": "Round Indian sweets of flour, besan, semolina or boondi bound with ghee and sugar.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "barfi",
+      "aliases": [
+        "barfi",
+        "burfi",
+        "kaju katli",
+        "kaju barfi",
+        "kalakand"
+      ],
+      "kind": "dessert",
+      "what": "Dense milk or nut fudge cut into squares or diamonds. Kaju katli is made from cashew; kalakand is soft milk cake.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "mysore pak",
+      "aliases": [
+        "mysore pak",
+        "ghee mysore pak"
+      ],
+      "kind": "dessert",
+      "what": "A rich Karnataka sweet of besan, ghee and sugar, either soft and melting or firm and porous.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "puran poli",
+      "aliases": [
+        "puran poli",
+        "holige",
+        "obbattu",
+        "bobbatlu",
+        "kai holige"
+      ],
+      "kind": "dessert",
+      "what": "A sweet flatbread stuffed with cooked chana dal and jaggery, flavoured with cardamom. Puran poli in Maharashtra, holige or obbattu in Karnataka, bobbatlu in Andhra.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "modak",
+      "aliases": [
+        "modak",
+        "ukadiche modak"
+      ],
+      "kind": "dessert",
+      "what": "A Maharashtrian dumpling of rice flour filled with coconut and jaggery. Ukadiche modak is steamed and offered at Ganesh Chaturthi.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "shrikhand",
+      "aliases": [
+        "shrikhand",
+        "kesar shrikhand",
+        "amrakhand"
+      ],
+      "kind": "dessert",
+      "what": "Strained, thick curd sweetened with sugar and flavoured with saffron and cardamom. Gujarati and Maharashtrian; eaten with puri.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "basundi",
+      "aliases": [
+        "basundi",
+        "rabri",
+        "rabdi"
+      ],
+      "kind": "dessert",
+      "what": "Milk slow-cooked till thick and sweetened, with cardamom and nuts. Rabri is thicker with layers of milk cream.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "double ka meetha",
+      "aliases": [
+        "double ka meetha",
+        "shahi tukda",
+        "shahi tukra"
+      ],
+      "kind": "dessert",
+      "what": "Fried bread soaked in sugar syrup and topped with thickened sweet milk and nuts. Hyderabadi and Mughlai.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "qubani ka meetha",
+      "aliases": [
+        "qubani ka meetha",
+        "khubani ka meetha",
+        "qubani"
+      ],
+      "kind": "dessert",
+      "what": "A Hyderabadi dessert of dried apricots stewed till soft and jammy, served with cream or custard.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "malpua",
+      "aliases": [
+        "malpua"
+      ],
+      "kind": "dessert",
+      "what": "A sweet fried pancake soaked in sugar syrup, often served with rabri.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "ghevar",
+      "aliases": [
+        "ghevar"
+      ],
+      "kind": "dessert",
+      "what": "A Rajasthani disc-shaped sweet of fried flour batter with a honeycomb texture, soaked in syrup and topped with rabri.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "kulfi",
+      "aliases": [
+        "kulfi",
+        "kulfi falooda",
+        "malai kulfi",
+        "kesar pista kulfi",
+        "mango kulfi"
+      ],
+      "kind": "dessert",
+      "what": "Dense Indian frozen dessert of slow-reduced milk with cardamom, saffron or fruit. Not churned, so creamier and slower to melt than ice cream.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "falooda",
+      "aliases": [
+        "falooda",
+        "faluda",
+        "royal falooda",
+        "mango falooda"
+      ],
+      "kind": "dessert",
+      "what": "A layered cold dessert drink of rose syrup, milk, sweet basil seeds, vermicelli, jelly and ice cream.",
+      "allergensUsually": [
+        "dairy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "mango sticky rice",
+      "aliases": [
+        "mango sticky rice"
+      ],
+      "kind": "dessert",
+      "what": "A Thai dessert of sweet sticky rice soaked in coconut milk, served with ripe mango.",
+      "allergensUsually": []
+    },
+    {
+      "key": "mochi",
+      "aliases": [
+        "mochi",
+        "matcha mochi",
+        "mochi ice cream"
+      ],
+      "kind": "dessert",
+      "what": "A Japanese sweet of pounded glutinous rice, soft and chewy, often filled with bean paste or ice cream.",
+      "allergensUsually": []
+    },
+    {
+      "key": "bingsu",
+      "aliases": [
+        "bingsu",
+        "bingsu mango"
+      ],
+      "kind": "dessert",
+      "what": "Korean shaved milk ice topped with fruit, sweet red beans, condensed milk or other toppings.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "kunafa",
+      "aliases": [
+        "kunafa",
+        "knafeh",
+        "kunafa cup"
+      ],
+      "kind": "dessert",
+      "what": "A Middle Eastern sweet of shredded pastry layered with soft cheese or cream, baked and soaked in syrup, topped with pistachio.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "baklava",
+      "aliases": [
+        "baklava",
+        "pistachio baklava"
+      ],
+      "kind": "dessert",
+      "what": "Layers of thin filo pastry with chopped nuts, baked and soaked in syrup or honey. Turkish and Middle Eastern.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "tiramisu",
+      "aliases": [
+        "tiramisu"
+      ],
+      "kind": "dessert",
+      "what": "An Italian dessert of coffee-soaked sponge fingers layered with sweetened mascarpone and egg, dusted with cocoa.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "egg"
+      ]
+    },
+    {
+      "key": "panna cotta",
+      "aliases": [
+        "panna cotta"
+      ],
+      "kind": "dessert",
+      "what": "An Italian set cream dessert, sweet and wobbly, usually with fruit or caramel.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "tres leches",
+      "aliases": [
+        "tres leches",
+        "tres leches cake"
+      ],
+      "kind": "dessert",
+      "what": "A Latin American sponge cake soaked in three milks: evaporated, condensed and cream.",
+      "allergensUsually": [
+        "gluten",
+        "dairy",
+        "egg"
+      ]
+    },
+    {
+      "key": "bebinca",
+      "aliases": [
+        "bebinca"
+      ],
+      "kind": "dessert",
+      "what": "A Goan layered cake of coconut milk, egg yolk, sugar and ghee, baked one layer at a time.",
+      "allergensUsually": [
+        "egg",
+        "dairy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "serradura",
+      "aliases": [
+        "serradura"
+      ],
+      "kind": "dessert",
+      "what": "A Goan and Portuguese dessert of sweet whipped cream layered with crushed biscuit. Serradura means sawdust.",
+      "allergensUsually": [
+        "dairy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "watalappan",
+      "aliases": [
+        "watalappan"
+      ],
+      "kind": "dessert",
+      "what": "A Sri Lankan steamed custard of coconut milk, jaggery, egg and cardamom.",
+      "allergensUsually": [
+        "egg",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "thekua",
+      "aliases": [
+        "thekua"
+      ],
+      "kind": "dessert",
+      "what": "A Bihari sweet of wheat flour, jaggery and ghee, shaped in a mould and fried. Made for Chhath.",
+      "allergensUsually": [
+        "gluten",
+        "dairy"
+      ]
+    },
+    {
+      "key": "filter coffee",
+      "aliases": [
+        "filter coffee",
+        "filter kaapi",
+        "kaapi",
+        "madras filter coffee",
+        "degree coffee"
+      ],
+      "kind": "drink",
+      "what": "South Indian coffee brewed slowly in a metal filter, often with chicory, mixed with hot frothy milk and sugar.",
+      "health": "A cup of filter coffee has caffeine; sugar adds calories.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "masala chai",
+      "aliases": [
+        "masala chai",
+        "chai",
+        "cutting chai",
+        "kadak chai",
+        "kulhad chai",
+        "adrak chai"
+      ],
+      "kind": "drink",
+      "what": "Black tea boiled with milk, sugar and spices such as ginger, cardamom and cloves. Cutting chai is a half glass.",
+      "make": "Boil water with crushed ginger and cardamom. Add tea leaves, then milk and sugar. Bring to a boil twice and strain.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "irani chai",
+      "aliases": [
+        "irani chai",
+        "osmania tea"
+      ],
+      "kind": "drink",
+      "what": "Strong, sweet, creamy tea from Hyderabad and Mumbai Irani cafes, made with thickened milk. Eaten with Osmania biscuits or bun maska.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "kahwa",
+      "aliases": [
+        "kahwa",
+        "kashmiri kahwa"
+      ],
+      "kind": "drink",
+      "what": "Kashmiri green tea brewed with saffron, cardamom and cinnamon, served with almonds. No milk.",
+      "allergensUsually": [
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "noon chai",
+      "aliases": [
+        "noon chai",
+        "sheer chai",
+        "pink tea",
+        "gulabi chai"
+      ],
+      "kind": "drink",
+      "what": "Kashmiri pink tea made with green tea leaves, baking soda, milk and salt.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "butter tea",
+      "aliases": [
+        "butter tea",
+        "po cha",
+        "bhö cha",
+        "gur gur chai"
+      ],
+      "kind": "drink",
+      "what": "Tibetan and Himalayan tea churned with butter and salt. Savoury, warming.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "sulaimani",
+      "aliases": [
+        "sulaimani",
+        "sulaimani tea"
+      ],
+      "kind": "drink",
+      "what": "A Malabar black tea with lemon and sugar, sometimes with spices, served after biryani.",
+      "allergensUsually": []
+    },
+    {
+      "key": "lassi",
+      "aliases": [
+        "lassi",
+        "sweet lassi",
+        "mango lassi",
+        "salted lassi",
+        "namkeen lassi",
+        "punjabi lassi"
+      ],
+      "kind": "drink",
+      "what": "A thick churned curd drink from Punjab, sweet or salted, sometimes with mango or rose.",
+      "make": "Blend chilled curd with a little water and sugar, or salt and roasted cumin for salted lassi. Serve cold.",
+      "health": "Lassi has protein and calcium from curd; sweet lassi also has added sugar.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "chaas",
+      "aliases": [
+        "chaas",
+        "chhaas",
+        "buttermilk",
+        "masala chaas",
+        "spiced buttermilk",
+        "taak"
+      ],
+      "kind": "drink",
+      "what": "Thin, salted buttermilk made by churning curd with water, spiced with roasted cumin, ginger and mint. A digestive with meals.",
+      "make": "Whisk curd with three times the water till frothy. Add salt, roasted cumin powder, chopped ginger and mint. Serve chilled.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "jigarthanda",
+      "aliases": [
+        "jigarthanda"
+      ],
+      "kind": "drink",
+      "what": "A Madurai cold drink of milk, almond gum, sarsaparilla syrup and ice cream.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "rose milk",
+      "aliases": [
+        "rose milk"
+      ],
+      "kind": "drink",
+      "what": "Chilled milk sweetened with rose syrup, often with sweet basil seeds. A South Indian summer drink.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "badam milk",
+      "aliases": [
+        "badam milk",
+        "badam doodh",
+        "kesar badam doodh"
+      ],
+      "kind": "drink",
+      "what": "Milk with ground almonds, saffron and cardamom, served hot or cold.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "thandai",
+      "aliases": [
+        "thandai"
+      ],
+      "kind": "drink",
+      "what": "A cold milk drink with almonds, fennel, melon seeds, rose and pepper. Linked with Holi.",
+      "allergensUsually": [
+        "dairy",
+        "tree_nut"
+      ]
+    },
+    {
+      "key": "aam panna",
+      "aliases": [
+        "aam panna",
+        "aam pora sharbat",
+        "aam pora shorbot",
+        "kairi panha",
+        "panha"
+      ],
+      "kind": "drink",
+      "what": "A summer drink of cooked or roasted raw mango with sugar, cumin, salt and mint.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jaljeera",
+      "aliases": [
+        "jaljeera"
+      ],
+      "kind": "drink",
+      "what": "A tangy cold drink of water with roasted cumin, black salt, mint and tamarind or lemon.",
+      "allergensUsually": []
+    },
+    {
+      "key": "shikanji",
+      "aliases": [
+        "shikanji",
+        "nimbu pani",
+        "indori shikanji",
+        "shikanjvi"
+      ],
+      "kind": "drink",
+      "what": "Indian lemonade with sugar, black salt and roasted cumin.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sattu sharbat",
+      "aliases": [
+        "sattu sharbat",
+        "sattu drink"
+      ],
+      "kind": "drink",
+      "what": "A Bihari summer drink of roasted chana flour (sattu) in water, salted with lemon and onion or sweetened with jaggery.",
+      "health": "Sattu is roasted chana, so this drink gives plant protein and fibre.",
+      "allergensUsually": []
+    },
+    {
+      "key": "panakam",
+      "aliases": [
+        "panakam"
+      ],
+      "kind": "drink",
+      "what": "A South Indian drink of jaggery water with dry ginger, cardamom and pepper, made for Rama Navami.",
+      "allergensUsually": []
+    },
+    {
+      "key": "nannari sarbath",
+      "aliases": [
+        "nannari sarbath",
+        "nannari",
+        "sarsaparilla sherbet"
+      ],
+      "kind": "drink",
+      "what": "A Tamil cooler of sarsaparilla root syrup with lemon and water or soda.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kokum sharbat",
+      "aliases": [
+        "kokum sharbat",
+        "kokum sherbet",
+        "kokum juice"
+      ],
+      "kind": "drink",
+      "what": "A deep purple-red Konkan cooler made from kokum syrup, sugar and cumin.",
+      "allergensUsually": []
+    },
+    {
+      "key": "ragi malt",
+      "aliases": [
+        "ragi malt",
+        "ragi ambli",
+        "ragi java",
+        "ambli"
+      ],
+      "kind": "drink",
+      "what": "A drink of finger millet flour cooked in milk or water, sweetened with jaggery, or salted with buttermilk (ambli).",
+      "health": "Ragi malt gives calcium and fibre from finger millet; it is gluten-free.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "tender coconut water",
+      "aliases": [
+        "tender coconut water",
+        "tender coconut",
+        "elaneer",
+        "king coconut water"
+      ],
+      "kind": "drink",
+      "what": "The clear water from a young green coconut. Lightly sweet.",
+      "health": "Tender coconut water has natural potassium and is low in calories compared with most packaged drinks.",
+      "allergensUsually": []
+    },
+    {
+      "key": "teh tarik",
+      "aliases": [
+        "teh tarik"
+      ],
+      "kind": "drink",
+      "what": "Malaysian 'pulled tea': strong black tea with condensed milk, poured between jugs till frothy.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "thai iced tea",
+      "aliases": [
+        "thai iced tea",
+        "cha yen"
+      ],
+      "kind": "drink",
+      "what": "Strong spiced black tea, sweetened and poured over ice with condensed or evaporated milk. Bright orange.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "vietnamese iced coffee",
+      "aliases": [
+        "vietnamese iced coffee",
+        "ca phe sua da",
+        "ca phe"
+      ],
+      "kind": "drink",
+      "what": "Strong dark-roast coffee dripped through a small metal filter onto sweet condensed milk, then poured over ice.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "matcha",
+      "aliases": [
+        "matcha",
+        "matcha latte",
+        "iced matcha latte"
+      ],
+      "kind": "drink",
+      "what": "Powdered Japanese green tea whisked with water, or with milk as a latte. Grassy, slightly bitter.",
+      "health": "Matcha contains caffeine, roughly similar to a cup of tea or a little more.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "kombucha",
+      "aliases": [
+        "kombucha"
+      ],
+      "kind": "drink",
+      "what": "A fermented sweetened tea, lightly fizzy and tart.",
+      "health": "Kombucha is fermented and contains some sugar and a little caffeine.",
+      "allergensUsually": []
+    },
+    {
+      "key": "horchata",
+      "aliases": [
+        "horchata"
+      ],
+      "kind": "drink",
+      "what": "A Mexican cold drink of rice soaked with cinnamon, blended, strained and sweetened.",
+      "allergensUsually": []
+    },
+    {
+      "key": "ayran",
+      "aliases": [
+        "ayran"
+      ],
+      "kind": "drink",
+      "what": "A Turkish and Middle Eastern salted yoghurt drink, similar to chaas.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "paneer",
+      "aliases": [
+        "paneer",
+        "panir",
+        "cottage cheese"
+      ],
+      "kind": "ingredient",
+      "what": "Fresh Indian cheese made by curdling hot milk with lemon or vinegar and pressing the curds. Mild, soft, does not melt.",
+      "health": "Paneer is high in protein and calcium, and also high in fat; a 100 g serving is about 18 g protein.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "chhena",
+      "aliases": [
+        "chhena",
+        "chena",
+        "chenna"
+      ],
+      "kind": "ingredient",
+      "what": "Fresh, soft curdled milk solids, unpressed. The base of Bengali and Odia sweets like rasgulla and sandesh.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "khoya",
+      "aliases": [
+        "khoya",
+        "khoa",
+        "mawa"
+      ],
+      "kind": "ingredient",
+      "what": "Milk cooked down slowly till almost dry. Used in Indian sweets like gulab jamun, barfi and peda.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "tofu",
+      "aliases": [
+        "tofu",
+        "bean curd",
+        "soya paneer"
+      ],
+      "kind": "ingredient",
+      "what": "Soy milk curdled and pressed into blocks, from silken to firm. Mild and soaks up flavour. Common in East Asian cooking and vegan food.",
+      "health": "Tofu is a plant protein with about 8 to 15 g protein per 100 g depending on firmness, and is low in saturated fat.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "soya chunks",
+      "aliases": [
+        "soya chunks",
+        "soya chunk",
+        "soy chunks",
+        "meal maker",
+        "nutrela",
+        "soya nuggets",
+        "soya granules"
+      ],
+      "kind": "ingredient",
+      "what": "Dried, textured pieces made from defatted soy flour. Soaked in hot water, squeezed, then cooked in curries, pulao or biryani.",
+      "health": "Soya chunks are very high in protein, about 50 g per 100 g dry weight, and low in fat.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "soya chaap",
+      "aliases": [
+        "soya chaap",
+        "chaap",
+        "malai soya chaap",
+        "soya chaap tikka"
+      ],
+      "kind": "ingredient",
+      "what": "A North Indian meat substitute of soy and wheat flour wrapped on sticks, then grilled, fried or cooked in gravy.",
+      "health": "Soya chaap has protein from soy but also wheat flour; tandoori and malai versions add fat.",
+      "allergensUsually": [
+        "soy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "ghee",
+      "aliases": [
+        "ghee",
+        "desi ghee",
+        "clarified butter"
+      ],
+      "kind": "ingredient",
+      "what": "Butter simmered till the water cooks off and milk solids brown, then strained. Nutty, used for tempering, sweets and on rice and roti.",
+      "health": "Ghee is almost pure fat, mostly saturated; one teaspoon is about 45 kcal. Lactose and milk protein are very low.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "butter",
+      "aliases": [
+        "butter",
+        "white butter",
+        "makhan",
+        "salted butter"
+      ],
+      "kind": "ingredient",
+      "what": "Fat churned from cream. White butter (makhan) is fresh and unsalted, churned at home or in dhabas.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "curd",
+      "aliases": [
+        "curd",
+        "dahi",
+        "mosaru",
+        "thayir",
+        "perugu"
+      ],
+      "kind": "ingredient",
+      "what": "Milk set with a spoon of previous curd. The everyday Indian fermented milk, eaten plain, in raita, lassi, chaas or curd rice.",
+      "health": "Curd gives protein and calcium, and home-set curd contains live cultures.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "yoghurt",
+      "aliases": [
+        "yoghurt",
+        "yogurt",
+        "greek yoghurt",
+        "greek yogurt",
+        "hung curd"
+      ],
+      "kind": "ingredient",
+      "what": "Milk fermented with specific cultures under controlled conditions. Greek yoghurt and hung curd are strained, so thicker and higher in protein.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "ragi",
+      "aliases": [
+        "ragi",
+        "finger millet",
+        "nachni",
+        "nachani",
+        "kezhvaragu"
+      ],
+      "kind": "ingredient",
+      "what": "Finger millet, a reddish-brown grain grown widely in Karnataka. Made into mudde, dosa, roti, malt and laddoo.",
+      "health": "Ragi is naturally gluten-free and rich in calcium and fibre.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jowar",
+      "aliases": [
+        "jowar",
+        "sorghum",
+        "jola",
+        "cholam"
+      ],
+      "kind": "ingredient",
+      "what": "Sorghum, a hardy millet grain eaten as roti and bhakri across Maharashtra and north Karnataka.",
+      "health": "Jowar is gluten-free and a good source of fibre.",
+      "allergensUsually": []
+    },
+    {
+      "key": "bajra",
+      "aliases": [
+        "bajra",
+        "pearl millet",
+        "sajje",
+        "kambu"
+      ],
+      "kind": "ingredient",
+      "what": "Pearl millet, a grey grain eaten as roti, bhakri and khichdi in Rajasthan, Gujarat and Maharashtra, mostly in winter.",
+      "health": "Bajra is gluten-free and a good source of fibre and iron.",
+      "allergensUsually": []
+    },
+    {
+      "key": "millet",
+      "aliases": [
+        "millet",
+        "millets",
+        "siridhanya",
+        "foxtail millet",
+        "little millet",
+        "kodo millet",
+        "barnyard millet"
+      ],
+      "kind": "ingredient",
+      "what": "A family of small hardy grains: ragi, jowar, bajra, foxtail, little, kodo and barnyard millet. Cooked like rice or made into roti and dosa.",
+      "health": "Millets are gluten-free and usually higher in fibre than polished white rice.",
+      "allergensUsually": []
+    },
+    {
+      "key": "quinoa",
+      "aliases": [
+        "quinoa",
+        "keenwa"
+      ],
+      "kind": "ingredient",
+      "what": "A small seed from the Andes cooked like a grain. Light and nutty; used in salads, bowls and khichdi.",
+      "health": "Quinoa is gluten-free and a complete protein, about 14 g protein per 100 g uncooked.",
+      "allergensUsually": []
+    },
+    {
+      "key": "oats",
+      "aliases": [
+        "oats",
+        "rolled oats",
+        "overnight oats"
+      ],
+      "kind": "ingredient",
+      "what": "Whole oat grains rolled flat. Cooked as porridge, soaked overnight, or added to dosa, idli and smoothies.",
+      "health": "Oats contain beta-glucan, a soluble fibre; plain oats have no gluten, but most are processed alongside wheat.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "brown rice",
+      "aliases": [
+        "brown rice",
+        "red rice",
+        "matta rice",
+        "kerala red rice",
+        "black rice",
+        "kavuni arisi"
+      ],
+      "kind": "ingredient",
+      "what": "Rice with the bran layer left on. Kerala matta and Kavuni black rice are coloured varieties. Chewier and nuttier than white rice.",
+      "health": "Brown and red rice have more fibre than polished white rice, and take longer to cook.",
+      "allergensUsually": []
+    },
+    {
+      "key": "basmati",
+      "aliases": [
+        "basmati",
+        "basmati rice"
+      ],
+      "kind": "ingredient",
+      "what": "A long-grain aromatic rice from the Himalayan foothills that grows long and separate when cooked. Used for biryani and pulao.",
+      "allergensUsually": []
+    },
+    {
+      "key": "seeraga samba",
+      "aliases": [
+        "seeraga samba",
+        "jeeraga samba",
+        "seeraga samba rice"
+      ],
+      "kind": "ingredient",
+      "what": "A tiny, fragrant short-grain rice from Tamil Nadu used for Ambur, Dindigul and Chettinad biryani.",
+      "allergensUsually": []
+    },
+    {
+      "key": "coconut milk",
+      "aliases": [
+        "coconut milk",
+        "thengai paal",
+        "nariyal doodh"
+      ],
+      "kind": "ingredient",
+      "what": "The creamy liquid squeezed from grated coconut. Used in Kerala, Sri Lankan, Thai and Malaysian curries and desserts.",
+      "health": "Coconut milk is rich and high in saturated fat; thinner second-press milk is lighter.",
+      "allergensUsually": []
+    },
+    {
+      "key": "coconut",
+      "aliases": [
+        "coconut",
+        "nariyal",
+        "thenga",
+        "kayi"
+      ],
+      "kind": "ingredient",
+      "what": "Fresh grated coconut, coconut oil and coconut milk run through South Indian, coastal and Southeast Asian cooking.",
+      "allergensUsually": []
+    },
+    {
+      "key": "hing",
+      "aliases": [
+        "hing",
+        "asafoetida",
+        "perungayam",
+        "inguva"
+      ],
+      "kind": "ingredient",
+      "what": "A dried resin with a strong smell that turns mellow and onion-garlic-like when fried in oil. Used in dal, sambar and Jain food.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "curry leaves",
+      "aliases": [
+        "curry leaves",
+        "kadi patta",
+        "karivepaku",
+        "karibevu",
+        "kariveppila"
+      ],
+      "kind": "ingredient",
+      "what": "Fragrant leaves of the curry tree, fried in oil at the start of South Indian tempering. Nothing to do with curry powder.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kokum",
+      "aliases": [
+        "kokum",
+        "bhirand",
+        "murugal"
+      ],
+      "kind": "ingredient",
+      "what": "A dried purple-red fruit rind from the Konkan coast, used to sour curries and in sol kadhi and sharbat.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tamarind",
+      "aliases": [
+        "tamarind",
+        "imli",
+        "puli",
+        "hunase",
+        "chintapandu"
+      ],
+      "kind": "ingredient",
+      "what": "A sour, sticky fruit pulp used across South India and Southeast Asia for sambar, rasam, chutneys and pad thai.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kodampuli",
+      "aliases": [
+        "kodampuli",
+        "malabar tamarind",
+        "gamboge"
+      ],
+      "kind": "ingredient",
+      "what": "A smoked, dried fruit used in Kerala to sour fish curry. Darker and smokier than tamarind.",
+      "allergensUsually": []
+    },
+    {
+      "key": "gongura",
+      "aliases": [
+        "gongura",
+        "sorrel leaves",
+        "pulicha keerai",
+        "ambadi"
+      ],
+      "kind": "ingredient",
+      "what": "Sour leaves of the roselle plant, loved in Andhra. Cooked with dal, mutton, chicken or made into pickle.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jaggery",
+      "aliases": [
+        "jaggery",
+        "gur",
+        "bella",
+        "vellam",
+        "nolen gur"
+      ],
+      "kind": "ingredient",
+      "what": "Unrefined sugar from sugarcane juice or date palm sap, cooked down and set. Caramel-like taste.",
+      "health": "Jaggery is still sugar; it carries tiny amounts of minerals but similar calories to white sugar.",
+      "allergensUsually": []
+    },
+    {
+      "key": "besan",
+      "aliases": [
+        "besan",
+        "gram flour",
+        "chickpea flour",
+        "kadale hittu"
+      ],
+      "kind": "ingredient",
+      "what": "Flour of ground chana dal. Used for pakora batter, kadhi, dhokla, laddoo and chilla.",
+      "health": "Besan has more protein and fibre than wheat flour and is gluten-free.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sattu",
+      "aliases": [
+        "sattu",
+        "sattu atta",
+        "roasted gram flour"
+      ],
+      "kind": "ingredient",
+      "what": "Flour of roasted chana, a Bihari staple. Used in litti filling, paratha and summer drinks.",
+      "health": "Sattu is high in plant protein and fibre.",
+      "allergensUsually": []
+    },
+    {
+      "key": "atta",
+      "aliases": [
+        "atta",
+        "whole wheat flour",
+        "gehun atta"
+      ],
+      "kind": "ingredient",
+      "what": "Whole wheat flour, finely ground, used for roti, chapati, paratha and puri.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "maida",
+      "aliases": [
+        "maida",
+        "refined flour",
+        "all-purpose flour"
+      ],
+      "kind": "ingredient",
+      "what": "Refined white wheat flour. Used for naan, parotta, bhatura, samosa pastry, bakery items and momo wrappers.",
+      "allergensUsually": [
+        "gluten"
+      ]
+    },
+    {
+      "key": "sabudana",
+      "aliases": [
+        "sabudana",
+        "sago",
+        "tapioca pearls",
+        "javvarisi"
+      ],
+      "kind": "ingredient",
+      "what": "Small pearls of tapioca starch, soaked and cooked for khichdi, vada and payasam. Popular during fasts.",
+      "allergensUsually": []
+    },
+    {
+      "key": "poha flakes",
+      "aliases": [
+        "poha flakes",
+        "flattened rice",
+        "beaten rice",
+        "aval",
+        "chura",
+        "chivda"
+      ],
+      "kind": "ingredient",
+      "what": "Rice parboiled and flattened into flakes. Thick poha is cooked; thin poha is used in chivda.",
+      "allergensUsually": []
+    },
+    {
+      "key": "makhana",
+      "aliases": [
+        "makhana",
+        "fox nuts",
+        "lotus seeds",
+        "phool makhana"
+      ],
+      "kind": "ingredient",
+      "what": "Puffed seeds of a water lily, grown in Bihar. Roasted as a snack or cooked in curries and kheer.",
+      "health": "Makhana is light, low in fat when dry-roasted, and has some protein.",
+      "allergensUsually": []
+    },
+    {
+      "key": "urad dal",
+      "aliases": [
+        "urad dal",
+        "black gram",
+        "uddina bele",
+        "minapappu"
+      ],
+      "kind": "ingredient",
+      "what": "Split black lentils, white when skinned. The base of idli, dosa and vada batter, and of dal makhani when whole.",
+      "allergensUsually": []
+    },
+    {
+      "key": "toor dal",
+      "aliases": [
+        "toor dal",
+        "arhar dal",
+        "tuvar dal",
+        "togari bele",
+        "kandi pappu",
+        "pigeon peas"
+      ],
+      "kind": "ingredient",
+      "what": "Split pigeon peas, the most common dal in South and West India, used in sambar, varan and pappu.",
+      "allergensUsually": []
+    },
+    {
+      "key": "moong dal",
+      "aliases": [
+        "moong dal",
+        "mung dal",
+        "green gram",
+        "hesaru bele",
+        "pesara pappu",
+        "moong"
+      ],
+      "kind": "ingredient",
+      "what": "Mung beans, whole green or split yellow. Quick-cooking, used in khichdi, dal, pesarattu, halwa and sprouts.",
+      "health": "Moong is a light, easy-cooking dal with plant protein and fibre; sprouted moong is eaten raw in salads.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chana dal",
+      "aliases": [
+        "chana dal",
+        "bengal gram",
+        "kadale bele",
+        "senaga pappu"
+      ],
+      "kind": "ingredient",
+      "what": "Split, skinned brown chickpeas. Nutty and firm; used in dal, vada, tempering and puran poli.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sprouts",
+      "aliases": [
+        "sprouts",
+        "sprouted moong",
+        "moong sprouts",
+        "sprouted beans"
+      ],
+      "kind": "ingredient",
+      "what": "Whole beans like moong or moth soaked and left to sprout. Eaten raw in salads or cooked in usal and misal.",
+      "health": "Sprouts are high in fibre and plant protein; eat them fresh and rinsed well.",
+      "allergensUsually": []
+    },
+    {
+      "key": "egg",
+      "aliases": [
+        "egg",
+        "eggs",
+        "anda",
+        "motte",
+        "boiled egg"
+      ],
+      "kind": "ingredient",
+      "what": "Hen's eggs, used boiled, fried, in bhurji, curries, biryani and baking.",
+      "health": "One large egg has about 6 g protein; most of the fat and cholesterol is in the yolk.",
+      "allergensUsually": [
+        "egg"
+      ]
+    },
+    {
+      "key": "mustard oil",
+      "aliases": [
+        "mustard oil",
+        "sarson ka tel",
+        "kachi ghani"
+      ],
+      "kind": "ingredient",
+      "what": "A pungent oil pressed from mustard seeds, the main cooking oil of Bengal, Odisha, Bihar, Assam and Punjab.",
+      "allergensUsually": [
+        "mustard"
+      ]
+    },
+    {
+      "key": "coconut oil",
+      "aliases": [
+        "coconut oil",
+        "thengai ennai",
+        "velichenna"
+      ],
+      "kind": "ingredient",
+      "what": "Oil pressed from dried coconut, the cooking fat of Kerala and coastal Karnataka.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kasuri methi",
+      "aliases": [
+        "kasuri methi",
+        "dried fenugreek leaves",
+        "methi leaves"
+      ],
+      "kind": "ingredient",
+      "what": "Dried fenugreek leaves, crushed and added at the end to North Indian gravies like butter chicken.",
+      "allergensUsually": []
+    },
+    {
+      "key": "saffron",
+      "aliases": [
+        "saffron",
+        "kesar",
+        "zafran",
+        "kumkumapoovu"
+      ],
+      "kind": "ingredient",
+      "what": "The dried stigmas of a crocus flower, grown in Kashmir. Gives a golden colour and honeyed aroma to biryani, kheer and kahwa.",
+      "allergensUsually": []
+    },
+    {
+      "key": "garam masala",
+      "aliases": [
+        "garam masala"
+      ],
+      "kind": "ingredient",
+      "what": "A North Indian blend of warm roasted spices such as cardamom, cinnamon, cloves, pepper and cumin, added near the end of cooking.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chaat masala",
+      "aliases": [
+        "chaat masala"
+      ],
+      "kind": "ingredient",
+      "what": "A tangy spice mix of dry mango powder, black salt, cumin and pepper sprinkled on chaat, fruit and snacks.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sambar powder",
+      "aliases": [
+        "sambar powder",
+        "sambar masala",
+        "huli pudi"
+      ],
+      "kind": "ingredient",
+      "what": "A roasted South Indian spice mix of coriander, red chilli, lentils, fenugreek and curry leaves used for sambar.",
+      "allergensUsually": []
+    },
+    {
+      "key": "podi",
+      "aliases": [
+        "podi",
+        "gunpowder",
+        "milagai podi",
+        "chutney powder",
+        "idli podi"
+      ],
+      "kind": "ingredient",
+      "what": "A coarse dry powder of roasted lentils, chilli, sesame and spices, mixed with ghee or oil and eaten with idli and dosa.",
+      "allergensUsually": [
+        "sesame",
+        "dairy"
+      ]
+    },
+    {
+      "key": "goda masala",
+      "aliases": [
+        "goda masala",
+        "kala masala"
+      ],
+      "kind": "ingredient",
+      "what": "A dark, sweet-smelling Maharashtrian spice mix with roasted coconut, sesame and stone flower. Used in usal, misal and amti.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "schezwan sauce",
+      "aliases": [
+        "schezwan sauce",
+        "schezwan",
+        "szechuan sauce"
+      ],
+      "kind": "ingredient",
+      "what": "An Indo-Chinese sauce of dried red chillies, garlic, ginger and soy. Hotter and more garlicky than Sichuan cooking in China.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "soy sauce",
+      "aliases": [
+        "soy sauce",
+        "soya sauce",
+        "shoyu"
+      ],
+      "kind": "ingredient",
+      "what": "A salty, dark sauce of fermented soybeans and wheat, used across East Asian cooking.",
+      "health": "Soy sauce is very high in salt.",
+      "allergensUsually": [
+        "soy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "gochujang",
+      "aliases": [
+        "gochujang",
+        "korean chilli paste"
+      ],
+      "kind": "ingredient",
+      "what": "A thick Korean paste of red chilli, glutinous rice and fermented soybean. Sweet, spicy and savoury.",
+      "allergensUsually": [
+        "soy",
+        "gluten"
+      ]
+    },
+    {
+      "key": "fish sauce",
+      "aliases": [
+        "fish sauce",
+        "nam pla",
+        "nuoc mam"
+      ],
+      "kind": "ingredient",
+      "what": "A salty, amber liquid of fermented anchovies and salt. Used in Thai and Vietnamese cooking for depth.",
+      "health": "Fish sauce is very salty; a little goes a long way.",
+      "allergensUsually": [
+        "fish"
+      ]
+    },
+    {
+      "key": "miso",
+      "aliases": [
+        "miso",
+        "miso paste",
+        "doenjang"
+      ],
+      "kind": "ingredient",
+      "what": "A Japanese paste of fermented soybeans with salt and koji, used in soup, marinades and dressings. Doenjang is the Korean cousin.",
+      "health": "Miso is fermented and high in salt.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "tahini",
+      "aliases": [
+        "tahini",
+        "tahina"
+      ],
+      "kind": "ingredient",
+      "what": "A smooth paste of ground sesame seeds. Used in hummus, baba ganoush and falafel sauce.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "za'atar",
+      "aliases": [
+        "za'atar",
+        "zaatar",
+        "zatar"
+      ],
+      "kind": "ingredient",
+      "what": "A Middle Eastern blend of dried thyme or oregano, sumac and toasted sesame.",
+      "allergensUsually": [
+        "sesame"
+      ]
+    },
+    {
+      "key": "lemongrass",
+      "aliases": [
+        "lemongrass",
+        "lemon grass"
+      ],
+      "kind": "ingredient",
+      "what": "A tall grass with a citrus aroma, bruised or ground into Thai, Vietnamese and Malaysian curries and soups.",
+      "allergensUsually": []
+    },
+    {
+      "key": "galangal",
+      "aliases": [
+        "galangal"
+      ],
+      "kind": "ingredient",
+      "what": "A root related to ginger, sharper and more piney. Used in Thai curry pastes and tom yum.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pandan",
+      "aliases": [
+        "pandan",
+        "screwpine leaves"
+      ],
+      "kind": "ingredient",
+      "what": "Long green leaves with a sweet, grassy aroma, used in Southeast Asian rice and desserts.",
+      "allergensUsually": []
+    },
+    {
+      "key": "nori",
+      "aliases": [
+        "nori",
+        "seaweed sheets",
+        "gim"
+      ],
+      "kind": "ingredient",
+      "what": "Thin dried sheets of seaweed used to wrap sushi, kimbap and onigiri.",
+      "allergensUsually": []
+    },
+    {
+      "key": "napa cabbage",
+      "aliases": [
+        "napa cabbage",
+        "chinese cabbage"
+      ],
+      "kind": "ingredient",
+      "what": "The pale, crinkly Chinese cabbage used for kimchi, stir-fries and dumplings.",
+      "allergensUsually": []
+    },
+    {
+      "key": "axone",
+      "aliases": [
+        "axone",
+        "akhuni",
+        "fermented soybean"
+      ],
+      "kind": "ingredient",
+      "what": "Fermented soybean from Nagaland, with a strong smell. Cooked with pork or made into chutney.",
+      "allergensUsually": [
+        "soy"
+      ]
+    },
+    {
+      "key": "bamboo shoot",
+      "aliases": [
+        "bamboo shoot",
+        "bamboo shoots",
+        "bastenga",
+        "khorisa"
+      ],
+      "kind": "ingredient",
+      "what": "Young bamboo shoots, fresh or fermented, used in Northeast Indian and Southeast Asian cooking. Sour and earthy when fermented.",
+      "allergensUsually": []
+    },
+    {
+      "key": "raja mircha",
+      "aliases": [
+        "raja mircha",
+        "bhut jolokia",
+        "ghost pepper",
+        "raja mirchi"
+      ],
+      "kind": "ingredient",
+      "what": "A very hot chilli from Nagaland and Assam, one of the hottest in the world. Smoky and fruity, used sparingly.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kashmiri chilli",
+      "aliases": [
+        "kashmiri chilli",
+        "kashmiri mirch",
+        "byadgi chilli",
+        "byadagi"
+      ],
+      "kind": "ingredient",
+      "what": "Mild dried red chillies that give deep red colour with little heat. Byadgi from Karnataka is similar.",
+      "allergensUsually": []
+    },
+    {
+      "key": "guntur chilli",
+      "aliases": [
+        "guntur chilli",
+        "guntur mirchi"
+      ],
+      "kind": "ingredient",
+      "what": "Fiery red chillies from Guntur in Andhra Pradesh, the reason Andhra food is known for heat.",
+      "allergensUsually": []
+    },
+    {
+      "key": "avocado",
+      "aliases": [
+        "avocado",
+        "butter fruit"
+      ],
+      "kind": "ingredient",
+      "what": "A creamy green fruit eaten mashed on toast, in guacamole, salads and smoothies.",
+      "health": "Avocado is rich in monounsaturated fat and fibre.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chia seeds",
+      "aliases": [
+        "chia seeds",
+        "chia"
+      ],
+      "kind": "ingredient",
+      "what": "Tiny seeds that swell into a gel in liquid. Used in puddings, overnight oats and drinks.",
+      "health": "Chia seeds are high in fibre and plant omega-3 fats; soak them before eating.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sabja",
+      "aliases": [
+        "sabja",
+        "sweet basil seeds",
+        "tukmaria",
+        "falooda seeds"
+      ],
+      "kind": "ingredient",
+      "what": "Small black seeds that swell in water, used in falooda, rose milk and summer drinks. Different from chia.",
+      "allergensUsually": []
+    },
+    {
+      "key": "drumstick",
+      "aliases": [
+        "drumstick",
+        "moringa",
+        "murungakkai",
+        "nugge kayi"
+      ],
+      "kind": "ingredient",
+      "what": "Long green pods of the moringa tree, cooked in sambar and curries; you chew the soft inside and leave the fibre.",
+      "allergensUsually": []
+    },
+    {
+      "key": "raw banana",
+      "aliases": [
+        "raw banana",
+        "plantain",
+        "vazhakkai",
+        "kacha kela"
+      ],
+      "kind": "ingredient",
+      "what": "Unripe banana cooked as a vegetable in South Indian, Bengali and Kerala dishes, and fried into chips.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jackfruit",
+      "aliases": [
+        "jackfruit",
+        "raw jackfruit",
+        "kathal",
+        "halasina",
+        "chakka"
+      ],
+      "kind": "ingredient",
+      "what": "Raw jackfruit is cooked as a vegetable with a meaty texture, used in biryani and curries; ripe jackfruit is sweet.",
+      "allergensUsually": []
+    },
+    {
+      "key": "south indian",
+      "aliases": [
+        "south indian",
+        "south indian food"
+      ],
+      "kind": "cuisine",
+      "what": "Food of Karnataka, Tamil Nadu, Kerala, Andhra and Telangana: rice, lentils, coconut, tamarind and curry leaves. Dosa, idli, sambar and meals.",
+      "allergensUsually": []
+    },
+    {
+      "key": "north indian",
+      "aliases": [
+        "north indian",
+        "north indian food",
+        "punjabi",
+        "punjabi food",
+        "dhaba"
+      ],
+      "kind": "cuisine",
+      "what": "Wheat breads, rich gravies, dal and tandoor cooking from Punjab, Delhi and nearby states. Butter chicken, dal makhani and naan.",
+      "allergensUsually": []
+    },
+    {
+      "key": "mughlai",
+      "aliases": [
+        "mughlai",
+        "mughlai food"
+      ],
+      "kind": "cuisine",
+      "what": "Rich Mughal court cooking with curd, cream, nuts, saffron and slow cooking. Kebabs, korma, biryani and nihari.",
+      "allergensUsually": []
+    },
+    {
+      "key": "awadhi",
+      "aliases": [
+        "awadhi",
+        "lucknowi",
+        "awadhi cuisine"
+      ],
+      "kind": "cuisine",
+      "what": "The refined cooking of Lucknow: dum cooking, soft kebabs like galouti and kakori, delicate biryani, korma and sheermal.",
+      "allergensUsually": []
+    },
+    {
+      "key": "hyderabadi",
+      "aliases": [
+        "hyderabadi",
+        "hyderabadi cuisine",
+        "hyderabadi food"
+      ],
+      "kind": "cuisine",
+      "what": "Mughlai and Telugu cooking meet in Hyderabad: dum biryani, haleem, mirchi ka salan, double ka meetha.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chettinad",
+      "aliases": [
+        "chettinad",
+        "chettinad cuisine",
+        "chettinadu"
+      ],
+      "kind": "cuisine",
+      "what": "Cooking of the Chettiar community in Tamil Nadu: freshly roasted spices, black pepper, dried chillies, and dishes rich in meat and seafood.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tamil",
+      "aliases": [
+        "tamil",
+        "tamil food",
+        "tamil nadu food"
+      ],
+      "kind": "cuisine",
+      "what": "Tamil cooking: rice, sambar, rasam, kuzhambu, poriyal and tiffin like idli, dosa and pongal, plus Chettinad and Madurai specialities.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kerala",
+      "aliases": [
+        "kerala",
+        "kerala food",
+        "malayali",
+        "malabar",
+        "malabar food"
+      ],
+      "kind": "cuisine",
+      "what": "Coconut, coconut oil, curry leaves, black pepper and seafood. Appam with stew, puttu, sadya, Malabar biryani and parotta with beef fry.",
+      "allergensUsually": []
+    },
+    {
+      "key": "karnataka",
+      "aliases": [
+        "karnataka",
+        "kannada food",
+        "karnataka food",
+        "udupi",
+        "udupi food",
+        "darshini"
+      ],
+      "kind": "cuisine",
+      "what": "Karnataka cooking: ragi mudde, bisi bele bath, dosas, palya and saaru. Udupi temple cooking is vegetarian, often without onion and garlic.",
+      "allergensUsually": []
+    },
+    {
+      "key": "mangalorean",
+      "aliases": [
+        "mangalorean",
+        "mangalorean food",
+        "tulu food",
+        "konkani",
+        "konkani food",
+        "coastal karnataka"
+      ],
+      "kind": "cuisine",
+      "what": "Coastal Karnataka cooking: coconut, red chilli, tamarind and seafood. Ghee roast, kori rotti, neer dosa, fish curry and sukka.",
+      "allergensUsually": []
+    },
+    {
+      "key": "andhra",
+      "aliases": [
+        "andhra",
+        "andhra food",
+        "telugu food",
+        "telangana food"
+      ],
+      "kind": "cuisine",
+      "what": "Andhra and Telangana cooking is known for heat from Guntur chillies and sourness from tamarind and gongura. Pappu, pulusu, pickles and meals.",
+      "allergensUsually": []
+    },
+    {
+      "key": "bengali",
+      "aliases": [
+        "bengali",
+        "bengali food",
+        "bangali"
+      ],
+      "kind": "cuisine",
+      "what": "Bengal's cooking: rice, fish, mustard oil, mustard seed paste and panch phoron, with sweets of chhena. Macher jhol, kosha mangsho, rosogolla.",
+      "allergensUsually": []
+    },
+    {
+      "key": "odia",
+      "aliases": [
+        "odia",
+        "odia food",
+        "oriya food"
+      ],
+      "kind": "cuisine",
+      "what": "Odisha's cooking: light, with little oil. Dalma, pakhala, santula, machha besara and chhena poda.",
+      "allergensUsually": []
+    },
+    {
+      "key": "bihari",
+      "aliases": [
+        "bihari",
+        "bihari food"
+      ],
+      "kind": "cuisine",
+      "what": "Bihar's rustic cooking: litti chokha, sattu, dal pitha, champaran mutton cooked in clay pots, and thekua.",
+      "allergensUsually": []
+    },
+    {
+      "key": "assamese",
+      "aliases": [
+        "assamese",
+        "assamese food",
+        "axomiya"
+      ],
+      "kind": "cuisine",
+      "what": "Assam's cooking is light and sour: masor tenga, khar, pitika, duck and pork with greens, and joha rice.",
+      "allergensUsually": []
+    },
+    {
+      "key": "naga",
+      "aliases": [
+        "naga",
+        "naga food",
+        "nagaland food"
+      ],
+      "kind": "cuisine",
+      "what": "Nagaland's cooking: smoked pork, bamboo shoot, axone and raja mircha. Boiled and smoked rather than fried.",
+      "allergensUsually": []
+    },
+    {
+      "key": "northeast",
+      "aliases": [
+        "northeast",
+        "northeast indian",
+        "north east food"
+      ],
+      "kind": "cuisine",
+      "what": "Food of India's eight northeastern states: rice, fermented and smoked ingredients, bamboo shoot, local herbs and light oil.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tibetan",
+      "aliases": [
+        "tibetan",
+        "tibetan food",
+        "himalayan",
+        "himalayan food"
+      ],
+      "kind": "cuisine",
+      "what": "High-altitude cooking: momo, thukpa, thenthuk, tingmo, laphing and butter tea. Warming and simple.",
+      "allergensUsually": []
+    },
+    {
+      "key": "nepali",
+      "aliases": [
+        "nepali",
+        "nepali food",
+        "nepalese"
+      ],
+      "kind": "cuisine",
+      "what": "Nepal's cooking: dal bhat, momo, sel roti, sekuwa grilled meat, gundruk fermented greens and achar pickles.",
+      "allergensUsually": []
+    },
+    {
+      "key": "burmese",
+      "aliases": [
+        "burmese",
+        "burmese food",
+        "myanmar food"
+      ],
+      "kind": "cuisine",
+      "what": "Burmese food sits between India, China and Thailand: khow suey, mohinga, tea leaf salad and atho.",
+      "allergensUsually": []
+    },
+    {
+      "key": "goan",
+      "aliases": [
+        "goan",
+        "goan food"
+      ],
+      "kind": "cuisine",
+      "what": "Konkan coast meets Portugal: coconut, kokum, vinegar and red chilli. Fish curry rice, vindaloo, xacuti, cafreal and bebinca.",
+      "allergensUsually": []
+    },
+    {
+      "key": "malvani",
+      "aliases": [
+        "malvani",
+        "malvani food"
+      ],
+      "kind": "cuisine",
+      "what": "Cooking of the Konkan coast of Maharashtra: coconut, kokum and the hot Malvani masala, mainly with fish and crab.",
+      "allergensUsually": []
+    },
+    {
+      "key": "maharashtrian",
+      "aliases": [
+        "maharashtrian",
+        "maharashtrian food",
+        "marathi food"
+      ],
+      "kind": "cuisine",
+      "what": "Maharashtra's cooking: vada pav, misal, poha, varan bhaat, bhakri, puran poli and modak.",
+      "allergensUsually": []
+    },
+    {
+      "key": "gujarati",
+      "aliases": [
+        "gujarati",
+        "gujarati food"
+      ],
+      "kind": "cuisine",
+      "what": "Gujarat's mostly vegetarian cooking balances sweet, sour and spicy: dhokla, thepla, kadhi, undhiyu and the thali.",
+      "allergensUsually": []
+    },
+    {
+      "key": "rajasthani",
+      "aliases": [
+        "rajasthani",
+        "rajasthani food",
+        "marwari",
+        "marwari food"
+      ],
+      "kind": "cuisine",
+      "what": "Desert cooking with ghee, besan, dried beans and curd: dal baati churma, gatte, ker sangri and laal maas.",
+      "allergensUsually": []
+    },
+    {
+      "key": "kashmiri",
+      "aliases": [
+        "kashmiri",
+        "kashmiri food",
+        "wazwan"
+      ],
+      "kind": "cuisine",
+      "what": "Kashmir's cooking uses fennel, dry ginger, Kashmiri chilli and curd. Wazwan is the multi-course feast: rogan josh, gushtaba, rista.",
+      "allergensUsually": []
+    },
+    {
+      "key": "parsi",
+      "aliases": [
+        "parsi",
+        "parsi food",
+        "irani cafe",
+        "irani"
+      ],
+      "kind": "cuisine",
+      "what": "Persian roots meet Gujarat: dhansak, patra ni machhi, akuri, salli boti and lagan nu custard. Irani cafes serve chai and bun maska.",
+      "allergensUsually": []
+    },
+    {
+      "key": "indo-chinese",
+      "aliases": [
+        "indo-chinese",
+        "indo chinese",
+        "desi chinese",
+        "hakka"
+      ],
+      "kind": "cuisine",
+      "what": "Chinese cooking adapted in India by the Hakka community of Kolkata: chilli chicken, manchurian, hakka noodles and fried rice.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jain food",
+      "aliases": [
+        "jain food",
+        "jain",
+        "jain cuisine"
+      ],
+      "kind": "cuisine",
+      "what": "Jain food avoids meat, fish and eggs, plus root vegetables such as onion, garlic, potato, carrot and beetroot. Many also avoid honey and eat before sunset.",
+      "allergensUsually": []
+    },
+    {
+      "key": "thai",
+      "aliases": [
+        "thai",
+        "thai food"
+      ],
+      "kind": "cuisine",
+      "what": "Thai cooking balances sweet, sour, salty and spicy with lemongrass, galangal, lime, chilli and fish sauce. Curries, pad thai and tom yum.",
+      "allergensUsually": []
+    },
+    {
+      "key": "vietnamese",
+      "aliases": [
+        "vietnamese",
+        "vietnamese food"
+      ],
+      "kind": "cuisine",
+      "what": "Light, fresh and herb-heavy cooking: pho, banh mi, bun cha and rice paper rolls, with fish sauce, lime and chilli.",
+      "allergensUsually": []
+    },
+    {
+      "key": "malaysian",
+      "aliases": [
+        "malaysian",
+        "malaysian food",
+        "singaporean",
+        "singaporean food"
+      ],
+      "kind": "cuisine",
+      "what": "Malay, Chinese and Indian cooking meet: nasi lemak, laksa, char kway teow, roti canai and satay.",
+      "allergensUsually": []
+    },
+    {
+      "key": "japanese",
+      "aliases": [
+        "japanese",
+        "japanese food"
+      ],
+      "kind": "cuisine",
+      "what": "Seasonal, clean flavours built on rice, dashi, soy and miso: sushi, ramen, donburi, tempura and katsu.",
+      "allergensUsually": []
+    },
+    {
+      "key": "korean",
+      "aliases": [
+        "korean",
+        "korean food"
+      ],
+      "kind": "cuisine",
+      "what": "Korean cooking uses fermented flavours like kimchi, gochujang and doenjang: bibimbap, kimbap, tteokbokki and fried chicken.",
+      "allergensUsually": []
+    },
+    {
+      "key": "pan-asian",
+      "aliases": [
+        "pan-asian",
+        "pan asian",
+        "asian"
+      ],
+      "kind": "cuisine",
+      "what": "A menu that mixes dishes from across East and Southeast Asia, such as Thai curries, sushi, dim sum and noodles.",
+      "allergensUsually": []
+    },
+    {
+      "key": "lebanese",
+      "aliases": [
+        "lebanese",
+        "lebanese food",
+        "middle eastern",
+        "arabian",
+        "levantine"
+      ],
+      "kind": "cuisine",
+      "what": "Middle Eastern cooking with olive oil, lemon, garlic, tahini and herbs: hummus, falafel, shawarma, fattoush and grills.",
+      "allergensUsually": []
+    },
+    {
+      "key": "mexican",
+      "aliases": [
+        "mexican",
+        "mexican food",
+        "tex-mex",
+        "tex mex"
+      ],
+      "kind": "cuisine",
+      "what": "Corn, beans, chillies, tomato and lime: tacos, burritos, quesadillas, guacamole. Tex-Mex is the American version with more cheese.",
+      "allergensUsually": []
+    },
+    {
+      "key": "italian",
+      "aliases": [
+        "italian",
+        "italian food"
+      ],
+      "kind": "cuisine",
+      "what": "Simple cooking built on good ingredients: pasta, pizza, risotto, olive oil, tomato, cheese and herbs.",
+      "allergensUsually": []
+    },
+    {
+      "key": "sri lankan",
+      "aliases": [
+        "sri lankan",
+        "sri lankan food"
+      ],
+      "kind": "cuisine",
+      "what": "Sri Lankan cooking: roasted curry powders, coconut and chilli. Hoppers, string hoppers, kottu, rice and curry, and pol sambol.",
+      "allergensUsually": []
+    },
+    {
+      "key": "continental",
+      "aliases": [
+        "continental",
+        "continental food"
+      ],
+      "kind": "cuisine",
+      "what": "An Indian menu term for Western European and American dishes: pastas, grills, sandwiches, soups and baked dishes.",
+      "allergensUsually": []
+    },
+    {
+      "key": "vegetarian",
+      "aliases": [
+        "vegetarian",
+        "veg",
+        "pure veg",
+        "pure vegetarian",
+        "veg food"
+      ],
+      "kind": "cuisine",
+      "what": "In India, vegetarian means no meat, fish or eggs. Milk, curd, paneer, ghee and honey are usually included.",
+      "allergensUsually": []
+    },
+    {
+      "key": "vegan",
+      "aliases": [
+        "vegan",
+        "vegan food",
+        "plant-based",
+        "plant based"
+      ],
+      "kind": "cuisine",
+      "what": "Vegan food has no animal products at all: no meat, fish, eggs, milk, curd, paneer, ghee, butter or honey.",
+      "allergensUsually": []
+    },
+    {
+      "key": "dum",
+      "aliases": [
+        "dum",
+        "dum pukht",
+        "dum cooking"
+      ],
+      "kind": "technique",
+      "what": "Slow cooking in a pot sealed with dough or a tight lid, so food cooks in its own steam. Used for biryani, dum aloo and dum ka murgh.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tadka",
+      "aliases": [
+        "tadka",
+        "tempering",
+        "chhonk",
+        "baghaar",
+        "oggarane",
+        "thalimpu",
+        "popu"
+      ],
+      "kind": "technique",
+      "what": "Whole spices, curry leaves or garlic fried briefly in hot ghee or oil and poured over a dish at the start or end, to release aroma.",
+      "allergensUsually": []
+    },
+    {
+      "key": "tandoor",
+      "aliases": [
+        "tandoor",
+        "tandoori cooking",
+        "clay oven"
+      ],
+      "kind": "technique",
+      "what": "A deep clay oven heated with charcoal or wood to very high heat. Used for naan, roti, tikka and tandoori chicken.",
+      "allergensUsually": []
+    },
+    {
+      "key": "ghee roast",
+      "aliases": [
+        "ghee roast",
+        "ghee roast chicken",
+        "chicken ghee roast",
+        "mushroom ghee roast",
+        "prawn ghee roast"
+      ],
+      "kind": "technique",
+      "what": "A Mangalorean style of cooking meat, prawns or mushroom in a fiery paste of roasted Byadgi chillies and spices, finished in plenty of ghee.",
+      "allergensUsually": [
+        "dairy"
+      ]
+    },
+    {
+      "key": "sukka",
+      "aliases": [
+        "sukka",
+        "chicken sukka",
+        "kori sukka",
+        "mutton sukka",
+        "crab sukka",
+        "sukha"
+      ],
+      "kind": "technique",
+      "what": "A dry Mangalorean and Malvani preparation of meat, seafood or vegetables coated in roasted spices and grated coconut.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chukka",
+      "aliases": [
+        "chukka",
+        "chicken chukka",
+        "mutton chukka",
+        "pepper fry",
+        "chettinad pepper fry"
+      ],
+      "kind": "technique",
+      "what": "A Tamil dry preparation of meat cooked down with onion, black pepper and spices till the masala clings.",
+      "allergensUsually": []
+    },
+    {
+      "key": "varuval",
+      "aliases": [
+        "varuval",
+        "vepudu"
+      ],
+      "kind": "technique",
+      "what": "South Indian dry-fry: meat or vegetables cooked with spices till dry and slightly crisp. Varuval in Tamil, vepudu in Telugu.",
+      "allergensUsually": []
+    },
+    {
+      "key": "ularthiyathu",
+      "aliases": [
+        "ularthiyathu",
+        "ularthu",
+        "beef ularthiyathu",
+        "beef fry"
+      ],
+      "kind": "technique",
+      "what": "A Kerala style of slow-roasting meat, especially beef, with coconut slivers, pepper and curry leaves till dark and dry.",
+      "allergensUsually": []
+    },
+    {
+      "key": "stir-fry",
+      "aliases": [
+        "stir-fry",
+        "stir fry",
+        "wok cooking",
+        "wok"
+      ],
+      "kind": "technique",
+      "what": "Cooking small pieces fast in a very hot wok with a little oil while tossing, so vegetables stay crisp. Used in Chinese and Indo-Chinese food.",
+      "allergensUsually": []
+    },
+    {
+      "key": "chettinad masala",
+      "aliases": [
+        "chettinad masala",
+        "chettinad spice"
+      ],
+      "kind": "technique",
+      "what": "A freshly roasted and ground spice mix of black pepper, fennel, dried red chilli, coriander, cumin and kalpasi (stone flower).",
+      "allergensUsually": []
+    },
+    {
+      "key": "bhuna",
+      "aliases": [
+        "bhuna",
+        "bhuno",
+        "kosha style"
+      ],
+      "kind": "technique",
+      "what": "Frying spices, onion and meat slowly while stirring, adding little water, till the oil separates and the masala turns deep and thick.",
+      "allergensUsually": []
+    },
+    {
+      "key": "jhol",
+      "aliases": [
+        "jhol"
+      ],
+      "kind": "technique",
+      "what": "A thin, light gravy in Bengali, Odia and Nepali cooking, used for fish, meat or momos.",
+      "allergensUsually": []
+    },
+    {
+      "key": "gassi",
+      "aliases": [
+        "gassi",
+        "kori gassi",
+        "prawns gassi"
+      ],
+      "kind": "technique",
+      "what": "A Mangalorean coconut curry, thick and red with roasted chillies and spices, cooked with chicken or seafood.",
+      "allergensUsually": []
+    },
+    {
+      "key": "fermentation",
+      "aliases": [
+        "fermentation",
+        "fermented batter",
+        "ferment"
+      ],
+      "kind": "technique",
+      "what": "Letting batter or vegetables sit so natural yeasts and bacteria make them rise or sour. Idli, dosa, dhokla and kimchi rely on it.",
+      "allergensUsually": []
+    },
+    {
+      "key": "deep-fry",
+      "aliases": [
+        "deep-fry",
+        "deep fry",
+        "deep fried",
+        "talna"
+      ],
+      "kind": "technique",
+      "what": "Cooking food fully immersed in hot oil, usually around 170 to 190 C, so the outside crisps fast. Pakora, samosa and puri are deep-fried.",
+      "allergensUsually": []
+    },
+    {
+      "key": "steaming",
+      "aliases": [
+        "steaming",
+        "steamed",
+        "bhaap"
+      ],
+      "kind": "technique",
+      "what": "Cooking food over boiling water without oil. Idli, momo, dhokla, puttu and bao are steamed.",
+      "allergensUsually": []
+    }
+  ],
+  "pairs": [
+    {
+      "a": "biryani",
+      "b": "pulao",
+      "diff": "Biryani layers part-cooked rice with spiced meat or vegetables and slow-cooks them, so it is richer and more spiced. Pulao cooks rice and vegetables together in one pot with gentle whole spices."
+    },
+    {
+      "a": "dosa",
+      "b": "uttapam",
+      "diff": "Both use the same fermented rice and urad batter. Dosa is spread thin and crisp; uttapam is thick and soft, with onion and tomato pressed on top."
+    },
+    {
+      "a": "idli",
+      "b": "dhokla",
+      "diff": "Both are steamed and spongy. Idli is South Indian, made from fermented rice and urad dal and eaten with sambar. Khaman dhokla is Gujarati, made from besan, and tempered with mustard and chilli."
+    },
+    {
+      "a": "momo",
+      "b": "dumpling",
+      "diff": "Dumpling is the general word for a filled dough parcel. Momo is the Himalayan dumpling, usually steamed and served with a fiery tomato chutney."
+    },
+    {
+      "a": "momo",
+      "b": "gyoza",
+      "diff": "Momo is Himalayan, usually steamed and round or pleated, with tomato-chilli chutney. Gyoza is Japanese, thinner-skinned, pan-fried crisp on one side, with soy-vinegar dip."
+    },
+    {
+      "a": "korma",
+      "b": "kurma",
+      "diff": "Korma is Mughlai: meat or vegetables in a curd, onion and nut gravy. Kurma is South Indian: a coconut, poppy seed and spice gravy, often with mixed vegetables, eaten with parotta."
+    },
+    {
+      "a": "naan",
+      "b": "roti",
+      "diff": "Naan is leavened, made from maida with curd or yeast, and baked in a tandoor; it is soft and often buttered. Roti is unleavened whole wheat, thinner and cooked on a tawa or in a tandoor."
+    },
+    {
+      "a": "paratha",
+      "b": "kulcha",
+      "diff": "Paratha is a whole wheat flatbread, layered or stuffed, cooked on a tawa with ghee. Kulcha is a leavened maida bread, soft or crisp, usually baked in a tandoor; Amritsari kulcha is stuffed."
+    },
+    {
+      "a": "thukpa",
+      "b": "ramen",
+      "diff": "Both are noodle soups. Thukpa is Tibetan, with a light, clear broth and vegetables. Ramen is Japanese, with a rich broth such as pork bone, soy or miso and toppings like egg and pork."
+    },
+    {
+      "a": "khow suey",
+      "b": "laksa",
+      "diff": "Both are coconut curry noodle soups. Khow suey is Burmese, milder, and you add toppings like fried garlic and crisp noodles. Laksa is Malaysian and Singaporean, spicier, with prawns and tofu puffs."
+    },
+    {
+      "a": "samosa",
+      "b": "kachori",
+      "diff": "Samosa is a triangular pastry filled with spiced potato and peas. Kachori is round, flaky and puffed, filled with spiced moong dal or onion."
+    },
+    {
+      "a": "kheer",
+      "b": "payasam",
+      "diff": "Both are milk puddings. Kheer is the North Indian name, usually rice in milk with cardamom. Payasam is the South Indian family, made with rice, vermicelli or lentils, in milk or coconut milk, often with jaggery."
+    },
+    {
+      "a": "lassi",
+      "b": "chaas",
+      "diff": "Both come from curd. Lassi is thick, churned with little water, sweet or salted. Chaas is thin and watery, salted and spiced with cumin, drunk with meals."
+    },
+    {
+      "a": "vada pav",
+      "b": "dabeli",
+      "diff": "Both are pav sandwiches. Vada pav is from Mumbai, with a fried spiced potato fritter and garlic chutney. Dabeli is from Kutch, with sweet-spicy mashed potato, pomegranate and masala peanuts."
+    },
+    {
+      "a": "shawarma",
+      "b": "falafel",
+      "diff": "Shawarma is spit-roasted shaved meat wrapped with garlic sauce. Falafel is fried chickpea balls, vegetarian, usually wrapped with tahini and salad."
+    },
+    {
+      "a": "curd",
+      "b": "yoghurt",
+      "diff": "Curd is set at home with a spoon of old curd, so its cultures vary. Yoghurt is made with specific cultures under controlled conditions, so it is more consistent."
+    },
+    {
+      "a": "ghee",
+      "b": "butter",
+      "diff": "Butter is about 80 percent fat with water and milk solids. Ghee is butter cooked till the water evaporates and the solids are strained, so it is almost pure fat, nutty and keeps longer."
+    },
+    {
+      "a": "vegetarian",
+      "b": "vegan",
+      "diff": "Vegetarian in India means no meat, fish or eggs but includes dairy. Vegan has no animal products at all, so no milk, curd, paneer, ghee or honey."
+    },
+    {
+      "a": "vegetarian",
+      "b": "jain food",
+      "diff": "Jain food is vegetarian and also leaves out root vegetables such as onion, garlic, potato and carrot. A regular vegetarian dish may not be Jain."
+    },
+    {
+      "a": "vegan",
+      "b": "jain food",
+      "diff": "Vegan removes all animal products but allows onion, garlic and potato. Jain allows dairy but removes root vegetables. A dish can be one without the other."
+    },
+    {
+      "a": "sambar",
+      "b": "rasam",
+      "diff": "Sambar is thick, with toor dal, vegetables and sambar powder. Rasam is thin and peppery, mostly tamarind, tomato and spices, drunk like a soup or mixed with rice."
+    },
+    {
+      "a": "appam",
+      "b": "dosa",
+      "diff": "Both use fermented rice batter. Appam has coconut, is cooked in a curved pan with a lid, soft in the middle with lacy edges. Dosa has urad dal, is spread flat and cooked till crisp."
+    },
+    {
+      "a": "appam",
+      "b": "idiyappam",
+      "diff": "Appam is a bowl-shaped fermented rice and coconut pancake. Idiyappam is steamed nests of rice noodles pressed from dough."
+    },
+    {
+      "a": "tikka",
+      "b": "tandoori chicken",
+      "diff": "Both are marinated in curd and spices and cooked in a tandoor. Tikka is boneless pieces; tandoori chicken is on the bone."
+    },
+    {
+      "a": "butter chicken",
+      "b": "tikka masala",
+      "diff": "Butter chicken is mild and buttery with a smooth tomato gravy. Tikka masala has a more spiced onion-tomato gravy with chunks of onion and capsicum."
+    },
+    {
+      "a": "dal makhani",
+      "b": "dal",
+      "diff": "Dal makhani is whole black urad and rajma slow-cooked with butter and cream, rich and heavy. Everyday dal is usually toor or moong, lighter, finished with a simple tadka."
+    },
+    {
+      "a": "paneer",
+      "b": "tofu",
+      "diff": "Paneer is fresh cheese made from milk, so it is dairy and higher in fat. Tofu is made from soy milk, so it is vegan, softer and lighter, and soaks up sauces."
+    },
+    {
+      "a": "paneer",
+      "b": "chhena",
+      "diff": "Both are curdled milk. Paneer is pressed into firm blocks for cooking. Chhena is left soft and moist, and kneaded into sweets like rasgulla and sandesh."
+    },
+    {
+      "a": "sushi",
+      "b": "kimbap",
+      "diff": "Both are rice rolled in seaweed. Sushi rice is seasoned with vinegar and often has raw fish. Kimbap rice is seasoned with sesame oil and filled with cooked vegetables, egg and meat."
+    },
+    {
+      "a": "ramen",
+      "b": "ramyeon",
+      "diff": "Ramen is Japanese, usually fresh noodles in a slow-cooked broth. Ramyeon is Korean, usually instant noodles in a spicy red broth."
+    },
+    {
+      "a": "pho",
+      "b": "ramen",
+      "diff": "Pho uses flat rice noodles in a clear, spiced beef or chicken broth with fresh herbs. Ramen uses wheat noodles in a richer broth with toppings like egg and pork."
+    },
+    {
+      "a": "pad thai",
+      "b": "hakka noodles",
+      "diff": "Pad thai is Thai rice noodles with tamarind, egg, peanuts and fish sauce, sweet and sour. Hakka noodles are Indo-Chinese wheat noodles with soy, vinegar and vegetables."
+    },
+    {
+      "a": "rasgulla",
+      "b": "rasmalai",
+      "diff": "Both start as chhena balls. Rasgulla is soaked in light sugar syrup. Rasmalai is flattened and soaked in thick, sweet saffron milk."
+    },
+    {
+      "a": "gulab jamun",
+      "b": "rasgulla",
+      "diff": "Gulab jamun is made from khoya, fried brown and soaked in rose-cardamom syrup. Rasgulla is made from chhena, cooked white in sugar syrup, and is spongy."
+    },
+    {
+      "a": "kesari bath",
+      "b": "halwa",
+      "diff": "Kesari bath is semolina in ghee and sugar, usually bright orange. Halwa is a wider family of dense sweets made from carrot, moong dal, semolina or nuts."
+    },
+    {
+      "a": "upma",
+      "b": "poha",
+      "diff": "Upma is roasted semolina cooked into a thick, soft mash. Poha is flattened rice softened and tossed, so it stays light and separate."
+    },
+    {
+      "a": "pongal",
+      "b": "khichdi",
+      "diff": "Both are rice and moong dal cooked soft. Pongal is South Indian, with black pepper, cumin, cashew and ghee. Khichdi is the North Indian version, simpler, with turmeric and cumin."
+    },
+    {
+      "a": "jowar",
+      "b": "bajra",
+      "diff": "Both are gluten-free millets made into roti. Jowar is sorghum, pale and mild. Bajra is pearl millet, grey, earthier and more often eaten in winter."
+    },
+    {
+      "a": "ghee roast",
+      "b": "sukka",
+      "diff": "Both are Mangalorean. Ghee roast is a fiery red chilli paste cooked down in ghee. Sukka is dry, coated in roasted spices and grated coconut."
+    },
+    {
+      "a": "kerala parotta",
+      "b": "paratha",
+      "diff": "Kerala parotta is maida, coiled into many flaky layers and crushed open. North Indian paratha is usually whole wheat, layered or stuffed, cooked with ghee."
+    },
+    {
+      "a": "tacos",
+      "b": "burrito",
+      "diff": "Tacos are small soft or crisp tortillas folded around a filling and eaten open. A burrito is a large wheat tortilla fully wrapped around rice, beans, filling and cheese."
+    },
+    {
+      "a": "frankie",
+      "b": "shawarma",
+      "diff": "A frankie or kathi roll wraps Indian-spiced fillings in a paratha or roti. Shawarma wraps spit-roasted meat with garlic sauce in thin Arabic bread."
+    },
+    {
+      "a": "hummus",
+      "b": "baba ganoush",
+      "diff": "Both are Levantine dips with tahini, lemon and garlic. Hummus is made of chickpeas; baba ganoush is made of smoky charred brinjal."
+    },
+    {
+      "a": "fattoush",
+      "b": "tabbouleh",
+      "diff": "Fattoush is a chunky salad of chopped vegetables with crisp pita and sumac. Tabbouleh is mostly fine parsley with bulgur, tomato and lemon."
+    },
+    {
+      "a": "udon",
+      "b": "soba",
+      "diff": "Udon are thick, chewy, white wheat noodles. Soba are thin, darker buckwheat noodles, often served cold."
+    },
+    {
+      "a": "bao",
+      "b": "momo",
+      "diff": "Bao is a soft, fluffy leavened bun, often folded around a filling. Momo has a thin unleavened wrapper sealed around the filling."
+    },
+    {
+      "a": "biryani",
+      "b": "mandi",
+      "diff": "Biryani layers rice with spiced meat and is richer in spice. Mandi is Arabian: smoky, slow-cooked meat over lightly spiced long-grain rice."
+    },
+    {
+      "a": "chukka",
+      "b": "sukka",
+      "diff": "Chukka is Tamil, a dry meat dish built on black pepper and onion. Sukka is Mangalorean, dry with roasted spices and grated coconut."
+    },
+    {
+      "a": "mishti doi",
+      "b": "curd",
+      "diff": "Curd is plain set milk, sour and unsweetened. Mishti doi is Bengali sweetened curd set with caramelised milk and jaggery or sugar."
+    },
+    {
+      "a": "sabja",
+      "b": "chia seeds",
+      "diff": "Both swell in water. Sabja (sweet basil seeds) are black, swell in minutes and are used in falooda. Chia seeds are grey-white, swell slower and are used in puddings."
+    }
+  ]
+}

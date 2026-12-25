@@ -7,11 +7,11 @@
       "phone": "+91 90000 00001",
       "address": {
         "label": "Home",
-        "line": "Demo address 1, Jayanagar",
-        "area": "Jayanagar",
+        "line": "Demo address 1, Koramangala",
+        "area": "Koramangala",
         "location": {
-          "lat": 12.9308,
-          "lng": 77.5838
+          "lat": 12.93,
+          "lng": 77.617
         }
       },
       "tasteProfile": {
@@ -255,11 +255,11 @@
       "phone": "+91 90000 00003",
       "address": {
         "label": "Home",
-        "line": "Demo address 3, HSR Layout",
-        "area": "HSR Layout",
+        "line": "Demo address 3, Koramangala",
+        "area": "Koramangala",
         "location": {
-          "lat": 12.9121,
-          "lng": 77.6446
+          "lat": 12.9285,
+          "lng": 77.6318
         }
       },
       "tasteProfile": {

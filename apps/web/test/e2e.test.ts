@@ -355,7 +355,8 @@ import type { ProfileResponse, SetupResponse } from "../lib/profile.ts";
 test("fresh customer: setup → empty history, no usual → explore honours the profile → order (fast demo speed) → history", { timeout: 180_000 }, async () => {
   await req("POST", "/api/dev/reset");
   const setup = await ok<SetupResponse>("GET", "/api/setup");
-  assert.ok(setup.areas.some((a) => a.area === "Indiranagar"), "areas our restaurants cover");
+  assert.deepEqual(setup.areas.map((a) => a.area), ["Koramangala"], "round 15: Koramangala only");
+  assert.equal(setup.defaultArea, "Koramangala");
   assert.ok(setup.demos.length >= 3 && setup.demos.some((d) => d.name === "Ananya"), "demo customers to switch to");
 
   const bad = await req<ApiError>("POST", "/api/customers", { area: "Mars", diet: "veg", allergens: [], spiceLevel: 2 });
@@ -366,13 +367,13 @@ test("fresh customer: setup → empty history, no usual → explore honours the 
     diet: "non_veg",
     allergens: ["shellfish"],
     spiceLevel: 3,
-    area: "Indiranagar",
+    area: "Koramangala",
     budgetRupees: 400,
   });
   assert.equal(created.status, 201);
   const me = created.json.customer;
   assert.equal(me.name, "Sahil");
-  assert.equal(me.address.area, "Indiranagar");
+  assert.equal(me.address.area, "Koramangala");
   assert.equal(me.orderHistory.length, 0, "a new customer starts with no history");
 
   const home = await ok<GetCustomerResponse>("GET", `/api/customers/${me.id}`);
@@ -409,7 +410,7 @@ test("fresh customer: setup → empty history, no usual → explore honours the 
   assert.equal(after.customer.orderHistory.length, 1, "their first order is now their history");
 
   // Edit under You: Jain filters honestly everywhere.
-  const edited = await ok<ProfileResponse>("PATCH", `/api/customers/${me.id}`, { diet: "jain", area: "Basavanagudi" });
+  const edited = await ok<ProfileResponse>("PATCH", `/api/customers/${me.id}`, { diet: "jain", area: "Koramangala" });
   assert.equal(edited.customer.tasteProfile.diet, "veg");
   assert.equal(edited.customer.tasteProfile.jain, true);
   const jain = await ok<CatalogueResponse>("GET", `/api/catalogue?customerId=${me.id}`);
@@ -441,7 +442,7 @@ test("ready reorder: home's guess is freshly quoted; Order again opens the bill 
   assert.equal(order.paymentId, undefined, "no payment was started");
 
   // A fresh customer with no history: home stays as it is.
-  const fresh = await req<ProfileResponse>("POST", "/api/customers", { diet: "veg", allergens: [], spiceLevel: 2, area: "Indiranagar" });
+  const fresh = await req<ProfileResponse>("POST", "/api/customers", { diet: "veg", allergens: [], spiceLevel: 2, area: "Koramangala" });
   assert.equal(fresh.status, 201);
   const none = await ok<ReadyResponse>("GET", `/api/customers/${fresh.json.customer.id}/ready`);
   assert.equal(none.ready, null, "no pattern, no ready card");
@@ -845,4 +846,12 @@ test("round 13: the UI has no sideways chip rows and no pinned quick-reply row",
     assert.ok(rules.length, `${sel} is styled`);
     for (const r of rules) assert.ok(!/overflow-x:\s*auto|flex-wrap:\s*nowrap/.test(r), `${sel} never scrolls sideways`);
   }
+});
+
+test("round 15: Koramangala only, so the UI never offers an area choice (decision 0012)", () => {
+  const read = (f: string) => readFileSync(new URL(`../app/chat/${f}`, import.meta.url), "utf8");
+  const ui = ["Chat.tsx", "home.tsx", "parts.tsx", "setup.tsx"].map(read).join("\n");
+  assert.ok(!/AreaSheet|AreaQ|onChangeArea|Change the area/.test(ui), "no area picker, no Change control");
+  assert.ok(!/Where should we deliver\?|Areas in Bengaluru/.test(ui), "no area question in first run or the profile");
+  assert.ok(/to \{area\}/.test(read("home.tsx")) && /to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
 });

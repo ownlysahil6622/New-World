@@ -29,7 +29,7 @@ import { readyResponse } from "../../../apps/web/lib/server/ready.ts";
 import { cleanMetric, summarizeFunnel, summarizeMetrics, type TrackEvent } from "../../../apps/web/lib/track.ts";
 
 const T0 = Date.parse("2026-12-23T13:00:00.000Z"); // 18:30 IST
-const TULSI = "rst_tulsi-tiffin-room"; // Jayanagar, open all day
+const TULSI = "rst_tulsi-tiffin-room"; // Koramangala, open all day
 const DOSA = [
   { dishId: "dsh_tt-masala-dosa", qty: 1 },
   { dishId: "dsh_tt-filter-coffee", qty: 1 },
@@ -53,7 +53,7 @@ function live(svc: Svc, id: string): Customer {
 }
 
 function newcomer(svc: Svc, allergens: string[] | null = []) {
-  return svc.createCustomer({ area: "Jayanagar", diet: "veg", spiceLevel: 2, ...(allergens && { allergens: allergens as never }) });
+  return svc.createCustomer({ area: "Koramangala", diet: "veg", spiceLevel: 2, ...(allergens && { allergens: allergens as never }) });
 }
 
 // ---------------------------------------------------------------------------
@@ -110,7 +110,7 @@ describe("silence never equals no allergies: service", () => {
 
   test("createCustomer rejects allergens that are not a list", () => {
     const { svc } = setup();
-    throwsCode(() => svc.createCustomer({ area: "Jayanagar", diet: "veg", allergens: "none" as never }), "bad_request");
+    throwsCode(() => svc.createCustomer({ area: "Koramangala", diet: "veg", allergens: "none" as never }), "bad_request");
   });
 });
 
@@ -139,12 +139,15 @@ describe("silence never equals no allergies: HTTP and setup", () => {
     const best = Math.max(...info.areas.map((a) => a.kitchensInRange));
     const top = info.areas.filter((a) => a.kitchensInRange === best).map((a) => a.area);
     assert.equal(info.defaultArea, top[0]);
-    assert.ok(info.areas.some((a) => a.area === info.defaultArea));
+    // Round 15: Koramangala only, and every kitchen is in range of it.
+    assert.equal(info.defaultArea, "Koramangala");
+    assert.deepEqual(info.areas.map((a) => a.area), ["Koramangala"]);
+    assert.equal(info.areas[0]!.kitchensInRange, info.areas[0]!.restaurants);
     const { customer } = createProfile(svc, { diet: "veg", allergens: ["peanut"] });
     assert.equal(customer.address.area, info.defaultArea);
-    // "Change" opens the area list; picking one moves the delivery address.
-    const other = info.areas.find((a) => a.area !== info.defaultArea)!.area;
-    assert.equal(updateProfile(svc, customer.id, { area: other }).customer.address.area, other);
+    // "Change" can only pick an area we deliver to.
+    assert.equal(updateProfile(svc, customer.id, { area: "Koramangala" }).customer.address.area, "Koramangala");
+    throwsCode(() => updateProfile(svc, customer.id, { area: "Jayanagar" }), "bad_request");
   });
 
   test("the browser backend (static Pages build) uses the same gates", () => {
@@ -199,7 +202,7 @@ describe("migration: people saved before round 9 count as confirmed", () => {
   test("server restart replay: an old saved ProfileInput (always had allergens) re-creates a confirmed customer", () => {
     const { svc } = setup();
     // Shape the pre-round-9 client saved and re-sends after a restart (Chat.tsx).
-    const saved = { name: "Asha", area: "Jayanagar", diet: "veg", allergens: [], spiceLevel: 1, budgetRupees: 300 };
+    const saved = { name: "Asha", area: "Koramangala", diet: "veg", allergens: [], spiceLevel: 1, budgetRupees: 300 };
     const { customer } = createProfile(svc, JSON.parse(JSON.stringify(saved)));
     assert.equal(customer.allergyCheck?.via, "setup");
     assert.equal(customer.tasteProfile.usualBudgetPerPersonPaise, 30000);

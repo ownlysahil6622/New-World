@@ -24,7 +24,7 @@ import { isYes, LANG_LABEL, ordinal, speak, useVoice, type Lang, type VoiceResul
 import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { ActionRow, Composer, FitLabel, autosize } from "./composer";
 import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
-import { AreaSheet, DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
+import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
 import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
@@ -178,8 +178,6 @@ type SheetState =
   | { type: "help" }
   | { type: "learned" }
   | { type: "profile" }
-  /** Round 9: "To: <area> · Change" on the first plate (no msgId) or the first bill. */
-  | { type: "area"; billMsgId?: string }
   /** Round 9: Edit on "I took: …". */
   | { type: "took"; msgId: string }
   /** Round 13 §3: the thread anchor: "What we're looking for". */
@@ -632,20 +630,6 @@ export default function Chat() {
     hideNudge();
     viaNext.current = "first_picks";
     void send({ type: "first_picks", excludeDishId: f?.lines[0]?.dishId });
-  }
-  /** "To: <area> · Change": save the area, then price the plate (or the open bill) again for it. */
-  async function changeArea(area: string, billMsgId?: string) {
-    const { customer: c } = await profileApi.update(customerId.current, { area });
-    setCustomer(c);
-    if (me?.kind === "own") {
-      const next: Me = { ...me, input: { ...me.input, area } };
-      saveMe(next);
-      setMe(next);
-    }
-    track({ type: "tap", name: "area_changed", detail: billMsgId ? "bill" : "first_plate" });
-    setSheet(null);
-    if (billMsgId) void reopenBill(billMsgId);
-    else loadReady(customerId.current);
   }
   /** Taking a card from a reply that carried "I took": save those defaults now, never before. */
   function saveTook(took?: TookLine) {
@@ -2370,7 +2354,6 @@ export default function Chat() {
                 ready={readyNow}
                 ask={momentAsk(readyNow.lines[0]?.dishId)}
                 area={customer?.address.area}
-                onChangeArea={() => setSheet({ type: "area" })}
                 facts={Object.keys(dishIndex).length ? factsOf : undefined}
                 avoid={customer?.tasteProfile.allergens}
               />
@@ -2378,7 +2361,6 @@ export default function Chat() {
               <FirstPlateMoment
                 first={firstNow}
                 area={customer?.address.area}
-                onChangeArea={() => setSheet({ type: "area" })}
                 ask={momentAsk(firstNow.lines[0]?.dishId)}
                 facts={Object.keys(dishIndex).length ? factsOf : undefined}
                 avoid={customer?.tasteProfile.allergens}
@@ -2842,7 +2824,6 @@ export default function Chat() {
           onPay={() => pay(bill.id)}
           onChange={() => changeOrder(bill.id)}
           onRefresh={() => sendText(lastRequest.current || "The usual")}
-          onChangeArea={bill.card.firstBill ? () => setSheet({ type: "area", billMsgId: bill.id }) : undefined}
           onClose={() => {
             track({ type: "tap", name: "bill_close" });
             patch(bill.id, "confirm", () => ({ dismissed: true, expanded: false }));
@@ -2925,9 +2906,6 @@ export default function Chat() {
         />
       )}
       {sheet?.type === "help" && <HelpSheet onClose={() => setSheet(null)} />}
-      {sheet?.type === "area" && (
-        <AreaSheet current={customer?.address.area} onPick={(a) => changeArea(a, sheet.billMsgId)} onClose={() => setSheet(null)} />
-      )}
       {sheet?.type === "took" &&
         customer &&
         (() => {
