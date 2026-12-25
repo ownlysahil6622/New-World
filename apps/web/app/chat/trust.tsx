@@ -11,7 +11,7 @@ import { allergenWords, rupees } from "../../lib/format";
 import { useDialog } from "./a11y";
 import { ActionBar } from "./orb";
 import { DietMark, Spinner, Stepper, type CardQuote } from "./parts";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, familyFor } from "./foodtile";
 import { creditOf } from "./support";
 import { CheckMark, FactLine, allergyLineOf, etaOf, fmtCount, nameOf, totalOf } from "./results";
 import { CLAUSE_MAX, cardDiet, foodLine } from "./foodline";
@@ -158,7 +158,7 @@ export function TrustSheet({
       <div className="sheet sheet--dish tr" role="dialog" aria-modal="true" aria-label={`${name}, details and checks`} ref={ref} tabIndex={-1}>
         <div className="sheet__scroll">
           <div className="tr__art">
-            {first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
+            {first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
             <span className="grabber grabber--on-art" aria-hidden="true" />
             <button type="button" className="xbtn tr__close" onClick={onClose} aria-label="Close details">
               <span aria-hidden="true">✕</span>

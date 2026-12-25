@@ -7,7 +7,7 @@ import type { Allergen, Diet, Photo, SpiceLevel } from "@newworld/orders/types";
 import { allergenWords, rupees, SPICE_LABEL } from "../../lib/format";
 import { useDialog } from "./a11y";
 import { DietMark, Spice, Stepper } from "./parts";
-import { DishTile, familyFor } from "./tiles";
+import { DishTile, familyFor } from "./foodtile";
 import { ActionBar } from "./orb";
 
 export interface DishInfo {
@@ -101,7 +101,7 @@ export function DishSheet({
         <div className="sheet__scroll" ref={scroller}>
           <div className="dish__art">
             {dish ? (
-              <DishTile name={dish.name} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} diet={dish.diet} />
+              <DishTile name={dish.name} id={dish.id} family={familyFor(dish.name, cuisineHint)} photo={dish.photo} restaurantName={restaurantName} diet={dish.diet} />
             ) : (
               <i className="sk sk--fill" />
             )}

@@ -19,6 +19,7 @@ import { ist, slotOf } from "./nudge.ts";
 import { talk } from "./page.ts";
 import { dishForm, missedChecks, profileFit, reasonsFor, sayReason, trustStrength, type TopEntry } from "./reasons.ts";
 import type { Reason } from "@newworld/orders/types";
+import { greetLine, leadFor } from "./r20.ts";
 
 /** Most cards one answer shows (0013 §3, Steve's call 1): a count above it shows 7 and says so. */
 export const COUNT_CAP = 7;
@@ -126,14 +127,18 @@ export function countOf(raw: string): CountAsk | undefined {
     // "1 burger" with a list verb is one pick; with no verb it stays the old reading.
     // "just one burger" / "only one" / "sirf ek": one pick, said that way.
     const justOne = n === 1 && /(?:^|\b)(?:just|only|sirf|bas)\s+$/.test(before);
-    const order = (ORDER_VERB.test(before) || justOne) && !m[1];
+    // Round 20 (0009 #12): "4 non-veg burgers for us", "15 pieces for the team": a quantity on one bill, not 4 choices.
+    const GROUP_FOR = /\bfor (?:us|all of us|everyone|all|my friends|friends|the team|the group|the office|my team|the gang|the party|guests)\b/;
+    const forGroup = n > 1 && GROUP_FOR.test(after) && !LIST_VERB.test(before);
+    const order = (ORDER_VERB.test(before) || justOne || forGroup) && !m[1];
     const list = !!m[1] || LIST_VERB.test(before);
     // "5 burgers", "3 pizzas for 2 people": a bare plural food, alone or followed by who it is for.
     const aw = after.split(" ");
     // Plural as typed (normalise singularises "pizzas"): "3 pizzas" is a count, "3 pizza" may be an order.
     const plural = /s\b/.test(aw[0]!) || new RegExp(`\\b${m[2]}\\s+${aw[0]}(?:s|es)\\b`).test(raw.toLowerCase());
     const bare = !before.trim() && plural && (aw.length <= 2 || /^(?:for|please|today|tonight|now)\b/.test(aw.slice(1).join(" ")) || /^[a-z]+ (?:for|please|today|tonight)\b/.test(aw.slice(1).join(" ")));
-    if (!order && !list && !bare) continue;
+    if (!order && !list && !bare && !forGroup) continue;
+    if (forGroup) return { text: `${before}${after.replace(GROUP_FOR, "")}${t.slice(m.index! + m[0].length)}`.replace(/\s+/g, " ").trim(), count: n, order: true };
     const text = `${before}${after}${t.slice(m.index! + m[0].length)}`.replace(/\s+/g, " ").trim();
     return { text, count: n, order };
   }
@@ -524,7 +529,7 @@ export const TRUST_WINDOW = 5;
 export function trustFirst(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest | undefined, text = ""): OptionCard[] {
   const first = cards[0];
   if (!first || cards.length < 2 || first.group || first.isUsual) return cards;
-  if (req && (req.cheapest || req.cheaper || req.fastest || req.named?.length || req.exact?.length || req.onlyRestaurantIds?.length || req.kind === "usual")) return cards;
+  if (req && (req.cheapest || req.cheaper || req.fastest || req.sortBy || req.named?.length || req.exact?.length || req.onlyRestaurantIds?.length || req.kind === "usual")) return cards;
   if (/^Keeping it light on the wallet/.test(text)) return cards;
   const lovedId = lastPlans.get(tools.state)?.lovedOptionId;
   const strength = new Map(cards.slice(0, TRUST_WINDOW).map((c) => [c.optionId, trustStrength(tools, c)] as const));
@@ -571,7 +576,8 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   const cards = all.slice(0, keepN);
   // A runner-up should give a real choice: when neither is clearly cheaper than the hero, the cheapest fit
   // below the cut takes the last row (its contrast reads "₹N less").
-  if (!asked && cards.length === ADVISE_CARDS) {
+  const sortedBy = (st.lastRequest as ParsedRequest | undefined)?.sortBy;
+  if (!asked && cards.length === ADVISE_CARDS && !sortedBy) {
     const h = cards[0]!.bill.grandTotalPaise;
     const cheaper = (c: OptionCard) => c.bill.grandTotalPaise <= h * 0.85;
     // Round 17: the cheaper choice keeps the dish asked for: the same dish form as the hero (a burger for a
@@ -588,7 +594,7 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   // Decision 0008: a dish the customer loved keeps one row when it fits the ask (never the hero).
   const lovedId = lastPlans.get(st)?.lovedOptionId;
   const loved = lovedId ? all.find((c) => c.optionId === lovedId) : undefined;
-  if (loved && !cards.includes(loved) && cards.length >= 2 && !asked) cards[cards.length - 1] = loved;
+  if (loved && !cards.includes(loved) && cards.length >= 2 && !asked && !sortedBy) cards[cards.length - 1] = loved;
   const cut = all.filter((c) => !cards.includes(c));
   for (const c of cut) st.options.delete(c.optionId);
   // The screen's order is the answer's order (hero first): "the second one", More's contrast and "which one
@@ -610,7 +616,9 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   const ask = closerFor(tools, rest.length);
   let spokenLead = asked ? "My pick is" : "Try";
   let ackSaid = "";
-  if (asked || LIST_TEXT.test(text)) {
+  let lead20: string | undefined;
+  const req20 = st.lastRequest as ParsedRequest | undefined;
+  if (asked || LIST_TEXT.test(text) || req20?.sortBy || req20?.maxEtaMin || req20?.etaMissed || req20?.untried || req20?.minBudgetPaise) {
     const lead = keptLead(text);
     const prevText = talk(st).lastText ?? "";
     const turn = talk(st).turns ?? 0;
@@ -676,14 +684,24 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
     const v = talk(st);
     const fee = !v.feeSaid ? " Prices are all in: every fee is included." : "";
     if (fee) v.feeSaid = true;
-    text = `${lead}${head ? `${head} ` : ""}${cap(pick)}${sum ? ` ${sum}` : ""}${fee}${leftOutOnce(tools, reply.text)}`.replace(/\s+/g, " ").trim();
+    // Round 20: a time limit, a floor, a sort or "something new" leads the line with what was asked.
+    const l20 = leadFor(ctx, req, cards, { before: opts.before, head, asked, clause: clausesOf(tools, hero, turn).find((c) => !prevText.includes(c)) });
+    if (l20) {
+      lead20 = l20.spoken;
+      text = `${lead}${l20.text}${fee}${leftOutOnce(tools, reply.text)}`.replace(/\s+/g, " ").trim();
+    } else text = `${lead}${head ? `${head} ` : ""}${cap(pick)}${sum ? ` ${sum}` : ""}${fee}${leftOutOnce(tools, reply.text)}`.replace(/\s+/g, " ").trim();
     // Asked the same again: say so, never the same sentence twice in a row (decision 0011 R5).
     if (text === talk(st).lastText) text = text.replace(/^(?:Here (?:is|are) \d+ [A-Za-z ]+\.|Only \d+ [a-z ]+ fits? near you\.) /, "Same as before. ").replace(/^(Try|Go for|My pick is|I'd go with) /, "Still: $1 ");
     talk(st).lastOpener = pick;
   }
   const form = req0Form(st.lastRequest as ParsedRequest | undefined);
   if (form) a.foods = [...(a.foods ?? []).filter((f) => f !== form), form];
-  const spoken = spokenFor(tools, hero, ask, spokenLead, ackSaid);
+  let spoken = spokenFor(tools, hero, ask, spokenLead, ackSaid);
+  if (lead20) {
+    // A sort's spoken line already offers the others; a time or floor line gets the usual closer.
+    spoken = /\?$/.test(lead20) ? lead20 : `${lead20} ${ask}`;
+    a.lastSpoken = spoken;
+  }
   const out: AgentReply = { ...reply, text, options: cards, pick: hero.optionId, runnerUps: rest.map((c) => c.optionId), spoken };
   if (asked) out.count = asked;
   else delete out.count;
@@ -802,7 +820,7 @@ export function onePickReply(ctx: PlanContext, raw: string, opts: OnePickOpts): 
   const parsed = parseRequest(raw, tools.customer.tasteProfile.spiceLevel, ctx.lang ?? languageContext(tools, ctx.clock?.() ?? opts.now));
   // A need said in the same breath ("just give me one, no dairy", "veg only"): the full request path reads it,
   // keeps it for the conversation and re-plans under it. A one pick never answers past a new allergy or diet.
-  if (parsed.allergens.length || parsed.diet || parsed.jain || parsed.vegan || parsed.excludeKeywords?.length) return undefined;
+  if (parsed.allergens.length || (parsed.diet && parsed.diet !== "non_veg") || parsed.jain || parsed.vegan || parsed.excludeKeywords?.length) return undefined;
   const food = opts.kind === "pick" ? foodWords(parsed) : [];
   // Anything asked besides "one": a food, a meal ("ek accha dessert batao"), a cuisine, light or a heat.
   const asks = food.length > 0 || !!parsed.meal || !!parsed.cuisines?.length || !!parsed.light || parsed.spice?.source === "said";
@@ -1002,11 +1020,9 @@ export function showTwoReply(ctx: PlanContext): AgentReply | undefined {
 
 /** A bare greeting: with a thread, back to it; without one, the cold-start question. */
 export function greetingReply(ctx: PlanContext, now: Date): AgentReply {
-  const th = getThread(ctx.tools);
-  if (th && onScreen(ctx.tools).length) {
-    const what = th.food ? th.topic : th.label ?? "your picks";
-    return { text: `Hi again. Still on ${what}: want my pick?`, suggestions: ["Your pick", "Show 2 others", "Start fresh"] };
-  }
+  // Round 20 (0009 #2): with a thread, a short "I'm here" and the thread's chips; with none, the warm mood question.
+  const g = greetLine(ctx);
+  if (g) return g;
   return moodAsk(ctx, now);
 }
 

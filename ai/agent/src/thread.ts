@@ -350,6 +350,8 @@ export function threadFallback(ctx: PlanContext): AgentReply | undefined {
   const left = remaining(tools, th, poolOf(planFor(ctx, th.request))).length;
   const cards = onScreen(tools);
   const what = th.food ? th.topic : th.label ?? th.noun;
+  // Round 20: the offer in words is a real offer: a "yes" shows 3 more (0009 #7: never a dead end).
+  if (left) th.offers = [{ label: "show 3 more", kind: "more" }];
   if (left) return { text: `Still on ${what}: want 3 more, or something milder?`, suggestions: ["Show 3 more", "Milder", ...(cards.length >= 2 ? ["Which is best for me?"] : [])].slice(0, 3) };
   return { text: `Still on ${what}: want help picking one, or something different?`, suggestions: [...(cards.length >= 2 ? ["Which is best for me?"] : []), "Something different", "Something lighter"].slice(0, 3) };
 }

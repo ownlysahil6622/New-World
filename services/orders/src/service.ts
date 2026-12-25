@@ -60,6 +60,8 @@ import type {
   QuoteLine,
   ReportIssueResponse,
   Restaurant,
+  RestaurantCard,
+  RestaurantCardQuery,
   Rider,
   SeedCustomersFile,
   SeedRestaurantsFile,
@@ -101,6 +103,8 @@ export interface OrdersServiceImpl extends OrdersService {
    * open and in range now. For browsing; diet and allergens are applied per dish by the caller.
    */
   listRestaurants(customerId: string): Array<{ restaurant: Restaurant; distanceKm: number; openNow: boolean; inRange: boolean }>;
+  /** Round 20: always present on the real service (optional only on the OrdersService contract). See types.ts. */
+  listRestaurantCards(customerId: string, q?: RestaurantCardQuery): RestaurantCard[];
   readonly trackingSpeed: number;
   /** Areas we deliver to (one per restaurant area), with a central point. For first-run setup. */
   listAreas(): ServiceArea[];
@@ -352,6 +356,8 @@ function wordMatches(q: string, nameWords: readonly string[]): boolean {
 }
 
 const MAX_LOOKUP_NAME = 100;
+/** Words ignored in a restaurant name query ("Smash and Bun" = "Smash & Bun"). */
+const NAME_FILLER = new Set(["and", "the", "n"]);
 
 // Fake riders. Phone numbers are masked and fake: the app never shows or stores a real one.
 const RIDERS: Rider[] = [
@@ -947,6 +953,94 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           a.dish.id.localeCompare(b.dish.id),
       );
       return structuredClone(pool.slice(0, limit));
+    },
+
+    listRestaurantCards(customerId: string, q: RestaurantCardQuery = {}): RestaurantCard[] {
+      if (typeof customerId !== "string") throw new OrdersError("bad_request", "customerId is required.");
+      if (q === null || typeof q !== "object") throw new OrdersError("bad_request", "Bad restaurant query.");
+      if (q.sort !== undefined && !["nearest", "rating", "fastest"].includes(q.sort))
+        throw new OrdersError("bad_request", `Unknown sort "${String(q.sort)}".`);
+      const c = mustCustomer(customerId);
+      const tp = c.tasteProfile;
+      // The same hard rules as searchMenu: the profile, tightened (never loosened) by the query.
+      const diet = stricterDiet(tp.diet, q.diet);
+      const exclList = [...new Set<Allergen>([...tp.allergens, ...(q.excludeAllergens ?? [])])];
+      const openNow = q.openNow ?? true;
+      const limit = Math.max(1, Math.min(20, Math.floor(q.limit ?? 5)));
+      const form = q.dishForm ? tokens(q.dishForm)[0] : undefined;
+      const formRe = form ? new RegExp(`\\b${form.replace(/[^a-z0-9]/g, "")}(?:s|es)?\\b`) : undefined;
+      const kTokens = (q.keywords ?? []).flatMap((k) => (typeof k === "string" ? tokens(k) : []));
+      if (q.name !== undefined && (typeof q.name !== "string" || q.name.length > MAX_LOOKUP_NAME))
+        throw new OrdersError("bad_request", "name must be a short string.");
+      const nameWords = q.name ? tokens(q.name).filter((w) => !NAME_FILLER.has(w)) : [];
+      const t = now();
+
+      const cards: RestaurantCard[] = [];
+      for (const r of s.cat.restaurants.values()) {
+        if (nameWords.length) {
+          const rWords = tokens(r.name);
+          if (!nameWords.every((w) => wordMatches(w, rWords))) continue;
+        }
+        const km = distanceKm(r.location, c.address.location);
+        if (km > radiusKm) continue;
+        if (openNow && !isOpenAt(r.openHours, t)) continue;
+        const fits: Array<{ d: Dish; score: number }> = [];
+        for (const d of s.cat.dishesByRestaurant.get(r.id) ?? []) {
+          if (!d.available) continue;
+          if (dishConflict(d, diet, exclList, tp)) continue;
+          if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
+          if (q.minPricePaise !== undefined && d.pricePaise < q.minPricePaise) continue;
+          let score = 0;
+          if (formRe) {
+            if (formRe.test(d.name.toLowerCase())) score += 10;
+            else if (d.tags.some((x) => tokens(x).includes(form!))) score += 6;
+            else continue;
+          }
+          if (kTokens.length) {
+            const { hay, nameToks } = dishTokens(d, r);
+            let matched = 0;
+            for (const tk of kTokens) {
+              if (nameToks.has(tk)) (matched++, (score += 10));
+              else if (hay.has(tk)) (matched++, (score += 4));
+            }
+            if (matched === 0) continue;
+          }
+          fits.push({ d, score });
+        }
+        if (!fits.length) continue;
+        fits.sort(
+          (a, b) =>
+            b.score - a.score ||
+            (b.d.ordersThisWeek ?? 0) - (a.d.ordersThisWeek ?? 0) ||
+            (b.d.rating ?? 0) - (a.d.rating ?? 0) ||
+            a.d.id.localeCompare(b.d.id),
+        );
+        cards.push({
+          restaurantId: r.id,
+          name: r.name,
+          cuisines: [...r.cuisines],
+          distanceKm: km,
+          eta: computeEta(r.prepTimeMinutes, km),
+          ...(r.rating !== undefined ? { rating: r.rating } : {}),
+          ...(r.ratingCount !== undefined ? { ratingCount: r.ratingCount } : {}),
+          topDishes: fits.slice(0, 3).map(({ d }) => ({
+            dishId: d.id,
+            name: d.name,
+            priceRupees: d.pricePaise / 100,
+            ...(d.rating !== undefined ? { rating: d.rating } : {}),
+          })),
+        });
+      }
+      const byName = (a: RestaurantCard, b: RestaurantCard) => a.name.localeCompare(b.name) || a.restaurantId.localeCompare(b.restaurantId);
+      const sort = q.sort ?? "nearest";
+      cards.sort((a, b) =>
+        sort === "rating"
+          ? (b.rating ?? 0) - (a.rating ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0) || a.distanceKm - b.distanceKm || byName(a, b)
+          : sort === "fastest"
+            ? a.eta.minMinutes - b.eta.minMinutes || a.distanceKm - b.distanceKm || byName(a, b)
+            : a.distanceKm - b.distanceKm || byName(a, b),
+      );
+      return cards.slice(0, limit);
     },
 
     getRestaurant(id) {

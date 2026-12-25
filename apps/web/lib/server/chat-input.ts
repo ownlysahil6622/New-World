@@ -1,7 +1,7 @@
 // Validates ChatInput from the wire. Shared by POST /api/chat and the browser backend, so both
 // builds accept exactly the same inputs. Unknown fields are dropped: in particular a `took` input
 // can never carry allergens into the agent (build plan 0006 §6, rule 2).
-import type { ChatFocus, ChatInput, DietChoice, SimilarTweak, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
+import type { ChatBillContext, ChatFocus, ChatInput, DietChoice, SimilarTweak, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
 
 export const TWEAKS: readonly Tweak[] = ["cheaper", "milder", "lighter", "different_cuisine"];
 const DIET_CHOICES: readonly DietChoice[] = ["veg", "non_veg", "egg", "jain", "vegan"];
@@ -63,13 +63,26 @@ function focus(v: unknown): ChatFocus | undefined {
   return out.optionId || out.dishId ? out : undefined;
 }
 
+/** Round 20: the open bill as context. Malformed is dropped, never an error (like focus). */
+function billContext(v: unknown): ChatBillContext | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const b = v as Record<string, unknown>;
+  const ok = (x: unknown): x is string => typeof x === "string" && x.trim() !== "" && x.length <= MAX_ID;
+  if (typeof b.open !== "boolean" || !ok(b.orderId)) return undefined;
+  const out: ChatBillContext = { open: b.open, orderId: b.orderId };
+  if (ok(b.optionId)) out.optionId = b.optionId;
+  if (typeof b.totalPaise === "number" && Number.isInteger(b.totalPaise) && b.totalPaise >= 0) out.totalPaise = b.totalPaise;
+  return out;
+}
+
 export function parseChatInput(v: unknown): ChatInput {
   const i = (v ?? {}) as Record<string, unknown>;
   switch (i.type) {
     case "text": {
       if (typeof i.text !== "string" || i.text.trim() === "") throw bad("input.text is required.");
       const f = focus(i.focus);
-      return f ? { type: "text", text: i.text.slice(0, 1000), focus: f } : { type: "text", text: i.text.slice(0, 1000) };
+      const b = billContext(i.bill);
+      return { type: "text", text: i.text.slice(0, 1000), ...(f ? { focus: f } : {}), ...(b ? { bill: b } : {}) };
     }
     // Round 11 (decision 0007 §1.5, §2.1)
     case "order_dish": {

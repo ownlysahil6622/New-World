@@ -9,7 +9,7 @@ import type { CatalogueResponse } from "../../lib/shop";
 import { allergenWords, etaRange, rupees } from "../../lib/format";
 import { track } from "../../lib/track";
 import { DietMark, Spice, Stepper } from "./parts";
-import { DishTile, familyFor, type Family } from "./tiles";
+import { DishTile, StoreMark, familyFor, type Family } from "./foodtile";
 import { DishSheet } from "./dish";
 import { ReportIssue } from "./report";
 import { Sheet } from "./sheets";
@@ -165,17 +165,11 @@ function cuisineGroups(cuisines: string[]): CuisineGroup[] {
  * The restaurant's own dish for its tile (Jony's art draws the dish, not just the cuisine). Only from
  * dishes this customer can eat: a veg customer never sees chicken art on a biryani place.
  */
-function signatureDish(r: CatalogueRestaurant, vegOnly: boolean): { name: string; veg: boolean; diet?: Diet } {
-  const ok = r.dishes.filter((d) => d.available && !d.hiddenFor);
-  const d = ok.find((x) => x.course === "main" || x.course === "rice" || x.course === "combo") ?? ok[0];
-  if (d) return { name: d.name, veg: d.diet === "veg", diet: d.diet };
-  return { name: r.cuisines[0] ?? r.name, veg: vegOnly };
-}
-
 // ---------- The panel ----------
 
 /** Round 19: `dishId` opens that dish's detail sheet on its menu (an answer's "See it"). */
-export type ExploreView = { tab: "browse"; restaurantId?: string; dishId?: string } | { tab: "orders" };
+/** Round 20: `fit` (a restaurant card's fitting dishes) puts those dishes first on its menu, under "Fits what you asked". */
+export type ExploreView = { tab: "browse"; restaurantId?: string; dishId?: string; fit?: string[] } | { tab: "orders" };
 
 /** Per customer: switching profile never shows someone else's filtered menus. */
 let cached: { customerId: string; data: CatalogueResponse } | null = null;
@@ -286,8 +280,10 @@ export function Explore({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurant, wantDish]);
 
+  // Round 20: a menu opened from the conversation (a restaurant card, "See it") goes back to the conversation.
+  const fromChat = view.tab === "browse" && !!view.restaurantId && (!!view.fit || !!view.dishId);
   const back = () => {
-    if (restaurant) {
+    if (restaurant && !fromChat) {
       onView({ tab: "browse" });
       track({ type: "tap", name: "menu_back" });
     } else onClose();
@@ -354,11 +350,11 @@ export function Explore({
       <div className="explore__scroll" ref={bodyRef}>
         <header className="explore__head">
           {(restaurant || view.tab === "orders" || showCart) && (
-            <button type="button" className="btn btn--sm btn--glass explore__back" onClick={back} aria-label={restaurant ? "Back to restaurants" : "Close"}>
+            <button type="button" className="btn btn--sm btn--glass explore__back" onClick={back} aria-label={!restaurant ? "Close" : fromChat ? "Back to the conversation" : "Back to restaurants"}>
               <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M12.5 4.5L7 10l5.5 5.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              {restaurant ? "Browse" : "Back"}
+              {restaurant && !fromChat ? "Browse" : "Back"}
             </button>
           )}
           <h2 className="t-display explore__title">{title}</h2>
@@ -400,7 +396,7 @@ export function Explore({
               </label>
             )}
             {restaurant ? (
-              <Menu r={restaurant} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} onOpen={(d) => openDish(restaurant, d)} filterChips={filterChips} profileChips={profileChips} vegOnly={vegOnly} />
+              <Menu r={restaurant} fit={view.tab === "browse" ? view.fit : undefined} filters={filters} qtyOf={qtyOf} onQty={(d, n) => setQty(restaurant, d, n)} onOpen={(d) => openDish(restaurant, d)} filterChips={filterChips} profileChips={profileChips} vegOnly={vegOnly} />
             ) : (
               <>
                 <div className="chiprow" role="group" aria-label="Filters">
@@ -461,7 +457,6 @@ export function Explore({
                   {restaurants.length === 0 && <p className="t-caption ink3 empty">Nothing matches. Try fewer filters.</p>}
                   <ul className="places">
                     {restaurants.map((r) => {
-                      const sig = signatureDish(r, vegOnly);
                       return (
                         <li key={r.id}>
                           <button
@@ -472,8 +467,8 @@ export function Explore({
                               track({ type: "tap", name: "menu_open", detail: `${r.name} (explore)` });
                             }}
                           >
-                            <span className="place__art" aria-hidden="true">
-                              <DishTile name={sig.name} veg={sig.veg} diet={sig.diet} family={familyFor(sig.name, r.cuisines)} size="small" />
+                            <span className="place__art place__art--store" aria-hidden="true">
+                              <StoreMark size={26} />
                             </span>
                             <span className="place__body">
                               <span className="t-label">{r.name}</span>
@@ -573,6 +568,7 @@ function ProfileChips({ profile }: { profile: CatalogueResponse["profile"] }) {
 
 function Menu({
   r,
+  fit,
   filters,
   qtyOf,
   onQty,
@@ -582,6 +578,7 @@ function Menu({
   vegOnly,
 }: {
   r: CatalogueRestaurant;
+  fit?: string[];
   filters: Set<Filter>;
   qtyOf: (d: MenuDish) => number;
   onQty: (d: MenuDish, n: number) => void;
@@ -597,14 +594,15 @@ function Menu({
     shown: r.dishes.filter((d) => d.course === c && dishPasses(d, filters)),
     allergic: r.dishes.filter((d) => d.course === c && d.hiddenFor?.startsWith("Contains")),
   })).filter((s) => s.shown.length || s.allergic.length);
-  const sig = signatureDish(r, vegOnly);
+  const fits = (fit ?? []).map((id) => r.dishes.find((d) => d.id === id && !d.hiddenFor)).filter((d): d is MenuDish => !!d);
   return (
     <div className="menu">
-      <div className="menu__art">
-        <DishTile name={sig.name} veg={sig.veg} diet={sig.diet} family={familyFor(sig.name, r.cuisines)} restaurantName={r.name} />
+      <div className="menu__store" aria-hidden="true">
+        <StoreMark size={28} />
       </div>
       <p className="t-label ink2 num">
         {r.cuisines.map(cap).join(", ")} · {etaRange(r.eta)}
+        {r.rating !== undefined && <> · ★ {r.rating.toFixed(1)}</>}
       </p>
       <p className="t-caption ink3">
         {r.area} · {km(r.distanceKm)}
@@ -621,6 +619,16 @@ function Menu({
           ))}
         </div>
       </div>
+      {fits.length > 0 && (
+        <section className="menu__section menu__section--fit" aria-label="Fits what you asked">
+          <h3 className="t-headline section__h">Fits what you asked</h3>
+          <ul className="dlist">
+            {fits.map((d) => (
+              <DishRow key={d.id} d={d} qty={qtyOf(d)} onQty={(n) => onQty(d, n)} onOpen={() => onOpen(d)} disabled={closed} />
+            ))}
+          </ul>
+        </section>
+      )}
       {sections.map((s) => (
         <section key={s.course} id={`c-${r.id}-${s.course}`} className="menu__section" aria-label={COURSE_LABEL[s.course]}>
           <h3 className="t-headline section__h">{COURSE_LABEL[s.course]}</h3>

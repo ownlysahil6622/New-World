@@ -52,14 +52,22 @@ export function planAct(act: Act, ctx: { cards: ActCard[]; bill?: ActBill | null
 
 /**
  * Words that mean "pay" while a bill is open, read locally so the sheet opens at once.
- * "pay", "pay now", "pay with UPI", "pay with app A", "use B", "app C". Returns null for anything else.
+ * "pay", "pay now", "okay let's pay", "no, let's pay", "proceed", "checkout", "pay with UPI", "pay with app A",
+ * "use B", "app C". Leading fillers ("okay", "no", "yes", "so", "haan") and a trailing "please" / "now" are
+ * ignored. Returns null for anything else (a question about the bill goes to the agent).
  */
 export function payIntent(text: string): { app?: UpiApp } | null {
-  const s = text.toLowerCase().replace(/[.!?।,]/g, "").replace(/\s+/g, " ").trim();
-  const app = s.match(/^(?:(?:ok(?:ay)? )?(?:pay|go)(?: it)?(?: now)? )?(?:with |using |via |through |on |by )?(?:upi )?(?:app|application) ([abc])(?: please)?$/)
-    ?? s.match(/^(?:use|choose|pick|select) (?:upi )?(?:app )?([abc])(?: please)?$/);
+  let s = text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!?।,]/g, " ").replace(/\s+/g, " ").trim();
+  // Fillers before the ask and after it: "no, let's pay", "okay so let's pay now please".
+  const lead = /^(?:ok(?:ay)?|okey|alright|all right|right|yes|yeah|yep|yup|no|nope|nah|so|then|now|well|haan|ha|ji|theek hai|thik hai|accha|achha|cool|great|fine|perfect|sure) /;
+  for (let i = 0; i < 4 && lead.test(s); i++) s = s.replace(lead, "");
+  s = s.replace(/ (?:please|pls|now|then|ji|na|yaar)$/, "").replace(/ (?:please|pls)$/, "").trim();
+  const app = s.match(/^(?:(?:let'?s |i'?ll |i will |i want to |i'?d like to )?(?:pay|go)(?: it)?(?: now)? )?(?:with |using |via |through |on |by )?(?:upi )?(?:app|application) ([abc])$/)
+    ?? s.match(/^(?:use|choose|pick|select|open) (?:upi )?(?:app )?([abc])$/);
   if (app) return { app: app[1]!.toUpperCase() as UpiApp };
-  if (/^(?:ok(?:ay)? )?(?:pay|pay now|pay it|pay for it|let'?s pay|go to pay|pay(?: with| using| via| by)? upi|proceed to pay(?:ment)?|make (?:the )?payment|place (?:the |my )?order)(?: please)?$/.test(s)) return {};
+  const pay =
+    /^(?:let'?s |lets |i'?ll |i will |i want to |i wanna |i'?d like to |let me |can i |go ahead and |please )?(?:pay|pay now|pay it|pay for it|pay the bill|do the payment|make (?:the )?payment|pay(?: with| using| via| by| through)? upi|proceed|proceed to (?:pay|payment|checkout)|check ?out|go to (?:pay|payment|checkout)|place (?:the |my )?order|confirm and pay|complete (?:the )?(?:order|payment))$/;
+  if (pay.test(s) || /^(?:take me to|go to|open) (?:the )?(?:payment|payments|upi|checkout)(?: page| screen)?$/.test(s) || /^(?:pay karo|pay kar do|payment karo|paise de do)$/.test(s)) return {};
   return null;
 }
 

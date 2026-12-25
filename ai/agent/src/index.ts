@@ -27,6 +27,8 @@ import { getThread, targetCard } from "./thread.ts";
 import { PIN_LINES, currentCard, detailsText, explainAsk, explainText, namedCard, onionRest, orderAsk, orderTarget, payIntent, pinSaid, refusesCurrent, screenCards, unsafeLine, voice, wantsOnion, detailsAsk } from "./voice.ts";
 import { cardKey } from "./dismiss.ts";
 import { dishKey } from "./answer.ts";
+import { noteOffer, r20, turn20, type Turn20 } from "./r20.ts";
+import { goAhead, isBareYes, isUnfinished, likesPick } from "./ask20.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -354,9 +356,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let rejectedSaid: string | undefined;
     let rejectCont: { said: string } | undefined;
     let onionTurn = false;
+    let t20: Turn20 | undefined;
     if (inp.type === "text" && allergiesConfirmed(customer) && !inp.focus) {
       const g = stripGreeting(inp.text);
-      if (g.bare) bareGreeting = true;
+      // Round 20 (0009 #2): "Hey, hi. So I want." is a start with nothing after it yet: a warm invite, like a greeting.
+      if (g.bare || isUnfinished(inp.text)) bareGreeting = true;
       else {
         if (g.text !== inp.text) inp = { ...inp, text: g.text };
         const cnt = countOf(inp.text);
@@ -420,6 +424,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     /** A dish described that is not on screen stays "the dish we just talked about" for the next turn ("place the order"). */
     let keepAsked = false;
     const vs = voice(state);
+    // Round 20 (Guillermo): the web sends the newest unpaid bill with every text turn (open or folded).
+    const webBill = input.input.type === "text" ? input.input.bill : undefined;
+    if (webBill?.orderId) vs.bill = { conf: vs.bill?.conf?.orderId === webBill.orderId ? vs.bill.conf : undefined, optionId: webBill.optionId && state.options.has(webBill.optionId) ? webBill.optionId : vs.bill?.optionId, turn: talkState.turns ?? 0 };
     const orderCard = (card: OptionCard): AgentReply => {
       const r = rctx.choose(card.optionId);
       if (!r.confirmation) return r;
@@ -450,6 +457,54 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     };
     const voiceTurn = (said: string, focusId: string | undefined): AgentReply | undefined => {
       const billOpen = !!vs.bill;
+      // Round 20 (Guillermo): a money question with a bill present is about that bill (its own numbers, never new ones).
+      const conf = vs.bill?.conf;
+      if (conf && /\b(?:delivery|fee|fees|charges?|tax|taxes|gst|packaging|packing|platform|total|how much|kitna|kitne|bill)\b/i.test(said) && /\?|\b(?:how much|what|kitna|kitne|is there|any)\b/i.test(said)) {
+        const b = conf.bill;
+        const parts = [`items ${rupees(b.itemTotalPaise)}`, `delivery ${rupees(b.deliveryFeePaise)}`, `packaging ${rupees(b.packagingFeePaise)}`, `taxes ${rupees(b.taxesPaise)}`, ...(b.platformFeePaise ? [`platform ${rupees(b.platformFeePaise)}`] : [])];
+        voiceRouted = true;
+        const head = /delivery/i.test(said) ? `Delivery is ${rupees(b.deliveryFeePaise)}. ` : /tax|gst/i.test(said) ? `Taxes are ${rupees(b.taxesPaise)}. ` : "";
+        return { text: `${head}Your bill: ${parts.join(", ")}; ${rupees(b.grandTotalPaise)} all in. Say "pay" when you're ready.`, suggestions: ["Pay now", "Make it 2"] };
+      }
+      // Round 20: "Shall I open the bill for the X?" -> "yes" opens it.
+      const bo = r20(state).billOffer;
+      if (bo && bo.turn === (talkState.turns ?? 0) - 1 && isBareYes(said)) {
+        const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === bo.optionId);
+        r20(state).billOffer = undefined;
+        if (card && state.options.has(card.optionId)) {
+          voiceRouted = true;
+          return orderCard(card);
+        }
+      }
+      // "No, I like the Bun Tikki Burger. We can go to order.": go ahead with that one (the "No," is not a refusal).
+      const ga = goAhead(said);
+      if (ga) {
+        const screen0 = screenCards(tools);
+        const cur = currentCard(tools, focusId);
+        const card = ga.target ? namedCard(tools, ga.target, cur) ?? screen0.find((c) => (mainOf(tools, c)?.name ?? "").toLowerCase().includes(ga.target.toLowerCase())) : cur;
+        if (card) {
+          voiceRouted = true;
+          return orderCard(card);
+        }
+        if (ga.target) {
+          const h = tools.lookupDish(ga.target, { openNow: true, limit: 5 }).find((x) => isSafe(x.dish, customer, state));
+          const c = h ? cardForDish(h.dish.id) : undefined;
+          if (c) {
+            voiceRouted = true;
+            return orderCard(c);
+          }
+        }
+      }
+      // "Oh, I love it. Let's continue.": they like the pick. Confirm before opening the bill.
+      if (!billOpen && likesPick(said)) {
+        const card = currentCard(tools, focusId);
+        if (card) {
+          const name = mainOf(tools, card)?.name ?? card.headline;
+          r20(state).billOffer = { optionId: card.optionId, turn: talkState.turns ?? 0 };
+          voiceRouted = true;
+          return { text: `Great choice. Shall I open the bill for the ${name}?`, highlight: card.optionId, suggestions: ["Yes, order it", "Show 2 others"] };
+        }
+      }
       // A PIN in chat is never read back, kept or sent on: the keypad is the only way in.
       if (pinSaid(said, billOpen)) {
         const n = vs.pinLines ?? 0;
@@ -461,7 +516,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (pay) {
         if (billOpen) {
           return {
-            text: pay.app ? `Opening UPI with app ${pay.app}. Type your PIN in the keypad to pay.` : "Opening UPI. Pick an app, then type your PIN in the keypad to pay.",
+            // Round 20: said again ("Okay, let's pay" then "No, let's pay"), the same act in new words (R5).
+            text: pay.app ? `Opening UPI with app ${pay.app}. Type your PIN in the keypad to pay.` : /^(?:Opening UPI|UPI is open)/.test(talkState.lastText ?? "") ? "UPI is open: choose app A, B or C and type your PIN in the keypad." : "Opening UPI. Pick an app, then type your PIN in the keypad to pay.",
             spoken: pay.app ? `Opening app ${pay.app}. Type your PIN to pay.` : "Opening UPI. Pick an app, then type your PIN.",
             act: { kind: "pay", ...(pay.app ? { app: pay.app } : {}) },
           };
@@ -491,6 +547,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           if (c) return orderCard(c);
           const d = tools.dish(tg.dishId);
           return { text: d ? `${d.name} isn't available to order right now. Want something like it?` : "That dish isn't available right now.", suggestions: ["Something else"] };
+        }
+        // Round 20: a whole dish name not on screen ("order bun tikki burger") is that dish: its bill, checked and quoted now.
+        const unk = tg?.unknown ?? (!tg && /\border|\bbook|\bbuy/i.test(said) ? oa.target : undefined);
+        if (unk) {
+          const want = unk.replace(/^(?:the|a|an|one|1)\s+/, "").toLowerCase();
+          const h = tools.lookupDish(want, { openNow: true, limit: 5 }).find((x) => x.dish.name.toLowerCase().replace(/[^a-z ]/g, "").trim() === want.replace(/[^a-z ]/g, "").trim() && isSafe(x.dish, customer, state));
+          const c = h ? (screen.find((x) => mainOf(tools, x)?.id === h.dish.id) ?? cardForDish(h.dish.id)) : undefined;
+          if (c) return orderCard(c);
         }
         // A food named that is not on screen ("place order for biryani") is a request: the normal path finds it.
         if (tg?.unknown && parseRequest(tg.unknown, customer.tasteProfile.spiceLevel).keywords.length) return undefined;
@@ -620,6 +684,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (!bareGreeting && (t20 = turn20({ ...ctx, now: now(), focusId }, raw, { hasCards, countAsked: !!countAsked }))) {
+        // Round 20 (0009): places, sorts, more of the same, the yes to "the others", categories, reviews, past
+        // orders, why this order, and the honest "no offers". In code, ₹0; every card from the planner and a quote.
+        pre = t20.reply;
+        scopeSeen = "food";
+        if (t20.keep) keepScreen = advisorRouted = true;
+        if (t20.more) advisorRouted = true;
       } else if ((pre = voiceTurn(said, focusId))) {
         scopeSeen = "food";
         keepScreen = advisorRouted = true;
@@ -641,6 +712,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (bareGreeting) {
         // Round 16 §5: "hi" with a thread goes back to it; with none, the cold-start question.
         pre = greetingReply(ctx, now());
+        // Round 20 (0009 #2): a warm invite, never a list nobody asked for.
+        if (pre.ask && !pre.options?.length) pre = { ...pre, text: `${isUnfinished(input.input.type === "text" ? input.input.text : "") ? "I'm listening." : "Hi!"} ${pre.text}`, ...(pre.spoken ? { spoken: `${isUnfinished(input.input.type === "text" ? input.input.text : "") ? "I'm listening." : "Hi!"} ${pre.spoken}` } : {}) };
       } else if (!countAsked && (rejected = (() => { const ra = rejectAsk(raw); return ra ? rejectNamed(ctx, { ...ra, rest: rejectRest(raw, ra.name) }) : undefined; })())) {
         // Round 18 (0007 #8): a dish refused by name comes off (the hero's Not this when it is the hero) and
         // stays out for the thread; already gone: say so, and "recommend me other" shows the next ones.
@@ -929,7 +1002,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // reasons from data on every card, the line names the pick and its top reason. Group cards keep their own
     // flow and get reasons only. "More" batches get reasons against the hero on screen.
     if (reply.options?.length && allergiesConfirmed(customer)) {
-      const listLike = !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
+      const listLike = !t20?.own && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
       if (listLike && reply.options.some((o) => o.group)) {
         reasonsOnly(ctx, reply.options);
         adv(state).list = false;
@@ -941,6 +1014,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         adv(state).list = false;
       }
     }
+
+    // Round 20: a place's dishes say where they are from; the "no offers" line leads its best-value list.
+    if (t20?.prefix && reply.options?.length) reply = { ...reply, text: `${t20.prefix}${/^(?:Try|Go|My|How|Here|Top|Only|Same|Still|The)\b/.test(reply.text) ? reply.text.charAt(0).toLowerCase() + reply.text.slice(1) : reply.text}`, ...(reply.spoken ? { spoken: `${t20.prefix}${/^(?:Try|Go|My|How|Here|Top|Only|Same|Still|The|I'd)\b/.test(reply.spoken) && !/^I'd/.test(reply.spoken) ? reply.spoken.charAt(0).toLowerCase() + reply.spoken.slice(1) : reply.spoken}` } : {}) };
+    // Review r20: "At Smash & Bun: my pick is the Vada Pav Burger" (the place said once, not "from Smash & Bun" again).
+    const atPlace = t20?.prefix?.match(/^At (.+): $/)?.[1];
+    if (atPlace && reply.options?.length) {
+      const once = (t: string) => t.replace(` from ${atPlace}`, "");
+      reply = { ...reply, text: once(reply.text), ...(reply.spoken ? { spoken: once(reply.spoken) } : {}) };
+    }
+    if (t20?.lead) reply = t20.lead(reply);
 
     // Round 9: tweak chips on option replies while the customer has no history; the cards are kept for the next tweak.
     if (reply.options?.length) {
@@ -969,7 +1052,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         if (chips.length) reply = { ...reply, suggestions: chips };
       }
       // Round 16: an answer's chips are Why this? · Show more · one refine; one pick: Why this? · Show 2 others.
-      if (reply.pick && !slotReply && !keepScreen && reply.options?.length) {
+      if (reply.pick && !slotReply && !keepScreen && !t20?.own && reply.options?.length) {
         reply = { ...reply, suggestions: advisorChips(ctx, reply) };
         adv(state).chips = reply.suggestions;
       }
@@ -997,8 +1080,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const trim = (s: string) => s.replace(/^(?:[A-Z][A-Za-z ]*, sure|Under ₹?[\d,]+(?: rupees)?, then)\.\s*/, "");
       reply = { ...reply, text: `${ack} ${trim(reply.text)}`, ...(reply.spoken ? { spoken: `${ack} ${trim(reply.spoken)}` } : {}) };
     }
+    // Round 20 (Sahil's live test): with a bill open, never "Still on…": say the bill is open and how to pay.
+    if (vs.bill && (/^Still on\b/.test(reply.text) || /Tap Order this when you're ready/.test(reply.text)) && !reply.options?.length && !reply.confirmation && !reply.act) {
+      const bc = vs.bill.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
+      const bn = bc ? (mainOf(tools, bc)?.name ?? bc.headline) : undefined;
+      reply = { text: `Your bill${bn ? ` for the ${bn}` : ""} is open. Say "pay" to pay with UPI, or tell me what to change.`, suggestions: ["Pay now", "Change it"] };
+    }
     // Round 19 (decision 0014): the bill stays "open" for pay words until a new list replaces it.
-    if (reply.confirmation) vs.bill = { optionId: reply.act?.kind === "order" ? reply.act.optionId : undefined, turn: talkState.turns ?? 0 };
+    if (reply.confirmation) vs.bill = { optionId: reply.act?.kind === "order" ? reply.act.optionId : vs.bill?.optionId, turn: talkState.turns ?? 0, conf: reply.confirmation };
     else if (reply.options?.length && !keepScreen && !voiceRouted) vs.bill = undefined;
     if (reply.pick && !keepScreen && !voiceRouted) vs.about = undefined;
 
@@ -1009,6 +1098,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (reply.text === talkState.lastText && /^Still on /.test(reply.text)) reply = { ...reply, text: reply.text.replace(/^Still on ([^:]+): want/, "We're still on $1. Want") };
     // Round 19: no reply is ever the reply before it, word for word.
     else if (reply.text === talkState.lastText && reply.text) reply = { ...reply, text: `Same as I said: ${/^(?:The|It|Try|Go|My|How|Here|Yes|No|That|This|There|Nothing|Opening)\b/.test(reply.text) ? reply.text.charAt(0).toLowerCase() + reply.text.slice(1) : reply.text}` };
+    if (allergiesConfirmed(customer)) noteOffer(state, reply);
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;
 
