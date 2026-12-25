@@ -88,6 +88,8 @@ export function parseChatInput(v: unknown): ChatInput {
       return { type: "dismiss", optionId: id(i.optionId, "input.optionId") };
     case "undo_dismiss":
       return { type: "undo_dismiss", optionId: id(i.optionId, "input.optionId") };
+    case "start_fresh":
+      return { type: "start_fresh" };
     case "choose_option":
       return { type: "choose_option", optionId: id(i.optionId, "input.optionId") };
     case "reorder_usual":
@@ -104,6 +106,6 @@ export function parseChatInput(v: unknown): ChatInput {
         ? { type: "first_picks" }
         : { type: "first_picks", excludeDishId: id(i.excludeDishId, "input.excludeDishId") };
     default:
-      throw bad("input.type must be text, choose_option, reorder_usual, remove_dish, tweak, took, first_picks, order_dish, similar, dismiss or undo_dismiss.");
+      throw bad("input.type must be text, choose_option, reorder_usual, remove_dish, tweak, took, first_picks, order_dish, similar, dismiss, undo_dismiss or start_fresh.");
   }
 }

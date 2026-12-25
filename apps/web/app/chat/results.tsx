@@ -214,10 +214,13 @@ function Pick({
   answer,
   fresh,
   flash,
+  ring,
   avoid,
   pickRef,
 }: {
   card: OptionCard;
+  /** Round 13 §4: the agent pointed at this card (2 px accent ring while it is the focus). */
+  ring?: boolean;
   hero?: boolean;
   quote?: CardQuote;
   state: RowState;
@@ -279,7 +282,7 @@ function Pick({
 
   if (hero) {
     return (
-      <article ref={slotRef} className="pick-slot" data-kind="hero" data-option={card.optionId} data-fresh={fresh || undefined} data-flash={flash || undefined} data-swipe={canDismiss || undefined} {...swipe.handlers}>
+      <article ref={slotRef} className="pick-slot" data-kind="hero" data-option={card.optionId} data-fresh={fresh || undefined} data-flash={flash || undefined} data-ring={ring || undefined} data-swipe={canDismiss || undefined} {...swipe.handlers}>
         {field}
         <div ref={swipe.body} key={flip} className="res-hero" data-state={state} data-flip={(flip ?? 0) > 0 || undefined}>
           <button type="button" className="pick-open" onClick={onOpen} onKeyDown={onKey} disabled={soldOut} aria-haspopup="dialog" aria-label={label} />
@@ -318,7 +321,7 @@ function Pick({
   }
 
   return (
-    <article ref={slotRef} className="pick-slot" data-kind="row" data-option={card.optionId} data-fresh={fresh || undefined} data-flash={flash || undefined} data-swipe={canDismiss || undefined} {...swipe.handlers}>
+    <article ref={slotRef} className="pick-slot" data-kind="row" data-option={card.optionId} data-fresh={fresh || undefined} data-flash={flash || undefined} data-ring={ring || undefined} data-swipe={canDismiss || undefined} {...swipe.handlers}>
       {field}
       <div ref={swipe.body} className="res-row" data-state={state}>
         <button type="button" className="pick-open" onClick={onOpen} onKeyDown={onKey} disabled={soldOut} aria-haspopup="dialog" aria-label={label} />
@@ -462,7 +465,13 @@ export function ResultsList({
   headline,
   avoid,
   took,
+  batch,
+  ring,
 }: {
+  /** Round 13 §2: a "more" batch: rows only (the thread has one hero, the first), no header. */
+  batch?: boolean;
+  /** Round 13 §4: the ringed card's optionId. */
+  ring?: string;
   /** Round 12 §4.4: the agent's line ("7 picks for you."), on the header row with the sort. */
   headline?: string;
   /** The customer's own allergens, for the allergy line. */
@@ -488,8 +497,8 @@ export function ResultsList({
   endActions?: ReplyAction[];
 }) {
   const sorted = sortCards(cards, sort, quotes);
-  const hero = sorted[0];
-  const rest = sorted.slice(1);
+  const hero = batch ? undefined : sorted[0];
+  const rest = batch ? sorted : sorted.slice(1);
   const promise = promiseLine(cards);
   const heroGroup = hero ? groupOf(hero) : undefined;
   const party = heroGroup ? partyLine(heroGroup, mealOf(ask)) : null;
@@ -548,7 +557,7 @@ export function ResultsList({
   const suggest = live ? live.suggestions.slice(0, Math.max(0, 4 - chips.length)) : [];
   return (
     <div className="res">
-      {(headline || sorted.length > 1) && (
+      {!batch && (headline || sorted.length > 1) && (
         <div className="res-head">
           {headline ? (
             <div className="res-head__say">
@@ -564,7 +573,7 @@ export function ResultsList({
         </div>
       )}
       {/* A group's party line carries the promise for everyone ("1 veg · all checked"). */}
-      {(party || promise) && (
+      {!batch && (party || promise) && (
         <p className={`res-promise${party ? " res-party num" : ""}`}>
           <CheckMark ok />
           {party ?? promise}
@@ -608,12 +617,13 @@ export function ResultsList({
           answer={live?.answers[hero.optionId]}
           fresh={fresh === hero.optionId}
           flash={flash === hero.optionId}
+          ring={ring === hero.optionId}
         />
-      ) : (
+      ) : batch ? null : (
         <p className="res-none t-voice">None of these. Tell me what you&apos;d like instead.</p>
       )}
       {rest.length > 0 && (
-        <div className="res-rows">
+        <div className="res-rows" data-batch={batch || undefined}>
           {rest.map((c) => (
             <Pick
               key={c.optionId}
@@ -625,6 +635,7 @@ export function ResultsList({
               answer={live?.answers[c.optionId]}
               fresh={fresh === c.optionId}
               flash={flash === c.optionId}
+              ring={ring === c.optionId}
               avoid={avoid}
               pickRef={(el) => {
                 if (el) rowEls.current.set(c.optionId, el);

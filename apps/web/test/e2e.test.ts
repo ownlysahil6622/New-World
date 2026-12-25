@@ -747,3 +747,102 @@ test("round 11: a dish question from an open sheet gets a direct answer about th
   const named = await ok<ChatResponse>("POST", "/api/chat", { customerId: CUSTOMER, conversationId: r.conversationId, input: { type: "text", text: "is dal makhani spicy?" } });
   assert.ok(named.reply.answer || named.reply.text.length > 0, "a named dish question gets an answer");
 });
+
+// ---------- Round 13: a conversation that keeps the thread (decision 0010, round13-conversation-spec.md) ----------
+
+const isBiryani = (o: { headline: string; dishes: { name: string }[] }) => /biryani/i.test(`${o.headline} ${o.dishes.map((d) => d.name).join(" ")}`);
+/** Spec §1 rule 7 / decision 0010 §3: every reply ends with somewhere to go; never the generic fallback in a thread. */
+function assertForward(r: ChatResponse["reply"], at: string) {
+  assert.ok(!/I can help you order food/i.test(r.text), `${at}: never the generic fallback in a thread: ${r.text}`);
+  assert.ok(r.options?.length || r.confirmation || (r.suggestions?.length ?? 0) >= 2 || r.actions?.length, `${at}: ends with a way on (chips, cards or actions)`);
+  assert.ok((r.suggestions?.length ?? 0) <= 4, `${at}: at most 4 chips`);
+}
+
+test("round 13: biryani → 3 more appended → which is best → highlighted close → Order → the bill equals the close", async () => {
+  await req("POST", "/api/dev/reset");
+  // A non-veg demo customer: enough biryanis near them for a second page.
+  const C = "cus_demo2";
+  const say = (conversationId: string | undefined, text: string) => ok<ChatResponse>("POST", "/api/chat", { customerId: C, ...(conversationId && { conversationId }), input: { type: "text", text } });
+
+  // 1. The first list opens a thread the anchor can show.
+  const r1 = await say(undefined, "show me biryani");
+  const cid = r1.conversationId;
+  const page0 = r1.reply.options ?? [];
+  assert.ok(page0.length >= 2, `a biryani list: ${r1.reply.text}`);
+  for (const o of page0) assert.ok(isBiryani(o), `page 0 keeps to biryani: ${o.headline}`);
+  assert.equal(r1.reply.thread?.dishWord, "biryani", "the thread anchor's dish word");
+  assert.ok(r1.reply.thread?.facets.some((f) => f.key === "dish"), "the anchor has a dish facet");
+  assertForward(r1.reply, "list");
+
+  // 2. "show me 3 more": appended, never a repeat, never another food, never the generic fallback.
+  const r2 = await say(cid, "show me 3 more");
+  assertForward(r2.reply, "more");
+  assert.ok(r2.reply.more, `the reply says it is a "more" batch: ${r2.reply.text}`);
+  assert.equal(r2.reply.more.requested, 3, "3 asked for");
+  const page1 = r2.reply.options ?? [];
+  assert.equal(page1.length, r2.reply.more.added, "the batch is what was added");
+  assert.ok(page1.length >= 1 && page1.length <= 3, `1–3 more biryanis (this customer has more than one page): ${r2.reply.text}`);
+  const seen = new Set(page0.flatMap((o) => o.dishes.map((d) => d.dishId)));
+  for (const o of page1) {
+    assert.ok(isBiryani(o), `more keeps to biryani: ${o.headline}`);
+    assert.ok(!o.dishes.some((d) => seen.has(d.dishId) && /biryani/i.test(d.name)), `no repeats: ${o.headline}`);
+    assertBill(o.bill);
+  }
+  assert.ok(!/nothing with biryani fits/i.test(r2.reply.text), "never contradicts the list it just showed");
+  assert.equal(r2.reply.thread?.dishWord, "biryani", "still on biryani");
+
+  // 3. "which is best for me?": one card already on screen, ringed, with the confidence close.
+  const r3 = await say(cid, "which is best for me?");
+  assertForward(r3.reply, "best");
+  assert.ok(!r3.reply.options?.length, `no new list: ${r3.reply.text}`);
+  const onScreen = [...page0, ...page1];
+  const hi = r3.reply.highlight;
+  assert.ok(hi && onScreen.some((o) => o.optionId === hi), `highlights a card on screen: ${hi}`);
+  const close = r3.reply.close;
+  assert.ok(close, `the confidence close: ${r3.reply.text}`);
+  const picked = onScreen.find((o) => o.optionId === hi)!;
+  assert.ok(picked.dishes.some((d) => d.dishId === close.dishId), "the close is about the highlighted card");
+  assert.ok(Number.isInteger(close.totalPaise) && close.totalPaise > 0 && close.totalPaise % 100 === 0, "the close's ₹ is a whole-rupee quote");
+  assert.ok(close.line.includes(`₹${(close.totalPaise / 100).toLocaleString("en-IN")}`), `the close line says the quoted total: ${close.line}`);
+  assert.ok(r3.reply.actions?.some((a) => a.input?.type === "order_dish"), "Order this is offered");
+  assert.ok(!r3.reply.confirmation, "no bill before the customer taps Order");
+
+  // 4. Order (the pinned primary on the close): the bill opens at exactly the close's total. Never pays.
+  const r4 = await ok<ChatResponse>("POST", "/api/chat", { customerId: C, conversationId: cid, input: { type: "order_dish", dishId: close.dishId, qty: close.qty } });
+  const card = r4.reply.confirmation;
+  assert.ok(card, "Order opens the bill");
+  assertBill(card.bill);
+  assert.equal(card.bill.grandTotalPaise, close.totalPaise, "the bill's total equals the close's quoted total");
+  assert.equal(card.lines.find((l) => l.dishId === close.dishId)?.qty, close.qty, "the same dish and quantity");
+  const { order } = await ok<GetOrderResponse>("GET", `/api/orders/${card.orderId}?customerId=${C}`);
+  assert.notEqual(order.status, "paid", "only the Pay tap confirms");
+  await req("POST", "/api/dev/reset");
+});
+
+test("round 13: ✕ Start fresh reaches the agent; the next message starts clean", async () => {
+  await req("POST", "/api/dev/reset");
+  const C = "cus_demo2";
+  const send = (conversationId: string | undefined, input: unknown) => ok<ChatResponse>("POST", "/api/chat", { customerId: C, ...(conversationId && { conversationId }), input });
+  const r1 = await send(undefined, { type: "text", text: "show me biryani" });
+  const cid = r1.conversationId;
+  assert.equal(r1.reply.thread?.dishWord, "biryani");
+  const f = await send(cid, { type: "start_fresh" });
+  assert.equal(f.reply.thread, null, "the thread ends");
+  const m = await send(cid, { type: "text", text: "show me 3 more" });
+  assert.ok(!m.reply.options?.length && !m.reply.more, `nothing to add to after a fresh start: ${m.reply.text}`);
+  assert.ok(!/biryani/i.test(m.reply.text), `the old thread is gone: ${m.reply.text}`);
+  const bad = await req("POST", "/api/chat", { customerId: C, conversationId: cid, input: { type: "start_fresh_nope" } });
+  assert.equal(bad.status, 400);
+  await req("POST", "/api/dev/reset");
+});
+
+test("round 13: the UI has no sideways chip rows and no pinned quick-reply row", () => {
+  const css = readFileSync(new URL("../app/chat/chat.css", import.meta.url), "utf8");
+  const chat = readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
+  assert.ok(!/className="quick"/.test(chat), "the pinned .quick chip row is gone");
+  for (const sel of [".chiprow--scroll", ".res-tweaks", ".replychips"]) {
+    const rules = [...css.matchAll(new RegExp(`${sel.replace(".", "\\.")}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1]!);
+    assert.ok(rules.length, `${sel} is styled`);
+    for (const r of rules) assert.ok(!/overflow-x:\s*auto|flex-wrap:\s*nowrap/.test(r), `${sel} never scrolls sideways`);
+  }
+});

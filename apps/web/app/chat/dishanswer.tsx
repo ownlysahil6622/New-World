@@ -27,6 +27,7 @@ export function DishAnswerCard({
   info,
   quote,
   actions,
+  dishId,
   avoid,
   live,
   busy,
@@ -37,6 +38,7 @@ export function DishAnswerCard({
   info?: DishCardInfo;
   quote?: DishCardQuote;
   actions?: ReplyAction[];
+  dishId?: string;
   avoid?: string[];
   /** The newest answer: its card can be dismissed and its chips work. */
   live: boolean;
@@ -50,7 +52,12 @@ export function DishAnswerCard({
   }
   const food = foodLine([{ description: info.description, spiceLevel: info.spiceLevel, serves: info.serves, qty: 1 }], CLAUSE_MAX.card);
   const allergy = allergyLineOf([{ allergens: info.allergens }], avoid);
-  const next = followUpOf(actions);
+  // Every next step the agent offered, up to 3. A plain "order 1 of this dish" is left out:
+  // the pinned primary already does that. "2 of these, ₹431" or a serves-2 dish stay.
+  const steps = (actions ?? [])
+    .filter((x) => x.input && !(x.input.type === "order_dish" && x.input.dishId === dishId && (x.input.qty ?? 1) === 1))
+    .slice(0, 3);
+  const next = steps.length ? undefined : followUpOf(actions);
   return (
     <div className="dishanswer">
       <article className="res-hero" aria-label={`${info.name} from ${info.restaurantName}`}>
@@ -82,6 +89,11 @@ export function DishAnswerCard({
       </article>
       {live && (
         <div className="res-tweaks" role="group" aria-label="Change this">
+          {steps.map((s) => (
+            <button key={s.label} type="button" className="chip chip--btn" disabled={busy} onClick={() => onAction(s)}>
+              {s.label}
+            </button>
+          ))}
           {next && (
             <button type="button" className="chip chip--btn" disabled={busy} onClick={() => onAction(next)}>
               {next.label}

@@ -210,7 +210,7 @@ export function languageContext(tools: GuardedTools): LanguageContext {
 const ANCHOR_COURSES: Course[] = ["main", "combo", "rice"];
 const ALL_COURSES: Course[] = ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"];
 
-interface Candidate {
+export interface Candidate {
   restaurantId: string;
   restaurantName: string;
   /** `side` marks bread/rice added so the meal is complete; it does not count as feeding anyone. */
@@ -358,7 +358,15 @@ export interface Plan {
   alternates?: Candidate[];
   /** The customer named exact dishes and quantities: no list, at most two places that have them. */
   exact?: boolean;
+  /**
+   * Round 13: every candidate that fits, across all kitchens, best first. The thread's pool for "more"
+   * (decision 0010 §2.1): the same checks as the list, just not cut to one or two per kitchen.
+   */
+  all?: Candidate[];
 }
+
+/** Round 13: the plan behind the cards of the last planned reply, per conversation (not persisted). */
+export const lastPlans = new WeakMap<object, Plan>();
 
 /** The main dishes of a candidate, ignoring sides and quantities. */
 function mainKey(c: Candidate): string {
@@ -443,7 +451,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
 
   if (req.exact?.length) {
     const exact = exactCandidates(ctx, req, byRest);
-    if (exact.length) return { req, people, candidates: exact, restaurantIds, exact: true };
+    if (exact.length) return { req, people, candidates: exact, restaurantIds, exact: true, all: exact };
   }
 
   // "Too spicy" on the door moment aims one step milder (and never raises the cap); "too bland" one step hotter.
@@ -497,6 +505,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const sharedOk = (h: DishHit) => parts.every((p) => (!(p.diet === "veg" || p.jain || p.vegan) || h.dish.diet === "veg") && (!p.jain || isJain(h)) && (!p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg")));
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
+  const all: Candidate[] = [];
   let loved: Candidate | undefined;
   const askWords = [...new Set([...req.keywords, ...forms])].filter((k) => k.length > 2);
   const linesFit = (lines: Lines) =>
@@ -646,6 +655,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       scored.push(cand);
       if (!best || score > best.score) best = cand;
     }
+    all.push(...scored);
     for (const c of scored) {
       if (!c.lines.some((l) => !l.side && lovedNote(notes, l.hit.dish.id))) continue;
       if (!loved || c.score > loved.score) loved = c;
@@ -663,12 +673,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   }
   candidates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
   alternates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
+  all.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
   if (req.fastest) {
     const fast = fastestOnly(ctx, hits, candidates);
     const ids = new Set(fast.map((c) => c.restaurantId));
-    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds, loved: loved && ids.has(loved.restaurantId) ? loved : undefined };
+    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds, loved: loved && ids.has(loved.restaurantId) ? loved : undefined, all: all.filter((c) => ids.has(c.restaurantId)) };
   }
-  return { req, people, candidates, alternates, restaurantIds, loved };
+  return { req, people, candidates, alternates, restaurantIds, loved, all };
 }
 
 /**
@@ -771,36 +782,8 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
   }
   /** Quote one candidate into a card, or undefined when any last check fails. */
   const make = (c: Candidate, n: number): OptionCard | undefined => {
-    // Last check before a card exists, whatever produced the candidate.
-    if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) return undefined;
-    let q: Quote;
-    try {
-      const cart = tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })));
-      q = tools.quote(cart.id);
-    } catch {
-      return undefined;
-    }
-    if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) return undefined;
-    // Round 8: a group card says who each dish is for, and passes the service's hard gate first.
-    let group: OptionCard["group"];
-    const parts = plan.req.parts ?? [];
-    if (parts.length && plan.people >= GROUP_MIN && plan.people <= GROUP_MAX) {
-      const { diners } = groupDiners(parts, plan.people);
-      group = buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, plan.people, q, plan.req.budgetPaise);
-      // A diet need makes the gate mandatory; spice-only parts ("mild for the kids") show without it.
-      if (!group && hasDietNeed(parts)) return undefined;
-    } else if (hasDietNeed(parts)) return undefined; // a diet need outside 2-6 is never shown unchecked
-    used.set(c.restaurantId, n + 1);
-    const mains = c.lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
-    const spice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / Math.max(1, mains.length);
-    const extra: string[] = [];
-    if (usualRests.has(c.restaurantId)) extra.push("a place you order from");
-    else if (c.lines[0]!.hit.distanceKm <= 2) extra.push(`${c.lines[0]!.hit.distanceKm} km away`);
-    const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, plan.people), whyFor(q, spice, extra, !!plan.req.spice));
-    if (group) {
-      card.group = group;
-      tools.state.options.get(card.optionId)!.group = group;
-    }
+    const card = quoteCandidate(tools, plan, c, usualRests);
+    if (card) used.set(c.restaurantId, n + 1);
     return card;
   };
   for (const c of order) {
@@ -836,6 +819,42 @@ export function quoteTopOptions(tools: GuardedTools, plan: Plan, max = 2, exclud
     }
   }
   return cards;
+}
+
+/**
+ * Round 13: quotes one planned candidate into a card (the same checks and words as the list), or
+ * undefined when a last check fails. Used by the list and by the thread's "more".
+ */
+export function quoteCandidate(tools: GuardedTools, plan: Plan, c: Candidate, usualRests = new Set(tools.getUsuals().map((u) => u.restaurantId))): OptionCard | undefined {
+  if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) return undefined;
+  let q: Quote;
+  try {
+    const cart = tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })));
+    q = tools.quote(cart.id);
+  } catch {
+    return undefined;
+  }
+  if (plan.req.budgetPaise && q.bill.grandTotalPaise > plan.req.budgetPaise) return undefined;
+  // Round 8: a group card says who each dish is for, and passes the service's hard gate first.
+  let group: OptionCard["group"];
+  const parts = plan.req.parts ?? [];
+  if (parts.length && plan.people >= GROUP_MIN && plan.people <= GROUP_MAX) {
+    const { diners } = groupDiners(parts, plan.people);
+    group = buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, plan.people, q, plan.req.budgetPaise);
+    // A diet need makes the gate mandatory; spice-only parts ("mild for the kids") show without it.
+    if (!group && hasDietNeed(parts)) return undefined;
+  } else if (hasDietNeed(parts)) return undefined; // a diet need outside 2-6 is never shown unchecked
+  const mains = c.lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
+  const spice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / Math.max(1, mains.length);
+  const extra: string[] = [];
+  if (usualRests.has(c.restaurantId)) extra.push("a place you order from");
+  else if (c.lines[0]!.hit.distanceKm <= 2) extra.push(`${c.lines[0]!.hit.distanceKm} km away`);
+  const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, plan.people), whyFor(q, spice, extra, !!plan.req.spice));
+  if (group) {
+    card.group = group;
+    tools.state.options.get(card.optionId)!.group = group;
+  }
+  return card;
 }
 
 const COURSE_ORDER: Course[] = ["combo", "main", "rice", "starter", "side", "bread", "dessert", "drink"];
@@ -1094,6 +1113,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
 
   tools.state.lastRequest = parsed;
   const plan = planCandidates(ctx, parsed);
+  lastPlans.set(tools.state, plan);
   const different = parsed.different;
   const exclude = new Set<string>();
   if (different) {
@@ -1140,6 +1160,11 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
       const o2 = quoteTopOptions(tools, p2, max, exclude);
       if (o2.length) {
         options = o2;
+        // Round 13: the cards are the wider ask, so the thread ("more", counts) follows what was shown.
+        // The anchor names what is shown ("medium"), not the ask that missed: aim at the step we moved to.
+        const shownReq = { ...p2.req, spice: { ...wider, target: (wider.max > s.max ? wider.max : wider.min) as typeof s.target } } as ParsedRequest;
+        tools.state.lastRequest = shownReq;
+        lastPlans.set(tools.state, { ...p2, req: shownReq });
         const these = o2.length === 1 ? "this is" : "these are";
         spiceNote = wider.max > s.max ? ` Nothing like it was milder, so ${these} medium spice.` : ` Nothing like it was hotter, so ${these} a notch milder.`;
       }

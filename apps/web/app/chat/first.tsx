@@ -58,39 +58,71 @@ const SPICES: Array<[SpiceLevel, string]> = [
   [3, "Hot"],
 ];
 
-/** Edit what "I took": four fields, then Done re-runs the request with them. Nothing is saved here. */
+/**
+ * Edit what "I took": four fields, then Done re-runs the request with them. Nothing is saved here.
+ * Round 13 §3: opened from the thread anchor it is "What we're looking for", with a Dish field first and
+ * Start fresh in the footer (Cancel moves to the sheet's close).
+ */
 export function TookSheet({
   took,
   profileDiet,
   onDone,
   onClose,
+  dish,
+  onFresh,
 }: {
   took: TookLine;
   profileDiet: DietChoice;
-  onDone: (fields: TookLine["fields"]) => void;
+  onDone: (fields: TookLine["fields"] & { dish?: string }) => void;
   onClose: () => void;
+  /** Round 13: the thread's dish ("biryani"); the Dish field shows when this is set (even to ""). */
+  dish?: string;
+  onFresh?: () => void;
 }) {
   const [f, setF] = useState<TookLine["fields"]>({ ...took.fields });
+  const [d, setD] = useState(dish ?? "");
+  const thread = dish !== undefined;
   const diets = STRICTER[profileDiet];
   const budgets = f.budgetPaise && !BUDGETS.includes(f.budgetPaise) ? [...BUDGETS, f.budgetPaise].sort((a, b) => a - b) : BUDGETS;
   const spice = f.spice === undefined ? undefined : f.spice <= 1 ? 1 : f.spice >= 3 ? 3 : 2;
   const people = f.people ?? 1;
   return (
     <Sheet
-      title="What I took"
+      title={thread ? "What we're looking for" : "What I took"}
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn--solid" onClick={() => onDone(f)}>
+          <button type="button" className="btn btn--solid" onClick={() => onDone(thread ? { ...f, dish: d } : f)}>
             Done
           </button>
-          <button type="button" className="btn--text" onClick={onClose}>
-            Cancel
-          </button>
+          {thread && onFresh ? (
+            <button type="button" className="btn--text ink2" onClick={onFresh}>
+              Start fresh
+            </button>
+          ) : (
+            <button type="button" className="btn--text" onClick={onClose}>
+              Cancel
+            </button>
+          )}
         </>
       }
     >
       <p className="t-caption ink3">For this order. Allergies stay as you told us.</p>
+      {thread && (
+        <div className="setup__q">
+          <label className="t-headline" htmlFor="thread-dish">
+            Dish
+          </label>
+          <div className="field-clear">
+            <input id="thread-dish" className="well" type="text" value={d} placeholder="Anything" onChange={(e) => setD(e.target.value)} autoComplete="off" />
+            {d && (
+              <button type="button" className="field-clear__x" aria-label="Clear the dish" onClick={() => setD("")}>
+                <span aria-hidden="true">✕</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <fieldset className="setup__q">
         <legend className="t-headline">Diet</legend>
         <div className="opts opts--diet">

@@ -603,6 +603,45 @@ export interface AgentReply {
   replaces?: string;
   /** Round 11 (§2.4): undo for the latest dismissal. Valid until the next input of any other type. */
   undo?: { optionId: string; label: string };
+  /**
+   * Round 13 (decision 0010 §2.3): the optionId of a card already on screen that this reply points at
+   * ("which is less spicy?"). Ring that card and scroll it into view. Never a new card.
+   */
+  highlight?: string;
+  /**
+   * Round 13 (decision 0010 §4): the confidence close. One summary line built from dish fields and a fresh
+   * quote, e.g. "Paneer Biryani, Behrouz · veg, no nuts listed · medium (2 of 4) · serves 1 · ₹289 all in · 30 min".
+   * Shown as one compact row above the "Order this" action (in `actions`). `quoteId` is the quote the ₹ came from.
+   */
+  close?: ConfidenceClose;
+  /**
+   * Round 13: what we're still looking for (the top-bar anchor). Set on every reply while a thread is
+   * open; `null` when the thread was cleared this turn; absent when there was never one.
+   */
+  thread?: ThreadAnchor | null;
+  /** Round 13: set on a "more" reply (a batch appended under the list, or the honest "that's all"). */
+  more?: { requested: number; added: number; totalNearby: number };
+}
+
+/** Round 13: see AgentReply.close. Every number comes from the quote `quoteId`; the bill uses the same quote. */
+export interface ConfidenceClose {
+  dishId: string;
+  restaurantId: string;
+  qty: number;
+  /** "Paneer Tikka Biryani, Saffron Handi Biryani · veg, no peanuts listed · medium (2 of 4) · serves 1 · ₹368 all in · 35 min" */
+  line: string;
+  quoteId: string;
+  /** The quote's grandTotalPaise. Equals the bill's hero total for this order. */
+  totalPaise: number;
+  /** The quote's ETA, minutes (min and max as on the quote). */
+  eta: { minMinutes: number; maxMinutes: number };
+}
+
+/** Round 13: the thread anchor. Facets in display order; allergies never appear. */
+export interface ThreadAnchor {
+  /** "biryani", "light food": the thread's dish word, singular, lower case. */
+  dishWord: string;
+  facets: Array<{ key: "dish" | "diet" | "budget" | "spice" | "people"; label: string }>;
 }
 
 // ---------- Round 11: dish answers and "Not this" (decision 0007) ----------
@@ -894,7 +933,13 @@ export type ChatInput =
   /** Round 11: "Not this" button or swipe left. Handled in code, no model. */
   | { type: "dismiss"; optionId: string }
   /** Round 11: Undo on "Removed · Undo". Only the latest dismissal, until the next other input. */
-  | { type: "undo_dismiss"; optionId: string };
+  | { type: "undo_dismiss"; optionId: string }
+  /**
+   * Round 13: ✕ "Start fresh" on the thread anchor. The agent drops the thread (what we're looking for,
+   * pages, focus, offers, the last request and the cards on screen) and replies with `thread: null`.
+   * Diet, allergies said in chat and dismissals stay for the whole conversation. Handled in code, no model.
+   */
+  | { type: "start_fresh" };
 
 export interface ChatRequest {
   customerId: string;
