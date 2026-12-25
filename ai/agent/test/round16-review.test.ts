@@ -70,8 +70,9 @@ test("the hero earns trust: 'a burger' leads with the strongest-trust card the r
   }
   // The rule is stable: running it again on the answer keeps the hero.
   assert.equal(trustFirst(tools, cards, burger)[0], hero);
-  // When the hero is top rated nearby, the line says so with the sample label.
-  if (hero.reasons?.some((x) => x.kind === "top_nearby")) assert.match(r.text, /top-rated burger near you \(sample ratings\)/);
+  // When the hero is top rated nearby, the line says so (round 18: no sample label in the sentence; the UI footnote says it).
+  if (hero.reasons?.some((x) => x.kind === "top_nearby")) assert.match(r.text, /top-rated burger near you|the highest for a burger near you/);
+  assert.doesNotMatch(r.text, /sample/);
   // Every card says why (at least one reason from data).
   for (const c of cards) assert.ok((c.reasons?.length ?? 0) > 0, c.headline);
   // "Which one should I try?" picks the same hero, and says two reasons.

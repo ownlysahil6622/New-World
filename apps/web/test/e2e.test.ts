@@ -869,3 +869,22 @@ test("round 15: Koramangala only, so the UI never offers an area choice (decisio
   // Round 16 §8: the home moment that said "to {area}" is deleted; the order card still shows the place.
   assert.ok(/to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
 });
+
+test("round 18 review: after a refusal the hero shown is reply.pick (the card the line names); a search in the thread is a new answer", async () => {
+  const { inDisplayOrder, isOwnAnswer } = await import("../app/chat/display.ts");
+  await req("POST", "/api/dev/reset");
+  const C = "cus_demo2";
+  const send = (conversationId: string | undefined, text: string) => ok<ChatResponse>("POST", "/api/chat", { customerId: C, ...(conversationId && { conversationId }), input: { type: "text", text } });
+  const r1 = await send(undefined, "Okay, I would like to have a burger today, veg burger");
+  const cid = r1.conversationId;
+  await send(cid, "Why are you recommending me Kanda Bhaji burger?");
+  const no = await send(cid, "Okay, I don't want Kanda Bhaji burger. Can you recommend me more?");
+  assert.ok(no.reply.pick, no.reply.text);
+  const shown = inDisplayOrder(no.reply).options!;
+  assert.equal(shown[0]!.optionId, no.reply.pick, "the hero on screen is the pick");
+  assert.ok(no.reply.text.includes(shown[0]!.dishes[0]!.name), `the line names the hero: ${no.reply.text} / ${shown[0]!.dishes[0]!.name}`);
+  const q = await send(cid, "Okay, any paneer burger that you have?");
+  assert.match(q.reply.text, /^Yes, /);
+  assert.ok(!q.reply.more && isOwnAnswer(q.reply), "a search renders as its own answer (line, hero, N more), never a batch");
+  await req("POST", "/api/dev/reset");
+});

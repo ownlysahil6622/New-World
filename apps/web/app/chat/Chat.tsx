@@ -12,6 +12,7 @@ import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { BillSheet, TrackingView, type CardQuote, type ConfirmState } from "./parts";
 import { nameOf, promiseLine, type DismissVia } from "./results";
 import { TrustSheet } from "./trust";
+import { inDisplayOrder, isOwnAnswer } from "./display";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -251,6 +252,8 @@ export default function Chat() {
   const [sayingLine, setSayingLine] = useState("");
   /** Round 16 §1: the mood chip tapped on the cold start, while its answer loads. */
   const [moodPicked, setMoodPicked] = useState<string | undefined>(undefined);
+  /** Round 18: the big mic breathes until the first tap on it (sending anything leaves the cold start too). */
+  const [micTried, setMicTried] = useState(false);
   const [explore, setExplore] = useState<ExploreView | null>(null);
   const [cart, setCartState] = useState<Cart | null>(null);
   const [shopBusy, setShopBusy] = useState(false);
@@ -921,7 +924,23 @@ export default function Chat() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const bar = (document.querySelector(".app > .top") as HTMLElement | null)?.getBoundingClientRect().bottom ?? 64;
     const clear = Math.max(bar, el.getBoundingClientRect().top) + 8;
-    const to = Math.min(el.scrollTop + target.getBoundingClientRect().top - clear, el.scrollHeight - el.clientHeight);
+    const topOf = (node: Element) => el.scrollTop + node.getBoundingClientRect().top - clear;
+    let want = topOf(target);
+    // Round 18: an answer with cards has landed. Its pick and the next two must be on screen together:
+    // keep "your words" on top if everything fits, else the reply line, else the hero itself.
+    const answer = fresh.some((m) => m.kind === "options") ? ([...el.querySelectorAll(".adv")].pop() as HTMLElement | undefined) : undefined;
+    if (answer) {
+      const above = (document.querySelector(".above") as HTMLElement | null)?.getBoundingClientRect().top ?? Infinity;
+      const floor = Math.min(el.getBoundingClientRect().bottom, above) - 8;
+      const rows = answer.querySelectorAll(".adv-row");
+      const last = rows[Math.min(1, rows.length - 1)] ?? answer.querySelector(".adv-slot") ?? answer;
+      const need = el.scrollTop + last.getBoundingClientRect().bottom; // in scroll coordinates
+      const room = floor - clear;
+      const fits = (top: number) => need - top <= room + 1;
+      const candidates = [want, answer.querySelector(".adv-line"), answer.querySelector(".adv-slot")].map((c) => (typeof c === "number" ? c : c ? topOf(c) : NaN)).filter((n) => !Number.isNaN(n));
+      want = candidates.find((c) => c >= want - 1 && fits(c)) ?? candidates[candidates.length - 1] ?? want;
+    }
+    const to = Math.min(want, el.scrollHeight - el.clientHeight);
     if (to > el.scrollTop + 1) el.scrollTo({ top: to, behavior: reduce ? "auto" : "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [msgs]);
@@ -943,7 +962,9 @@ export default function Chat() {
 
   // ---------- Agent turn ----------
   const renderReply = useCallback(
-    (reply: AgentReply, fromText: boolean) => {
+    (reply0: AgentReply, fromText: boolean) => {
+      // Round 18 review: the hero is always reply.pick (the card the line names), whatever the wire order.
+      const reply = inDisplayOrder(reply0);
       const out: NewMsg[] = [];
       // Steve: if the customer spoke, the agent answers out loud (short line only; payment is still a tap).
       const spokeToUs = byVoiceNext.current;
@@ -1303,7 +1324,12 @@ export default function Chat() {
         if (viaVoice) speakAnswer(r.text);
         return;
       }
-      // Not on screen (or not an answer): the conversation, like any other turn.
+      // Not on screen (or not an answer): the conversation, like any other turn. New cards (a search, a why
+      // about the sheet's dish) close the sheet so they are seen.
+      if (r.options?.length) setTrust(null);
+      // Round 18 review: a question that became a conversation turn is now the last request (it used to keep
+      // the one before, so "…recommend me more?" made the next search read as a "more" batch).
+      lastRequest.current = text;
       clearChips();
       push({ kind: "you", text, state: "sent" });
       byVoiceNext.current = viaVoice;
@@ -1423,9 +1449,11 @@ export default function Chat() {
     patch(msgId, "options", (o) => {
       // Round 16 §6: the agent sent the whole new answer (a new pick and its runner-ups): it takes the slot.
       if (wasHero && r.pick && r.options && r.options.length > 1) {
-        hero = r.options[0];
+        // The wire puts the fresh card first (0007 + 0013); the display order is pick, then runnerUps.
+        const shownCards = inDisplayOrder(r).options!;
+        hero = shownCards[0];
         return {
-          cards: r.options,
+          cards: shownCards,
           pick: r.pick,
           shown: Math.min(Math.max(o.shown ?? 3, 1), r.options.length),
           fresh: undefined,
@@ -2269,13 +2297,22 @@ export default function Chat() {
         break;
       }
     }
-  // "Ratings are sample data." once per thread's list, under its last batch.
+  // Round 18: "Ratings are sample data." once under each answer (the answer and its "Show more" batches),
+  // under the last of them. The reply's own words never say it.
   const sampleAfter = new Set<number>();
   msgs.forEach((m, i) => {
     if (m.kind !== "options") return;
-    const group = msgs.filter((x, j): x is OptionsMsg => x.kind === "options" && (j === i || (!!m.threadId && x.threadId === m.threadId && (j > i ? !!x.batch : !!m.batch))));
-    const later = msgs.some((x, j) => j > i && x.kind === "options" && x.batch && !!m.threadId && x.threadId === m.threadId);
-    if (!later && group.some((x) => visibleCards(x).some((c) => c.social?.rating !== undefined))) sampleAfter.add(i);
+    let start = i;
+    if (m.batch) for (let j = i - 1; j >= 0; j--) {
+      const x = msgs[j]!;
+      if (x.kind !== "options" || (m.threadId && x.threadId !== m.threadId)) continue;
+      start = j;
+      if (!x.batch) break;
+    }
+    const nextOwn = msgs.findIndex((x, j) => j > i && x.kind === "options" && (!m.threadId || x.threadId === m.threadId));
+    if (nextOwn >= 0 && (msgs[nextOwn] as OptionsMsg).batch) return;
+    const block = msgs.slice(start, i + 1).filter((x): x is OptionsMsg => x.kind === "options");
+    if (block.some((x) => visibleCards(x).some((c) => c.social?.rating !== undefined))) sampleAfter.add(i);
   });
   // The latest batch carries the list end ("Show 3 more").
   const lastBatch = live ? Math.max(...liveIdx) : -1;
@@ -2384,7 +2421,7 @@ export default function Chat() {
     const vis = visibleCards(m);
     const st = (c: OptionCard) => ({ chosen: m.chosenId === c.optionId, dimmed: !!m.chosenId && m.chosenId !== c.optionId, soldOut: m.soldOutId === c.optionId });
     const row = (c: OptionCard) => (
-      <RunnerRow key={c.optionId} card={c} quote={m.quotes?.[c.optionId]} live={lv && { ...lv, onPromote: (x) => promote(m.id, x), onOrder: (x) => void choose(m.id, x) }} avoid={customer?.tasteProfile.allergens} answer={lv?.answers[c.optionId] ?? answers[`opt:${c.optionId}`]} {...st(c)} />
+      <RunnerRow key={c.optionId} card={c} quote={m.quotes?.[c.optionId]} live={lv && { ...lv, onPromote: (x) => promote(m.id, x), onOrder: (x) => void choose(m.id, x) }} avoid={customer?.tasteProfile.allergens} answer={lv?.answers[c.optionId] ?? answers[`opt:${c.optionId}`]} onOpen={() => openTrust(m.id, c)} {...st(c)} />
     );
     if (m.batch) return <div className="adv-rows adv-rows--more">{vis.map(row)}</div>;
     const hero = vis[0];
@@ -2416,6 +2453,7 @@ export default function Chat() {
             avoid={customer?.tasteProfile.allergens}
             answer={lv?.answers[hero.optionId]}
             fresh={m.heroKey}
+            onOpen={() => openTrust(m.id, hero)}
             {...st(hero)}
           />
         ) : (
@@ -2423,7 +2461,7 @@ export default function Chat() {
         )}
         {rows.length > 0 && (
           <>
-            <p className="adv-or">Or</p>
+            <p className="adv-or">{rows.length} more</p>
             <div className="adv-rows">{rows.map(row)}</div>
           </>
         )}
@@ -2498,8 +2536,9 @@ export default function Chat() {
               picked={moodPicked}
               busy={busy || !customer}
               onMood={pickMood}
-              onMic={voiceOk ? () => (voice.listening ? voice.stop() : startVoice("tap")) : undefined}
+              onMic={voiceOk ? () => (setMicTried(true), voice.listening ? voice.stop() : startVoice("tap")) : undefined}
               listening={voice.listening}
+              invite={!micTried && !moodPicked}
             >
               {me?.kind === "demo" && customer && (
                 <p className="t-caption ink3 home__who">
@@ -2875,7 +2914,7 @@ const MORE_WORDS = /\b(more|aur|else|other options|others)\b/i;
 function isMoreBatch(r: Reply13, cur: ThreadView | null, all: Msg[], said: string): boolean {
   if (!cur) return false;
   if (r.more || r.kind === "more") return !!r.options?.length;
-  if (r.kind) return false;
+  if (r.kind || isOwnAnswer(r)) return false;
   if (r.thread && r.thread.dishWord !== cur.dish) return false;
   if (!MORE_WORDS.test(said)) return false;
   const shown = new Set(all.flatMap((m) => (m.kind === "options" && m.threadId === cur.id ? m.cards.map((c) => c.optionId) : [])));
@@ -2987,6 +3026,8 @@ function nowParam(): Date | undefined {
 
 /** Round 16: questions for the advisor itself ("which one should I try?", "why this?"), never a dish question. */
 function isAdvisorAsk(t: string): boolean {
+  // Round 18 review: why / "any paneer burger?" / "I don't want the X" with a sheet open are routed by the agent
+  // (agent/src/index.ts), which keeps the sheet's card for a why and leaves "any nuts in it?" about the dish.
   return /\b(which (one|of these|of them|should|would)|which \w+ should|your pick|you pick|pick one|recommend|just give me one|what'?s (the )?best|best for me|why this|show \d+ (others?|more)|show more)\b/i.test(t);
 }
 
@@ -2998,7 +3039,7 @@ function visibleCards(m: OptionsMsg): OptionCard[] {
 /** "Andhra one", "the Meghana's one": a restaurant or dish word, 4+ letters, in a short utterance. */
 /** Words that make a typed line a new request rather than a pick from the cards on screen. */
 function isFreshAsk(t: string): boolean {
-  return /\b(food|something|anything|under|below|budget|for \d|for (two|three|four|five|six)|order|want|need|get me|show me|give me|craving|veg|vegan|jain|spicy|cheap|cheaper|dinner|lunch|breakfast|snack|people|recommend|suggest|top|list|options|others|another|more|\d+|two|three|four|five|six|seven)\b|₹/i.test(t);
+  return /\b(why|kyun|kyon|food|something|anything|under|below|budget|for \d|for (two|three|four|five|six)|order|want|need|get me|show me|give me|craving|veg|vegan|jain|spicy|cheap|cheaper|dinner|lunch|breakfast|snack|people|recommend|suggest|top|list|options|others|another|more|\d+|two|three|four|five|six|seven)\b|₹/i.test(t);
 }
 
 function mentions(t: string, c: OptionCard): boolean {

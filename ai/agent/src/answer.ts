@@ -420,7 +420,7 @@ function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}
       return withConflict({ lead, verdict: "unknown", allowD: false, key: `${d.id}:${lead}`, quoted: true });
     }
     case "rating": {
-      const lead = d.rating !== undefined && d.ratingCount ? `Rated ${d.rating} by ${d.ratingCount.toLocaleString("en-IN")} people (sample data).` : "No ratings yet.";
+      const lead = d.rating !== undefined && d.ratingCount ? `Rated ${d.rating} by ${d.ratingCount.toLocaleString("en-IN")} people.` : "No ratings yet.";
       return withConflict({ lead, verdict: "info", allowD: false, key: `${d.id}:${lead}`, quoted: true });
     }
     default: {

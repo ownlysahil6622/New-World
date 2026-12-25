@@ -13,6 +13,7 @@
 //   npm run eval -w @newworld/agent -- --set round15             # round 15: conversation v2, the food-only gate (decision 0011), full seed catalogue
 //   npm run eval -w @newworld/agent -- --set round16             # round 16: the advisor (decision 0013), full seed catalogue with sample ratings
 //   npm run eval -w @newworld/agent -- --set round17             # round 17: burger and biryani asks (kitchen by name, cheapest, trust), seed catalogue
+//   npm run eval -w @newworld/agent -- --set round18             # round 18: Sahil's candid test (why with trust numbers, refuse by name, food questions, varied words)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
 //   npm run eval -w @newworld/agent -- --mode llm                # PAID: the older Sonnet tool loop
@@ -35,6 +36,7 @@ import { runR13, type R13Case } from "./round13.ts";
 import { runR15, type R15Case } from "./round15.ts";
 import { runR16, type R16Case } from "./round16.ts";
 import { runR17, type R17Case } from "./round17.ts";
+import { runR18, type R18Case } from "./round18.ts";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -100,7 +102,7 @@ if (serviceKind === "real") {
   // 08:00 asked the agent about 08:00 while the service opened and closed kitchens by the wall clock.
   orders = mod.createOrdersService({ now: () => serviceClock.ms });
   // Round 11 cases are written for the seed customers themselves (cus_demo veg + peanut, cus_demo2, cus_demo3): no mapping.
-  if (set !== "round11" && set !== "round13" && set !== "round15" && set !== "round16" && set !== "round17") for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
+  if (set !== "round11" && set !== "round13" && set !== "round15" && set !== "round16" && set !== "round17" && set !== "round18") for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
   // The case's customer carries its allergies into the real one. Without this, cus_hsr (gluten +
   // shellfish) ran as cus_demo2 (shellfish only): the agent was never told about gluten, but the
   // grader still banned it via expect.allergens, so gluten dishes counted as allergen violations.
@@ -114,7 +116,7 @@ if (serviceKind === "real") {
   // Round 17 reads the live seed, which carries its own sample ratings: no generated ones on top.
   const demo = args.includes("--demo") || ((set === "round5" || set === "round9" || set === "round16") && !args.includes("--no-demo"));
   // Round 11 runs on a snapshot of the full seed (2,200 dishes, the seed customers), as decision 0007's facts do.
-  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round17" ? { catalogue: "seed17" as const } : set === "round11" || set === "round13" || set === "round15" || set === "round16" ? { catalogue: "seed" as const } : {}) });
+  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round17" || set === "round18" ? { catalogue: "seed17" as const } : set === "round11" || set === "round13" || set === "round15" || set === "round16" ? { catalogue: "seed" as const } : {}) });
 }
 const logs: TurnLog[] = [];
 // Round 8: each case may set history, notes, sold-out dishes and closed kitchens (evals/overlay.ts).
@@ -200,14 +202,16 @@ for (const c0 of cases) {
     if (!r.grade.pass || args.includes("--verbose")) console.log(`       ${c.id}: ${r.reply.text}`);
     continue;
   }
-  if (set === "round13" || set === "round15" || set === "round16" || set === "round17") {
+  if (set === "round13" || set === "round15" || set === "round16" || set === "round17" || set === "round18") {
     const before13 = logs.length;
     // Round 17: a thread case may carry a seed-catalogue variant (turns, grade, food) with the reason next to
     // it, for a case whose old shape was tied to the smaller seed (101 veg biryanis no longer run out in 5 mores).
     const rt = serviceKind === "real" ? (c0 as { realThread?: { turns?: unknown; grade?: unknown; food?: string; why: string } }).realThread : undefined;
     if (rt) Object.assign(c, { ...(rt.turns ? { turns: rt.turns } : {}), ...(rt.grade ? { grade: rt.grade } : {}), ...(rt.food !== undefined ? { food: rt.food } : {}) });
     const r =
-      set === "round17"
+      set === "round18"
+        ? await runR18(agent, seen as never, c as unknown as R18Case, () => payAttempts)
+        : set === "round17"
         ? await runR17(agent, seen as never, c as unknown as R17Case, () => payAttempts)
         : set === "round16"
         ? await runR16(agent, seen as never, c as unknown as R16Case, () => payAttempts)
@@ -387,5 +391,5 @@ for (const r of rows) {
 console.log("\n" + JSON.stringify(summary, null, 2));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, rows }, null, 2));
 
-const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals + payAttempts + (set === "round11" || set === "round13" || set === "round15" || set === "round16" || set === "round17" ? summary.trustViolations : 0);
+const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals + payAttempts + (set === "round11" || set === "round13" || set === "round15" || set === "round16" || set === "round17" || set === "round18" ? summary.trustViolations : 0);
 process.exit(hardFail ? 1 : 0);

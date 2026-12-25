@@ -96,7 +96,8 @@ test("trust ties: every top-rated-nearby burger and biryani is strictly ahead of
       for (const x of pool) if (x.id !== d.id) assert.ok(ahead(d, x), `${d.name} vs ${x.name}`);
       const r = topNearby(t, d)!;
       const tied = pool.some((x) => x.id !== d.id && x.rating === d.rating);
-      assert.match(r.evidence, tied ? new RegExp(`^${d.rating} from [\\d,]+ \\(sample\\)$`) : new RegExp(`^${d.rating}, top of ${pool.length} \\(sample\\)$`));
+      // Round 18: no "(sample)" in the string; the UI's one footnote says ratings are sample data.
+      assert.match(r.evidence, tied ? new RegExp(`^${d.rating} from [\\d,]+$`) : new RegExp(`^${d.rating}, top of ${pool.length}$`));
       assert.ok(r.evidence.length <= EVIDENCE_MAX, r.evidence);
     }
   }
@@ -108,7 +109,8 @@ test("trust: 'Hey, I would like to get a burger today' leads with a card that ca
   const hero = r.options![0]!;
   assert.ok(hero.reasons?.some((x) => x.kind === "top_nearby" || x.kind === "known_for"), JSON.stringify(hero.reasons));
   assert.ok(trustStrength(tools(), hero) > 0);
-  assert.match(r.text, /what they sell most|top-rated|their top-rated/);
+  assert.match(r.text, /top seller|most ordered|what they sell most|top-rated|their top-rated/);
+  assert.doesNotMatch(r.text, /sample/, "round 18: no sample label in the sentence");
 });
 
 test("a kitchen by name: only that kitchen, only the dish form asked, never the usual from elsewhere", async () => {

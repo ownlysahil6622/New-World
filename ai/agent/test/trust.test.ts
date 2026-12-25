@@ -32,7 +32,7 @@ test("a choice request returns a hero and 2 runner-ups (round 16), at most 2 per
   for (const o of opts) per.set(o.restaurant.id, (per.get(o.restaurant.id) ?? 0) + 1);
   assert.ok([...per.values()].every((n) => n <= 2));
   assert.ok(opts.slice(1).every((o) => opts[0]!.match!.score >= o.match!.score), "best match first");
-  assert.match(r.text, /^(?:Try|My pick is|Go for) /);
+  assert.match(r.text, /^(?:Try|My pick is|Go for|I'd go with|How about) /);
 });
 
 test("the score adds up: Spice 30 + Budget 25 + History 25 + Asked-for 20, no hidden base", async () => {

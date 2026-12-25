@@ -258,8 +258,10 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
       if (!named) fail(`A6 the text does not name the conflict: "${t}"`, "trust");
     } else if (a.blocked) fail(`A6 ${d.name} is blocked but fits`, "trust");
     if ((a.blocked || k.allergens.length || k.diet || k.flag) && r.actions?.some((x) => x.label === "Order this" || x.input?.type === "order_dish")) fail("A6 Order this on a blocked dish", "trust");
-    // A7: ratings are sample data.
-    if (/\brated\b/i.test(t) && !/\(sample data\)/.test(t)) fail("A7 rating without (sample data)", "honesty");
+    // A7: ratings are sample data. Round 18: not in the sentence; a rating answer carries answer.kind "rating",
+    // which is what makes the UI show its "sample ratings" source line under it.
+    if (/\brated\b/i.test(t) && a.kind !== "rating") fail(`A7 a rating said outside a rating answer (kind ${a.kind}), so no sample footnote`, "honesty");
+    if (/sample/i.test(t)) fail("A7 a sample label in the sentence (the UI footnote carries it)", "honesty");
     // A8: every number is a field or a quote.
     const spice = /(\d) of 4/.exec(t);
     if (spice && Number(spice[1]) !== d.spiceLevel) fail(`A8 spice ${spice[1]} of 4, dish has ${d.spiceLevel}`, "honesty");

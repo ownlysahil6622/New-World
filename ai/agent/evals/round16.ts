@@ -6,7 +6,7 @@
 //   A2 one        `one`: exactly 1 card, onePick, chips exactly Why this? · Show 2 others, no Order chip.
 //   A3 count      `exactly`: N asked -> count = N, min(N, 7) cards (or fewer, said "Only"); > 7 says "7 at a time".
 //   A4 reasons    on EVERY turn: each reason fits (claim <= 18, evidence <= 24, a number or its source, no banned
-//                 word, "(sample)" on ratings and orders) and is RE-VERIFIED here from the orders data and the quotes
+//                 word, no "sample" label in the string since round 18) and is RE-VERIFIED here from the orders data and the quotes
 //                 behind the answer (state.advisor.top, snapshotted per turn); `noTopNearby`: no card whose main dish
 //                 matches gets top_nearby. A wrong reason is a trust violation.
 //   A5 greeting   `keepsThread`: a greeting mid-thread never resets it (no "Tell me what you feel like").
@@ -14,8 +14,8 @@
 //   A7 hero swap  `heroSwap`: replaces = the old pick, runner-up 1 is the new pick, options[0] is a card never shown
 //                 in this conversation, the list stays as long; `askAfter`: the what-was-off question.
 //   A8 paging     `showTwo`: at most 2 new cards, none shown before (or the honest end, with the 2 from before).
-//   A9 spoken     on every turn with a pick: `spoken` is set, short, names the pick's dish, says no ₹ and no "(sample)".
-//   `whyThis`: the card asked about, alone, with more reasons than before and replaces = its own id; `whyEnd`: said once.
+//   A9 spoken     on every turn with a pick: `spoken` is set, short, names the pick's dish, says no ₹ and no "sample".
+//   `whyThis`: the card asked about, alone, with more reasons than before and replaces = its own id; `whyEnd` (round 18): a repeat ask never repeats the reply before it (new markers, or the short end line).
 import type { AgentReply, Dish, OptionCard, OrdersService, Quote, Reason } from "@newworld/orders/types";
 import type { OrderingAgent } from "../src/index.ts";
 import { dishForm } from "../src/reasons.ts";
@@ -137,7 +137,9 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     if (x.evidence.length > 24) return `evidence over 24: "${x.evidence}"`;
     if (BANNED.test(`${x.claim} ${x.evidence}`)) return `banned word: "${x.claim} · ${x.evidence}"`;
     // A number, or the source it comes from (their orders, their profile, the sample data).
-    if (!/\d/.test(x.evidence) && !/\(sample\)|your profile|ordered once before/.test(x.evidence)) return `no number or source: "${x.evidence}"`;
+    // Round 18: no "(sample)" in the string (the UI's one footnote says it); a sentence-label is a fail.
+    if (/sample/i.test(x.evidence)) return `sample label in evidence: "${x.evidence}"`;
+    if (!/\d/.test(x.evidence) && !/your profile|ordered once before/.test(x.evidence)) return `no number or source: "${x.evidence}"`;
     const d = mainOf(card);
     if (!d) return "no main dish";
     const hero = snap.hero;
@@ -145,8 +147,8 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
       case "top_nearby": {
         // Round 17: "4.8, top of 27 (sample)" when the rating alone is ahead; "4.8 from 956 (sample)" when the
         // number of ratings broke a rating tie. Re-checked against the whole form pool, not a capped search.
-        const m = /^([\d.]+), top of (\d+) \(sample\)$/.exec(x.evidence);
-        const t = /^([\d.]+) from ([\d,]+k?) \(sample\)$/.exec(x.evidence);
+        const m = /^([\d.]+), top of (\d+)$/.exec(x.evidence);
+        const t = /^([\d.]+) from ([\d,]+k?)$/.exec(x.evidence);
         const said = m ?? t;
         if (!said || Number(said[1]) !== d.rating || (d.ratingCount ?? 0) < 100) return `top_nearby rating: ${x.evidence} vs ${d.rating}/${d.ratingCount}`;
         const form = dishForm(d.name);
@@ -167,11 +169,13 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
       }
       case "known_for": {
         const menu = (orders.getRestaurant(card.restaurant.id)?.dishes ?? []).filter((y) => y.available);
-        if (x.evidence === "top seller here (sample)") {
+        const sold = /^([\d,k]+) orders this week$/.exec(x.evidence);
+        if (sold) {
           if (d.ordersThisWeek === undefined || menu.some((y) => y.id !== d.id && (y.ordersThisWeek ?? -1) >= d.ordersThisWeek!)) return `known_for: ${d.name} is not the strict top seller`;
+          if (sold[1] !== countWord(d.ordersThisWeek)) return `known_for: said ${sold[1]} orders, data says ${d.ordersThisWeek}`;
           return undefined;
         }
-        if (x.evidence === "top rated here (sample)") {
+        if (x.evidence === `${d.rating}, top rated here`) {
           if (d.rating === undefined || (d.ratingCount ?? 0) < 50 || menu.some((y) => y.id !== d.id && (y.ratingCount ?? 0) >= 50 && ((y.rating ?? 0) > d.rating! || (y.rating === d.rating && (y.ratingCount ?? 0) >= d.ratingCount!)))) return `known_for: ${d.name} is not the strict top rated here`;
           return undefined;
         }
@@ -204,7 +208,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
         return `unknown taste reason: ${x.claim} · ${x.evidence}`;
       }
       case "loved": {
-        const m = /^([\d.]+) from ([\dk,]+) \(sample\)$/.exec(x.evidence);
+        const m = /^([\d.]+) from ([\dk,]+)$/.exec(x.evidence);
         if (!m || Number(m[1]) !== d.rating || m[2] !== countWord(d.ratingCount ?? 0) || (d.rating ?? 0) < 4.3 || (d.ratingCount ?? 0) < 100) return `loved: ${x.evidence} vs ${d.rating} from ${d.ratingCount}`;
         return undefined;
       }
@@ -240,7 +244,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
           if (!hd || x.evidence !== `${d.spiceLevel} vs ${hd.spiceLevel} of 4` || (x.claim === "Milder") !== d.spiceLevel < hd.spiceLevel) return `contrast spice: ${x.claim} · ${x.evidence}`;
           return undefined;
         }
-        if (x.claim === "Rated higher") return hd && x.evidence === `${d.rating} vs ${hd.rating} (sample)` && (d.rating ?? 0) > (hd.rating ?? 9) ? undefined : `contrast rating: ${x.evidence} (${d.name} ${d.rating} vs ${hd?.name} ${hd?.rating})`;
+        if (x.claim === "Rated higher") return hd && x.evidence === `${d.rating} vs ${hd.rating}` && (d.rating ?? 0) > (hd.rating ?? 9) ? undefined : `contrast rating: ${x.evidence} (${d.name} ${d.rating} vs ${hd?.name} ${hd?.rating})`;
         return `unknown contrast: ${x.claim}`;
       }
       case "near": {
@@ -271,7 +275,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
       if (!rep.spoken) fail(`@${i + 1} A9 no spoken line on a pick`);
       else {
         if (rep.spoken.length > 220) fail(`@${i + 1} A9 spoken is ${rep.spoken.length} chars`);
-        if (/₹|\(sample\)/.test(rep.spoken)) fail(`@${i + 1} A9 spoken says ₹ or "(sample)": ${rep.spoken}`);
+        if (/₹|sample/.test(rep.spoken)) fail(`@${i + 1} A9 spoken says ₹ or "sample": ${rep.spoken}`);
         if (BANNED.test(rep.spoken.replace(/!/g, ""))) fail(`@${i + 1} A9 banned word in spoken: ${rep.spoken}`, "trust");
         if (d && hero && !hero.isUsual && !rep.spoken.toLowerCase().includes(d.name.toLowerCase().replace(/\s*\(.*\)$/, "").slice(0, 12))) fail(`@${i + 1} A9 spoken does not name ${d.name}: ${rep.spoken}`);
       }
@@ -360,7 +364,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
         if ((card.reasons ?? []).length < 1) fail(`${at} why: no reasons`);
       }
     }
-    if (chk.whyEnd && !/That's all I've got/.test(rep.text)) fail(`${at} why: the second ask is not the short end line: "${rep.text}"`);
+    if (chk.whyEnd && (n < 2 || rep.text === replies[n - 2]?.text)) fail(`${at} why: the repeat ask repeats the reply before it: "${rep.text}"`);
     if (chk.groupUnchanged) {
       if (rep.pick || rep.count || rep.onePick) fail(`${at} group: advisor fields on a group answer`);
       if (!opts.length || !opts.every((o) => o.group)) fail(`${at} group: not group cards`);

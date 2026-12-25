@@ -141,8 +141,13 @@ test("Why this? explains the hero (even after a More batch); twice is one short 
   assert.equal(w.replaces, r1.pick);
   assert.match(w.spoken ?? "", new RegExp(s.main(w.options![0]!).name.slice(0, 10)));
   assert.doesNotMatch(w.spoken ?? "", /\b\d{2}, on sample/, "a rating keeps its decimal point when spoken");
+  // Round 18 (0007 #7): asked again, the markers not said yet (never the same reply); then a short end line.
   const w2 = await s.say("why this?");
-  assert.match(w2.text, /That's all I've got/);
+  assert.notEqual(w2.text, w.text);
+  const w3 = await s.say("why this?");
+  const w4 = await s.say("why this?");
+  assert.ok([w2, w3, w4].some((x) => /That's all I've got|That's everything I know|Nothing more to add/.test(x.text)), w3.text);
+  assert.notEqual(w4.text, w3.text);
   const cold = await talk().say("Why this?");
   assert.ok(cold.ask && cold.ask.options.length >= 2, cold.text);
   assert.match(cold.text, /Nothing on screen yet/);

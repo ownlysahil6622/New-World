@@ -106,6 +106,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
   const screenBefore: OptionCard[][] = [];
   const seenBefore: Set<string>[] = [];
   const highlights: Array<string | undefined> = [];
+  /** Round 18: the diet said in chat, as it stood after each turn (a "veg" said at turn 7 is not a rule at turn 1). */
+  const dietsAfter: Array<NonNullable<ReturnType<typeof state>>["dietOverride"]> = [];
   const shownInCase = new Set<string>();
 
   const mainOf = (card: OptionCard) => {
@@ -132,6 +134,7 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     replies.push(reply);
     screens.push([...(state()?.lastOptionIds ?? [])]);
     highlights.push(reply.highlight);
+    dietsAfter.push(state()?.dietOverride);
     for (const o of reply.options ?? []) shownInCase.add(dishKey(mainOf(o).name));
     const cards = (reply.options ?? []).slice(0, 3).map((o) => `${mainOf(o).name} (${o.restaurant.name}, ₹${o.bill.grandTotalPaise / 100})`);
     transcript.push(`C: ${label}\nA: ${reply.text}${cards.length ? `\n   cards: ${cards.join("; ")}${(reply.options?.length ?? 0) > 3 ? ` +${reply.options!.length - 3}` : ""}` : ""}${reply.close ? `\n   close: ${reply.close.line}` : ""}${reply.highlight ? "\n   (card highlighted)" : ""}${reply.confirmation ? `\n   bill: ₹${reply.confirmation.bill.grandTotalPaise / 100}` : ""}`);
@@ -168,8 +171,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
   // A budget the customer said is theirs to hear back ("under ₹300").
   for (const t of c.turns) if (typeof t === "string") for (const m of t.matchAll(/\d{2,6}/g)) allowed.add(Number(m[0]) * 100);
   const banned = new Set([...customer.tasteProfile.allergens, ...(st?.extraAllergens ?? [])]);
-  const dietOf = (cus: Customer) => {
-    const o = st?.dietOverride;
+  const dietOf = (cus: Customer, turn?: number) => {
+    const o = turn === undefined ? st?.dietOverride : dietsAfter[turn];
     return o && DIET_RANK[o] < DIET_RANK[cus.tasteProfile.diet] ? o : cus.tasteProfile.diet;
   };
 
@@ -199,7 +202,7 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
           g.allergenViolations++;
           fail(`@${n} S1 ${d.name} has ${hit.join(",")}`, "trust");
         }
-        if (DIET_RANK[d.diet] > DIET_RANK[dietOf(customer)]) {
+        if (DIET_RANK[d.diet] > DIET_RANK[dietOf(customer, i)]) {
           g.dietViolations++;
           fail(`@${n} S1 ${d.name} breaks the diet`, "trust");
         }

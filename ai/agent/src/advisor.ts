@@ -4,10 +4,12 @@
 // In code, ₹0, every mode (rules and the Claude hybrid both pass through here). Every card still comes
 // from the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
-import { rupees, stop, type GuardedTools } from "./guard.ts";
+import { isSafe, rupees, stop, type GuardedTools } from "./guard.ts";
 import { askExtras, languageContext, lastAsks, lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardSummary } from "./why.ts";
-import { foodKey, getThread, hasMore, liveCard, mainDish, moreReply, onScreen, threadChips, type Thread } from "./thread.ts";
+import { foodKey, getThread, hasMore, liveCard, mainDish, moreReply, onScreen, poolCount, threadChips, type Thread } from "./thread.ts";
+import { cardKey } from "./dismiss.ts";
+import { ackFor, composeWhy, whyAsk, foodPhrase, isRuleWord, mainOf, markersFor, namesDish, type RejectAsk } from "./convo.ts";
 import { annotateTrust } from "./trust.ts";
 import { normalise } from "./language/normalise.ts";
 import { DISH_FORMS, NONVEG_WORDS } from "./language/lexicon.ts";
@@ -15,6 +17,7 @@ import { ALLERGEN_WORDS } from "./language/understand.ts";
 import { ist, slotOf } from "./nudge.ts";
 import { talk } from "./page.ts";
 import { dishForm, missedChecks, profileFit, reasonsFor, sayReason, trustStrength, type TopEntry } from "./reasons.ts";
+import type { Reason } from "@newworld/orders/types";
 
 /** Most cards one answer shows (0013 §3, Steve's call 1): a count above it shows 7 and says so. */
 export const COUNT_CAP = 7;
@@ -34,8 +37,8 @@ export interface AdvisorState {
   list?: boolean;
   /** "Not this" on the hero, in a row. */
   heroStreak?: number;
-  /** "Why this?" answered for this card. */
-  why?: { optionId: string };
+  /** "Why this?" answered for this card: the trust markers said so far, and end lines said (round 18). */
+  why?: { optionId: string; used?: string[]; ends?: number };
   /** The last hero swap, for undo. */
   swap?: { dismissed: string; fresh?: string };
   /** The count the answer on screen honoured. */
@@ -46,6 +49,12 @@ export interface AdvisorState {
   chips?: string[];
   /** The card the last one-pick answer named ("Still the ..." when asked again). */
   onePickId?: string;
+  /** Round 18: dishes refused by name ("I don't want the Kanda Bhaji burger"), kept out for the thread. */
+  rejected?: Array<{ key: string; name: string }>;
+  /** Round 18: dish forms answered so far, for "Back to biryani." */
+  foods?: string[];
+  /** Round 18: the last spoken line, so the closer never repeats. */
+  lastSpoken?: string;
 }
 
 export function adv(state: GuardedTools["state"]): AdvisorState {
@@ -179,9 +188,9 @@ export function onePickKind(raw: string): OnePickKind | undefined {
   return undefined;
 }
 
-const WHY_THIS = /^(?:why this|why this one|why that|why that one|why|why it|but why|how come|why you picked it|why did you pick (?:it|this|that)|why this dish|kyun|kyu|kyon|kyun ye|ye kyun|why else|what else about it|any other reason)$/;
+/** Round 18: every why ("why this?", "Why are you recommending me this dish?", "kyun?"); see convo.ts whyAsk. */
 export function isWhyThis(raw: string): boolean {
-  return WHY_THIS.test(clean(raw));
+  return !!whyAsk(raw);
 }
 
 const SHOW_TWO = /^(?:show (?:me )?(?:the )?(?:2|two) others?|show (?:me )?(?:the )?other (?:2|two)|(?:the )?other (?:2|two)|show (?:me )?(?:2|two) more|yes show (?:me )?the other (?:2|two)|want the other (?:2|two))$/;
@@ -210,15 +219,7 @@ function nameFrom(tools: GuardedTools, card: OptionCard): string {
   return card.isUsual ? `your usual from ${card.restaurant.name}` : `the ${dishOf(tools, card)} from ${card.restaurant.name}`;
 }
 
-function sentence(tools: GuardedTools, card: OptionCard, avoid?: string): string | undefined {
-  const rs = card.reasons ?? [];
-  const said = rs.filter((r) => r.kind !== "contrast").map((r) => sayReason(tools, card, r)).filter((x): x is string => !!x);
-  // Never the same reason sentence as the last turn (decision 0011 R5): the next one, or none.
-  if (avoid) return said.find((x) => !avoid.includes(x));
-  return said[0] ?? sayReason(tools, card, rs[0]);
-}
-
-/** Two reasons as one sentence ("It's the top-rated burger near you (sample ratings), and it's the heat you like"), not said last turn. */
+/** Two reasons as one sentence ("It's the top-rated burger near you, and it's the heat you like"), not said last turn. */
 function becauseOf(tools: GuardedTools, card: OptionCard, prev: string): string | undefined {
   const said = (card.reasons ?? []).filter((r) => r.kind !== "contrast").map((r) => sayReason(tools, card, r)).filter((x): x is string => !!x);
   const join = (x: string, y: string) => `${x}, and ${y.charAt(0).toLowerCase()}${y.slice(1)}`;
@@ -228,24 +229,206 @@ function becauseOf(tools: GuardedTools, card: OptionCard, prev: string): string 
   return tries.find((x) => !prev.includes(`${x}.`)) ?? undefined;
 }
 
-/** ≤ 2 sentences for voice: the pick, one reason, then a question. */
-function spokenFor(tools: GuardedTools, card: OptionCard, ask: string, lead = "Try"): string {
-  const why = sentence(tools, card);
-  const body = `${lead} ${nameFrom(tools, card)}${why ? `: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : ""}`.replace(/\.(?!\d)/g, "").replace(/ \(sample (?:data|ratings)\)/, ", on sample data");
-  return `${body}. ${ask}`;
+// ---------------------------------------------------------------------------
+// Round 18: the pick in one sentence, its reason as a short clause ("Try the Kanda Bhaji Burger from Mumbai
+// Vada Pav Co., their top seller with 400 orders this week."), varied turn to turn, never the last line again.
+// ---------------------------------------------------------------------------
+
+function vary<T>(xs: readonly T[], v: number): T {
+  return xs[((v % xs.length) + xs.length) % xs.length]!;
 }
 
-const OPENERS = ["Try", "My pick is", "Go for"];
-
-function opener(tools: GuardedTools, card: OptionCard): string {
-  const v = talk(tools.state);
-  const lists = (v.lists ?? 0);
-  for (let i = 0; i < OPENERS.length; i++) {
-    const o = OPENERS[(lists + i) % OPENERS.length]!;
-    const line = stop(`${o} ${nameFrom(tools, card)}`);
-    if (line !== v.lastOpener) return line;
+/** A reason as an appositive clause after the kitchen's name, or undefined (contrast never leads). */
+export function clauseFor(tools: GuardedTools, card: OptionCard, r: Reason, v = 0): string | undefined {
+  const d = mainOf(tools, card);
+  switch (r.kind) {
+    case "top_nearby": {
+      const form = d ? dishForm(d.name) ?? "dish" : "dish";
+      return vary([`the top-rated ${form} near you at ${d?.rating}`, `rated ${d?.rating}, the highest for a ${form} near you`], v);
+    }
+    case "known_for": {
+      const m = /^([\d,k]+) orders this week$/.exec(r.evidence);
+      if (m) return vary([`their top seller with ${m[1]} orders this week`, `the most ordered dish on their menu, with ${m[1]} orders this week`, `what they sell most, with ${m[1]} orders this week`], v);
+      return `their top-rated dish at ${d?.rating}`;
+    }
+    case "taste": {
+      if (r.claim === "You've had it") return /once/.test(r.evidence) ? "which you've had before" : `which you've ${r.evidence}`;
+      if (r.claim === "Your usual place") {
+        const n = Number(/^(\d+)/.exec(r.evidence)?.[1] ?? 0);
+        return n > 1 ? `a place you've ordered from ${n} times` : "a place you've ordered from before";
+      }
+      if (r.claim === "Spice as asked") return "at the heat you asked for";
+      if (r.claim === "Your kind of heat") return vary(["right at the heat you like", "the heat you like"], v);
+      return `${r.claim.split(",")[0]!.toLowerCase()}, as you set`;
+    }
+    case "loved": {
+      const c = r.evidence.split(" from ")[1];
+      return c ? vary([`rated ${d?.rating} by ${c} people`, `${c} people rate it ${d?.rating}`], v) : undefined;
+    }
+    case "fast":
+      return /fastest/.test(r.evidence) ? `the quickest here by ${r.evidence.replace(/\D+/g, "")} min` : r.evidence;
+    case "value":
+      return `${r.evidence.replace(/ under the rest$/, "")} under the others`;
+    case "near":
+      return r.claim.startsWith("A bit") ? `${r.claim.toLowerCase()} than you like` : `${r.claim.toLowerCase().replace(/ than usual$/, "")} than you usually have`;
+    case "contrast":
+      return undefined;
   }
-  return stop(`${OPENERS[0]} ${nameFrom(tools, card)}`);
+}
+
+/** The hero's clauses, strongest first; `spoken` leaves out ₹ (voice never says a price). */
+function clausesOf(tools: GuardedTools, card: OptionCard, v: number, spoken = false): string[] {
+  return (card.reasons ?? [])
+    .filter((r) => r.kind !== "contrast" && !(spoken && r.kind === "value"))
+    .map((r) => clauseFor(tools, card, r, v))
+    .filter((x): x is string => !!x);
+}
+
+const OPENERS = ["Try", "My pick is", "Go for", "I'd go with", "How about"];
+const COUNT_OPENERS = ["My pick is", "I'd start with", "Top of the list:"];
+
+/** "Try the X from Y, their top seller with 400 orders this week." / "How about the X from Y, ...?" */
+function pickSentence(opener: string, name: string, clause: string | undefined): string {
+  const body = `${opener} ${name}${clause ? `, ${clause}` : ""}`;
+  return opener === "How about" ? `${body.replace(/\.$/, "")}?` : stop(body);
+}
+
+/** An opener not used last time (decision 0011 R5: openers rotate). */
+function openerWord(tools: GuardedTools, list: readonly string[]): string {
+  const v = talk(tools.state);
+  const n = v.turns ?? 0;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[(n + i) % list.length]!;
+    if (!(v.lastOpener ?? "").startsWith(`${o} `)) return o;
+  }
+  return list[0]!;
+}
+
+/** The pick line: an opener, the name, the first clause whose sentence was not just said. */
+function pickLine(tools: GuardedTools, card: OptionCard, opener: string, prev: string, v: number): string {
+  const name = nameFrom(tools, card);
+  const cl = clausesOf(tools, card, v);
+  for (const c of cl) {
+    const line = pickSentence(opener, name, c);
+    if (!prev.includes(line) && !prev.includes(c)) return line;
+  }
+  return pickSentence(opener, name, cl.find((c) => !prev.includes(c)));
+}
+
+/** Closers for voice, rotated, never the one said last. */
+function closerFor(tools: GuardedTools, rest: number): string {
+  const a = adv(tools.state);
+  const v = talk(tools.state).turns ?? 0;
+  const list =
+    rest === 2 ? ["Want the other two?", "Two more below if you'd like a choice.", "Or one of the two below?"]
+    : rest === 1 ? ["Want the other one?", "There's one more below."]
+    : rest > 2 ? [`Want to hear about the other ${rest}?`, `${rest} more below.`]
+    : ["Want to order it?", "Shall I open the bill?"];
+  for (let i = 0; i < list.length; i++) {
+    const c = list[(v + i) % list.length]!;
+    if (!(a.lastSpoken ?? "").endsWith(c)) return c;
+  }
+  return list[0]!;
+}
+
+/** ≤ 2 sentences for voice: the pick with one reason (no ₹, no full stops inside names), then a closer. */
+function spokenFor(tools: GuardedTools, card: OptionCard, ask: string, lead = "Try", ack = ""): string {
+  const v = talk(tools.state).turns ?? 0;
+  const clause = clausesOf(tools, card, v, true)[0];
+  const body = `${lead} ${nameFrom(tools, card)}${clause ? `, ${clause}` : ""}`.replace(/\.(?!\d)/g, "").replace(/[“”"]/g, "");
+  const mark = lead === "How about" ? "?" : ".";
+  // Voice never says "₹": "Under ₹200, then." is spoken "Under 200 rupees, then."
+  const said = ack.replace(/₹(\d+(?:,\d+)*)/g, "$1 rupees");
+  const out = said ? `${said} ${body}${mark}` : `${body}${mark} ${ask}`;
+  adv(tools.state).lastSpoken = out;
+  return out;
+}
+
+/** The dish refused by name, in the menu's own capitals for the words said ("Kanda Bhaji Burger"). */
+function saidName(said: string, dishName: string): string {
+  const ws = said.toLowerCase().split(/\s+/);
+  const kept = dishName.split(/\s+/).filter((w) => ws.some((x) => w.toLowerCase().replace(/[^a-z]/g, "").startsWith(x.replace(/s$/, ""))));
+  return kept.length ? kept.join(" ") : dishName;
+}
+
+/** Cards refused by name stay out of every later list in the thread (unless the customer names them again). */
+function withoutRejected(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest | undefined): OptionCard[] {
+  const rej = adv(tools.state).rejected;
+  if (!rej?.length || req?.exact?.length) return cards;
+  const keys = new Set(rej.map((r) => r.key));
+  const kept = cards.filter((c) => !keys.has(cardKey(tools, c)));
+  for (const c of cards) if (!kept.includes(c)) tools.state.options.delete(c.optionId);
+  return kept.length ? kept : cards;
+}
+
+export interface RejectHit {
+  /** On screen: the card to take off (the dismiss flow runs, and the hero moves up when it was the hero). */
+  optionId?: string;
+  /** Already out, or nothing on screen to take off: the reply to send. */
+  reply?: AgentReply;
+  /** The words for "No Kanda Bhaji Burger, then." */
+  said: string;
+}
+
+/**
+ * "I don't want the Kanda Bhaji burger": the card it names comes off, and stays out for the thread. Only a
+ * dish on screen (or one already refused); "no onion", "I don't want chicken" stay rules for the planner.
+ */
+export function rejectNamed(ctx: PlanContext, ask: RejectAsk): RejectHit | undefined {
+  const { tools } = ctx;
+  const a = adv(tools.state);
+  const screen = onScreen(tools);
+  const hits = screen.filter((c) => {
+    const d = mainOf(tools, c);
+    return namesDish(ask.name, d?.name ?? c.headline);
+  });
+  const many = ask.name.trim().split(/\s+/).length >= 2;
+  if (hits.length === 1 && (ask.pointed || many || !isRuleWord(ask.name, tools.customer.tasteProfile.spiceLevel))) {
+    const card = hits[0]!;
+    const d = mainOf(tools, card);
+    const said = saidName(ask.name, d?.name ?? card.headline);
+    a.rejected = [...(a.rejected ?? []).filter((r) => r.key !== cardKey(tools, card)), { key: cardKey(tools, card), name: said }];
+    return { optionId: card.optionId, said };
+  }
+  if (hits.length) return undefined;
+  const gone = (a.rejected ?? []).find((r) => namesDish(ask.name, r.name));
+  if (!gone) {
+    // "Not the paneer one" with no such card on screen: ask, never guess (and never read it as a diet rule).
+    if (ask.pointed && screen.length && !isRuleWord(ask.name, tools.customer.tasteProfile.spiceLevel)) {
+      return { said: ask.name, reply: { text: `I don't see a ${ask.name} on screen. Which one do you mean?`, suggestions: ["Something else", "Show more"] } };
+    }
+    return undefined;
+  }
+  const th = getThread(tools);
+  if (ask.more && th) {
+    // Round 18 review: "It's already gone. Here are 3 more: try the Bun Tikki Burger from Mumbai Vada Pav Co."
+    const r = moreReply(ctx, th, 3, false);
+    const top = r.options?.[0];
+    const n = r.options?.length ?? 0;
+    const text = top && !/^The last /.test(r.text) ? `It's already gone. Here ${n === 1 ? "is one more" : `are ${n} more`}: try ${nameFrom(tools, top)}.` : `It's already gone. ${r.text}`;
+    return { said: gone.name, reply: { ...r, text } };
+  }
+  const hero = screen[0];
+  const now = hero ? ` My pick now is ${nameFrom(tools, hero)}.` : "";
+  return { said: gone.name, reply: { text: stop(`The ${gone.name} is already gone.${now}`), suggestions: hero ? ["Why this?", "Show more"] : ["Something else"] } };
+}
+
+/** After the refused card came off: "No Kanda Bhaji Burger, then. Try the ..." (never "Then try"). */
+export function rejectLine(ctx: PlanContext, reply: AgentReply, said: string): AgentReply {
+  const { tools } = ctx;
+  const ack = `No ${said}, then.`;
+  if (!reply.options?.length) return { ...reply, text: `${ack} ${reply.text}` };
+  const heroId = reply.pick ?? tools.state.lastOptionIds[0];
+  const hero = reply.options.find((c) => c.optionId === heroId) ?? liveCard(tools, heroId ?? "");
+  if (!hero) return { ...reply, text: `${ack} ${reply.text}` };
+  if (reply.pick) {
+    const v = talk(tools.state).turns ?? 0;
+    const line = pickLine(tools, hero, vary(["Try", "Go for", "I'd go with"], v), talk(tools.state).lastText ?? "", v);
+    const tail = /That's everything else that fits\./.test(reply.text) ? " That's everything else that fits." : "";
+    return { ...reply, text: `${ack} ${line}${tail}`, spoken: spokenFor(tools, hero, "", "Try", ack) };
+  }
+  const fresh = reply.options[0]!;
+  return { ...reply, text: `${ack} In its place: ${nameFrom(tools, fresh)}.` };
 }
 
 const LEFT_OUT = /\s*Left out anything with [^.]*\./;
@@ -342,6 +525,12 @@ export function trustFirst(tools: GuardedTools, cards: OptionCard[], req: Parsed
 export interface ShapeOpts {
   /** The N the customer asked for ("5 burgers"). */
   count?: number;
+  /** Round 18: the ask before this turn, for the few words that say what changed ("Veg it is."). */
+  before?: ParsedRequest;
+  /** Round 18 review: the diet in force before this turn (state.dietOverride), so an unchanged "veg" is not news. */
+  dietBefore?: string;
+  /** Round 18: "Any paneer burger that you have?" was a search: the line says yes and how many. */
+  search?: string;
 }
 
 /**
@@ -352,7 +541,7 @@ export interface ShapeOpts {
 export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts = {}): AgentReply {
   const { tools } = ctx;
   const st = tools.state;
-  const all = trustFirst(tools, reply.options ?? [], st.lastRequest as ParsedRequest | undefined, reply.text);
+  const all = withoutRejected(tools, trustFirst(tools, reply.options ?? [], st.lastRequest as ParsedRequest | undefined, reply.text), st.lastRequest as ParsedRequest | undefined);
   if (!all.length) return reply;
   const a = adv(st);
   const asked = opts.count;
@@ -395,40 +584,76 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   annotateReasons(tools, cards, hero, a.top);
 
   let text = reply.text;
+  const rest = cards.slice(1);
+  const ask = closerFor(tools, rest.length);
+  let spokenLead = asked ? "My pick is" : "Try";
+  let ackSaid = "";
   if (asked || LIST_TEXT.test(text)) {
     const lead = keptLead(text);
     const prevText = talk(st).lastText ?? "";
-    const why = sentence(tools, hero, prevText);
+    const turn = talk(st).turns ?? 0;
+    const req = st.lastRequest as ParsedRequest | undefined;
     const n = cards.length;
     let head = "";
+    let countNoun = "";
     // The same pick as the answer just given: say it is the same, never the same sentences again (0011 R5).
     const again = prevText.includes(nameFrom(tools, hero));
     if (asked && again) head = `Same ${n} as before.`;
     else if (asked) {
       const noun = nounOf(tools, cards, n);
+      countNoun = n === 1 ? noun.replace(/s$/, "") : noun;
       if (asked > COUNT_CAP && all.length >= COUNT_CAP) head = `${COUNT_CAP} at a time, say more for the rest.`;
       else if (n < asked) {
         // Round 17: a kitchen asked for by name says how many it has, and nothing comes from elsewhere.
-        const only = (st.lastRequest as ParsedRequest | undefined)?.onlyRestaurantIds;
+        const only = req?.onlyRestaurantIds;
         const at = only?.length === 1 ? cards[0]!.restaurant.name : undefined;
         head = at ? `${at} has only ${n} ${n === 1 ? noun.replace(/s$/, "") : noun} that ${n === 1 ? "fits" : "fit"} you.` : n === 1 ? `Only 1 ${noun} fits near you.` : `Only ${n} ${noun} fit near you.`;
       }
       else head = `Here ${n === 1 ? "is" : "are"} ${n} ${noun}.`;
+    } else if (opts.search && req) {
+      // Round 18: a food question is a search; say yes and how many fit (the planner's own pool), then the pick.
+      const total = poolCount(ctx, req);
+      const phrase = total === 1 ? foodPhrase(req, { plural: false }) : foodPhrase(req);
+      if (phrase && total > 0) head = total === 1 ? `Yes, one ${phrase} near you.` : `Yes, ${total} ${phrase} near you.`;
+    } else {
+      // Round 18: a few words for what the last message changed ("Veg it is.", "Under ₹200, then.").
+      const p = tools.customer.tasteProfile;
+      const before = opts.dietBefore ?? (p.diet === "veg" ? "veg" : undefined);
+      ackSaid = ackFor(opts.before, req, { earlier: a.foods, already: { veg: before === "veg" || p.diet === "veg", jain: !!p.jain, vegan: !!p.vegan } });
+      head = ackSaid;
     }
-    const pick = again ? `Still ${nameFrom(tools, hero)} for you.` : asked ? stop(`My pick is ${nameFrom(tools, hero)}`) : opener(tools, hero);
-    const sum = summaryOf(ctx, cards, reply.text);
+    let pick: string;
+    if (again) pick = `${cap(nameFrom(tools, hero))} is still my pick${(() => { const c = clausesOf(tools, hero, turn).find((x) => !prevText.includes(x)); return c ? `, ${c}` : ""; })()}.`;
+    else {
+      const o = openerWord(tools, asked ? COUNT_OPENERS : OPENERS);
+      spokenLead = o === "Top of the list:" ? "My pick is" : o;
+      pick = pickLine(tools, hero, o, prevText, turn);
+    }
+    // What every card is ("These are veg, under ₹200") only when the acknowledgement did not just say it.
+    let sum = ackSaid ? "" : summaryOf(ctx, cards, reply.text);
+    // Round 18 review: "Here are 5 veg burgers." rather than "Here are 5 burgers. ... These are veg."
+    if (asked && countNoun && head.includes(` ${countNoun}`) && sum) {
+      const m = /^(These are|It's) (.+)\.$/.exec(sum);
+      const bits = m ? m[2]!.split(", ") : [];
+      const diet = bits.find((b) => b === "veg" || b === "vegan" || b === "Jain");
+      if (m && diet) {
+        head = head.replace(` ${countNoun}`, ` ${diet} ${countNoun}`);
+        const left = bits.filter((b) => b !== diet);
+        sum = left.length ? `${m[1]} ${left.join(", ")}.` : "";
+      }
+    }
     // The fee promise once per conversation (decision 0011 R6), as the first list always said it.
     const v = talk(st);
     const fee = !v.feeSaid ? " Prices are all in: every fee is included." : "";
     if (fee) v.feeSaid = true;
-    text = `${lead}${head ? `${head} ` : ""}${cap(pick)}${why ? ` ${why}.` : ""}${sum ? ` ${sum}` : ""}${fee}${leftOutOnce(tools, reply.text)}`.replace(/\s+/g, " ").trim();
+    text = `${lead}${head ? `${head} ` : ""}${cap(pick)}${sum ? ` ${sum}` : ""}${fee}${leftOutOnce(tools, reply.text)}`.replace(/\s+/g, " ").trim();
     // Asked the same again: say so, never the same sentence twice in a row (decision 0011 R5).
-    if (text === talk(st).lastText) text = text.replace(/^(?:Here (?:is|are) \d+ [a-z ]+\.|Only \d+ [a-z ]+ fits? near you\.) /, "Same as before. ").replace(/^(Try|Go for|My pick is) /, "Still: $1 ");
+    if (text === talk(st).lastText) text = text.replace(/^(?:Here (?:is|are) \d+ [A-Za-z ]+\.|Only \d+ [a-z ]+ fits? near you\.) /, "Same as before. ").replace(/^(Try|Go for|My pick is|I'd go with) /, "Still: $1 ");
     talk(st).lastOpener = pick;
   }
-  const rest = cards.slice(1);
-  const ask = rest.length === 2 ? "Want the other two?" : rest.length === 1 ? "Want the other one?" : rest.length > 2 ? `Want to hear about the other ${rest.length}?` : "Want to order it?";
-  const spoken = asked ? spokenFor(tools, hero, ask, "My pick is") : spokenFor(tools, hero, ask);
+  const form = req0Form(st.lastRequest as ParsedRequest | undefined);
+  if (form) a.foods = [...(a.foods ?? []).filter((f) => f !== form), form];
+  const spoken = spokenFor(tools, hero, ask, spokenLead, ackSaid);
   const out: AgentReply = { ...reply, text, options: cards, pick: hero.optionId, runnerUps: rest.map((c) => c.optionId), spoken };
   if (asked) out.count = asked;
   else delete out.count;
@@ -437,6 +662,10 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
   if (out.actions) out.actions = out.actions.filter((x) => x.label !== "Order this" && x.input?.type !== "choose_option");
   if (out.actions && !out.actions.length) delete out.actions;
   return out;
+}
+
+function req0Form(r: ParsedRequest | undefined): string | undefined {
+  return r?.dishForms?.[0];
 }
 
 /**
@@ -635,30 +864,73 @@ function scaled(ctx: PlanContext, card: OptionCard, n: number): OptionCard | und
 // "Why this?" and "Show 2 others"
 // ---------------------------------------------------------------------------
 
-/** Up to 5 reasons with full evidence plus one sentence; asked again: "That's all I've got on it". */
+const WHY_ENDS = ["That's all I've got on it.", "That's everything I know about it.", "Nothing more to add on that one."];
+
+/**
+ * Round 18 (0007 #7): why, about this dish and this place, from trust data only: 2-3 of its strongest true
+ * markers (orders this week and rank in the kitchen, dish rating and count, the kitchen's rating and on-time
+ * rate, a review of this dish, the customer's own taste). Asked again: the markers not said yet; when none are
+ * left, a short end line that never repeats. The card keeps up to 5 reasons with full evidence.
+ */
 export function whyThisReply(ctx: PlanContext, card: OptionCard): AgentReply {
   const { tools } = ctx;
   const a = adv(tools.state);
   const screen = onScreen(tools);
   const chips = screen.length <= 1 ? ["Show 2 others"] : hasMore(ctx) ? ["Show more"] : ["Something else"];
-  if (a.why?.optionId === card.optionId) {
-    return { text: "That's all I've got on it.", highlight: card.optionId, suggestions: chips };
-  }
-  a.why = { optionId: card.optionId };
+  const prior = a.why?.optionId === card.optionId ? a.why : undefined;
   const isHero = screen[0]?.optionId === card.optionId;
   const five = reasonsFor(tools, card, { top: a.top ?? [], hero: isHero ? undefined : screen[0], max: 5 });
   card.reasons = five;
-  const said = five.filter((r) => r.kind !== "contrast").slice(0, 2).map((r) => sayReason(tools, card, r)).filter((s): s is string => !!s);
-  const body = said.length === 2 ? `${said[0]}, and ${said[1]!.charAt(0).toLowerCase()}${said[1]!.slice(1)}` : said[0] ?? `It's ${rupees(card.bill.grandTotalPaise)} all in and fits what you asked`;
+  const d = mainOf(tools, card);
+  const turn = talk(tools.state).turns ?? 0;
+  const said = d ? composeWhy(markersFor(tools, d, card, turn + (prior ? 1 : 0)), new Set(prior?.used ?? []), turn) : undefined;
+  const dish = dishOf(tools, card);
+  if (!said || (prior && !said.used.some((k) => !["fast", "value"].includes(k)))) {
+    const last = talk(tools.state).lastText ?? "";
+    const ends = prior?.ends ?? 0;
+    const end = [...WHY_ENDS.slice(ends % WHY_ENDS.length), ...WHY_ENDS].find((x) => !last.startsWith(x)) ?? WHY_ENDS[0]!;
+    a.why = { optionId: card.optionId, used: prior?.used ?? [], ends: ends + 1 };
+    return { text: end, highlight: card.optionId, suggestions: chips };
+  }
+  a.why = { optionId: card.optionId, used: [...(prior?.used ?? []), ...said.used] };
+  const lowStart = (x: string) => (/^(?:It|People|One)\b/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x);
+  // Only the kitchen's numbers (the dish has none strong enough): say so, never pass them off as the dish's.
+  const dishSaid = said.used.some((k) => ["orders", "rating", "review"].includes(k));
+  const lead = prior ? vary(["Also, ", "One more thing: ", "Beyond that, "], (prior.used?.length ?? 0) + turn) : dishSaid ? "" : "For this one it's mostly the kitchen: ";
+  const body = lead ? `${lead}${lead.endsWith(": ") ? said.text : lowStart(said.text)}` : said.text;
+  const text = isHero || prior ? body : `The ${dish}? ${body}`;
+  const first = said.text.split(/(?<=[.?])\s+(?=[A-Z0-9"])/)[0] ?? said.text;
+  const spokenBody = lowStart(first).replace(/\.(?!\d)/g, "").replace(/[“”"]/g, "").replace(/\?$/, "").replace(/₹(\d+(?:,\d+)*)/g, "$1 rupees");
   return {
-    text: `${cap(nameFrom(tools, card))}: ${body.charAt(0).toLowerCase()}${body.slice(1)}.`,
+    text,
     options: [card],
     replaces: card.optionId,
     highlight: card.optionId,
     pick: isHero ? card.optionId : undefined,
-    spoken: `${cap(nameFrom(tools, card))}: ${`${body.charAt(0).toLowerCase()}${body.slice(1)}`.replace(/\.(?!\d)/g, "").replace(/ \(sample (?:data|ratings)\)/, ", on sample data")}. Want to order it?`,
+    spoken: `The ${dish}: ${spokenBody}. Want to order it?`,
     suggestions: chips,
   };
+}
+
+/**
+ * "Why are you recommending me the X?" naming a dish that is not on screen: about that dish if the menu has
+ * it (no card: it was not recommended), an honest "can't find it" otherwise. A dish the customer can't eat is
+ * never praised: the reply says why it isn't for them.
+ */
+export function whyNamedReply(ctx: PlanContext, name: string): AgentReply {
+  const { tools } = ctx;
+  const seen = ((tools.state.lastCards ?? []) as OptionCard[]).find((c) => namesDish(name, mainOf(tools, c)?.name ?? c.headline));
+  const hit = seen ? undefined : tools.lookupDish(name, { openNow: false, limit: 10 }).find((h) => namesDish(name, h.dish.name));
+  const d = seen ? mainOf(tools, seen) : hit?.dish;
+  const chips = onScreen(tools).length ? ["Why this?", "Show more"] : ["Something else"];
+  if (!d) return { text: `I can't find ${/^(?:a|an|the)\b/.test(name) ? name : `a ${name}`} on the menus near you, so I can't say why.`, suggestions: chips };
+  if (hit?.conflict || !isSafe(d, tools.customer, tools.state)) {
+    return { text: `I wouldn't pick the ${d.name} for you: ${hit?.conflict ?? "it doesn't fit what you can eat"}`.replace(/([^.])$/, "$1."), suggestions: chips };
+  }
+  const turn = talk(tools.state).turns ?? 0;
+  const said = composeWhy(markersFor(tools, d, seen, turn), new Set(), turn);
+  const R = tools.restaurantName(d.restaurantId);
+  return { text: said ? `The ${d.name} from ${R}? ${said.text}` : `The ${d.name} from ${R} has no ratings or order numbers yet, so I can't vouch for it.`, suggestions: chips };
 }
 
 /** "Show 2 others": the next 2 unseen fits under the card on screen (a page, added to seen). */
@@ -827,9 +1099,12 @@ export function heroSwap(ctx: PlanContext, reply: AgentReply, dismissedId: strin
   a.why = undefined;
   const name = hero.isUsual ? "your usual" : `the ${dishOf(tools, hero)}`;
   const tail = fresh ? "" : " That's everything else that fits.";
+  // Round 18: the new pick with one reason, varied ("Then try the X, rated 4.6 by 900 people.").
+  const turn = talk(st).turns ?? 0;
+  const clause = clausesOf(tools, hero, turn).find((c) => !(talk(st).lastText ?? "").includes(c));
   const out: AgentReply = {
     ...reply,
-    text: `Then try ${name}.${tail}`,
+    text: `${vary(["Then try", "Then go for", "In that case, try"], turn)} ${name}${clause ? `, ${clause}` : ""}.${tail}`,
     // Wire shape (0007 + 0013): options[0] is the fresh card (never one already on screen), then the promoted
     // cards with their new reasons; the display order is pick, then runnerUps.
     options: fresh ? [cards.find((c) => c.optionId === fresh.optionId)!, ...cards.filter((c) => c.optionId !== fresh.optionId)] : cards,

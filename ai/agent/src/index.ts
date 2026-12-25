@@ -21,7 +21,8 @@ import { isOrderIt, questionReply, similarReply, defaultQty } from "./answer.ts"
 import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
 import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus, threadFirst, reviveThread, startFresh, syncThread, threadChips, threadFallback, threadFocusFor, threadReply, type Thread } from "./thread.ts";
 import { pageIds, trackPage, talk } from "./page.ts";
-import { adv, advisorChips, countOf, greetingReply, heroSwap, heroUndo, isColdStart, isShowTwo, isWhyThis, moodAsk, onePickKind, onePickReply, reasonsOnBatch, reasonsOnly, shapeList, showTwoReply, stripGreeting, whyThisReply, type CountAsk } from "./advisor.ts";
+import { adv, advisorChips, countOf, greetingReply, heroSwap, heroUndo, isColdStart, isShowTwo, moodAsk, onePickKind, onePickReply, reasonsOnBatch, reasonsOnly, rejectLine, rejectNamed, shapeList, showTwoReply, stripGreeting, whyNamedReply, whyThisReply, type CountAsk } from "./advisor.ts";
+import { mainOf, namesDish, rejectAsk, searchAsk, whyAsk } from "./convo.ts";
 import { getThread, targetCard } from "./thread.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
@@ -289,6 +290,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let routed: AgentReply | undefined;
     let named: ReturnType<typeof namedQuestionFocus>;
     const requestBefore = state.lastRequest;
+    const dietBefore = state.dietOverride;
     const hadThread = !!state.thread;
     const screenBefore = ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId));
     if (state.thread) state.thread = reviveThread(state.thread);
@@ -323,14 +325,30 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const tctx = { ...ctx, now: now() };
     // Round 15 review: a question typed while a dish sheet is open (`focus`) skips the small intents (it is
     // about that dish), but never the injection check or the gate: it used to reach the model unchecked.
+    // Round 18 review: with a dish sheet open, "why are you recommending this?" is the advisor's why about that
+    // card, "any paneer burger?" is a search, and "I don't want the X" refuses a card: normal turns (gate
+    // included), never a question about the open dish. "Any peanuts in it?" names no dish form and stays focused.
+    let whyFocusId: string | undefined;
+    if (inp.type === "text" && inp.focus && allergiesConfirmed(customer)) {
+      const t = inp.text;
+      const ra = rejectAsk(t);
+      if (searchAsk(t, customer.tasteProfile.spiceLevel)) inp = { type: "text", text: t };
+      else if (whyAsk(t)) {
+        whyFocusId = inp.focus?.optionId;
+        inp = { type: "text", text: t };
+      } else if (ra && screenBefore.some((c) => namesDish(ra.name, mainOf(tools, c)?.name ?? c.headline))) inp = { type: "text", text: t };
+    }
     const focused = inp.type === "text" && !!inp.focus;
     let swapped: ChatInput | undefined;
+    let rejected: ReturnType<typeof rejectNamed>;
     // Round 16 (decision 0013 §3, §5): a leading greeting never resets the thread, and a count before a food
     // ("recommend me 5 burgers") is that many cards for one person, never 5 people.
     let countAsked: CountAsk | undefined;
     let bareGreeting = false;
     let advisorRouted = false;
     let keepScreen = false;
+    let searched: string | undefined;
+    let rejectedSaid: string | undefined;
     if (inp.type === "text" && allergiesConfirmed(customer) && !inp.focus) {
       const g = stripGreeting(inp.text);
       if (g.bare) bareGreeting = true;
@@ -341,6 +359,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           countAsked = cnt;
           inp = { ...inp, text: cnt.text };
         }
+        // Round 18 (0007 #9): "Any paneer burger that you have?" is a search for paneer burgers, never a
+        // question about the card on screen. "Is it spicy?" names no dish form and stays a question.
+        const core = cnt ? undefined : searchAsk(inp.text, customer.tasteProfile.spiceLevel);
+        if (core) {
+          searched = core;
+          inp = { ...inp, text: core };
+        }
       }
     }
     const advisorTurn = (raw: string, hasCards: boolean): AgentReply | undefined => {
@@ -348,13 +373,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         return onePickReply(ctx, raw, { kind: "pick", qty: countAsked.order ? countAsked.count : undefined, now: now() });
       }
       if (countAsked) return undefined;
-      if (hasCards && isWhyThis(raw)) {
-        // The card in focus or ringed, else the hero of the advisor answer (still on screen after a More batch),
-        // else the first card of the page.
+      const why = whyAsk(raw);
+      if (hasCards && why) {
+        // Round 18: a why that names a dish is about that dish (on screen, else the menu's, else "can't find
+        // it"). Otherwise the card in focus or ringed, else the hero of the advisor answer (still on screen after
+        // a More batch), else the first card of the page.
+        const named = why.name ? screenBefore.find((c) => namesDish(why.name!, mainOf(tools, c)?.name ?? c.headline)) : undefined;
+        if (why.name && !named) return whyNamedReply(ctx, why.name);
         const heroId = adv(state).top?.[0]?.optionId;
         const pinned = getThread(tools)?.focus?.optionId || talk(state).highlight;
+        const sheet = whyFocusId ? screenBefore.find((c) => c.optionId === whyFocusId) : undefined;
         const hero = !pinned && heroId && state.lastOptionIds.includes(heroId) ? screenBefore.find((c) => c.optionId === heroId) : undefined;
-        const card = hero ?? targetCard(tools);
+        const card = named ?? sheet ?? hero ?? targetCard(tools);
         if (card?.reasons?.length) {
           advisorRouted = keepScreen = true;
           return whyThisReply(ctx, card);
@@ -372,7 +402,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       if (!hasCards && isColdStart(raw)) return moodAsk(ctx, now());
       // "Why this?" with nothing on screen: say so, and ask what they feel like (never the off-topic line).
-      if (!hasCards && isWhyThis(raw)) {
+      if (!hasCards && why?.name) return whyNamedReply(ctx, why.name);
+      if (!hasCards && why) {
         const r = moodAsk(ctx, now());
         return { ...r, text: `Nothing on screen yet. ${r.text}` };
       }
@@ -404,6 +435,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (bareGreeting) {
         // Round 16 §5: "hi" with a thread goes back to it; with none, the cold-start question.
         pre = greetingReply(ctx, now());
+      } else if (!countAsked && (rejected = (() => { const ra = rejectAsk(raw); return ra ? rejectNamed(ctx, ra) : undefined; })())) {
+        // Round 18 (0007 #8): a dish refused by name comes off (the hero's Not this when it is the hero) and
+        // stays out for the thread; already gone: say so, and "recommend me other" shows the next ones.
+        rejectedSaid = rejected.said;
+        if (rejected.optionId) swapped = { type: "dismiss", optionId: rejected.optionId };
+        else {
+          pre = rejected.reply;
+          if (pre?.more) advisorRouted = true;
+        }
       } else if ((pre = advisorTurn(raw, hasCards))) {
         // Round 16: one pick, counts of one, "Why this?", "Show 2 others", the cold start. ₹0, no model.
       } else {
@@ -534,6 +574,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       else adv(state).heroStreak = 0;
+      if (rejectedSaid) reply = rejectLine(ctx, reply, rejectedSaid);
     } else if (inp.type === "undo_dismiss") {
       reply = undoReply(ctx, inp.optionId);
       reply = heroUndo(ctx, reply, inp.optionId);
@@ -701,7 +742,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         reasonsOnly(ctx, reply.options);
         adv(state).list = false;
       } else if (listLike) {
-        reply = shapeList(ctx, reply, { count: countAsked && !countAsked.order ? countAsked.count : undefined });
+        reply = shapeList(ctx, reply, { count: countAsked && !countAsked.order ? countAsked.count : undefined, before: requestBefore as ParsedRequest | undefined, dietBefore, search: searched });
       } else if (reply.more) {
         reasonsOnBatch(ctx, reply);
       } else if (!slotReply && !keepScreen && !reply.onePick) {
