@@ -578,12 +578,12 @@ async function created201(body: unknown): Promise<ProfileResponse> {
 }
 const dishKey = (r: ChatResponse) => (r.reply.options ?? []).map((o) => o.dishes.map((d) => `${d.dishId}x${d.qty}`).join("+")).join("|");
 
-test("brand-new customer: one question -> first plate -> first bill (3 lines) -> Pay tap -> paid; the second bill has none", async () => {
+test("brand-new customer: no question -> first plate -> first bill (3 lines) -> Pay tap -> paid; the second bill has none", async () => {
   await req("POST", "/api/dev/reset");
   const setup = await ok<SetupResponse>("GET", "/api/setup");
   assert.ok(setup.defaultArea && setup.areas.some((a) => a.area === setup.defaultArea), "a default area we deliver to");
 
-  // Silence is never "no allergies": no allergens -> 400. "Nothing, show me food" sends [] explicitly.
+  // The API still refuses a missing list; round 21's quiet first visit sends [] ("nothing said yet").
   const silent = await req<ApiError>("POST", "/api/customers", { diet: "non_veg" });
   assert.equal(silent.status, 400, "a missing allergy answer is refused");
   const created = await req<ProfileResponse>("POST", "/api/customers", { diet: "non_veg", allergens: [] });
@@ -699,11 +699,14 @@ test("old saved customer: no question, orders straight away; the demo profile li
   assert.ok(chosen.reply.confirmation, "a bill without the question");
   assert.equal(chosen.reply.confirmation.firstBill, undefined, "not a first bill");
 
-  // The first run is one screen with no demo shortcut; the demo profile is reached from You.
+  // Round 21 (Sahil): no first-run screen at all. A new visitor lands on the greeting; the profile is made
+  // quietly and diet and allergies come from the conversation. The demo profile is reached from You.
   const setupSrc = readFileSync(new URL("../app/chat/setup.tsx", import.meta.url), "utf8");
+  const chatSrc = readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
   const youSrc = readFileSync(new URL("../app/chat/learned.tsx", import.meta.url), "utf8");
-  assert.ok(!setupSrc.includes("Skip, use a demo"), "no demo shortcut on the first run");
-  assert.ok(setupSrc.includes("Nothing, show me food"), "the pinned answer");
+  assert.ok(!/FirstRunSetup|Nothing, show me food/.test(setupSrc + chatSrc), "no setup gate before the food");
+  assert.ok(/async function startNew\(\)/.test(chatSrc) && /void startNew\(\)/.test(chatSrc), "a new visitor gets a profile quietly");
+  assert.ok(chatSrc.includes("rememberSaid(t)"), "diet and allergies said in chat are saved to the profile");
   assert.ok(youSrc.includes("Try the demo profile"), "the demo profile under You");
   await req("POST", "/api/dev/reset");
 });

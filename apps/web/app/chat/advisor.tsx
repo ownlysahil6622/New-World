@@ -20,7 +20,7 @@ import { slotAt } from "./starters";
 
 // ---------- Copy ----------
 
-export const MOOD_QUESTION = "What are you in the mood for?";
+export const MOOD_QUESTION = "What are you in the mood to eat?";
 
 export interface Mood {
   label: string;

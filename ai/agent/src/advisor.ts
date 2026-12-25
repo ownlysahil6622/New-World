@@ -20,6 +20,7 @@ import { talk } from "./page.ts";
 import { dishForm, missedChecks, profileFit, reasonsFor, sayReason, trustStrength, type TopEntry } from "./reasons.ts";
 import type { Reason } from "@newworld/orders/types";
 import { greetLine, leadFor } from "./r20.ts";
+import { lightLine } from "./light.ts";
 
 /** Most cards one answer shows (0013 §3, Steve's call 1): a count above it shows 7 and says so. */
 export const COUNT_CAP = 7;
@@ -746,9 +747,17 @@ function summaryOf(ctx: PlanContext, cards: OptionCard[], said: string): string 
     const note = /\(nothing/.test(bits[i]!) || /^nothing (?:milder|hotter)$/.test(bits[i + 1] ?? "");
     if (!note) bits.splice(i, 1);
   }
+  // Round 21: "light" is said with its reason (light.ts), never as a bare word: what the menu says about the pick.
+  const li = bits.indexOf("light");
+  let why = "";
+  if (li >= 0) {
+    bits.splice(li, 1);
+    const hero = cards[0] ? mainDish(ctx.tools, cards[0]) : undefined;
+    why = lightLine(hero, cards.length);
+  }
   const out = bits.join(", ");
-  if (!out || out === "for one") return "";
-  return `${cards.length === 1 ? "It's" : "These are"} ${out.replace(/^for one, /, "")}.`;
+  if (!out || out === "for one") return why;
+  return `${cards.length === 1 ? "It's" : "These are"} ${out.replace(/^for one, /, "")}.${why ? ` ${why}` : ""}`;
 }
 
 /** Cards cut from a list never count as shown in the thread (they come back on "Show more"). */

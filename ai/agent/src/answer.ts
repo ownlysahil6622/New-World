@@ -18,6 +18,7 @@ import { mainDishId } from "./trust.ts";
 import { annotateWhy } from "./why.ts";
 import { pageIds } from "./page.ts";
 import { headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { isLight } from "./light.ts";
 
 export const SPICE_WORD = ["not spicy", "mild", "medium", "hot", "very hot"] as const;
 
@@ -743,7 +744,7 @@ export function similarHits(ctx: PlanContext, d: Dish, tweak?: SimilarTweak | st
   const own = cleanName(d.name);
   const scored = [...seen.values()]
     .filter((h) => h.dish.available && cleanName(h.dish.name) !== own)
-    .filter((h) => (tweak === "lighter" ? h.dish.tags.includes("light") : true))
+    .filter((h) => (tweak === "lighter" ? isLight(h.dish) : true))
     .map((h) => {
       const sameCuisine = h.restaurant.cuisines.some((x) => cuisines.has(x.toLowerCase())) ? 10 : 0;
       const tags = h.dish.tags.filter((t) => d.tags.includes(t)).length * 2;

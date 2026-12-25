@@ -9,6 +9,7 @@ import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./l
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
 import { DISH_FORMS, FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
+import { isLight, isLightSide } from "./light.ts";
 import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
 import { dishTrust } from "./reasons.ts";
 import { ist, openAt } from "./nudge.ts";
@@ -650,11 +651,14 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     if (req.wantNonVeg && h.dish.diet !== "non_veg" && effectiveDiet(ctx.tools.customer, ctx.tools.state) === "non_veg") return false;
     if (dessertMeal && !h.dish.tags.includes("sweet") && h.dish.course !== "dessert") return false;
     if (!dessertMeal && h.dish.tags.includes("sweet") && h.dish.course === "combo") return false;
+    // Round 21: "A treat" (something sweet) is a sweet, never a biryani box or a rice plate that has a sweet on the side.
+    if (dessertMeal && h.dish.course === "combo" && SWEET_NOT_MEAL.test(`${h.dish.name} ${h.dish.description}`)) return false;
     if (breakfastOnly && !h.dish.tags.includes("breakfast")) return false;
-    if (req.light && !(h.dish.tags.includes("light") || h.dish.tags.includes("healthy"))) return false;
-    if (req.light && h.dish.tags.includes("party")) return false;
-    // Starters count as a meal only when asked for by name ("kebabs"), as a snack, or as a light salad/soup.
-    if (h.dish.course === "starter" && !snackMeal && !/salad|soup|bowl/i.test(h.dish.name) && !(req.keywords.length && matchesKeywords(h, req.keywords))) return false;
+    // Round 21: light is the menu's own words, checked once in light.ts (never the bare tag: it marks mini biryanis).
+    if (req.light && !isLight(h.dish)) return false;
+    // Starters count as a meal only when asked for by name ("kebabs"), as a snack, or as a light salad/soup
+    // (round 21: or any starter light.ts calls light, like steamed momos or a tandoori grill, when light was asked).
+    if (h.dish.course === "starter" && !snackMeal && !/salad|soup|bowl/i.test(h.dish.name) && !(req.light && isLight(h.dish)) && !(req.keywords.length && matchesKeywords(h, req.keywords))) return false;
     // A "for two" combo is not a meal for one.
     if (h.dish.serves > people && h.dish.course === "combo" && people === 1) return false;
     return true;
@@ -709,7 +713,8 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     const anchors = rh.filter(anchorOk);
     const km = rh[0]!.distanceKm;
     const pack = ctx.packagingPaise(rid);
-    const breads = rh.filter((h) => h.dish.course === "bread").sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+    // Round 21: a light meal never comes with garlic bread or a butter naan; only a plain bread is light enough.
+    const breads = rh.filter((h) => h.dish.course === "bread" && (!req.light || isLightSide(h.dish))).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
     const sharedBreads = breads.filter(sharedOk);
     // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
     const breadQty = (h: DishHit) => (/\bpcs\b|\(\d/i.test(h.dish.name) ? people : Math.max(2, people * 2));
@@ -786,7 +791,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       }
     }
     // Meals for 2+ with no base get the cheapest bread or plain rice; without one they are dropped.
-    const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name)).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+    const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name) && (!req.light || isLightSide(h.dish))).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
     const baseFix: Lines[] = [];
     // In a group, a shared side must suit every diner (a veg diner eats the bread too).
     const fixBread = parts.length ? sharedBreads[0] : breads[0];
@@ -832,7 +837,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         if (req.meal === "dinner" && l.hit.dish.tags.includes("dinner")) score += 0.5;
         if (req.meal !== "breakfast" && l.hit.dish.tags.includes("breakfast") && !l.hit.dish.tags.includes("dinner")) score -= 1;
         if (req.meal === "breakfast" && l.hit.dish.tags.includes("breakfast")) score += 2;
-        if (req.light && l.hit.dish.tags.includes("light")) score += 1;
+        if (req.light && isLight(l.hit.dish)) score += 1;
         if (req.heavy && (l.hit.dish.course === "combo" || /thali|biryani|meals/i.test(l.hit.dish.name))) score += 1;
       }
       if (lines.some((l) => l.hit.dish.course === "bread" || l.side)) score += 1;
@@ -1177,6 +1182,9 @@ function describeAsk(req: ParsedRequest, people: number): string {
   if (req.spice) bits.push(req.spice.source === "usual" ? "your usual spice" : SPICE_WORD[req.spice.target]!);
   return bits.join(", ");
 }
+
+/** A combo that is a meal with a sweet on the side, not a treat (round 21). */
+const SWEET_NOT_MEAL = /\b(?:biryani|pulao|thali|meals?|oota|rice|curry|saaru)\b/i;
 
 export const DEFAULT_SUGGESTIONS = ["The usual", "Dinner for two under ₹800", "Something light"];
 

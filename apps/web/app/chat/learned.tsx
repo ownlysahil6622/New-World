@@ -105,7 +105,8 @@ export function LearnedSheet({
   const L = learned;
   const bucket = spiceBucket(L.spice.level);
 
-  const safety = L.allergiesConfirmed === false ? "Allergies not answered yet" : L.allergens.length ? `no ${allergenWords(L.allergens)}` : "no allergies";
+  // Round 21: nobody is asked up front, so an empty list means none mentioned yet, not a stated "none".
+  const safety = L.allergens.length ? `no ${allergenWords(L.allergens)}` : "no allergies mentioned";
 
   // Round 12 §4.12: five cards. What we will never show you first; the destructive actions last.
   return (
@@ -136,7 +137,7 @@ export function LearnedSheet({
             </b>
             <br />
             {dietLabel ? `${dietLabel} · ` : ""}
-            {safety}. Set by you, never learned.
+            {safety}. {L.allergens.length ? "Set by you, never learned." : "Tell me any time, or tap Change."}
           </p>
           <button type="button" className="btn btn--sm btn--quiet" onClick={onEditAllergies}>
             Change

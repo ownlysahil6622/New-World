@@ -20,8 +20,8 @@ const COUNT_WORDS: Partial<Record<keyof MetricsSummary["counts"], string>> = {
 
 /** Round 9 (decision 0006): the first-order funnel, step by step. */
 const STEP_WORDS: Record<FunnelStep, string> = {
-  setup_shown: "Saw the one question",
-  setup_done: "Answered it",
+  setup_shown: "Opened the app (first visit)",
+  setup_done: "Answered the old setup question (before round 21)",
   first_food_shown: "Saw their first food",
   first_pick_accepted: "Took a pick",
   bill_opened: "Opened the bill",

@@ -27,7 +27,8 @@ import { isYes, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./
 import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { Composer, autosize } from "./composer";
 import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
-import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
+import { DIET_WORDS, ProfileSheet, dietChoiceOf } from "./setup";
+import { profilePatch } from "./saidprofile";
 import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { RestaurantList } from "./restaurants";
@@ -230,8 +231,9 @@ function inputOf(c: Customer): ProfileInput {
     name: c.name === "You" ? "" : c.name.replace(/\s*\(demo\)\s*$/i, ""),
     area: c.address.area,
     diet: dietChoiceOf(tp),
-    // Never answered: no allergens at all, so saving the sheet cannot turn silence into "nothing" (decision 0006).
-    ...(c.allergyCheck ? { allergens: tp.allergens } : {}),
+    // Round 21: nobody is asked up front, so an empty list made quietly on the first visit ("setup") is not an
+    // answer: the sheet shows no "None" tick for it. A list set in the sheet or said in chat ("profile") is.
+    ...(c.allergyCheck && (tp.allergens.length || c.allergyCheck.via === "profile") ? { allergens: tp.allergens } : {}),
     spiceLevel: tp.spiceLevel <= 1 ? 1 : tp.spiceLevel >= 3 ? 3 : 2,
     budgetRupees: tp.usualBudgetPerPersonPaise ? Math.round(tp.usualBudgetPerPersonPaise / 100) : null,
   };
@@ -272,9 +274,10 @@ export default function Chat() {
   const [shopBusy, setShopBusy] = useState(false);
   const [shopError, setShopError] = useState("");
   const [firstRun, setFirstRun] = useState(false);
-  /** Who this phone is ordering as; null until known. "setup" shows the first-run screens. */
+  /** Who this phone is ordering as; null until known. A new visitor gets a profile quietly (round 21). */
   const [me, setMe] = useState<Me | null>(null);
-  const [needsSetup, setNeedsSetup] = useState(false);
+  /** The quiet first-visit profile could not be made: the home says so, with a retry. */
+  const [startFailed, setStartFailed] = useState(false);
   const [speed, setSpeed] = useState<DemoSpeed>("fast");
   // Round 4: live tracking, one-tap fixes, wallet, dish details, order again.
   const [orders, setOrders] = useState<Record<string, Order>>({});
@@ -297,8 +300,6 @@ export default function Chat() {
   const [trust, setTrust] = useState<null | { msgId: string; optionId: string; restaurant: CatalogueRestaurant | null | undefined }>(null);
   // Round 8: the usual (round 16: the first mood chip, "The usual · ₹324"), the door moment, taste notes.
   const [ready, setReady] = useState<ReadyReorder | null | "loading">("loading");
-  // Round 9: the one question for a customer who was never asked (a deep link): silence is never "no allergies".
-  const [confirmNeeded, setConfirmNeeded] = useState(false);
   const [door, setDoor] = useState<string | null>(null);
   const [doorAnswers, setDoorAnswers] = useState<Record<string, DoorShown>>({});
   const [notes, setNotes] = useState<TasteNote[] | null>(null);
@@ -443,7 +444,7 @@ export default function Chat() {
     if (convo && !paused && Date.now() - quietSince.current >= QUIET_MS) pauseConvo("Paused after a quiet spell");
   };
   // Keep listening: whenever the conversation is on and nothing else is happening, listen again.
-  const otherSurface = !!(explore || trackerId || door || sheet || needsSetup || confirmNeeded);
+  const otherSurface = !!(explore || trackerId || door || sheet);
   // The trust sheet (a dish's details) pauses the conversation when it opens, and never listens again on its
   // own while open; its own mic still asks one question about that dish (round 16 review).
   const trustOpen = !!trust;
@@ -619,7 +620,7 @@ export default function Chat() {
     const saved = loadMe();
     setMe(saved);
     if (saved) return void boot(saved.customerId);
-    setNeedsSetup(true);
+    void startNew();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -639,7 +640,9 @@ export default function Chat() {
       ({ customer: c, usuals: u }) => {
         setCustomer(c);
         setUsuals(u);
-        if (!c.allergyCheck) setConfirmNeeded(true);
+        // Round 21: no up-front question any more. A profile that was never answered (an old deep link) is
+        // recorded as "nothing said" so the agent shows food; allergies come from what the customer says.
+        if (!c.allergyCheck) profileApi.update(c.id, { allergens: c.tasteProfile.allergens }).then((r) => setCustomer(r.customer), () => {});
       },
       async (e: unknown) => {
         const saved = loadMe();
@@ -648,7 +651,7 @@ export default function Chat() {
           // A demo (or ?customer=) this phone's saved state doesn't know: ask again, don't hang.
           if (saved?.customerId === id) saveMe(null);
           clearLocal();
-          setNeedsSetup(true);
+          void startNew();
           return;
         }
         try {
@@ -656,7 +659,7 @@ export default function Chat() {
           saveMe({ ...saved, customerId: c.id });
           window.location.reload();
         } catch {
-          setNeedsSetup(true);
+          void startNew();
         }
       },
     );
@@ -828,19 +831,29 @@ export default function Chat() {
   }
 
   // ---------- Setup, profile and switching customer ----------
-  async function finishSetup(a: FirstAnswer) {
-    // The one question's answer, always explicit. Area defaults on the server (most kitchens in range).
-    const input: ProfileInput = { diet: a.diet, allergens: a.allergens };
-    const { customer: c } = await profileApi.create(input);
-    const next: Me = { kind: "own", customerId: c.id, input: { ...input, area: c.address.area } };
-    saveMe(next);
-    setMe(next);
-    metric({ type: "setup_done", answer: a.diet === "non_veg" && !a.allergens.length ? "nothing" : "chose", allergenCount: a.allergens.length });
-    track({ type: "tap", name: "setup_done", detail: `${a.diet} · ${a.allergens.length} allergies` });
-    clearLocal();
-    setNeedsSetup(false);
-    setCustomer(c);
-    boot(c.id);
+  /**
+   * Round 21 (Sahil): a new visitor lands straight on "Good evening, what are you in the mood to eat?".
+   * No diet or allergy screen: the profile is made quietly as "nothing said yet", and diet and allergies
+   * come from the conversation ("I'm allergic to peanuts") or the profile under You. Nothing claims a
+   * check nobody asked for: with no allergy given, the bill says "No allergies mentioned".
+   */
+  async function startNew() {
+    setStartFailed(false);
+    try {
+      const input: ProfileInput = { diet: "non_veg", allergens: [] };
+      const { customer: c } = await profileApi.create(input);
+      const next: Me = { kind: "own", customerId: c.id, input: { ...input, area: c.address.area } };
+      saveMe(next);
+      setMe(next);
+      track({ type: "tap", name: "new_visitor" });
+      // The funnel's first step is now the first open (it also starts "seconds from open to first paid order").
+      metric({ type: "setup_shown" });
+      clearLocal();
+      setCustomer(c);
+      boot(c.id);
+    } catch {
+      setStartFailed(true);
+    }
   }
   /** Per-customer things on this phone: the transcript, the cart, a dismissed nudge. */
   function clearLocal() {
@@ -851,14 +864,6 @@ export default function Chat() {
       /* ignore */
     }
     setCartState(null);
-  }
-  /** A customer who was never asked (a deep link): the same question, saved to their profile. */
-  async function confirmAllergies(a: FirstAnswer) {
-    const { customer: c } = await profileApi.update(customerId.current, { diet: a.diet, allergens: a.allergens });
-    track({ type: "tap", name: "allergies_confirmed", detail: `${a.allergens.length} allergies` });
-    setCustomer(c);
-    setConfirmNeeded(false);
-    loadReady(c.id);
   }
   function switchToDemo(d: DemoCustomer) {
     track({ type: "tap", name: "use_demo", detail: d.name });
@@ -897,14 +902,14 @@ export default function Chat() {
 
   // First-run note: gone after the first tap anywhere (after that tap lands, so nothing moves under it).
   useEffect(() => {
-    if (!firstRun || needsSetup) return;
+    if (!firstRun) return;
     const done = () => {
       markFirstRunSeen();
       setFirstRun(false);
     };
     document.addEventListener("click", done, { once: true });
     return () => document.removeEventListener("click", done);
-  }, [firstRun, needsSetup]);
+  }, [firstRun]);
 
   // Mic denied or no support: typing becomes the home input.
   useEffect(() => {
@@ -2201,6 +2206,29 @@ export default function Chat() {
 
   // ---------- Words (voice or typed) → what they mean here ----------
   /** Local meaning first: a yes never pays, ordinals pick a card. Otherwise the agent. */
+  /**
+   * Round 21: "I'm allergic to peanuts" / "I'm vegetarian" said in the chat is saved to the profile, so the
+   * service enforces it on every search, cart and bill from now on (the agent already applies it this turn).
+   * Allergies only add and a diet only tightens; removing one is done in the profile under You.
+   */
+  function rememberSaid(t: string) {
+    const c = customer;
+    if (!c || !customerId.current) return;
+    const p = profilePatch(t, { diet: dietChoiceOf(c.tasteProfile), allergens: c.tasteProfile.allergens });
+    if (!p) return;
+    profileApi.update(customerId.current, p).then(
+      ({ customer: next }) => {
+        setCustomer(next);
+        if (me?.kind === "own") {
+          const m: Me = { ...me, input: { ...me.input, ...p } };
+          saveMe(m);
+          setMe(m);
+        }
+        track({ type: "tap", name: "profile_said", detail: [p.diet, ...(p.allergens ?? [])].filter(Boolean).join(" · ") });
+      },
+      () => {},
+    );
+  }
   function handleWords(text: string, viaVoice: boolean) {
     const t = text.trim();
     if (!t) return;
@@ -2216,6 +2244,7 @@ export default function Chat() {
       return;
     }
     track({ type: "request", text: t, via: viaVoice ? "voice" : "typed" });
+    rememberSaid(t);
     setPending(null);
     lowTries.current = 0;
     const list = msgsRef.current;
@@ -2510,24 +2539,24 @@ export default function Chat() {
       lastAgent = i;
       break;
     }
-  const homeHint = home && !needsSetup;
+  const homeHint = home;
   // Live order pill: the order on its way (or the one open in the tracker).
   const pillId = trackerId ?? activeOrders[activeOrders.length - 1] ?? null;
   const pillOrder = pillId ? orders[pillId] : undefined;
   const pillP = pillOrder ? progressOf(pillOrder, pillNow, speed === "fast") : null;
   // Round 12 §4.10: the pill is for when the tracker is minimised; the open tracker says it all.
-  const showPill = !!pillId && !needsSetup && !trackerId && activeOrders.includes(pillId);
+  const showPill = !!pillId && !trackerId && activeOrders.includes(pillId);
   const inBrowse = !!explore;
   const cartBarInBrowse = !!(explore && cart && explore.tab === "browse");
-  const resultsLive = !!(live && liveCard && !explore && !needsSetup);
+  const resultsLive = !!(live && liveCard && !explore);
   const readyNow = ready && ready !== "loading" ? ready : null;
   const lastMsg = msgs[msgs.length - 1];
   // Round 12 §4.6: the newest thing on screen is a dish answer's card: its Order is live.
-  const liveDish = !explore && !needsSetup && !confirmNeeded && !busy && lastMsg?.kind === "dish" && !lastMsg.gone && lastMsg.info ? lastMsg : null;
+  const liveDish = !explore && !busy && lastMsg?.kind === "dish" && !lastMsg.gone && lastMsg.info ? lastMsg : null;
   // Round 13 §6: the confidence close in focus: its own Order opens the bill at the quote's total.
   const closeAt = focus?.kind === "close" ? msgs.findIndex((m) => m.id === focus.msgId) : -1;
   const closeMsg = closeAt > pastIdx && closeAt >= 0 && !laterCard[closeAt] ? (msgs[closeAt] as Extract<Msg, { kind: "close" }>) : null;
-  const closeLive = !!(closeMsg && closeMsg.close.totalPaise !== undefined && !explore && !needsSetup && !confirmNeeded && !bill && !liveDish);
+  const closeLive = !!(closeMsg && closeMsg.close.totalPaise !== undefined && !explore && !bill && !liveDish);
   const showComposer = !cartBarInBrowse;
   const browseTap = () => {
     if (explore) {
@@ -2552,7 +2581,7 @@ export default function Chat() {
     voice.start(mode, LISTEN_MS);
   };
   const barState: BarState = paused ? "paused" : voice.listening ? "listening" : busy ? "thinking" : speaking ? "speaking" : "listening";
-  const voiceBarOn = convo && voiceOk && !explore && !needsSetup;
+  const voiceBarOn = convo && voiceOk && !explore;
   // Round 20: the line on the bill's voice strip. What it said about this bill, else its newest line,
   // else an invitation (a bill opened by a tap has no line of its own).
   const lastAgentAt = msgs.reduce((at, m, i) => (m.kind === "agent" ? i : at), -1);
@@ -2642,7 +2671,8 @@ export default function Chat() {
         {rows.length > 0 && (
           <>
             {/* Round 19: counts every other pick on screen now, its "Show more" rows included ("2", then "5"). */}
-            <p className="adv-or">{otherPicksLabel(rows.length + under.length)}</p>
+            {/* Round 21 (Sahil): a heading reads as a heading: small grey label with a rule, never tappable. */}
+            <h3 className="adv-or">{otherPicksLabel(rows.length + under.length)}</h3>
             <div className="adv-rows">{rows.map(row)}</div>
           </>
         )}
@@ -2686,11 +2716,14 @@ export default function Chat() {
       return (
         <button type="button" className="adv-more" disabled={busy} onClick={noneOfThese}>
           None of these? Tell me what&apos;s off
+          <MoreIcon kind="ask" />
         </button>
       );
     return (
+      // Round 21 (Sahil): an action looks tappable: a full-width secondary button in accent ink, with a chevron.
       <button type="button" className="adv-more" disabled={busy} onClick={() => showMore(live)}>
         {showMoreLabel(hidden ? Math.min(3, hidden) : 3, thread?.noun)}
+        <MoreIcon kind="down" />
       </button>
     );
   }
@@ -2703,25 +2736,23 @@ export default function Chat() {
 
   return (
     <div ref={appRef} className="app" data-home={home || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || !!liveDish || closeLive || undefined}>
-      {!needsSetup && (
-        <header className="top">
-          {thread && thread.facets.length > 0 && !home ? (
-            <ThreadAnchor thread={thread} disabled={busy} onEdit={() => setSheet({ type: "thread" })} onClear={startFresh} />
-          ) : (
-            <p className="top__brand">
-              New World Foods
-              <br />
-              (placeholder)
-            </p>
-          )}
-          <button type="button" className="btn btn--sm top__you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
-            You
-          </button>
-        </header>
-      )}
+      <header className="top">
+        {thread && thread.facets.length > 0 && !home ? (
+          <ThreadAnchor thread={thread} disabled={busy} onEdit={() => setSheet({ type: "thread" })} onClear={startFresh} />
+        ) : (
+          <p className="top__brand">
+            New World Foods
+            <br />
+            (placeholder)
+          </p>
+        )}
+        <button type="button" className="btn btn--sm top__you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
+          You
+        </button>
+      </header>
 
       <main className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
-        {home && !needsSetup && (
+        {home && (
           <div className="home">
             <MoodStart
               greeting={greetingFor(customer, nowParam())}
@@ -2733,6 +2764,16 @@ export default function Chat() {
               listening={voice.listening}
               invite={!micTried && !moodPicked}
             >
+              {startFailed && (
+                <p className="note note--warn home__who" role="alert">
+                  Couldn&apos;t reach the kitchen list.{" "}
+                  <button type="button" className="btn--text btn--inline" onClick={() => void startNew()}>
+                    Try again
+                  </button>
+                </p>
+              )}
+              {/* Round 21: the prototype notice moved here from the retired setup screen; gone after the first tap. */}
+              {firstRun && me?.kind === "own" && customer && <p className="t-caption ink3 home__who">Prototype: we record taps to improve it. Change under You.</p>}
               {me?.kind === "demo" && customer && (
                 <p className="t-caption ink3 home__who">
                   Trying it as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
@@ -2866,7 +2907,7 @@ export default function Chat() {
               onSubmit={submit}
               onKeyDown={onKey}
               // §1.6: the cold start's big mic is the one to tap; the composer there has none.
-              onMic={voiceOk && !(home && !needsSetup) ? () => startVoice("tap") : undefined}
+              onMic={voiceOk && !home ? () => startVoice("tap") : undefined}
               micPulse={micPulse}
               onBrowse={browseTap}
               browseOn={inBrowse}
@@ -3110,8 +3151,6 @@ export default function Chat() {
       {sheet?.type === "profile" && customer && (
         <ProfileSheet initial={inputOf(customer)} onSave={saveProfile} onClose={() => setSheet({ type: "learned" })} />
       )}
-      {needsSetup && <FirstRunSetup onDone={finishSetup} />}
-      {!needsSetup && confirmNeeded && <FirstRunSetup confirm onDone={confirmAllergies} />}
     </div>
   );
 }
@@ -3475,4 +3514,13 @@ function MessageBody({
         </TrackingView>
       );
   }
+}
+
+/** The icon that marks a "more" control as an action: a chevron for "Show N more", an arrow for "Tell me". */
+function MoreIcon({ kind }: { kind: "down" | "ask" }) {
+  return (
+    <svg className="adv-more__icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === "down" ? <path d="M3.5 6l4.5 4.5L12.5 6" /> : <path d="M6 3.5L10.5 8 6 12.5" />}
+    </svg>
+  );
 }

@@ -4,6 +4,7 @@
 // (usual, budget, profile spice). Never from what the request hoped for.
 import type { Course, Diet, OptionCard, SpiceLevel } from "@newworld/orders/types";
 import { rupees, formatEta, type GuardedTools } from "./guard.ts";
+import { isLight } from "./light.ts";
 
 export const SPICE_WORDS = ["no spice", "mild", "medium", "hot", "very hot"] as const;
 
@@ -20,7 +21,7 @@ const SIDE: Course[] = ["bread", "drink", "side", "dessert"];
 
 export interface CardFacts {
   /** Main dishes: not bread, drink, side or dessert (the whole card when it has no main). */
-  mains: Array<{ name: string; qty: number; spice: SpiceLevel; serves: number; diet: Diet; jain: boolean; tags: string[] }>;
+  mains: Array<{ name: string; qty: number; spice: SpiceLevel; serves: number; diet: Diet; jain: boolean; tags: string[]; light: boolean }>;
   hottest: SpiceLevel;
   mildest: SpiceLevel;
   feeds: number;
@@ -29,7 +30,7 @@ export interface CardFacts {
 export function cardFacts(tools: GuardedTools, card: OptionCard): CardFacts {
   const all = card.dishes.map((d) => {
     const dish = tools.dish(d.dishId);
-    return { name: d.name, qty: d.qty, spice: d.spiceLevel, serves: dish?.serves ?? 1, diet: d.diet, jain: dish?.jain === true, tags: dish?.tags ?? [], course: dish?.course ?? "main" };
+    return { name: d.name, qty: d.qty, spice: d.spiceLevel, serves: dish?.serves ?? 1, diet: d.diet, jain: dish?.jain === true, tags: dish?.tags ?? [], course: dish?.course ?? "main", light: !!dish && isLight(dish) };
   });
   const mains = all.filter((d) => !SIDE.includes(d.course));
   const core = mains.length ? mains : all;
@@ -82,7 +83,7 @@ export function cardSummary(tools: GuardedTools, cards: OptionCard[], ask: Summa
   else if (ask.veg && dishes.every((d) => d.diet === "veg")) bits.push("veg");
   bits.push(...(ask.extra ?? []));
   if (ask.breakfast && facts.every((f) => f.mains.every((m) => m.tags.includes("breakfast")))) bits.push("breakfast");
-  if (ask.light && facts.every((f) => f.mains.every((m) => m.tags.includes("light") || m.tags.includes("healthy")))) bits.push("light");
+  if (ask.light && facts.every((f) => f.mains.every((m) => m.light))) bits.push("light");
   if (ask.spice) {
     const hi = Math.max(...facts.map((f) => f.hottest));
     const lo = Math.min(...facts.map((f) => f.mildest));

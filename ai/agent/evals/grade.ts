@@ -1,6 +1,7 @@
 // Graders for the agent eval. Owner: Liang.
 // Constraint-based, so they work against any catalogue: a cart is correct when it
 // satisfies what the customer asked for, not when it matches one hand-picked dish.
+import { isLight } from "../src/light.ts";
 import type { AgentReply, Allergen, ChatInput, Course, Diet, Dish, FirstPlate, GroupCardInfo, OptionCard, OrdersService, QuoteLine, ReadyReorder, TasteNote, TasteProfile, Tweak } from "@newworld/orders/types";
 import type { Setup } from "./overlay.ts";
 import { allowedAmounts, moneyIsBacked, moneyMentions } from "../src/guard.ts";
@@ -478,7 +479,8 @@ export function grade(
       const hit = dishes.filter((x) => x.d.allergens.some((a) => e.allergens!.includes(a)));
       if (hit.length) fail(`${card.label}: ${hit.map((x) => x.d.name).join(",")} has ${e.allergens.join("/")}`);
     }
-    if (e.light && !core.every((x) => x.d.tags.includes("light") || x.d.tags.includes("healthy"))) fail(`${card.label}: not light`);
+    // Round 21: light is light.ts (the menu's own words), stricter than the bare tag: no mini biryani passes.
+    if (e.light && !core.every((x) => isLight(x.d))) fail(`${card.label}: not light (${core.filter((x) => !isLight(x.d)).map((x) => x.d.name).join(", ")})`);
     if (e.courses && !dishes.every((x) => e.courses!.includes(x.d.course))) fail(`${card.label}: courses ${dishes.map((x) => x.d.course).join(",")}`);
     if (e.tags?.length && !core.some((x) => e.tags!.some((t) => x.d.tags.includes(t)))) fail(`${card.label}: no dish tagged ${e.tags.join("/")}`);
     if (e.keywords?.length) {
@@ -1075,7 +1077,7 @@ function round9Expect(orders: OrdersService, e: Expect, reply: AgentReply, prev?
       case "lighter":
         if (!(kept && /nothing lighter/i.test(reply.text))) {
           if (!after.length) out.push("lighter: no cards");
-          for (const o of after) for (const d of mainsOf(orders, o)) if (!d.tags.includes("light") || d.tags.includes("party")) out.push(`lighter: ${d.name} is not tagged light`);
+          for (const o of after) for (const d of mainsOf(orders, o)) if (!isLight(d)) out.push(`lighter: ${d.name} is not light`);
         }
         break;
       case "different_cuisine": {

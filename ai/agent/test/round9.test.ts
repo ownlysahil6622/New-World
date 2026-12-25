@@ -1,4 +1,5 @@
 // Round 9 (decision 0006): first plate, one-tap tweaks, "I took", "Something else", unconfirmed allergies.
+import { isLight } from "../src/light.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, ChatInput, Dish, OptionCard, Tweak } from "@newworld/orders/types";
@@ -275,7 +276,7 @@ test("tweaks: each rule holds, or the cards stay with a plain reason", async () 
       if (t === "milder") assert.ok(kept ? /no spice|Nothing milder/.test(replies[1]!.text) : maxSpice(o, after) < maxSpice(o, before), why);
       if (t === "lighter") {
         assert.ok(kept || after.length, why);
-        for (const card of kept ? [] : after) for (const d of mains(o, card)) assert.ok(d.tags.includes("light") && !d.tags.includes("party"), `${why}: ${d.name}`);
+        for (const card of kept ? [] : after) for (const d of mains(o, card)) assert.ok(isLight(d), `${why}: ${d.name}`); // round 21: light.ts, not the bare tag
       }
       if (t === "different_cuisine" && !kept) {
         const heroC = new Set(o.getRestaurant(before[0]!.restaurant.id)!.restaurant.cuisines);
