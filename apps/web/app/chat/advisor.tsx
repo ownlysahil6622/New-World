@@ -9,7 +9,7 @@ import type { Customer, OptionCard, ReadyReorder, Reason } from "@newworld/order
 import { etaRange, rupees } from "../../lib/format";
 import { DishTile, familyFor } from "./foodtile";
 import { DietMark, Spinner, type CardQuote } from "./parts";
-import { allergyLineOf, etaOf, nameOf, softChecks, totalOf, type DismissVia } from "./results";
+import { AllergyLine, allergyLineOf, etaOf, nameOf, softChecks, totalOf, type DismissVia } from "./results";
 import { CLAUSE_MAX, cardDiet, coverLine, foodLine } from "./foodline";
 import { groupOf } from "./round8";
 import { AnswerWell, type AnswerState } from "./answers";
@@ -20,7 +20,7 @@ import { slotAt } from "./starters";
 
 // ---------- Copy ----------
 
-export const MOOD_QUESTION = "What are you in the mood for?";
+export const MOOD_QUESTION = "What are you in the mood to eat?";
 
 export interface Mood {
   label: string;
@@ -339,7 +339,7 @@ export function HeroCard({
             {food && <p className="adv-hero__food">{food}</p>}
           </div>
         </div>
-        {allergy && <p className="allergy-line adv-hero__note">{allergy}</p>}
+        {allergy && <AllergyLine text={allergy} className="adv-hero__note" />}
         {cover && <p className="food-line res-cover adv-hero__note">{cover}</p>}
         {(reasons.length > 0 || check) && (
           <div className="adv-hero__why">
@@ -402,7 +402,7 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, a
         {soldOut ? (
           <span className="adv-row__why ink3">Just sold out</span>
         ) : allergy ? (
-          <span className="adv-row__why allergy-line">{allergy}</span>
+          <AllergyLine as="span" text={allergy} className="adv-row__why" />
         ) : (
           reason && (
             <span className="adv-row__why" data-near={reason.near || undefined}>

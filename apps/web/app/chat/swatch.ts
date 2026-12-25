@@ -5,15 +5,15 @@
 /** Ten warm, muted, light shades. The icon ink (TILE_INK) passes 4.5:1 on every one (tested). */
 export const TILE_PALETTE = [
   "#F3E1CC", // apricot
-  "#F2D9CF", // clay blush
+  "#E6EBC6", // pistachio (round 21: was clay blush)
   "#EBDFC6", // wheat
   "#E1E7D3", // sage
   "#D9E6DF", // mint stone
-  "#E8DBE5", // mauve
+  "#E2E0EE", // lavender (round 21: was mauve)
   "#F2E5C2", // butter
   "#E9D5C6", // milky cocoa
   "#DCE2E9", // fog
-  "#F0DAD6", // rose
+  "#EDDCC4", // biscuit (round 21: was rose)
 ] as const;
 
 /** The icon colour on every tile: a warm dark brown. */

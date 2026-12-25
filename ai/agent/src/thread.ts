@@ -12,6 +12,7 @@ import { annotateWhy } from "./why.ts";
 import { normalise } from "./language/normalise.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
 import { pageIds, talk } from "./page.ts";
+import { isLight, lightWhy } from "./light.ts";
 
 // ---------------------------------------------------------------------------
 // State
@@ -749,7 +750,7 @@ function compareReply(ctx: PlanContext, th: Thread, cards: OptionCard[], crit: C
         return -(d?.rating ?? 0);
       case "lighter":
         // Tagged light or healthy first, then the mildest.
-        return (d && (d.tags.includes("light") || d.tags.includes("healthy")) ? 0 : 10) + (d?.spiceLevel ?? 0);
+        return (d && isLight(d) ? 0 : 10) + (d?.spiceLevel ?? 0);
     }
   };
   const best = Math.min(...cards.map(val));
@@ -759,7 +760,7 @@ function compareReply(ctx: PlanContext, th: Thread, cards: OptionCard[], crit: C
   const d = mainDish(tools, w);
   th.focus = d ? { dishId: d.id, optionId: w.optionId, why: "compare" } : th.focus;
   const total = rupees(w.bill.grandTotalPaise);
-  const fact = (c: OptionCard): string => {
+  const fact = (c: OptionCard, solo = false): string => {
     const dd = mainDish(tools, c);
     switch (crit) {
       case "milder":
@@ -772,7 +773,8 @@ function compareReply(ctx: PlanContext, th: Thread, cards: OptionCard[], crit: C
       case "bigger":
         return `serves ${-val(c)}`;
       case "lighter":
-        return `${dd && (dd.tags.includes("light") || dd.tags.includes("healthy")) ? "marked light, " : ""}${SPICE_WORD[dd?.spiceLevel ?? 0]}, ${dd?.spiceLevel ?? 0} of 4`;
+        // Round 21: the form ("steamed") only for one dish; a tie line speaks for several cards.
+        return `${dd && isLight(dd) ? (solo ? `light (${lightWhy(dd)}), ` : "light, ") : ""}${SPICE_WORD[dd?.spiceLevel ?? 0]}, ${dd?.spiceLevel ?? 0} of 4`;
       case "rating":
         return dd?.rating !== undefined && dd.ratingCount ? `rated ${dd.rating} by ${dd.ratingCount.toLocaleString("en-IN")} people` : "no ratings yet";
     }
@@ -788,7 +790,7 @@ function compareReply(ctx: PlanContext, th: Thread, cards: OptionCard[], crit: C
     text = `Two are ${word.replace(/^the /, "equally ").replace("equally mildest", "equally mild").replace("equally spiciest", "equally hot").replace("equally cheapest", "the same price").replace("equally quickest to you", "equally quick").replace("equally most food", "the same size").replace("equally best rated", "rated the same").replace("equally lightest", "equally light")} (${fact(a!)}): the ${nameAt(tools, a!)} and the ${nameAt(tools, b!)}.${diff > 0 ? ` The first is ${rupees(diff)} cheaper.` : ""}`;
   } else {
     const tail = crit === "cheaper" ? "" : `, ${total} all in`;
-    text = `The ${nameAt(tools, w)} is ${word} here: ${fact(w)}${tail}.`;
+    text = `The ${nameAt(tools, w)} is ${word} here: ${fact(w, true)}${tail}.`;
   }
   const other: Criterion = crit === "cheaper" ? "milder" : "cheaper";
   return {

@@ -103,8 +103,8 @@ function MapArt({ route, restaurant, reduced }: { route: number; restaurant: str
     <svg className="map" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin slice" role="img" aria-label={`Drawn map: the rider is ${Math.round(route * 100)}% of the way from ${restaurant} to your home.`}>
       <defs>
         <linearGradient id="nw-route" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#FF5B24" />
-          <stop offset="1" stopColor="#FFC25A" />
+          <stop offset="0" stopColor="#E0457F" />
+          <stop offset="1" stopColor="#FFA48F" />
         </linearGradient>
       </defs>
       <rect className="map__ground" width={W} height={H} />

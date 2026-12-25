@@ -13,7 +13,7 @@ import { ActionBar } from "./orb";
 import { DietMark, Spinner, Stepper, type CardQuote } from "./parts";
 import { DishTile, familyFor } from "./foodtile";
 import { creditOf } from "./support";
-import { CheckMark, FactLine, allergyLineOf, etaOf, fmtCount, nameOf, totalOf } from "./results";
+import { AllergyLine, CheckMark, FactLine, allergyLineOf, etaOf, fmtCount, nameOf, totalOf } from "./results";
 import { CLAUSE_MAX, cardDiet, foodLine } from "./foodline";
 import { forWords, groupOf, mealOf, partyLine } from "./round8";
 import { AnswerWell, DishQuestions, type AnswerState } from "./answers";
@@ -171,7 +171,7 @@ export function TrustSheet({
               <span>{name}</span>
             </h2>
             <p className="t-caption ink3 tr__where">{where}</p>
-            {allergy && <p className="allergy-line">{allergy}</p>}
+            {allergy && <AllergyLine text={allergy} />}
             {food && <p className="food-line">{food}</p>}
             <p className="tr__fact">
               <FactLine total={total} loading={pricing} eta={eta} rating={s?.rating} forN={group?.size} />

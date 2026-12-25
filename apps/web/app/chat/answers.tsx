@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DishAnswer, ReplyAction } from "@newworld/orders/types";
 import { Orb } from "./orb";
+import { AllergyTag } from "./results";
 
 /** One open answer well. `thinking` while the question is out. */
 export type AnswerState =
@@ -95,6 +96,7 @@ export function AnswerWell({ a, onAction, onClose }: { a: AnswerState; onAction:
           <p className="answer__text">I couldn&apos;t check that just now. Try again.</p>
         ) : (
           <p className="answer__text" data-allergy={allergy || undefined}>
+            {allergy && <AllergyTag />}
             {b && <b>{b}</b>}
             {rest}
           </p>

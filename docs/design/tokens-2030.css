@@ -16,7 +16,7 @@
  *   Check the ₹ glyph renders in both; if a font lacks it the browser falls back per glyph to the system font,
  *   which is acceptable. Devanagari falls back to Noto Serif / Noto Sans Devanagari or the phone's font.
  *
- * All contrast ratios are WCAG 2.x, measured on --nw-bg (#FAF7F2) unless stated. Text minimum 4.5:1,
+ * All contrast ratios are WCAG 2.x, measured on --nw-bg (#FAF8F6) unless stated. Text minimum 4.5:1,
  * icons and graphic marks 3:1.
  */
 
@@ -72,26 +72,26 @@
   --nw-row-h: 76px;       /* NEW: result row (art 56 + right column price over "Not this") */
 
   /* ---------- Colour: surfaces ---------- */
-  --nw-bg: #FAF7F2;       /* ivory canvas */
+  --nw-bg: #FAF8F6;       /* porcelain canvas (round 21 pink brand) */
   --nw-bg-2: #FFFFFF;     /* raised: cards, composer, sheets, secondary buttons */
-  --nw-bg-3: #F2EDE4;     /* wells, chips, answer blocks, skeletons */
-  --nw-bg-4: #E9E2D6;     /* NEW: pressed state of bg-3 things */
-  --nw-line: #E5DED2;          /* NEW: hairline 1px on white cards, chips, composer. 1.25:1, decorative only */
-  --nw-line-strong: #CFC6B8;   /* NEW: composer on focus, dividers inside sheets */
+  --nw-bg-3: #F3EFEC;     /* wells, chips, answer blocks, skeletons */
+  --nw-bg-4: #EAE4E0;     /* NEW: pressed state of bg-3 things */
+  --nw-line: #E6E0DB;          /* NEW: hairline 1px on white cards, chips, composer. 1.25:1, decorative only */
+  --nw-line-strong: #D0C8C2;   /* NEW: composer on focus, dividers inside sheets */
 
   /* ---------- Colour: ink ---------- */
-  --nw-ink: #1C1915;      /* 16.4:1 on bg, 17.5 on white, 15.0 on bg-3 */
-  --nw-ink-2: #4F4840;    /* 8.4:1 bg, 7.7 bg-3: secondary text */
-  --nw-ink-3: #6B6258;    /* 5.6:1 bg, 6.0 white, 5.1 bg-3, 4.6 bg-4: captions, meta. Smallest grey allowed */
+  --nw-ink: #1C1915;      /* 16.5:1 on bg, 17.5 on white, 15.3 on bg-3 */
+  --nw-ink-2: #4F4840;    /* 8.5:1 bg, 7.9 bg-3: secondary text */
+  --nw-ink-3: #6B6258;    /* 5.6:1 bg, 6.0 white, 5.2 bg-3, 4.75 bg-4: captions, meta. Smallest grey allowed */
   --nw-ink-faint: rgba(28, 25, 21, 0.06); /* fills only, never text */
 
-  /* ---------- Colour: the one accent (clay) ---------- */
-  --nw-accent: #B5532C;        /* NEW: primary button fill, mic button, focus ring, the one warm thing. White on it 4.95:1 */
-  --nw-accent-press: #96421F;  /* NEW: pressed primary. White on it 6.8:1 */
-  --nw-accent-ink: #A84B26;    /* NEW: clay as TEXT (links, "New" tag). 5.3:1 bg, 4.9 bg-3. Never use --nw-accent for text on bg-3 */
-  --nw-accent-tint: #F6E7DF;   /* NEW: swipe field behind a pick, selected chip fill. accent-ink on it 4.7:1 */
+  /* ---------- Colour: the one accent (pink, round 21: docs/design/pink-brand-spec.md) ---------- */
+  --nw-accent: #C2366F;        /* primary button fill, mic button, focus ring, the one warm thing. White on it 5.18:1, mark on bg 4.89 */
+  --nw-accent-press: #9E2C5C;  /* pressed primary. White on it 7.07:1 */
+  --nw-accent-ink: #A9305F;    /* pink as TEXT (links, "New" tag). 6.05:1 bg, 5.61 bg-3, 5.54 tint, 6.41 white. Never use --nw-accent for text on bg-3 */
+  --nw-accent-tint: #FBEAF0;   /* fill only: swipe field behind a pick, selected chip fill. Never a page or card background */
   --nw-on-accent: #FFFFFF;
-  /* Kept for old selectors: the ember gradient retires to a flat clay. The orb keeps its own colours (chat.css). */
+  /* Kept for old selectors: the ember gradient retires to a flat accent. The orb keeps its own colours (chat.css). */
   --nw-ember: var(--nw-accent);
   --nw-on-ember: var(--nw-on-accent);
 
@@ -100,11 +100,11 @@
   --nw-ok-tint: #E7F1E9;       /* NEW */
   --nw-near-ink: #8A4A00;      /* near-miss, calm amber. 6.4:1 bg */
   --nw-near-tint: #FBEFD9;     /* NEW. near-ink on it 6.0:1 */
-  --nw-allergy-ink: #A3123C;   /* 7.3:1 bg */
-  --nw-allergy-bg: #FBE8EC;    /* allergy-ink on it 6.6:1 */
-  --nw-star: #A55F00;          /* NEW: rating stars + number. 4.6:1 bg */
+  --nw-allergy-ink: #B3261E;   /* true red (hue 3), never pink. 6.17:1 bg, 5.62 on allergy-bg, white on it 6.54 */
+  --nw-allergy-bg: #FCEAE6;    /* warm red-orange wash, not pink */
+  --nw-star: #A55F00;          /* rating stars + number. 4.68:1 bg */
   --nw-toast-bg: #1C1915;      /* NEW: undo toast (the only dark surface). Text #FFFFFF 17.5:1 */
-  --nw-toast-action: #F2A27E;  /* NEW: "Undo" on the toast. 8.5:1 on toast-bg */
+  --nw-toast-action: #F4A6C6;  /* "Undo" on the toast. 9.27:1 on toast-bg */
 
   /* Food marks (FSSAI symbols) darkened for a light page: graphic contrast >= 3:1 on white */
   --nw-veg: #178A43;           /* 4.4:1 on white */
@@ -112,12 +112,12 @@
   --nw-egg: #B26F00;           /* 4.1:1 */
   --nw-chilli: #C8441B;        /* spice dots on. 4.9:1 */
   --nw-saffron: #E89B2A;       /* decorative only (caret, art) */
-  --nw-rose: #D6336C;          /* decorative only */
-  --nw-mind: #B5532C;          /* retired cool "thinking" colour: thinking is clay now */
+  --nw-rose: var(--nw-accent); /* retired: one pink only */
+  --nw-mind: var(--nw-accent); /* thinking is pink */
   --nw-mind-2: #E89B2A;
 
   /* ---------- Materials ---------- */
-  --nw-glass: rgba(250, 247, 242, 0.86);        /* top bar and pinned stack over scrolling content */
+  --nw-glass: rgba(250, 248, 246, 0.86);        /* top bar and pinned stack over scrolling content */
   --nw-glass-strong: rgba(255, 255, 255, 0.94);
   --nw-glass-blur: blur(20px) saturate(160%);
   --nw-edge: inset 0 0 0 1px var(--nw-line);    /* hairline. Light mode uses a real hairline for clarity */
@@ -126,10 +126,10 @@
   --nw-shadow-composer: 0 1px 2px rgba(40, 28, 16, 0.06), 0 6px 24px -8px rgba(40, 28, 16, 0.14); /* NEW */
   --nw-shadow-sheet: 0 -8px 40px rgba(40, 28, 16, 0.14);
   --nw-scrim: rgba(28, 25, 21, 0.28);
-  --nw-art-fade: linear-gradient(180deg, rgba(250, 247, 242, 0) 0%, rgba(250, 247, 242, 0.6) 60%, #FAF7F2 100%);
+  --nw-art-fade: linear-gradient(180deg, rgba(250, 248, 246, 0) 0%, rgba(250, 248, 246, 0.6) 60%, #FAF8F6 100%);
   --nw-pill-bg: #1C1915;       /* live order pill stays dark: it belongs to the phone */
   --nw-pill-ink: #FFFFFF;
-  --nw-focus: 0 0 0 2px #FFFFFF, 0 0 0 4px #B5532C; /* clay ring, 4.6:1 */
+  --nw-focus: 0 0 0 2px #FFFFFF, 0 0 0 4px #C2366F; /* pink ring, 4.89:1 on bg */
 
   /* ---------- Motion (gentle; nothing bounces except the orb) ---------- */
   --nw-spring-snappy: linear(0, 0.048, 0.16, 0.297, 0.437, 0.566, 0.677, 0.769, 0.842, 0.897, 0.937, 0.965, 0.985, 0.997, 1.004, 1.008, 1.009, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1);

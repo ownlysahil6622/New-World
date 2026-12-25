@@ -6,7 +6,7 @@
 import type { Bill, Diet, Eta, Photo, ReplyAction } from "@newworld/orders/types";
 import { DishTile, familyFor } from "./foodtile";
 import { DietMark } from "./parts";
-import { FactLine, NotThis, allergyLineOf } from "./results";
+import { AllergyLine, FactLine, NotThis, allergyLineOf } from "./results";
 import { CLAUSE_MAX, foodLine } from "./foodline";
 import { rupees } from "../../lib/format";
 import { followUpOf } from "./answers";
@@ -76,7 +76,7 @@ export function DishAnswerCard({
             <span>{info.name}</span>
           </span>
           <span className="res-hero__kitchen">{info.restaurantName}</span>
-          {allergy && <span className="allergy-line">{allergy}</span>}
+          {allergy && <AllergyLine as="span" text={allergy} />}
           {food && <span className="food-line">{food}</span>}
           {quote?.state === "ok" ? (
             <FactLine total={quote.bill.grandTotalPaise} eta={quote.eta} rating={info.rating} />

@@ -1,14 +1,13 @@
 "use client";
-// First run: one question ("Anything you can't eat?"), then food. The full answers live in one sheet under You.
-// Diet and allergies are what the app filters on, so they are asked, never guessed (decision 0006).
+// "Your profile" under You: diet, allergies, spice, budget. Round 21 (Sahil): there is no first-run question any
+// more; a new visitor lands on the greeting, and diet and allergies come from the conversation or this sheet.
+// They are what the app filters on, so they are told, never guessed (decision 0006).
 import { useEffect, useState } from "react";
 import type { Allergen, SpiceLevel, TasteProfile } from "@newworld/orders/types";
 import { profileApi, type DemoCustomer, type DietChoice, type ProfileInput } from "../../lib/api";
 import type { SetupResponse } from "../../lib/profile";
 import { allergenWords, rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
-import { ActionBar } from "./orb";
-import { metric } from "./round8";
 
 export const DIET_CHOICES: Array<[DietChoice, string]> = [
   ["veg", "Veg"],
@@ -176,124 +175,6 @@ function NameQ({ d, set }: { d: Draft; set: (d: Draft) => void }) {
         What should I call you? <span className="t-caption ink3">(optional)</span>
       </label>
       <input id="setup-name" className="well" autoComplete="given-name" maxLength={40} placeholder="Your first name" value={d.name} onChange={(e) => set({ ...d, name: e.target.value })} />
-    </div>
-  );
-}
-
-// ---------- First run: one question, then food (decision 0006) ----------
-
-/** The diets on the one screen. None picked = eats everything (non_veg). */
-const FIRST_DIETS: Array<[DietChoice, string]> = [
-  ["veg", "Veg"],
-  ["jain", "Jain"],
-  ["vegan", "Vegan"],
-  ["egg", "Eggetarian"],
-];
-
-/** What the one screen sends. Both are always explicit: the tap on the pinned button is the answer. */
-export interface FirstAnswer {
-  diet: DietChoice;
-  allergens: Allergen[];
-}
-
-/** "Veg · no peanuts, dairy" / "No allergies": what the pinned button will save, shown above it. */
-export function answerLine(diet: DietChoice | null, allergens: Allergen[]): string {
-  const d = diet ? FIRST_DIETS.find(([v]) => v === diet)?.[1] : undefined;
-  const a = allergens.length ? `no ${allergenWords(allergens)}` : "no allergies";
-  return d ? `${d} · ${a}` : a.charAt(0).toUpperCase() + a.slice(1);
-}
-
-let setupShownOnce = false;
-
-/**
- * "Anything you can't eat?" Diet and allergy chips together; one pinned button. With nothing picked it
- * reads "Nothing, show me food": that tap IS the answer. Nothing is ever sent until a tap.
- * `confirm`: an existing customer who was never asked (a deep link) answers the same question.
- */
-export function FirstRunSetup({ onDone, confirm }: { onDone: (a: FirstAnswer) => Promise<void>; confirm?: boolean }) {
-  const [diet, setDiet] = useState<DietChoice | null>(null);
-  const [allergens, setAllergens] = useState<Allergen[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (setupShownOnce || confirm) return;
-    setupShownOnce = true;
-    metric({ type: "setup_shown" });
-  }, [confirm]);
-  const picked = !!diet || allergens.length > 0;
-
-  async function finish() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await onDone({ diet: diet ?? "non_veg", allergens: [...allergens] });
-    } catch {
-      setError("Couldn't save that. Try again.");
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="setup q1" role="dialog" aria-modal="true" aria-labelledby="setup-title">
-      <div className="setup__scroll">
-        <p className="t-caption ink3 setup__brand">New World Foods (placeholder)</p>
-        <h2 id="setup-title" className="t-display setup__title">
-          Anything you can&apos;t eat?
-        </h2>
-        <p className="t-voice-sm ink2 setup__lead">I&apos;ll leave it out of everything, every time. I never guess this.</p>
-
-        {/* Round 12 §4.1: diet is the same chip as allergies (wrapping), not a 2×2 grid of big buttons. */}
-        <fieldset className="setup__q">
-          <legend className="t-headline">I eat</legend>
-          <div className="opts opts--picks opts--dietpicks">
-            {FIRST_DIETS.map(([v, label]) => (
-              <label key={v} className="choice">
-                <input type="checkbox" checked={diet === v} onChange={(e) => setDiet(e.target.checked ? v : null)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-          {(diet === "jain" || diet === "vegan") && (
-            <p className="t-caption ink3 setup__note q1__note">
-              {diet === "jain" ? "Only dishes the kitchen marks as Jain." : "Veg dishes with no dairy and no egg."}
-            </p>
-          )}
-        </fieldset>
-
-        <fieldset className="setup__q">
-          <legend className="t-headline">Allergies</legend>
-          <div className="opts opts--picks">
-            {ALLERGEN_CHOICES.map(([v, label]) => (
-              <label key={v} className="choice">
-                <input
-                  type="checkbox"
-                  checked={allergens.includes(v)}
-                  onChange={(e) => setAllergens((l) => (e.target.checked ? [...l, v] : l.filter((x) => x !== v)))}
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {/* The prototype notice lives here now (round 12 §3), never over the first plate. */}
-        {!confirm && <p className="t-caption ink3 setup__proto">Prototype: we record taps to improve it. Change under You.</p>}
-        {error && (
-          <p className="note note--warn" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-      <ActionBar>
-        {picked && (
-          <p className="t-caption q1__answer" role="status" aria-live="polite">
-            {answerLine(diet, allergens)}
-          </p>
-        )}
-        <button type="button" className="btn btn--solid" disabled={busy} onClick={() => void finish()}>
-          {busy ? "Finding your food…" : picked ? "Show me food" : "Nothing, show me food"}
-        </button>
-      </ActionBar>
     </div>
   );
 }

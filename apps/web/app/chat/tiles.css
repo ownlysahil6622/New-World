@@ -12,14 +12,14 @@
 }
 .tile.tile--drawn[data-family="biryani"] { --art-field: #F3E1CC; }
 .tile.tile--drawn[data-family="south"] { --art-field: #DFEBDC; }
-.tile.tile--drawn[data-family="tandoor"] { --art-field: #F2D9CF; }
-.tile.tile--drawn[data-family="wok"] { --art-field: #F0DAD3; }
-.tile.tile--drawn[data-family="italian"] { --art-field: #F3DCD2; }
+.tile.tile--drawn[data-family="tandoor"] { --art-field: #F1DDC9; }
+.tile.tile--drawn[data-family="wok"] { --art-field: #E6EBC6; }
+.tile.tile--drawn[data-family="italian"] { --art-field: #F3E1CC; }
 .tile.tile--drawn[data-family="healthy"] { --art-field: #E0EBDD; }
 .tile.tile--drawn[data-family="thali"] { --art-field: #F1E3CF; }
 .tile.tile--drawn[data-family="chaat"] { --art-field: #F2E4CC; }
 .tile.tile--drawn[data-family="cafe"] { --art-field: #EBDFD3; }
-.tile.tile--drawn[data-family="sweet"] { --art-field: #E9DFEC; }
+.tile.tile--drawn[data-family="sweet"] { --art-field: #E2E0EE; }
 .tile.tile--drawn[data-family="neutral"] { --art-field: #EEE8DF; }
 
 .tile__art {

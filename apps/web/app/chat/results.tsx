@@ -77,6 +77,32 @@ export function allergyLineOf(dishes: Array<{ allergens: string[] }>, avoid?: st
   return hit.length ? `Contains ${allergenWords(hit)}` : null;
 }
 
+/** Round 21 (pink-brand-spec §2): an allergy warning never relies on colour alone. It is true red (never the
+ *  brand pink) and always carries the warning icon and the word "Allergy". */
+export function AllergyTag() {
+  return (
+    <span className="allergy-tag">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+        <path d="M8 1.6 15 14H1L8 1.6Z" fill="currentColor" />
+        <path d="M8 6v3.6" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="8" cy="11.7" r="0.95" fill="#FFFFFF" />
+      </svg>
+      Allergy
+    </span>
+  );
+}
+
+/** "[!] Allergy · Contains peanuts": the line under a pick that touches the customer's own allergens. */
+export function AllergyLine({ text, as: Tag = "p", className = "" }: { text: string; as?: "p" | "span"; className?: string }) {
+  return (
+    <Tag className={`allergy-line ${className}`.trim()} role="note">
+      <AllergyTag />
+      <span className="allergy-line__sep" aria-hidden="true"> · </span>
+      {text}
+    </Tag>
+  );
+}
+
 /** "₹356 all-in · 32–42 min · ★ 4.5": the price leads, in ink; the rest is quiet. */
 export function FactLine({ total, loading, eta, rating, forN, allIn = true, size = "card" }: { total: number; loading?: boolean; eta: { minMinutes: number; maxMinutes: number }; rating?: number; forN?: number; allIn?: boolean; size?: "card" | "row" }) {
   return (

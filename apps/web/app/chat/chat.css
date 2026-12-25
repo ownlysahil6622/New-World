@@ -1,6 +1,6 @@
 /* New World 2030 · round 11 "Ember Day" — every customer screen, light only.
  * Tokens: docs/design/tokens-2030.css (imported first in app/layout.tsx). Spec: docs/design/round11-light-spec.md.
- * Rules: one theme (the phone's dark setting changes nothing) · ivory canvas, white cards with a hairline · clay
+ * Rules: one theme (the phone's dark setting changes nothing) · porcelain canvas, white cards with a hairline · pink
  * fills one thing per screen (the pinned primary, or the mic) · the assistant speaks in the serif, everything you tap
  * is sans · primary actions pinned at the bottom · CSS transforms/opacity only · one blur layer.
  */
@@ -50,7 +50,7 @@ a { color: inherit; }
 /* ============ Materials (§5) ============ */
 .glass { background: var(--nw-glass); -webkit-backdrop-filter: var(--nw-glass-blur); backdrop-filter: var(--nw-glass-blur); box-shadow: var(--nw-edge); }
 
-/* ============ Buttons (spec §2: primary clay, secondary white, text) ============ */
+/* ============ Buttons (spec §2: primary pink, secondary white, text) ============ */
 .btn {
   min-height: var(--nw-target-primary); border-radius: var(--nw-r-btn); padding: 0 20px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -59,7 +59,7 @@ a { color: inherit; }
 }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn--sm { min-height: var(--nw-target); padding: 0 16px; font-size: var(--nw-label-size); font-weight: 560; }
-/* Primary: the one clay thing on the screen. .btn--solid / .btn--ember are the old names for it. */
+/* Primary: the one pink thing on the screen. .btn--solid / .btn--ember are the old names for it. */
 .btn--primary, .btn--solid, .btn--ember { background: var(--nw-accent); color: var(--nw-on-accent); }
 .btn--primary:active:not(:disabled), .btn--solid:active:not(:disabled), .btn--ember:active:not(:disabled) { background: var(--nw-accent-press); }
 .btn--primary:disabled, .btn--solid:disabled, .btn--ember:disabled { background: var(--nw-bg-4); color: var(--nw-ink-3); }
@@ -70,7 +70,7 @@ a { color: inherit; }
 .btn--danger { background: var(--nw-allergy-bg); color: var(--nw-allergy-ink); }
 .btn--pay { min-height: var(--nw-target-primary); font-size: 1.0625rem; }
 .btn--pulse { animation: pay-pulse 900ms var(--nw-ease-out) 2; }
-@keyframes pay-pulse { 0% { box-shadow: 0 0 0 0 rgba(181, 83, 44, 0.45); } 100% { box-shadow: 0 0 0 16px rgba(181, 83, 44, 0); } }
+@keyframes pay-pulse { 0% { box-shadow: 0 0 0 0 rgba(194, 54, 111, 0.45); } 100% { box-shadow: 0 0 0 16px rgba(194, 54, 111, 0); } }
 .btn--text { min-height: var(--nw-target); padding: 0 12px; color: var(--nw-ink-2); font-size: var(--nw-label-size); font-weight: 560; border-radius: var(--nw-r-sm); }
 .btn--text:active:not(:disabled) { background: var(--nw-bg-3); }
 .btn--text:disabled { color: var(--nw-ink-3); }
@@ -141,14 +141,14 @@ a { color: inherit; }
 .tile { position: relative; overflow: hidden; width: 100%; height: 100%; background: var(--fill, #EEE8DF); color: var(--nw-ink-2); }
 .tile[data-family="biryani"] { --fill: #F3E1CC; }
 .tile[data-family="south"] { --fill: #DFEBDC; }
-.tile[data-family="tandoor"] { --fill: #F2D9CF; }
-.tile[data-family="wok"] { --fill: #F0DAD3; }
-.tile[data-family="italian"] { --fill: #F3DCD2; }
+.tile[data-family="tandoor"] { --fill: #F1DDC9; }
+.tile[data-family="wok"] { --fill: #E6EBC6; }
+.tile[data-family="italian"] { --fill: #F3E1CC; }
 .tile[data-family="healthy"] { --fill: #E0EBDD; }
 .tile[data-family="thali"] { --fill: #F1E3CF; }
 .tile[data-family="chaat"] { --fill: #F2E4CC; }
 .tile[data-family="cafe"] { --fill: #EBDFD3; }
-.tile[data-family="sweet"] { --fill: #E9DFEC; }
+.tile[data-family="sweet"] { --fill: #E2E0EE; }
 .tile[data-family="neutral"] { --fill: #EEE8DF; }
 .tile__name { display: none; } /* the name is always in words next to the art */
 .tile__label { position: absolute; z-index: 2; left: 12px; bottom: 10px; font-size: 0.6875rem; font-weight: 600; padding: 3px 8px; border-radius: var(--nw-r-xs); background: rgba(255, 255, 255, 0.92); color: var(--nw-ink-2); }
@@ -158,14 +158,14 @@ a { color: inherit; }
 .orb { --size: var(--nw-orb-dock); position: relative; display: block; width: var(--size); height: var(--size); border-radius: 50%; flex: none; }
 .orb--mini { --size: var(--nw-orb-mini); }
 .orb > span { position: absolute; border-radius: 50%; }
-.orb__halo { inset: -45%; background: radial-gradient(closest-side, rgba(255, 140, 46, 0.32), rgba(255, 91, 36, 0.1) 55%, transparent 75%); animation: breathe var(--nw-orb-breathe) ease-in-out infinite; }
+.orb__halo { inset: -45%; background: radial-gradient(closest-side, rgba(240, 80, 138, 0.30), rgba(194, 54, 111, 0.10) 55%, transparent 75%); animation: breathe var(--nw-orb-breathe) ease-in-out infinite; }
 .orb--mini .orb__halo { inset: -30%; opacity: 0.6; animation: none; }
-.orb__body { inset: 0; overflow: hidden; background: radial-gradient(circle at 35% 30%, #FFE3AE 0%, #FF9A3C 38%, #E4561F 72%, #A8401F 100%); box-shadow: 0 8px 22px -8px rgba(181, 83, 44, 0.55); animation: breathe-body var(--nw-orb-breathe) ease-in-out infinite; }
+.orb__body { inset: 0; overflow: hidden; background: radial-gradient(circle at 35% 30%, #FFE4EE 0%, #FF8DB5 38%, #E0457F 72%, #9E2C5C 100%); box-shadow: 0 8px 22px -8px rgba(194, 54, 111, 0.55); animation: breathe-body var(--nw-orb-breathe) ease-in-out infinite; }
 .orb__swirl, .orb__mind { position: absolute; inset: -25%; will-change: transform; }
-.orb__swirl { background: conic-gradient(from 0deg, #FFD27A, #FF5B24, #FF4F7B, #FF9A3C, #FFE3AE, #FFD27A); filter: blur(calc(var(--size) * 0.09)); opacity: 0.85; mix-blend-mode: soft-light; animation: spin 9s linear infinite; }
+.orb__swirl { background: conic-gradient(from 0deg, #FFC6DA, #F0508A, #FF8F7A, #FF9EC2, #FFE4EE, #FFC6DA); filter: blur(calc(var(--size) * 0.09)); opacity: 0.85; mix-blend-mode: soft-light; animation: spin 9s linear infinite; }
 .orb__mind { display: none; } /* round 11: the cool "mind" layer retired; thinking is the orb's slow spin */
-.orb__sheen { inset: 0; background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.85) 0, rgba(255, 255, 255, 0.18) 18%, transparent 34%), radial-gradient(circle at 70% 85%, rgba(255, 210, 150, 0.35), transparent 40%); box-shadow: inset 0 -6px 18px rgba(120, 20, 0, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.4); }
-.orb__ring { inset: 0; border: 2px solid rgba(255, 180, 62, 0.55); opacity: 0; }
+.orb__sheen { inset: 0; background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.85) 0, rgba(255, 255, 255, 0.18) 18%, transparent 34%), radial-gradient(circle at 70% 85%, rgba(255, 200, 215, 0.35), transparent 40%); box-shadow: inset 0 -6px 18px rgba(110, 10, 50, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.4); }
+.orb__ring { inset: 0; border: 2px solid rgba(255, 150, 190, 0.55); opacity: 0; }
 .orb--mini .orb__swirl, .orb--mini .orb__body { animation: none; }
 /* listening: the voice drives the scale (cap 1.12), two ripples */
 .orb[data-state="listening"] .orb__body { animation: none; transform: scale(calc(1 + var(--level, 0.3) * 0.12)); transition: transform 90ms linear; }
@@ -339,7 +339,7 @@ a { color: inherit; }
 .composer__btn:disabled { background: var(--nw-bg-4); color: var(--nw-ink-3); }
 .composer__btn:focus-visible { border-radius: 50%; }
 .composer__mic[data-pulse] { animation: pay-pulse 900ms var(--nw-ease-out) 1; }
-/* Inside a sheet: no shadow, a quiet button (the sheet's primary keeps the clay). */
+/* Inside a sheet: no shadow, a quiet button (the sheet's primary keeps the pink). */
 .composer--inline { padding: 0; }
 .composer--inline .composer__box { min-height: 48px; box-shadow: inset 0 0 0 1px var(--nw-line); }
 .composer--inline .composer__field { min-height: 40px; padding: 9px 8px 9px 12px; }
@@ -502,16 +502,16 @@ a { color: inherit; }
 /* ============ Live tracker ============ */
 .tracker { position: absolute; z-index: 50; inset: 0; background: var(--nw-bg); overflow: hidden; }
 .map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.map__ground { fill: #EFE9DF; }
+.map__ground { fill: #F0EBE7; }
 .map__park > * { fill: #DCE9D6; }
 .map__lane path { stroke: #FFFFFF; stroke-width: 10; fill: none; }
 .map__text { fill: var(--nw-ink-3); /* 4.9:1 on the map ground */ font-size: 11px; font-weight: 600; letter-spacing: 1.2px; font-family: var(--nw-font); }
 .map__text--strong { fill: var(--nw-ink); font-size: 13px; font-weight: 700; letter-spacing: 0; }
 .map__route { stroke: var(--nw-ink); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .map__glow { display: none; }
-.map__done { stroke: #CFC6B8; stroke-width: 6; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: stroke-dasharray 900ms var(--nw-ease-out); }
+.map__done { stroke: #D0C8C2; stroke-width: 6; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: stroke-dasharray 900ms var(--nw-ease-out); }
 .map__pin { fill: var(--nw-ink); }
-.map__pin-in { fill: #EFE9DF; }
+.map__pin-in { fill: #F0EBE7; }
 .map__home { fill: var(--nw-ink); }
 .map__home-halo { fill: var(--nw-ink); opacity: 0.1; }
 .map__rider { transition: transform 900ms var(--nw-ease-out); }
@@ -888,6 +888,12 @@ a { color: inherit; }
 
 /* The shared lines of the ordering rule (§1). */
 .allergy-line { display: block; font-size: var(--nw-caption-size); line-height: 1.35; font-weight: 600; color: var(--nw-allergy-ink); }
+/* Round 21: allergy is true red with its icon and the word, never colour alone (pink-brand-spec §2). */
+.allergy-tag { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--nw-allergy-ink); white-space: nowrap; vertical-align: -0.12em; }
+.allergy-tag svg { flex: none; }
+.answer__text .allergy-tag { margin-right: 6px; }
+.answer__text .allergy-tag { font-family: var(--nw-font); font-size: var(--nw-caption-size); }
+.chipline .allergy-tag { font-size: inherit; line-height: inherit; }
 .food-line { display: block; font-size: var(--nw-voice-sm-size); line-height: 1.4; font-weight: var(--nw-body-wght); color: var(--nw-ink-2); }
 .fact-line { display: block; font-size: var(--nw-caption-size); line-height: 1.35; font-weight: 500; color: var(--nw-ink-3); }
 .fact-line > b { font-size: var(--nw-fact-price-size); font-weight: 640; letter-spacing: -0.01em; color: var(--nw-ink); }
@@ -981,13 +987,13 @@ a { color: inherit; }
 .steps--labelled li:last-child span, .steps--labelled li:nth-child(4) span { position: absolute; right: 0; }
 .trackcard__meta { margin-top: 12px; }
 
-/* Door (§4.11): no clay. */
+/* Door (§4.11): no pink. */
 .door__ask { text-align: center; }
 .door__answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .door__answers .btn { min-height: 52px; }
 .door__wrong { color: var(--nw-allergy-ink); }
 
-/* Setup (§4.1): diet as chips; a picked diet is clay tint (a choice), a picked allergy is rose (left out). */
+/* Setup (§4.1): diet as chips; a picked diet is pink tint (a choice), a picked allergy is rose (left out). */
 .opts--dietpicks input:checked + span { background: var(--nw-accent-tint); color: var(--nw-accent-ink); box-shadow: inset 0 0 0 1px var(--nw-accent); }
 .opts--dietpicks input:checked + span::before { content: none; }
 .setup__proto { margin-top: 24px; }
@@ -1006,8 +1012,8 @@ a { color: inherit; }
 .you__link { align-self: flex-start; padding-left: 0; }
 .you__end { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .learned { gap: 16px; }
-/* One clay fill per screen (§2): with a pinned primary, the mic drops the fill but stays clearly live
-   (clay tint, clay ring, clay glyph), never the grey of a disabled control. Voice questions are a user ask. */
+/* One pink fill per screen (§2): with a pinned primary, the mic drops the fill but stays clearly live
+   (pink tint, pink ring, pink glyph), never the grey of a disabled control. Voice questions are a user ask. */
 .app[data-results] .composer__btn:not(:disabled) { background: var(--nw-accent-tint); color: var(--nw-accent-ink); box-shadow: inset 0 0 0 1.5px var(--nw-accent); }
 .app[data-results] .composer__btn:active:not(:disabled) { background: var(--nw-accent-tint); transform: scale(0.95); }
 .dishanswer .res-sample { padding-left: 0; padding-right: 0; }
@@ -1099,8 +1105,8 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 }
 
 /* ============ Round 16: the advisor (docs/design/round16-advisor-spec.md) ============ */
-/* Rules: the cold start asks (question, moods, the mic is the clay thing); an answer is one hero with reasons
-   and its own Order (the only clay fill on screen), two compact runner-ups with a small Order, Show more and
+/* Rules: the cold start asks (question, moods, the mic is the pink thing); an answer is one hero with reasons
+   and its own Order (the only pink fill on screen), two compact runner-ups with a small Order, Show more and
    three quiet refines. Nothing decision-like is pinned. Voice keeps listening in a bar at the bottom. */
 
 /* §1 Cold start */
@@ -1115,17 +1121,17 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .mood__chip[data-dim] { opacity: 0.4; }
 .mood__looking { margin-top: 14px; font-family: var(--nw-font-serif); font-style: italic; font-size: var(--nw-voice-sm-size); line-height: var(--nw-voice-sm-lh); }
 .mood__mic { margin-top: 32px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.mood__micbtn { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--nw-accent); color: var(--nw-on-accent); box-shadow: 0 10px 24px -10px rgba(181, 83, 44, 0.6); transition: transform var(--nw-dur-press) var(--nw-ease-out), background-color var(--nw-dur-fade); }
+.mood__micbtn { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--nw-accent); color: var(--nw-on-accent); box-shadow: 0 10px 24px -10px rgba(194, 54, 111, 0.6); transition: transform var(--nw-dur-press) var(--nw-ease-out), background-color var(--nw-dur-fade); }
 .mood__micbtn svg { width: 30px; height: 30px; }
 .mood__micbtn:active:not(:disabled) { background: var(--nw-accent-press); transform: scale(0.96); }
 .mood__micbtn:disabled { background: var(--nw-bg-4); color: var(--nw-ink-3); box-shadow: none; }
 .mood__micbtn:focus-visible { border-radius: 50%; }
 .mood__micbtn[aria-pressed="true"] { animation: mic-breathe 1.6s ease-in-out infinite; }
-@keyframes mic-breathe { 50% { box-shadow: 0 0 0 10px rgba(181, 83, 44, 0.14), 0 10px 24px -10px rgba(181, 83, 44, 0.6); } }
+@keyframes mic-breathe { 50% { box-shadow: 0 0 0 10px rgba(194, 54, 111, 0.14), 0 10px 24px -10px rgba(194, 54, 111, 0.6); } }
 .mood__miccap { font-size: var(--nw-caption-size); color: var(--nw-ink-3); }
 /* Round 18: until the first tap, two soft rings breathe out of the mic, inviting it. Calm, never a flash. */
 .mood__micbtn { position: relative; z-index: 0; }
-.mood__mic[data-invite] .mood__micbtn::before, .mood__mic[data-invite] .mood__micbtn::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(181, 83, 44, 0.34); background: rgba(181, 83, 44, 0.07); pointer-events: none; z-index: -1; animation: mic-invite 3.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
+.mood__mic[data-invite] .mood__micbtn::before, .mood__mic[data-invite] .mood__micbtn::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(194, 54, 111, 0.34); background: rgba(194, 54, 111, 0.07); pointer-events: none; z-index: -1; animation: mic-invite 3.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
 .mood__mic[data-invite] .mood__micbtn::after { animation-delay: 1.6s; }
 @keyframes mic-invite { 0% { transform: scale(1); opacity: 0; } 12% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
 .mood__mic[data-invite] { gap: 14px; }
@@ -1211,7 +1217,9 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 }
 
 /* §2.2 Runner-ups */
-.adv-or { margin-top: 14px; font-size: var(--nw-caption-size); font-weight: 600; letter-spacing: 0.02em; color: var(--nw-ink-3); }
+/* Round 21 (Sahil): headings are clearly headings. Eyebrow type in ink-3 with a hairline rule; never tappable. */
+.adv-or { display: flex; align-items: center; gap: 12px; margin: 20px 0 4px; font-size: var(--nw-eyebrow-size); line-height: var(--nw-eyebrow-lh); font-weight: var(--nw-eyebrow-wght); letter-spacing: var(--nw-eyebrow-track); color: var(--nw-ink-3); cursor: default; user-select: none; }
+.adv-or::after { content: ""; flex: 1; height: 1px; background: var(--nw-line); }
 .adv-rows { margin-top: 2px; display: flex; flex-direction: column; }
 .adv-rows--more { margin-top: 0; padding: 0 var(--nw-gutter); }
 .turn[data-kind="options"]:has(.adv-rows--more) { margin-top: 0; }
@@ -1234,9 +1242,13 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .adv-row__answer { position: relative; z-index: 2; flex-basis: 100%; padding: 8px 0 0 76px; }
 
 /* §5 Show more */
-.adv-more { display: block; margin: 4px var(--nw-gutter) 0; min-height: 44px; padding: 0; font-size: var(--nw-label-size); font-weight: 560; color: var(--nw-ink-2); text-align: left; }
-.adv-more:active:not(:disabled) { color: var(--nw-ink); }
-.adv-more:disabled { color: var(--nw-ink-3); }
+/* Round 21 (Sahil): actions look tappable. A full-width secondary button: white, hairline, accent ink, chevron. */
+.adv-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 2 * var(--nw-gutter)); margin: 12px var(--nw-gutter) 0; min-height: 48px; padding: 0 16px; border-radius: var(--nw-r-btn); background: var(--nw-bg-2); box-shadow: inset 0 0 0 1px var(--nw-line-strong); color: var(--nw-accent-ink); font-size: var(--nw-label-size); font-weight: 600; text-align: center; cursor: pointer; transition: transform var(--nw-dur-press) var(--nw-ease-out), background-color var(--nw-dur-fade) var(--nw-ease-out); }
+.adv-more__icon { flex: none; width: 16px; height: 16px; }
+.adv-more:active:not(:disabled) { background: var(--nw-accent-tint); transform: scale(0.98); }
+@media (hover: hover) { .adv-more:hover:not(:disabled) { background: var(--nw-bg-3); } }
+.adv-more:disabled { color: var(--nw-ink-3); cursor: default; }
+.firstbill__none { margin-top: 8px; }
 
 /* Order on the close well and the dish answer card (nothing is pinned). */
 .close__order { justify-self: start; margin-top: 8px; }

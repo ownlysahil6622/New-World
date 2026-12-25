@@ -9,6 +9,7 @@ import { useDialog } from "./a11y";
 import { DietMark, Spice, Stepper } from "./parts";
 import { DishTile, familyFor } from "./foodtile";
 import { ActionBar } from "./orb";
+import { AllergyTag } from "./results";
 
 export interface DishInfo {
   id: string;
@@ -154,6 +155,7 @@ export function DishSheet({
               </p>
               {hidden && (
                 <p className="chipline chipline--allergy" role="note">
+                  <AllergyTag />
                   {dish.hiddenFor!.replace(/, hidden for you$/, "")}: hidden for you, so it can&apos;t be added.
                 </p>
               )}

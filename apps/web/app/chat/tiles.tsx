@@ -580,7 +580,7 @@ function drink(liquid: string, opts: { ice?: boolean; mint?: boolean; lime?: boo
         </>
       )}
       <path d="M60 60L102 18" stroke="#F8F2EA" strokeWidth="4.5" strokeLinecap="round" />
-      <circle cx="60" cy="60" r="2.6" fill="#E9E2D6" />
+      <circle cx="60" cy="60" r="2.6" fill="#EAE4E0" />
     </>
   );
 }

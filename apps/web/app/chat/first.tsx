@@ -7,6 +7,9 @@ import type { DietChoice, FirstBillLines, SpiceLevel, TookLine, Tweak } from "@n
 import { rupees } from "../../lib/format";
 import { Sheet } from "./sheets";
 
+/** Round 21: what the bill says when no allergy was given. True whether the customer said "none" or nothing. */
+export const NO_ALLERGY_NOTE = "No allergies mentioned. Tell me if you have one.";
+
 export const TWEAK_WORDS: Record<Tweak, string> = {
   cheaper: "Cheaper",
   milder: "Milder",
@@ -90,7 +93,7 @@ export function TookSheet({
         </>
       }
     >
-      <p className="t-caption ink3">For this order. Allergies stay as you told us.</p>
+      <p className="t-caption ink3">For this order. Any allergy you&apos;ve told me always applies.</p>
       {thread && (
         <div className="setup__q">
           <label className="t-headline" htmlFor="thread-dish">
@@ -163,18 +166,28 @@ export function TookSheet({
 }
 
 /** The first bill only: three plain lines, each a fact the service checked. Shown verbatim. */
+/** The service's line when the profile has no allergies (services/orders FIRST_BILL_NOTHING). */
+const NOTHING_SAID = /^You told us: nothing to avoid$/;
+
 export function FirstBill({ lines }: { lines: FirstBillLines }) {
+  // Round 21: nobody is asked up front any more, so "You told us: nothing to avoid" may not be true. With no
+  // allergy given, no ticked allergy line (a tick would claim a check): a quiet, true note instead.
+  const none = NOTHING_SAID.test(lines.allergies);
+  const checked = (none ? [lines.allIn, lines.promise] : [lines.allergies, lines.allIn, lines.promise]).map((x) => x.replace(/\s*✓\s*$/, ""));
   return (
-    <ul className="firstbill" aria-label="Checked for your first order">
-      {/* The tick is drawn once: the service's "✓" at the end of a line is not repeated. */}
-      {[lines.allergies, lines.allIn, lines.promise].map((x) => x.replace(/\s*✓\s*$/, "")).map((t) => (
-        <li key={t}>
-          <svg className="res-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 8.5l3 3L13 4.5" />
-          </svg>
-          <span>{t}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="firstbill" aria-label="Checked for your first order">
+        {/* The tick is drawn once: the service's "✓" at the end of a line is not repeated. */}
+        {checked.map((t) => (
+          <li key={t}>
+            <svg className="res-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 8.5l3 3L13 4.5" />
+            </svg>
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+      {none && <p className="t-caption ink3 firstbill__none">{NO_ALLERGY_NOTE}</p>}
+    </>
   );
 }
