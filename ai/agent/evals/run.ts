@@ -199,6 +199,10 @@ for (const c0 of cases) {
   }
   if (set === "round13" || set === "round15" || set === "round16") {
     const before13 = logs.length;
+    // Round 17: a thread case may carry a seed-catalogue variant (turns, grade, food) with the reason next to
+    // it, for a case whose old shape was tied to the smaller seed (101 veg biryanis no longer run out in 5 mores).
+    const rt = serviceKind === "real" ? (c0 as { realThread?: { turns?: unknown; grade?: unknown; food?: string; why: string } }).realThread : undefined;
+    if (rt) Object.assign(c, { ...(rt.turns ? { turns: rt.turns } : {}), ...(rt.grade ? { grade: rt.grade } : {}), ...(rt.food !== undefined ? { food: rt.food } : {}) });
     const r =
       set === "round16"
         ? await runR16(agent, seen as never, c as unknown as R16Case, () => payAttempts)

@@ -357,6 +357,29 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   for (const text of asked) {
     tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
+  // Round 17: a dish the customer loved (decision 0008) is looked up by name, so a kitchen past the
+  // nearest pages still gets its row. The search is the same safe one; a dish the diet rules out stays out.
+  for (const n of tools.notes()) {
+    if (n.kind !== "loved" || !n.dishId || seen.has(n.dishId)) continue;
+    const d = tools.dish(n.dishId);
+    if (d) tools.searchMenu({ ...base, text: d.name }).forEach((h) => h.dish.id === n.dishId && seen.set(h.dish.id, h));
+  }
+  // Round 17: "cheapest" must see the cheapest dishes. The pages above are nearest-and-best-fit first,
+  // capped at 50, so with 4,000+ dishes a ₹60 bakery burger 1 km away fell off every page. Sweep each
+  // course by price, lowest first: a band under 50 rows is every dish at or under that price. The same
+  // diet and allergy filters apply (the service clears them).
+  if (req.cheapest) {
+    for (const course of [...ANCHOR_COURSES, "starter", "bread"] as Course[]) {
+      for (const max of [6000, 9000, 12000, 16000, 22000]) {
+        const band = tools.searchMenu({ ...base, courses: [course], maxPricePaise: max });
+        band.forEach((h) => seen.set(h.dish.id, h));
+        if (band.length >= 50) {
+          for (let s = 0; s <= 4; s++) tools.searchMenu({ ...base, courses: [course], maxPricePaise: max, minSpice: s as SpiceLevel, maxSpice: s as SpiceLevel }).forEach((h) => seen.set(h.dish.id, h));
+          break;
+        }
+      }
+    }
+  }
   // Round 15: a kitchen asked for by name: every dish on its menu that the customer may eat.
   const onlyR = new Set(req.onlyRestaurantIds ?? []);
   if (onlyR.size) {
@@ -583,6 +606,11 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const diners = groupDiners(parts, people);
   /** A dish every diner at the table may eat (veg for a veg diner, Jain for a Jain one, vegan for a vegan one). */
   const sharedOk = (h: DishHit) => parts.every((p) => (!(p.diet === "veg" || p.jain || p.vegan) || h.dish.diet === "veg") && (!p.jain || isJain(h)) && (!p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg")));
+  // Round 17: "cheapest" ranks by the estimated total first (score only breaks ties), so each kitchen's
+  // row is its cheapest fitting meal and the list starts at the true floor. Otherwise best fit first.
+  const better = req.cheapest
+    ? (a: Candidate, b: Candidate) => a.estPaise - b.estPaise || b.score - a.score
+    : (a: Candidate, b: Candidate) => b.score - a.score || a.estPaise - b.estPaise;
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
   const all: Candidate[] = [];
@@ -733,7 +761,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       else if (softBudget && est > softBudget) score -= 2;
       const cand = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
       scored.push(cand);
-      if (!best || score > best.score) best = cand;
+      if (!best || (req.cheapest ? better(cand, best) < 0 : score > best.score)) best = cand;
     }
     all.push(...scored);
     for (const c of scored) {
@@ -747,13 +775,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       const bestFit = linesFit(best.lines);
       const second = scored
         .filter((c) => c !== best && mainKey(c) !== key && linesFit(c.lines) >= bestFit)
-        .sort((a, b) => b.score - a.score || a.estPaise - b.estPaise)[0];
+        .sort(better)[0];
       if (second) alternates.push(second);
     }
   }
-  candidates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
-  alternates.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
-  all.sort((a, b) => b.score - a.score || a.estPaise - b.estPaise);
+  candidates.sort(better);
+  alternates.sort(better);
+  all.sort(better);
   if (req.fastest) {
     const fast = fastestOnly(ctx, hits, candidates);
     const ids = new Set(fast.map((c) => c.restaurantId));

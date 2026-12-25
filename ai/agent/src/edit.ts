@@ -158,6 +158,7 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
 
   const people = Math.max(req.people ?? 1, (req.parts ?? []).reduce((n, p) => n + p.count, 0), 1);
   const menuCache = new Map<string, DishHit[]>();
+  const toppedUp = new Set<string>();
   const menu = (rid: string) => {
     if (!menuCache.has(rid)) {
       const all = collectHits(tools, { kind: "order", keywords: [], allergens: [], diet: req.diet });
@@ -166,6 +167,21 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
         arr.push(h);
         menuCache.set(h.restaurant.id, arr);
       }
+    }
+    // Round 17: the pages above are nearest-first and capped, so with 4,000+ dishes a kitchen's own desserts
+    // or drinks could fall off ("Amritsari Tandoor doesn't have dessert" while it sells Phirni). Top up this
+    // kitchen's menu by name, through the same safe search (diet and allergy filters from the service).
+    if (!toppedUp.has(rid)) {
+      toppedUp.add(rid);
+      const arr = menuCache.get(rid) ?? [];
+      const have = new Set(arr.map((h) => h.dish.name));
+      for (const name of tools.menuNames([rid])) {
+        if (have.has(name)) continue;
+        for (const h of tools.searchMenu({ text: name, diet: req.diet, limit: 50 })) {
+          if (h.restaurant.id === rid && !arr.some((x) => x.dish.id === h.dish.id)) arr.push(h);
+        }
+      }
+      menuCache.set(rid, arr);
     }
     return (menuCache.get(rid) ?? []).filter((h) => !(req.jain && !(h.dish.jain || h.dish.tags.includes("jain"))));
   };

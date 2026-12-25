@@ -4,7 +4,7 @@
 // In code, ₹0, every mode (rules and the Claude hybrid both pass through here). Every card still comes
 // from the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
-import { rupees, type GuardedTools } from "./guard.ts";
+import { rupees, stop, type GuardedTools } from "./guard.ts";
 import { askExtras, languageContext, lastAsks, lastPlans, parseRequest, planCandidates, quoteCandidate, replyForRequest, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { cardSummary } from "./why.ts";
 import { foodKey, getThread, hasMore, liveCard, mainDish, moreReply, onScreen, threadChips, type Thread } from "./thread.ts";
@@ -242,10 +242,10 @@ function opener(tools: GuardedTools, card: OptionCard): string {
   const lists = (v.lists ?? 0);
   for (let i = 0; i < OPENERS.length; i++) {
     const o = OPENERS[(lists + i) % OPENERS.length]!;
-    const line = `${o} ${nameFrom(tools, card)}.`;
+    const line = stop(`${o} ${nameFrom(tools, card)}`);
     if (line !== v.lastOpener) return line;
   }
-  return `${OPENERS[0]} ${nameFrom(tools, card)}.`;
+  return stop(`${OPENERS[0]} ${nameFrom(tools, card)}`);
 }
 
 const LEFT_OUT = /\s*Left out anything with [^.]*\./;
@@ -402,7 +402,7 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
       else if (n < asked) head = n === 1 ? `Only 1 ${noun} fits near you.` : `Only ${n} ${noun} fit near you.`;
       else head = `Here ${n === 1 ? "is" : "are"} ${n} ${noun}.`;
     }
-    const pick = again ? `Still ${nameFrom(tools, hero)} for you.` : asked ? `My pick is ${nameFrom(tools, hero)}.` : opener(tools, hero);
+    const pick = again ? `Still ${nameFrom(tools, hero)} for you.` : asked ? stop(`My pick is ${nameFrom(tools, hero)}`) : opener(tools, hero);
     const sum = summaryOf(ctx, cards, reply.text);
     // The fee promise once per conversation (decision 0011 R6), as the first list always said it.
     const v = talk(st);
@@ -580,9 +580,9 @@ export function onePickReply(ctx: PlanContext, raw: string, opts: OnePickOpts): 
   // sentence as the turn before (0011 R5), so a pick taken from the list on screen adds something new.
   const why = becauseOf(tools, card, talk(st).lastText ?? "");
   const qty = opts.qty && opts.qty > 1 ? `${opts.qty} of ` : "";
-  const again = a.onePickId === card.optionId || (talk(st).lastText ?? "").startsWith(`The ${dishOf(tools, card)} from ${card.restaurant.name}.`);
+  const again = a.onePickId === card.optionId || (talk(st).lastText ?? "").startsWith(stop(`The ${dishOf(tools, card)} from ${card.restaurant.name}`));
   const name = card.isUsual ? `${again ? "Still your" : "Your"} usual from ${card.restaurant.name}` : `${qty ? cap(qty) : again ? "Still the " : "The "}${qty ? "the " : ""}${dishOf(tools, card)} from ${card.restaurant.name}`;
-  const text = `${lead}${name}.${why ? ` ${why}.` : ""}${filtered ? leftOutOnce(tools, ` ${filtered}`) : ""}`.replace(/\s+/g, " ").trim();
+  const text = `${lead}${stop(name)}${why ? ` ${stop(why)}` : ""}${filtered ? leftOutOnce(tools, ` ${filtered}`) : ""}`.replace(/\s+/g, " ").trim();
   a.onePickId = card.optionId;
   return {
     text,

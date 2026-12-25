@@ -1,0 +1,231 @@
+# Round 17 Koramangala, file c4 (burgers for existing kitchens)
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@=stack-and-toast|stt
+Bombay Masala Toast Burger|Spiced potato and pea patty with green chutney, sliced beetroot, tomato and cheese in a buttered, griddle-toasted bun.|170|v|2|G,D|1|mn|c|1 burger
+Paneer Tikka Melt Burger|Tandoori paneer slab, melted cheese, pickled onion and mint chutney in a butter-toasted bun.|240|v|2|G,D|1|mn|h|1 burger
+Corn Cheese Burger|Crisp sweet corn and potato patty with a cheese slice, lettuce and eggless mayo in a buttered toasted bun.|190|v|1|G,D|1|mn|c|1 burger
+Jain Corn and Paneer Burger|Paneer and sweet corn patty with cabbage, tomato and green chutney in a toasted bun. No onion, garlic or potato.|210|vj|1|G,D|1|mn|-|1 burger
+Mushroom Swiss Melt Burger|Veg patty topped with garlic mushrooms and melted Swiss-style cheese in a toasted bun, pressed on the grill.|260|v|0|G,D|1|mn|c,n|1 burger
+Chilli Cheese Toast Burger|Aloo tikki under molten cheese, green chilli and garlic butter, in a bun grilled flat like our chilli cheese toast.|180|v|3|G,D|1|mn|c|1 burger
+Pesto Veg Panini Burger|Grilled zucchini, roasted peppers and mozzarella with basil-cashew pesto in a pressed ciabatta bun.|280|v|0|G,D,T|1|mn|l|1 burger
+Hummus Falafel Burger|Chickpea falafel patty, hummus, cucumber and pickled onion in a toasted sesame bun. Vegan.|230|v|1|G,Z|1|mn|l|1 burger
+Egg Mayo Toastie Burger|Two fried eggs, egg mayo, lettuce and black pepper in a buttered toasted bun.|170|e|0|G,D,E|1|mn|b|1 burger
+Masala Omelette Burger|Masala omelette with onion, tomato and green chilli, plus ketchup and a cheese slice in a toasted bun.|160|e|2|G,D,E|1|mn|b|1 burger
+Chicken Club Burger|Grilled chicken patty, fried egg, chicken ham, lettuce, tomato and mayo in a toasted bun.|330|n|0|G,E|1|mn|h|1 burger
+Chicken Tikka Toast Burger|Tandoori chicken tikka pieces, mint mayo, onion and cheese in a buttered, grilled bun.|280|n|2|G,D,E|1|mn|h|1 burger
+Bacon Egg and Cheese Burger|Crisp bacon, a fried egg and cheddar in a buttered toasted bun, with smoky ketchup.|320|n|0|G,D,E|1|mn|b,h|1 burger
+Tuna Melt Burger|Tuna and celery mayo, melted cheddar and pickled cucumber in a toasted bun, grilled till the cheese runs.|340|n|0|G,D,E,F|1|mn|h|1 burger
+Smash Chicken Melt Burger|Two thin smashed chicken patties, double cheese, caramelised onion and mayo burger sauce in a toasted bun.|360|n|1|G,D,E|1|mn|h,c|1 burger
+Chicken Keema Toast Burger|Spiced chicken keema patty, cheese and green chutney in a butter-toasted bun, with masala fries.|290|n|2|G,D|1|mn|c|1 burger with fries
+Burger and Cold Coffee Combo|Bombay masala toast burger with masala fries and a tall cold coffee made with milk.|260|v|2|G,D|1|cb|c|1 burger, fries, 1 drink
+Burger Box for Four|Four burgers (two corn cheese, two chicken club), two masala fries and four cold coffees. Feeds four.|1150|n|1|G,D,E|4|cb|p|4 burgers, 2 fries, 4 drinks
+
+@=sandwich-depot|jsd
+Bombay Grilled Veg Burger|Potato, cucumber, tomato and beetroot slices with green chutney and masala in a butter-toasted bun.|130|v|2|G,D|1|mn|c|1 burger
+Cheese Chutney Burger|Aloo tikki, a thick cheese slice and green chutney in a butter-toasted bun.|140|v|2|G,D|1|mn|c|1 burger
+Jain Cheese Burger|Raw banana and peas patty, cheese, cabbage and tomato in a toasted bun. No onion, potato or garlic.|150|vj|1|G,D|1|mn|-|1 burger
+Aloo Tikki Burger|Crisp spiced aloo tikki, onion, tomato and eggless mayo in a soft bun.|120|v|1|G,D|1|mn|c|1 burger
+Schezwan Cheese Burger|Veg patty with soy-based Schezwan sauce, cheese and crunchy cabbage in a toasted bun.|160|v|3|G,D,S|1|mn|-|1 burger
+Paneer Tikka Burger|Tandoori paneer patty, onion, capsicum and mint chutney in a griddle-toasted bun.|180|v|2|G,D|1|mn|h|1 burger
+Pizza Burger|Veg patty with pizza sauce, oregano, capsicum, olives and melted mozzarella in a toasted bun.|170|v|1|G,D|1|mn|c|1 burger
+Corn Cheese Burger|Sweet corn and cheese patty with lettuce and eggless mayo in a soft bun.|150|v|0|G,D|1|mn|-|1 burger
+Mushroom Cheese Burger|Sautéed mushrooms and cheese over a veg patty with black pepper in a butter-toasted bun.|170|v|1|G,D|1|mn|-|1 burger
+Veg Coleslaw Burger|Crumbed veg patty with cabbage and carrot coleslaw in eggless mayo, in a soft bun.|140|v|0|G,D|1|mn|l|1 burger
+Bread Pakora Burger|Gram-flour-battered aloo patty fried crisp, with tamarind and green chutney in a soft bun.|130|v|2|G|1|mn|c|1 burger
+Egg Bhurji Burger|Masala egg bhurji with onion and green chilli, cheese and ketchup in a toasted bun.|150|e|2|G,D,E|1|mn|b|1 burger
+Egg Mayo Burger|Boiled egg mayo, lettuce, tomato and black pepper in a soft bun.|140|e|0|G,E|1|mn|b|1 burger
+Chicken Tikka Burger|Tandoori chicken tikka, mint mayo and onion in a butter-toasted bun.|200|n|2|G,D,E|1|mn|h|1 burger
+Chicken Keema Burger|Spiced chicken keema patty, onion and green chutney in a butter-toasted bun.|210|n|2|G,D|1|mn|h|1 burger
+Crispy Chicken Mayo Burger|Crumbed fried chicken patty, lettuce and mayo in a soft bun.|190|n|1|G,E|1|mn|c|1 burger
+Chicken Schezwan Burger|Crispy chicken patty tossed in soy-based Schezwan sauce, with cabbage and a cheese slice.|210|n|3|G,D,E,S|1|mn|-|1 burger
+Burger and Cold Coffee Combo|Cheese chutney burger with masala fries and a cold coffee made with milk.|219|v|2|G,D|1|cb|c|1 burger, fries, 1 drink
+
+@=daybreak-kitchen|dk
+Avocado Smash Burger|Crisp chickpea patty, smashed avocado, tomato and lime in a toasted multigrain bun. Vegan.|280|v|1|G|1|mn|l|1 burger
+Paneer Bhurji Burger|Spiced paneer bhurji with onion and tomato, lettuce and green chutney in a toasted bun.|220|v|2|G,D|1|mn|b|1 burger
+Pesto Grilled Veg Burger|Grilled aubergine, zucchini, peppers and mozzarella with basil-cashew pesto in a ciabatta bun.|290|v|0|G,D,T|1|mn|l|1 burger
+Hash Brown Breakfast Burger|Crisp potato hash brown, cheese, sautéed spinach and eggless mayo in a toasted bun.|210|v|0|G,D|1|mn|b|1 burger
+Poha Cutlet Burger|Kanda poha cutlet with peanuts and curry leaves, with coconut chutney in a soft bun.|160|v|1|G,P|1|mn|b|1 burger
+Mushroom and Thyme Burger|Whole mushroom cap roasted with thyme and garlic, with cheese and rocket in a toasted bun.|300|v|0|G,D|1|mn|n|1 burger
+Fried Egg Breakfast Burger|Fried egg, cheddar, hash brown and ketchup in a buttered toasted bun.|220|e|0|G,D,E|1|mn|b|1 burger
+Masala Omelette Burger|Two-egg masala omelette with onion and chilli, cheese and green chutney in a toasted bun.|190|e|2|G,D,E|1|mn|b|1 burger
+Eggs Benedict Burger|Poached egg, chicken ham and butter hollandaise on a toasted English muffin bun.|340|n|0|G,D,E|1|mn|b,h|1 burger
+Grilled Chicken Pesto Burger|Grilled chicken breast, basil-cashew pesto with cheese, tomato and rocket in a ciabatta bun.|360|n|0|G,D,T|1|mn|h,l|1 burger
+Chicken Sausage Breakfast Burger|Chicken sausage patty, fried egg, cheese and hash brown in a toasted bun.|330|n|0|G,D,E|1|mn|b,h|1 burger
+Buttermilk Fried Chicken Burger|Buttermilk-fried chicken thigh, pickles, lettuce and mayo in a toasted bun.|320|n|1|G,D,E|1|mn|c|1 burger
+Mini Breakfast Burgers|Two small burgers: one fried egg and cheese, one hash brown and eggless mayo, in soft buns.|240|e|0|G,D,E|1|st|b|2 mini burgers
+Burger Brunch for Two|Grilled chicken pesto burger, avocado smash burger, hash browns and two filter coffees with milk.|720|n|0|G,D,T|2|cb|b|2 burgers, sides, 2 drinks
+
+@=yolk-and-toast|ynt
+Akuri Burger|Parsi-style soft scrambled eggs with tomato and green chilli in a buttered toasted bun.|210|e|2|G,D,E|1|mn|b|1 burger
+Shakshuka Burger|Two eggs baked in spiced tomato and pepper sauce, spooned into a toasted bun with crumbled feta.|260|e|2|G,D,E|1|mn|b|1 burger
+Spanish Omelette Burger|Thick potato and onion Spanish omelette, garlic mayo and rocket in a toasted bun.|240|e|1|G,E|1|mn|b|1 burger
+Egg Florentine Burger|Poached egg on buttered spinach with hollandaise in a toasted English muffin bun.|270|e|0|G,D,E|1|mn|b|1 burger
+Double Fried Egg Cheese Burger|Two runny fried eggs, double cheddar and chilli jam in a toasted bun.|230|e|1|G,D,E|1|mn|b,h|1 burger
+Egg Bhurji Pav Burger|Masala egg bhurji, onion and coriander in a butter-toasted pav bun.|170|e|2|G,D,E|1|mn|b|1 burger
+Egg and Avocado Burger|Jammy boiled egg, smashed avocado, chilli flakes and lime in a toasted multigrain bun.|280|e|1|G,E|1|mn|b,l|1 burger
+Chicken Ham and Egg Burger|Chicken ham, fried egg, cheese and hollandaise in a toasted bun.|320|n|0|G,D,E|1|mn|b,h|1 burger
+Chicken Sausage Hash Burger|Chicken sausage patty, crisp hash brown and a fried egg in a toasted bun.|330|n|0|G,E|1|mn|b,h|1 burger
+Full English Burger|Chicken sausage, chicken ham, fried egg, grilled tomato, mushrooms and baked beans in a toasted bun.|390|n|0|G,E|1|mn|b,h|1 burger
+Fried Chicken and Egg Burger|Crisp fried chicken, a fried egg, pickles and pepper mayo in a toasted bun.|360|n|1|G,E|1|mn|h|1 burger
+Mushroom on Toast Burger|Garlic-butter mushrooms, thyme and melted cheese in a toasted bun.|240|v|0|G,D|1|mn|b|1 burger
+Plant-Based Breakfast Burger|Turmeric tofu scramble, hash brown and grilled tomato in a toasted bun. Vegan.|260|v|1|G,S|1|mn|b,l|1 burger
+Jain Paneer Breakfast Burger|Paneer and raw banana patty, tomato and cabbage in a toasted bun. No onion, garlic or potato.|230|vj|0|G,D|1|mn|b|1 burger
+Hash Brown Cheese Burger|Two crisp hash browns, cheddar and eggless mayo in a toasted bun.|200|v|0|G,D|1|mn|b|1 burger
+Burger Brunch for Two|Akuri burger, chicken ham and egg burger, hash browns and two cappuccinos.|690|n|1|G,D,E|2|cb|b|2 burgers, sides, 2 drinks
+
+@=morning-ledger-cafe|mlc
+Akuri Sourdough Burger|Parsi-style scrambled eggs, tomato and green chilli in a toasted sourdough bun.|230|e|2|G,E|1|mn|b|1 burger
+Spinach Feta Benedict Burger|Poached egg, wilted spinach, feta and butter hollandaise on a toasted English muffin.|300|e|0|G,D,E|1|mn|b|1 burger
+Croque Burger|Chicken ham, gruyère and béchamel on a toasted bun, baked till golden.|360|n|0|G,D|1|mn|n|1 burger
+Chicken Club Burger|Grilled chicken, fried egg, lettuce, tomato and mayo in a toasted bun, with fries.|380|n|1|G,E|1|mn|h|1 burger with fries
+Pesto Paneer Burger|Grilled paneer, basil-cashew pesto, roasted peppers and mozzarella in a ciabatta bun.|300|v|1|G,D,T|1|mn|-|1 burger
+Truffle Mushroom Burger|Mushroom and lentil patty, sautéed mushrooms, a little truffle oil and aged cheese in a toasted bun.|380|v|0|G,D|1|mn|n|1 burger
+Vegan Tofu Burger|Turmeric tofu patty, grilled tomato, rocket and sesame chilli crunch in a sourdough bun. Vegan.|300|v|2|G,S,Z|1|mn|l|1 burger
+Quinoa Pumpkin Burger|Quinoa and roasted pumpkin patty, feta, rocket and a lemon-mustard dressing in a toasted bun.|290|v|0|G,D,M|1|mn|l|1 burger
+Ragi Millet Burger|Ragi and mixed millet patty with beetroot, mint curd and greens in a whole-wheat bun.|250|v|1|G,D|1|mn|l|1 burger
+Chicken Pesto Burger|Grilled chicken thigh, basil-cashew pesto with cheese, cherry tomato and greens in a toasted bun.|350|n|1|G,D,T|1|mn|h|1 burger
+Smoked Chicken Sausage Burger|Chicken sausage patty, fried egg, cheddar and tomato relish in a toasted bun.|320|n|0|G,D,E|1|mn|b,h|1 burger
+Fish Burger with Tartare|Crumbed basa fillet, tartare mayo and lettuce in a toasted bun.|360|n|0|G,E,F|1|mn|-|1 burger
+Chilli Cheese Burger|Aloo patty, chilli cheese and green chilli in a buttered toasted bun.|210|v|3|G,D|1|mn|c|1 burger
+Ledger Burger Supper for Two|Truffle mushroom burger, chicken club burger, hash brown stack and a kettle of masala chai with milk.|820|n|1|G,D,E|2|cb|n|2 burgers, 1 side, chai
+
+@=iris-irani-cafe|irc
+Bun Maska Burger|Soft Irani bun with a crisp aloo patty, thick white butter and green chutney.|120|v|1|G,D|1|mn|c|1 burger
+Kheema Pav Burger|Mutton kheema patty with green peas, onion and lime in a buttered pav bun.|280|n|2|G,D|1|mn|h|1 burger
+Akuri Bun Burger|Parsi akuri, soft spiced scrambled eggs, in a buttered Irani bun.|190|e|2|G,D,E|1|mn|b|1 burger
+Egg Kejriwal Burger|Fried egg over melted cheese, green chilli and mustard in a toasted bun.|200|e|2|G,D,E,M|1|mn|b|1 burger
+Parsi Omelette Burger|Parsi omelette with tomato, onion and coriander in a buttered bun.|180|e|1|G,D,E|1|mn|b|1 burger
+Chicken Farcha Burger|Parsi-style chicken farcha, egg-dipped and crumbed, with onion and mint chutney in a soft bun.|290|n|2|G,E|1|mn|h|1 burger
+Salli Boti Burger|Slow-cooked sweet-sour mutton boti with crunchy potato salli in a toasted bun.|340|n|2|G|1|mn|n|1 burger
+Mutton Cutlet Burger|Egg-washed, crumbed Irani mutton cutlet with onion and ketchup in a buttered bun.|260|n|1|G,D,E|1|mn|c|1 burger
+Veg Cutlet Burger|Crumbed vegetable cutlet, onion and green chutney in a buttered Irani bun.|160|v|1|G,D|1|mn|c|1 burger
+Cheese Chutney Burger|Cheese slice, green chutney and a crisp potato patty in a soft buttered bun.|150|v|1|G,D|1|mn|-|1 burger
+Veg Dhansak Burger|Dal and vegetable dhansak patty with caramelised onion and kachumber in a butter-toasted bun.|220|v|2|G,D|1|mn|-|1 burger
+Patra ni Machhi Burger|Fish fillet in green coconut chutney, steamed in banana leaf, then tucked into a soft bun with onion.|380|n|2|G,F|1|mn|-|1 burger
+Jain Paneer Bun Maska Burger|Paneer and green pea patty with white butter and tomato in an Irani bun. No onion, garlic or potato.|190|vj|1|G,D|1|mn|-|1 burger
+Irani Burger and Chai Combo|Bun maska burger and veg cutlet burger with two cups of Irani chai made with milk. Serves two.|320|v|1|G,D|2|cb|c|2 burgers, 2 chai
+
+@=three-am-shawarma-grill|3am
+Shawarma Chicken Burger|Shawarma-spiced chicken off the spit, garlic toum, pickles and fries in a toasted bun.|210|n|1|G|1|mn|n|1 burger
+Peri Peri Chicken Burger|Grilled peri peri chicken thigh, lettuce and peri peri mayo in a toasted bun.|240|n|2|G,E|1|mn|h,n|1 burger
+Charcoal Grilled Chicken Burger|Charcoal-grilled chicken breast, garlic toum, tomato and onion in a sesame bun.|230|n|1|G,Z|1|mn|h|1 burger
+Chicken Seekh Burger|Chicken seekh kebab patty, mint chutney and onion rings in a toasted bun.|220|n|2|G|1|mn|h|1 burger
+Mexican Shawarma Burger|Shawarma chicken, salsa, jalapeños, cheese and chipotle mayo in a toasted bun.|250|n|2|G,D,E|1|mn|n|1 burger
+Chicken Tikka Shawarma Burger|Curd-marinated tikka chicken off the grill, onion, mint mayo and pickled chilli in a toasted bun.|240|n|2|G,D,E|1|mn|n|1 burger
+Turkish Doner Burger|Doner-style sliced chicken, red cabbage, tomato and garlic yoghurt in a sesame bun.|260|n|1|G,D,Z|1|mn|n|1 burger
+Loaded Fries Chicken Burger|Shawarma chicken, cheese sauce and peri peri fries stuffed inside a toasted bun.|270|n|2|G,D|1|mn|c,n|1 burger
+Double Chicken Smash Burger|Two smashed chicken patties, double cheese, onions and garlic mayo in a toasted bun.|310|n|1|G,D,E|1|mn|h,n|1 burger
+Egg Shawarma Burger|Shawarma-spiced omelette, garlic mayo, pickles and fries in a toasted bun.|160|e|1|G,E|1|mn|n|1 burger
+Falafel Burger|Crisp falafel patty, hummus, pickled turnip and tahini in a toasted bun. Vegan.|180|v|1|G,Z|1|mn|l|1 burger
+Paneer Shawarma Burger|Shawarma-spiced grilled paneer, eggless garlic sauce, pickles and onion in a toasted bun.|200|v|1|G,D|1|mn|n|1 burger
+Mushroom Cheese Shawarma Burger|Grilled shawarma-spiced mushrooms, melted cheese and onion in a toasted bun.|200|v|1|G,D|1|mn|n|1 burger
+Peri Peri Paneer Burger|Grilled peri peri paneer slab, lettuce and eggless mayo in a toasted bun.|210|v|2|G,D|1|mn|n|1 burger
+Hummus Veg Grill Burger|Charred peppers, aubergine and onion with hummus and feta in a sesame bun.|190|v|1|G,D,Z|1|mn|l|1 burger
+Aloo Tikki Peri Burger|Crisp aloo tikki, peri peri sauce, onion and eggless mayo in a soft bun.|150|v|2|G,D|1|mn|c,n|1 burger
+Late Night Burger Combo|Shawarma chicken burger, peri peri fries and a mint lime cooler.|320|n|1|G|1|cb|n|1 burger, fries, 1 drink
+Burger Party Pack for Four|Four burgers (two shawarma chicken, two falafel), loaded fries, garlic mayo and four mint coolers.|1050|n|1|G,D,E,Z|4|cb|p|4 burgers, 2 fries, 4 drinks
+
+@=zaatar-and-coal|zac
+Lamb Kofta Burger|Charcoal-grilled lamb kofta patty with sumac onion, tomato and garlic toum in a toasted pita bun.|360|n|1|G|1|mn|h,n|1 burger
+Chicken Kofta Burger|Spiced chicken kofta patty, tahini sauce, pickles and parsley in a sesame bun.|300|n|1|G,Z|1|mn|h|1 burger
+Shish Taouk Burger|Yoghurt-marinated grilled chicken, garlic toum, pickled cucumber and fries in a toasted bun.|290|n|1|G,D|1|mn|h|1 burger
+Lamb Shawarma Burger|Shaved lamb shawarma, tahini, tomato and pickles in a sesame bun.|380|n|1|G,Z|1|mn|n|1 burger
+Mixed Grill Burger|Lamb kofta and shish taouk chicken stacked with hummus and sumac onion in a sesame bun.|440|n|1|G,D,Z|1|mn|h,n|1 burger
+Falafel Burger|Green herb falafel patty, tahini, tomato, pickled turnip and parsley in a sesame bun. Vegan.|220|v|1|G,Z|1|mn|l|1 burger
+Halloumi Burger|Grilled halloumi slab, roasted pepper, rocket and zaatar honey in a toasted bun.|330|v|0|G,D,Z|1|mn|-|1 burger
+Halloumi Muhammara Burger|Grilled halloumi with muhammara (red pepper and walnut), cucumber and mint in a sesame bun.|350|v|2|G,D,T,Z|1|mn|-|1 burger
+Baba Ganoush Burger|Charred aubergine and chickpea patty, baba ganoush with tahini, tomato and parsley in a sesame bun. Vegan.|240|v|1|G,Z|1|mn|l|1 burger
+Paneer Shawarma Burger|Shawarma-spiced paneer, labneh, pickles and onion in a toasted bun.|260|v|1|G,D|1|mn|-|1 burger
+Jain Paneer Zaatar Burger|Zaatar and sesame crusted paneer, cucumber, tomato and labneh in a toasted bun. No onion, garlic or potato.|270|vj|0|G,D,Z|1|mn|-|1 burger
+Falafel Mini Burgers|Three small falafel burgers with hummus and pickles in soft buns. Vegan.|260|v|1|G,Z|1|st|p|3 mini burgers
+Lamb Kofta Mini Burgers|Three small lamb kofta burgers with toum and sumac onion in soft buns.|390|n|1|G|1|st|p|3 mini burgers
+Halloumi and Falafel Burger|Falafel patty topped with grilled halloumi, tahini and tomato in a sesame bun.|300|v|1|G,D,Z|1|mn|h|1 burger
+Kofta Burger Plate|Lamb kofta burger with Lebanese rice, fattoush with pita crisps and garlic toum.|480|n|1|G|1|cb|h,n|1 burger, rice, salad
+Burger Mezze Box for Four|Four burgers (two lamb kofta, two falafel), hummus, fattoush, pita and four ayran.|1250|n|1|G,D,Z|4|cb|p|4 burgers, 3 mezze, 4 drinks
+
+@=seoul-pocha|spc
+Chicken Bulgogi Burger|Soy-and-pear marinated grilled chicken with sesame, vegan kimchi slaw and gochujang mayo in a toasted bun.|320|n|2|G,E,S,Z|1|mn|n|1 burger
+Gochujang Fried Chicken Burger|Double-fried chicken thigh glazed in gochujang and sesame, pickled radish and lettuce in a soft bun.|340|n|3|G,S,Z|1|mn|n|1 burger
+Soy Garlic Chicken Burger|Crisp fried chicken in soy garlic glaze, cabbage slaw and mayo in a soft bun.|330|n|1|G,E,S|1|mn|c|1 burger
+Pork Bulgogi Burger|Thin-sliced pork bulgogi, caramelised onion, vegan kimchi and sesame in a toasted bun.|380|n|2|G,S,Z|1|mn|n|1 burger
+Beef Bulgogi Burger|Sweet soy beef bulgogi with sesame, a cheese slice and pickled cucumber in a toasted bun.|420|n|1|G,D,S,Z|1|mn|n|1 burger
+Korean Cheese Chicken Burger|Yangnyeom fried chicken under melted mozzarella, with pickled radish in a soft bun.|360|n|2|G,D,S,Z|1|mn|c|1 burger
+Kimchi Egg Burger|Fried egg, stir-fried vegan kimchi, cheese and gochujang mayo in a toasted bun.|240|e|2|G,D,E,S|1|mn|-|1 burger
+Tteokbokki Burger|Crisp rice cake patty in sweet-spicy gochujang sauce with cheese and spring onion in a soft bun.|260|v|3|G,D,S|1|mn|c|1 burger
+Korean Fried Cauliflower Burger|Crisp cauliflower in yangnyeom glaze, pickled radish and eggless mayo in a soft bun.|250|v|2|G,D,S,Z|1|mn|-|1 burger
+Gochujang Paneer Burger|Grilled paneer glazed with gochujang, cucumber and sesame in a toasted bun.|270|v|2|G,D,S,Z|1|mn|-|1 burger
+Tofu Bulgogi Burger|Pan-seared tofu in bulgogi marinade, vegan kimchi slaw and lettuce in a toasted bun. Vegan.|260|v|2|G,S,Z|1|mn|l|1 burger
+Japchae Veg Burger|Crisp glass noodle and vegetable patty with soy glaze and sesame in a toasted bun.|240|v|1|G,S,Z|1|mn|-|1 burger
+Mandu Burger|Pan-fried patty of tofu, cabbage and glass noodles like mandu filling, with chilli soy sauce in a soft bun.|230|v|1|G,S|1|mn|-|1 burger
+Tuna Mayo Kimbap Burger|Seared rice patty with tuna mayo, egg strip, pickled radish and seaweed, like kimbap in a bun.|290|n|0|G,E,F,S,Z|1|mn|-|1 burger
+Korean Corn Cheese Burger|Crisp-fried mozzarella and sweet corn patty with a sugar dusting and ketchup-mustard in a soft bun.|220|v|0|G,D,M|1|mn|c|1 burger
+Pocha Burger Box for Two|Chicken bulgogi burger, tofu bulgogi burger, Korean fried cauliflower and two banana milks.|780|n|2|G,D,E,S,Z|2|cb|n|2 burgers, 1 side, 2 drinks
+
+@=masa-mesa|msm
+Chicken Tinga Burger|Smoky chipotle-braised chicken tinga, avocado, pickled onion and queso fresco in a toasted bun.|330|n|2|G,D|1|mn|n|1 burger
+Pork Carnitas Burger|Slow-cooked pork carnitas, salsa verde, onion and coriander in a toasted bun.|370|n|1|G|1|mn|n|1 burger
+Baja Fish Burger|Battered fish fillet, chipotle mayo, cabbage slaw and lime in a soft bun.|380|n|1|G,E,F|1|mn|-|1 burger
+Black Bean Burger|Black bean and corn patty, guacamole, pico de gallo and lime in a toasted bun. Vegan.|260|v|1|G|1|mn|l|1 burger
+Mushroom Rajas Burger|Charred poblano strips and mushrooms with melted cheese in a toasted bun.|290|v|1|G,D|1|mn|-|1 burger
+Jain Paneer Tinga Burger|Paneer in smoky tomato-chipotle sauce, corn, lettuce and sour cream in a bun. No onion, garlic or potato.|300|vj|2|G,D|1|mn|-|1 burger
+Elote Corn Burger|Charred corn and cheese patty, chilli-lime crema and crumbled cheese in a soft bun.|250|v|1|G,D|1|mn|c|1 burger
+Bean and Cheese Burger|Refried bean patty, melted cheese, salsa roja and jalapeños in a toasted bun.|240|v|2|G,D|1|mn|c|1 burger
+Chicken Quesadilla Burger|Grilled chicken and melted cheese pressed in a griddled bun, with salsa and sour cream.|320|n|1|G,D|1|mn|c|1 burger
+Huevos Rancheros Burger|Fried egg, ranchero sauce, refried beans and queso fresco in a toasted bun.|240|e|2|G,D,E|1|mn|b|1 burger
+Chorizo-Spiced Chicken Burger|Chicken patty spiced like chorizo with paprika and chilli, Oaxaca cheese and guacamole.|340|n|2|G,D|1|mn|n|1 burger
+Sweet Potato Chipotle Burger|Roasted sweet potato and black bean patty, chipotle salsa, avocado and lettuce in a bun. Vegan.|270|v|2|G|1|mn|l|1 burger
+Taco Burger Night for Two|Chicken tinga burger, black bean burger, nachos with guacamole and two horchatas with almond and milk.|820|n|2|G,D,T|2|cb|n|2 burgers, 1 side, 2 drinks
+Fiesta Burger Box for Four|Four burgers (two carnitas, two elote corn), nachos grande with cheese, Mexican rice and four agua de jamaica.|1380|n|2|G,D|4|cb|p|4 burgers, 2 sides, 4 drinks
+
+@=taqueria-cinco|tqc
+Chicken Fajita Burger|Grilled fajita chicken, charred peppers and onion, sour cream and salsa in a toasted bun.|320|n|2|G,D|1|mn|n|1 burger
+Carnitas Burger|Crisp-edged pork carnitas, pickled red onion, salsa verde and lime in a toasted bun.|350|n|1|G|1|mn|n|1 burger
+Baja Prawn Burger|Crumbed fried prawns, chipotle mayo, cabbage and lime in a soft bun.|420|n|1|G,E,H|1|mn|-|1 burger
+Smoky Chicken Smash Burger|Smashed chicken patty with chipotle, melted pepper cheese and pickled jalapeños in a toasted bun.|330|n|2|G,D|1|mn|h|1 burger
+Paneer Tikka Taco Burger|Tikka-spiced paneer, mango salsa and lime crema in a toasted bun.|290|v|2|G,D|1|mn|-|1 burger
+Black Bean Sweet Potato Burger|Black bean and sweet potato patty, guacamole and pico de gallo in a toasted bun. Vegan.|260|v|1|G|1|mn|l|1 burger
+Jalapeño Cheese Burger|Crumbed cheese and jalapeño patty, salsa roja and lettuce in a soft bun.|240|v|3|G,D|1|mn|c|1 burger
+Mushroom Rajas Burger|Grilled mushrooms, poblano strips, onion and melted cheese in a toasted bun.|270|v|1|G,D|1|mn|-|1 burger
+Egg and Salsa Burger|Scrambled eggs with jalapeño and tomato, cheese and salsa verde in a toasted bun.|210|e|2|G,D,E|1|mn|b|1 burger
+Loaded Nacho Burger|Veg patty topped with crushed tortilla chips, cheese sauce, jalapeños and salsa.|260|v|2|G,D|1|mn|c|1 burger
+Burger and Agua Fresca Combo|Chicken fajita burger with Mexican rice and a watermelon agua fresca.|420|n|2|G,D|1|cb|n|1 burger, rice, 1 drink
+Burger Party Box for Four|Four burgers (two chicken fajita, two black bean sweet potato), loaded nachos and churros.|1250|n|2|G,D,E|4|cb|p|4 burgers, nachos, churros
+
+@=mumbai-vada-pav-co|vmv
+Vada Pav Burger|Batata vada patty, dry garlic chutney, green chutney and fried chilli in a butter-toasted pav bun.|120|v|2|G,D|1|mn|c|1 burger
+Cheese Vada Pav Burger|Batata vada, a thick cheese slice and green chutney in a butter-toasted bun.|140|v|2|G,D|1|mn|c|1 burger
+Pav Bhaji Burger|Mashed pav bhaji patty, butter, onion and lime in a toasted bun.|150|v|2|G,D|1|mn|c|1 burger
+Bun Tikki Burger|Crisp aloo tikki, sweet tamarind chutney, onion and sev in a soft bun.|120|v|2|G|1|mn|c|1 burger
+Samosa Burger|Smashed Punjabi samosa, chole and green chutney in a soft bun.|140|v|2|G|1|mn|c|1 burger
+Dabeli Burger|Sweet-spicy dabeli potato with pomegranate, masala peanuts and sev in a butter-toasted bun.|130|v|2|G,D,P|1|mn|-|1 burger
+Misal Burger|Sprouted moth bean misal patty with farsan, onion and lime in a toasted bun.|150|v|3|G|1|mn|-|1 burger
+Kanda Bhaji Burger|Crisp onion bhaji, fried chilli and garlic chutney in a soft bun.|130|v|2|G|1|mn|n|1 burger
+Jain Bun Tikki Burger|Raw banana and green pea tikki with tamarind chutney and tomato in a soft bun. No onion, garlic or potato.|140|vj|1|G|1|mn|-|1 burger
+Anda Bhurji Burger|Masala anda bhurji with onion and chilli in a butter-toasted bun.|140|e|2|G,D,E|1|mn|b|1 burger
+Anda Masala Burger|Two boiled eggs in thick masala, onion and coriander in a toasted bun.|150|e|2|G,E|1|mn|-|1 burger
+Chicken Kheema Burger|Spicy chicken kheema patty, onion, lime and green chutney in a butter-toasted bun.|190|n|2|G,D|1|mn|h|1 burger
+Chicken Vada Burger|Crisp chicken vada in gram-flour batter, garlic chutney and onion in a soft bun.|180|n|2|G|1|mn|h|1 burger
+Late Night Burger Box for Two|Two vada pav burgers, one cheese vada pav burger, fried chillies and two kokum sherbets.|219|v|2|G,D|2|cb|n|3 burgers, 2 drinks
+
+@=chai-bun-tapri|ocb
+Bun Maska Burger|Soft bun with a crisp aloo patty and a thick swipe of butter, toasted on the tawa.|120|v|1|G,D|1|mn|c|1 burger
+Bun Omelette Burger|Tapri masala omelette with onion and chilli, ketchup and butter in a toasted bun.|130|e|2|G,D,E|1|mn|b|1 burger
+Double Egg Bhurji Burger|Two-egg masala bhurji in a butter-toasted bun.|145|e|2|G,D,E|1|mn|b|1 burger
+Chicken Keema Bun Burger|Spiced chicken keema patty with onion and lime in a toasted bun.|175|n|2|G|1|mn|h|1 burger
+Samosa Bun Burger|Crushed samosa, chole and tamarind chutney in a soft bun.|130|v|2|G|1|mn|c|1 burger
+Kanda Bhaji Bun Burger|Crisp onion pakoda, green chutney and fried chilli in a soft bun.|125|v|2|G|1|mn|c|1 burger
+Masala Noodle Burger|Fried masala noodle patty, cabbage and ketchup in a toasted bun.|140|v|2|G|1|mn|c|1 burger
+Cheese Noodle Burger|Masala noodle patty, a cheese slice and soy-based Schezwan sauce in a toasted bun.|160|v|3|G,D,S|1|mn|c|1 burger
+Egg Noodle Burger|Masala noodles and scrambled egg pressed into a patty, in a toasted bun.|150|e|2|G,E|1|mn|-|1 burger
+Bread Pakoda Burger|Gram-flour-fried aloo patty with green chutney in a soft bun.|125|v|2|G|1|mn|c|1 burger
+Poha Cutlet Burger|Kanda poha cutlet with peanuts and green chutney in a soft bun.|130|v|1|G,P|1|mn|b|1 burger
+Cheese Chilli Burger|Aloo patty with cheese, green chilli and coriander, grilled in a buttered bun.|150|v|3|G,D|1|mn|c|1 burger
+Chicken Tikka Bun Burger|Curd-marinated tandoori chicken pieces, onion and mint chutney in a toasted bun.|185|n|2|G,D|1|mn|h|1 burger
+Burger Chai Combo|Bun maska burger with a cutting chai flask made with milk.|150|v|1|G,D|1|cb|c|1 burger, 1 chai
+Egg Burger Chai Combo|Bun omelette burger with a masala chai flask made with milk.|170|e|2|G,D,E|1|cb|b|1 burger, 1 chai
+Jain Bun Burger|Raw banana and peas patty with tomato, cabbage and butter in a soft bun. No onion, garlic or potato.|140|vj|1|G,D|1|mn|-|1 burger

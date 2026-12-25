@@ -1,0 +1,227 @@
+# Round 17 Koramangala, file c3 (biryani and burger additions to existing kitchens)
+# @prefix|slug|Name|Area|lat|lng|cuisines|prep|pack|open|close|blurb
+# name|description|price|diet(v,vj,e,n)|spice|allergens|serves|course|tags|portion
+# allergens: G gluten D dairy E egg P peanut T tree_nut S soy Z sesame M mustard F fish H shellfish
+# course: st mn br ri sd ds dr cb ; tags: c comfort h high_protein l light n dinner p party s sweet b breakfast
+
+@=seekh-and-sigri|ss
+Chicken Tikka Biryani|Chicken tikka charred on the sigri, layered with basmati, saffron and fried onion, then sealed and dum-cooked. With burani raita.|340|n|2|D|1|ri|h,n|1 handi
+Mutton Seekh Kebab Biryani|Mutton seekh off the coals, cut into chunks and layered into spiced basmati with mint and ghee. With raita.|380|n|2|D|1|ri|h,n|1 handi
+Lucknowi Mutton Biryani|Awadhi-style: mutton cooked in a mild yakhni stock, then layered with rice, kewra and saffron. Gentle on chilli. With raita.|420|n|1|D|1|ri|n,c|1 handi
+Lucknowi Chicken Biryani|Chicken simmered in a light yakhni stock with whole spices, layered with saffron rice and kewra. Mild and fragrant. With raita.|330|n|1|D|1|ri|c|1 handi
+Murgh Malai Biryani|Chicken marinated in cream, cardamom and cashew paste, layered with saffron basmati and dum-cooked. Mild and rich.|360|n|0|D,T|1|ri|n,c|1 handi
+Paneer Tikka Biryani|Tandoor-charred paneer, peppers and onion layered with basmati, mint and ghee, then dum-cooked. With raita.|290|v|2|D|1|ri|h|1 handi
+Malai Soya Chaap Biryani|Creamy grilled soya and wheat chaap layered with spiced basmati and fried onion. With mint raita.|270|v|2|G,D,S|1|ri|h|1 handi
+Subz Dum Biryani|Carrot, beans, peas, cauliflower and potato dum-cooked with basmati, saffron and fried onion. With raita.|230|v|1|D|1|ri|c|1 handi
+Mushroom Dum Biryani|Button mushrooms browned in onion masala, layered with basmati and mint and sealed under dough. With raita.|250|v|2|D|1|ri|-|1 handi
+Jain Paneer Dum Biryani|Paneer, green peas and capsicum dum-cooked with basmati, tomato, whole spices and ghee. No onion, garlic or ginger. With raita.|300|vj|1|D|1|ri|-|1 handi
+Mini Chicken Dum Biryani|A smaller handi of chicken dum biryani for one light eater: two chicken pieces, saffron rice and a little raita.|190|n|2|D|1|ri|l|half handi
+Mini Subz Biryani|A smaller handi of mixed vegetable dum biryani for one, with a little raita.|170|v|1|D|1|ri|l|half handi
+Egg Dum Biryani|Two boiled eggs, fried in onion-tomato masala, layered with basmati and fried onion. With raita.|210|e|2|D,E|1|ri|h|1 handi
+Mutton Biryani Family Pack for Four|Large handi of mutton dum biryani, about eight mutton pieces, with a big bowl of raita and onion salad. Serves four.|1250|n|2|D|4|ri|p|serves 4
+Chicken Biryani Handi for Two|Chicken dum biryani for two in one sealed handi, with raita and sliced onion and lemon.|560|n|2|D|2|ri|n|serves 2
+Kebab and Biryani Combo|Chicken dum biryani with two pieces of chicken tikka, mint chutney and raita.|420|n|2|D|1|cb|h,n|1 box
+Veg Biryani and Kebab Combo for Two|Two subz dum biryanis, four pieces of paneer tikka, boondi raita and onion salad.|620|v|2|D|2|cb|p|serves 2
+Moradabadi Chicken Biryani|Moradabad-style: chicken and rice cooked together in a thin spiced stock, finished with green chilli and lemon. Light on ghee.|300|n|2|D|1|ri|-|1 plate
+
+@=chinar-wazwan|cwz
+Kashmiri Mutton Biryani|Mutton on the bone cooked with fennel, dry ginger and Kashmiri chilli, layered with saffron rice. Deep red, mild heat. With curd.|460|n|1|D|1|ri|n,c|1 handi
+Rista Biryani|Pounded mutton meatballs in red rista gravy, layered with basmati and saffron. With walnut chutney.|500|n|2|D,T|1|ri|n|1 handi
+Gushtaba Biryani|Soft pounded mutton balls in a curd and cardamom gravy, layered with saffron rice. Mild and rich.|520|n|0|D|1|ri|n,c|1 handi
+Yakhni Chicken Biryani|Chicken simmered in curd, fennel and cardamom yakhni, then dum-cooked with saffron rice. No chilli heat.|380|n|0|D|1|ri|c|1 handi
+Kashmiri Chicken Biryani with Dry Fruit|Chicken with fennel and saffron, layered with rice and topped with fried almonds, cashews and raisins. Cooked in ghee.|420|n|1|D,T|1|ri|n|1 handi
+Nadru Biryani|Lotus stem slices cooked in a fennel and curd yakhni, layered with basmati and fried onion.|300|v|0|D|1|ri|-|1 handi
+Paneer Chaman Biryani|Soft paneer in turmeric and fennel gravy, layered with saffron basmati and topped with sliced almonds.|320|v|1|D,T|1|ri|-|1 handi
+Jain Paneer Chaman Biryani|Paneer in a fennel, cardamom and tomato gravy, layered with saffron rice and ghee. No onion, garlic or ginger.|330|vj|1|D|1|ri|-|1 handi
+Kashmiri Dum Aloo Biryani|Baby potatoes fried and simmered in Kashmiri chilli and fennel, layered with basmati. With curd.|280|v|2|D|1|ri|c|1 handi
+Haak and Paneer Biryani|Kashmiri collard greens and paneer cooked in mustard oil with dried red chilli, layered with rice. With curd.|290|v|1|D,M|1|ri|l|1 handi
+Kashmiri Mushroom and Walnut Biryani|Mushrooms and walnuts cooked with fennel and saffron, layered with basmati in ghee. Earthy, mild.|360|v|1|D,T|1|ri|-|1 handi
+Mini Yakhni Mutton Biryani|A smaller handi for one: two mutton pieces in curd and fennel yakhni, with saffron rice.|300|n|0|D|1|ri|l|half handi
+Kashmiri Mutton Biryani Handi for Two|Mutton biryani with fennel and Kashmiri chilli for two, with curd and walnut chutney.|880|n|1|D,T|2|ri|n|serves 2
+Wazwan Biryani Feast for Four|Large mutton biryani with four rista, four gushtaba, tabak maaz ribs, walnut chutney and curd. Serves four.|1390|n|1|D,T|4|cb|p|serves 4
+Tabak Maaz Biryani|Crisp fried lamb ribs over saffron rice cooked in mutton stock. With curd and walnut chutney.|560|n|1|D,T|1|ri|n|1 handi
+Veg Kashmiri Biryani Combo for Two|Two veg biryanis with nadru and haak, walnut chutney, curd and two cups of kahwa with almonds.|640|v|1|D,T|2|cb|-|serves 2
+
+@=punjab-di-tandoor|pdt
+Butter Chicken Biryani|Butter chicken gravy layered with basmati and dum-cooked, finished with cream and kasuri methi. With raita.|380|n|1|D|1|ri|c,n|1 handi
+Amritsari Chicken Biryani|Chicken in a hot Amritsari masala of red chilli and ajwain, layered with rice and onion. Hot. With raita.|360|n|3|D|1|ri|h|1 handi
+Chicken Tikka Masala Biryani|Chicken tikka in a spiced tomato gravy, layered with basmati and coriander and dum-cooked. With raita.|360|n|2|D|1|ri|n|1 handi
+Rogan Josh Biryani|Slow mutton rogan josh layered with basmati, mint and fried onion, sealed and dum-cooked. With raita.|460|n|2|D|1|ri|n|1 handi
+Paneer Butter Masala Biryani|Paneer in a buttery tomato and cashew gravy, layered with basmati. Mild. With raita.|320|v|1|D,T|1|ri|c|1 handi
+Kadai Paneer Biryani|Paneer with peppers and crushed coriander seed in kadai masala, layered with rice. With raita.|310|v|2|D|1|ri|-|1 handi
+Jain Paneer Lababdar Biryani|Paneer in a tomato and cashew gravy, layered with saffron rice and ghee. No onion, garlic or ginger. With raita.|330|vj|1|D,T|1|ri|-|1 handi
+Amritsari Chole Biryani|Spiced Amritsari chole layered with basmati and fried onion, dum-cooked in ghee. With pickled onion.|230|v|2|D|1|ri|c,h|1 plate
+Rajma Biryani|Slow rajma in onion-tomato masala layered with basmati, Punjabi home style. With raita.|220|v|2|D|1|ri|c|1 plate
+Veg Dum Biryani|Carrot, beans, peas, potato and paneer dum-cooked with basmati and saffron. With raita.|240|v|1|D|1|ri|-|1 handi
+Tandoori Gobhi Biryani|Tandoor-charred cauliflower florets layered with spiced rice, mint and fried onion. With raita.|250|v|2|D|1|ri|-|1 handi
+Egg Masala Biryani|Two boiled eggs in onion-tomato masala layered with basmati and coriander. With raita.|220|e|2|D,E|1|ri|h|1 plate
+Mini Chicken Biryani Box|A small box of chicken dum biryani for one, two chicken pieces with a little raita.|190|n|2|D|1|ri|l|1 small box
+Dal Makhani and Veg Biryani Combo|Veg dum biryani with a bowl of dal makhani, one butter naan and raita.|320|v|1|G,D|1|cb|c|1 box
+Butter Chicken Biryani Family Pack for Four|Large handi of butter chicken biryani, about eight chicken pieces, with raita and onion salad. Serves four.|1290|n|1|D|4|ri|p|serves 4
+Chicken Biryani Combo for Two|Two chicken dum biryanis, four pieces of chicken malai tikka, boondi raita and two sweet lassi.|780|n|2|D|2|cb|p|serves 2
+
+@=night-owl-kebab-and-roll|nok
+Kolkata Chicken Biryani|Kolkata-style chicken biryani with a whole potato and a boiled egg, light on chilli, scented with kewra. With raita.|300|n|1|D,E|1|ri|c,n|1 plate
+Kolkata Mutton Biryani|Mutton on the bone with a whole potato and a boiled egg, Kolkata-style, mild and fragrant. With raita.|380|n|1|D,E|1|ri|c,n|1 plate
+Galouti Kebab Biryani|Two melt-soft mutton galouti kebabs over saffron rice cooked in mutton stock. With mint chutney.|420|n|1|D|1|ri|n|1 plate
+Chicken Seekh Kebab Biryani|Charcoal chicken seekh cut into chunks and layered into spiced basmati with fried onion. With raita.|300|n|2|D|1|ri|h,n|1 plate
+Nihari Biryani|Plain mutton-stock biryani rice with a bowl of slow mutton nihari, thickened with wheat flour, ginger and lemon on the side.|440|n|2|G,D|1|ri|n,c|1 plate
+Kolkata Aloo Biryani|Kolkata-style veg biryani: whole potatoes and peas with kewra and saffron, light on chilli. With raita.|200|v|1|D|1|ri|c|1 plate
+Soya Chaap Tikka Biryani|Charcoal soya and wheat chaap tikka layered with spiced rice and onion. With mint raita.|260|v|2|G,D,S|1|ri|h|1 plate
+Hara Bhara Kebab Biryani|Spinach and green pea kebabs on mixed vegetable biryani, with mint chutney and raita.|240|v|1|D|1|ri|l|1 plate
+Paneer Tikka Biryani|Charcoal paneer tikka layered with basmati, mint and fried onion. With raita.|270|v|2|D|1|ri|h|1 plate
+Double Egg Kolkata Biryani|Two boiled eggs and a whole potato with kewra-scented rice, Kolkata-style. With raita.|200|e|1|D,E|1|ri|c|1 plate
+Egg Biryani and Roll Combo|Egg biryani with a small egg roll on paratha and mint chutney. Built for late nights.|250|e|2|G,D,E|1|cb|n|1 box
+Veg Biryani and Aloo Roll Combo|Kolkata aloo biryani with a small aloo masala roll on paratha and raita.|230|v|2|G,D|1|cb|n|1 box
+Late Night Chicken Biryani for Two|Chicken biryani for two with two potatoes, two boiled eggs, raita and salad.|580|n|1|D,E|2|ri|n|serves 2
+Mini Kolkata Chicken Biryani|Half portion for one: one chicken piece and one potato with kewra-scented rice.|170|n|1|D|1|ri|l|half plate
+Mushroom Kolkata Biryani|Mushrooms and a whole potato with mild kewra-scented rice, Kolkata-style. With raita.|240|v|1|D|1|ri|-|1 plate
+Kebab and Biryani Night Feast for Four|Chicken biryani for four, four seekh kebabs, four reshmi kebabs, four boiled eggs, raita and rumali rotis.|1380|n|2|G,D,E|4|cb|p|serves 4
+
+@=sarson-dhaba|sd
+Dhaba Chicken Biryani|Chicken on the bone in a rustic dhaba masala, layered with basmati and dum-cooked. With raita.|300|n|2|D|1|ri|h,n|1 plate
+Dhaba Butter Chicken Biryani|Butter chicken layered with basmati and finished with cream and a spoon of white butter. With raita.|360|n|1|D|1|ri|c|1 plate
+Sarson Saag Paneer Biryani|Mustard greens saag and paneer layered with rice and finished with ghee. With raita.|280|v|1|D,M|1|ri|-|1 plate
+Pindi Chole Biryani|Dark, tangy Pindi chole layered with basmati and fried onion. With pickled onion and raita.|220|v|2|D|1|ri|c,h|1 plate
+Paneer Butter Masala Biryani|Paneer in a buttery tomato and cashew gravy, layered with basmati. Mild. With raita.|310|v|1|D,T|1|ri|c|1 plate
+Veg Dhaba Biryani|Potato, peas, carrot and beans in dhaba masala, layered with rice. With raita.|210|v|2|D|1|ri|-|1 plate
+Jain Paneer Biryani|Paneer, peas and capsicum with tomato and whole spices, layered with rice and ghee. No onion, garlic or ginger.|290|vj|1|D|1|ri|-|1 plate
+Egg Dhaba Biryani|Two boiled eggs in dhaba masala layered with basmati and fried onion. With raita.|200|e|2|D,E|1|ri|h|1 plate
+Mutton Dhaba Biryani|Mutton on the bone cooked slow in onion, tomato and whole spices, layered with rice. With raita.|420|n|2|D|1|ri|n|1 plate
+Chicken Keema Biryani|Minced chicken keema with peas, layered with basmati and coriander. With raita.|290|n|2|D|1|ri|h|1 plate
+Punjabi Veg Biryani Dinner for Two|Two veg dhaba biryanis, a bowl of dal makhani, two butter naan, raita and two gulab jamun.|650|v|2|G,D|2|cb|p|serves 2
+Chicken Biryani Family Pack for Four|Large tray of dhaba chicken biryani, about eight pieces, with raita and onion salad. Serves four.|1150|n|2|D|4|ri|p|serves 4
+
+@=amritsari-tandoor|atd
+Amritsari Fish Biryani|Fish pieces fried in gram-flour batter with ajwain, set over spiced basmati. With mint chutney and raita.|420|n|2|D,F|1|ri|h|1 plate
+Tandoori Chicken Biryani|Tandoori chicken pieces pulled off the bone and layered with spiced rice and onion. With raita.|360|n|2|D|1|ri|h,n|1 plate
+Mutton Keema Biryani|Mutton keema with peas and green chilli, layered with basmati. With raita.|320|n|2|D|1|ri|h|1 plate
+Paneer Tikka Biryani|Tandoor paneer tikka layered with basmati and mint. With raita.|300|v|2|D|1|ri|h|1 plate
+Amritsari Chole Biryani|Amritsari chole with dried pomegranate seed, layered with basmati and topped with white butter. With pickled onion.|220|v|2|D|1|ri|c|1 plate
+Jain Rajma Biryani|Rajma cooked in tomato and whole spices, layered with rice and ghee. No onion, garlic or ginger.|230|vj|1|D|1|ri|c|1 plate
+White Butter Veg Biryani|Mixed vegetable biryani finished with a spoon of fresh white butter, dhaba-style. With raita.|240|v|1|D|1|ri|c|1 plate
+Mutton Rogan Biryani|Punjabi mutton rogan layered with basmati and fried onion, dum-cooked. With raita.|460|n|2|D|1|ri|n|1 plate
+Tandoori Egg Biryani|Two boiled eggs marinated and charred in the tandoor, over spiced rice. With raita.|220|e|2|D,E|1|ri|h|1 plate
+Dhaba Biryani Box for Four|Tandoori chicken biryani for four with raita, onion salad and four pinnis.|1250|n|2|D,T|4|cb|p|serves 4
+
+@=thali-in-a-box|otb
+Veg Biryani Box|Veg dum biryani with boondi raita, cucumber-onion salad and one gulab jamun made with maida and khoa.|179|v|1|G,D|1|cb|-|1 box
+Chicken Biryani Box|Chicken dum biryani with two pieces, boondi raita, salad and one gulab jamun made with maida and khoa.|229|n|2|G,D|1|cb|h|1 box
+Egg Biryani Box|Egg biryani with two boiled eggs, boondi raita, salad and one gulab jamun made with maida and khoa.|189|e|2|G,D,E|1|cb|-|1 box
+Jain Paneer Biryani Box|Paneer and peas biryani with tomato and ghee, raita and one gulab jamun made with maida and khoa. No onion, garlic or ginger.|209|vj|1|G,D|1|cb|-|1 box
+Mini Veg Biryani Box|A small box of veg biryani with a cup of raita, for a light lunch.|139|v|1|D|1|cb|l|1 small box
+Paneer Biryani Box|Paneer biryani with boondi raita, salad and one gulab jamun made with maida and khoa.|209|v|1|G,D|1|cb|-|1 box
+Hyderabadi Veg Biryani Box with Salan|Veg dum biryani with mirchi ka salan made with peanuts and sesame, and a cup of raita.|199|v|2|D,P,Z|1|cb|-|1 box
+Kolkata Aloo Biryani Box|Kolkata-style potato biryani with kewra, a cup of raita and salad.|169|v|1|D|1|cb|c|1 box
+Chicken Keema Biryani Box|Chicken keema biryani with peas, raita and salad.|219|n|2|D|1|cb|h|1 box
+Soya Chunk Biryani Box|Soya chunks in masala layered with rice, with raita and salad. High in protein.|159|v|2|D,S|1|cb|h|1 box
+Mutton Biryani Box|Mutton biryani with two pieces on the bone, raita and salad.|279|n|2|D|1|cb|n|1 box
+Bengali Fish Biryani Box|Bhetki pieces with potato in mild Kolkata-style biryani, with raita and salad.|249|n|1|D,F|1|cb|-|1 box
+
+@=smash-and-bun|snb
+Double Chicken Smash Burger|Two thin chicken patties smashed crisp on the griddle, American cheese, pickles and eggless mayo on a milk bun.|360|n|1|G,D|1|mn|h|1 burger
+Triple Lamb Smash Burger|Three lamb patties smashed thin, three slices of cheese, grilled onion and house eggless sauce on a milk bun.|480|n|1|G,D|1|mn|h|1 burger
+Lamb Smash Burger with Caramelised Onion|One lamb patty smashed thin with slow-cooked onion, cheese and mustard on a milk bun.|320|n|0|G,D,M|1|mn|-|1 burger
+Korean Fried Chicken Burger|Crisp chicken thigh tossed in gochujang and soy glaze, sesame seeds and pickled slaw on a milk bun.|340|n|2|G,D,S,Z|1|mn|h|1 burger
+Peri Peri Grilled Chicken Burger|Grilled chicken thigh in peri peri marinade with lettuce, tomato and eggless mayo on a milk bun.|300|n|2|G,D|1|mn|h,l|1 burger
+Chicken Tikka Burger|Tandoori-spiced grilled chicken, onion, and eggless mint mayo on a milk bun.|290|n|2|G,D|1|mn|h|1 burger
+Mexican Chicken Burger|Crisp chicken, jalapeños, corn salsa, cheese and eggless chipotle mayo on a milk bun.|320|n|2|G,D|1|mn|-|1 burger
+Spicy Basa Fish Burger|Crumbed basa fish fillet with chilli flakes, lettuce and a pickle and caper sauce on a milk bun.|320|n|2|G,D,F|1|mn|-|1 burger
+Crumbed Prawn Burger|Panko-crumbed prawn patty with lettuce, lime and eggless mayo on a milk bun.|380|n|1|G,D,H|1|mn|-|1 burger
+Mini Chicken Smash Burger|A small single chicken smash patty with cheese and pickles on a mini milk bun.|190|n|1|G,D|1|mn|l|1 small burger
+Mini Aloo Tikki Burger|A small spiced potato tikki with onion and eggless mayo on a mini milk bun.|120|v|1|G,D|1|mn|l|1 small burger
+Vada Pav Burger|Spiced potato vada in gram-flour batter, dry garlic chutney and fried green chilli on a milk bun.|150|v|2|G,D|1|mn|c|1 burger
+Paneer Tikka Burger|Thick slab of tandoori paneer, onion and eggless mint mayo on a milk bun.|260|v|2|G,D|1|mn|h|1 burger
+Paneer Makhani Burger|Crumbed paneer in makhani sauce with cashew, butter and tomato, with onion on a milk bun.|270|v|1|G,D,T|1|mn|c|1 burger
+Crispy Corn and Cheese Burger|Sweet corn and cheese patty, crumbed and fried, with lettuce and eggless mayo on a milk bun.|200|v|1|G,D|1|mn|-|1 burger
+Jain Raw Banana Tikki Burger|Raw banana and green pea tikki with tomato, cabbage and cheese on a milk bun. No onion, garlic or potato.|200|vj|0|G,D|1|mn|-|1 burger
+Jain Corn and Capsicum Burger|Corn and capsicum patty with cheese and tomato on a milk bun. No onion, garlic or potato.|210|vj|0|G,D|1|mn|-|1 burger
+Vegan BBQ Jackfruit Burger|Pulled jackfruit in smoky BBQ sauce with slaw and vegan mayo on a dairy-free bun. Vegan.|300|v|1|G,S|1|mn|-|1 burger
+Vegan Mushroom Walnut Burger|Mushroom and walnut patty with lettuce, tomato and vegan mayo on a dairy-free bun. Vegan.|310|v|0|G,S,T|1|mn|l|1 burger
+Mexican Bean and Corn Burger|Black bean and corn patty with salsa, jalapeños and cheese on a milk bun.|250|v|2|G,D|1|mn|h|1 burger
+Falafel Burger|Chickpea falafel patty with tahini sauce, pickled turnip and lettuce on a milk bun.|240|v|1|G,D,Z|1|mn|-|1 burger
+Lamb Kofta Burger|Middle Eastern lamb kofta patty with garlic yoghurt, sumac onion and tomato on a milk bun.|380|n|1|G,D|1|mn|h|1 burger
+Egg Bhurji Burger|Spiced Indian scrambled egg with onion and green chilli, with cheese on a milk bun.|180|e|2|G,D,E|1|mn|b|1 burger
+Fried Egg Smash Burger|Chicken smash patty with a runny fried egg, cheese and pickles on a milk bun.|330|n|1|G,D,E|1|mn|h,b|1 burger
+Double Aloo Tikki Burger|Two spiced potato tikkis, cheese, onion and eggless mayo on a milk bun.|190|v|2|G,D|1|mn|c|1 burger
+Mini Chicken Burger Duo|Two small chicken smash sliders with cheese and pickles on mini milk buns.|260|n|0|G,D|1|mn|-|2 small burgers
+Veg Burger Combo|Paneer crunch burger with salted fries and a lemon iced tea.|330|v|1|G,D|1|cb|-|1 meal
+Smash Burger Combo|Classic chicken smash burger with salted fries and a vanilla milkshake.|420|n|1|G,D|1|cb|-|1 meal
+Smash Burger Box for Two|Two double chicken smash burgers, two salted fries and two coleslaws.|780|n|1|G,D|2|cb|p|serves 2
+Veg Burger Party Box for Four|Two paneer tikka burgers, two aloo tikki burgers, two large fries and four lemon iced teas.|1100|v|1|G,D|4|cb|p|serves 4
+
+@=griddle-and-grind-burgers|ggr
+Double Lamb Smash Burger|Two lamb patties smashed on the griddle, two slices of cheese, pickles and house mayo on a toasted bun.|460|n|1|G,D,E|1|mn|h|1 burger
+Smoky Lamb Burger with Caramelised Onion|Thick lamb patty, slow-cooked onion, smoked cheese and BBQ sauce on a toasted bun.|380|n|1|G,D,S|1|mn|n|1 burger
+Hot Honey Fried Chicken Burger|Buttermilk-fried chicken thigh drizzled with chilli honey, pickles and mayo on a toasted bun.|340|n|2|G,D,E|1|mn|-|1 burger
+Korean Gochujang Chicken Burger|Crisp chicken in gochujang and soy glaze with sesame slaw and mayo on a sesame bun.|340|n|2|G,E,S,Z|1|mn|-|1 burger
+Chicken Shawarma Burger|Shawarma-spiced grilled chicken, garlic sauce, pickled cucumber and fries tucked into a toasted bun.|290|n|1|G,D|1|mn|-|1 burger
+Tandoori Chicken Burger|Tandoori-marinated grilled chicken with mint yoghurt and onion on a toasted bun.|300|n|2|G,D|1|mn|h|1 burger
+Chipotle Chicken Burger|Grilled chicken, pepper jack cheese, jalapeños and eggless chipotle mayo on a toasted bun.|310|n|2|G,D|1|mn|-|1 burger
+Grilled Fish Burger with Tartare|Grilled basa fillet with egg tartare sauce, lettuce and lemon on a toasted bun.|340|n|1|G,E,F|1|mn|l|1 burger
+Prawn Tempura Burger|Prawns in tempura batter with sriracha mayo and shredded cabbage on a toasted bun.|420|n|2|G,E,H|1|mn|-|1 burger
+Mutton Bun Kebab Burger|Mutton keema and chana dal patty dipped in egg and fried, with onion and green chutney on a toasted bun.|260|n|2|G,E|1|mn|c|1 burger
+Mini Chicken Slider Burger|A small grilled chicken patty with cheese and pickles on a mini bun.|170|n|1|G,D|1|mn|l|1 small burger
+Bun Tikki Burger|Mumbai-style potato tikki on a buttered bun with green chutney, tamarind and onion.|140|v|2|G,D|1|mn|c|1 burger
+Vada Pav Burger|Gram-flour-battered potato vada with dry garlic chutney and fried green chilli on a toasted bun.|160|v|2|G|1|mn|c|1 burger
+Paneer Tikka Burger|Tandoor-style paneer slab with mint yoghurt, onion and lettuce on a toasted bun.|260|v|2|G,D|1|mn|h|1 burger
+Achari Paneer Burger|Paneer marinated in pickle spices and mustard oil, with onion and cheese on a toasted bun.|270|v|2|G,D,M|1|mn|-|1 burger
+Double Mushroom Melt Burger|Two crumbed mushroom patties, melted cheese and garlic butter on a toasted bun.|300|v|1|G,D|1|mn|c|1 burger
+Double Plant Patty Burger|Two soy and pea protein patties, plant-based cheddar slice, pickles and vegan mayo on a vegan bun. Vegan.|400|v|1|G,S|1|mn|h|1 burger
+Vegan Beetroot Quinoa Burger|Beetroot and quinoa patty with rocket, tomato and vegan mayo on a vegan bun. Vegan.|280|v|0|G,S|1|mn|l|1 burger
+Jain Paneer Tikka Burger|Paneer tikka marinated in curd and spices, with tomato and cabbage on a toasted bun. No onion, garlic or potato.|250|vj|1|G,D|1|mn|-|1 burger
+Jain Green Pea and Corn Burger|Green pea and corn patty with cheese and tomato on a toasted bun. No onion, garlic or potato.|230|vj|1|G,D|1|mn|-|1 burger
+Mexican Veg Burger|Kidney bean and corn patty with salsa, jalapeños and cheese on a toasted bun.|240|v|2|G,D|1|mn|-|1 burger
+Falafel Burger with Hummus|Chickpea falafel, hummus, pickled onion and tomato on a toasted bun.|240|v|1|G,Z|1|mn|l|1 burger
+Korean Crispy Cauliflower Burger|Battered cauliflower in gochujang and soy glaze with sesame and pickled slaw on a toasted bun.|260|v|2|G,S,Z|1|mn|-|1 burger
+Cheese Burst Veg Burger|Potato and vegetable patty filled with molten cheese, with lettuce on a toasted bun.|230|v|1|G,D|1|mn|c|1 burger
+Double Egg Omelette Burger|Two-egg masala omelette with cheese and onion on a toasted bun.|190|e|1|G,D,E|1|mn|b|1 burger
+Chicken Sausage Breakfast Burger|Chicken sausage patty, a fried egg and cheese on a toasted bun.|280|n|1|G,D,E|1|mn|b,h|1 burger
+Mini Burger Trio|Three sliders: chicken smash, aloo tikki and paneer, each with cheese on a mini bun.|380|n|1|G,D|1|mn|p|3 small burgers
+Smash Burger Meal|Double lamb smash burger with classic fries and a salted caramel shake.|560|n|1|G,D,E|1|cb|-|1 meal
+Veg Burger Meal for Two|Two paneer tikka burgers, two classic fries and two chocolate cookie shakes.|700|v|2|G,D|2|cb|p|serves 2
+Late Night Burger Box for Four|Two crispy chicken burgers, two Nashville hot chicken burgers, two large fries, buffalo wings and four dips with mayo.|1380|n|2|G,D,E|4|cb|p|serves 4
+
+@=crispy-coop-fried-chicken|jfc
+Crunch Fillet Burger|Buttermilk-brined chicken thigh, double-dipped in seasoned flour and fried, with lettuce and mayo on a toasted bun.|199|n|1|G,D,E|1|mn|h|1 burger
+Fiery Double Crunch Burger|Two hot fried chicken fillets with chilli mayo, jalapeños and cheese on a toasted bun. Very hot.|249|n|3|G,D,E|1|mn|h|1 burger
+Korean Glazed Chicken Burger|Fried chicken in a sweet gochujang and soy glaze, sesame and slaw with mayo on a toasted bun.|219|n|2|G,E,S,Z|1|mn|-|1 burger
+Peri Peri Chicken Burger|Fried chicken fillet dusted with peri peri, with onion and mayo on a toasted bun.|189|n|2|G,D,E|1|mn|-|1 burger
+Cheese Melt Chicken Burger|Crispy chicken fillet under melted cheese sauce, with pickles and mayo on a toasted bun.|209|n|1|G,D,E|1|mn|c|1 burger
+Popcorn Chicken Burger|A heap of buttermilk popcorn chicken with lettuce and mayo on a toasted bun.|179|n|1|G,D,E|1|mn|-|1 burger
+Tandoori Grilled Chicken Burger|Grilled chicken fillet in tandoori marinade with mint yoghurt and onion on a toasted bun. Not fried.|199|n|2|G,D|1|mn|h,l|1 burger
+Makhani Chicken Burger|Crispy chicken fillet with makhani sauce of tomato, butter and cream, and onion on a toasted bun.|209|n|1|G,D|1|mn|c|1 burger
+Mini Chicken Burger|A small crispy chicken patty with lettuce and mayo on a mini bun.|129|n|1|G,D,E|1|mn|l|1 small burger
+Fish Fillet Burger|Crumbed basa fish fillet with lettuce and tartare mayo on a toasted bun.|219|n|1|G,E,F|1|mn|-|1 burger
+Crispy Egg Burger|Two boiled eggs, halved, crumbed and fried, with onion and spicy mayo on a toasted bun.|149|e|1|G,E|1|mn|-|1 burger
+Masala Aloo Tikki Burger|Spiced potato and pea tikki with onion, tomato and eggless mayo on a toasted bun.|119|v|2|G,D|1|mn|c|1 burger
+Spicy Paneer Burger|Paneer slab in a hot crumb coating, fried, with chilli sauce and lettuce on a toasted bun.|169|v|3|G,D|1|mn|-|1 burger
+Double Veg Crunch Burger|Two crumbed mixed vegetable patties with cheese and eggless mayo on a toasted bun.|179|v|1|G,D|1|mn|-|1 burger
+Corn and Cheese Burger|Sweet corn and cheese patty, crumbed and fried, with lettuce on a toasted bun.|149|v|1|G,D|1|mn|-|1 burger
+Crispy Mushroom Burger|Crumbed mushroom patty with garlic sauce and lettuce on a toasted bun.|169|v|1|G,D|1|mn|-|1 burger
+Jain Paneer Burger|Crumbed paneer slab with tomato, cabbage and cheese on a toasted bun. No onion, garlic or potato.|169|vj|1|G,D|1|mn|-|1 burger
+Soya Crunch Burger|Soya chunk and vegetable patty, crumbed and fried, with eggless mayo on a toasted bun. High in protein.|149|v|2|G,D,S|1|mn|h|1 burger
+Jalapeño Bean Burger|Kidney bean patty with jalapeños, salsa and cheese on a toasted bun.|159|v|2|G,D|1|mn|-|1 burger
+Pav Bhaji Burger|Pav bhaji vegetable patty with butter, onion and lemon on a toasted bun.|139|v|2|G,D|1|mn|c|1 burger
+Veg Burger and Fries Combo|Crispy veg burger with regular fries and a peach iced tea.|189|v|1|G,D|1|cb|-|1 meal
+Spicy Burger Meal|Hot crispy chicken burger with Cajun spiced fries and a peach iced tea.|269|n|3|G,D,E|1|cb|-|1 meal
+Burger Bucket for Two|Two crunch fillet burgers, four hot wings, two regular fries and coleslaw with mayo.|549|n|2|G,D,E|2|cb|p|serves 2
+Veg Burger Bucket for Two|Two corn and cheese burgers, two paneer crunch burgers and two regular fries.|399|v|1|G,D|2|cb|p|serves 2
+Burger Party Bucket for Four|Four crispy chicken burgers, a large popcorn chicken, four regular fries and mayo dips.|899|n|2|G,D,E|4|cb|p|serves 4
+
+@=hot-dog-and-fries-co|jhd
+Chilli Cheese Chicken Burger|Grilled chicken patty topped with chicken keema chilli and melted cheese on a toasted bun.|199|n|2|G,D|1|mn|c|1 burger
+BBQ Chicken Burger|Grilled chicken patty in smoky BBQ sauce with onion on a toasted bun.|189|n|1|G,S|1|mn|-|1 burger
+Peri Peri Chicken Burger|Grilled peri peri chicken patty with lettuce and mayo on a toasted bun.|179|n|2|G,E|1|mn|-|1 burger
+Jalapeño Cheese Veg Burger|Veg patty with jalapeños and molten cheese on a toasted bun.|169|v|2|G,D|1|mn|-|1 burger
+Classic Veg Burger|Mixed vegetable patty with lettuce, tomato, onion and eggless mayo on a toasted bun.|139|v|1|G,D|1|mn|-|1 burger
+Bombay Masala Burger|Potato masala patty with green chutney, onion and crunchy gram-flour sev on a toasted bun.|129|v|2|G|1|mn|c|1 burger
+Paneer Tikka Burger|Grilled paneer tikka with onion and mint chutney on a toasted bun.|169|v|2|G,D|1|mn|h|1 burger
+Nacho Crunch Veg Burger|Bean patty with crushed tortilla chips, salsa and cheese on a toasted bun.|169|v|2|G,D|1|mn|-|1 burger
+Hot Dog Burger|Two split grilled chicken sausages with onion and mustard on a burger bun.|169|n|1|G,M|1|mn|-|1 burger
+Egg Masala Burger|Masala omelette folded with onion and green chilli on a toasted bun.|149|e|2|G,E|1|mn|b|1 burger
+Jain Veg Burger|Raw banana and green pea patty with tomato and cheese on a toasted bun. No onion, garlic or potato.|149|vj|1|G,D|1|mn|-|1 burger
+Mini Burger Trio|Three sliders on mini buns: grilled chicken, classic veg and paneer tikka, each with cheese.|229|n|1|G,D|1|mn|p|3 small burgers
+Chicken Burger and Fries Combo|Peri peri chicken burger with plain salted fries.|219|n|2|G,E|1|cb|-|1 meal
+Veg Burger and Fries Combo|Classic veg burger with garlic herb fries.|179|v|1|G,D|1|cb|-|1 meal
+Burger and Dog Box for Two|Two peri peri chicken burgers, two classic chicken hot dogs and two plain salted fries.|599|n|2|G,E|2|cb|p|serves 2
