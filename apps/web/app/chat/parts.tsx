@@ -100,11 +100,8 @@ export function BillSheet({
   onChange,
   onRefresh,
   onClose,
-  onChangeArea,
 }: {
   card: ConfirmationCard;
-  /** Round 9: the first bill's "to <area> · Change". */
-  onChangeArea?: () => void;
   /** Re-opened from a collapsed line: Pay waits for the fresh total. */
   requoting?: boolean;
   /** A line's diet, from the catalogue: the mark before each item. */
@@ -146,14 +143,7 @@ export function BillSheet({
             {card.restaurant.name} · {etaRange(card.eta)}
           </p>
           <p className="t-hero num bill__total">{rupees(total)}</p>
-          <p className="t-caption ink2 bill__to">
-            to {card.deliverTo.area}
-            {card.firstBill && onChangeArea && (
-              <button type="button" className="bill__change" disabled={state === "paying"} onClick={onChangeArea} aria-label={`Delivering to ${card.deliverTo.area}. Change the area`}>
-                Change
-              </button>
-            )}
-          </p>
+          <p className="t-caption ink2 bill__to">to {card.deliverTo.area}</p>
           {diff !== 0 && (
             <p className="t-caption ink3 num">
               {rupees(Math.abs(diff))} {diff > 0 ? "more" : "less"} than last time

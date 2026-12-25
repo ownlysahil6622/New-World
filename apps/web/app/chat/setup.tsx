@@ -67,6 +67,7 @@ export function useSetupInfo(): { info: SetupResponse | null; failed: boolean } 
 }
 
 /** Draft answers: allergies stay undefined until the customer picks "None" or at least one. */
+/** `area` is carried through untouched: Koramangala only (decision 0012), so it is never asked. */
 type Draft = { name: string; diet?: DietChoice; allergens?: Allergen[]; spice: SpiceLevel; area?: string; budget?: number | null };
 
 function draftFrom(p?: ProfileInput): Draft {
@@ -144,27 +145,6 @@ function SpiceQ({ d, set }: { d: Draft; set: (d: Draft) => void }) {
           </button>
         ))}
       </div>
-    </fieldset>
-  );
-}
-
-function AreaQ({ d, set, info }: { d: Draft; set: (d: Draft) => void; info: SetupResponse | null }) {
-  return (
-    <fieldset className="setup__q">
-      <legend className="t-headline">Where should we deliver?</legend>
-      <p className="t-caption ink3 setup__note">Areas in Bengaluru our kitchens cover.</p>
-      {info ? (
-        <div className="opts opts--wide">
-          {info.areas.map((a) => (
-            <label key={a.area} className="choice">
-              <input type="radio" name="area" value={a.area} checked={d.area === a.area} onChange={() => set({ ...d, area: a.area })} />
-              <span>{a.area}</span>
-            </label>
-          ))}
-        </div>
-      ) : (
-        <p className="t-caption ink3">Loading areas…</p>
-      )}
     </fieldset>
   );
 }
@@ -318,53 +298,6 @@ export function FirstRunSetup({ onDone, confirm }: { onDone: (a: FirstAnswer) =>
   );
 }
 
-/** "Change" on the first plate and the first bill: where to deliver. */
-export function AreaSheet({ current, onPick, onClose }: { current?: string; onPick: (area: string) => Promise<void>; onClose: () => void }) {
-  const { info, failed } = useSetupInfo();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  return (
-    <Sheet title="Deliver to" onClose={onClose} closeLabel="Keep it">
-      <p className="t-caption ink3">Areas in Bengaluru our kitchens cover.</p>
-      {info ? (
-        <ul className="areas">
-          {info.areas.map((a) => (
-            <li key={a.area}>
-              <button
-                type="button"
-                className="area"
-                aria-pressed={current === a.area}
-                disabled={!!busy}
-                onClick={async () => {
-                  if (a.area === current) return onClose();
-                  setBusy(a.area);
-                  setError("");
-                  try {
-                    await onPick(a.area);
-                  } catch {
-                    setError("Couldn't change it. Try again.");
-                    setBusy(null);
-                  }
-                }}
-              >
-                <strong>{a.area}</strong>
-                <span className="t-caption ink3 num">{busy === a.area ? "Checking…" : `${a.kitchensInRange} kitchens in range`}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="t-caption ink3">{failed ? "Can't load areas right now." : "Loading areas…"}</p>
-      )}
-      {error && (
-        <p className="note note--warn" role="alert">
-          {error}
-        </p>
-      )}
-    </Sheet>
-  );
-}
-
 export function DemoList({ info, onPick, current }: { info: SetupResponse | null; onPick: (d: DemoCustomer) => void; current?: string }) {
   if (!info) return <p className="t-caption ink3">Loading…</p>;
   return (
@@ -395,7 +328,6 @@ export function ProfileSheet({
   onSave: (input: ProfileInput) => Promise<void>;
   onClose: () => void;
 }) {
-  const { info } = useSetupInfo();
   const [d, set] = useState<Draft>(draftFrom(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -405,7 +337,7 @@ export function ProfileSheet({
       onClose={onClose}
       footer={
         <>
-          <button type="submit" form="profile-form" className="btn btn--solid" disabled={busy || !d.diet || !d.area}>
+          <button type="submit" form="profile-form" className="btn btn--solid" disabled={busy || !d.diet}>
             {busy ? "Saving…" : "Save"}
           </button>
           <button type="button" className="btn--text" onClick={onClose}>
@@ -434,7 +366,6 @@ export function ProfileSheet({
         <DietQ d={d} set={set} />
         <AllergyQ d={d} set={set} />
         <SpiceQ d={d} set={set} />
-        <AreaQ d={d} set={set} info={info} />
         <BudgetQ d={d} set={set} />
         {error && (
           <p className="note note--warn" role="alert">

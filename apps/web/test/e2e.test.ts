@@ -847,3 +847,11 @@ test("round 13: the UI has no sideways chip rows and no pinned quick-reply row",
     for (const r of rules) assert.ok(!/overflow-x:\s*auto|flex-wrap:\s*nowrap/.test(r), `${sel} never scrolls sideways`);
   }
 });
+
+test("round 15: Koramangala only, so the UI never offers an area choice (decision 0012)", () => {
+  const read = (f: string) => readFileSync(new URL(`../app/chat/${f}`, import.meta.url), "utf8");
+  const ui = ["Chat.tsx", "home.tsx", "parts.tsx", "setup.tsx"].map(read).join("\n");
+  assert.ok(!/AreaSheet|AreaQ|onChangeArea|Change the area/.test(ui), "no area picker, no Change control");
+  assert.ok(!/Where should we deliver\?|Areas in Bengaluru/.test(ui), "no area question in first run or the profile");
+  assert.ok(/to \{area\}/.test(read("home.tsx")) && /to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
+});

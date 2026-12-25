@@ -213,7 +213,6 @@ function MomentBody({
   diet,
   kitchen,
   area,
-  onChangeArea,
   lines,
   facts,
   avoid,
@@ -228,7 +227,6 @@ function MomentBody({
   diet?: Diet;
   kitchen: string;
   area?: string;
-  onChangeArea?: () => void;
   lines: Array<{ dishId: string; qty: number }>;
   facts?: (dishId: string) => DishFacts | undefined;
   avoid?: string[];
@@ -251,16 +249,7 @@ function MomentBody({
       </h2>
       <p className="t-caption moment__where">
         {kitchen}
-        {area && (
-          <>
-            {" · "}to {area}
-            {onChangeArea && (
-              <button type="button" className="moment__change" onClick={onChangeArea} aria-label={`Delivering to ${area}. Change the area`}>
-                Change
-              </button>
-            )}
-          </>
-        )}
+        {area && <>{" · "}to {area}</>}
       </p>
       {hit.length > 0 && <p className="allergy-line">Contains {allergenWords(hit)}</p>}
       {food && <p className="food-line moment__food">{food}</p>}
@@ -279,7 +268,7 @@ function MomentBody({
  * Every number is from `ready.bill` / `ready.eta`; the words are the service's own (changed, loved, reason).
  * The pinned "Order again · ₹X" and "Something else" live in Chat's bottom bar.
  */
-export function ReadyMoment({ ready, ask, area, onChangeArea, facts, avoid, children }: { ready: ReadyReorder; ask?: MomentAsk; area?: string; onChangeArea?: () => void; facts?: (dishId: string) => DishFacts | undefined; avoid?: string[]; children?: ReactNode }) {
+export function ReadyMoment({ ready, ask, area, facts, avoid, children }: { ready: ReadyReorder; ask?: MomentAsk; area?: string; facts?: (dishId: string) => DishFacts | undefined; avoid?: string[]; children?: ReactNode }) {
   const main = ready.lines[0];
   const fallback = ready.kind === "closed_fallback";
   // The serving note ("(Serves 2)") is the food line's job now, so the name stays short.
@@ -296,7 +285,6 @@ export function ReadyMoment({ ready, ask, area, onChangeArea, facts, avoid, chil
           diet={cardDiet(ready.lines)}
           kitchen={ready.restaurant.name}
           area={area}
-          onChangeArea={onChangeArea}
           lines={ready.lines}
           facts={facts}
           avoid={avoid}
@@ -324,7 +312,7 @@ export function ReadyMoment({ ready, ask, area, onChangeArea, facts, avoid, chil
  * the reason is the service's own facts line ("Fits veg · no peanuts").
  * "Yes, this one" and "Something else" are pinned in Chat's bottom bar.
  */
-export function FirstPlateMoment({ first, area, onChangeArea, ask, facts, avoid }: { first: FirstPlate; area?: string; onChangeArea: () => void; ask?: MomentAsk; facts?: (dishId: string) => DishFacts | undefined; avoid?: string[] }) {
+export function FirstPlateMoment({ first, area, ask, facts, avoid }: { first: FirstPlate; area?: string; ask?: MomentAsk; facts?: (dishId: string) => DishFacts | undefined; avoid?: string[] }) {
   const main = first.lines[0];
   const name = first.lines.map((l) => `${l.name.replace(/\s*\([^)]*\)/g, "")}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(" + ");
   // The price and the ETA are on the fact line (from the bill and the quote), so the reason shows the
@@ -345,7 +333,6 @@ export function FirstPlateMoment({ first, area, onChangeArea, ask, facts, avoid 
         kitchen={first.restaurant.name}
         // The customer's own area only: the kitchen's area is not where we deliver.
         area={area}
-        onChangeArea={onChangeArea}
         lines={first.lines}
         facts={facts}
         avoid={avoid}
