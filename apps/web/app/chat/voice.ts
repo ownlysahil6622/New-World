@@ -73,7 +73,11 @@ const vibrate = () => {
   }
 };
 
-export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void; onLevel?: (level: number) => void }) {
+/**
+ * Round 16 (spec §7): `onQuiet` fires when a turn ends with no words and nobody cancelled it (silence, or the
+ * browser's own no-speech stop). Conversation mode uses it to listen again, and to pause after 20 s of quiet.
+ */
+export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void; onLevel?: (level: number) => void; onQuiet?: () => void }) {
   const [support, setSupport] = useState<Support>("unknown");
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
@@ -154,7 +158,7 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   };
 
   const start = useCallback(
-    (m: TalkMode = "tap") => {
+    (m: TalkMode = "tap", firstWordMs: number = FIRST_WORD_MS) => {
       const Ctor = recogniser();
       if (!Ctor || rec.current) return;
       // Inside the tap: lets the phone speak our reply later (mobile needs a gesture first).
@@ -224,6 +228,7 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
         } else if (!text) {
           setInterim("");
           setFinal("");
+          if (!cancelled.current) cb.current.onQuiet?.();
         }
       };
       rec.current = r;
@@ -235,7 +240,7 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
       }
       setListening(true);
       vibrate();
-      armSilence(FIRST_WORD_MS);
+      armSilence(firstWordMs);
       void startMeter();
     },
     [armSilence],

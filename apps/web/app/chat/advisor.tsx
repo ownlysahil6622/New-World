@@ -1,0 +1,510 @@
+"use client";
+// Round 16: the advisor. It asks one small thing, recommends one dish and says why in words you can check,
+// lets you order right where you are looking, and keeps listening until you tell it to stop.
+// Spec: docs/design/round16-advisor-spec.md · Contract: docs/decisions/0013-advisor.md
+// Rules: every number and every reason comes from the reply (no reasons: no reasons block, never invented);
+// Order opens the bill, only Pay pays.
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { Customer, OptionCard, ReadyReorder, Reason } from "@newworld/orders/types";
+import { etaRange, rupees } from "../../lib/format";
+import { DishTile, familyFor } from "./tiles";
+import { DietMark, Spinner, type CardQuote } from "./parts";
+import { allergyLineOf, etaOf, nameOf, softChecks, totalOf, type DismissVia } from "./results";
+import { CLAUSE_MAX, cardDiet, coverLine, foodLine } from "./foodline";
+import { groupOf } from "./round8";
+import { AnswerWell, type AnswerState } from "./answers";
+import { useSwipeDismiss } from "./swipe";
+import { MicIcon } from "./composer";
+import { Orb, TypeIcon } from "./orb";
+import { slotAt } from "./starters";
+
+// ---------- Copy ----------
+
+export const MOOD_QUESTION = "What are you in the mood for?";
+
+export interface Mood {
+  label: string;
+  text: string;
+}
+
+/** §1.4: five moods (six with the usual), words a person would say. The agent's `ask.options` win when sent. */
+export function moodsFor(customer: Customer | null, ready: ReadyReorder | null): Mood[] {
+  const tp = customer?.tasteProfile;
+  const list: Mood[] = [];
+  if (ready) list.push({ label: `The usual · ${rupees(ready.bill.grandTotalPaise)}`, text: "The usual" });
+  list.push({ label: "Something light", text: "Something light" });
+  list.push({ label: "Comfort food", text: "Comfort food" });
+  list.push({ label: "Spicy", text: "Something spicy" });
+  list.push({ label: "Quick, under 25 min", text: "Something quick, under 25 min" });
+  // Diet-aware: a vegan profile never sees a chip it cannot meet (most treats here are dairy).
+  if (!tp?.vegan) list.push({ label: "A treat", text: "A treat" });
+  return list.slice(0, 6);
+}
+
+/** "Good evening, Ananya." No name for a new customer ("You") or a demo label. */
+export function greetingFor(customer: Customer | null, now: Date = new Date()): string {
+  const slot = slotAt(now);
+  const part = slot === "breakfast" ? "Good morning" : slot === "lunch" || slot === "snack" ? "Good afternoon" : "Good evening";
+  const raw = customer?.name.replace(/\s*\(demo\)\s*$/i, "").trim() ?? "";
+  const name = raw && raw !== "You" ? raw.split(/\s+/)[0] : "";
+  return name ? `${part}, ${name}.` : `${part}.`;
+}
+
+const COUNT_COPY = /^\s*(?:\d+|one|two|three|four|five|six|seven)\s+(?:fit|fits|picks?|options?|good ones|dishes)\b|\boptions? on screen\b|^\s*(?:here are|found|showing)\s+\d+/i;
+
+/**
+ * §2.2: the assistant line names the pick and the one reason that matters, never a count. An agent that sends
+ * `pick` wrote it that way (two sentences at most); an older reply's count line becomes "Try the X from Y."
+ */
+export function advisorLine(text: string, hero: OptionCard | undefined, fromPick: boolean): string {
+  const t = text.trim();
+  const two = (s: string) => (s.match(/^(?:.*?[.!?](?:\s|$)){1,2}/)?.[0] ?? s).trim();
+  if (t && fromPick && !COUNT_COPY.test(t)) return two(t);
+  if (!hero) return two(t);
+  const first = t.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() ?? t;
+  if (t && !COUNT_COPY.test(first) && !/^(?:only one thing fits|two good fits|here's exactly what you asked for)/i.test(first)) return first;
+  return `Try the ${nameOf(hero)} from ${hero.restaurant.name}.`;
+}
+
+/**
+ * The reasons a card shows. The agent's own, strongest first, with a near-miss always among the first three
+ * (decision 0004). An older reply with none: only a real near-miss check, so it is never hidden.
+ */
+export function reasonsOf(card: OptionCard, max: number): Reason[] {
+  const own = card.reasons ?? [];
+  if (own.length) {
+    const top = own.slice(0, max);
+    const near = own.find((r) => r.near || r.kind === "near");
+    if (near && !top.includes(near) && max >= 3) top[Math.min(max, top.length) - 1] = near;
+    return top;
+  }
+  const miss = softChecks(card).find((k) => !k.ok);
+  return miss ? [{ kind: "near", claim: miss.label, evidence: "", near: true }] : [];
+}
+
+/** The row's one reason: the top reason's claim, or a real near-miss, or the agent's own checkable reason. */
+function rowReasonOf(card: OptionCard): { text: string; near?: boolean } | undefined {
+  const r = reasonsOf(card, 3);
+  const near = r.find((x) => x.near || x.kind === "near");
+  if (near) return { text: near.claim, near: true };
+  if (r[0]) return { text: r[0].claim };
+  return card.match?.reason ? { text: card.match.reason } : undefined;
+}
+
+/** "Checked against your profile: no fish" from the card's own diet and allergy checks. */
+function checkLineOf(card: OptionCard): string | null {
+  const ok = (card.match?.checks ?? []).filter((k) => (k.kind === "diet" || k.kind === "allergy") && k.ok).map((k) => k.label.replace(/^No /, "no ").replace(/^(Veg|Vegan|Jain|Egg)/, (w) => w.toLowerCase()));
+  return ok.length ? `Checked against your profile: ${ok.join(", ")}` : null;
+}
+
+// ---------- Marks ----------
+
+function Tick() {
+  return (
+    <svg className="adv-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8.5l3 3L13 4.5" />
+    </svg>
+  );
+}
+function PauseIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1.2" />
+      <rect x="14" y="5" width="4" height="14" rx="1.2" />
+    </svg>
+  );
+}
+function PlayIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5z" />
+    </svg>
+  );
+}
+
+// ---------- §1 Cold start ----------
+
+export function MoodStart({
+  greeting,
+  moods,
+  question = MOOD_QUESTION,
+  picked,
+  busy,
+  onMood,
+  onMic,
+  listening,
+  children,
+}: {
+  greeting: string;
+  moods: Mood[];
+  question?: string;
+  /** The chip tapped while its answer loads: it fills, the others dim, "Looking near you…" shows. */
+  picked?: string;
+  busy: boolean;
+  onMood: (m: Mood) => void;
+  /** Absent when this browser has no voice (the composer's note says so). */
+  onMic?: () => void;
+  listening?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <section className="mood" aria-labelledby="mood-q">
+      <p className="mood__hello">{greeting}</p>
+      <h1 id="mood-q" className="t-display mood__q">
+        {question}
+      </h1>
+      <div className="mood__chips" role="group" aria-labelledby="mood-q" aria-label="Moods">
+        {moods.map((m) => (
+          <button
+            key={m.label}
+            type="button"
+            className="mood__chip"
+            aria-pressed={picked === m.label || undefined}
+            data-dim={(picked && picked !== m.label) || undefined}
+            disabled={busy}
+            onClick={() => onMood(m)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      {picked && busy && (
+        <p className="mood__looking shimmer" role="status">
+          Looking near you…
+        </p>
+      )}
+      {onMic && (
+        <div className="mood__mic">
+          <button type="button" className="mood__micbtn" aria-label="Talk to New World" aria-pressed={listening || undefined} disabled={busy && !listening} onClick={onMic}>
+            <MicIcon />
+          </button>
+          <span className="mood__miccap" aria-hidden="true">
+            {listening ? "Listening…" : "Tap and talk"}
+          </span>
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+// ---------- §2–§6 The advisor answer ----------
+
+export interface AdvisorLive {
+  busy: boolean;
+  offline: boolean;
+  onOrder: (card: OptionCard) => void;
+  onDismiss: (card: OptionCard, via: DismissVia) => void;
+  onPromote: (card: OptionCard) => void;
+  onDetails: (card: OptionCard) => void;
+  onAnswerClose: (card: OptionCard) => void;
+  onAction: Parameters<typeof AnswerWell>[0]["onAction"];
+  answers: Record<string, AnswerState | undefined>;
+}
+
+function OrderButton({ card, total, small, chosen, disabled, onOrder }: { card: OptionCard; total: number; small?: boolean; chosen?: boolean; disabled?: boolean; onOrder: () => void }) {
+  return (
+    <button
+      type="button"
+      className={small ? "adv-order adv-order--small" : "adv-order"}
+      disabled={disabled}
+      onClick={onOrder}
+      aria-label={`Order ${nameOf(card)} from ${card.restaurant.name}, ${rupees(total)} all-in. You'll see the bill before paying.`}
+    >
+      {chosen ? (
+        <>
+          <Spinner /> Bill…
+        </>
+      ) : (
+        "Order"
+      )}
+    </button>
+  );
+}
+
+function ReasonsList({ reasons, full, id }: { reasons: Reason[]; full?: boolean; id?: string }) {
+  if (!reasons.length) return null;
+  return (
+    <ul id={id} className="adv-reasons" data-full={full || undefined} aria-label="Why we picked it">
+      {reasons.map((r) => (
+        <li key={`${r.kind}:${r.claim}`} data-near={r.near || r.kind === "near" || undefined}>
+          <Tick />
+          <b>{r.claim}</b>
+          {r.evidence && <span>{r.evidence}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function HeroCard({
+  card,
+  quote,
+  live,
+  chosen,
+  dimmed,
+  soldOut,
+  whyOpen,
+  answer,
+  avoid,
+  fresh,
+}: {
+  card: OptionCard;
+  quote?: CardQuote;
+  live?: AdvisorLive;
+  chosen?: boolean;
+  dimmed?: boolean;
+  soldOut?: boolean;
+  /** "Why this?": up to 5 reasons with full evidence, plus the check line and "All checks". */
+  whyOpen?: boolean;
+  answer?: AnswerState;
+  avoid?: string[];
+  /** Bumped when another card takes the hero slot (200 ms cross-fade). */
+  fresh?: string;
+}) {
+  const first = card.dishes[0];
+  const mark = cardDiet(card.dishes);
+  const name = nameOf(card);
+  const total = totalOf(card, quote);
+  const eta = etaOf(card, quote);
+  const group = groupOf(card);
+  const rating = group ? undefined : card.social?.rating;
+  const food = foodLine(card.dishes, CLAUSE_MAX.card);
+  const allergy = allergyLineOf(card.dishes, avoid);
+  const cover = group ? coverLine(group) : null;
+  const reasons = reasonsOf(card, whyOpen ? 5 : 3);
+  const check = whyOpen ? checkLineOf(card) : null;
+  const nameId = `hero-${card.optionId}`;
+  const canAct = !!live && !chosen && !soldOut;
+  const swipe = useSwipeDismiss(() => live?.onDismiss(card, "swipe"), canAct);
+  return (
+    <div ref={swipe.root as React.RefObject<HTMLDivElement>} className="adv-slot" data-option={card.optionId} data-swipe={canAct || undefined} {...swipe.handlers}>
+      {canAct && (
+        <div className="adv-slot__field" aria-hidden="true">
+          <span>✕ Not this</span>
+        </div>
+      )}
+      <article ref={swipe.body} key={fresh} className="adv-hero" aria-labelledby={nameId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
+        <div className="adv-hero__art">
+          <button type="button" className="adv-hero__open" onClick={() => live?.onDetails(card)} disabled={!live} aria-label={`${name}: details and checks`} aria-haspopup="dialog">
+            {first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} restaurantName={card.restaurant.name} />}
+          </button>
+          {canAct && (
+            <button type="button" className="adv-notthis" onClick={() => live!.onDismiss(card, "tap")} aria-label={`Not this: ${name}`}>
+              <span aria-hidden="true">✕</span> Not this
+            </button>
+          )}
+        </div>
+        <div className="adv-hero__body">
+          <h3 id={nameId} className="adv-hero__name" tabIndex={-1}>
+            {mark && <DietMark diet={mark} />}
+            <span>{name}</span>
+          </h3>
+          <p className="adv-hero__kitchen">{card.restaurant.name}</p>
+          {allergy && <p className="allergy-line">{allergy}</p>}
+          {cover && <p className="food-line res-cover">{cover}</p>}
+          {food && <p className="adv-hero__food">{food}</p>}
+          {(reasons.length > 0 || check) && (
+            <div className="adv-hero__why">
+              <ReasonsList reasons={reasons} full={whyOpen} />
+              {check && (
+                <p className="adv-check">
+                  {check}.{" "}
+                  {live && (
+                    <button type="button" className="btn--text btn--inline" onClick={() => live.onDetails(card)}>
+                      All checks
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="adv-hero__buy">
+            <p className="adv-hero__fact num">
+              <b>{quote?.state === "loading" ? "…" : rupees(total)}</b>
+              <span>
+                {group ? `for ${group.size} · ` : ""}all-in · {etaRange(eta)}
+                {rating !== undefined && <> · ★ {rating.toFixed(1)}</>}
+              </span>
+            </p>
+            {soldOut ? (
+              <span className="t-caption ink3">Sold out just now</span>
+            ) : (
+              live && <OrderButton card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading" || quote?.state === "error"} onOrder={() => live.onOrder(card)} />
+            )}
+          </div>
+        </div>
+        {answer && live && (
+          <div className="adv-hero__answer">
+            <AnswerWell a={answer} onAction={live.onAction} onClose={() => live.onAnswerClose(card)} />
+          </div>
+        )}
+      </article>
+    </div>
+  );
+}
+
+export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, answer }: { card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; answer?: AnswerState }) {
+  const first = card.dishes[0];
+  const mark = cardDiet(card.dishes);
+  const name = nameOf(card);
+  const total = totalOf(card, quote);
+  const eta = etaOf(card, quote);
+  const group = groupOf(card);
+  const rating = group ? undefined : card.social?.rating;
+  const allergy = allergyLineOf(card.dishes, avoid);
+  const reason = rowReasonOf(card);
+  const canAct = !!live && !chosen && !soldOut;
+  return (
+    <article className="adv-row" data-option={card.optionId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined}>
+      {canAct && <button type="button" className="adv-row__open" onClick={() => live!.onPromote(card)} aria-label={`${name} from ${card.restaurant.name}: make it the main pick`} />}
+      <span className="adv-row__art">{first && <DishTile name={first.name} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
+      <span className="adv-row__mid">
+        <span className="adv-row__name" tabIndex={-1}>
+          {mark && <DietMark diet={mark} />}
+          <span>{name}</span>
+        </span>
+        {soldOut ? (
+          <span className="adv-row__why ink3">Just sold out</span>
+        ) : allergy ? (
+          <span className="adv-row__why allergy-line">{allergy}</span>
+        ) : (
+          reason && (
+            <span className="adv-row__why" data-near={reason.near || undefined}>
+              {reason.text}
+            </span>
+          )
+        )}
+        <span className="adv-row__fact num">
+          {rupees(total)}
+          {group ? ` for ${group.size}` : ""} · {etaRange(eta)}
+          {rating !== undefined && <> · ★ {rating.toFixed(1)}</>}
+        </span>
+      </span>
+      {live && !soldOut && <OrderButton small card={card} total={total} chosen={chosen} disabled={live.busy || live.offline || !!chosen || dimmed || quote?.state === "loading"} onOrder={() => live.onOrder(card)} />}
+      {answer && live && (
+        <div className="adv-row__answer">
+          <AnswerWell a={answer} onAction={live.onAction} onClose={() => live.onAnswerClose(card)} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** The assistant line over an answer: serif, focusable so a new answer is announced from the top. */
+export function AdvisorLine({ text }: { text: string }) {
+  return (
+    <div className="adv-line">
+      <Orb size="mini" state="speaking" />
+      <p className="adv-line__text t-voice" tabIndex={-1}>
+        {text}
+      </p>
+    </div>
+  );
+}
+
+// ---------- §7 Voice conversation mode ----------
+
+export type BarState = "listening" | "thinking" | "speaking" | "paused";
+
+export function VoiceBar({
+  state,
+  heard,
+  interim,
+  line,
+  onOrb,
+  onPause,
+  onType,
+  pending,
+}: {
+  state: BarState;
+  /** Final words heard so far (ink). */
+  heard?: string;
+  /** Interim words (ink-3). */
+  interim?: string;
+  /** What it is saying (speaking), or the paused line. */
+  line?: string;
+  onOrb: () => void;
+  onPause: () => void;
+  onType: () => void;
+  /** "I'm not sure I heard that right": Send / Try again above the bar. */
+  pending?: { text: string; note: string; send: string; onSend: () => void; onRetry: () => void };
+}) {
+  const paused = state === "paused";
+  const word = state === "listening" ? "Listening" : state === "thinking" ? "Thinking" : state === "speaking" ? "Speaking" : "Paused";
+  const orbLabel = state === "listening" ? "Done talking: send what I heard" : state === "speaking" ? "Interrupt and talk" : state === "paused" ? "Resume listening" : "Working on it";
+  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === " " && e.target === e.currentTarget) {
+      e.preventDefault();
+      onPause();
+    }
+  };
+  return (
+    <div className="vbar-wrap">
+      {pending && (
+        <div className="vbar__pending" role="status">
+          <button type="button" className="btn btn--solid vbar__small" onClick={pending.onSend}>
+            {pending.send}
+          </button>
+          <button type="button" className="btn btn--secondary vbar__small" onClick={pending.onRetry}>
+            Try again
+          </button>
+        </div>
+      )}
+      <div className="vbar" role="region" aria-label="Voice conversation. Space pauses or resumes, Escape pauses." tabIndex={0} onKeyDown={onKey} data-state={state}>
+        <button type="button" className="vbar__orb" onClick={onOrb} disabled={state === "thinking"} aria-label={orbLabel}>
+          <Orb size="dock" state={paused ? "paused" : state} />
+        </button>
+        <div className="vbar__mid">
+          <p className="vbar__word" role="status" aria-live="polite">
+            {pending ? "Check this" : word}
+          </p>
+          <p className="vbar__line" data-tail={(state === "listening" && !!(heard || interim)) || state === "thinking" || undefined} aria-hidden={state === "listening" || undefined}>
+            <bdi>
+              {pending ? (
+                <>
+                  <span className="vbar__heard">{pending.text}</span> <span className="ink3">· {pending.note}</span>
+                </>
+              ) : state === "listening" ? (
+                heard || interim ? (
+                  <>
+                    <span className="vbar__heard">{heard}</span>
+                    {interim && <span className="ink3"> {interim}</span>}
+                  </>
+                ) : (
+                  <span className="ink3">Say what you feel like…</span>
+                )
+              ) : state === "thinking" ? (
+                <span className="vbar__heard">{heard}</span>
+              ) : (
+                line
+              )}
+            </bdi>
+          </p>
+        </div>
+        <button type="button" className="vbar__pause" aria-pressed={paused} onClick={onPause}>
+          {paused ? <PlayIcon /> : <PauseIcon />}
+          {paused ? "Resume" : "Pause"}
+        </button>
+        <button type="button" className="vbar__type" onClick={onType} aria-label="Type instead (leaves voice)">
+          <TypeIcon />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Focus a new answer's line (or another target) once it has rendered. */
+export function useFocusOnce(selector: string | null, done: () => void) {
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  useEffect(() => {
+    if (!selector) return;
+    const raf = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el) el.focus({ preventScroll: true });
+      doneRef.current();
+    });
+    return () => cancelAnimationFrame(raf);
+  });
+}

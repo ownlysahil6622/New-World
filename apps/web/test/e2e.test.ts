@@ -853,5 +853,6 @@ test("round 15: Koramangala only, so the UI never offers an area choice (decisio
   const ui = ["Chat.tsx", "home.tsx", "parts.tsx", "setup.tsx"].map(read).join("\n");
   assert.ok(!/AreaSheet|AreaQ|onChangeArea|Change the area/.test(ui), "no area picker, no Change control");
   assert.ok(!/Where should we deliver\?|Areas in Bengaluru/.test(ui), "no area question in first run or the profile");
-  assert.ok(/to \{area\}/.test(read("home.tsx")) && /to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
+  // Round 16 §8: the home moment that said "to {area}" is deleted; the order card still shows the place.
+  assert.ok(/to \{card\.deliverTo\.area\}/.test(read("parts.tsx")), "the place still shows, as plain text");
 });

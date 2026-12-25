@@ -1,37 +1,37 @@
 "use client";
-// The 2030 home. It comes to you first with one good guess; you answer with your voice or a tap;
-// every rupee is on the card, and only your tap pays.
-// Spec: docs/design/2030-spec.md (v1 rules: prototype-chat-spec.md) · Contract: docs/decisions/0002-*.md
+// The 2030 home. Round 16: an advisor, not a results page. It asks one small thing, recommends one dish with
+// reasons you can check, lets you order right where you are looking, and keeps listening until you pause it.
+// Every rupee is on the card, and only your Pay tap pays.
+// Spec: docs/design/round16-advisor-spec.md · Contract: docs/decisions/0013-advisor.md (and 0002, 0007, 0010)
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { AgentReply, CartLine, ChatFocus, ChatInput, ConfirmationCard, Customer, FirstPlate, OptionCard, Order, Payment, ReplyAction, TookLine, Tweak, Usual } from "@newworld/orders/types";
-import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type Nudge, type PastOrder, type ProfileInput } from "../../lib/api";
+import type { AgentReply, CartLine, ChatFocus, ChatInput, ConfirmationCard, Customer, OptionCard, Order, Payment, ReplyAction, TookLine, Tweak, Usual } from "@newworld/orders/types";
+import { api, api2030, ApiFailure, BROWSER_BACKEND, profileApi, shopApi, type DemoCustomer, type LearnedPatch, type LearnedProfile, type PastOrder, type ProfileInput } from "../../lib/api";
 import { demoSpeed, loadMe, saveMe, setDemoSpeed, type DemoSpeed, type Me } from "../../lib/me";
 import { firstRunSeen, markFirstRunSeen, msFromFirstOpen, orderTimes, track, trackOpen, type ReplyKind } from "../../lib/track";
 import { budgetFrom, etaRange, rupees } from "../../lib/format";
-import { BillSheet, Spinner, TrackingView, type CardQuote, type ConfirmState } from "./parts";
-import { ResultsList, nameOf, orderWord, promiseLine, sortCards, type DismissVia, type ResultsLive, type SortKey } from "./results";
+import { BillSheet, TrackingView, type CardQuote, type ConfirmState } from "./parts";
+import { nameOf, promiseLine, type DismissVia } from "./results";
 import { TrustSheet } from "./trust";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
 import { ReportIssue } from "./report";
 import { creditsByOrder, support, type IssueKind, type ReportResult } from "./support";
-import { FeedbackRow, type Rating } from "./feedback";
 import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
-import { FirstPlateMoment, MomentSkeleton, ProactiveCard, ReadyMoment, type DishFacts, type MomentAsk, type VoiceControlHandle, type VoiceUiState } from "./home";
-import { isYes, LANG_LABEL, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
+import type { DishFacts } from "./home";
+import { isYes, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
 import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
-import { ActionRow, Composer, FitLabel, autosize } from "./composer";
+import { Composer, autosize } from "./composer";
 import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
 import { DIET_WORDS, FirstRunSetup, ProfileSheet, dietChoiceOf, type FirstAnswer } from "./setup";
 import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
-import { IdeasRail, Starters, StartersSkeleton, type Starter } from "./starters";
+import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, greetingFor, moodsFor, MOOD_QUESTION, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
 import { DoorMoment, punctuality } from "./door";
-import { metric, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
+import { groupOf as cardGroupOf, mealOf, metric, partyLine, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
 import type { Diet } from "@newworld/orders/types";
-import { BatchDivider, CloseWell, MentionCard, ReplyChips, ThreadAnchor, closeOf, facetLabel, plural, type Chip, type CloseView, type Reply13, type ThreadView } from "./thread";
+import { CloseWell, MentionCard, ReplyChips, ThreadAnchor, closeOf, facetLabel, plural, type Chip, type CloseView, type Reply13, type ThreadView } from "./thread";
 
 const POLL_MS = 3000;
 /** While the live tracker is open, the map follows the order closely (demo speed is fast). */
@@ -39,14 +39,11 @@ const POLL_LIVE_MS = 1000;
 const SLOW_MS = 8000;
 const GIVE_UP_MS = 20000;
 const LOW_CONFIDENCE = 0.5;
-const NUDGE_DISMISSED = "nw.nudge.dismissed";
-/** "Something else" on the ready reorder: normal home for the rest of this visit. */
-const READY_DISMISSED = "nw.ready.dismissed";
 /** Browser-only build: the transcript survives a reload or the phone killing the app. */
 const UI_KEY = "nw.ui.v1";
 /** The Explore cart survives a reload (both builds). */
 const CART_KEY = "nw.cart.v1";
-/** Round 9: the customer whose first food (hero or picks) was already counted in the funnel. */
+/** Round 9: the customer whose first food was already counted in the funnel. */
 const FIRST_FOOD = "nw.firstfood.v1";
 
 type Action =
@@ -59,10 +56,10 @@ type Action =
 /** Where a confirmation card came from, for "Change" and for time-to-order in the usage log. */
 type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" | "door" | "first_plate";
 
-/** Round 13: every reply ends with 2–3 chips (a guiding question: up to 4). Cleared when the next turn starts. */
-type Msg = { id: string; at: string; chips?: Chip[] } & (
+/** Round 13: every reply ends with 2–3 chips (a guiding question: up to 4; round 16 moods: up to 6). Cleared when the next turn starts. */
+type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are the moods (44 high). */ moods?: boolean } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
-  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; fb?: Rating; replyActions?: ReplyAction[] }
+  | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; replyActions?: ReplyAction[] }
   | { kind: "allergy"; text: string }
   | {
       kind: "options";
@@ -74,22 +71,32 @@ type Msg = { id: string; at: string; chips?: Chip[] } & (
       /** Quantities changed on a card: optionId -> dishId -> qty. */
       qtys?: Record<string, Record<string, number>>;
       quotes?: Record<string, CardQuote>;
-      /** The sort the customer picked for this answer (results screen). A new answer starts at Best match. */
-      sort?: SortKey;
+      /** Round 16: the agent's hero (always cards[0] when set), a one-pick answer, and the N the customer asked for. */
+      pick?: string;
+      onePick?: boolean;
+      count?: number;
+      /** Round 16: how many cards of this answer are on screen (hero + runner-ups); the rest wait for "Show more". */
+      shown?: number;
+      /** Round 16: "Why this?" opened the hero's reasons in place. */
+      whyOpen?: boolean;
+      /** Round 16: the assistant line, replaced after "Not this" ("Then try the Paneer Burger."). */
+      line?: string;
+      /** Round 16: bumped when another card takes the hero slot (cross-fade). */
+      heroKey?: string;
+      /** Round 16: the agent's question after two "Not this" in a row (Too pricey · Too heavy · …). */
+      askChips?: Chip[];
       /** What the customer asked for these options (a group's "Dinner for 4"). */
       ask?: string;
       /** Round 9: one-tap tweaks the agent says can still change something. */
       tweaks?: Tweak[];
       /** Round 9: "I took: …" from the customer's sentence; saved only when a card from here is taken. */
       took?: TookLine;
-      /** Round 9: these picks came from "Something else" on the first plate. */
+      /** Round 9 (older saves): these picks came from "Something else" on the first plate. */
       via?: "first_picks";
       /** Round 11: the pick that just took a refused one's slot ("New" for 4s). */
       fresh?: string;
       /** Round 11: the pick a typed or spoken question was about (clay hairline for 2s). */
       flash?: string;
-      /** Round 11: "Another good fit" once the best pick was refused. */
-      heroNote?: string;
       /** Round 11: a "Not this" found nothing left that fits, and what the agent offers instead. */
       ended?: boolean;
       endActions?: ReplyAction[];
@@ -227,7 +234,6 @@ export default function Chat() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [usuals, setUsuals] = useState<Usual[]>([]);
   const [activeOrders, setActiveOrders] = useState<string[]>([]);
-  const [nudge, setNudge] = useState<Nudge | null | "loading">("loading");
   const [learned, setLearned] = useState<LearnedProfile | null>(null);
   const [said, setSaid] = useState("");
   const [typeMode, setTypeMode] = useState(false);
@@ -235,10 +241,16 @@ export default function Chat() {
   const [pending, setPending] = useState<Pending>(null);
   const [voiceTurn, setVoiceTurn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  /** The language pill stays off home until the first time listening starts (review r3 fix 2). */
-  const [langShown, setLangShown] = useState(false);
-  /** Proactive guess still loading after 1.5s: ask the open question instead of a skeleton. */
-  const [nudgeSlow, setNudgeSlow] = useState(false);
+  /** Round 16 §7: voice conversation mode. On from the first mic tap; Pause/Resume and the keyboard leave it be. */
+  const [convo, setConvo] = useState(false);
+  const [paused, setPaused] = useState(false);
+  /** What the paused bar says ("Paused after a quiet spell"). */
+  const [pausedLine, setPausedLine] = useState("");
+  /** The sentence it heard (thinking) and the reply it is saying (speaking), for the bar's line. */
+  const [heardLine, setHeardLine] = useState("");
+  const [sayingLine, setSayingLine] = useState("");
+  /** Round 16 §1: the mood chip tapped on the cold start, while its answer loads. */
+  const [moodPicked, setMoodPicked] = useState<string | undefined>(undefined);
   const [explore, setExplore] = useState<ExploreView | null>(null);
   const [cart, setCartState] = useState<Cart | null>(null);
   const [shopBusy, setShopBusy] = useState(false);
@@ -254,8 +266,6 @@ export default function Chat() {
   const [alertState, setAlertState] = useState<"off" | "on" | "blocked" | "unsupported">("off");
   const [arrived, setArrived] = useState<{ orderId: string; name: string } | null>(null);
   const [wallet, setWallet] = useState<{ balancePaise: number; credits: Record<string, number> }>({ balancePaise: 0, credits: {} });
-  /** undefined while loading (home waits for it, so the Order again row never jumps in under a finger). */
-  const [lastOrder, setLastOrder] = useState<PastOrder | null | undefined>(undefined);
   /** The trust sheet: one option's details and checks. restaurant: undefined while the catalogue loads, null if it failed. */
   const [offline, setOffline] = useState(false);
   useEffect(() => {
@@ -269,13 +279,10 @@ export default function Chat() {
     };
   }, []);
   const [trust, setTrust] = useState<null | { msgId: string; optionId: string; restaurant: CatalogueRestaurant | null | undefined }>(null);
-  // Round 8: ready when you open, the door moment, taste notes.
+  // Round 8: the usual (round 16: the first mood chip, "The usual · ₹324"), the door moment, taste notes.
   const [ready, setReady] = useState<ReadyReorder | null | "loading">("loading");
-  // Round 9: the first plate for a brand-new customer (ready wins), and the one question for a
-  // customer who was never asked (a deep link): silence is never "no allergies".
-  const [first, setFirst] = useState<FirstPlate | null>(null);
+  // Round 9: the one question for a customer who was never asked (a deep link): silence is never "no allergies".
   const [confirmNeeded, setConfirmNeeded] = useState(false);
-  const viaNext = useRef<"first_picks" | undefined>(undefined);
   const [door, setDoor] = useState<string | null>(null);
   const [doorAnswers, setDoorAnswers] = useState<Record<string, DoorShown>>({});
   const [notes, setNotes] = useState<TasteNote[] | null>(null);
@@ -284,7 +291,7 @@ export default function Chat() {
   const firstMessageSent = useRef(false);
   // Round 11: quick answers (keyed "opt:<optionId>", "sheet:<optionId>", "first:<dishId>"), "Not this" and Undo.
   const [answers, setAnswers] = useState<Record<string, AnswerState | undefined>>({});
-  const [undo, setUndo] = useState<null | { key: number; msgId: string; card: OptionCard; replacementId?: string; heroNote?: string; text: string }>(null);
+  const [undo, setUndo] = useState<null | { key: number; msgId: string; card: OptionCard; replacementId?: string; line?: string; text: string }>(null);
   const [dismissStreak, setDismissStreak] = useState(0);
   const [micPulse, setMicPulse] = useState(false);
   /** The mic was pressed inside a trust sheet: the spoken question is about that dish. */
@@ -314,8 +321,13 @@ export default function Chat() {
   msgsRef.current = msgs;
   const stageRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const voiceRef = useRef<VoiceControlHandle>(null);
-  const stageOrbRef = useRef<HTMLButtonElement>(null);
+  /** Round 16: what to focus once the next render lands (the new answer's line, the new hero, the first new row). */
+  const [focusSel, setFocusSel] = useState<string | null>(null);
+  useFocusOnce(focusSel, () => setFocusSel(null));
+  /** Round 16: a mood chip's echo waits for its answer, so the cold start stays put while it loads. */
+  const lateEcho = useRef<string | undefined>(undefined);
+  /** Round 16: "Why this?" is out: its reply's sentence joins the hero instead of a second card. */
+  const whyNext = useRef<{ msgId: string; optionId: string } | null>(null);
   const started = useRef(false);
   const lowTries = useRef(0);
   const learnedRef = useRef(learned);
@@ -349,29 +361,120 @@ export default function Chat() {
   }, []);
 
   const onVoiceResultRef = useRef<(r: VoiceResult) => void>(() => {});
+  const onQuietRef = useRef<() => void>(() => {});
   const voice = useVoice({
     lang,
     onResult: (r) => onVoiceResultRef.current(r),
+    onQuiet: () => onQuietRef.current(),
     onLevel: (l) => {
-      voiceRef.current?.level(l);
-      stageOrbRef.current?.style.setProperty("--level", l.toFixed(3));
+      document.querySelector<HTMLElement>(".vbar__orb")?.style.setProperty("--level", l.toFixed(3));
     },
   });
   const voiceOk = voice.support === "supported" || voice.support === "unknown";
-  const showBigControl = voiceOk && !typeMode;
-  /** The type bar grows (a mic note, a second line): whatever is pinned above it moves up with it. */
-  const typebarRef = useRef<HTMLFormElement>(null);
+
+  // ---------- Round 16 §7: voice conversation mode ----------
+  // Starts on the first mic tap. After each spoken reply it listens again (300 ms, a 10 ms buzz on phones);
+  // Pause stops listening and speaking at once; 20 s of quiet, leaving the tab, or opening another surface pauses.
+  // Phones restart recognition per turn (voice.ts); the bar looks the same either way.
+  const QUIET_MS = 20_000;
+  const LISTEN_MS = 20_000;
+  /** When the last words, reply or resume happened: quiet is counted from here. */
+  const quietSince = useRef(0);
+  const sayRef = useRef<(text: string) => void>(() => {});
+  sayRef.current = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setSayingLine(t);
+    const ok = speak(t, "en-IN", () => {
+      setSpeaking(false);
+      quietSince.current = Date.now();
+    });
+    setSpeaking(ok);
+  };
+  const pauseConvo = useCallback(
+    (line = "Tap Resume or the orb to talk") => {
+      setPaused(true);
+      setPausedLine(line);
+      voice.cancel();
+      voice.clear();
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        /* no speech here */
+      }
+      setSpeaking(false);
+    },
+    // voice.cancel / voice.clear are stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  /** Listen now (inside a tap where possible: phones need the gesture for the first start). */
+  function listenNow() {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* no speech here */
+    }
+    setSpeaking(false);
+    setPaused(false);
+    quietSince.current = Date.now();
+    if (!voice.listening) voice.start("tap", LISTEN_MS);
+  }
+  onQuietRef.current = () => {
+    if (convo && !paused && Date.now() - quietSince.current >= QUIET_MS) pauseConvo("Paused after a quiet spell");
+  };
+  // Keep listening: whenever the conversation is on and nothing else is happening, listen again.
+  const otherSurface = !!(explore || trackerId || door || sheet || needsSetup || confirmNeeded);
   useEffect(() => {
-    const el = typebarRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const root = document.documentElement;
-    const ro = new ResizeObserver(() => root.style.setProperty("--typebar-h", `${Math.round(el.offsetHeight)}px`));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [showBigControl]);
+    if (!convo || paused || voice.listening || busy || speaking || pending || otherSurface || !voiceOk) return;
+    const t = setTimeout(() => {
+      if (Date.now() - quietSince.current >= QUIET_MS) return pauseConvo("Paused after a quiet spell");
+      voice.start("tap", LISTEN_MS);
+    }, 300);
+    return () => clearTimeout(t);
+    // voice.start is stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convo, paused, voice.listening, busy, speaking, pending, otherSurface, voiceOk, pauseConvo]);
+  // Another surface opened (Browse, the tracker, the door, a sheet): pause, so the mic is never on unseen.
+  useEffect(() => {
+    if (convo && !paused && otherSurface) pauseConvo();
+  }, [convo, paused, otherSurface, pauseConvo]);
+  // Leaving the tab or locking the phone pauses; Esc pauses (when no dialog is open).
+  useEffect(() => {
+    if (!convo) return;
+    const hide = () => document.visibilityState === "hidden" && pauseConvo();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector('[aria-modal="true"]')) pauseConvo();
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [convo, pauseConvo]);
+  // A reply arrived (or failed): the quiet spell starts again from now.
+  useEffect(() => {
+    if (!busy) quietSince.current = Date.now();
+  }, [busy]);
+  /** Leave voice: the composer comes back, focused. */
+  function leaveVoice() {
+    track({ type: "tap", name: "voice_leave" });
+    setConvo(false);
+    setPaused(false);
+    voice.cancel();
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* no speech here */
+    }
+    setSpeaking(false);
+    setPending(null);
+    typeInstead();
+  }
 
   /**
-   * Everything pinned at the bottom (cart bar, quick replies, "This one", the dock) is measured,
+   * Everything pinned at the bottom (cart bar, composer or voice bar) is measured,
    * and the conversation gets that much room below its last line, so no content ever sits under it.
    */
   const appRef = useRef<HTMLDivElement>(null);
@@ -529,31 +632,17 @@ export default function Chat() {
         }
       },
     );
-    if (restored || sessionStorage.getItem(READY_DISMISSED) === id) setReady(null);
-    else loadReady(id);
-    if (restored || sessionStorage.getItem(NUDGE_DISMISSED) === id) setNudge(null);
-    else
-      api2030.nudge(id, q.get("now") ?? undefined).then(
-        (r) => setNudge(r.nudge),
-        () => setNudge(null),
-      );
+    loadReady(id);
     api2030.learned(id).then((r) => setLearned(r.learned), () => {});
     loadWallet();
-    shopApi.orders(id).then((r) => setLastOrder(r.orders.find((o) => o.canReorder) ?? null), () => setLastOrder(null));
   }
 
-  /** Home's guess: the ready reorder, or for a brand-new customer the first plate (one call, ready wins). */
+  /** The usual, freshly quoted: round 16 shows it as the first mood chip ("The usual · ₹324"), never a full screen. */
   function loadReady(id: string) {
     setReady("loading");
     r8.ready(id, new URLSearchParams(window.location.search).get("now") ?? undefined).then(
-      (r) => {
-        setReady(r.ready);
-        setFirst(r.ready ? null : (r.first ?? null));
-      },
-      () => {
-        setReady(null);
-        setFirst(null);
-      },
+      (r) => setReady(r.ready),
+      () => setReady(null),
     );
   }
 
@@ -572,65 +661,6 @@ export default function Chat() {
     return r;
   }
 
-  /** Home "Order again": a fresh bill, never a payment. */
-  function orderAgain(o: PastOrder) {
-    track({ type: "tap", name: "order_again", detail: o.restaurantName });
-    void checkoutLines(o.restaurantId, o.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), "reorder", {
-      echo: `Order again from ${o.restaurantName}`,
-      comparePaise: o.grandTotalPaise,
-    });
-  }
-
-  // ---------- Round 8: ready when you open ----------
-  /** "Order again · ₹X": the same lines, priced again, to the bill. Paying is still the Pay tap. */
-  async function orderReady() {
-    if (!ready || ready === "loading") return;
-    const r = ready;
-    const fallback = r.kind === "closed_fallback";
-    track({ type: "tap", name: "ready_order", detail: `${r.kind} ${r.restaurant.name}` });
-    const ok = await checkoutLines(r.restaurant.id, r.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), "ready", {
-      echo: fallback ? `Order ${r.lines[0]?.name ?? "this"} from ${r.restaurant.name}` : `Order again from ${r.restaurant.name}`,
-      comparePaise: fallback ? undefined : r.lastTotalPaise,
-      previousPaise: r.bill.grandTotalPaise,
-    });
-    if (!ok) return;
-    metric({ type: "first_pick_accepted", source: "ready" });
-    metric({ type: "reorder", via: fallback ? "fallback" : "ready" });
-    hideReady();
-  }
-  function hideReady() {
-    try {
-      sessionStorage.setItem(READY_DISMISSED, customerId.current);
-    } catch {
-      /* private mode */
-    }
-    setReady(null);
-    setFirst(null);
-  }
-
-  // ---------- Round 9: the first plate ----------
-  /** "Yes, this one": the same lines, priced again, to the bill. Paying is still the Pay tap. */
-  async function acceptFirst() {
-    if (!first) return;
-    const f = first;
-    track({ type: "tap", name: "first_yes", detail: f.restaurant.name });
-    const ok = await checkoutLines(f.restaurant.id, f.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), "first_plate", {
-      echo: "Yes, this one",
-      previousPaise: f.bill.grandTotalPaise,
-    });
-    if (!ok) return;
-    metric({ type: "first_pick_accepted", source: "hero" });
-    hideReady();
-  }
-  /** "Something else": the ranked picks for right now, with the tweak chips. */
-  function firstSomethingElse() {
-    const f = first;
-    track({ type: "tap", name: "first_something_else" });
-    hideReady();
-    hideNudge();
-    viaNext.current = "first_picks";
-    void send({ type: "first_picks", excludeDishId: f?.lines[0]?.dishId });
-  }
   /** Taking a card from a reply that carried "I took": save those defaults now, never before. */
   function saveTook(took?: TookLine) {
     if (!took) return;
@@ -655,12 +685,6 @@ export default function Chat() {
       },
     );
   }
-  /** "Something else": the normal home (the old nudge stays hidden too, one guess per visit). */
-  function readySomethingElse() {
-    track({ type: "tap", name: "ready_something_else" });
-    hideReady();
-    hideNudge();
-  }
 
   // ---------- Round 8: the door moment and taste notes ----------
   function loadDishIndex() {
@@ -675,13 +699,12 @@ export default function Chat() {
       () => {},
     );
   }
-  // Round 12: the moments' food line and the bill's diet marks read the menu (descriptions, heat, portions).
-  const dishIndexWanted = !!first || (!!ready && ready !== "loading") || msgs.some((m) => m.kind === "confirm");
+  // Round 12: the bill's diet marks read the menu.
+  const dishIndexWanted = msgs.some((m) => m.kind === "confirm");
   useEffect(() => {
     if (dishIndexWanted && customer && !Object.keys(dishIndex).length) loadDishIndex();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dishIndexWanted, customer]);
-  const factsOf = (dishId: string): DishFacts | undefined => dishIndex[dishId];
   function openDoor(orderId: string) {
     track({ type: "tap", name: "door_open" });
     setDoor(orderId);
@@ -796,8 +819,6 @@ export default function Chat() {
     try {
       localStorage.removeItem(UI_KEY);
       localStorage.removeItem(CART_KEY);
-      sessionStorage.removeItem(NUDGE_DISMISSED);
-      sessionStorage.removeItem(READY_DISMISSED);
     } catch {
       /* ignore */
     }
@@ -837,19 +858,14 @@ export default function Chat() {
     setSpeed(v);
     track({ type: "tap", name: "demo_speed", detail: v });
   }
-  function pickStarter(st: Starter) {
-    track({ type: "tap", name: "starter", detail: st.label });
-    hideNudge();
-    track({ type: "request", text: st.text, via: "chip" });
-    sendText(st.text);
+  /** Round 16 §1: a mood chip on the cold start. Its words go as the customer's; the echo waits for the answer. */
+  function pickMood(m: Mood) {
+    track({ type: "tap", name: "mood", detail: m.label });
+    track({ type: "request", text: m.text, via: "chip" });
+    setMoodPicked(m.label);
+    lateEcho.current = m.label;
+    void send({ type: "text", text: m.text }).finally(() => setMoodPicked(undefined));
   }
-
-  // Proactive guess slow (>1.5s): swap the skeleton for the open question.
-  useEffect(() => {
-    if ((nudge !== "loading" && ready !== "loading") || needsSetup) return;
-    const t = setTimeout(() => setNudgeSlow(true), 1500);
-    return () => clearTimeout(t);
-  }, [nudge, ready, needsSetup]);
 
   // First-run note: gone after the first tap anywhere (after that tap lands, so nothing moves under it).
   useEffect(() => {
@@ -866,6 +882,8 @@ export default function Chat() {
   useEffect(() => {
     if (voice.support === "denied" || voice.support === "unsupported") {
       track({ type: "voice", phase: "error", detail: voice.support });
+      // §7: mic denied or unsupported: no bar; the composer with today's notes.
+      setConvo(false);
       setTypeMode(true);
       requestAnimationFrame(() => fieldRef.current?.focus());
     }
@@ -914,10 +932,6 @@ export default function Chat() {
     }
     metric({ type: "first_food_shown", via });
   }
-  useEffect(() => {
-    if (first && customer && msgs.length === 0 && !needsSetup && !confirmNeeded) firstFoodShown("hero");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first, customer, needsSetup, confirmNeeded]);
 
   // ---------- Agent turn ----------
   const renderReply = useCallback(
@@ -952,8 +966,29 @@ export default function Chat() {
         ms: sentAt.current ? Date.now() - sentAt.current : 0,
         replyId: rid,
       });
+      // Round 16 §4: "Why this?" answers on the hero itself. Its reasons open in place (the agent's fuller list
+      // when it sends the same card back) and its one sentence joins the conversation; never a second card.
+      const why = whyNext.current;
+      whyNext.current = null;
+      if (why && !reply.confirmation) {
+        const back = reply.options?.length === 1 ? reply.options[0] : undefined;
+        const src = msgsRef.current.find((m): m is OptionsMsg => m.id === why.msgId && m.kind === "options");
+        const card = src?.cards.find((c) => c.optionId === why.optionId);
+        const same = !!back && !!card && (back.optionId === card.optionId || (back.restaurant.id === card.restaurant.id && back.dishes[0]?.dishId === card.dishes[0]?.dishId));
+        if (src && card && (!reply.options?.length || same)) {
+          patch(why.msgId, "options", (o) => ({
+            whyOpen: true,
+            cards: back?.reasons?.length ? o.cards.map((c) => (c.optionId === why.optionId ? { ...c, reasons: back.reasons } : c)) : o.cards,
+          }));
+          const others: Chip[] = src.onePick && (src.shown ?? 1) < 2 ? [{ label: "Show 2 others", local: "others" }] : [];
+          if (words) push({ kind: "agent", text: words, rid, request: requestLabel.current, chips: others.length ? others : undefined });
+          if (spokeToUs) sayRef.current(reply.spoken ?? firstSentence(words, false));
+          byVoiceNext.current = false;
+          return;
+        }
+      }
       // Round 12 §4.6: an answer about a dish the customer can order shows that dish as a card, with its
-      // chips under it and Order pinned. "Don't know", blocked or not near them: just the answer.
+      // chips under it and its own Order. "Don't know", blocked or not near them: just the answer.
       const orderable = reply.answer && !hasCards && !reply.answer.blocked && reply.answer.verdict !== "unknown" && reply.actions?.some((a) => a.input?.type === "order_dish");
       const dishMsgId = orderable ? mid() : undefined;
       // ---------- Round 13: the thread (decision 0010, spec round13) ----------
@@ -966,13 +1001,18 @@ export default function Chat() {
       // §6: a quantity change ("Make it 2") updates the same well in place, never a second close.
       const fcur = focusRef.current;
       const sameWell = close && fcur?.kind === "close" ? all.find((m): m is Extract<Msg, { kind: "close" }> => m.id === fcur.msgId && m.kind === "close" && m.close.dishId === close.dishId) : undefined;
-      const isAsk = r13.kind === "ask" || (!hasCards && !pointed && !close && !reply.answer && /\?\s*$/.test(reply.text.trim()) && (reply.suggestions?.length ?? 0) >= 3 && !cur);
+      // Round 16 §1 / 0013 §6: the cold-start ask ("What are you in the mood for?") is a question with mood chips.
+      const asked = !hasCards && reply.ask ? reply.ask : undefined;
+      const isAsk = !!asked || r13.kind === "ask" || (!hasCards && !pointed && !close && !reply.answer && /\?\s*$/.test(reply.text.trim()) && (reply.suggestions?.length ?? 0) >= 3 && !cur);
       const nextThread = more ? cur : threadFrom(r13, cur, reply.options?.length ? reply : undefined);
       const optsId = reply.options?.length ? mid() : undefined;
       const closeId = close ? (sameWell?.id ?? mid()) : undefined;
       const mentionId = pointed && !sameWell ? mid() : undefined;
-      // A "more" batch has no serif line: the divider is its header (spec §2).
-      if (words && !more) out.push({ kind: "agent", text: reply.answer || pointed || close ? words : firstSentence(words, hasCards), rid, request: requestLabel.current });
+      // Round 16 §2: the line over an answer names the pick and its reason, never a count.
+      const answerLine = reply.options?.length && !more ? advisorLine(words, reply.options[0], !!reply.pick) : "";
+      const lineText = asked ? asked.question || words : answerLine || (reply.answer || pointed || close ? words : firstSentence(words, hasCards));
+      // A "more" batch has no serif line: its rows join the list.
+      if (lineText && !more) out.push({ kind: "agent", text: lineText, rid, request: requestLabel.current });
       if (pointed && mentionId && !sameWell) out.push({ id: mentionId, kind: "mention", srcMsgId: pointed.msgId, card: pointed.card, ring: true });
       if (close && closeId && sameWell) patch(closeId, "close", (m) => ({ close: { ...m.close, qty: close.qty, totalPaise: close.totalPaise, eta: close.eta, quoteId: close.quoteId, line: close.line, with: close.with, movedToPaise: undefined } }));
       else if (close && closeId) {
@@ -985,11 +1025,11 @@ export default function Chat() {
       }
       if (reply.answer) metric({ type: "dish_question", kind: reply.answer.kind, resolved: true });
       if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
-      // The results' own promise line ("All 7 are veg and peanut-free. Checked.") says it for every option.
-      if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options))) out.push({ kind: "allergy", text: reply.filtered });
+      // The answer's own guarantee ("All 3 are fish-free. Checked.") says it for every card on screen.
+      const shownNow = reply.options?.length ? (more ? reply.options.length : reply.onePick ? 1 : reply.count ? reply.options.length : Math.min(3, reply.options.length)) : 0;
+      if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options.slice(0, shownNow)))) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length && optsId) {
         const n = reply.options.length;
-        const short = !!r13.more && n < r13.more.requested;
         out.push({
           id: optsId,
           kind: "options",
@@ -998,14 +1038,18 @@ export default function Chat() {
           ask: lastRequest.current || undefined,
           tweaks: reply.tweaks,
           took: reply.took,
-          via: viaNext.current,
           threadId: nextThread?.id,
-          batch: more ? `${n} more ${plural(cur?.noun, n)}${short ? " · that's all" : ""}` : undefined,
+          batch: more ? `${n} more ${plural(cur?.noun, n)}` : undefined,
+          pick: reply.pick,
+          onePick: reply.onePick,
+          count: reply.count,
+          shown: shownNow,
         });
         firstFoodShown("chat");
         if (more) setLiveSaid(`${n} more ${plural(cur?.noun, n)} added.`);
+        // Focus: a new answer reads from its line; a "more" batch from its first new row (spec §9).
+        setFocusSel(more ? `[data-mid="${optsId}"] .adv-row__name` : `[data-mid="${optsId}"] .adv-line__text, [data-mid="${optsId}"] .adv-hero__name`);
       }
-      viaNext.current = undefined;
       if (reply.confirmation) {
         const total = reply.confirmation.bill.grandTotalPaise;
         const prev = expectTotal.current;
@@ -1027,23 +1071,30 @@ export default function Chat() {
         }
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           const say = total === 0 ? "Your credit covers it. Tap to place the order." : `${rupees(total)} total, all in. Tap to pay.`;
-          setSpeaking(speak(`${reply.confirmation.restaurant.name}. ${say}`, "en-IN", () => setSpeaking(false)));
+          sayRef.current(`${reply.confirmation.restaurant.name}. ${say}`);
         }
-      } else if (spokeToUs && words) {
-        const line = `${dietNote && words !== said ? dietNote : ""}${firstSentence(words, hasCards)}`;
-        const extra = reply.options?.length ? ` ${reply.options.length === 1 ? "One option" : `${reply.options.length} options`} on screen.` : "";
-        setSpeaking(speak(`${line}${extra}`, "en-IN", () => setSpeaking(false)));
+      } else if (spokeToUs && (reply.spoken || lineText)) {
+        // Round 16 §7: the agent's own voice reply (≤ 2 sentences: the pick, one reason, a question). Never a count.
+        sayRef.current(reply.spoken ?? `${dietNote && words !== said ? dietNote : ""}${lineText}`);
       }
       compareNext.current = undefined;
       expectTotal.current = undefined;
       byVoiceNext.current = false;
       sourceNext.current = "chat";
 
-      // Round 13 §7: every reply ends with 2–3 chips (a guiding question: up to 4), in the reply, never pinned.
+      // Round 13 §7: every reply ends with chips, in the reply, never pinned. Round 16: an answer's chips are
+      // the refines (or "Why this?" · "Show 2 others" on a one-pick); a cold-start ask's are the moods.
       if (!reply.confirmation) {
-        const chips = chipsFor(r13, { isAsk, close: !!close, orderable: !!orderable, thread: nextThread, more, exhausted: !!r13.more && r13.more.added < r13.more.requested });
+        const chips = asked
+          ? asked.options.slice(0, 6).map((o) => ({ label: o.label, text: o.text }))
+          : reply.options?.length
+            ? advisorChips(r13, !!reply.onePick && !more)
+            : chipsFor(r13, { isAsk, close: !!close, orderable: !!orderable, thread: nextThread, more, exhausted: !!r13.more && r13.more.added < r13.more.requested });
         const host = [...out].reverse().find((x) => x.kind === "agent" || x.kind === "options" || x.kind === "mention" || x.kind === "close" || x.kind === "dish");
-        if (host && chips.length) host.chips = chips;
+        if (host && chips.length) {
+          host.chips = chips;
+          if (asked) host.moods = true;
+        }
       }
       push(...out);
 
@@ -1117,6 +1168,10 @@ export default function Chat() {
         const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
         conversationId.current = res.conversationId;
         if (userMsgId) patch(userMsgId, "you", () => ({ state: "sent" }));
+        // Round 16 §1: a mood chip's words echo with their answer, so the cold start held still while it loaded.
+        const late = lateEcho.current;
+        lateEcho.current = undefined;
+        if (late) push({ kind: "you", text: late, state: "sent" });
         lastFailed.current = null;
         renderReply(res.reply, input.type === "text");
         return null;
@@ -1124,6 +1179,13 @@ export default function Chat() {
         const e = err instanceof ApiFailure ? err : new ApiFailure(0, "network", "Failed");
         byVoiceNext.current = false;
         sourceNext.current = "chat";
+        whyNext.current = null;
+        const late = lateEcho.current;
+        lateEcho.current = undefined;
+        if (late && !userMsgId) {
+          userMsgId = mid();
+          push({ id: userMsgId, kind: "you", text: late, state: "sent" });
+        }
         track({ type: "reply", kind: "error", options: 0, text: `${e.code}: ${e.message}`, request: requestLabel.current, ms: Date.now() - sentAt.current, replyId: "" });
         if (e.code === "network" || e.code === "timeout" || e.status >= 500) {
           if (userMsgId) patch(userMsgId, "you", () => ({ state: "failed" }));
@@ -1176,7 +1238,7 @@ export default function Chat() {
   /** A voice question is answered out loud too: the short first sentence only (decision 0008). */
   function speakAnswer(text: string) {
     const line = text.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() || text;
-    setSpeaking(speak(line, "en-IN", () => setSpeaking(false)));
+    sayRef.current(line);
   }
   /** Where an answer about this dish shows: the open sheet, its pick on screen, or the home moment. */
   function answerSpot(dishId: string): { key: string; msgId?: string; optionId?: string } | null {
@@ -1190,7 +1252,6 @@ export default function Chat() {
       const c = live.cards.find((x) => x.dishes.some((d) => d.dishId === dishId));
       if (c) return { key: `opt:${c.optionId}`, msgId: live.id, optionId: c.optionId };
     }
-    if (home && (firstNow?.lines.some((l) => l.dishId === dishId) || readyNow?.lines.some((l) => l.dishId === dishId))) return { key: `first:${dishId}` };
     return null;
   }
   /**
@@ -1337,7 +1398,7 @@ export default function Chat() {
       // Nothing changed: the pick comes back where it was.
       if (el) {
         delete el.dataset.leaving;
-        const body = el.querySelector<HTMLElement>(".res-hero, .res-row");
+        const body = el.querySelector<HTMLElement>(".adv-hero, .res-hero, .res-row") ?? (el.matches(".adv-row") ? el : null);
         if (body) {
           body.style.transform = "";
           body.style.opacity = "";
@@ -1350,27 +1411,58 @@ export default function Chat() {
     const wait = 200 - (Date.now() - started);
     if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     const next = r.options?.[0];
+    let hero: OptionCard | undefined;
     patch(msgId, "options", (o) => {
-      const cards = [...o.cards];
+      // Round 16 §6: the agent sent the whole new answer (a new pick and its runner-ups): it takes the slot.
+      if (wasHero && r.pick && r.options && r.options.length > 1) {
+        hero = r.options[0];
+        return {
+          cards: r.options,
+          pick: r.pick,
+          shown: Math.min(Math.max(o.shown ?? 3, 1), r.options.length),
+          fresh: undefined,
+          heroKey: hero!.optionId,
+          whyOpen: false,
+          line: advisorLine(r.text, hero, true),
+          ended: false,
+          askChips: r.ask ? r.ask.options.map((x) => ({ label: x.label, text: x.text })) : o.askChips,
+        };
+      }
+      const cards = o.cards.filter((c) => !next || c.optionId !== next.optionId || c.optionId === card.optionId);
       const i = cards.findIndex((c) => c.optionId === (r.replaces ?? card.optionId));
       if (i < 0) return {};
-      if (next) cards[i] = next;
+      if (wasHero) {
+        // Runner-up 1 rises into the hero slot; the next option fills the last row on screen.
+        cards.splice(i, 1);
+        if (next) cards.splice(Math.min(Math.max((o.shown ?? cards.length + 1) - 1, 1), cards.length), 0, next);
+      } else if (next) cards[i] = next;
       else cards.splice(i, 1);
+      hero = cards[0];
       return {
         cards,
         fresh: next?.optionId,
-        heroNote: wasHero && (o.sort ?? "best") === "best" ? "Another good fit" : o.heroNote,
-        ended: !next || o.ended,
+        heroKey: wasHero ? hero?.optionId : o.heroKey,
+        whyOpen: wasHero ? false : o.whyOpen,
+        line: wasHero && hero ? `Then try the ${nameOf(hero)}.` : o.line,
+        ended: !cards.length || o.ended,
         endActions: !next ? r.actions : o.endActions,
+        askChips: r.ask ? r.ask.options.map((x) => ({ label: x.label, text: x.text })) : o.askChips,
       };
     });
+    if (wasHero) setFocusSel(`[data-mid="${msgId}"] .adv-hero__name`);
+    // The one that rose may also sit in a "more" batch below: show it once.
+    if (hero) {
+      const up = hero;
+      const dup = (c: OptionCard) => c.optionId === up.optionId || (c.restaurant.id === up.restaurant.id && c.dishes[0]?.dishId === up.dishes[0]?.dishId);
+      setMsgs((all) => all.map((x) => (x.kind === "options" && x.batch && x.id !== msgId && x.cards.some(dup) ? { ...x, cards: x.cards.filter((c) => !dup(c)) } : x)));
+    }
     metric({ type: "dismissed", replaced: !!next });
     if (!next) track({ type: "tap", name: "pool_exhausted" });
     setDismissStreak((n) => n + 1);
     const name = nameOf(card);
-    setUndo({ key: Date.now(), msgId, card, replacementId: next?.optionId, heroNote: m.heroNote, text: `Removed ${name}` });
+    setUndo({ key: Date.now(), msgId, card, replacementId: next?.optionId, line: m.line, text: `Removed ${name}` });
     undoSlot.current = slot;
-    setLiveSaid(`Removed ${name}.${next ? ` Showing ${nameOf(next)} instead.` : ""} Undo is available.`);
+    setLiveSaid(`Removed ${name}.${wasHero && hero ? ` Then try the ${nameOf(hero)}.` : next ? ` Showing ${nameOf(next)} instead.` : ""} Undo is available.`);
     if (!next && m.cards.length <= 1) {
       // Every pick refused: the way forward is to say what they'd like (the mic pulses once).
       setMicPulse(true);
@@ -1398,29 +1490,81 @@ export default function Chat() {
       return;
     }
     patch(u.msgId, "options", (o) => {
-      const cards = o.cards.filter((c) => c.optionId !== back.optionId);
+      // The one that took its place steps back out; the undone one returns to its own slot (the hero's, too).
       const gone = r.replaces ?? u.replacementId;
-      const i = gone ? cards.findIndex((c) => c.optionId === gone) : -1;
-      if (i >= 0) cards[i] = back;
-      else cards.splice(Math.min(undoSlot.current, cards.length), 0, back);
-      return { cards, fresh: undefined, heroNote: u.heroNote, ended: false, endActions: undefined };
+      const cards = o.cards.filter((c) => c.optionId !== back.optionId && c.optionId !== gone);
+      cards.splice(Math.min(undoSlot.current, cards.length), 0, back);
+      return { cards, fresh: undefined, ended: false, endActions: undefined, ...(undoSlot.current === 0 ? { line: u.line ?? `Try the ${nameOf(back)}.`, heroKey: back.optionId } : {}) };
     });
     metric({ type: "undo_dismiss" });
     setDismissStreak((n) => Math.max(0, n - 1));
     setLiveSaid(`${nameOf(back)} is back.`);
   }
-  /** "Something else" on the results: a different set under the same rules. */
-  function resultsSomethingElse() {
-    track({ type: "tap", name: "results_something_else" });
-    track({ type: "request", text: "Something else", via: "chip" });
-    // Round 12 §3: a button tap is not a user turn (no echo bubble); only typed or said words are.
-    void send({ type: "text", text: "Something else" });
+  // ---------- Round 16: the advisor answer (hero swap, Why this?, Show 2 others, Show more) ----------
+  /** Tap a runner-up row: it swaps into the hero slot; the old hero drops to that row (spec §2.2). */
+  function promote(msgId: string, card: OptionCard) {
+    track({ type: "tap", name: "runner_up_promoted", detail: card.headline });
+    const mainId = live?.id;
+    setMsgs((prev) => {
+      const main = prev.find((m): m is OptionsMsg => m.id === (mainId ?? msgId) && m.kind === "options");
+      const src = prev.find((m): m is OptionsMsg => m.id === msgId && m.kind === "options");
+      if (!main || !src) return prev;
+      const oldHero = main.cards[0];
+      const i = src.cards.findIndex((c) => c.optionId === card.optionId);
+      if (!oldHero || i < 0 || (src.id === main.id && i === 0)) return prev;
+      return prev.map((m) => {
+        if (m.kind !== "options") return m;
+        if (m.id === main.id && m.id === src.id) {
+          const cards = [...m.cards];
+          [cards[0], cards[i]] = [cards[i]!, cards[0]!];
+          return { ...m, cards, heroKey: card.optionId, whyOpen: false, line: `Then try the ${nameOf(card)}.` };
+        }
+        if (m.id === main.id) return { ...m, cards: [card, ...m.cards.slice(1)], heroKey: card.optionId, whyOpen: false, line: `Then try the ${nameOf(card)}.` };
+        if (m.id === src.id) return { ...m, cards: m.cards.map((c, j) => (j === i ? oldHero : c)) };
+        return m;
+      });
+    });
+    setLiveSaid(`${nameOf(card)} is now the main pick.`);
+  }
+  /** "Why this?": the hero's reasons open in place at once; the agent adds its one sentence (spec §4). */
+  function whyThis(msgId: string, card: OptionCard) {
+    track({ type: "tap", name: "why_this", detail: card.headline });
+    patch(msgId, "options", () => ({ whyOpen: true }));
+    whyNext.current = { msgId, optionId: card.optionId };
+    void send({ type: "text", text: "Why this?", focus: { optionId: card.optionId } }, "Why this?");
+  }
+  /** "Show 2 others" under a one-pick: the next two already in hand, else ask the agent for them. */
+  function showOthers(msgId: string) {
+    const m = msgsRef.current.find((x): x is OptionsMsg => x.id === msgId && x.kind === "options");
+    if (!m) return;
+    track({ type: "tap", name: "show_2_others" });
+    const hidden = m.cards.length - visibleCards(m).length;
+    if (hidden > 0) {
+      const at = visibleCards(m).length;
+      patch(msgId, "options", (o) => ({ shown: Math.min(o.cards.length, (o.shown ?? 1) + 2) }));
+      const firstNew = m.cards[at];
+      if (firstNew) setFocusSel(`[data-option="${firstNew.optionId}"] .adv-row__name`);
+      clearChips();
+      return;
+    }
+    void send({ type: "text", text: "Show 2 others" }, "Show 2 others");
+  }
+  /** "None of these? Tell me what's off": the composer, or listening when the conversation is on (spec §5). */
+  function noneOfThese() {
+    track({ type: "tap", name: "none_of_these" });
+    if (convo && voiceOk) listenNow();
+    else typeInstead();
   }
 
   // ---------- Round 13: chips, the close, the anchor and "Start fresh" ----------
   /** A reply chip: words echo as the customer's message (Steve's call 4); controls never do. */
   function tapChip(c: Chip) {
     track({ type: "tap", name: "reply_chip", detail: c.label });
+    if (c.local) {
+      const m = live ?? undefined;
+      if (!m) return;
+      return c.local === "why" ? (m.cards[0] ? whyThis(m.id, m.cards[0]) : undefined) : showOthers(m.id);
+    }
     track({ type: "request", text: c.text ?? c.label, via: "chip" });
     if (c.tweak) {
       metric({ type: "tweak_used", tweak: c.tweak });
@@ -1436,9 +1580,20 @@ export default function Chat() {
     expectTotal.current = m.close.totalPaise;
     void send({ type: "order_dish", dishId: m.close.dishId, qty: m.close.qty });
   }
-  /** "Show 3 more" under the list: a control, so no bubble (spec §1 rule 5). */
-  function showMore() {
+  /** "Show 3 more" under the list: a control, so no bubble. The answer's own hidden cards first, then the agent. */
+  function showMore(m?: OptionsMsg) {
     track({ type: "tap", name: "show_more" });
+    const main = m && !m.batch ? m : undefined;
+    const hidden = main ? main.cards.length - visibleCards(main).length : 0;
+    if (main && hidden > 0) {
+      const at = visibleCards(main).length;
+      const add = Math.min(3, hidden);
+      patch(main.id, "options", (o) => ({ shown: Math.min(o.cards.length, (o.shown ?? o.cards.length) + add) }));
+      const firstNew = main.cards[at];
+      if (firstNew) setFocusSel(`[data-option="${firstNew.optionId}"] .adv-row__name`);
+      setLiveSaid(`${add} more added.`);
+      return;
+    }
     track({ type: "request", text: "Show me 3 more", via: "card" });
     void send({ type: "text", text: "Show me 3 more" });
   }
@@ -1453,12 +1608,10 @@ export default function Chat() {
     push({
       id,
       kind: "agent",
-      text: "Fresh start. What are you hungry for?",
-      chips: [
-        { label: "The usual", text: "The usual" },
-        { label: "Biryani", text: "Biryani" },
-        { label: "Something light", text: "Something light" },
-      ].filter((c) => c.label !== "The usual" || usuals.length > 0),
+      text: MOOD_QUESTION,
+      // Round 16 §1: after "Start fresh" the cold start asks again, with the moods.
+      chips: moodsFor(customer, ready && ready !== "loading" ? ready : null),
+      moods: true,
     });
     setPastBefore(id);
     setThread(null);
@@ -1494,32 +1647,6 @@ export default function Chat() {
     }
     const { dish: _d, ...fields } = f;
     void send({ type: "took", fields });
-  }
-
-  // ---------- Proactive card ----------
-  const hideNudge = () => {
-    sessionStorage.setItem(NUDGE_DISMISSED, customerId.current);
-    setNudge(null);
-  };
-
-  function acceptNudge(viaVoice: boolean) {
-    if (!nudge || nudge === "loading") return;
-    const n = nudge;
-    hideNudge();
-    track({ type: "tap", name: "nudge_yes", detail: n.question });
-    sourceNext.current = "nudge";
-    compareNext.current = n.lastTotalPaise;
-    expectTotal.current = n.grandTotalPaise; // "Total changed: ₹412 → ₹432" if it moved since the card
-    byVoiceNext.current = viaVoice;
-    metric({ type: "first_pick_accepted", source: "nudge" });
-    void send({ type: "reorder_usual", usualId: n.usualId });
-  }
-
-  function somethingElse() {
-    hideNudge();
-    track({ type: "tap", name: "nudge_something_else" });
-    if (showBigControl && voice.support === "supported") voice.start("tap");
-    else fieldRef.current?.focus();
   }
 
   // ---------- Cards ----------
@@ -1676,7 +1803,6 @@ export default function Chat() {
       track({ type: "order", phase: "bill_opened", source, totalPaise: confirmation.bill.grandTotalPaise, ...orderTimes() });
       metric({ type: "bill_opened", first: !!confirmation.firstBill });
       clearChips();
-      hideNudge();
       return true;
     } catch (err) {
       const e = err instanceof ApiFailure ? err : new ApiFailure(0, "network", "Failed");
@@ -1753,19 +1879,6 @@ export default function Chat() {
     }
   }
 
-
-  useEffect(() => {
-    const wipe = () =>
-      setMsgs((all) => all.map((m) => (m.kind === "agent" && "fb" in m && m.fb ? { ...m, fb: undefined } : m)));
-    window.addEventListener("nw:clear-feedback", wipe);
-    return () => window.removeEventListener("nw:clear-feedback", wipe);
-  }, []);
-
-  function rate(msgId: string, r: Rating) {
-    const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "agent" }> => x.id === msgId && x.kind === "agent");
-    patch(msgId, "agent", () => ({ fb: r }));
-    track({ type: "feedback", rating: r.rating, replyId: m?.rid ?? "", reasons: r.reasons, note: r.note, replyText: m?.text ?? "", request: m?.request ?? "" });
-  }
 
   // ---------- Payment (simulated) ----------
   async function onUpiResult(outcome: "success" | "failure") {
@@ -1940,11 +2053,6 @@ export default function Chat() {
     const lastCard = cardAt >= 0 && !askedSince ? list[cardAt] : undefined;
     const yes = isYes(t);
 
-    // Proactive card on screen.
-    // Ready reorder on screen: a yes opens its bill (never pays). It wins over the old nudge.
-    if (!list.length && ready && ready !== "loading" && yes) return void orderReady();
-    if (!list.length && first && yes) return void acceptFirst();
-    if (!list.length && nudge && nudge !== "loading" && yes) return acceptNudge(viaVoice);
 
     // Round 11: "not this one" / "hatao" refuses the pick in view (the open sheet's, else the best one);
     // "undo" / "wapas" brings the last one back while Undo is on screen.
@@ -1960,11 +2068,10 @@ export default function Chat() {
       }
     }
     // Round 11: a question about a dish on screen is answered next to that dish, not as a new request.
-    const homeDish = home ? (firstNow ?? readyNow)?.lines[0]?.dishId : undefined;
-    if ((trust || (live && !explore) || homeDish) && looksLikeQuestion(t)) {
+    if ((trust || (live && !explore)) && looksLikeQuestion(t) && !isAdvisorAsk(t)) {
       voice.clear();
-      const focus: ChatFocus | undefined = trust ? { optionId: trust.optionId } : homeDish ? { dishId: homeDish } : undefined;
-      const key = trust ? `sheet:${trust.optionId}` : homeDish ? `first:${homeDish}` : undefined;
+      const focus: ChatFocus | undefined = trust ? { optionId: trust.optionId } : undefined;
+      const key = trust ? `sheet:${trust.optionId}` : undefined;
       return void askDish(t, { key, focus, viaVoice, via: viaVoice ? "voice" : "typed" });
     }
 
@@ -1981,28 +2088,37 @@ export default function Chat() {
       return;
     }
     if (lastCard?.kind === "options" && !lastCard.chosenId) {
-      // Spec §0: "the second one" opens row 2's sheet (in the order on screen); a yes with a sheet open orders it.
-      const shown = sortCards(lastCard.cards, lastCard.sort ?? "best", lastCard.quotes);
-      const open = shown.filter((c) => c.optionId !== lastCard.soldOutId);
-      const sheetCard = trust?.msgId === lastCard.id ? open.find((c) => c.optionId === trust.optionId) : undefined;
-      if (yes && (sheetCard || open.length === 1)) {
+      // Round 16 §7: "order this" orders the hero; "the second one" opens that card's bill (in the order on
+      // screen, hero first, then the runner-ups and any "more" rows). Pay is still a tap.
+      const lists = live && (lastCard.id === live.id || lastCard.threadId === live.threadId) ? liveLists() : [lastCard];
+      const shown = lists.flatMap((m) => visibleCards(m).map((c) => ({ m, c })));
+      const open = shown.filter(({ m, c }) => c.optionId !== m.soldOutId);
+      const sheetCard = trust ? open.find(({ m, c }) => m.id === trust.msgId && c.optionId === trust.optionId) : undefined;
+      const orderThis = /^(order( this| it| that)?( one)?( please)?|i'?ll (take|have) (this|it|that)( one)?|yes,? order (it|this)|this one)$/.test(bare);
+      if ((yes && (sheetCard || open.length === 1)) || (orderThis && open[0])) {
+        const hit = sheetCard ?? open[0]!;
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
         setTrust(null);
-        return void choose(lastCard.id, (sheetCard ?? open[0])!, viaVoice);
+        return void choose(hit.m.id, hit.c, viaVoice);
       }
       const n = ordinal(t);
-      // By name only when it clearly means one card on screen and is not a fresh request
-      // ("the cauliflower one" opens it; "korean food" or "paneer under 300" asks again).
-      const named = isFreshAsk(t) ? [] : open.filter((c) => mentions(t, c));
-      const pick = n ? shown[n - 1] : named.length === 1 ? named[0] : undefined;
-      if (pick && pick.optionId !== lastCard.soldOutId) {
+      if (n && shown[n - 1] && shown[n - 1]!.c.optionId !== shown[n - 1]!.m.soldOutId) {
+        const hit = shown[n - 1]!;
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
-        return openTrust(lastCard.id, pick);
+        return void choose(hit.m.id, hit.c, viaVoice);
+      }
+      // By name only when it clearly means one card on screen and is not a fresh request
+      // ("the cauliflower one" opens its details; "korean food" or "paneer under 300" asks again).
+      const named = isFreshAsk(t) ? [] : open.filter(({ c }) => mentions(t, c));
+      if (named.length === 1) {
+        push({ kind: "you", text: t, state: "sent" });
+        voice.clear();
+        return openTrust(named[0]!.m.id, named[0]!.c);
       }
       if (yes) {
-        push({ kind: "you", text: t, state: "sent" }, { kind: "agent", text: "Which one? Say “the first one”, or tap it." });
+        push({ kind: "you", text: t, state: "sent" }, { kind: "agent", text: "Which one? Say “the first one”, or tap Order on it." });
         voice.clear();
         return;
       }
@@ -2013,6 +2129,8 @@ export default function Chat() {
   }
 
   onVoiceResultRef.current = (r: VoiceResult) => {
+    quietSince.current = Date.now();
+    if (r.text) setHeardLine(r.text);
     if (r.offline) track({ type: "voice", phase: "error", detail: "offline" });
     else track({ type: "voice", phase: "result", confidence: r.confidence });
     if (r.offline && !r.text) {
@@ -2099,19 +2217,11 @@ export default function Chat() {
       autosize(fieldRef.current);
     });
   }
-  function backToVoice(startNow: boolean) {
-    if (!voiceOk) return;
-    setTypeMode(false);
-    if (startNow) voice.start("tap");
-  }
 
   // ---------- Render ----------
-  const voiceState: VoiceUiState = voice.listening ? "listening" : busy && voiceTurn ? "thinking" : speaking ? "speaking" : "idle";
-  const heard = voice.final || voice.interim || pending?.text || "";
   const home = msgs.length === 0;
-  // Fix 3: a card set or bill collapses once a newer one is below it, so only one Pay or
-  // "This one" set is ever live. Round 13: a "more" batch is part of its thread's list, so it never
-  // collapses the lists above it.
+  // Fix 3: a card set or bill collapses once a newer one is below it, so only one answer or bill is ever live.
+  // Round 13: a "more" batch is part of its thread's list, so it never collapses the lists above it.
   const laterCard: boolean[] = [];
   for (let i = msgs.length - 1, seenCard = false; i >= 0; i--) {
     laterCard[i] = seenCard;
@@ -2139,6 +2249,7 @@ export default function Chat() {
       if (m.kind === "options" && m.batch && !m.chosenId && (!m.threadId || m.threadId === live.threadId)) liveIdx.add(i);
     }
   }
+  const liveLists = () => [...liveIdx].sort((a, b) => a - b).map((i) => msgs[i] as OptionsMsg);
   // The latest mention keeps its ring only while its card (or its close) is the focus.
   let ringMention = -1;
   if (focus?.kind === "card" || focus?.kind === "close")
@@ -2156,33 +2267,12 @@ export default function Chat() {
     if (m.kind !== "options") return;
     const group = msgs.filter((x, j): x is OptionsMsg => x.kind === "options" && (j === i || (!!m.threadId && x.threadId === m.threadId && (j > i ? !!x.batch : !!m.batch))));
     const later = msgs.some((x, j) => j > i && x.kind === "options" && x.batch && !!m.threadId && x.threadId === m.threadId);
-    if (!later && group.some((x) => x.cards.some((c) => c.social?.rating !== undefined))) sampleAfter.add(i);
+    if (!later && group.some((x) => visibleCards(x).some((c) => c.social?.rating !== undefined))) sampleAfter.add(i);
   });
-  // The latest batch carries the list end ("Show 3 more", "Was this right?").
+  // The latest batch carries the list end ("Show 3 more").
   const lastBatch = live ? Math.max(...liveIdx) : -1;
-  // Round 13 §1 rule 6: the pinned primary always names the card in focus. Never a stale pick: the focus
-  // must be in the live thread, or nothing is pinned.
-  const focusTarget = ((): { msg: OptionsMsg; card: OptionCard } | undefined => {
-    if (!live || focus?.kind === "none" || focus?.kind === "close") return undefined;
-    if (focus) {
-      const mi = msgs.findIndex((m) => m.id === focus.msgId);
-      const m = msgs[mi];
-      if (m?.kind === "options" && liveIdx.has(mi)) {
-        const card = focus.kind === "card" ? m.cards.find((c) => c.optionId === focus.optionId) : sortCards(m.cards, m.sort ?? "best", m.quotes)[0];
-        if (card && m.soldOutId !== card.optionId) return { msg: m, card };
-      }
-    }
-    // The focused card left (Not this, sold out) or an older save: the thread's hero.
-    const hero = sortCards(live.cards, live.sort ?? "best", live.quotes)[0];
-    return hero ? { msg: live, card: hero } : undefined;
-  })();
-  const liveCard = focusTarget?.card;
-  const focusMsg = focusTarget?.msg;
-  const liveQuote = focusMsg && liveCard ? focusMsg.quotes?.[liveCard.optionId] : undefined;
-  const liveTotal = liveCard ? (liveQuote?.state === "ok" ? liveQuote.bill.grandTotalPaise : liveCard.bill.grandTotalPaise) : 0;
-  // The ring stays while the pointed card (or its close) is the focus; one ringed card at a time.
-  const ringOf = (m: OptionsMsg) => (focus?.kind === "card" ? (focus.msgId === m.id ? m.ring : undefined) : focus?.kind === "close" ? m.ring : undefined);
-  const liveSoldOut = !!focusMsg && !!liveCard && focusMsg.soldOutId === liveCard.optionId;
+  // The hero of the live answer: what "not this" and "order this" mean when nothing else is open.
+  const liveCard = live ? visibleCards(live)[0] : undefined;
   // The live bill is a sheet over the conversation (Ember §8): the newest open, unpaid one.
   let billAt = -1;
   for (let i = msgs.length - 1; i >= 0; i--) {
@@ -2195,28 +2285,11 @@ export default function Chat() {
   const bill = billAt >= 0 ? (msgs[billAt] as Extract<Msg, { kind: "confirm" }>) : null;
   // The cart's bill is already on screen: no second "View bill" under it.
   const cartBillOpen = msgs.some((m, i) => m.kind === "confirm" && m.source === "explore" && (m.state === "default" || m.state === "paying") && !isCollapsed(m, i) && !m.dismissed);
-  // Fix 4: one feedback row, after the latest agent turn's cards (not between the line and its cards).
-  let fbAgent = -1;
-  for (let i = msgs.length - 1; i >= 0; i--)
-    if (msgs[i]!.kind === "agent") {
-      fbAgent = i;
-      break;
-    }
-  const fbMsg = fbAgent >= 0 ? (msgs[fbAgent] as Extract<Msg, { kind: "agent" }>) : null;
-  let fbAfter = -1;
-  if (fbMsg?.rid && !busy) {
-    fbAfter = fbAgent;
-    while (fbAfter + 1 < msgs.length && ["allergy", "options", "confirm"].includes(msgs[fbAfter + 1]!.kind)) fbAfter++;
-    // Only while that turn is the last thing on screen: a bill built by tap or a tracking card ends it.
-    if (fbAfter !== msgs.length - 1) fbAfter = -1;
-    // Round 12 §3: "Was this right?" only at the end of a results list, never after an answer or a short reply.
-    if (fbAfter >= 0 && msgs[fbAfter]!.kind !== "options") fbAfter = -1;
-  }
-  // Round 12 §4.4: the agent's line over a results list sits on the list's header row, beside the sort.
+  // The agent's line over an answer is drawn by the answer itself (round 16 §2).
   const headlineOf = (i: number): string | undefined => {
     const prev = msgs[i - 1];
     const m = msgs[i]!;
-    return m.kind === "options" && !isCollapsed(m, i) && prev?.kind === "agent" && !prev.tone && !prev.action && !prev.replyActions?.length ? prev.text : undefined;
+    return m.kind === "options" && !m.batch && !isCollapsed(m, i) && prev?.kind === "agent" && !prev.tone && !prev.action && !prev.replyActions?.length ? prev.text : undefined;
   };
   let lastAgent = -1;
   for (let i = msgs.length - 1; i >= 0; i--)
@@ -2225,9 +2298,6 @@ export default function Chat() {
       break;
     }
   const homeHint = home && !needsSetup;
-  // Listening and thinking take the stage: the food recedes, the orb comes forward (§9).
-  const onStage = !needsSetup && (voice.listening || (busy && voiceTurn) || !!pending);
-  const stageState: VoiceUiState = voice.listening ? "listening" : busy ? "thinking" : "idle";
   // Live order pill: the order on its way (or the one open in the tracker).
   const pillId = trackerId ?? activeOrders[activeOrders.length - 1] ?? null;
   const pillOrder = pillId ? orders[pillId] : undefined;
@@ -2236,33 +2306,15 @@ export default function Chat() {
   const showPill = !!pillId && !needsSetup && !trackerId && activeOrders.includes(pillId);
   const inBrowse = !!explore;
   const cartBarInBrowse = !!(explore && cart && explore.tab === "browse");
-  // Results screen (spec §1): no dock; the orb moves into the order bar.
   const resultsLive = !!(live && liveCard && !explore && !needsSetup);
-  // Round 8: home opens on the ready reorder; its pinned bar replaces the dock (the orb moves into it).
   const readyNow = ready && ready !== "loading" ? ready : null;
-  const readyLive = !!(home && readyNow && !explore && !needsSetup);
-  // Round 9: a brand-new customer's first plate (ready wins). Its pinned bar replaces the dock too.
-  const firstNow = !readyNow ? first : null;
-  const firstLive = !!(home && firstNow && !explore && !needsSetup && !confirmNeeded);
-  const homeLoading = ready === "loading" || nudge === "loading";
-  // A bill closed without paying, still the last thing on screen: never leave a near-empty stage.
-  // Pin the way back to it, and "Something else" for fresh picks (same safety checks as always).
   const lastMsg = msgs[msgs.length - 1];
-  const closedBill =
-    !bill && !explore && !needsSetup && !confirmNeeded && lastMsg?.kind === "confirm" && lastMsg.dismissed && lastMsg.state !== "paid" && !lastMsg.expanded
-      ? lastMsg
-      : null;
-  const closedBillLive = !!closedBill && !resultsLive && !readyLive && !firstLive;
-  // Round 12 §4.6: the newest thing on screen is a dish answer's card: Order it is the pinned primary.
+  // Round 12 §4.6: the newest thing on screen is a dish answer's card: its Order is live.
   const liveDish = !explore && !needsSetup && !confirmNeeded && !busy && lastMsg?.kind === "dish" && !lastMsg.gone && lastMsg.info ? lastMsg : null;
-  const liveDishTotal = liveDish?.quote?.state === "ok" ? liveDish.quote.bill.grandTotalPaise : undefined;
-  // Round 13 §6: the confidence close is in focus: Order · ₹ (the quote's total) is the pinned primary.
+  // Round 13 §6: the confidence close in focus: its own Order opens the bill at the quote's total.
   const closeAt = focus?.kind === "close" ? msgs.findIndex((m) => m.id === focus.msgId) : -1;
   const closeMsg = closeAt > pastIdx && closeAt >= 0 && !laterCard[closeAt] ? (msgs[closeAt] as Extract<Msg, { kind: "close" }>) : null;
-  const closeLive = !!(closeMsg && closeMsg.close.totalPaise !== undefined && !explore && !needsSetup && !confirmNeeded && !bill && !liveDish && !closedBillLive);
-  // Nothing in focus (a guiding question, "that's all"): no primary; "Something else" stays, full width.
-  const soloLive = !!(thread && !resultsLive && !closeLive && !liveDish && !closedBillLive && !readyLive && !firstLive && !bill && !explore && !needsSetup && !confirmNeeded && msgs.length > 0);
-  // Round 11 (spec §3): one rounded composer replaces the dock on every conversational screen.
+  const closeLive = !!(closeMsg && closeMsg.close.totalPaise !== undefined && !explore && !needsSetup && !confirmNeeded && !bill && !liveDish);
   const showComposer = !cartBarInBrowse;
   const browseTap = () => {
     if (explore) {
@@ -2270,57 +2322,148 @@ export default function Chat() {
       setExplore(null);
     } else openExplore({ tab: "browse" }, "dock");
   };
-  const typeTap = () => {
-    if (explore) setExplore(null);
-    typeInstead();
-  };
+  /** Round 16 §7: a mic tap starts the conversation; it keeps listening after each reply until paused. */
   const startVoice = (mode: "tap" | "hold") => {
     track({ type: "voice", phase: "start", detail: `${mode} ${lang}` });
-    setLangShown(true);
     setPending(null);
     if (explore) setExplore(null);
-    if (speaking) window.speechSynthesis?.cancel();
-    voice.start(mode);
+    setConvo(true);
+    setPaused(false);
+    quietSince.current = Date.now();
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* no speech here */
+    }
+    setSpeaking(false);
+    voice.start(mode, LISTEN_MS);
   };
+  const barState: BarState = paused ? "paused" : voice.listening ? "listening" : busy ? "thinking" : speaking ? "speaking" : "listening";
+  const voiceBarOn = convo && voiceOk && !explore && !needsSetup;
+  function onBarOrb() {
+    if (voice.listening) return voice.stop();
+    track({ type: "tap", name: paused ? "voice_resume" : speaking ? "voice_interrupt" : "voice_listen" });
+    listenNow();
+  }
+  function onBarPause() {
+    track({ type: "tap", name: paused ? "voice_resume" : "voice_pause" });
+    if (paused) listenNow();
+    else pauseConvo();
+  }
 
-  // Round 11: what the live results and the home moment can do (quick answers, "Not this").
-  // Round 13: every list of the live thread can be asked about and trimmed ("Not this"). Tweaks and the
-  // agent's suggestions moved to the reply's chips at the end of the turn (spec §7).
-  const liveProps = (lm: OptionsMsg): ResultsLive => ({
+  /** What a live answer can do (the newest list of the thread, nothing chosen yet). */
+  const advisorLive = (lm: OptionsMsg): AdvisorLive => ({
     busy,
-    tweaks: [],
-    onTweak: tweak,
-    suggestions: [],
-    onSuggest: (t: string) => {
-      track({ type: "request", text: t, via: "chip" });
-      sendText(t);
-    },
-    onDismiss: (c: OptionCard, via: DismissVia, wasHero: boolean) => void dismissPick(lm.id, c, via, wasHero),
-    onAsk: (c: OptionCard, text: string) => void askDish(text, { key: `opt:${c.optionId}`, focus: { optionId: c.optionId }, via: "chip" }),
-    onAnswerClose: (c: OptionCard) => closeAnswer(`opt:${c.optionId}`),
+    offline,
+    onOrder: (c) => void choose(lm.id, c),
+    onDismiss: (c, via) => void dismissPick(lm.id, c, via, c.optionId === live?.cards[0]?.optionId),
+    onPromote: (c) => promote(lm.id, c),
+    onDetails: (c) => openTrust(lm.id, c),
+    onAnswerClose: (c) => closeAnswer(`opt:${c.optionId}`),
     onAction: runReplyAction,
     answers: Object.fromEntries(lm.cards.map((c) => [c.optionId, answers[`opt:${c.optionId}`]])),
-    showReasons: dismissStreak >= 2,
   });
+  /** §6: after two "Not this" in a row, one question (the agent's, else these), inline under the line. */
+  const DISMISS_ASK: Chip[] = [
+    { label: "Too pricey", tweak: "cheaper" },
+    { label: "Too heavy", tweak: "lighter" },
+    { label: "Wrong cuisine", tweak: "different_cuisine" },
+    { label: "Too slow", text: "Something faster" },
+  ];
+  function renderAnswer(m: OptionsMsg, i: number) {
+    const isLive = liveIdx.has(i) && !explore;
+    const lv = isLive ? advisorLive(live ?? m) : undefined;
+    const vis = visibleCards(m);
+    const st = (c: OptionCard) => ({ chosen: m.chosenId === c.optionId, dimmed: !!m.chosenId && m.chosenId !== c.optionId, soldOut: m.soldOutId === c.optionId });
+    const row = (c: OptionCard) => (
+      <RunnerRow key={c.optionId} card={c} quote={m.quotes?.[c.optionId]} live={lv && { ...lv, onPromote: (x) => promote(m.id, x), onOrder: (x) => void choose(m.id, x) }} avoid={customer?.tasteProfile.allergens} answer={lv?.answers[c.optionId] ?? answers[`opt:${c.optionId}`]} {...st(c)} />
+    );
+    if (m.batch) return <div className="adv-rows adv-rows--more">{vis.map(row)}</div>;
+    const hero = vis[0];
+    const rows = vis.slice(1);
+    const line = m.line ?? headlineOf(i);
+    const heroGroup = hero ? cardGroupOf(hero) : undefined;
+    const guarantee = heroGroup ? partyLine(heroGroup, mealOf(m.ask)) : promiseLine(vis);
+    const askChips = isLive ? (m.askChips ?? (dismissStreak >= 2 ? DISMISS_ASK : undefined)) : undefined;
+    return (
+      <div className="adv">
+        {line && <AdvisorLine text={line} />}
+        {askChips && askChips.length > 0 && (
+          <div className="adv-ask" role="group" aria-label="What's off? Optional">
+            {askChips.map((c) => (
+              <button key={c.label} type="button" className="chip chip--btn" disabled={busy} onClick={() => tapChip(c)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {guarantee && <p className="adv-guarantee">{guarantee}</p>}
+        {hero ? (
+          <HeroCard
+            key={hero.optionId}
+            card={hero}
+            quote={m.quotes?.[hero.optionId]}
+            live={lv}
+            whyOpen={m.whyOpen}
+            avoid={customer?.tasteProfile.allergens}
+            answer={lv?.answers[hero.optionId]}
+            fresh={m.heroKey}
+            {...st(hero)}
+          />
+        ) : (
+          <p className="res-none t-voice">None of these. Tell me what you&apos;d like instead.</p>
+        )}
+        {rows.length > 0 && (
+          <>
+            <p className="adv-or">Or</p>
+            <div className="adv-rows">{rows.map(row)}</div>
+          </>
+        )}
+        {isLive && m.ended && hero && (
+          <div className="res-end">
+            <p className="t-voice-sm ink3">That&apos;s everything that fits right now.</p>
+            {m.endActions && m.endActions.length > 0 && (
+              <div className="adv-ask">
+                {m.endActions.slice(0, 3).map((a) => (
+                  <button key={a.label} type="button" className="chip chip--btn" disabled={busy} onClick={() => runReplyAction(a)}>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+  /** §5: "Show 3 more" (or "Show N more" from the answer's own hidden cards); after 9 shown it asks what's off. */
+  function moreButton(i: number) {
+    if (!live || i !== lastBatch || explore) return null;
+    if (live.ended || (live.count && live.count !== 3) || (live.onePick && (live.shown ?? 1) < 2)) return null;
+    const hidden = live.cards.length - visibleCards(live).length;
+    const total = liveLists().reduce((n, x) => n + visibleCards(x).length, 0);
+    if (!hidden && thread?.exhausted) return null;
+    if (!hidden && total >= 9)
+      return (
+        <button type="button" className="adv-more" disabled={busy} onClick={noneOfThese}>
+          None of these? Tell me what&apos;s off
+        </button>
+      );
+    return (
+      <button type="button" className="adv-more" disabled={busy} onClick={() => showMore(live)}>
+        {hidden ? `Show ${Math.min(3, hidden)} more` : "Show 3 more"}
+      </button>
+    );
+  }
   const choice = customer ? dietChoiceOf(customer.tasteProfile) : "non_veg";
   /** The close's diet check, only when the dish's own diet proves it (decision 0007: never guessed). */
   const closeDietWord = (c: CloseView): string | undefined =>
     choice === "veg" && c.diet === "veg" ? "Veg" : choice === "egg" && c.diet && c.diet !== "non_veg" ? "Veg or egg" : undefined;
-  const momentAsk = (dishId: string | undefined): MomentAsk | undefined =>
-    dishId
-      ? {
-          answer: answers[`first:${dishId}`],
-          busy,
-          onAsk: (text) => void askDish(text, { key: `first:${dishId}`, focus: { dishId }, via: "chip" }),
-          onAnswerClose: () => closeAnswer(`first:${dishId}`),
-          onAction: runReplyAction,
-        }
-      : undefined;
 
   const doorShownOf = (orderId: string): DoorShown | undefined => doorAnswers[orderId] ?? (orders[orderId]?.doorAnswer ? { kind: orders[orderId]!.doorAnswer!.kind } : undefined);
 
   return (
-    <div ref={appRef} className="app" data-home={home || undefined} data-typing={!showBigControl || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || readyLive || firstLive || closedBillLive || !!liveDish || closeLive || soloLive || undefined}>
+    <div ref={appRef} className="app" data-home={home || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || !!liveDish || closeLive || undefined}>
       {!needsSetup && (
         <header className="top">
           {thread && thread.facets.length > 0 && !home ? (
@@ -2339,111 +2482,89 @@ export default function Chat() {
       )}
 
       <main className="stage" ref={stageRef} role="log" aria-label="Your order with New World Foods">
-        {home && (
+        {home && !needsSetup && (
           <div className="home">
-            {homeLoading ? (
-              nudgeSlow ? (
-                <div className="starters">
-                  <h2 className="t-display starters__q">What do you feel like?</h2>
-                </div>
-              ) : (
-                <MomentSkeleton />
-              )
-            ) : readyNow ? (
-              <ReadyMoment
-                ready={readyNow}
-                ask={momentAsk(readyNow.lines[0]?.dishId)}
-                area={customer?.address.area}
-                facts={Object.keys(dishIndex).length ? factsOf : undefined}
-                avoid={customer?.tasteProfile.allergens}
-              />
-            ) : firstNow ? (
-              <FirstPlateMoment
-                first={firstNow}
-                area={customer?.address.area}
-                ask={momentAsk(firstNow.lines[0]?.dishId)}
-                facts={Object.keys(dishIndex).length ? factsOf : undefined}
-                avoid={customer?.tasteProfile.allergens}
-              />
-            ) : nudge ? (
-              <ProactiveCard nudge={nudge} busy={busy} onYes={() => acceptNudge(false)} onSomethingElse={somethingElse}>
-                {customer && <IdeasRail customer={customer} busy={busy} onPick={pickStarter} now={nowParam()} />}
-              </ProactiveCard>
-            ) : customer && lastOrder !== undefined ? (
-              <Starters customer={customer} busy={busy || shopBusy} onPick={pickStarter} again={lastOrder} onAgain={orderAgain} now={nowParam()} />
-            ) : (
-              <StartersSkeleton />
-            )}
-            {me?.kind === "demo" && customer && (
-              <p className="t-caption ink3 home__who">
-                Trying it as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
-                <button type="button" className="btn--text btn--inline" onClick={startOver}>
-                  Make it yours
-                </button>
-              </p>
-            )}
+            <MoodStart
+              greeting={greetingFor(customer, nowParam())}
+              moods={customer && ready !== "loading" ? moodsFor(customer, readyNow) : []}
+              picked={moodPicked}
+              busy={busy || !customer}
+              onMood={pickMood}
+              onMic={voiceOk ? () => (voice.listening ? voice.stop() : startVoice("tap")) : undefined}
+              listening={voice.listening}
+            >
+              {me?.kind === "demo" && customer && (
+                <p className="t-caption ink3 home__who">
+                  Trying it as {customer.name.replace(/\s*\(demo\)\s*$/i, "")}, a demo customer.{" "}
+                  <button type="button" className="btn--text btn--inline" onClick={startOver}>
+                    Make it yours
+                  </button>
+                </p>
+              )}
+            </MoodStart>
           </div>
         )}
 
-        {msgs.map((m, i) =>
-          m.kind === "tracking" && !m.latest ? null : m.kind === "agent" && i + 1 < msgs.length && headlineOf(i + 1) !== undefined ? (
-            // Shown on the results header below; the empty turn keeps the scroll anchor.
-            <div key={m.id} className="turn turn--anchor" data-mid={m.id} data-kind={m.kind} />
-          ) : (
-          <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind} data-past={i < pastIdx || undefined}>
-            <MessageBody
-              m={m}
-              latest={i === lastAgent}
-              isBill={i === billAt}
-              collapsed={isCollapsed(m, i) || (m.kind === "confirm" && !!m.dismissed)}
-              busy={busy}
-              onRetry={retry}
-              onAction={run}
-              onExpand={() => (m.kind === "confirm" ? void reopenBill(m.id) : patch(m.id, "options", () => ({ expanded: true })))}
-              onSort={(k) => {
-                track({ type: "tap", name: "sort", detail: k });
-                patch(m.id, "options", () => ({ sort: k }));
-              }}
-              isLastOptions={m.kind === "options" && !laterCard[i]}
-              onOpen={(c) => openTrust(m.id, c)}
-              creditedPaise={m.kind === "tracking" ? (orders[m.orderId]?.issue?.creditPaise ?? wallet.credits[m.orderId]) : undefined}
-              onTrack={m.kind === "tracking" ? () => openTracker(m.orderId) : undefined}
-              onReport={reportIssue}
-              door={m.kind === "tracking" ? doorShownOf(m.orderId) : undefined}
-              punctual={m.kind === "tracking" && orders[m.orderId] ? punctuality(orders[m.orderId]!) : null}
-              onDoor={m.kind === "tracking" ? () => openDoor(m.orderId) : undefined}
-              onEditTook={() => setSheet({ type: "took", msgId: m.id })}
-              resultsLive={liveIdx.has(i) && !explore && m.kind === "options" ? liveProps(m) : undefined}
-              ring={m.kind === "options" ? ringOf(m) : m.kind === "mention" && i === ringMention ? m.card.optionId : undefined}
-              onMention={(c) => (m.kind === "mention" ? openTrust(m.srcMsgId, c) : undefined)}
-              closeDiet={m.kind === "close" ? closeDietWord(m.close) : undefined}
-              closeCompact={m.kind === "close" && msgs[i - 1]?.kind === "mention" && (msgs[i - 1] as Extract<Msg, { kind: "mention" }>).card.dishes.some((d) => d.dishId === m.close.dishId)}
-              onReplyAction={runReplyAction}
-              headline={headlineOf(i)}
-              avoid={customer?.tasteProfile.allergens}
-              dishCard={
-                m.kind === "dish"
-                  ? { live: liveDish?.id === m.id, onNotThis: () => otherKitchens(m, "not_this"), onOther: () => otherKitchens(m, "other_kitchens") }
-                  : undefined
-              }
-            />
-            {/* Round 13 §7: the reply's chips, under its content. Only the latest reply has them. */}
-            {m.chips && m.chips.length > 0 && !busy && <ReplyChips chips={m.chips} busy={busy} onChip={tapChip} label={m.kind === "agent" && /\?\s*$/.test(m.text) ? "Answers" : "Next steps"} />}
-            {/* The list end moves: shown once per thread, under the latest batch only (spec §2.5). */}
-            {i === lastBatch && msgs.slice(i + 1).every((x) => x.kind === "allergy") && !(m.kind === "options" && m.ended) && !thread?.exhausted && !m.chips?.some((c) => /^show \d+ more$/i.test(c.label)) && (
-              <button type="button" className="res-more" disabled={busy} onClick={showMore}>
-                Show 3 more
-              </button>
-            )}
-            {i === fbAfter && fbMsg && <FeedbackRow key={fbMsg.rid} value={fbMsg.fb} onRate={(r) => rate(fbMsg.id, r)} />}
-            {m.kind === "options" && !isCollapsed(m, i) && sampleAfter.has(i) && <p className="t-caption ink3 res-sample">Ratings are sample data.</p>}
-          </div>
-          ),
-        )}
-        {busy && !voiceTurn && (
+        {msgs.map((m, i) => {
+          if (m.kind === "tracking" && !m.latest) return null;
+          // The agent's line over an answer is drawn by the answer; the empty turn keeps the scroll anchor.
+          if (m.kind === "agent" && i + 1 < msgs.length && headlineOf(i + 1) !== undefined) return <div key={m.id} className="turn turn--anchor" data-mid={m.id} data-kind={m.kind} />;
+          const answerHere = m.kind === "options" && !isCollapsed(m, i);
+          const more = answerHere ? moreButton(i) : null;
+          const chips = m.chips?.filter((c) => !(more && /^show (\d+ )?more$/i.test(c.label)));
+          return (
+            <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind} data-past={i < pastIdx || undefined}>
+              {answerHere ? (
+                renderAnswer(m as OptionsMsg, i)
+              ) : (
+                <MessageBody
+                  m={m}
+                  latest={i === lastAgent}
+                  isBill={i === billAt}
+                  collapsed={isCollapsed(m, i) || (m.kind === "confirm" && !!m.dismissed)}
+                  busy={busy}
+                  onRetry={retry}
+                  onAction={run}
+                  onExpand={() => (m.kind === "confirm" ? void reopenBill(m.id) : patch(m.id, "options", () => ({ expanded: true })))}
+                  creditedPaise={m.kind === "tracking" ? (orders[m.orderId]?.issue?.creditPaise ?? wallet.credits[m.orderId]) : undefined}
+                  onTrack={m.kind === "tracking" ? () => openTracker(m.orderId) : undefined}
+                  onReport={reportIssue}
+                  door={m.kind === "tracking" ? doorShownOf(m.orderId) : undefined}
+                  punctual={m.kind === "tracking" && orders[m.orderId] ? punctuality(orders[m.orderId]!) : null}
+                  onDoor={m.kind === "tracking" ? () => openDoor(m.orderId) : undefined}
+                  ring={m.kind === "mention" && i === ringMention ? m.card.optionId : undefined}
+                  onMention={(c) => (m.kind === "mention" ? openTrust(m.srcMsgId, c) : undefined)}
+                  closeDiet={m.kind === "close" ? closeDietWord(m.close) : undefined}
+                  closeCompact={m.kind === "close" && msgs[i - 1]?.kind === "mention" && (msgs[i - 1] as Extract<Msg, { kind: "mention" }>).card.dishes.some((d) => d.dishId === m.close.dishId)}
+                  closeOrder={m.kind === "close" && closeLive && closeMsg?.id === m.id ? () => orderClose(m) : undefined}
+                  onReplyAction={runReplyAction}
+                  avoid={customer?.tasteProfile.allergens}
+                  dishCard={
+                    m.kind === "dish"
+                      ? {
+                          live: liveDish?.id === m.id,
+                          onNotThis: () => otherKitchens(m, "not_this"),
+                          onOther: () => otherKitchens(m, "other_kitchens"),
+                          onOrder: () => orderDishCard(m),
+                          orderDisabled: busy || shopBusy || offline,
+                        }
+                      : undefined
+                  }
+                />
+              )}
+              {more}
+              {/* Round 13 §7: the reply's chips, under its content. Only the latest reply has them. */}
+              {chips && chips.length > 0 && !busy && (
+                <ReplyChips chips={chips} busy={busy} onChip={tapChip} moods={m.moods} label={m.moods ? "Moods" : m.kind === "agent" && /\?\s*$/.test(m.text) ? "Answers" : answerHere ? "Refine" : "Next steps"} />
+              )}
+              {answerHere && sampleAfter.has(i) && <p className="t-caption ink3 res-sample">Ratings are sample data.</p>}
+            </div>
+          );
+        })}
+        {busy && !voiceTurn && !(home && moodPicked) && (
           <div className="turn thinking" role="status" aria-label="Working on it">
             <Orb state="thinking" size="mini" />
-            <p className="thinking__text shimmer">{slow ? "Still looking…" : "Checking what's open near you"}</p>
+            <p className="thinking__text shimmer">{slow ? "Still looking…" : "Looking near you…"}</p>
           </div>
         )}
       </main>
@@ -2460,268 +2581,58 @@ export default function Chat() {
 
       <div ref={aboveRef} className="above glass-fade" data-explore={explore ? "" : undefined}>
         {cart && !explore && !cartBillOpen && <CartBar cart={cart} busy={shopBusy} onView={viewBill} />}
-        {readyLive && readyNow && !voice.listening && (
-          <ActionRow onElse={readySomethingElse}>
-            <button
-              type="button"
-              className="btn btn--primary actionrow__go"
-              disabled={busy || shopBusy || offline}
-              onClick={() => void orderReady()}
-              aria-label={
-                offline
-                  ? "Offline, can't order"
-                  : `${readyNow.kind === "closed_fallback" ? "Order this" : "Order again"}: ${readyNow.lines.map((l) => l.name).join(" and ")} from ${readyNow.restaurant.name}, ${rupees(readyNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
-              }
-            >
-              {offline ? (
-                "Offline"
-              ) : shopBusy ? (
-                <>
-                  <Spinner /> Getting the bill…
-                </>
-              ) : (
-                <FitLabel
-                  long={`${readyNow.kind === "closed_fallback" ? "Order this" : "Order again"} · ${rupees(readyNow.bill.grandTotalPaise)}`}
-                  short={`Order · ${rupees(readyNow.bill.grandTotalPaise)}`}
-                />
-              )}
-            </button>
-          </ActionRow>
-        )}
-        {firstLive && firstNow && !voice.listening && (
-          <ActionRow onElse={firstSomethingElse} elseDisabled={busy}>
-            <button
-              type="button"
-              className="btn btn--primary actionrow__go"
-              disabled={busy || shopBusy || offline}
-              onClick={() => void acceptFirst()}
-              aria-label={
-                offline
-                  ? "Offline, can't order"
-                  : `Yes, this one: ${firstNow.lines.map((l) => l.name).join(" and ")} from ${firstNow.restaurant.name}, ${rupees(firstNow.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`
-              }
-            >
-              {offline ? (
-                "Offline"
-              ) : shopBusy ? (
-                <>
-                  <Spinner /> Getting the bill…
-                </>
-              ) : (
-                <FitLabel long={`Yes, this one · ${rupees(firstNow.bill.grandTotalPaise)}`} short={`Yes · ${rupees(firstNow.bill.grandTotalPaise)}`} />
-              )}
-            </button>
-          </ActionRow>
-        )}
-        {closedBillLive && closedBill && !voice.listening && (
-          <ActionRow
-            elseDisabled={busy}
-            onElse={() => {
-              track({ type: "tap", name: "closed_bill_something_else" });
-              viaNext.current = "first_picks";
-              void send({ type: "first_picks", excludeDishId: closedBill.card.lines[0]?.dishId });
-            }}
-          >
-            <button
-              type="button"
-              className="btn btn--primary actionrow__go"
-              disabled={busy || shopBusy || offline}
-              onClick={() => {
-                track({ type: "tap", name: "closed_bill_back" });
-                void reopenBill(closedBill.id);
-              }}
-              aria-label={offline ? "Offline, can't order" : `Back to the bill from ${closedBill.card.restaurant.name}, ${rupees(closedBill.card.bill.grandTotalPaise)} all-in. Nothing is paid until you tap Pay.`}
-            >
-              {offline ? (
-                "Offline"
-              ) : shopBusy ? (
-                <>
-                  <Spinner /> Getting the bill…
-                </>
-              ) : (
-                <FitLabel long={`Back to the bill · ${rupees(closedBill.card.bill.grandTotalPaise)}`} short={`Bill · ${rupees(closedBill.card.bill.grandTotalPaise)}`} />
-              )}
-            </button>
-          </ActionRow>
-        )}
-        {liveDish && !closedBillLive && !voice.listening && (
-          <ActionRow onElse={resultsSomethingElse} elseDisabled={busy}>
-            <button
-              type="button"
-              className="btn btn--primary actionrow__go"
-              disabled={busy || shopBusy || offline || liveDishTotal === undefined}
-              onClick={() => orderDishCard(liveDish)}
-              aria-label={offline ? "Offline, can't order" : liveDish.quote?.state === "error" ? "Couldn't get a price, can't order" : liveDishTotal === undefined ? "Getting the price" : `Order ${liveDish.info!.name} from ${liveDish.info!.restaurantName}, ${rupees(liveDishTotal)} all-in. You'll see the bill before paying.`}
-            >
-              {offline ? (
-                "Offline"
-              ) : liveDish.quote?.state === "error" ? (
-                "No price yet"
-              ) : liveDishTotal === undefined ? (
-                <>
-                  <Spinner /> Pricing it…
-                </>
-              ) : (
-                <FitLabel long={`Order · ${rupees(liveDishTotal)}`} short={`Order · ${rupees(liveDishTotal)}`} />
-              )}
-            </button>
-          </ActionRow>
-        )}
-        {resultsLive && !liveDish && !closeLive && focusMsg && liveCard && !voice.listening && (
-          <ActionRow onElse={resultsSomethingElse} elseDisabled={busy}>
-            <button
-              type="button"
-              className="btn btn--primary actionrow__go"
-              data-focus={liveCard.optionId}
-              disabled={busy || liveSoldOut || liveQuote?.state === "loading" || liveQuote?.state === "error" || offline}
-              onClick={() => choose(focusMsg.id, liveCard)}
-              aria-label={offline ? "Offline, can't order" : liveSoldOut ? `${liveCard.headline} sold out just now` : `Order ${liveCard.headline} from ${liveCard.restaurant.name}, ${rupees(liveTotal)} all-in. You'll see the bill before paying.`}
-            >
-              {offline ? (
-                "Offline"
-              ) : liveSoldOut ? (
-                "Sold out just now"
-              ) : liveQuote?.state === "loading" ? (
-                <>
-                  <Spinner /> Updating…
-                </>
-              ) : (
-                // Round 13: label and ₹ change together with a 160 ms crossfade when the focus moves.
-                <span key={liveCard.optionId} className="xfade">
-                  <FitLabel long={`Order ${orderWord(liveCard)} · ${rupees(liveTotal)}`} short={`Order · ${rupees(liveTotal)}`} />
-                </span>
-              )}
-            </button>
-          </ActionRow>
-        )}
-        {closeLive && closeMsg && !voice.listening && (
-          <ActionRow onElse={resultsSomethingElse} elseDisabled={busy}>
-            <button
-              type="button"
-              className="btn btn--primary actionrow__go"
-              data-focus={`close:${closeMsg.close.dishId}`}
-              disabled={busy || offline}
-              onClick={() => orderClose(closeMsg)}
-              aria-label={offline ? "Offline, can't order" : `Order ${closeMsg.close.name ?? "this"}, ${rupees(closeMsg.close.totalPaise!)} all-in. You'll see the bill before paying.`}
-            >
-              {offline ? (
-                "Offline"
-              ) : (
-                <span key={closeMsg.id} className="xfade">
-                  <FitLabel long={`Order · ${rupees(closeMsg.close.totalPaise!)}`} short={`Order · ${rupees(closeMsg.close.totalPaise!)}`} />
-                </span>
-              )}
-            </button>
-          </ActionRow>
-        )}
-        {soloLive && !voice.listening && <ActionRow onElse={resultsSomethingElse} elseDisabled={busy} />}
-        {showComposer && !voice.listening && (
-          <Composer
-            ref={fieldRef}
-            value={draft}
-            onChange={setDraft}
-            onSubmit={submit}
-            onKeyDown={onKey}
-            onMic={voiceOk ? () => startVoice("tap") : undefined}
-            micPulse={micPulse}
-            onBrowse={browseTap}
-            browseOn={inBrowse}
-            placeholder={resultsLive && live && (live.via === "first_picks" || live.ask === "Something else") ? "Say what you'd like" : undefined}
-            note={
-              voice.support === "denied"
-                ? "Mic is off. Type, or allow it in browser settings."
-                : voice.support === "unsupported" && homeHint
-                  ? typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true
-                    ? "Voice doesn't work in iPhone home-screen apps yet. Open the link in Safari to talk, or type here."
-                    : "Voice isn't available in this browser, so type here."
-                  : undefined
-            }
-          />
-        )}
-      </div>
-
-      {onStage && (
-        <div className="listen" data-state={stageState}>
-          <div className="listen__veil" aria-hidden="true" />
-          <div className="listen__top">
-            {voice.listening || pending ? (
-              <button
-                type="button"
-                className="btn btn--sm btn--glass"
-                onClick={() => {
-                  voice.cancel();
-                  voice.clear();
-                  setPending(null);
-                }}
-              >
-                Cancel
-              </button>
-            ) : (
-              <span />
-            )}
-            {langShown && (
-              <button
-                type="button"
-                className="chip chip--glass chip--btn"
-                onClick={() => setLang((l) => (l === "auto" ? "en" : l === "en" ? "hi" : "auto"))}
-                aria-label={`Language: ${lang === "auto" ? "automatic" : lang === "en" ? "English" : "Hindi"}. Tap to change.`}
-              >
-                {lang === "auto" ? "Auto · EN + हि" : LANG_LABEL[lang]}
-              </button>
-            )}
-          </div>
-          <button
-            ref={stageOrbRef}
-            type="button"
-            className="listen__orb"
-            aria-label={voice.listening ? "Stop listening and send" : "Working on it"}
-            onClick={() => voice.listening && voice.stop()}
-          >
-            <Orb state={stageState} size="stage" />
-          </button>
-          <div className="listen__words">
-            <p className="t-eyebrow ink3">{voice.listening ? "Listening" : pending ? "Check this" : "Thinking"}</p>
-            {heard ? (
-              <button type="button" className="listen__said t-title" onClick={() => typeInstead(heard)} aria-label={`Heard: ${heard}. Tap to fix it.`}>
-                {voice.final || pending?.text}
-                {voice.interim && <span className="ink3"> {voice.interim}</span>}
-                {voice.listening && <span className="caret" aria-hidden="true" />}
-              </button>
-            ) : (
-              <p className="t-title ink3">{voice.listening ? "Say what you feel like…" : ""}</p>
-            )}
-            {busy && !pending && <p className="t-label shimmer listen__think">{slow ? "Still looking…" : "Checking what's open near you"}</p>}
-            {pending && (
-              <div className="listen__pending" role="status">
-                <p className="t-label ink2">
-                  {pending.why === "offline"
-                    ? "No connection. I'll keep this."
-                    : pending.tries >= 2
-                      ? "It's loud there. Hold the orb close, or type."
-                      : "I'm not sure I heard that right."}
-                </p>
-                <div className="listen__actions">
-                  <button type="button" className="btn btn--solid btn--sm" onClick={() => (pending.why === "offline" && !navigator.onLine ? undefined : handleWords(pending.text, true))}>
-                    {pending.why === "offline" ? "Retry" : "Send"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--glass btn--sm"
-                    onClick={() => {
+        {voiceBarOn ? (
+          <VoiceBar
+            state={barState}
+            heard={barState === "thinking" ? heardLine : voice.final}
+            interim={voice.interim}
+            line={barState === "speaking" ? sayingLine : pausedLine || "Tap Resume or the orb to talk"}
+            onOrb={onBarOrb}
+            onPause={onBarPause}
+            onType={leaveVoice}
+            pending={
+              pending
+                ? {
+                    text: pending.text,
+                    note: pending.why === "offline" ? "No connection. I'll keep this." : pending.tries >= 2 ? "It's loud there. Try again, or type." : "I'm not sure I heard that right.",
+                    send: pending.why === "offline" ? "Retry" : "Send",
+                    onSend: () => (pending.why === "offline" && !navigator.onLine ? undefined : handleWords(pending.text, true)),
+                    onRetry: () => {
                       setPending(null);
                       voice.clear();
-                      voice.start("tap");
-                    }}
-                  >
-                    Try again
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          {voice.listening && <p className="t-caption ink3 listen__foot">Tap the orb when you&apos;re done, or just stop talking</p>}
-        </div>
-      )}
+                      listenNow();
+                    },
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          showComposer && (
+            <Composer
+              ref={fieldRef}
+              value={draft}
+              onChange={setDraft}
+              onSubmit={submit}
+              onKeyDown={onKey}
+              // §1.6: the cold start's big mic is the one to tap; the composer there has none.
+              onMic={voiceOk && !(home && !needsSetup) ? () => startVoice("tap") : undefined}
+              micPulse={micPulse}
+              onBrowse={browseTap}
+              browseOn={inBrowse}
+              placeholder={home && voiceOk ? "Or type it" : undefined}
+              note={
+                voice.support === "denied"
+                  ? "Mic is off. Type, or allow it in browser settings."
+                  : voice.support === "unsupported" && homeHint
+                    ? typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator as unknown as { standalone?: boolean }).standalone === true
+                      ? "Voice doesn't work in iPhone home-screen apps yet. Open the link in Safari to talk, or type here."
+                      : "Voice isn't available in this browser, so type here."
+                    : undefined
+              }
+            />
+          )
+        )}
+      </div>
 
       {explore && (
         <Explore
@@ -3015,6 +2926,27 @@ function chipsFor(r: Reply13, o: { isAsk: boolean; close: boolean; orderable: bo
   return list.slice(0, max);
 }
 
+/**
+ * Round 16 §2, §4: an answer's chips. A one-pick: exactly "Why this?" · "Show 2 others" (0013 §2; no "Order this":
+ * Order is on the card). Otherwise up to three refines: the agent's own first, then Cheaper · Spicier · Faster.
+ * "Show more" is the button under the list, never a chip.
+ */
+function advisorChips(r: Reply13, onePick: boolean): Chip[] {
+  if (onePick) return [{ label: "Why this?", local: "why" }, { label: "Show 2 others", local: "others" }];
+  const list: Chip[] = [];
+  const seen = new Set<string>();
+  const add = (c: Chip) => {
+    const k = c.label.trim().toLowerCase();
+    if (!k || seen.has(k) || /^(show (\d+ )?(more|others?)|order\b|something else$|which is best|help me choose)/.test(k)) return;
+    seen.add(k);
+    list.push(c);
+  };
+  for (const t of r.suggestions ?? []) add(/^why this\??$/i.test(t) ? { label: "Why this?", local: "why" } : { label: t, text: t });
+  for (const t of r.tweaks ?? []) add({ label: TWEAK_WORDS[t], tweak: t });
+  for (const c of [{ label: "Cheaper", tweak: "cheaper" as Tweak }, { label: "Spicier", text: "Spicier" }, { label: "Faster", text: "Faster" }]) if (list.length < 3) add(c);
+  return list.slice(0, 3);
+}
+
 /** The edit sheet's starting fields: the thread's newest "I took", else what the anchor says. */
 function threadTook(t: ThreadView, all: Msg[]): TookLine {
   for (let i = all.length - 1; i >= 0; i--) {
@@ -3045,6 +2977,16 @@ function nowParam(): Date | undefined {
   return d && !Number.isNaN(d.getTime()) ? d : undefined;
 }
 
+/** Round 16: questions for the advisor itself ("which one should I try?", "why this?"), never a dish question. */
+function isAdvisorAsk(t: string): boolean {
+  return /\b(which (one|of these|of them|should|would)|which \w+ should|your pick|you pick|pick one|recommend|just give me one|what'?s (the )?best|best for me|why this|show \d+ (others?|more)|show more)\b/i.test(t);
+}
+
+/** Round 16: the cards of one answer that are on screen (hero + runner-ups shown so far; a batch shows all). */
+function visibleCards(m: OptionsMsg): OptionCard[] {
+  return m.batch ? m.cards : m.cards.slice(0, Math.max(1, m.shown ?? m.cards.length));
+}
+
 /** "Andhra one", "the Meghana's one": a restaurant or dish word, 4+ letters, in a short utterance. */
 /** Words that make a typed line a new request rather than a pick from the cards on screen. */
 function isFreshAsk(t: string): boolean {
@@ -3062,38 +3004,12 @@ function mentions(t: string, c: OptionCard): boolean {
   return words.some((w) => new RegExp(`\\b${w}`).test(said));
 }
 
-/** Fewer words: above cards, keep the agent's first sentence only (totals live on the card). */
+/** Fewer words: above a bill, keep the agent's first sentence only (totals live on the card). */
 function firstSentence(text: string, hasCards: boolean): string {
   if (!hasCards) return text;
-  const short = fitsLine(text);
-  if (short) return short;
   const m = text.match(/^.*?[.!?](\s|$)/);
   return (m ? m[0] : text).trim();
 }
-
-/**
- * Review r3 fix 9 / round 7: the agent's first sentence, made short for the results headline.
- * "7 fit for one, light. Best for you: …" -> "7 picks for you: light."
- * "Only one thing fits for one, under ₹400: every fee is included in the total." -> "One fits: under ₹400."
- * "Here's exactly what you asked for: every fee is included…" -> "Here's exactly what you asked for."
- * The results carry the price and what it includes, so the line doesn't repeat them.
- */
-function fitsLine(text: string): string | null {
-  const clean = (ask: string) => ask.trim().replace(/^for one\b,?\s*/, "").replace(/,\s*$/, "").trim();
-  const many = text.match(/^(\d+) fit\b([^.]*)\./);
-  if (many) {
-    const ask = clean(many[2]!);
-    return `${many[1]} picks for you${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
-  }
-  if (/^Here's exactly what you asked for\b/.test(text)) return "Here's exactly what you asked for.";
-  const m = text.match(/^(Two good fits|Only one thing fits)\b([^:]*):\s*every fee is included in the total\./);
-  if (!m) return null;
-  const two = m[1] === "Two good fits";
-  const ask = clean(m[2]!);
-  const lead = two ? "Two fit" : "One fits";
-  return `${lead}${!ask ? "" : ask.startsWith("for ") ? ` ${ask}` : `: ${ask}`}.`;
-}
-
 
 /** "You loved it", "Not for me · too oily", "You reported a problem". */
 function doorWords(d: DoorShown): string {
@@ -3111,38 +3027,27 @@ function MessageBody({
   onRetry,
   onAction,
   onExpand,
-  onSort,
-  isLastOptions,
-  onOpen,
   creditedPaise,
   onTrack,
   onReport,
   door,
   punctual,
   onDoor,
-  onEditTook,
-  resultsLive,
   onReplyAction,
-  headline,
   avoid,
   dishCard,
   ring,
   onMention,
   closeDiet,
   closeCompact,
+  closeOrder,
 }: {
   m: Msg;
-  /** Round 12 §4.6: what a dish answer's card can do. */
-  dishCard?: { live: boolean; onNotThis: () => void; onOther: () => void };
-  /** Round 12: the agent's line, shown on the results header. */
-  headline?: string;
+  /** Round 12 §4.6: what a dish answer's card can do (round 16: its own Order). */
+  dishCard?: { live: boolean; onNotThis: () => void; onOther: () => void; onOrder: () => void; orderDisabled: boolean };
   /** The customer's own allergens (the allergy line). */
   avoid?: string[];
-  /** Round 11: the live list's quick answers and "Not this". */
-  resultsLive?: ResultsLive;
   onReplyAction: (a: ReplyAction) => void;
-  /** Round 9: Edit on "I took: …". */
-  onEditTook: () => void;
   /** The newest agent line: title size, with the orb as its speaker mark. */
   latest: boolean;
   /** This bill is open as the sheet right now. */
@@ -3152,9 +3057,7 @@ function MessageBody({
   onRetry: () => void;
   onAction: (a: Action, fromMsgId?: string) => void;
   onExpand: () => void;
-  onSort: (k: SortKey) => void;
-  isLastOptions: boolean;
-  /** Round 13 §4: the card the agent pointed at, ringed in this list. */
+  /** Round 13 §4: the card the agent pointed at. */
   ring?: string;
   /** Round 13 §4: tap the mention: the trust sheet for that card. */
   onMention: (c: OptionCard) => void;
@@ -3162,8 +3065,8 @@ function MessageBody({
   closeDiet?: string;
   /** Round 13 §6: the mention right above already shows the dish. */
   closeCompact?: boolean;
-  /** Tap the hero or a row: its trust sheet. */
-  onOpen: (c: OptionCard) => void;
+  /** Round 16: the close's own Order (opens the bill at the quote's total). */
+  closeOrder?: () => void;
   creditedPaise?: number;
   onTrack?: () => void;
   onReport: (orderId: string, kind: IssueKind, note?: string) => Promise<ReportResult>;
@@ -3218,40 +3121,13 @@ function MessageBody({
         </p>
       );
     case "options": {
-      if (collapsed) {
-        const chosen = m.cards.find((c) => c.optionId === m.chosenId);
-        return (
-          <button type="button" className="folded" onClick={onExpand} aria-label="Show these options again">
-            <span className="t-label">Options: {m.cards.map((c) => c.restaurant.name).join(", ")}</span>
-            <span className="t-caption ink3">{chosen ? `Chose ${chosen.restaurant.name}` : "Tap to see them again"}</span>
-          </button>
-        );
-      }
-      const liveHere = isLastOptions && !m.chosenId;
+      // A live or open answer is drawn by Chat (renderAnswer); here only the folded line of an older one.
+      const chosen = m.cards.find((c) => c.optionId === m.chosenId);
       return (
-        <>
-          {m.batch && <BatchDivider label={m.batch} />}
-          <ResultsList
-            headline={headline}
-            avoid={avoid}
-            batch={!!m.batch}
-            ring={ring}
-            ask={m.ask}
-            cards={m.cards}
-            sort={m.sort ?? "best"}
-            onSort={onSort}
-            quotes={m.quotes}
-            chosenId={m.chosenId}
-            soldOutId={m.soldOutId}
-            onOpen={onOpen}
-            live={liveHere ? resultsLive : undefined}
-            fresh={m.fresh}
-            flash={m.flash}
-            heroNote={m.heroNote}
-            ended={m.ended}
-            endActions={m.endActions}
-          />
-        </>
+        <button type="button" className="folded" onClick={onExpand} aria-label="Show these options again">
+          <span className="t-label">Options: {m.cards.slice(0, 3).map((c) => c.restaurant.name).join(", ")}</span>
+          <span className="t-caption ink3">{chosen ? `Chose ${chosen.restaurant.name}` : "Tap to see them again"}</span>
+        </button>
       );
     }
     case "confirm": {
@@ -3281,7 +3157,7 @@ function MessageBody({
     case "mention":
       return <MentionCard card={m.card} ring={!!ring} avoid={avoid} onOpen={() => onMention(m.card)} />;
     case "close":
-      return <CloseWell close={m.close} avoid={avoid} dietWord={closeDiet} compact={closeCompact} />;
+      return <CloseWell close={m.close} avoid={avoid} dietWord={closeDiet} compact={closeCompact} onOrder={closeOrder} orderDisabled={busy} />;
     case "dish":
       if (m.gone) return null;
       return (
@@ -3296,6 +3172,8 @@ function MessageBody({
           onNotThis={() => dishCard?.onNotThis()}
           onOtherKitchens={() => dishCard?.onOther()}
           onAction={onReplyAction}
+          onOrder={dishCard?.live ? dishCard.onOrder : undefined}
+          orderDisabled={dishCard?.orderDisabled}
         />
       );
     case "tracking":
