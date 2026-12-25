@@ -233,7 +233,7 @@ export function BillSheet({
                 )}
               </button>
               <p className="t-caption actionbar__hint" role="status">
-                {pulse && state === "default" ? (total === 0 ? "Tap to place the order" : `Tap to pay ${rupees(total)}`) : "Nothing is paid until you tap Pay."}
+                {pulse && state === "default" ? (total === 0 ? "Tap to place the order" : `Tap to pay ${rupees(total)}`) : total === 0 ? "Nothing is placed until you tap." : "Nothing is paid until you type your UPI PIN."}
               </p>
             </>
           )}
