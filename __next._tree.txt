@@ -1,5 +1,5 @@
-:HL["/New-World/_next/static/chunks/1opey_8c449l8.css","style"]
+:HL["/New-World/_next/static/chunks/0g3f42q3nfxzf.css","style"]
 :HC["/",""]
 :HL["/New-World/_next/static/chunks/0j4u_hr9-vt_2.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"NtnzN-cNk0fxme6Oeo4GR","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"1QCojDiAOWDTTJd7VM9rc","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
