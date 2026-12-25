@@ -2,4 +2,4 @@
 :HC["/",""]
 :HL["/New-World/_next/static/chunks/0j4u_hr9-vt_2.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"AGTUzkFuBX6soCzHqJoZp","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"NtnzN-cNk0fxme6Oeo4GR","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
