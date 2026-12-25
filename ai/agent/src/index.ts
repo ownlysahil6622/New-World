@@ -3,9 +3,9 @@
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
-import { GuardedTools, allergiesConfirmed, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
+import { GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
-import { capToBudget, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
+import { capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
 import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
 import { foodChips, foodIntent, serviceIntent, isSafetyAsk, safetyReply, smallIntent, toneList, type Small } from "./converse.ts";
 import type { FuzzyMatcher } from "./language/fuzzy.ts";
@@ -22,8 +22,11 @@ import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
 import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus, threadFirst, reviveThread, startFresh, syncThread, threadChips, threadFallback, threadFocusFor, threadReply, type Thread } from "./thread.ts";
 import { pageIds, trackPage, talk } from "./page.ts";
 import { adv, advisorChips, countOf, greetingReply, heroSwap, heroUndo, isColdStart, isShowTwo, moodAsk, onePickKind, onePickReply, reasonsOnBatch, reasonsOnly, rejectLine, rejectNamed, shapeList, showTwoReply, stripGreeting, whyNamedReply, whyThisReply, type CountAsk } from "./advisor.ts";
-import { mainOf, namesDish, rejectAsk, searchAsk, whyAsk } from "./convo.ts";
+import { mainOf, namesDish, rejectAsk, rejectRest, searchAsk, whyAsk } from "./convo.ts";
 import { getThread, targetCard } from "./thread.ts";
+import { PIN_LINES, currentCard, detailsText, explainAsk, explainText, namedCard, onionRest, orderAsk, orderTarget, payIntent, pinSaid, refusesCurrent, screenCards, unsafeLine, voice, wantsOnion, detailsAsk } from "./voice.ts";
+import { cardKey } from "./dismiss.ts";
+import { dishKey } from "./answer.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -349,6 +352,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let keepScreen = false;
     let searched: string | undefined;
     let rejectedSaid: string | undefined;
+    let rejectCont: { said: string } | undefined;
+    let onionTurn = false;
     if (inp.type === "text" && allergiesConfirmed(customer) && !inp.focus) {
       const g = stripGreeting(inp.text);
       if (g.bare) bareGreeting = true;
@@ -409,9 +414,173 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       return undefined;
     };
+    // Round 19 (0008, decision 0014): order and pay by voice up to the PIN, details, our own words explained.
+    // These read the customer's own words and run before the gate (they are about the food on screen).
+    let voiceRouted = false;
+    /** A dish described that is not on screen stays "the dish we just talked about" for the next turn ("place the order"). */
+    let keepAsked = false;
+    const vs = voice(state);
+    const orderCard = (card: OptionCard): AgentReply => {
+      const r = rctx.choose(card.optionId);
+      if (!r.confirmation) return r;
+      focusOption(tools, card.optionId, "pick");
+      const name = mainOf(tools, card)?.name ?? card.headline;
+      // Guillermo (round 19): no total in the line; the web adds it from the bill and speaks its own prompt.
+      return { ...r, text: `Opening the bill for the ${name}. Tap Pay with UPI to confirm, or say "pay". You type the PIN.`.replace(/\.\. /, ". "), act: { kind: "order", optionId: card.optionId } };
+    };
+    /** A dish answered about but not on screen: a card for it (checked and quoted now), then its bill. */
+    const cardForDish = (dishId: string): OptionCard | undefined => {
+      const d = tools.dish(dishId);
+      if (!d || !d.available) return undefined;
+      try {
+        tools.allowDish(d);
+        const q = tools.quote(tools.buildCart(d.restaurantId, [{ dishId: d.id, qty: defaultQty(tools, d) }]).id);
+        const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, 1), "");
+        state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), card];
+        return card;
+      } catch {
+        return undefined;
+      }
+    };
+    /** Round 19 review: a "dish" that is no food at all ("details about bitcoin", "order an iPhone") goes to the gate. */
+    const notFood = (words: string): boolean => {
+      if (parseRequest(words, customer.tasteProfile.spiceLevel).keywords.length) return false;
+      const m = languageContext(tools, now()).matcher;
+      return scope(words, { hasThread: false, menuHas: m ? (w) => m.has(w) : undefined }).scope === "off";
+    };
+    const voiceTurn = (said: string, focusId: string | undefined): AgentReply | undefined => {
+      const billOpen = !!vs.bill;
+      // A PIN in chat is never read back, kept or sent on: the keypad is the only way in.
+      if (pinSaid(said, billOpen)) {
+        const n = vs.pinLines ?? 0;
+        vs.pinLines = n + 1;
+        return { text: PIN_LINES[n % PIN_LINES.length]!, suggestions: [] };
+      }
+      const screen = screenCards(tools);
+      const pay = payIntent(said, billOpen);
+      if (pay) {
+        if (billOpen) {
+          return {
+            text: pay.app ? `Opening UPI with app ${pay.app}. Type your PIN in the keypad to pay.` : "Opening UPI. Pick an app, then type your PIN in the keypad to pay.",
+            spoken: pay.app ? `Opening app ${pay.app}. Type your PIN to pay.` : "Opening UPI. Pick an app, then type your PIN.",
+            act: { kind: "pay", ...(pay.app ? { app: pay.app } : {}) },
+          };
+        }
+        const card = currentCard(tools, focusId);
+        if (card) {
+          const r = orderCard(card);
+          return r;
+        }
+        return { text: "There's no bill open yet. Which dish should I order?", suggestions: ["Something light", "Biryani", "Surprise me"] };
+      }
+      const oa = orderAsk(said);
+      if (oa) {
+        // "order it" right after an answer about a dish: that dish (a dish they can't eat: the old plain no).
+        const la = state.lastAsked;
+        if (la && !focusId && /^(?:it|this|that|this one|that one|)$/.test(oa.target.trim())) {
+          const d = tools.dish(la.dishId);
+          if (!d || !isSafe(d, customer, state)) return undefined;
+          const lc = state.lastClose;
+          const c = lc?.optionId && lc.dishId === d.id && state.options.has(lc.optionId) ? ((state.lastCards ?? []) as OptionCard[]).find((x) => x.optionId === lc.optionId) : screen.find((x) => mainOf(tools, x)?.id === d.id) ?? cardForDish(d.id);
+          if (c) return orderCard(c);
+        }
+        const tg = orderTarget(tools, oa, focusId);
+        if (tg?.card) return orderCard(tg.card);
+        if (tg?.dishId) {
+          const c = cardForDish(tg.dishId);
+          if (c) return orderCard(c);
+          const d = tools.dish(tg.dishId);
+          return { text: d ? `${d.name} isn't available to order right now. Want something like it?` : "That dish isn't available right now.", suggestions: ["Something else"] };
+        }
+        // A food named that is not on screen ("place order for biryani") is a request: the normal path finds it.
+        if (tg?.unknown && parseRequest(tg.unknown, customer.tasteProfile.spiceLevel).keywords.length) return undefined;
+        if (tg?.unknown && notFood(tg.unknown)) return undefined;
+        if (tg?.unknown) return { text: `I don't see ${/^(?:the|a|an) /.test(tg.unknown) ? tg.unknown : `the ${tg.unknown}`} on screen. Which one should I order?`, suggestions: screen.length ? ["The first one", "Show more"] : ["Something light", "Surprise me"] };
+        if (tg && oa.strong) return { text: "Which dish should I order? Tell me one, or tap Order on a card.", suggestions: ["Biryani", "Burger", "Surprise me"] };
+      }
+      const ex = explainAsk(said);
+      if (ex) {
+        const cur = currentCard(tools, focusId);
+        const card = cur ?? screen[0];
+        voiceRouted = true;
+        if (card) vs.about = { optionId: card.optionId, dishId: mainOf(tools, card)?.id ?? card.dishes[0]!.dishId };
+        const again = vs.explained === ex.term && /^(?:Milder|Spicier|Put simply|Known|All in|Near|Your usual|It means|Good value|It's the dish|Sooner|My pick is the one)/.test(talkState.lastText ?? "");
+        vs.explained = ex.term;
+        return { text: explainText(tools, ex.term, card, again), ...(card ? { highlight: card.optionId } : {}), suggestions: screen.length ? ["Why this?", "Show more"] : ["Something light", "Surprise me"] };
+      }
+      const da = detailsAsk(said);
+      if (da) {
+        voiceRouted = true;
+        const chips = screen.length ? ["Why this?", "Show more"] : ["Something light", "Surprise me"];
+        const cur = currentCard(tools, focusId);
+        const card = da.name ? namedCard(tools, da.name, cur) : cur;
+        if (card) {
+          const d = mainOf(tools, card);
+          if (!d) return undefined;
+          const again = vs.about?.dishId === d.id && (talkState.lastText ?? "").startsWith(`The ${d.name} from`);
+          const t = detailsText(tools, d, card, again);
+          vs.about = { optionId: card.optionId, dishId: d.id };
+          return { text: t.text, spoken: t.spoken, highlight: card.optionId, suggestions: chips };
+        }
+        if (!da.name) return { text: "Nothing on screen yet. Tell me a dish and I'll describe it.", suggestions: ["Biryani", "Burger", "Surprise me"] };
+        // Not on screen: the menus near you (exact names first, open kitchens first), diet and allergies checked.
+        const hits = tools.lookupDish(da.name, { openNow: false, limit: 20 }).filter((h) => h.match === "exact" || namesDish(da.name!, h.dish.name) || h.match === "close");
+        hits.sort((a, b) => (a.match === "exact" ? 0 : 1) - (b.match === "exact" ? 0 : 1) || (a.openNow ? 0 : 1) - (b.openNow ? 0 : 1) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+        const h = hits[0];
+        if (!h && notFood(da.name)) return undefined;
+        if (!h) return { text: `I can't find ${/^(?:a|an|the) /.test(da.name) ? da.name : `a ${da.name}`} on the menus near you.`, suggestions: chips };
+        if (h.conflict || !isSafe(h.dish, customer, state)) return { text: unsafeLine(tools, h.dish, h.conflict), suggestions: chips };
+        const c = h.openNow ? cardForDish(h.dish.id) : undefined;
+        const t = detailsText(tools, h.dish, c);
+        vs.about = { optionId: c?.optionId, dishId: h.dish.id };
+        state.lastAsked = { dishId: h.dish.id, restaurantId: h.dish.restaurantId };
+        keepAsked = true;
+        return {
+          text: `${t.text}${h.openNow ? "" : ` ${tools.restaurantName(h.dish.restaurantId)} is closed right now.`}`.replace(/\.\./g, "."),
+          spoken: t.spoken,
+          actions: [{ label: "See it", open: { dishId: h.dish.id, restaurantId: h.dish.restaurantId } }],
+          suggestions: chips,
+        };
+      }
+      return undefined;
+    };
     if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text)) {
       const g0 = performance.now();
-      const raw = inp.text.slice(0, 1000);
+      let raw = inp.text.slice(0, 1000);
+      const said = (input.input.type === "text" ? input.input.text : raw).slice(0, 1000);
+      const focusId = input.input.type === "text" ? input.input.focus?.optionId : undefined;
+      // Round 19 (0008 #7): wanting onion or garlic rules out Jain picks for the thread; the rest still applies.
+      if (wantsOnion(said)) {
+        vs.notJain = true;
+        const lr = state.lastRequest as ParsedRequest | undefined;
+        if (lr?.jain) state.lastRequest = { ...lr, jain: undefined };
+        const th = getThread(tools);
+        if (th?.request.jain) th.request = { ...th.request, jain: undefined };
+        const keep = onionRest(raw);
+        const before = state.lastRequest as ParsedRequest | undefined;
+        const kept = keep ? parseRequest(keep, customer.tasteProfile.spiceLevel) : undefined;
+        // Food words that only repeat the ask on screen ("…burger…") keep that ask (its heat, budget, refusals).
+        const sameFood = !!kept && !!before && kept.keywords.every((k) => before.keywords.includes(k) || !!before.dishForms?.includes(k));
+        if (kept?.keywords.length && !sameFood) {
+          raw = keep;
+          inp = { ...inp, text: raw };
+        } else if (before && (before.keywords.length || before.dishForms?.length)) {
+          // The same ask (food, heat, budget, refusals) with the Jain picks out, and "something else": never
+          // the pick that was on screen as the hero again (Steve, round 19 review).
+          onionTurn = true;
+          const heroBefore = currentCard(tools, focusId);
+          const heroDish = heroBefore ? mainOf(tools, heroBefore)?.id : undefined;
+          const excludeDishIds = heroDish ? [...new Set([...(before.excludeDishIds ?? []), heroDish])] : before.excludeDishIds;
+          pre = replyForRequest(ctx, { ...before, jain: undefined, cheaper: undefined, different: undefined, anything: undefined, ...(excludeDishIds ? { excludeDishIds } : {}) });
+        } else {
+          raw = "something with onion";
+          inp = { ...inp, text: raw };
+        }
+      }
+      // Round 19 (0008 #8): "I don't want this", "not this one", "no" after a pick: the current card is refused
+      // for the thread (by name, any kitchen), and the hero's Not this runs.
+      const afterPick = !!adv(state).list && screenBefore.length > 0;
+      const refusedCur = !inp.focus && refusesCurrent(said, afterPick) ? currentCard(tools, focusId) : undefined;
       const refusal = (lines: readonly string[]): AgentReply => {
         const text = rotate(lines, talkState.lastRefusal, talkState.turns ?? 0);
         talkState.lastRefusal = text;
@@ -421,32 +590,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         return { text, suggestions: kept?.length ? kept.slice(0, 3) : foodChips(tctx) };
       };
       const hasCards = screenBefore.length > 0;
-      if (isInjection(raw)) {
-        pre = refusal(INJECTION_LINES);
-        scopeSeen = "injection";
-      } else if (focused) {
-        const sc = scope(raw, { hasThread: true });
-        scopeSeen = sc.scope;
-        if (sc.scope === "off") pre = refusal(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES);
-        else if (sc.scope === "mixed" && sc.foodText) inp = { ...inp, text: sc.foodText };
-      } else if (isSafetyAsk(raw, hasCards)) {
-        // A safety question about the screen runs before every other follow-up.
-        pre = safetyReply(tctx, raw);
-      } else if (bareGreeting) {
-        // Round 16 §5: "hi" with a thread goes back to it; with none, the cold-start question.
-        pre = greetingReply(ctx, now());
-      } else if (!countAsked && (rejected = (() => { const ra = rejectAsk(raw); return ra ? rejectNamed(ctx, ra) : undefined; })())) {
-        // Round 18 (0007 #8): a dish refused by name comes off (the hero's Not this when it is the hero) and
-        // stays out for the thread; already gone: say so, and "recommend me other" shows the next ones.
-        rejectedSaid = rejected.said;
-        if (rejected.optionId) swapped = { type: "dismiss", optionId: rejected.optionId };
-        else {
-          pre = rejected.reply;
-          if (pre?.more) advisorRouted = true;
-        }
-      } else if ((pre = advisorTurn(raw, hasCards))) {
-        // Round 16: one pick, counts of one, "Why this?", "Show 2 others", the cold start. ₹0, no model.
-      } else {
+      const generalPath = (): void => {
         const apply = (small: Small): boolean => {
           if (!small) return false;
           if ("reply" in small) pre = small.reply;
@@ -466,11 +610,57 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             // Mixed: only the food part goes on; the rest is never touched. The food part gets the small
             // intents too ("who won? also add the first one" is a pick).
             const food = sc.scope === "mixed" && sc.foodText ? sc.foodText : raw;
-            if (food !== raw) inp = { ...inp, text: food };
+            if (food !== raw) inp = { ...(inp as Extract<ChatInput, { type: "text" }>), text: food };
             if (food === raw || !apply(smallIntent(tctx, food))) pre = foodIntent(tctx, food);
           }
         }
-      }
+      };
+      if (onionTurn) {
+        scopeSeen = "food";
+      } else if (isInjection(raw)) {
+        pre = refusal(INJECTION_LINES);
+        scopeSeen = "injection";
+      } else if ((pre = voiceTurn(said, focusId))) {
+        scopeSeen = "food";
+        keepScreen = advisorRouted = true;
+      } else if (refusedCur) {
+        const d = mainOf(tools, refusedCur);
+        const name = d?.name ?? refusedCur.headline;
+        const a = adv(state);
+        a.rejected = [...(a.rejected ?? []).filter((r) => r.key !== cardKey(tools, refusedCur)), { key: cardKey(tools, refusedCur), name }];
+        rejectedSaid = name;
+        swapped = { type: "dismiss", optionId: refusedCur.optionId };
+      } else if (focused) {
+        const sc = scope(raw, { hasThread: true });
+        scopeSeen = sc.scope;
+        if (sc.scope === "off") pre = refusal(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES);
+        else if (sc.scope === "mixed" && sc.foodText) inp = { ...inp, text: sc.foodText };
+      } else if (isSafetyAsk(raw, hasCards)) {
+        // A safety question about the screen runs before every other follow-up.
+        pre = safetyReply(tctx, raw);
+      } else if (bareGreeting) {
+        // Round 16 §5: "hi" with a thread goes back to it; with none, the cold-start question.
+        pre = greetingReply(ctx, now());
+      } else if (!countAsked && (rejected = (() => { const ra = rejectAsk(raw); return ra ? rejectNamed(ctx, { ...ra, rest: rejectRest(raw, ra.name) }) : undefined; })())) {
+        // Round 18 (0007 #8): a dish refused by name comes off (the hero's Not this when it is the hero) and
+        // stays out for the thread; already gone: say so, and "recommend me other" shows the next ones.
+        rejectedSaid = rejected.said;
+        if (rejected.optionId) swapped = { type: "dismiss", optionId: rejected.optionId };
+        else if (rejected.continueWith !== undefined) {
+          // Round 19 (0008 #8): refused by name though not on screen: it stays out, and the rest of the
+          // sentence ("some other burger") is the request.
+          rejectCont = { said: rejected.said };
+          rejectedSaid = undefined;
+          raw = rejected.continueWith;
+          inp = { ...inp, text: raw };
+          if (!(pre = advisorTurn(raw, hasCards))) generalPath();
+        } else {
+          pre = rejected.reply;
+          if (pre?.more) advisorRouted = true;
+        }
+      } else if ((pre = advisorTurn(raw, hasCards))) {
+        // Round 16: one pick, counts of one, "Why this?", "Show 2 others", the cold start. ₹0, no model.
+      } else generalPath();
       if (swapped) {
         saidReject = swapped.type === "dismiss";
         inp = swapped;
@@ -514,7 +704,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
     } else if (inp.type === "reorder_usual") {
-      const u = tools.getUsuals().find((x) => x.id === inp.usualId);
+      const usualId = inp.usualId;
+      const u = tools.getUsuals().find((x) => x.id === usualId);
       if (!u) {
         reply = { text: "I couldn't find that usual any more. Tell me what you'd like instead.", suggestions: DEFAULT_SUGGESTIONS };
       } else {
@@ -531,7 +722,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // A tap, so no model. Re-quote what is left; the removal is also a taste signal.
       const opt = state.options.get(inp.optionId);
       const q = opt ? state.quotes.get(opt.quoteId) : undefined;
-      const gone = q?.lines.find((l) => l.dishId === inp.dishId);
+      const goneId = inp.dishId;
+      const gone = q?.lines.find((l) => l.dishId === goneId);
       if (!q) {
         reply = { text: "That option has expired. Tell me what you'd like and I'll find fresh ones.", suggestions: DEFAULT_SUGGESTIONS };
       } else if (!gone) {
@@ -703,7 +895,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       adv(state).swap = undefined;
     }
     // A refusal keeps the conversation exactly where it was (Steve's call 3).
-    if (!reply.answer && !reply.close && !refused) state.lastAsked = undefined;
+    if (!reply.answer && !reply.close && !refused && !keepAsked) state.lastAsked = undefined;
     if (saidReject && reply.text === "Here's another.") reply = { ...reply, text: "OK, not that one. Here's another." };
     state.reasonRowOffered = inp.type === "dismiss" && !!reply.actions?.some((a) => a.label === "Too spicy");
     const slotReply = inp.type === "dismiss" || inp.type === "undo_dismiss";
@@ -798,11 +990,25 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
 
+    // Round 19 (0008 #8): a dish refused by name while off screen: say so before the new pick.
+    if (onionTurn && reply.options?.length) reply = { ...reply, text: `With onion, then: no Jain picks. ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure|[A-Z][a-z]+ it is)\.\s*/, "")}` };
+    if (rejectCont && !refused) {
+      const ack = `No ${rejectCont.said}, then.`;
+      const trim = (s: string) => s.replace(/^(?:[A-Z][A-Za-z ]*, sure|Under ₹?[\d,]+(?: rupees)?, then)\.\s*/, "");
+      reply = { ...reply, text: `${ack} ${trim(reply.text)}`, ...(reply.spoken ? { spoken: `${ack} ${trim(reply.spoken)}` } : {}) };
+    }
+    // Round 19 (decision 0014): the bill stays "open" for pay words until a new list replaces it.
+    if (reply.confirmation) vs.bill = { optionId: reply.act?.kind === "order" ? reply.act.optionId : undefined, turn: talkState.turns ?? 0 };
+    else if (reply.options?.length && !keepScreen && !voiceRouted) vs.bill = undefined;
+    if (reply.pick && !keepScreen && !voiceRouted) vs.about = undefined;
+
     // Round 17: a kitchen name that ends in "." never leaves a double full stop, on screen or spoken.
     reply = { ...reply, text: tidyStops(reply.text), ...(reply.spoken ? { spoken: tidyStops(reply.spoken) } : {}) };
     if (reply.ask) reply = { ...reply, ask: { ...reply.ask, question: tidyStops(reply.ask.question) } };
     // R5: never the same sentence twice in a row.
     if (reply.text === talkState.lastText && /^Still on /.test(reply.text)) reply = { ...reply, text: reply.text.replace(/^Still on ([^:]+): want/, "We're still on $1. Want") };
+    // Round 19: no reply is ever the reply before it, word for word.
+    else if (reply.text === talkState.lastText && reply.text) reply = { ...reply, text: `Same as I said: ${/^(?:The|It|Try|Go|My|How|Here|Yes|No|That|This|There|Nothing|Opening)\b/.test(reply.text) ? reply.text.charAt(0).toLowerCase() + reply.text.slice(1) : reply.text}` };
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;
 

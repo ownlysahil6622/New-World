@@ -12,6 +12,7 @@ import { annotateWhy, cardSummary } from "./why.ts";
 import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
 import { dishTrust } from "./reasons.ts";
 import { ist, openAt } from "./nudge.ts";
+import { plannerSkips } from "./voice.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -545,6 +546,9 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   for (const h of hits) {
     if (req.jain && !isJain(h)) continue;
     if (excludedBy(h, req.excludeKeywords)) continue;
+    // Round 19 (0008 #7, #8): a dish refused by name stays out (any kitchen) unless named exactly again; wanting
+    // onion keeps Jain picks out.
+    if (plannerSkips(tools, h.dish, isJain(h), namedExactly(h))) continue;
     const arr = byRest.get(h.restaurant.id) ?? [];
     arr.push(h);
     byRest.set(h.restaurant.id, arr);

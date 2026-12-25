@@ -314,6 +314,14 @@ export function hasMore(ctx: PlanContext): boolean {
   return remaining(ctx.tools, th, poolOf(planFor(ctx, th.request))).some((c) => !screen.has(candKey(c)));
 }
 
+/** Round 19: how many unseen fits are left (not on screen), counted up to `cap`. */
+export function moreCount(ctx: PlanContext, cap = 2): number {
+  const th = getThread(ctx.tools);
+  if (!th) return 0;
+  const screen = new Set(onScreen(ctx.tools).map((c) => cardKey(ctx.tools, c)));
+  return Math.min(cap, remaining(ctx.tools, th, poolOf(planFor(ctx, th.request))).filter((c) => !screen.has(candKey(c))).length);
+}
+
 /** Chips for a reply with cards in this thread: forward first, then one tweak that can still change something. */
 export function threadChips(ctx: PlanContext, cards: OptionCard[]): string[] {
   const { tools } = ctx;

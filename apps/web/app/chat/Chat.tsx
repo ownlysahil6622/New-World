@@ -13,6 +13,8 @@ import { BillSheet, TrackingView, type CardQuote, type ConfirmState } from "./pa
 import { nameOf, promiseLine, type DismissVia } from "./results";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
+import { looksLikePin, maskPin, payIntent, planAct, type ActBill, type ActCard, type UpiApp } from "./act";
+import { otherPicksLabel, showMoreLabel } from "./counts";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -182,7 +184,8 @@ interface SavedUi {
 
 type SheetState =
   | null
-  | { type: "upi"; msgId: string; payment: Payment }
+  /** Round 19: `app` said by the customer ("pay with app A"): the sheet opens on that app, at the PIN step. */
+  | { type: "upi"; msgId: string; payment: Payment; app?: UpiApp }
   | { type: "help" }
   | { type: "learned" }
   | { type: "profile" }
@@ -395,11 +398,13 @@ export default function Chat() {
     setSpeaking(ok);
   };
   const pauseConvo = useCallback(
-    (line = "Tap Resume or the orb to talk") => {
+    (line = "Tap Resume or the orb to talk", keepSpeaking = false) => {
       setPaused(true);
       setPausedLine(line);
       voice.cancel();
       voice.clear();
+      // Round 19: the UPI sheet stops the mic at once, but lets "Opening UPI app A…" finish.
+      if (keepSpeaking) return;
       try {
         window.speechSynthesis?.cancel();
       } catch {
@@ -447,9 +452,10 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [convo, paused, voice.listening, busy, speaking, pending, otherSurface, trustOpen, voiceOk, pauseConvo]);
   // Another surface opened (Browse, the tracker, the door, a sheet): pause, so the mic is never on unseen.
+  const upiOpen = sheet?.type === "upi";
   useEffect(() => {
-    if (convo && !paused && otherSurface) pauseConvo();
-  }, [convo, paused, otherSurface, pauseConvo]);
+    if (convo && !paused && otherSurface) pauseConvo(upiOpen ? "Type your PIN on the keypad" : undefined, upiOpen);
+  }, [convo, paused, otherSurface, upiOpen, pauseConvo]);
   // Leaving the tab or locking the phone pauses; Esc pauses (when no dialog is open).
   useEffect(() => {
     if (!convo) return;
@@ -960,6 +966,71 @@ export default function Chat() {
     metric({ type: "first_food_shown", via });
   }
 
+  // ---------- Round 19 (decision 0014): the reply's act, order by conversation up to the PIN ----------
+  /** After an act "order", the agent's spoken line waits for the bill, so the total and the next step are said together. */
+  const actSay = useRef<string | undefined>(undefined);
+  /** The cards and the newest unpaid bill, as the act sees them (fresh from msgsRef, never a stale closure). */
+  function actContext(): { cards: ActCard[]; bill: ActBill | null; now: number } {
+    const list = msgsRef.current;
+    const cards: ActCard[] = [];
+    let bill: ActBill | null = null;
+    let seenBill = false;
+    let later = false;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i]!;
+      if (m.kind === "confirm") {
+        if (!seenBill) {
+          seenBill = true;
+          if (m.state !== "paid") bill = { id: m.id, state: m.state, open: !m.dismissed && (!!m.expanded || !later), requoting: m.requoting, confirmByMs: Date.parse(m.card.confirmBy) };
+        }
+        later = true;
+      } else if (m.kind === "options") {
+        for (const c of [...m.cards].reverse()) cards.unshift({ msgId: m.id, optionId: c.optionId, closed: !!m.chosenId || m.soldOutId === c.optionId });
+        if (!m.batch) later = true;
+      }
+    }
+    return { cards, bill, now: Date.now() };
+  }
+  /**
+   * Do what the act says, exactly as the matching tap would. Runs after the turn that carried it has finished.
+   * Returns true when it took over the voice line (it is said when the bill opens, or replaced).
+   */
+  const actRef = useRef<(reply: AgentReply, viaVoice: boolean) => boolean>(() => false);
+  actRef.current = (reply, viaVoice) => {
+    const act = reply.act;
+    if (!act || reply.confirmation) return false;
+    const plan = planAct(act, actContext());
+    track({ type: "tap", name: `act_${act.kind}`, detail: plan.do === "nothing" ? plan.why : plan.do });
+    if (plan.do === "order") {
+      const m = msgsRef.current.find((x): x is OptionsMsg => x.id === plan.msgId && x.kind === "options");
+      const card = m?.cards.find((c) => c.optionId === plan.optionId);
+      if (!card) return false;
+      actSay.current = viaVoice ? (reply.spoken ?? "Your bill is open. Say pay, or tap Pay.") : undefined;
+      setTrust(null);
+      setTimeout(() => void choose(plan.msgId, card, viaVoice), 0);
+      return viaVoice;
+    }
+    if (plan.do === "pay") {
+      setTimeout(() => void pay(plan.billId, plan.app, "words"), 0);
+      return false;
+    }
+    if (plan.do === "reopen") {
+      const line = "Prices can change, so I've priced your bill again. Check the total, then say pay or tap Pay.";
+      setTimeout(() => {
+        push({ kind: "agent", text: line });
+        void reopenBill(plan.billId);
+      }, 0);
+      if (viaVoice) sayRef.current(line);
+      return viaVoice;
+    }
+    // Nothing to act on (the card is gone, or no bill yet): say so plainly instead of a line that isn't true.
+    if (plan.why === "busy") return false;
+    const line = plan.why === "no_bill" ? "There's no bill open yet. Tap Order on a dish, or say order this." : "I can't find that one on screen now. Tap Order on the dish you want.";
+    setTimeout(() => push({ kind: "agent", text: line }), 0);
+    if (viaVoice) sayRef.current(line);
+    return true;
+  };
+
   // ---------- Agent turn ----------
   const renderReply = useCallback(
     (reply0: AgentReply, fromText: boolean) => {
@@ -1040,8 +1111,11 @@ export default function Chat() {
       // Round 16 §2: the line over an answer names the pick and its reason, never a count.
       const answerLine = reply.options?.length && !more ? advisorLine(words, reply.options[0], !!reply.pick) : "";
       const lineText = asked ? asked.question || words : answerLine || (reply.answer || pointed || close ? words : firstSentence(words, hasCards));
-      // A "more" batch has no serif line: its rows join the list.
+      // A "more" batch has no serif line: its rows join the list. Round 19: unless it answers a refusal
+      // ("Not the Kanda Bhaji burger, something else"): then the refusal is acknowledged in words first.
+      const refusedMore = more && /^(?:It's already gone|No [A-Z])/.test(words.trim());
       if (lineText && !more) out.push({ kind: "agent", text: lineText, rid, request: requestLabel.current });
+      else if (refusedMore) out.push({ kind: "agent", text: words.trim(), rid, request: requestLabel.current });
       if (pointed && mentionId && !sameWell) out.push({ id: mentionId, kind: "mention", srcMsgId: pointed.msgId, card: pointed.card, ring: true });
       if (close && closeId && sameWell) patch(closeId, "close", (m) => ({ close: { ...m.close, qty: close.qty, totalPaise: close.totalPaise, eta: close.eta, quoteId: close.quoteId, line: close.line, with: close.with, movedToPaise: undefined } }));
       else if (close && closeId) {
@@ -1098,10 +1172,15 @@ export default function Chat() {
           const f = focusRef.current;
           if (f?.kind === "close") patch(f.msgId, "close", (m) => ({ close: { ...m.close, movedToPaise: total } }));
         }
+        const next = actSay.current;
+        actSay.current = undefined;
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
-          const say = total === 0 ? "Your credit covers it. Tap to place the order." : `${rupees(total)} total, all in. Tap to pay.`;
+          // Round 19: opened by words ("help me place this order"): the total, then what's next in the agent's words.
+          const say = total === 0 ? "Your credit covers it. Tap to place the order." : next ? `${rupees(total)} total, all in. ${next}` : `${rupees(total)} total, all in. Tap to pay.`;
           sayRef.current(`${reply.confirmation.restaurant.name}. ${say}`);
         }
+      } else if (reply.act && actRef.current(reply, spokeToUs)) {
+        // Round 19: the act took over the voice line (said when the bill opens, or replaced by the re-price line).
       } else if (spokeToUs && (reply.spoken || lineText)) {
         // Round 16 §7: the agent's own voice reply (≤ 2 sentences: the pick, one reason, a question). Never a count.
         sayRef.current(reply.spoken ?? `${dietNote && words !== said ? dietNote : ""}${lineText}`);
@@ -1207,6 +1286,7 @@ export default function Chat() {
       } catch (err) {
         const e = err instanceof ApiFailure ? err : new ApiFailure(0, "network", "Failed");
         byVoiceNext.current = false;
+        actSay.current = undefined;
         sourceNext.current = "chat";
         whyNext.current = null;
         const late = lateEcho.current;
@@ -1403,7 +1483,7 @@ export default function Chat() {
       const c = live?.cards.find((x) => x.dishes.some((d) => d.dishId === a.open!.dishId));
       if (live && c) return openTrust(live.id, c);
       setTrust(null);
-      return openExplore({ tab: "browse", restaurantId: a.open.restaurantId }, "answer");
+      return openExplore({ tab: "browse", restaurantId: a.open.restaurantId, dishId: a.open.dishId }, "answer");
     }
     if (a.input) {
       setTrust(null);
@@ -1730,15 +1810,15 @@ export default function Chat() {
     void send({ type: "remove_dish", optionId: card.optionId, dishId });
   }
 
-  async function pay(msgId: string) {
+  async function pay(msgId: string, app?: UpiApp, via: "tap" | "words" = "tap") {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
     if (!m) return;
-    track({ type: "tap", name: "pay", detail: `${m.card.restaurant.name} ${rupees(m.card.bill.grandTotalPaise)}` });
+    track({ type: "tap", name: via === "words" ? "pay_by_words" : "pay", detail: `${m.card.restaurant.name} ${rupees(m.card.bill.grandTotalPaise)}${app ? ` app ${app}` : ""}` });
     if (Date.parse(m.card.confirmBy) < Date.now()) return patch(msgId, "confirm", () => ({ state: "expired" }));
     if (m.payment?.status === "pending") {
       patch(msgId, "confirm", () => ({ state: "paying" }));
       if (m.payment.amountPaise === 0) return void settlePayment(msgId, m.payment, "success");
-      setSheet({ type: "upi", msgId, payment: m.payment });
+      setSheet({ type: "upi", msgId, payment: m.payment, app });
       return;
     }
     patch(msgId, "confirm", () => ({ state: "paying" }));
@@ -1757,7 +1837,7 @@ export default function Chat() {
       patch(msgId, "confirm", () => ({ payment }));
       // Fully covered by credit: no UPI screen, nothing to pay (Werner's call).
       if (payment.amountPaise === 0) return void settlePayment(msgId, payment, "success");
-      setSheet({ type: "upi", msgId, payment });
+      setSheet({ type: "upi", msgId, payment, app });
     } catch (err) {
       const e = err as ApiFailure;
       if (e.code === "order_not_confirmable" || e.code === "quote_expired") patch(msgId, "confirm", () => ({ state: "expired" }));
@@ -2077,6 +2157,17 @@ export default function Chat() {
   function handleWords(text: string, viaVoice: boolean) {
     const t = text.trim();
     if (!t) return;
+    // Round 19 (decision 0014): a PIN said or typed in the chat is never used, never shown, never sent, never
+    // logged. Checked before track(): the event log keeps only that a PIN was refused, never the digits.
+    if (looksLikePin(t) && (sheet?.type === "upi" || !!actContext().bill || /\bpin\b/i.test(t))) {
+      track({ type: "request", text: "[pin refused]", via: viaVoice ? "voice" : "typed" });
+      setPending(null);
+      voice.clear();
+      const line = "Type your PIN on the keypad. I never use a PIN said in the chat.";
+      push({ kind: "agent", text: line });
+      if (viaVoice) sayRef.current(line);
+      return;
+    }
     track({ type: "request", text: t, via: viaVoice ? "voice" : "typed" });
     setPending(null);
     lowTries.current = 0;
@@ -2088,6 +2179,28 @@ export default function Chat() {
     const askedSince = list.slice(cardAt + 1).some((m) => m.kind === "agent" && !!m.rid && /\?\s*$/.test(m.text));
     const lastCard = cardAt >= 0 && !askedSince ? list[cardAt] : undefined;
     const yes = isYes(t);
+
+    // Round 19: "pay", "pay with app A", "use B" while a bill is open does what the Pay tap does, at once.
+    // A folded or stale bill is priced again first; with no bill at all the words go to the agent.
+    const paying = payIntent(t);
+    if (paying) {
+      const plan = planAct({ kind: "pay", app: paying.app }, actContext());
+      if (plan.do === "pay" || plan.do === "reopen") {
+        push({ kind: "you", text: t, state: "sent" });
+        voice.clear();
+        setTrust(null);
+        if (plan.do === "pay") {
+          if (viaVoice) sayRef.current(plan.app ? `Opening UPI app ${plan.app}. Type your PIN on the keypad.` : "Choose your UPI app, then type your PIN.");
+          void pay(plan.billId, plan.app, "words");
+        } else {
+          const line = "Prices can change, so I've priced your bill again. Check the total, then say pay or tap Pay.";
+          push({ kind: "agent", text: line });
+          if (viaVoice) sayRef.current(line);
+          void reopenBill(plan.billId);
+        }
+        return;
+      }
+    }
 
 
     // Round 11: "not this one" / "hatao" refuses the pick in view (the open sheet's, else the best one);
@@ -2104,7 +2217,7 @@ export default function Chat() {
       }
     }
     // Round 11: a question about a dish on screen is answered next to that dish, not as a new request.
-    if ((trust || (live && !explore)) && looksLikeQuestion(t) && !isAdvisorAsk(t)) {
+    if ((trust || (live && !explore)) && looksLikeQuestion(t) && !isAdvisorAsk(t) && !ORDER_THIS.test(bare)) {
       voice.clear();
       const focus: ChatFocus | undefined = trust ? { optionId: trust.optionId } : undefined;
       const key = trust ? `sheet:${trust.optionId}` : undefined;
@@ -2130,8 +2243,10 @@ export default function Chat() {
       const shown = lists.flatMap((m) => visibleCards(m).map((c) => ({ m, c })));
       const open = shown.filter(({ m, c }) => c.optionId !== m.soldOutId);
       const sheetCard = trust ? open.find(({ m, c }) => m.id === trust.msgId && c.optionId === trust.optionId) : undefined;
-      const orderThis = /^(order( this| it| that)?( one)?( please)?|i'?ll (take|have) (this|it|that)( one)?|yes,? order (it|this)|this one)$/.test(bare);
-      if ((yes && (sheetCard || open.length === 1)) || (orderThis && open[0])) {
+      const orderThis = ORDER_THIS.test(bare);
+      // Round 19: a dish answer, close or mention since the list is what "this" means: the agent decides (its act).
+      const focusSince = list.slice(cardAt + 1).some((m) => m.kind === "dish" || m.kind === "close" || m.kind === "mention");
+      if ((yes && (sheetCard || open.length === 1)) || (orderThis && (sheetCard || (open[0] && !focusSince)))) {
         const hit = sheetCard ?? open[0]!;
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
@@ -2166,6 +2281,10 @@ export default function Chat() {
 
   onVoiceResultRef.current = (r: VoiceResult) => {
     quietSince.current = Date.now();
+    // Round 19: the UPI sheet is open: voice never hears or sends anything there (the PIN is typed).
+    if (sheet?.type === "upi") return void voice.clear();
+    // A PIN said out loud is never shown (not even as "heard") and never asked back ("Did you say…?").
+    if (looksLikePin(r.text)) return handleWords(r.text, true);
     if (r.text) setHeardLine(r.text);
     if (r.offline) track({ type: "voice", phase: "error", detail: "offline" });
     else track({ type: "voice", phase: "result", confidence: r.confidence });
@@ -2428,7 +2547,9 @@ export default function Chat() {
     const rows = vis.slice(1);
     const line = m.line ?? headlineOf(i);
     const heroGroup = hero ? cardGroupOf(hero) : undefined;
-    const guarantee = heroGroup ? partyLine(heroGroup, mealOf(m.ask)) : promiseLine(vis);
+    // Round 19: every count on the answer covers what is on screen now, its "Show more" rows included.
+    const under = batchCardsUnder(i);
+    const guarantee = heroGroup ? partyLine(heroGroup, mealOf(m.ask)) : promiseLine([...vis, ...under]);
     const askChips = isLive ? (m.askChips ?? (dismissStreak >= 2 ? DISMISS_ASK : undefined)) : undefined;
     return (
       <div className="adv">
@@ -2461,7 +2582,8 @@ export default function Chat() {
         )}
         {rows.length > 0 && (
           <>
-            <p className="adv-or">{rows.length} more</p>
+            {/* Round 19: counts every other pick on screen now, its "Show more" rows included ("2", then "5"). */}
+            <p className="adv-or">{otherPicksLabel(rows.length + under.length)}</p>
             <div className="adv-rows">{rows.map(row)}</div>
           </>
         )}
@@ -2482,7 +2604,19 @@ export default function Chat() {
       </div>
     );
   }
-  /** §5: "Show 3 more" (or "Show N more" from the answer's own hidden cards); after 9 shown it asks what's off. */
+  /** Round 19: the cards shown in this answer's "Show more" batches (the rows appended under it). */
+  function batchCardsUnder(i: number): OptionCard[] {
+    const m = msgs[i] as OptionsMsg;
+    const out: OptionCard[] = [];
+    for (let j = i + 1; j < msgs.length; j++) {
+      const x = msgs[j]!;
+      if (x.kind !== "options") continue;
+      if (!x.batch) break;
+      if (!m.threadId || !x.threadId || x.threadId === m.threadId) out.push(...visibleCards(x));
+    }
+    return out;
+  }
+  /** §5: "Show 3 more burgers" (what one tap adds, from the answer's own hidden cards first); after 9 shown it asks what's off. */
   function moreButton(i: number) {
     if (!live || i !== lastBatch || explore) return null;
     if (live.ended || (live.count && live.count !== 3) || (live.onePick && (live.shown ?? 1) < 2)) return null;
@@ -2497,7 +2631,7 @@ export default function Chat() {
       );
     return (
       <button type="button" className="adv-more" disabled={busy} onClick={() => showMore(live)}>
-        {hidden ? `Show ${Math.min(3, hidden)} more` : "Show 3 more"}
+        {showMoreLabel(hidden ? Math.min(3, hidden) : 3, thread?.noun)}
       </button>
     );
   }
@@ -2631,8 +2765,8 @@ export default function Chat() {
         {voiceBarOn ? (
           <VoiceBar
             state={barState}
-            heard={barState === "thinking" ? heardLine : voice.final}
-            interim={voice.interim}
+            heard={maskPin(barState === "thinking" ? heardLine : voice.final)}
+            interim={maskPin(voice.interim)}
             line={barState === "speaking" ? sayingLine : pausedLine || "Tap Resume or the orb to talk"}
             onOrb={onBarOrb}
             onPause={onBarPause}
@@ -2830,7 +2964,7 @@ export default function Chat() {
         );
       })()}
 
-      {sheet?.type === "upi" && <UpiSheet payment={sheet.payment} onCancel={onUpiCancel} onResult={onUpiResult} />}
+      {sheet?.type === "upi" && <UpiSheet payment={sheet.payment} app={sheet.app} onCancel={onUpiCancel} onResult={onUpiResult} />}
       {sheet?.type === "learned" && (
         <LearnedSheet
           learned={learned}
@@ -2904,6 +3038,12 @@ function findCard(all: Msg[], optionId: string): { msgId: string; card: OptionCa
   }
   return undefined;
 }
+
+/**
+ * Round 19 (decision 0014): words that order the card in view. "Order this", "I'll take it", "okay, can you help
+ * me place the order", "let's go with this". Never pays: it opens the bill, exactly like the card's Order tap.
+ */
+const ORDER_THIS = /^((ok(ay)? )?(please )?(order|book)( this| it| that)?( one)?( for me)?( please)?|i'?ll (take|have) (this|it|that)( one)?|yes,? order (it|this)|this one|(ok(ay)? )?(can you |could you |please )?(help me )?(place|confirm) (the|this|my) order( for me)?( please)?|let'?s (go with|order) (this|it|that)( one)?|go (with|for|ahead with) (this|it|that)( one)?)$/;
 
 const MORE_WORDS = /\b(more|aur|else|other options|others)\b/i;
 

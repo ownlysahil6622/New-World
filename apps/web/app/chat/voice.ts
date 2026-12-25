@@ -3,6 +3,7 @@
 // Mic is on only while listening. No audio is stored or sent by us (the browser's own
 // recogniser may use its vendor's service; that is the browser's, not ours).
 import { useCallback, useEffect, useRef, useState } from "react";
+import { endOfTurnMs } from "./turnend";
 
 // ---------- Minimal Web Speech types (not in lib.dom for every TS version) ----------
 interface SRAlternative {
@@ -58,7 +59,9 @@ export interface VoiceResult {
 }
 
 const DENIED_KEY = "nw.mic.denied";
-const SILENCE_MS = 1400; // --nw-silence-end
+// Round 19: the end-of-turn pause is endOfTurnMs (turnend.ts): 1.8 s, or 3 s after an unfinished word.
+/** Phones end an utterance on their own after a short pause; the turn is carried over this many restarts at most. */
+const MAX_CARRY = 4;
 const FIRST_WORD_MS = 6000; // tap mode with no speech at all: give up quietly
 
 /** Phones and tablets: one mic user at a time, and continuous recognition is unreliable. */
@@ -89,6 +92,13 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   const finalText = useRef("");
   const interimText = useRef("");
   const conf = useRef<number | undefined>(undefined);
+  /** Round 19: words heard in earlier utterances of this same turn (the browser ended one, we kept listening). */
+  const carried = useRef("");
+  const carriedConf = useRef<number | undefined>(undefined);
+  const carries = useRef(0);
+  /** The turn was ended by us (silence timer, stop): deliver. Otherwise the browser ended it on its own. */
+  const byUs = useRef(false);
+  const lastHeard = useRef(0);
   const silence = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const meter = useRef<{ stop: () => void } | null>(null);
   const cb = useRef(opts);
@@ -103,8 +113,14 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   const armSilence = useCallback((ms: number) => {
     clearTimeout(silence.current);
     if (mode.current !== "tap") return;
-    silence.current = setTimeout(() => rec.current?.stop(), ms);
+    silence.current = setTimeout(() => {
+      byUs.current = true;
+      rec.current?.stop();
+    }, ms);
   }, []);
+
+  /** Everything heard in this turn so far, carried utterances first. */
+  const heardSoFar = () => [carried.current, finalText.current, interimText.current].filter(Boolean).join(" ").trim();
 
   const stopMeter = () => {
     meter.current?.stop();
@@ -162,63 +178,24 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
       if (!Ctor || rec.current) return;
       // Inside the tap: lets the phone speak our reply later (mobile needs a gesture first).
       primeSpeech();
-      const r = new Ctor();
-      r.lang = LANG_CODE[cb.current.lang];
-      // Continuous mode repeats words and stops early on phones; one utterance per tap there.
-      r.continuous = !isMobile();
-      r.interimResults = true;
-      r.maxAlternatives = 1;
       mode.current = m;
       cancelled.current = false;
       offline.current = false;
+      byUs.current = false;
+      carried.current = "";
+      carriedConf.current = undefined;
+      carries.current = 0;
       finalText.current = "";
       interimText.current = "";
       conf.current = undefined;
       setInterim("");
       setFinal("");
 
-      r.onresult = (e) => {
-        let fin = "";
-        let mid = "";
-        let low: number | undefined;
-        for (let i = 0; i < e.results.length; i++) {
-          const res = e.results[i]!;
-          const alt = res[0];
-          if (!alt) continue;
-          if (res.isFinal) {
-            fin += alt.transcript;
-            if (alt.confidence > 0) low = low === undefined ? alt.confidence : Math.min(low, alt.confidence);
-          } else mid += alt.transcript;
-        }
-        finalText.current = fin.trim();
-        interimText.current = mid.trim();
-        conf.current = low;
-        setFinal(finalText.current);
-        setInterim(interimText.current);
-        armSilence(SILENCE_MS);
-      };
-      r.onerror = (e) => {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-          sessionStorage.setItem(DENIED_KEY, "1");
-          setSupport("denied");
-          cancelled.current = true;
-        } else if (e.error === "audio-capture") {
-          // No microphone on this device: typing becomes the input.
-          setSupport("unsupported");
-          cancelled.current = true;
-        } else if (e.error === "network") {
-          offline.current = true;
-        } else if (e.error === "aborted") {
-          cancelled.current = true;
-        }
-      };
-      r.onend = () => {
-        clearTimeout(silence.current);
+      const finish = () => {
         stopMeter();
-        rec.current = null;
         setListening(false);
         vibrate();
-        const text = [finalText.current, interimText.current].filter(Boolean).join(" ").trim();
+        const text = heardSoFar();
         if (!cancelled.current && text) {
           cb.current.onResult({ text, confidence: conf.current, offline: offline.current || !navigator.onLine });
         } else if (!cancelled.current && offline.current) {
@@ -230,13 +207,86 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
           if (!cancelled.current) cb.current.onQuiet?.();
         }
       };
-      rec.current = r;
-      try {
-        r.start();
-      } catch {
-        rec.current = null;
-        return;
-      }
+
+      /** One recognition session. A turn is one or more of them (phones end each utterance on a short pause). */
+      const open = (): boolean => {
+        const r = new Ctor();
+        r.lang = LANG_CODE[cb.current.lang];
+        // Continuous mode repeats words and stops early on phones; one utterance per session there.
+        r.continuous = !isMobile();
+        r.interimResults = true;
+        r.maxAlternatives = 1;
+
+        r.onresult = (e) => {
+          let fin = "";
+          let mid = "";
+          let low = carriedConf.current;
+          for (let i = 0; i < e.results.length; i++) {
+            const res = e.results[i]!;
+            const alt = res[0];
+            if (!alt) continue;
+            if (res.isFinal) {
+              fin += alt.transcript;
+              if (alt.confidence > 0) low = low === undefined ? alt.confidence : Math.min(low, alt.confidence);
+            } else mid += alt.transcript;
+          }
+          finalText.current = fin.trim();
+          interimText.current = mid.trim();
+          conf.current = low;
+          lastHeard.current = Date.now();
+          setFinal([carried.current, finalText.current].filter(Boolean).join(" "));
+          setInterim(interimText.current);
+          // Round 19: wait longer when the sentence is clearly unfinished ("biryani under", "something with").
+          armSilence(endOfTurnMs(heardSoFar()));
+        };
+        r.onerror = (e) => {
+          if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+            sessionStorage.setItem(DENIED_KEY, "1");
+            setSupport("denied");
+            cancelled.current = true;
+          } else if (e.error === "audio-capture") {
+            // No microphone on this device: typing becomes the input.
+            setSupport("unsupported");
+            cancelled.current = true;
+          } else if (e.error === "network") {
+            offline.current = true;
+          } else if (e.error === "aborted") {
+            cancelled.current = true;
+          }
+        };
+        r.onend = () => {
+          clearTimeout(silence.current);
+          rec.current = null;
+          const text = heardSoFar();
+          // Round 19: the browser ended the utterance itself (phones do after ~1 s), not our pause and not a tap.
+          // The turn is not over until the customer has been quiet for the full end-of-turn pause: keep listening.
+          if (!cancelled.current && !byUs.current && !offline.current && text && carries.current < MAX_CARRY) {
+            const wait = endOfTurnMs(text) - (Date.now() - lastHeard.current);
+            if (wait > 250) {
+              carried.current = text;
+              carriedConf.current = conf.current;
+              finalText.current = "";
+              interimText.current = "";
+              carries.current += 1;
+              if (open()) {
+                armSilence(wait);
+                return;
+              }
+            }
+          }
+          finish();
+        };
+        rec.current = r;
+        try {
+          r.start();
+        } catch {
+          rec.current = null;
+          return false;
+        }
+        return true;
+      };
+
+      if (!open()) return;
       setListening(true);
       vibrate();
       armSilence(firstWordMs);
@@ -248,6 +298,7 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   /** Ends the turn and sends what was heard. */
   const stop = useCallback(() => {
     clearTimeout(silence.current);
+    byUs.current = true;
     rec.current?.stop();
   }, []);
 
@@ -262,7 +313,10 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
     (m: TalkMode) => {
       mode.current = m;
       if (m === "hold") clearTimeout(silence.current);
-      else armSilence(finalText.current || interimText.current ? SILENCE_MS : FIRST_WORD_MS);
+      else {
+        const heard = heardSoFar();
+        armSilence(heard ? endOfTurnMs(heard) : FIRST_WORD_MS);
+      }
     },
     [armSilence],
   );

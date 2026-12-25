@@ -109,7 +109,7 @@ export function BillSheet({
   state: ConfirmState;
   previousTotalPaise?: number;
   comparePaise?: number;
-  /** Opened by a spoken yes: adds "You said yes. Check and tap to pay." */
+  /** Opened by voice (a yes, or "help me place this order"): adds "Opened by voice. Check, then say pay or tap Pay." */
   byVoice?: boolean;
   /** Bumped each time a spoken yes lands on this card: pulses Pay once. Never pays. */
   pulse?: number;
@@ -137,7 +137,7 @@ export function BillSheet({
               <span aria-hidden="true">✕</span>
             </button>
           </div>
-          {byVoice && <p className="t-label bill__voice">You said yes. Check and tap to pay.</p>}
+          {byVoice && <p className="t-label bill__voice">Opened by voice. Check, then say pay or tap Pay.</p>}
           {/* Round 12 §4.8: the total once, big; then where; then what makes it up; then the proof. */}
           <p className="t-caption ink3 num bill__from">
             {card.restaurant.name} · {etaRange(card.eta)}

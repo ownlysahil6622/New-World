@@ -35,15 +35,8 @@ export interface ThreadView {
 /** The reply as round 13 reads it. `kind` is optional: an agent may say what kind of reply it is. */
 export type Reply13 = AgentReply & { kind?: string };
 
-/** "biryani" -> "biryanis", "thali" -> "thalis", "dish" -> "dishes". Lower case; "picks" when unknown. */
-export function plural(noun: string | undefined, n: number): string {
-  const w = (noun ?? "").trim().toLowerCase();
-  if (!w) return n === 1 ? "pick" : "picks";
-  if (n === 1) return w;
-  if (/s$/.test(w)) return w;
-  if (/(ch|sh|x)$/.test(w)) return `${w}es`;
-  return `${w}s`;
-}
+// Round 19: plural lives in counts.ts (pure, unit-tested); re-exported for older imports.
+export { plural } from "./counts";
 
 export function facetLabel(f: string | { label: string }): string {
   return typeof f === "string" ? f : f.label;
