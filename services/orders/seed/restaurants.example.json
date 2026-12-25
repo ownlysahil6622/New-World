@@ -5,8 +5,8 @@
     {
       "id": "rst_example-andhra-kitchen",
       "name": "Example Andhra Kitchen",
-      "area": "Indiranagar",
-      "location": { "lat": 12.9719, "lng": 77.6412 },
+      "area": "Koramangala",
+      "location": { "lat": 12.9333, "lng": 77.6201 },
       "cuisines": ["andhra", "biryani"],
       "prepTimeMinutes": 18,
       "packagingFeeRupees": 20,

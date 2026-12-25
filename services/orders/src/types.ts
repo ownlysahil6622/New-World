@@ -71,7 +71,7 @@ export interface SeedRestaurant {
   /** Stable id, "rst_" + kebab slug, e.g. "rst_meghana-style-biryani". */
   id: string;
   name: string;
-  /** Bengaluru neighbourhood, e.g. "Indiranagar". */
+  /** Bengaluru neighbourhood. Round 15: always "Koramangala". */
   area: string;
   location: LatLng;
   cuisines: string[]; // lowercase, e.g. ["biryani", "andhra"]
@@ -202,7 +202,7 @@ export interface Dish {
 export interface Address {
   label: string; // "Home", "Office"
   line: string; // "12, 4th Cross, HAL 2nd Stage"
-  area: string; // "Indiranagar"
+  area: string; // "Koramangala"
   location: LatLng;
 }
 

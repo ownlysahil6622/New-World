@@ -5,10 +5,10 @@
     {
       "id": "rst_tulsi-tiffin-room",
       "name": "Tulsi Tiffin Room",
-      "area": "Jayanagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9308,
-        "lng": 77.5838
+        "lat": 12.9397,
+        "lng": 77.6127
       },
       "cuisines": [
         "south indian"
@@ -19,7 +19,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "South Indian in Jayanagar.",
+      "blurb": "South Indian in Koramangala.",
       "rating": 4.2,
       "ratingCount": 8810,
       "onTimePct": 93,
@@ -41,7 +41,7 @@
           "dishId": "dsh_tt-rava-idli",
           "name": "Arjun G.",
           "stars": 4,
-          "text": "The sagu with the Rava Idli was a nice change from sambar. Delivery to Electronic City took a while."
+          "text": "The sagu with the Rava Idli was a nice change from sambar. Delivery to my office took a while."
         }
       ],
       "dishes": [
@@ -820,10 +820,10 @@
     {
       "id": "rst_sarson-dhaba",
       "name": "Sarson Dhaba House",
-      "area": "Indiranagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9719,
-        "lng": 77.6412
+        "lat": 12.927,
+        "lng": 77.6341
       },
       "cuisines": [
         "north indian",
@@ -835,7 +835,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "North Indian, Punjabi in Indiranagar.",
+      "blurb": "North Indian, Punjabi in Koramangala.",
       "rating": 4.5,
       "ratingCount": 5890,
       "onTimePct": 92,
@@ -1271,10 +1271,10 @@
     {
       "id": "rst_chilli-garlic-lane",
       "name": "Chilli Garlic Lane",
-      "area": "HSR Layout",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9116,
-        "lng": 77.6474
+        "lat": 12.9343,
+        "lng": 77.6276
       },
       "cuisines": [
         "indo-chinese",
@@ -1286,7 +1286,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Indo-Chinese, Chinese in HSR Layout.",
+      "blurb": "Indo-Chinese, Chinese in Koramangala.",
       "rating": 4.4,
       "ratingCount": 4180,
       "onTimePct": 95,
@@ -1708,10 +1708,10 @@
     {
       "id": "rst_gongura-garden",
       "name": "Gongura Garden",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9698,
-        "lng": 77.75
+        "lat": 12.9315,
+        "lng": 77.6349
       },
       "cuisines": [
         "andhra"
@@ -1722,7 +1722,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Andhra in Whitefield.",
+      "blurb": "Andhra in Koramangala.",
       "rating": 4.4,
       "ratingCount": 7650,
       "onTimePct": 87,
@@ -2502,10 +2502,10 @@
     {
       "id": "rst_field-and-fork",
       "name": "Field & Fork Bowls",
-      "area": "HSR Layout",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9143,
-        "lng": 77.6447
+        "lat": 12.9279,
+        "lng": 77.6333
       },
       "cuisines": [
         "healthy",
@@ -2518,7 +2518,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Healthy, Salads, Bowls in HSR Layout.",
+      "blurb": "Healthy, Salads, Bowls in Koramangala.",
       "rating": 4.6,
       "ratingCount": 3080,
       "onTimePct": 94,
@@ -2921,10 +2921,10 @@
     {
       "id": "rst_ember-dough",
       "name": "Ember Dough Pizza",
-      "area": "Indiranagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9746,
-        "lng": 77.6385
+        "lat": 12.9285,
+        "lng": 77.6347
       },
       "cuisines": [
         "pizza",
@@ -2936,7 +2936,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Pizza, Italian in Indiranagar.",
+      "blurb": "Pizza, Italian in Koramangala.",
       "rating": 4.1,
       "ratingCount": 8150,
       "onTimePct": 91,
@@ -3351,10 +3351,10 @@
     {
       "id": "rst_little-jaggery",
       "name": "Little Jaggery Desserts",
-      "area": "Jayanagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9335,
-        "lng": 77.5811
+        "lat": 12.9396,
+        "lng": 77.6219
       },
       "cuisines": [
         "desserts",
@@ -3366,7 +3366,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Desserts, Indian Sweets in Jayanagar.",
+      "blurb": "Desserts, Indian Sweets in Koramangala.",
       "rating": 4.1,
       "ratingCount": 6250,
       "onTimePct": 86,
@@ -3376,7 +3376,7 @@
           "dishId": "dsh_lj-kulfi",
           "name": "Neha J.",
           "stars": 5,
-          "text": "The Malai Kulfi was dense and creamy, lots of pistachio. Came in under thirty minutes to HSR."
+          "text": "The Malai Kulfi was dense and creamy, lots of pistachio. Came in under thirty minutes to my flat."
         },
         {
           "dishId": "dsh_lj-fruit-bowl",
@@ -3758,10 +3758,10 @@
     {
       "id": "rst_saatvik-thali",
       "name": "Saatvik Thali Ghar",
-      "area": "Basavanagudi",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9422,
-        "lng": 77.5755
+        "lat": 12.93,
+        "lng": 77.6303
       },
       "cuisines": [
         "gujarati",
@@ -3774,7 +3774,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Gujarati, Rajasthani, Jain in Basavanagudi.",
+      "blurb": "Gujarati, Rajasthani, Jain in Koramangala.",
       "rating": 4.5,
       "ratingCount": 7230,
       "onTimePct": 95,
@@ -4163,10 +4163,10 @@
     {
       "id": "rst_karavali-catch",
       "name": "Karavali Catch",
-      "area": "Malleshwaram",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0035,
-        "lng": 77.571
+        "lat": 12.9384,
+        "lng": 77.6151
       },
       "cuisines": [
         "mangalorean",
@@ -4179,7 +4179,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Mangalorean, Coastal, Seafood in Malleshwaram.",
+      "blurb": "Mangalorean, Coastal, Seafood in Koramangala.",
       "rating": 4,
       "ratingCount": 3660,
       "onTimePct": 88,
@@ -4550,10 +4550,10 @@
     {
       "id": "rst_seekh-and-sigri",
       "name": "Seekh & Sigri",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9725,
-        "lng": 77.7473
+        "lat": 12.9275,
+        "lng": 77.6284
       },
       "cuisines": [
         "north indian",
@@ -4566,7 +4566,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "North Indian, Kebabs, Mughlai in Whitefield.",
+      "blurb": "North Indian, Kebabs, Mughlai in Koramangala.",
       "rating": 4.3,
       "ratingCount": 8270,
       "onTimePct": 97,
@@ -4951,10 +4951,10 @@
     {
       "id": "rst_chatpata-gali",
       "name": "Chatpata Gali",
-      "area": "JP Nagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9077,
-        "lng": 77.5851
+        "lat": 12.9319,
+        "lng": 77.6212
       },
       "cuisines": [
         "street food",
@@ -4966,7 +4966,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Street Food, Chaat in JP Nagar.",
+      "blurb": "Street Food, Chaat in Koramangala.",
       "rating": 4.2,
       "ratingCount": 9290,
       "onTimePct": 85,
@@ -4976,7 +4976,7 @@
           "dishId": "dsh_cp-pani-puri",
           "name": "Akash K.",
           "stars": 5,
-          "text": "The Pani Puri brought back evenings at VV Puram food street. Bookmarking this place."
+          "text": "The Pani Puri brought back evenings at my college canteen. Bookmarking this place."
         },
         {
           "dishId": "dsh_cp-chole-bhature",
@@ -5349,10 +5349,10 @@
     {
       "id": "rst_lemongrass-lane",
       "name": "Lemongrass Lane",
-      "area": "Hebbal",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0358,
-        "lng": 77.597
+        "lat": 12.9392,
+        "lng": 77.6298
       },
       "cuisines": [
         "thai",
@@ -5364,7 +5364,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Thai, Pan-Asian in Hebbal.",
+      "blurb": "Thai, Pan-Asian in Koramangala.",
       "rating": 4.1,
       "ratingCount": 3530,
       "onTimePct": 85,
@@ -5777,10 +5777,10 @@
     {
       "id": "rst_daybreak-kitchen",
       "name": "Daybreak Kitchen",
-      "area": "Bellandur",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.926,
-        "lng": 77.6762
+        "lat": 12.9326,
+        "lng": 77.6321
       },
       "cuisines": [
         "cafe",
@@ -5793,7 +5793,7 @@
         "open": "00:00",
         "close": "00:00"
       },
-      "blurb": "Cafe, Breakfast, Continental in Bellandur.",
+      "blurb": "Cafe, Breakfast, Continental in Koramangala.",
       "rating": 4.5,
       "ratingCount": 6560,
       "onTimePct": 89,
@@ -6191,10 +6191,10 @@
     {
       "id": "rst_ragi-mudde-mane",
       "name": "Ragi Mudde Mane",
-      "area": "Basavanagudi",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9445,
-        "lng": 77.5731
+        "lat": 12.9319,
+        "lng": 77.6199
       },
       "cuisines": [
         "karnataka",
@@ -6921,10 +6921,10 @@
     {
       "id": "rst_kambli-udupi-upahara",
       "name": "Kambli Udupi Upahara",
-      "area": "Malleshwaram",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0047,
-        "lng": 77.5693
+        "lat": 12.9312,
+        "lng": 77.6212
       },
       "cuisines": [
         "udupi",
@@ -6952,7 +6952,7 @@
           "dishId": "dsh_kuu-medu-vada-2",
           "name": "Siddharth P.",
           "stars": 3,
-          "text": "The Medu Vada stayed crisp all the way to Jayanagar. Came very late and not very warm."
+          "text": "The Medu Vada stayed crisp all the way to my door. Came very late and not very warm."
         },
         {
           "dishId": "dsh_kuu-plain-dosa",
@@ -7691,10 +7691,10 @@
     {
       "id": "rst_kalpasi-house",
       "name": "Kalpasi House",
-      "area": "Jayanagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9271,
-        "lng": 77.5862
+        "lat": 12.9376,
+        "lng": 77.6294
       },
       "cuisines": [
         "chettinad",
@@ -9178,10 +9178,10 @@
     {
       "id": "rst_shorshe-bari",
       "name": "Shorshe Bari",
-      "area": "HSR Layout",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9139,
-        "lng": 77.6402
+        "lat": 12.9282,
+        "lng": 77.6283
       },
       "cuisines": [
         "bengali"
@@ -9910,10 +9910,10 @@
     {
       "id": "rst_susegad-shack",
       "name": "Susegad Shack",
-      "area": "Indiranagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9782,
-        "lng": 77.6418
+        "lat": 12.9281,
+        "lng": 77.6194
       },
       "cuisines": [
         "goan",
@@ -10581,10 +10581,10 @@
     {
       "id": "rst_chinar-wazwan",
       "name": "Chinar Wazwan",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9688,
-        "lng": 77.7496
+        "lat": 12.9292,
+        "lng": 77.6136
       },
       "cuisines": [
         "kashmiri",
@@ -11289,10 +11289,10 @@
     {
       "id": "rst_awadh-dastarkhan",
       "name": "Awadh Dastarkhan",
-      "area": "Indiranagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9698,
-        "lng": 77.6366
+        "lat": 12.9268,
+        "lng": 77.6315
       },
       "cuisines": [
         "awadhi",
@@ -12020,10 +12020,10 @@
     {
       "id": "rst_champaran-chulha",
       "name": "Champaran Chulha",
-      "area": "Bellandur",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9285,
-        "lng": 77.6791
+        "lat": 12.9322,
+        "lng": 77.6232
       },
       "cuisines": [
         "bihari"
@@ -12044,7 +12044,7 @@
           "dishId": "dsh_cpc-mutton-kebab-bihari",
           "name": "Divya R.",
           "stars": 5,
-          "text": "Mutton in the Mutton Kebab Bihari was soft, no chewy bits. Delivery to Malleshwaram was quick."
+          "text": "Mutton in the Mutton Kebab Bihari was soft, no chewy bits. Delivery to my block was quick."
         },
         {
           "dishId": "dsh_cpc-bihari-dawat-for-two",
@@ -12719,10 +12719,10 @@
     {
       "id": "rst_misal-katta",
       "name": "Misal Katta",
-      "area": "JP Nagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9058,
-        "lng": 77.5869
+        "lat": 12.9391,
+        "lng": 77.6348
       },
       "cuisines": [
         "maharashtrian",
@@ -13475,10 +13475,10 @@
     {
       "id": "rst_farsan-pet",
       "name": "Farsan Pet",
-      "area": "Basavanagudi",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9419,
-        "lng": 77.5778
+        "lat": 12.9372,
+        "lng": 77.6232
       },
       "cuisines": [
         "gujarati",
@@ -14226,10 +14226,10 @@
     {
       "id": "rst_marwar-rasoi",
       "name": "Marwar Rasoi",
-      "area": "Malleshwaram",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0071,
-        "lng": 77.5724
+        "lat": 12.9271,
+        "lng": 77.632
       },
       "cuisines": [
         "rajasthani",
@@ -14988,10 +14988,10 @@
     {
       "id": "rst_amritsari-tandoor",
       "name": "Amritsari Tandoor",
-      "area": "Hebbal",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0381,
-        "lng": 77.5952
+        "lat": 12.9388,
+        "lng": 77.6326
       },
       "cuisines": [
         "punjabi",
@@ -15772,10 +15772,10 @@
     {
       "id": "rst_roll-cabin",
       "name": "Roll Cabin",
-      "area": "Jayanagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9289,
-        "lng": 77.5807
+        "lat": 12.9341,
+        "lng": 77.6345
       },
       "cuisines": [
         "kolkata",
@@ -16506,10 +16506,10 @@
     {
       "id": "rst_kappa-and-karimeen",
       "name": "Kappa & Karimeen",
-      "area": "Bellandur",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9244,
-        "lng": 77.6727
+        "lat": 12.9265,
+        "lng": 77.6322
       },
       "cuisines": [
         "kerala",
@@ -17240,10 +17240,10 @@
     {
       "id": "rst_konkan-tide",
       "name": "Konkan Tide",
-      "area": "Hebbal",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0322,
-        "lng": 77.5995
+        "lat": 12.9314,
+        "lng": 77.63
       },
       "cuisines": [
         "konkani",
@@ -18667,10 +18667,10 @@
     {
       "id": "rst_yak-and-barley",
       "name": "Yak & Barley",
-      "area": "JP Nagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9091,
-        "lng": 77.5824
+        "lat": 12.936,
+        "lng": 77.6166
       },
       "cuisines": [
         "tibetan",
@@ -18692,7 +18692,7 @@
           "dishId": "dsh_ynb-tibetan-breakfast",
           "name": "Sneha B.",
           "stars": 5,
-          "text": "Butter tea with the Tibetan Breakfast was salty and warming, like in the hills. Reached Whitefield in good shape."
+          "text": "Butter tea with the Tibetan Breakfast was salty and warming, like in the hills. Reached my office in good shape."
         },
         {
           "dishId": "dsh_ynb-kewa-datshi",
@@ -19378,10 +19378,10 @@
     {
       "id": "rst_red-lantern-wok",
       "name": "Red Lantern Wok",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9714,
-        "lng": 77.7538
+        "lat": 12.9382,
+        "lng": 77.6265
       },
       "cuisines": [
         "indo-chinese",
@@ -20143,10 +20143,10 @@
     {
       "id": "rst_kumo-bento",
       "name": "Kumo Bento",
-      "area": "Indiranagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9761,
-        "lng": 77.6435
+        "lat": 12.9344,
+        "lng": 77.6201
       },
       "cuisines": [
         "japanese",
@@ -20965,10 +20965,10 @@
     {
       "id": "rst_seoul-pocha",
       "name": "Seoul Pocha",
-      "area": "HSR Layout",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9104,
-        "lng": 77.6481
+        "lat": 12.9362,
+        "lng": 77.6227
       },
       "cuisines": [
         "korean"
@@ -21776,10 +21776,10 @@
     {
       "id": "rst_ha-long-bowl",
       "name": "Ha Long Bowl",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9663,
-        "lng": 77.7519
+        "lat": 12.9316,
+        "lng": 77.6178
       },
       "cuisines": [
         "vietnamese"
@@ -22493,10 +22493,10 @@
     {
       "id": "rst_zaatar-and-coal",
       "name": "Zaatar & Coal",
-      "area": "Bellandur",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9302,
-        "lng": 77.6745
+        "lat": 12.9254,
+        "lng": 77.6149
       },
       "cuisines": [
         "lebanese",
@@ -22519,7 +22519,7 @@
           "dishId": "dsh_zac-baba-ganoush",
           "name": "Meera D.",
           "stars": 5,
-          "text": "The Baba Ganoush was smoky and smooth, pita still soft. Will try more from their menu."
+          "text": "The Baba Ganoush was smoky and smooth, pita still soft. Recommending it to my team."
         },
         {
           "dishId": "dsh_zac-shish-taouk",
@@ -24035,10 +24035,10 @@
     {
       "id": "rst_smash-and-bun",
       "name": "Smash & Bun",
-      "area": "Indiranagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9734,
-        "lng": 77.6394
+        "lat": 12.9378,
+        "lng": 77.6241
       },
       "cuisines": [
         "burgers",
@@ -24800,10 +24800,10 @@
     {
       "id": "rst_stack-and-toast",
       "name": "Stack & Toast",
-      "area": "Hebbal",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0402,
-        "lng": 77.5934
+        "lat": 12.9332,
+        "lng": 77.6176
       },
       "cuisines": [
         "sandwiches",
@@ -24831,7 +24831,7 @@
           "dishId": "dsh_stt-chicken-club-sandwich",
           "name": "Harish R.",
           "stars": 5,
-          "text": "Shared the Chicken Club Sandwich with my brother, we both liked it. Ordered for my mother, she approved."
+          "text": "Shared the Chicken Club Sandwich with my brother, we both liked it. Tissues and a spoon included, small but nice."
         },
         {
           "dishId": "dsh_stt-mushroom-melt",
@@ -25550,10 +25550,10 @@
     {
       "id": "rst_little-fork-pasta",
       "name": "Little Fork Pasta",
-      "area": "Jayanagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9326,
-        "lng": 77.5851
+        "lat": 12.9335,
+        "lng": 77.6276
       },
       "cuisines": [
         "italian",
@@ -26307,10 +26307,10 @@
     {
       "id": "rst_benne-crust-iyengar-bakery",
       "name": "Benne Crust Iyengar Bakery",
-      "area": "Malleshwaram",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0026,
-        "lng": 77.5741
+        "lat": 12.9259,
+        "lng": 77.6263
       },
       "cuisines": [
         "bakery",
@@ -27056,10 +27056,10 @@
     {
       "id": "rst_grid-iron-waffles",
       "name": "Grid Iron Waffles",
-      "area": "HSR Layout",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9152,
-        "lng": 77.6428
+        "lat": 12.9379,
+        "lng": 77.616
       },
       "cuisines": [
         "waffles",
@@ -27816,10 +27816,10 @@
     {
       "id": "rst_cold-spoon-creamery",
       "name": "Cold Spoon Creamery",
-      "area": "JP Nagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9102,
-        "lng": 77.5893
+        "lat": 12.931,
+        "lng": 77.6267
       },
       "cuisines": [
         "ice cream",
@@ -28643,10 +28643,10 @@
     {
       "id": "rst_press-and-pour",
       "name": "Press & Pour",
-      "area": "Jayanagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9318,
-        "lng": 77.5795
+        "lat": 12.9357,
+        "lng": 77.6177
       },
       "cuisines": [
         "juices",
@@ -29409,10 +29409,10 @@
     {
       "id": "rst_green-grain-bowls",
       "name": "Green Grain Bowls",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9752,
-        "lng": 77.7461
+        "lat": 12.935,
+        "lng": 77.6331
       },
       "cuisines": [
         "healthy",
@@ -29435,7 +29435,7 @@
           "dishId": "dsh_ggb-burrito-bowl-vegan",
           "name": "Sneha K.",
           "stars": 4,
-          "text": "Guacamole with the Burrito Bowl was bright and fresh. Delivery to Bellandur took ages, food held up."
+          "text": "Guacamole with the Burrito Bowl was bright and fresh. Delivery took ages in the rain, food held up."
         },
         {
           "dishId": "dsh_ggb-overnight-oats",
@@ -30211,10 +30211,10 @@
     {
       "id": "rst_hasiru-donne-biryani",
       "name": "Hasiru Donne Biryani",
-      "area": "JP Nagar",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9037,
-        "lng": 77.5838
+        "lat": 12.9292,
+        "lng": 77.625
       },
       "cuisines": [
         "biryani",
@@ -31012,10 +31012,10 @@
     {
       "id": "rst_palar-valley-biryani",
       "name": "Palar Valley Biryani",
-      "area": "Hebbal",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0288,
-        "lng": 77.5917
+        "lat": 12.9313,
+        "lng": 77.619
       },
       "cuisines": [
         "biryani",
@@ -31847,10 +31847,10 @@
     {
       "id": "rst_siridhanya-millet-kitchen",
       "name": "Siridhanya Millet Kitchen",
-      "area": "Malleshwaram",
+      "area": "Koramangala",
       "location": {
-        "lat": 13.0058,
-        "lng": 77.5677
+        "lat": 12.9368,
+        "lng": 77.6158
       },
       "cuisines": [
         "millet",
@@ -31873,7 +31873,7 @@
           "dishId": "dsh_sdm-little-millet-bisi-bele-bath",
           "name": "Aisha A.",
           "stars": 5,
-          "text": "The Little Millet Bisi Bele Bath was soft with a good ghee aroma. Exactly as described on the menu."
+          "text": "The Little Millet Bisi Bele Bath was soft with a good ghee aroma. Best I have had in Bengaluru."
         },
         {
           "dishId": "dsh_sdm-ragi-mudde-with-soppu-saaru",
@@ -32589,10 +32589,10 @@
     {
       "id": "rst_benne-dose-darshini",
       "name": "Benne Dose Darshini",
-      "area": "Basavanagudi",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9404,
-        "lng": 77.5751
+        "lat": 12.9273,
+        "lng": 77.6163
       },
       "cuisines": [
         "south indian",
@@ -34256,10 +34256,10 @@
     {
       "id": "rst_tawa-tales-paratha",
       "name": "Tawa Tales Paratha",
-      "area": "Whitefield",
+      "area": "Koramangala",
       "location": {
-        "lat": 12.9649,
-        "lng": 77.7472
+        "lat": 12.9338,
+        "lng": 77.615
       },
       "cuisines": [
         "north indian",
@@ -34282,7 +34282,7 @@
           "dishId": "dsh_tvt-gobi-paratha",
           "name": "Pooja A.",
           "stars": 5,
-          "text": "A big blob of butter on the Gobi Paratha, no complaints. Best I have had in Jayanagar."
+          "text": "A big blob of butter on the Gobi Paratha, no complaints. Good enough to skip cooking this weekend."
         },
         {
           "dishId": "dsh_tvt-mutton-keema-paratha",
@@ -35094,8 +35094,8 @@
       "name": "Morning Ledger Café",
       "area": "Koramangala",
       "location": {
-        "lat": 12.9352,
-        "lng": 77.6245
+        "lat": 12.9312,
+        "lng": 77.6166
       },
       "cuisines": [
         "cafe",
@@ -39177,7 +39177,7 @@
           "dishId": "dsh_ttk-olan",
           "name": "Farah V.",
           "stars": 5,
-          "text": "Top value Olan. Better than most places in Koramangala."
+          "text": "Top value Olan. Came in under thirty minutes to my flat."
         },
         {
           "dishId": "dsh_ttk-prawn-moilee",
@@ -47168,7 +47168,7 @@
           "dishId": "dsh_slr-oyakodon",
           "name": "Deepa J.",
           "stars": 5,
-          "text": "The Oyakodon was well cooked. Good enough to skip cooking this weekend."
+          "text": "The Oyakodon was well cooked. Even my picky kid ate it."
         },
         {
           "dishId": "dsh_slr-prawn-tempura",
@@ -51031,7 +51031,7 @@
           "dishId": "dsh_tqc-black-bean-and-sweet-potato-tacos",
           "name": "Sneha K.",
           "stars": 5,
-          "text": "Beans in the Black Bean and Sweet Potato Tacos were creamy and well seasoned. Tastes homemade in the best way."
+          "text": "Beans in the Black Bean and Sweet Potato Tacos were creamy and well seasoned. Bookmarking this place."
         },
         {
           "dishId": "dsh_tqc-chicken-burrito",
@@ -51727,7 +51727,7 @@
           "dishId": "dsh_ffb-ragi-dosa-with-peanut-chutney",
           "name": "Neha C.",
           "stars": 4,
-          "text": "The Ragi Dosa with Peanut Chutney reminded me of a Basavanagudi morning. Could have used a little more seasoning."
+          "text": "The Ragi Dosa with Peanut Chutney reminded me of a lazy Sunday morning. Could have used a little more seasoning."
         },
         {
           "dishId": "dsh_ffb-egg-white-protein-bowl",
@@ -52498,7 +52498,7 @@
           "dishId": "dsh_sqz-watermelon-juice",
           "name": "Arjun S.",
           "stars": 5,
-          "text": "A little mint in the Watermelon Juice made it really refreshing. Still cold when it reached Hebbal."
+          "text": "A little mint in the Watermelon Juice made it really refreshing. Still cold when it reached my door."
         },
         {
           "dishId": "dsh_sqz-abc-juice",
@@ -53996,7 +53996,7 @@
           "dishId": "dsh_sjb-jain-rajasthani-thali",
           "name": "Rohan V.",
           "stars": 5,
-          "text": "Every item in the Jain Rajasthani Thali tasted different, no shared base gravy. Came in under thirty minutes to HSR."
+          "text": "Every item in the Jain Rajasthani Thali tasted different, no shared base gravy. Even better than I remembered."
         },
         {
           "dishId": "dsh_sjb-jain-khichdi-kadhi",
@@ -55629,7 +55629,7 @@
           "dishId": "dsh_ukt-chow-chow-bath",
           "name": "Kavya H.",
           "stars": 5,
-          "text": "Kesari in the Chow Chow Bath was not too sweet, good balance. Lovely food, lovely packing."
+          "text": "Kesari in the Chow Chow Bath was not too sweet, good balance. Fully satisfied, ordering again Friday."
         },
         {
           "dishId": "dsh_ukt-ghee-roast-dosa",
@@ -56497,7 +56497,7 @@
           "dishId": "dsh_ptj-aloo-paratha-breakfast-box",
           "name": "Harish S.",
           "stars": 5,
-          "text": "Good Aloo Paratha Breakfast Box for a slow Saturday morning. Delivery to Malleshwaram was quick."
+          "text": "Good Aloo Paratha Breakfast Box for a slow Saturday morning. Delivery to my block was quick."
         },
         {
           "dishId": "dsh_ptj-sarson-da-saag",
@@ -74748,7 +74748,7 @@
           "dishId": "dsh_xth-chicken-momo-soup",
           "name": "Sameer A.",
           "stars": 5,
-          "text": "The Chicken Momo Soup tasted homely, like a mess meal done well. Recommending it to my team."
+          "text": "The Chicken Momo Soup tasted homely, like a mess meal done well. Ordered for my mother, she approved."
         }
       ],
       "dishes": [
@@ -76119,7 +76119,7 @@
           "dishId": "dsh_xfr-gobi-manchurian-gravy-with-fried-rice",
           "name": "Pooja C.",
           "stars": 5,
-          "text": "The Gobi Manchurian Gravy with Fried Rice tasted fresh and well made. Reached Whitefield in good shape."
+          "text": "The Gobi Manchurian Gravy with Fried Rice tasted fresh and well made. Reached my office in good shape."
         },
         {
           "dishId": "dsh_xfr-veg-manchurian-balls-gravy",
@@ -79755,7 +79755,7 @@
           "dishId": "dsh_xhw-chicken-mee-goreng",
           "name": "Divya V.",
           "stars": 5,
-          "text": "The Chicken Mee Goreng was even better the next day for lunch. Best I have had in Jayanagar."
+          "text": "The Chicken Mee Goreng was even better the next day for lunch. Best I have had in Bengaluru."
         },
         {
           "dishId": "dsh_xhw-chicken-nasi-lemak",
@@ -84082,7 +84082,7 @@
           "dishId": "dsh_jfc-popcorn-chicken-large",
           "name": "Tanvi S.",
           "stars": 4,
-          "text": "Solid Popcorn Chicken Large for the money. Delivery to Electronic City took a while."
+          "text": "Solid Popcorn Chicken Large for the money. Delivery to my office took a while."
         }
       ],
       "dishes": [
@@ -86893,13 +86893,13 @@
           "dishId": "dsh_otb-bengali-veg-box",
           "name": "Sneha R.",
           "stars": 5,
-          "text": "The Bengali Veg Box is why I keep coming back to this place. Ekdum mast."
+          "text": "The Bengali Veg Box is why I keep coming back to this place. Better than most places in Koramangala."
         },
         {
           "dishId": "dsh_otb-jain-mini-thali",
           "name": "Shruti J.",
           "stars": 5,
-          "text": "The Jain Mini Thali was a winner. Even my picky kid ate it."
+          "text": "The Jain Mini Thali was a winner. Price matches the portion, happy."
         },
         {
           "dishId": "dsh_otb-paneer-butter-masala-box",
@@ -88961,7 +88961,7 @@
       "area": "Koramangala",
       "location": {
         "lat": 12.9339,
-        "lng": 77.6264
+        "lng": 77.6165
       },
       "cuisines": [
         "chai",

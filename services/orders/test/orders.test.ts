@@ -201,15 +201,30 @@ describe("quote", () => {
   });
 
   test("restaurants beyond 10 km cannot be ordered from and are not searched", () => {
-    const { svc } = setup();
-    // Gongura Garden is in Whitefield, about 18 km from Jayanagar.
-    throwsCode(() => svc.buildCart("cus_demo", "rst_gongura-garden", [{ dishId: "dsh_gg-andhra-meals", qty: 1 }]), "bad_request");
-    assert.ok(svc.searchMenu({ customerId: "cus_demo", limit: 50, text: "andhra" }).every((h) => h.distanceKm <= 10));
-    // Karavali Catch is 9.6 km from Koramangala: inside the 10 km radius.
-    const far = svc.searchMenu({ customerId: "cus_demo2", limit: 50, openNow: false }).concat(
-      svc.searchMenu({ customerId: "cus_demo2", limit: 50, openNow: false, text: "karavali" }),
+    // Round 15: every kitchen is in Koramangala, so the rule is tested with Ananya seeded outside it.
+    const livingAt = (lat: number, lng: number): SeedCustomersFile => ({
+      ...seedCustomers,
+      customers: seedCustomers.customers.map((c) => (c.id === "cus_demo" ? { ...c, address: { ...c.address, location: { lat, lng } } } : c)),
+    });
+    // Hebbal: 10.8-12.8 km from every kitchen. Nothing to order, nothing searched.
+    const far = createOrdersService({ now: () => T0, customers: livingAt(13.0358, 77.597) });
+    assert.throws(
+      () => far.buildCart("cus_demo", "rst_tulsi-tiffin-room", [{ dishId: "dsh_tt-idli-vada", qty: 1 }]),
+      (e: unknown) => e instanceof OrdersError && e.code === "bad_request" && /km away/.test(e.message),
     );
-    assert.ok(far.some((h) => h.restaurant.id === "rst_karavali-catch" && h.distanceKm > 7), "a restaurant 7-10 km away is searchable");
+    assert.equal(far.searchMenu({ customerId: "cus_demo", limit: 50, openNow: false }).length, 0);
+    // Malleshwaram: 8.4-10.9 km. Kitchens 7-10 km away are searchable; the ones past 10 km are not.
+    const edge = createOrdersService({ now: () => T0, customers: livingAt(13.0035, 77.571) });
+    const hits = edge.searchMenu({ customerId: "cus_demo", limit: 50, openNow: false });
+    assert.ok(hits.length > 0 && hits.every((h) => h.distanceKm <= 10));
+    assert.ok(hits.some((h) => h.distanceKm > 7), "a restaurant 7-10 km away is searchable");
+    const outside = edge.listRestaurants("cus_demo").filter((r) => !r.inRange);
+    assert.ok(outside.length > 0 && outside.every((r) => r.distanceKm > 10));
+    const o = seedRestaurants.restaurants.find((r) => r.id === outside[0]!.restaurant.id)!;
+    assert.throws(
+      () => edge.buildCart("cus_demo", o.id, [{ dishId: o.dishes.find((d) => d.available !== false)!.id, qty: 1 }]),
+      (e: unknown) => e instanceof OrdersError && e.code === "bad_request" && /km away/.test(e.message),
+    );
   });
 });
 
@@ -556,10 +571,10 @@ test("createCustomer: empty history, honest filters (Jain, vegan) and a fast dem
   let t = T0;
   const svc = createOrdersService({ now: () => t });
   const areas = svc.listAreas();
-  assert.ok(areas.some((a) => a.area === "Indiranagar"));
+  assert.deepEqual(areas.map((a) => a.area), ["Koramangala"], "round 15: one area");
   assert.throws(() => svc.createCustomer({ area: "Mars", diet: "veg", allergens: [], spiceLevel: 2 }), OrdersError);
 
-  const c = svc.createCustomer({ name: " Sahil ", area: "Indiranagar", diet: "non_veg", allergens: ["peanut"], spiceLevel: 3 });
+  const c = svc.createCustomer({ name: " Sahil ", area: "Koramangala", diet: "non_veg", allergens: ["peanut"], spiceLevel: 3 });
   assert.equal(c.name, "Sahil");
   assert.equal(c.orderHistory.length, 0);
   assert.deepEqual(svc.getUsuals(c.id), []);
@@ -567,18 +582,19 @@ test("createCustomer: empty history, honest filters (Jain, vegan) and a fast dem
   assert.ok(hits.some((h) => h.dish.diet === "non_veg"), "non-veg customer sees non-veg");
   assert.ok(hits.every((h) => !h.dish.allergens.includes("peanut")));
 
-  const jain = svc.createCustomer({ area: "Basavanagudi", diet: "non_veg", jain: true, allergens: [], spiceLevel: 1 });
+  const jain = svc.createCustomer({ area: "Koramangala", diet: "non_veg", jain: true, allergens: [], spiceLevel: 1 });
   assert.equal(jain.tasteProfile.diet, "veg", "Jain is vegetarian");
   const jh = svc.searchMenu({ customerId: jain.id, limit: 50 });
   assert.ok(jh.length > 0 && jh.every((h) => h.dish.jain));
 
-  const vegan = svc.createCustomer({ area: "HSR Layout", diet: "veg", vegan: true, allergens: [], spiceLevel: 2 });
+  const vegan = svc.createCustomer({ area: "Koramangala", diet: "veg", vegan: true, allergens: [], spiceLevel: 2 });
   for (const h of svc.searchMenu({ customerId: vegan.id, limit: 50 }))
     assert.ok(h.dish.diet === "veg" && !h.dish.allergens.includes("dairy") && !h.dish.allergens.includes("egg"));
 
   const moved = svc.updateCustomer(c.id, { area: "Koramangala", name: "" });
   assert.equal(moved.address.area, "Koramangala");
   assert.equal(moved.name, "You");
+  assert.throws(() => svc.updateCustomer(c.id, { area: "Indiranagar" }), OrdersError, "round 15: Koramangala only");
 
   // Fast demo speed: an order is delivered in about a minute.
   const hit = svc.searchMenu({ customerId: c.id, limit: 1 })[0]!;
@@ -593,7 +609,7 @@ test("createCustomer: empty history, honest filters (Jain, vegan) and a fast dem
 
 test("review r3: pay re-checks the profile; budget can be cleared; old snapshots gain new seed customers", () => {
   const svc = createOrdersService({ now: () => T0 });
-  const c = svc.createCustomer({ area: "Indiranagar", diet: "non_veg", allergens: [], spiceLevel: 2, usualBudgetPerPersonPaise: 40000 });
+  const c = svc.createCustomer({ area: "Koramangala", diet: "non_veg", allergens: [], spiceLevel: 2, usualBudgetPerPersonPaise: 40000 });
   const hit = svc.searchMenu({ customerId: c.id, limit: 50 }).find((h) => h.dish.allergens.includes("dairy"))!;
   const q = svc.quote(svc.buildCart(c.id, hit.restaurant.id, [{ dishId: hit.dish.id, qty: 1 }]).id);
   const { order } = svc.placeOrder(q.id);

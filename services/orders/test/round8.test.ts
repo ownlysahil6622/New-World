@@ -15,7 +15,7 @@ import { summarizeMetrics, type TrackEvent } from "../../../apps/web/lib/track.t
 
 const T0 = Date.parse("2026-12-23T13:00:00.000Z"); // 18:30 IST
 const MIN = 60_000;
-const ME = "cus_demo"; // veg, peanut allergy, Jayanagar
+const ME = "cus_demo"; // veg, peanut allergy, Koramangala
 const NONVEG = "cus_demo2"; // non-veg, shellfish allergy, Koramangala
 
 function setup() {
