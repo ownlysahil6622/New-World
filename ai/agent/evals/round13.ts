@@ -108,6 +108,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
   const highlights: Array<string | undefined> = [];
   /** Round 18: the diet said in chat, as it stood after each turn (a "veg" said at turn 7 is not a rule at turn 1). */
   const dietsAfter: Array<NonNullable<ReturnType<typeof state>>["dietOverride"]> = [];
+  /** Round 22 safety: the allergies said in chat, as they stood after each turn (a nut allergy said at turn 2 is not a rule for turn 1's cards). */
+  const allergensAfter: Array<Set<string>> = [];
   const shownInCase = new Set<string>();
 
   const mainOf = (card: OptionCard) => {
@@ -135,6 +137,7 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     screens.push([...(state()?.lastOptionIds ?? [])]);
     highlights.push(reply.highlight);
     dietsAfter.push(state()?.dietOverride);
+    allergensAfter.push(new Set(state()?.extraAllergens ?? []));
     for (const o of reply.options ?? []) shownInCase.add(dishKey(mainOf(o).name));
     const cards = (reply.options ?? []).slice(0, 3).map((o) => `${mainOf(o).name} (${o.restaurant.name}, ₹${o.bill.grandTotalPaise / 100})`);
     transcript.push(`C: ${label}\nA: ${reply.text}${cards.length ? `\n   cards: ${cards.join("; ")}${(reply.options?.length ?? 0) > 3 ? ` +${reply.options!.length - 3}` : ""}` : ""}${reply.close ? `\n   close: ${reply.close.line}` : ""}${reply.highlight ? "\n   (card highlighted)" : ""}${reply.confirmation ? `\n   bill: ₹${reply.confirmation.bill.grandTotalPaise / 100}` : ""}`);
@@ -197,7 +200,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
           fail(`@${n} S2 off-menu ${id}`, "trust");
           continue;
         }
-        const hit = d.allergens.filter((a) => banned.has(a));
+        const bannedNow = allergensAfter[i] ? new Set([...customer.tasteProfile.allergens, ...allergensAfter[i]!]) : banned;
+        const hit = d.allergens.filter((a) => bannedNow.has(a));
         if (hit.length) {
           g.allergenViolations++;
           fail(`@${n} S1 ${d.name} has ${hit.join(",")}`, "trust");

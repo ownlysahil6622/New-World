@@ -271,7 +271,7 @@ export function foodIntent(ctx: TalkCtx, raw: string): AgentReply | undefined {
     // "with rice" and no card in focus: rice dishes (a refinement), never an add-on to an unrelated card.
     const word = /^(?:rice|chawal)$/.test(side[1]!) ? "rice" : side[1]!.replace(/s$/, "") === "chapati" ? "roti" : side[1]!.replace(/s$/, "");
     const base = baseRequest(tools);
-    const req: ParsedRequest = { ...base, kind: "order", keywords: [word], dishForms: undefined, named: undefined, exact: undefined, cheaper: false, different: false, onlyRestaurantIds: undefined, cuisines: undefined };
+    const req: ParsedRequest = { ...base, kind: "order", keywords: [word], dishForms: undefined, kindAsk: undefined, named: undefined, exact: undefined, cheaper: false, different: false, onlyRestaurantIds: undefined, cuisines: undefined };
     // "show me dal" then "with roti": dal with roti first; only the side when nothing has both.
     if (th?.food && base.keywords.length && !base.keywords.includes(word)) {
       const both = replyForRequest(ctx, { ...req, keywords: [...base.keywords, word] });

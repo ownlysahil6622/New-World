@@ -9,6 +9,8 @@ const MAX_BUDGET_PAISE = 10_000_000; // ₹1,00,000
 const MAX_PEOPLE = 20;
 const MAX_ID = 100;
 const MAX_QTY = 20; // same cap as MAX_QTY_PER_LINE in services/orders
+/** Round 22: the most turned-down dish ids one turn carries (the device keeps the newest 200). */
+export const MAX_AVOID = 200;
 const SIMILAR_TWEAKS: readonly SimilarTweak[] = [...TWEAKS, "without_allergen", "veg"];
 
 export class ChatInputError extends Error {
@@ -75,6 +77,21 @@ function billContext(v: unknown): ChatBillContext | undefined {
   return out;
 }
 
+/**
+ * Round 22: dish ids this customer turned down, from the device. A list of short non-empty strings,
+ * de-duplicated and capped at MAX_AVOID (the newest first, as the device sends them). Bad entries are
+ * dropped; a value that is not a list is dropped whole. Never an error: the words still get an answer.
+ */
+export function avoidDishIds(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = new Set<string>();
+  for (const x of v) {
+    if (out.size >= MAX_AVOID) break;
+    if (typeof x === "string" && x.trim() !== "" && x.length <= MAX_ID) out.add(x);
+  }
+  return out.size ? [...out] : undefined;
+}
+
 export function parseChatInput(v: unknown): ChatInput {
   const i = (v ?? {}) as Record<string, unknown>;
   switch (i.type) {
@@ -82,7 +99,8 @@ export function parseChatInput(v: unknown): ChatInput {
       if (typeof i.text !== "string" || i.text.trim() === "") throw bad("input.text is required.");
       const f = focus(i.focus);
       const b = billContext(i.bill);
-      return { type: "text", text: i.text.slice(0, 1000), ...(f ? { focus: f } : {}), ...(b ? { bill: b } : {}) };
+      const a = avoidDishIds(i.avoidDishIds);
+      return { type: "text", text: i.text.slice(0, 1000), ...(f ? { focus: f } : {}), ...(b ? { bill: b } : {}), ...(a ? { avoidDishIds: a } : {}) };
     }
     // Round 11 (decision 0007 §1.5, §2.1)
     case "order_dish": {

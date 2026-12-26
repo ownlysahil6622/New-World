@@ -50,7 +50,7 @@ describe("generator", () => {
 
 describe("seed ranges (plausible, varied, not all glowing)", () => {
   test("every restaurant and dish has trust data in range", () => {
-    assert.equal(seed.restaurants.length, 129);
+    assert.equal(seed.restaurants.length, 148);
     let dishes = 0;
     for (const r of seed.restaurants) {
       assert.ok(r.rating! >= 3.7 && r.rating! <= 4.7 && oneDecimal(r.rating!), `${r.id} rating ${r.rating}`);
@@ -65,7 +65,7 @@ describe("seed ranges (plausible, varied, not all glowing)", () => {
         if (!d.available) assert.equal(d.ordersThisWeek, 0, `${d.id} is not available`);
       }
     }
-    assert.equal(dishes, 4203);
+    assert.equal(dishes, 12203);
   });
 
   test("varied: hygiene is mostly A with some B, ratings spread, mains rated more than drinks", () => {
@@ -106,8 +106,8 @@ describe("review copy reads like people, not a template", () => {
   /** The review with the dish's own name taken out, so "Chilli Chicken" or "Egg Puff" in a name does not count. */
   const body = (x: (typeof all)[number]) => x.v.text.replace(spoken(x.dish.name), "");
 
-  test("all 387 review texts are unique", () => {
-    assert.equal(all.length, 387);
+  test("all 444 review texts are unique", () => {
+    assert.equal(all.length, 444);
     const seen = new Map<string, string>();
     for (const { r, v } of all) {
       assert.ok(!seen.has(v.text), `"${v.text}" in ${r.id} and ${seen.get(v.text)}`);
@@ -222,7 +222,7 @@ describe("service exposes trust data", () => {
   test("returned data is a copy: editing it does not change the catalogue", () => {
     const got = svc.getRestaurant(r.id)!;
     got.restaurant.reviews![0]!.stars = 1;
-    got.dishes[0]!.rating = 1;
+    assert.throws(() => { got.dishes[0]!.rating = 1; }, TypeError); // round 22: dishes are frozen
     assert.equal(svc.getRestaurant(r.id)!.restaurant.reviews![0]!.stars, r.reviews![0]!.stars);
     assert.equal(svc.getDish(r.dishes[0]!.id)!.rating, r.dishes[0]!.rating);
   });

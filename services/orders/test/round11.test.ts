@@ -85,12 +85,12 @@ describe("lookupDish: read-only catalogue search by name", () => {
     for (const h of svc.lookupDish({ customerId: "cus_demo", name: "dosa", limit: 50 })) assert.ok(h.distanceKm <= 10);
   });
 
-  test("never changes state and returns copies", () => {
+  test("never changes state, and its dishes cannot be changed (round 22: frozen, shared)", () => {
     const { svc } = setup();
     const before = structuredClone(svc.exportState());
     const hits = svc.lookupDish({ customerId: "cus_demo", name: "butter chicken" });
-    hits[0]!.dish.name = "tampered";
-    hits[0]!.dish.allergens.length = 0;
+    assert.throws(() => { hits[0]!.dish.name = "tampered"; }, TypeError);
+    assert.throws(() => { hits[0]!.dish.allergens.length = 0; }, TypeError);
     assert.deepEqual(svc.exportState(), before);
     assert.notEqual(svc.getDish(hits[0]!.dish.id)!.name, "tampered");
   });
@@ -105,7 +105,8 @@ describe("lookupDish: read-only catalogue search by name", () => {
 
   test("the browser build uses the same service, so it gets lookupDish too", () => {
     const src = readFileSync(new URL("../../../apps/web/lib/browser/backend.ts", import.meta.url), "utf8");
-    assert.match(src, /createOrdersService\(/);
+    // Round 22: built with createOrdersServiceFrom over the fetched menu (same service, seed not bundled).
+    assert.match(src, /createOrdersService(?:From)?\(/);
   });
 });
 

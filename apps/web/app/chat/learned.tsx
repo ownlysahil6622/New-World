@@ -11,6 +11,7 @@ import { Sheet } from "./sheets";
 import { primeSpeech, speak, type Lang } from "./voice";
 import { ClearMyData, UsageSection } from "./feedback";
 import { noteLine, type TasteNote } from "./round8";
+import type { TurnedDown } from "./turneddown";
 
 const SPICE: Array<[SpiceLevel, string]> = [
   [1, "Mild"],
@@ -46,6 +47,9 @@ export function LearnedSheet({
   notes = null,
   dishName,
   onDeleteNote,
+  turnedDown,
+  onUndoTurnedDown,
+  onClearTurnedDown,
   onClose,
 }: {
   learned: LearnedProfile | null;
@@ -74,6 +78,10 @@ export function LearnedSheet({
   dishName?: (dishId: string) => string | undefined;
   /** Instant on screen (Chat removes it first, the server follows). */
   onDeleteNote?: (id: string) => void;
+  /** Round 22: dishes turned down on this phone (newest first). Undo lets one show again. */
+  turnedDown?: TurnedDown[];
+  onUndoTurnedDown?: (dishId: string) => void;
+  onClearTurnedDown?: () => void;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -194,6 +202,44 @@ export function LearnedSheet({
                 <p className="t-caption ink3">Nothing yet. When food arrives, tell me how it was and I&apos;ll remember it here.</p>
               )}
               {notes && notes.length > 0 && <p className="t-caption ink3">These only change what I suggest. Your diet and allergies always win.</p>}
+            </div>
+          )}
+
+          {turnedDown && onUndoTurnedDown && (
+            <div className="learned__row" aria-labelledby="l-turned">
+              <h4 id="l-turned" className="you__sub">
+                Dishes you turned down
+              </h4>
+              {turnedDown.length ? (
+                <>
+                  <ul className="notes turned">
+                    {turnedDown.map((t) => {
+                      const name = t.name ?? dishName?.(t.dishId) ?? "A dish you turned down";
+                      return (
+                        <li key={t.dishId} className="note-row" data-turned={t.dishId}>
+                          <span className="note-row__text">
+                            <strong>{name}</strong>
+                            {t.kitchen && <span className="t-caption ink3">{t.kitchen}</span>}
+                          </span>
+                          <button type="button" className="btn btn--sm btn--quiet" onClick={() => onUndoTurnedDown(t.dishId)} aria-label={`Undo: show ${name} again`}>
+                            Undo
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="t-caption ink3 turned__foot">
+                    <span>I won&apos;t show these again. Kept on this phone only.</span>
+                    {onClearTurnedDown && turnedDown.length > 1 && (
+                      <button type="button" className="btn--text btn--inline" onClick={onClearTurnedDown}>
+                        Clear all
+                      </button>
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className="t-caption ink3">None. Say &ldquo;not this&rdquo; on a dish and I won&apos;t show it again.</p>
+              )}
             </div>
           )}
 

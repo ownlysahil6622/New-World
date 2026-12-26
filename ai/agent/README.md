@@ -116,3 +116,24 @@ while the real seed changes. `evals/fake-orders.ts` implements the contract's pr
   after 2 dismissals in a row. Conversation only: no taste signal, note or profile change.
 - `src/language/ingredients.ts`: the ingredient words the A3 grader checks.
 - Evals: `--set round11` (38 cases) runs on `evals/fixtures/catalogue-seed.json`, a snapshot of the full seed.
+
+## Round 22: 12,000 dishes (kinds, sizes, one question, turned-down dishes)
+
+- `src/kinds.ts`: what a dish IS. The customer's words become a kind ask (`readKinds`: cake, pizza, ice cream, kulfi,
+  momos, dosa, "chinese" = noodles + rice + manchurian, ...), with variants as filters (fried momos, thin crust,
+  masala dosa, half kg) and sizes for a table (`qtyFor`: one cake sized for the table, N/2 mediums). Kind first,
+  name words only for a dish with no kind. Pure.
+- `src/r22.ts`: "how many pizza places" (a number), the one question for a word that spans kinds ("chocolate" ->
+  Cake · 208 / Ice cream · 94, real counts), the question before a party, the size line, and Sahil's rule: a dish
+  turned down in words comes back in `reply.rejected`; `input.avoidDishIds` (and those) are never shown again,
+  unless the customer names the dish (shown, with a note).
+- Uses the service's `kind`/`style`/`crust`/`size` filters, `maxPerRestaurant`, `excludeDishIds` and `countMenu`
+  when present (feature-detected in `guard.ts`); falls back to words and page counts on an older service.
+- Evals: `--set round22` (28 cases, seed catalogue). Tests: `test/round22.test.ts`. Speed: `X=1 node
+  --experimental-strip-types test/x3-bench.ts`.
+- Safety hotfix (P0): a safety framing ("is it safe for", "ok for", "can I eat", "suitable", "chalega", "kha sakte")
+  flips the allergen answer: contains -> "No. It lists X." plus up to 2 similar dishes that list none of it (the
+  allergy is saved for the chat first, so every card passes the guard); not listed -> "No X is listed for it, but the
+  kitchen can't promise there's no trace." Never "Yes" or "safe". "Nut" = peanuts and tree nuts, said as both. Allergy
+  words in `understand` count only next to the allergy word, never a dish in the same sentence ("butter" chicken is
+  not dairy). Evals: `--set safety` (145 cases, built by `scripts/build-safety.ts`). Tests: `test/safety.test.ts`.

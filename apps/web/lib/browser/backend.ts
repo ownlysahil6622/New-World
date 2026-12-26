@@ -2,7 +2,11 @@
 // The same order service and agent (rules mode) as the API routes, running in the page, with
 // state saved to localStorage after every call. lib/api.ts routes each /api/... path here, so the
 // UI is identical in both modes. No API key, no network: Claude mode is server-only.
-import { createOrdersService, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders";
+// Round 22: "@newworld/orders/core", not the package root, so the 12k-dish seed is not in this bundle:
+// the menu is fetched as JSON (./menu.ts) and the service built from it.
+import { createOrdersServiceFrom, expandSeed, seedCustomers, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders/core";
+import type { SeedRestaurantsFile } from "@newworld/orders/types";
+import { fetchMenu } from "./menu";
 import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
 import type { ApiError, DoorAnswer, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
@@ -25,6 +29,8 @@ interface Backend {
   agent: OrderingAgent;
 }
 let b: Backend | undefined;
+let menu: SeedRestaurantsFile | undefined;
+let loading: Promise<Backend> | undefined;
 
 // ---------- Storage: JSON with Map and Set tagged ----------
 
@@ -43,7 +49,7 @@ function reviver(_k: string, v: unknown): unknown {
 }
 
 function fresh(): Backend {
-  const orders = createOrdersService();
+  const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers });
   return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {} }) };
 }
 
@@ -65,7 +71,20 @@ function moveToKoramangala(seed: OrdersServiceImpl, snapshot: OrdersStateSnapsho
   }
 }
 
-function load(): Backend {
+/** The backend, once the menu is here. Every /api call awaits it; nothing else does (first paint never waits). */
+async function load(): Promise<Backend> {
+  if (b) return b;
+  return (loading ??= (async () => {
+    try {
+      menu ??= expandSeed(await fetchMenu());
+      return loadNow();
+    } finally {
+      loading = undefined;
+    }
+  })());
+}
+
+function loadNow(): Backend {
   if (b) return b;
   b = fresh();
   try {
@@ -134,7 +153,7 @@ const notFound = (what: string) => new BrowserApiError(404, "not_found", `${what
 type Body = Record<string, unknown>;
 
 async function route(method: string, url: URL, body: Body): Promise<unknown> {
-  const { orders, agent } = load();
+  const { orders, agent } = await load();
   const p = url.pathname.replace(/^.*?\/api\//, "").split("/").map(decodeURIComponent);
   const cid = (v: unknown) => {
     if (typeof v !== "string" || !v) throw new BrowserApiError(400, "bad_request", "customerId is required.");

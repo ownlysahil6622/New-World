@@ -10,8 +10,8 @@ const OLD = /Jayanagar|Indiranagar|HSR|Whitefield|Basavanagudi|Malleshwaram|JP N
 
 test("every restaurant is in Koramangala, at its own spot; the catalogue keeps its size", () => {
   const rs = seedRestaurants.restaurants;
-  assert.equal(rs.length, 129);
-  assert.equal(rs.reduce((n, r) => n + r.dishes.length, 0), 4203);
+  assert.equal(rs.length, 148);
+  assert.equal(rs.reduce((n, r) => n + r.dishes.length, 0), 12203);
   for (const r of rs) {
     assert.equal(r.area, "Koramangala", r.id);
     assert.ok(inBox(r.location), `${r.id} is outside Koramangala`);

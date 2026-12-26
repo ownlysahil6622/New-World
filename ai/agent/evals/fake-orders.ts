@@ -125,6 +125,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
   let orders = new Map<string, Order>();
   let taste = new Map<string, TasteMemory>();
   let notes = new Map<string, TasteNote[]>();
+  let byRestaurant = new Map<string, Dish[]>();
   const doorAnswered = new Set<string>();
   const paidCustomers = new Set<string>();
   let seq = 0;
@@ -165,6 +166,12 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
         // Contract: Dish.jain is always set by the service (true for Jain dishes), as the real seed loader does.
         dishes.set(d.id, { ...drest, jain: drest.jain ?? drest.tags.includes("jain"), restaurantId: r.id, pricePaise: priceRupees * 100, ...demoD });
       }
+    }
+    byRestaurant = new Map();
+    for (const d of dishes.values()) {
+      const arr = byRestaurant.get(d.restaurantId) ?? [];
+      arr.push(d);
+      byRestaurant.set(d.restaurantId, arr);
     }
     for (const c of seedC.customers) {
       customers.set(c.id, {
@@ -217,41 +224,95 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     return { id: r.id, name: r.name, area: r.area };
   }
 
+  // Round 22 (latency at 12k dishes): distances per address, dish text and kitchen menus are computed once,
+  // not per dish per query. Results are the same as the old full scan.
+  const kmByAddr = new Map<string, Map<string, number>>();
+  const hayOf = new WeakMap<Dish, string>();
+  function kmTo(r: Restaurant, a: Address): number {
+    const key = `${a.location.lat},${a.location.lng}`;
+    let m = kmByAddr.get(key);
+    if (!m) kmByAddr.set(key, (m = new Map()));
+    let km = m.get(r.id);
+    if (km === undefined) m.set(r.id, (km = distance(r, a)));
+    return km;
+  }
+  function matchMenu(q: MenuSearchQuery): { hits: Array<DishHit & { score: number }>; total: number } {
+    const c = mustCustomer(q.customerId);
+    const words = (q.text ?? "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2);
+    const kinds = new Set<string>([...(q.kinds ?? []), ...(q.kind ? [q.kind] : [])]);
+    const both = q.kind && q.kinds?.length ? q.kind : undefined;
+    const exD = q.excludeDishIds?.length ? new Set(q.excludeDishIds) : undefined;
+    const tags = q.tags?.map((t) => t.toLowerCase());
+    const minutes = full && opts.now && (q.openNow ?? true) ? ist(now()).minutes : undefined;
+    const open = new Map<string, boolean>();
+    const hits: Array<DishHit & { score: number }> = [];
+    for (const d of dishes.values()) {
+      if (!d.available) continue;
+      if (kinds.size && (!d.kind || !kinds.has(d.kind) || (both && d.kind !== both))) continue;
+      if (q.style && d.style !== q.style) continue;
+      if (q.crust && d.crust !== q.crust) continue;
+      if (q.size && d.size !== q.size) continue;
+      if (exD?.has(d.id)) continue;
+      if (q.jain && !d.jain) continue;
+      if (tags?.length && !tags.some((t) => d.tags.includes(t))) continue;
+      if (q.courses?.length && !q.courses.includes(d.course)) continue;
+      if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
+      if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
+      if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
+      if (!dishAllowed(d, c.tasteProfile, q.excludeAllergens, q.diet)) continue;
+      const r = restaurants.get(d.restaurantId)!;
+      // Round 12: the full seed catalogue keeps its opening hours (like the real service), so
+      // "closed now, opens at" can be evaluated. Only with an explicit clock; the fixture set stays clock-free.
+      if (minutes !== undefined && r.openHours) {
+        let o = open.get(r.id);
+        if (o === undefined) open.set(r.id, (o = openAt(r.openHours, minutes)));
+        if (!o) continue;
+      }
+      const km = kmTo(r, c.address);
+      if (km > RADIUS_KM) continue;
+      if (q.cuisines?.length && !q.cuisines.some((x) => r.cuisines.includes(x.toLowerCase()))) continue;
+      let score = 0;
+      if (words.length) {
+        let hay = hayOf.get(d);
+        if (hay === undefined) hayOf.set(d, (hay = `${d.name} ${d.tags.join(" ")} ${r.cuisines.join(" ")} ${d.description}`.toLowerCase()));
+        for (const w of words) if (hay.includes(w)) score++;
+        if (score === 0) continue;
+      }
+      hits.push({ dish: d, restaurant: { ...pickDisplay(r), cuisines: r.cuisines }, distanceKm: Math.round(km * 10) / 10, score });
+    }
+    return { hits, total: hits.length };
+  }
+
   const svc = {
     _quotes: quotes,
 
-    searchMenu(q: MenuSearchQuery): DishHit[] {
-      const c = mustCustomer(q.customerId);
-      const limit = Math.min(Math.max(q.limit ?? 20, 1), 50);
-      const words = (q.text ?? "")
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((w) => w.length > 2);
-      const hits: Array<DishHit & { score: number }> = [];
-      for (const d of dishes.values()) {
-        if (!d.available) continue;
-        if (!dishAllowed(d, c.tasteProfile, q.excludeAllergens, q.diet)) continue;
-        const r = restaurants.get(d.restaurantId)!;
-        // Round 12: the full seed catalogue keeps its opening hours (like the real service), so
-        // "closed now, opens at" can be evaluated. Only with an explicit clock; the fixture set stays clock-free.
-        if (full && opts.now && (q.openNow ?? true) && r.openHours && !openAt(r.openHours, ist(now()).minutes)) continue;
-        const km = distance(r, c.address);
-        if (km > RADIUS_KM) continue;
-        if (q.courses?.length && !q.courses.includes(d.course)) continue;
-        if (q.cuisines?.length && !q.cuisines.some((x) => r.cuisines.includes(x.toLowerCase()))) continue;
-        if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
-        if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
-        if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
-        let score = 0;
-        if (words.length) {
-          const hay = `${d.name} ${d.tags.join(" ")} ${r.cuisines.join(" ")} ${d.description}`.toLowerCase();
-          score = words.filter((w) => hay.includes(w)).length;
-          if (score === 0) continue;
-        }
-        hits.push({ dish: d, restaurant: { ...pickDisplay(r), cuisines: r.cuisines }, distanceKm: Math.round(km * 10) / 10, score });
-      }
+    searchMenu(q: MenuSearchQuery): DishHit[] & { readonly total: number } {
+      const { hits, total } = matchMenu(q);
       hits.sort((a, b) => b.score - a.score || a.distanceKm - b.distanceKm || a.dish.id.localeCompare(b.dish.id));
-      return hits.slice(0, limit).map(({ score: _s, ...h }) => h);
+      const limit = Math.min(Math.max(q.limit ?? 20, 1), 50);
+      // Round 22: mirror of the real maxPerRestaurant (best first within each kitchen, then the page).
+      const perR = q.maxPerRestaurant === undefined ? 0 : Math.max(1, Math.floor(q.maxPerRestaurant));
+      let pool = hits;
+      if (perR) {
+        const n = new Map<string, number>();
+        pool = hits.filter((h) => {
+          const k = n.get(h.restaurant.id) ?? 0;
+          n.set(h.restaurant.id, k + 1);
+          return k < perR;
+        });
+      }
+      const out = pool.slice(0, limit).map(({ score: _s, ...h }) => h);
+      Object.defineProperty(out, "total", { value: total, enumerable: false });
+      return out as DishHit[] & { readonly total: number };
+    },
+
+    /** Round 22: mirror of the real countMenu (same filters as searchMenu, no page). */
+    countMenu(cid: string, q: Omit<MenuSearchQuery, "customerId" | "limit" | "maxPerRestaurant"> = {}) {
+      const { hits } = matchMenu({ ...q, customerId: cid });
+      return { dishes: hits.length, kitchens: new Set(hits.map((h) => h.restaurant.id)).size };
     },
 
     // Round 11 (Werner): mirror of the real lookupDish. Read-only, includes dishes the customer
@@ -292,7 +353,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
     getRestaurant(rid: string) {
       const r = restaurants.get(rid);
       if (!r) return undefined;
-      return { restaurant: r, dishes: [...dishes.values()].filter((d) => d.restaurantId === rid) };
+      return { restaurant: r, dishes: [...(byRestaurant.get(rid) ?? [])] };
     },
 
     getDish(did: string) {

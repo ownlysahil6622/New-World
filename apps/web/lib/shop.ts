@@ -1,7 +1,7 @@
 // Explore, cart and orders history: the "browse and tap" path next to talking.
 // Shared by the API routes (server) and lib/browser/backend.ts (GitHub Pages build), so both
 // modes return the same shapes. Pure functions over the order service; no state of its own.
-import { computeEta, dietAllows, reviewsForProfile, type OrdersServiceImpl } from "@newworld/orders";
+import { computeEta, dietAllows, reviewsForProfile, type OrdersServiceImpl } from "@newworld/orders/core";
 import type { Bill, CartLine, ConfirmationCard, Dish, Eta, QuoteLine, RestaurantReview } from "@newworld/orders/types";
 import { allergenWords } from "./format";
 

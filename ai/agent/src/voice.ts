@@ -320,6 +320,25 @@ export function namedCard(tools: GuardedTools, said: string, prefer?: OptionCard
 }
 
 /** The card an order intent means, or why there is none. */
+const CATEGORY_WORDS = new Set([
+  ...DISH_FORMS, "burgers", "pizzas", "momo", "cake", "cakes", "ice cream", "icecream", "dessert", "desserts", "sweet", "sweets",
+  "veg", "non", "nonveg", "chicken", "paneer", "egg", "spicy", "mild", "light", "something", "food", "meal", "dish", "chinese",
+  "pastry", "brownie", "kulfi", "salad", "noodles", "dosa", "today", "tonight", "now", "please", "for", "me", "lunch", "dinner",
+]);
+
+/**
+ * Round 22: "a burger", "some pizza", "burgers today": a kind of food, not one dish. True when the words start with
+ * "a/an/some/any" or are only category words and no card on screen carries exactly that name.
+ */
+export function isCategoryAsk(tools: GuardedTools, target: string): boolean {
+  const t = target.replace(/\s+(?:today|tonight|now|please|for me|for lunch|for dinner)$/g, "").trim();
+  if (!t || /^(?:this|that|it|the same|same)\b/.test(t)) return false;
+  if (/^(?:a|an|some|any|kuch|koi|ek)\s+/.test(t)) return !screenCards(tools).some((c) => (mainOf(tools, c)?.name ?? "").toLowerCase() === t.replace(/^(?:a|an|some|any|kuch|koi|ek)\s+/, ""));
+  const ws = t.split(/\s+/);
+  if (!ws.every((w) => CATEGORY_WORDS.has(w) || CATEGORY_WORDS.has(w.replace(/s$/, "")))) return false;
+  return !screenCards(tools).some((c) => (mainOf(tools, c)?.name ?? "").toLowerCase().replace(/\([^)]*\)/g, "").trim() === t);
+}
+
 export function orderTarget(tools: GuardedTools, ask: OrderAsk, focusId?: string): { card?: OptionCard; dishId?: string; unknown?: string } | undefined {
   const cur = currentCard(tools, focusId);
   const t = ask.target.replace(/\s+(?:please|pls|for me|now)$/, "").trim();
@@ -336,6 +355,9 @@ export function orderTarget(tools: GuardedTools, ask: OrderAsk, focusId?: string
     const card = live(tools, id);
     return card ? { card } : { unknown: t };
   }
+  // Round 22 (Werner's bug): "I would like to have a burger today", "get some pizza": a category, not a dish on
+  // screen. A new search, never an order. Only a named dish, "this one", "order it" or a confirm orders.
+  if (isCategoryAsk(tools, t)) return undefined;
   // "this burger", "that biryani": the current card when it is one.
   const bare = t.replace(/^(?:this|that|the)\s+/, "");
   if (cur && /^(?:this|that) /.test(t) && namesDish(bare, mainOf(tools, cur)?.name ?? cur.headline)) return { card: cur };

@@ -1,9 +1,13 @@
 // Seed validation and loading. Runs at service start and in tests.
 import { SeedValidationError } from "./errors.ts";
+import { buildMenuIndex, deepFreeze, type MenuIndex } from "./menu-index.ts";
 import type {
   Allergen,
   Course,
   Diet,
+  DishKind,
+  DishSize,
+  PizzaCrust,
   Dish,
   Restaurant,
   SeedCustomer,
@@ -21,6 +25,49 @@ export const COURSES: readonly Course[] = [
   "starter", "main", "bread", "rice", "side", "dessert", "drink", "combo",
 ];
 export const DEFAULT_CUSTOMER_ID = "cus_demo";
+/** Round 22: every value `kind` may take (see DishKind in types.ts). */
+export const DISH_KINDS: readonly DishKind[] = [
+  "pizza", "momos", "dumpling", "dosa", "uttapam", "idli", "vada", "noodles", "fried_rice", "manchurian", "chinese_other",
+  "soup", "cake", "pastry", "cheesecake", "brownie", "waffle", "ice_cream", "kulfi", "sundae", "sorbet", "gelato", "shake",
+  "dessert_other", "salad", "bowl", "burger", "biryani", "rice", "curry", "dal", "bread", "kebab", "dry_fry", "roll",
+  "sandwich", "pasta", "thali", "chaat", "snack", "egg", "fried_chicken", "hot_dog", "sushi", "drink", "other",
+];
+export const PIZZA_CRUSTS: readonly PizzaCrust[] = ["regular", "thin", "cheese_burst", "pan", "wood_fired", "whole_wheat", "gluten_free"];
+export const DISH_SIZES: readonly DishSize[] = ["regular", "medium", "large"];
+
+// ---------- Round 22 seed safety checks: a seed that breaks one of these does not load ----------
+const SAFETY_MEAT = /\b(?:chicken|mutton|lamb|fish|prawns?|crabs?|pork|beef|keema|kheema|bacon|ham|salami|pepperoni|chorizo|sausages?|duck|turkey|gosht|murgh|tuna|salmon|squid|calamari|shrimps?|lobsters?|clams?|mussels?|anchov(?:y|ies)|meat)\b/i;
+const SAFETY_EGG = /\b(?:eggs?|omelettes?|anda)\b/i;
+const SAFETY_JAIN_NEGATED = /\b(?:no|without|free of)\s+(?:(?:onions?|garlic|ginger|potato(?:es)?|root vegetables?|mushrooms?)(?:\s*(?:,|or|and|,\s*or)\s*)?)+/gi;
+/** Offers are not ours to make (round 20): no offer, discount, coupon or BOGO wording anywhere in the seed. */
+export const OFFER_WORDS = /\b(?:offers?|discounts?|coupons?|bogo|buy one get one|cashback|promo code)\b|\d+\s*%\s*off\b|%\s*off\b/i;
+const WHEAT_KINDS: ReadonlySet<string> = new Set(["cake", "pastry", "pizza", "momos"]);
+const DAIRY_KINDS: ReadonlySet<string> = new Set(["ice_cream", "kulfi", "gelato"]);
+
+/**
+ * Round 22 food-safety rules for one dish. Empty means fine. These catch the mistakes a generated menu could make:
+ * an "Eggless" cake with egg, a wheat dish without gluten, an ice cream without dairy, a Jain dish with onion or
+ * garlic, a meat dish marked veg, or offer text.
+ */
+export function dishSafetyProblems(d: Pick<SeedDish, "id" | "name" | "description" | "diet" | "allergens" | "tags" | "jain" | "kind" | "crust">): string[] {
+  const p: string[] = [];
+  const at = d.id;
+  const allergens = Array.isArray(d.allergens) ? d.allergens : [];
+  const tags = Array.isArray(d.tags) ? d.tags : [];
+  if (/\beggless\b/i.test(d.name) && allergens.includes("egg")) p.push(`${at}: named eggless but declares egg`);
+  if (d.kind && WHEAT_KINDS.has(d.kind) && !allergens.includes("gluten") && !tags.includes("gluten-free"))
+    p.push(`${at}: ${d.kind} must declare gluten unless tagged gluten-free`);
+  if (((d.kind && DAIRY_KINDS.has(d.kind)) || d.crust === "cheese_burst") && !allergens.includes("dairy") && !tags.includes("vegan"))
+    p.push(`${at}: ${d.crust === "cheese_burst" ? "cheese burst" : d.kind} must declare dairy unless tagged vegan`);
+  if (d.jain && /\b(?:onions?|garlic)\b/i.test(String(d.description ?? "").replace(SAFETY_JAIN_NEGATED, " ")))
+    p.push(`${at}: Jain but the description mentions onion or garlic`);
+  const name = String(d.name ?? "");
+  if (SAFETY_MEAT.test(name) && d.diet !== "non_veg") p.push(`${at}: name says meat or fish but diet is ${d.diet}`);
+  if (SAFETY_EGG.test(name.replace(/\beggless\b|\beggplant\b|\begg-free\b/gi, " ")) && d.diet === "veg")
+    p.push(`${at}: name says egg but diet is veg`);
+  if (OFFER_WORDS.test(`${name} ${d.description ?? ""}`)) p.push(`${at}: offer or discount text`);
+  return p;
+}
 
 const RST_ID = /^rst_[a-z0-9-]+$/;
 const DSH_ID = /^dsh_[a-z0-9-]+$/;
@@ -95,6 +142,9 @@ export function validateSeed(rf: SeedRestaurantsFile, cf: SeedCustomersFile): st
     if (typeof r.blurb !== "string" || r.blurb.length > 120) p.push(`${at}: blurb missing or over 120 chars`);
     if (!Array.isArray(r.dishes) || r.dishes.length === 0) p.push(`${at}: no dishes`);
     checkRestaurantTrust(at, r, p);
+    if (OFFER_WORDS.test(`${r.name} ${r.blurb}`)) p.push(`${at}: offer or discount text`);
+    for (const v of Array.isArray(r.reviews) ? r.reviews : [])
+      if (typeof v?.text === "string" && OFFER_WORDS.test(v.text)) p.push(`${at}: a review mentions an offer or discount`);
     for (const d of r.dishes ?? []) {
       const dat = d.id ?? `(dish without id in ${at})`;
       if (!DSH_ID.test(d.id ?? "")) p.push(`${dat}: dish id must match dsh_<kebab>`);
@@ -115,6 +165,12 @@ export function validateSeed(rf: SeedRestaurantsFile, cf: SeedCustomersFile): st
       if (typeof d.available !== "boolean") p.push(`${dat}: available must be true/false`);
       if (d.jain !== undefined && typeof d.jain !== "boolean") p.push(`${dat}: jain must be true/false`);
       if (d.jain && d.diet !== "veg") p.push(`${dat}: a Jain dish must be veg`);
+      if (d.kind !== undefined && !DISH_KINDS.includes(d.kind)) p.push(`${dat}: unknown kind "${d.kind}"`);
+      if (d.crust !== undefined && !PIZZA_CRUSTS.includes(d.crust)) p.push(`${dat}: unknown crust "${d.crust}"`);
+      if (d.size !== undefined && !DISH_SIZES.includes(d.size)) p.push(`${dat}: unknown size "${d.size}"`);
+      if (d.style !== undefined && !(typeof d.style === "string" && /^[a-z_]+$/.test(d.style))) p.push(`${dat}: style must be a lowercase word`);
+      if (d.weightG !== undefined && !isPosInt(d.weightG)) p.push(`${dat}: weightG must be a positive whole number`);
+      p.push(...dishSafetyProblems(d));
       checkDishTrust(dat, d as unknown as Record<string, unknown>, p);
     }
   }
@@ -155,39 +211,80 @@ export function validateSeed(rf: SeedRestaurantsFile, cf: SeedCustomersFile): st
 
 export interface Catalogue {
   restaurants: Map<string, Restaurant>;
+  /** Round 22: every Dish is frozen and shared between services built from the same seed. Never copy per call. */
   dishes: Map<string, Dish>;
   dishesByRestaurant: Map<string, Dish[]>;
   seedCustomers: SeedCustomer[];
+  /** Round 22: token / kind / course / kitchen posting lists over the frozen dishes. */
+  index: MenuIndex;
 }
 
-/** Validates (throws SeedValidationError listing every bad id) and converts rupees to paise. */
-export function loadCatalogue(rf: SeedRestaurantsFile, cf: SeedCustomersFile): Catalogue {
-  const problems = validateSeed(rf, cf);
-  if (problems.length) throw new SeedValidationError(problems);
-  const restaurants = new Map<string, Restaurant>();
-  const dishes = new Map<string, Dish>();
-  const dishesByRestaurant = new Map<string, Dish[]>();
-  for (const r of rf.restaurants) {
-    const { dishes: seedDishes, packagingFeeRupees, ...rest } = r;
-    restaurants.set(r.id, {
-      ...structuredClone(rest),
-      packagingFeePaise: packagingFeeRupees * 100,
-    });
-    const list: Dish[] = [];
-    for (const d of seedDishes) {
-      const { priceRupees, ...drest } = d;
-      const dish: Dish = {
-        ...structuredClone(drest),
-        restaurantId: r.id,
-        pricePaise: priceRupees * 100,
-        jain: d.jain === true,
-      };
-      dishes.set(d.id, dish);
-      list.push(dish);
-    }
-    dishesByRestaurant.set(r.id, list);
+/** The part of a catalogue that never changes: validated once per seed, shared by every service and reset(). */
+interface FrozenCore {
+  dishes: Map<string, Dish>;
+  dishesByRestaurant: Map<string, Dish[]>;
+  index: MenuIndex;
+}
+/** A deep copy of plain seed data (strings, numbers, booleans, arrays, plain objects): structuredClone's contract, ~5x faster. */
+function copyPlain<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(copyPlain) as T;
+  if (v !== null && typeof v === "object") {
+    const o: Record<string, unknown> = {};
+    for (const k in v) o[k] = copyPlain((v as Record<string, unknown>)[k]);
+    return o as T;
   }
-  return { restaurants, dishes, dishesByRestaurant, seedCustomers: structuredClone(cf.customers) };
+  return v;
+}
+const CORES = new WeakMap<SeedRestaurantsFile, WeakMap<SeedCustomersFile, FrozenCore>>();
+
+/**
+ * Validates (throws SeedValidationError listing every bad id) and converts rupees to paise.
+ * Round 22: validation, the frozen dishes and the menu index are worked out once per seed object
+ * (12k dishes: validating and indexing on every reset() was most of a cold start). Kitchens and
+ * seed customers are fresh per call, because setKitchenClosed and customers change per service.
+ */
+export function loadCatalogue(rf: SeedRestaurantsFile, cf: SeedCustomersFile): Catalogue {
+  let byCf = CORES.get(rf);
+  let core = byCf?.get(cf);
+  if (!core) {
+    const problems = validateSeed(rf, cf);
+    if (problems.length) throw new SeedValidationError(problems);
+    const dishes = new Map<string, Dish>();
+    const dishesByRestaurant = new Map<string, Dish[]>();
+    const all: Dish[] = [];
+    for (const r of rf.restaurants) {
+      const list: Dish[] = [];
+      for (const d of r.dishes) {
+        const { priceRupees, ...drest } = d;
+        const dish: Dish = deepFreeze({
+          ...copyPlain(drest),
+          restaurantId: r.id,
+          pricePaise: priceRupees * 100,
+          jain: d.jain === true,
+        });
+        dishes.set(d.id, dish);
+        list.push(dish);
+        all.push(dish);
+      }
+      dishesByRestaurant.set(r.id, Object.freeze(list) as Dish[]);
+    }
+    const index = buildMenuIndex(Object.freeze(all), new Map(rf.restaurants.map((r) => [r.id, r])));
+    core = { dishes, dishesByRestaurant, index };
+    if (!byCf) CORES.set(rf, (byCf = new WeakMap()));
+    byCf.set(cf, core);
+  }
+  const restaurants = new Map<string, Restaurant>();
+  for (const r of rf.restaurants) {
+    const { dishes: _d, packagingFeeRupees, ...rest } = r;
+    restaurants.set(r.id, { ...structuredClone(rest), packagingFeePaise: packagingFeeRupees * 100 });
+  }
+  return {
+    restaurants,
+    dishes: core.dishes,
+    dishesByRestaurant: core.dishesByRestaurant,
+    index: core.index,
+    seedCustomers: structuredClone(cf.customers),
+  };
 }
 
 /**

@@ -21,6 +21,7 @@ import { dishForm, missedChecks, profileFit, reasonsFor, sayReason, trustStrengt
 import type { Reason } from "@newworld/orders/types";
 import { greetLine, leadFor } from "./r20.ts";
 import { lightLine } from "./light.ts";
+import { kindOf } from "./kinds.ts";
 
 /** Most cards one answer shows (0013 §3, Steve's call 1): a count above it shows 7 and says so. */
 export const COUNT_CAP = 7;
@@ -363,7 +364,9 @@ function withoutRejected(tools: GuardedTools, cards: OptionCard[], req: ParsedRe
   const rej = adv(tools.state).rejected;
   if (!rej?.length || req?.exact?.length) return cards;
   const keys = new Set(rej.map((r) => r.key));
-  const kept = cards.filter((c) => !keys.has(cardKey(tools, c)));
+  // Round 22: asked for again by name: the customer's call (shown, with a note).
+  const allowed = tools.state.avoidAllowed;
+  const kept = cards.filter((c) => !keys.has(cardKey(tools, c)) || (!!allowed?.size && c.dishes.some((d) => allowed.has(d.dishId))) || req?.named?.includes(cardKey(tools, c)));
   for (const c of cards) if (!kept.includes(c)) tools.state.options.delete(c.optionId);
   return kept.length ? kept : cards;
 }
@@ -566,11 +569,51 @@ export interface ShapeOpts {
  * naming the pick and its top reason, no card counts. Cards cut from the list are dropped from the
  * conversation (they stay in the thread's pool, so "Show more" brings them back with fresh quotes).
  */
+/**
+ * Round 22: with hundreds of matches, the cards on screen are a real choice: the hero stays first, then each next
+ * card comes from a kitchen not shown yet and has a different dish name (and, for "chinese", a different kind:
+ * noodles, rice, manchurian) when the list has one. A kitchen asked for by name keeps its own rows.
+ */
+function spreadTop(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest | undefined, n: number): OptionCard[] {
+  if (cards.length <= 1 || req?.onlyRestaurantIds?.length || req?.sortBy || req?.cheapest || cards.some((c) => c.group)) return cards;
+  const name = (c: OptionCard) => (mainDish(tools, c)?.name ?? c.headline).toLowerCase().replace(/\([^)]*\)/g, "").replace(/\b(?:small|large|regular|medium|half|full|mini)\b/g, "").replace(/\s+/g, " ").trim();
+  const kind = (c: OptionCard) => (req?.kindAsk?.mixed ? (kindOf(mainDish(tools, c) ?? { name: c.headline }) ?? "") : "");
+  const out: OptionCard[] = [cards[0]!];
+  const rest = cards.slice(1);
+  while (out.length < Math.min(n, cards.length) && rest.length) {
+    const score = (c: OptionCard) => (out.some((o) => o.restaurant.id === c.restaurant.id) ? 4 : 0) + (out.some((o) => name(o) === name(c)) ? 2 : 0) + (kind(c) && out.some((o) => kind(o) === kind(c)) ? 1 : 0);
+    let bi = 0;
+    for (let i = 1; i < rest.length; i++) if (score(rest[i]!) < score(rest[bi]!)) bi = i;
+    out.push(rest.splice(bi, 1)[0]!);
+  }
+  // A real choice on price too: three cards within 30% of each other swap the last for the one (another
+  // kitchen, another dish) that widens the range most, when there is one and no budget was said.
+  if (out.length >= 3 && !req?.budgetPaise && !req?.cheaper) {
+    const price = (c: OptionCard) => c.bill.grandTotalPaise;
+    const spread = (cs: OptionCard[]) => Math.max(...cs.map(price)) / Math.max(1, Math.min(...cs.map(price)));
+    const head = out.slice(0, out.length - 1);
+    if (spread(out) < 1.3) {
+      const alt = rest
+        .filter((c) => !head.some((o) => o.restaurant.id === c.restaurant.id || name(o) === name(c)))
+        .map((c) => ({ c, s: spread([...head, c]) }))
+        .filter((x) => x.s >= 1.3)
+        .sort((a, b) => cards.indexOf(a.c) - cards.indexOf(b.c))[0];
+      if (alt) {
+        const last = out[out.length - 1]!;
+        rest.splice(rest.indexOf(alt.c), 1, last);
+        out[out.length - 1] = alt.c;
+      }
+    }
+  }
+  return [...out, ...rest];
+}
+
 export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts = {}): AgentReply {
   const { tools } = ctx;
   const st = tools.state;
-  const all = withoutRejected(tools, trustFirst(tools, reply.options ?? [], st.lastRequest as ParsedRequest | undefined, reply.text), st.lastRequest as ParsedRequest | undefined);
-  if (!all.length) return reply;
+  const all0 = withoutRejected(tools, trustFirst(tools, reply.options ?? [], st.lastRequest as ParsedRequest | undefined, reply.text), st.lastRequest as ParsedRequest | undefined);
+  if (!all0.length) return reply;
+  const all = spreadTop(tools, all0, st.lastRequest as ParsedRequest | undefined, opts.count ? Math.min(opts.count, COUNT_CAP) : ADVISE_CARDS);
   const a = adv(st);
   const asked = opts.count;
   const keepN = asked ? Math.min(asked, COUNT_CAP) : ADVISE_CARDS;

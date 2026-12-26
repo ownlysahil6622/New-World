@@ -1,7 +1,7 @@
 // First-run setup and "Your profile": create a customer, edit them, list areas and demo customers.
 // Shared by the API routes (server) and lib/browser/backend.ts (GitHub Pages build).
 // Pure functions over the order service; the service validates and enforces every rule.
-import { ALLERGENS, seedCustomers, type OrdersServiceImpl, type ServiceArea } from "@newworld/orders";
+import { ALLERGENS, seedCustomers, type OrdersServiceImpl, type ServiceArea } from "@newworld/orders/core";
 import type { Allergen, Customer, Diet, DietChoice, SpiceLevel, TasteProfile } from "@newworld/orders/types";
 
 /** What the customer picks in setup. "jain" and "vegan" are diets on screen, flags in the profile. */

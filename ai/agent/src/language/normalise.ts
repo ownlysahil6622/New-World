@@ -93,7 +93,19 @@ const HINDI_NUMBERS = Object.fromEntries(Object.entries(NUMBER_WORDS).filter(([w
  * sentence marks , . ! ? as their own tokens. Collapses "sooo" -> "so" and
  * "same old same old" -> "same old". Applies SPELLINGS. Does not translate phrases.
  */
+// Round 22 (speed): the same words are normalised many times in one turn (scope, parse, intent, voice): pure, so
+// remembered (a small bounded cache; the oldest entry goes first).
+const NORM_CACHE = new Map<string, string>();
 export function normalise(raw: string): string {
+  const hit = NORM_CACHE.get(raw);
+  if (hit !== undefined) return hit;
+  const out = normaliseUncached(raw);
+  if (NORM_CACHE.size >= 2000) NORM_CACHE.delete(NORM_CACHE.keys().next().value!);
+  NORM_CACHE.set(raw, out);
+  return out;
+}
+
+function normaliseUncached(raw: string): string {
   let t = transliterate(raw.normalize("NFC"));
   t = t.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"');
   t = t.replace(/(\d),(\d{3})\b/g, "$1$2").replace(/(\d),(\d{2}),(\d{3})\b/g, "$1$2$3");
@@ -134,7 +146,17 @@ export function normalise(raw: string): string {
 const COMPILED: Array<[RegExp, string]> = PHRASES.map(([p, r]) => [new RegExp(`(?<![a-z0-9₹])(?:${p})(?![a-z0-9])`, "g"), r]);
 
 /** Hinglish and slang phrases -> plain English (lexicon PHRASES), in order. */
+const PHRASE_CACHE = new Map<string, string>();
 export function translatePhrases(normalised: string): string {
+  const hit = PHRASE_CACHE.get(normalised);
+  if (hit !== undefined) return hit;
+  const out = translatePhrasesUncached(normalised);
+  if (PHRASE_CACHE.size >= 2000) PHRASE_CACHE.delete(PHRASE_CACHE.keys().next().value!);
+  PHRASE_CACHE.set(normalised, out);
+  return out;
+}
+
+function translatePhrasesUncached(normalised: string): string {
   let t = ` ${normalised} `;
   for (const [re, rep] of COMPILED) t = t.replace(re, rep).replace(/\s+/g, " ");
   return t.replace(/\s+/g, " ").trim();

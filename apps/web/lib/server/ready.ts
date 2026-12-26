@@ -3,7 +3,7 @@
 // Pattern, safety re-check and fresh quote live there, not here. One call, one precedence rule:
 // the ready reorder wins; the first plate is computed only when ready is null.
 // Used by GET /api/customers/:id/ready and by the browser backend.
-import { allergiesConfirmed } from "@newworld/orders";
+import { allergiesConfirmed } from "@newworld/orders/core";
 import type { Customer, FirstPlate, ReadyReorder, ReadyResponse } from "@newworld/orders/types";
 
 /** The agent methods this calls. Matches build plans 0005 (readyReorder) and 0006 (firstPlate). */

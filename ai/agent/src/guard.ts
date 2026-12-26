@@ -110,6 +110,14 @@ export interface ConversationState {
   thread?: unknown;
   /** Round 13: the last confidence close, so "Order this" opens the bill on that same quote. */
   lastClose?: { dishId: string; qty: number; quoteId: string; optionId?: string };
+  /**
+   * Round 22 (Sahil's rule): dishes this customer turned down. The device's saved list (ChatInput.avoidDishIds,
+   * sent every turn) plus any turned down in words in this conversation. Never shown again, anywhere, unless the
+   * customer asks for one by name this turn (`avoidAllowed`).
+   */
+  avoidDishIds?: Set<string>;
+  /** Round 22: turned-down dishes the customer asked for by name this turn (shown, with a note). Reset every turn. */
+  avoidAllowed?: Set<string>;
   /** Claude message history (opaque here). */
   llmMessages: unknown[];
   usage: UsageTotals;
@@ -264,12 +272,58 @@ export class GuardedTools {
     return courses.flatMap((course) => this.search({ ...q, courses: [course], limit: 50 }, markSeen));
   }
 
+  /** Round 22: a turned-down dish stays hidden unless asked for by name this turn. */
+  avoided(dishId: string): boolean {
+    return !!this.state.avoidDishIds?.has(dishId) && !this.state.avoidAllowed?.has(dishId);
+  }
+
+  private avoidList(extra: readonly string[] = []): string[] | undefined {
+    const ids = new Set(extra);
+    for (const id of this.state.avoidDishIds ?? []) if (!this.state.avoidAllowed?.has(id)) ids.add(id);
+    return ids.size ? [...ids].sort() : undefined;
+  }
+
+  /** Round 22: the service counts matches itself (countMenu). Feature-detected: older services do not. */
+  hasCountMenu(): boolean {
+    return typeof (this.orders as { countMenu?: unknown }).countMenu === "function";
+  }
+
+  /**
+   * Round 22: exact counts for a query (dishes and kitchens), with the same diet, allergy and turned-down filters
+   * as searchMenu. Undefined when the service cannot count.
+   */
+  countMenu(q: Omit<MenuSearchQuery, "customerId" | "limit" | "maxPerRestaurant">): { dishes: number; kitchens: number } | undefined {
+    if (!this.hasCountMenu()) return undefined;
+    const f = this.finalQuery(q);
+    const key = `count|${this.keyOf(q)}`;
+    const memo = this.countMemo.get(key);
+    if (memo) return memo;
+    try {
+      const { customerId, limit: _l, ...rest } = f;
+      const r = (this.orders as unknown as { countMenu: (cid: string, q: object) => { dishes: number; kitchens: number } }).countMenu(customerId, rest);
+      this.countMemo.set(key, r);
+      return r;
+    } catch {
+      return undefined;
+    }
+  }
+  private countMemo = new Map<string, { dishes: number; kitchens: number }>();
+
+  /** Round 22: the page and the service's `total` (every match beyond the page), when the service gives one. */
+  searchWithTotal(q: Omit<MenuSearchQuery, "customerId">): { hits: DishHit[]; total?: number } {
+    const hits = this.search(q, true);
+    const raw = this.searchMemo.get(this.keyOf(q)) as (DishHit[] & { total?: number }) | undefined;
+    return { hits, total: typeof raw?.total === "number" ? raw.total : undefined };
+  }
+
   private finalQuery(q: Omit<MenuSearchQuery, "customerId">): MenuSearchQuery {
     const extra = new Set<Allergen>([...(q.excludeAllergens ?? []), ...this.state.extraAllergens]);
     // The model (or parser) may tighten diet, never loosen it.
     const diet = q.diet && DIET_RANK[q.diet] < DIET_RANK[effectiveDiet(this.customer, this.state)] ? q.diet : effectiveDiet(this.customer, this.state);
+    const avoid = this.avoidList(q.excludeDishIds);
     return {
       ...q,
+      ...(avoid ? { excludeDishIds: avoid } : {}),
       customerId: this.customer.id,
       diet,
       excludeAllergens: [...extra].filter((a) => ALLERGENS.includes(a)).sort(),
@@ -295,6 +349,8 @@ export class GuardedTools {
       km.set(h.restaurant.id, h.distanceKm);
       // Belt and braces: the service filters already; drop anything that slips through.
       if (!isSafe(h.dish, this.customer, this.state)) continue;
+      // Round 22: a turned-down dish never comes back (older services ignore excludeDishIds).
+      if (this.avoided(h.dish.id)) continue;
       if (markSeen) this.state.seenDishIds.add(h.dish.id);
       safe.push(h);
     }
@@ -416,7 +472,7 @@ export class GuardedTools {
       km.set(c.restaurantId, c.distanceKm);
       const topDishes = c.topDishes.filter((t) => {
         const d = this.orders.getDish(t.dishId);
-        return !!d && d.available && d.restaurantId === c.restaurantId && isSafe(d, this.customer, this.state);
+        return !!d && d.available && d.restaurantId === c.restaurantId && isSafe(d, this.customer, this.state) && !this.avoided(d.id);
       });
       if (!topDishes.length) continue;
       for (const t of topDishes) this.state.seenDishIds.add(t.dishId);
@@ -496,8 +552,12 @@ export class GuardedTools {
       [...merged].map(([dishId, qty]) => ({ dishId, qty })),
     );
     this.state.carts.set(cart.id, cart);
+    this.lineOrder.set(cart.id, [...merged.keys()]);
     return cart;
   }
+
+  /** The order the planner put a cart's lines in (the dish asked for first); the service may sort them by id. */
+  private readonly lineOrder = new Map<string, string[]>();
 
   quote(cartId: string): Quote {
     if (!this.state.carts.has(cartId)) throw new GuardError("unknown_cart", `cart ${cartId} was not built here`);
@@ -519,7 +579,9 @@ export class GuardedTools {
     const q = this.liveQuote(quoteId);
     const r = this.kitchen(q.restaurantId)?.restaurant;
     if (!r) throw new GuardError("off_menu", `restaurant ${q.restaurantId} missing`);
-    const dishes: CardDish[] = q.lines.map((l) => {
+    const order = this.lineOrder.get(q.cartId);
+    const rank = (id: string) => (order ? (order.indexOf(id) + 1 || 999) : 0);
+    const dishes: CardDish[] = [...q.lines].sort((a, b) => rank(a.dishId) - rank(b.dishId)).map((l) => {
       const d = this.orders.getDish(l.dishId);
       if (!d || !this.state.seenDishIds.has(d.id)) throw new GuardError("off_menu", `${l.dishId} not from menu tools`);
       assertSafe(d, this.customer, this.state);

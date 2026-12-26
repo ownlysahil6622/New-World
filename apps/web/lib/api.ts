@@ -13,6 +13,8 @@ import type {
   UpdateTasteProfileResponse,
 } from "@newworld/orders/types";
 
+import { prefetchMenu } from "./browser/menu";
+
 export class ApiFailure extends Error {
   constructor(
     readonly status: number,
@@ -25,6 +27,8 @@ export class ApiFailure extends Error {
 
 /** "browser": the static GitHub Pages build. Same paths, served in the page (lib/browser/backend.ts). */
 export const BROWSER_BACKEND = process.env.NEXT_PUBLIC_BACKEND === "browser";
+// Round 22: start the menu download (a JSON file) while the page hydrates; the first /api call awaits it.
+if (BROWSER_BACKEND) prefetchMenu();
 
 async function callBrowser<T>(path: string, init?: RequestInit): Promise<T> {
   const { browserCall, BrowserApiError } = await import("./browser/backend");
