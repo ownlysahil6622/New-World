@@ -11,6 +11,7 @@
 //  - match.reason is one checkable fact for the list row ("₹76 under budget", "Ordered 2 times").
 //  - social copies demo numbers from the catalogue when present, untouched. The UI labels it.
 //  - No model call, no network: runs in the browser build too. ₹0 per order.
+import { ratingOf } from "./ask.ts";
 import type { Allergen, Course, MatchCheck, OptionCard, SpiceLevel } from "@newworld/orders/types";
 import { bannedAllergens, effectiveDiet, formatEta, rupees, type GuardedTools } from "./guard.ts";
 import { SPICE_WORDS } from "./why.ts";
@@ -292,8 +293,11 @@ export function socialFor(tools: GuardedTools, card: OptionCard): OptionCard["so
   const dish = tools.dish(mainDishId(tools, card) ?? "");
   const r = tools.restaurant(card.restaurant.id);
   const s: NonNullable<OptionCard["social"]> = {};
-  if (dish?.rating !== undefined) s.rating = dish.rating;
-  if (dish?.ratingCount !== undefined) s.ratingCount = dish.ratingCount;
+  // Round 25 (Steve): the card shows the rating the Ask filters on: the dish's own, else the kitchen's.
+  const rating = ratingOf(dish, r);
+  if (rating !== undefined) s.rating = rating;
+  if (dish?.rating !== undefined && dish.ratingCount !== undefined) s.ratingCount = dish.ratingCount;
+  else if (dish?.rating === undefined && r?.ratingCount !== undefined && rating !== undefined) s.ratingCount = r.ratingCount;
   if (dish?.ordersThisWeek !== undefined) s.ordersThisWeek = dish.ordersThisWeek;
   if (r?.rating !== undefined) s.restaurantRating = r.rating;
   if (r?.onTimePct !== undefined) s.onTimePct = r.onTimePct;
