@@ -1,0 +1,233 @@
+// Round 25: the reply obeys the Ask. Owner: Liang.
+// Runs once per text turn, before trust markers and the list shape. Cards that break a hard constraint go; if
+// the pick goes, or the reply ignored a constraint the customer just said, we search again under the Ask. If
+// nothing fits, one honest line names the one constraint that blocks, the closest value there is, and offers to
+// relax it. Every ₹ still comes from a quote, and the guards in guard.ts still run on every search.
+import type { AgentReply, OptionCard } from "@newworld/orders/types";
+import { HARD, breaks, saidConstraint, checkReply, metLine, ratingOf, sayConstraint, sayValue, sayWhat, type Ask, type AskKey, type CardFacts, type Parsed } from "./ask.ts";
+import { mainOf } from "./convo.ts";
+import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { isAffirm, s24 } from "./state.ts";
+
+/** A card's facts, from its quote and the menu (never from words). */
+export function cardFacts(ctx: PlanContext, c: OptionCard): CardFacts {
+  const { tools } = ctx;
+  const q = tools.state.quotes.get(c.quoteId);
+  const main = mainOf(tools, c);
+  return {
+    rating: ratingOf(main, tools.restaurant(c.restaurant.id)),
+    itemPaise: q ? q.lines.map((l) => l.unitPricePaise) : [],
+    totalPaise: c.bill.grandTotalPaise,
+    minutes: c.eta.maxMinutes,
+    spice: main?.spiceLevel,
+    diets: c.dishes.map((d) => d.diet),
+    names: [main?.name ?? c.headline, ...c.dishes.map((d) => d.name)],
+    kind: main?.kind,
+  };
+}
+
+/** The rules engine's honest near miss on time: the line says plainly that nothing makes it in time. */
+const NEAR_MISS = /\bNothing near you can get here within \d+ min\b/;
+
+/**
+ * The constraints this module holds cards to. Rating, refusals, price and time always (carried across turns);
+ * spice and diet when said in this message (the guards and the rules engine hold them otherwise). Time has one
+ * exception: the rules engine's near miss ("Nothing near you can get here within 20 min. The quickest is…"),
+ * allowed only when the line says so plainly (checked again in finishAsk, which also adds the chip that relaxes it).
+ */
+function keysFor(p: Parsed, ctx: PlanContext, reply?: AgentReply): AskKey[] {
+  const now = new Set(p.ops.map((o) => o.key));
+  const always: AskKey[] = ["minRating", "exclude", "maxMinutes", "maxTotalPaise", "maxItemPaise"];
+  const keys = HARD.filter((k) => always.includes(k) || now.has(k));
+  const missed = (ctx.tools.state.lastRequest as ParsedRequest | undefined)?.etaMissed;
+  const near = !!missed && (!reply || NEAR_MISS.test(reply.text));
+  // The food carries too: a constraint said alone ("any budget is fine", "4+ only") keeps the food on screen.
+  const carry = saidConstraint(p) && !now.has("dish") ? (["dish"] as AskKey[]) : [];
+  return [...keys.filter((k) => !(near && k === "maxMinutes")), ...carry];
+}
+
+function withoutCards(ctx: PlanContext, reply: AgentReply, ids: Set<string>): AgentReply {
+  const st = ctx.tools.state;
+  for (const id of ids) st.options.delete(id);
+  st.lastOptionIds = st.lastOptionIds.filter((id) => !ids.has(id));
+  const options = (reply.options ?? []).filter((o) => !ids.has(o.optionId));
+  return { ...reply, options, ...(reply.pick && ids.has(reply.pick) ? { pick: undefined } : {}) };
+}
+
+/**
+ * Last step before the closing offer: the line naming the constraint the pick met ("Rated 4.4 (sample data)."),
+ * after the first sentence, and a final sweep so no card that breaks a hard constraint leaves.
+ */
+export function finishAsk(ctx: PlanContext, reply: AgentReply, p: Parsed | undefined): AgentReply {
+  const ask = s24(ctx.tools.state).ask;
+  // The rules engine's over-budget offer ("Nothing fits under ₹650 …; the closest is X, ₹690 all in. Want that
+  // instead?"): a yes next turn relaxes the cap to that total.
+  // Its other forms: "That comes to ₹791 all in, ₹91 over your ₹700. Want it anyway?", "…the closest is X, ₹746
+  // all in, ₹96 over. Want it, or a cheaper pick?". The offered total is the largest "₹N all in" in the line.
+  const totals = /\bover\b/.test(reply.text) && /\b(?:closest|over your|Want (?:it|that))\b/.test(reply.text) ? [...reply.text.matchAll(/₹([\d,]+) all in/g)].map((m) => Number(m[1]!.replace(/,/g, ""))) : [];
+  if (totals.length && ask?.maxTotalPaise !== undefined && !reply.options?.length) {
+    const st = s24(ctx.tools.state);
+    st.blocked = { key: "maxTotalPaise", value: Math.max(...totals) * 100, turn: st.turn ?? 0 };
+  }
+  if (!p || !ask || !reply.options?.length || reply.confirmation) return reply;
+  const keys = keysFor(p, ctx, reply);
+  const bad = new Set(reply.options.filter((c) => !c.isUsual && breaks(ask, cardFacts(ctx, c), keys).length).map((c) => c.optionId));
+  if (bad.size) {
+    reply = withoutCards(ctx, reply, bad);
+    if (!reply.options?.length) return blocked(ctx, ask, "", keys);
+  }
+  // The honest near miss on time: the chip that relaxes it ("32 min is fine"), and the yes to it next turn.
+  if (!keys.includes("maxMinutes") && ask.maxMinutes !== undefined && reply.options?.length) {
+    const lead = reply.options.find((o) => o.optionId === reply.pick) ?? reply.options[0]!;
+    const chip = `${lead.eta.maxMinutes} min is fine`;
+    const st = s24(ctx.tools.state);
+    st.blocked = { key: "maxMinutes", value: lead.eta.maxMinutes, turn: st.turn ?? 0 };
+    reply = { ...reply, suggestions: [chip, ...(reply.suggestions ?? []).filter((x) => x !== chip)].slice(0, 4) };
+  }
+  return ask.minRating !== undefined ? sayMet(ctx, ask, reply) : reply;
+}
+
+function sayMet(ctx: PlanContext, ask: Ask, reply: AgentReply): AgentReply {
+  const lead = (reply.options ?? []).find((o) => o.optionId === reply.pick) ?? reply.options?.[0];
+  const line = lead ? metLine(ask, cardFacts(ctx, lead)) : undefined;
+  if (!line || !lead || reply.text.includes(line)) return reply;
+  // The engine already said it ("the top-rated burger near you at 4.9"): once is enough.
+  const r = cardFacts(ctx, lead).rating;
+  if (r !== undefined && new RegExp(`\\b(?:at|rated|rating of) ${String(r).replace(".", "\\.")}(?![\\d.]| or more)`).test(reply.text)) return reply;
+  const said = /sample data/.test(reply.text) ? line.replace(" (sample data)", "") : line;
+  const name = mainOf(ctx.tools, lead)?.name ?? lead.headline;
+  // After the sentence that names the pick, else after the first sentence.
+  const named = reply.text.indexOf(name);
+  const from = named >= 0 ? named : 0;
+  const rel = reply.text.slice(from).search(/(?<=[.!;])\s(?=[A-Z])/);
+  const at = rel >= 0 ? from + rel : -1;
+  const text = at > 0 ? `${reply.text.slice(0, at)} ${said}${reply.text.slice(at)}` : `${reply.text} ${said}`;
+  const spoken = reply.spoken ? reply.spoken.replace(/^(.*?[.!])(?=\s|$)/, `$1 ${line.replace(" (sample data)", "")}`) : undefined;
+  return { ...reply, text, ...(spoken ? { spoken } : {}) };
+}
+
+/** The request to search under the Ask: the thread's request (or this message's), with the Ask's limits on it. */
+function requestFor(ctx: PlanContext, ask: Ask, text: string): ParsedRequest {
+  const { tools } = ctx;
+  const spice = tools.customer.tasteProfile.spiceLevel;
+  const last = tools.state.lastRequest as ParsedRequest | undefined;
+  const own = parseRequest(text, spice);
+  const hasFood = (r?: ParsedRequest) => !!r && (r.keywords.length > 0 || !!r.kindAsk || !!r.dishForms?.length || !!r.meal);
+  const base: ParsedRequest = hasFood(own) ? own : last && hasFood(last) ? last : ask.dish?.length ? parseRequest(ask.dish.join(" "), spice) : own;
+  return {
+    ...base,
+    kind: "order",
+    pick: undefined,
+    clarify: undefined,
+    diet: ask.diet ?? base.diet,
+    budgetPaise: ask.maxTotalPaise ?? base.budgetPaise,
+    maxEtaMin: ask.maxMinutes ?? base.maxEtaMin,
+    etaMissed: undefined,
+    ...(ask.sort ? { sortBy: ask.sort } : {}),
+    ...(ask.people ? { people: ask.people } : {}),
+  };
+}
+
+/** Search under the Ask; only cards that meet it. */
+function search(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): { reply: AgentReply; req: ParsedRequest } {
+  const req = requestFor(ctx, ask, text);
+  const st = s24(ctx.tools.state);
+  const saved = st.ask;
+  st.ask = ask;
+  try {
+    let reply = replyForRequest(ctx, req);
+    const bad = new Set((reply.options ?? []).filter((o) => breaks(ask, cardFacts(ctx, o), keys).length).map((o) => o.optionId));
+    if (bad.size) reply = withoutCards(ctx, reply, bad);
+    return { reply, req };
+  } finally {
+    st.ask = saved;
+  }
+}
+
+/** Nothing meets the Ask: find the one constraint that blocks and the closest card without it. */
+function blocked(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): AgentReply {
+  // A refusal ("no paneer") is never relaxed: offering the refused food back is the repeat a "no" forbids.
+  const order: AskKey[] = ["minRating", "maxMinutes", "maxItemPaise", "maxTotalPaise", "spiceMax"];
+  const nearest: Partial<Record<AskKey, Ask["sort"]>> = { minRating: "rating", maxMinutes: "fastest", maxItemPaise: "cheapest", maxTotalPaise: "cheapest" };
+  for (const key of order) {
+    if (!keys.includes(key) || (ask as Record<string, unknown>)[key] === undefined) continue;
+    // Sorted by the blocking attribute, so "closest" is the closest there is, not the closest of the first page.
+    // A rating floor steps down by 0.1 first: the search ranks a capped pool, so dropping the floor outright can
+    // miss a 4.8 when 4.9 was asked and call a 4.5 "closest".
+    const floors = key === "minRating" ? Array.from({ length: 10 }, (_, n) => Math.round((ask.minRating! - 0.1 * (n + 1)) * 10) / 10).filter((v) => v >= 1) : [];
+    let cards: OptionCard[] = [];
+    for (const floor of [...floors, undefined]) {
+      const loose: Ask = { ...ask, ...(nearest[key] ? { sort: nearest[key] } : {}) };
+      if (floor === undefined) delete (loose as Record<string, unknown>)[key];
+      else loose.minRating = floor;
+      const { reply } = search(ctx, loose, text, floor === undefined ? keys.filter((k) => k !== key) : keys);
+      cards = reply.options ?? [];
+      for (const c of cards) ctx.tools.state.options.delete(c.optionId);
+      if (cards.length) break;
+    }
+    if (!cards.length) continue;
+    const facts = cards.map((c) => ({ c, f: cardFacts(ctx, c) }));
+    const score = (f: CardFacts) => (key === "minRating" ? -(f.rating ?? 0) : key === "maxMinutes" ? f.minutes : key === "maxItemPaise" ? Math.max(...f.itemPaise) : key === "spiceMax" ? (f.spice ?? 9) : f.totalPaise);
+    facts.sort((a, b) => score(a.f) - score(b.f));
+    const best = facts[0]!;
+    // Nothing to name: a card with no rating (or no spice level) is not "the closest".
+    if ((key === "minRating" && best.f.rating === undefined) || (key === "spiceMax" && best.f.spice === undefined)) continue;
+    const name = mainOf(ctx.tools, best.c)?.name ?? best.c.headline;
+    const value = sayValue(key, best.f);
+    const st = s24(ctx.tools.state);
+    const num = key === "minRating" ? best.f.rating : key === "maxMinutes" ? best.f.minutes : key === "maxItemPaise" ? Math.max(...best.f.itemPaise) : key === "spiceMax" ? best.f.spice : best.f.totalPaise;
+    if (num !== undefined && Number.isFinite(num)) st.blocked = { key, value: num, turn: st.turn ?? 0 };
+    const what = sayWhat(ask);
+    const closest = value ? `Closest: the ${name} from ${best.c.restaurant.name}${key === "minRating" ? ` at ${value} (sample data)` : `, ${value}`}.` : "";
+    const chip = key === "minRating" ? `Show the ${value} one` : key === "maxMinutes" ? `${value} is fine` : key === "spiceMax" ? `${value[0]!.toUpperCase()}${value.slice(1)} is fine` : `Show the ${value.replace(" all in", "")} one`;
+    const asked = key === "spiceMax" ? `${sayConstraint(ask, key)} ${what}` : `${what} ${sayConstraint(ask, key)}`;
+    return { text: `No ${asked} is open right now. ${closest} Want it?`.replace(/\s+/g, " ").trim(), suggestions: [chip, "Something else"] };
+  }
+  const all = keys.map((k) => sayConstraint(ask, k)).filter(Boolean);
+  return { text: all.length ? `Nothing open right now meets all of that: ${all.join(", ")}. Want me to drop one?` : "Nothing open right now fits that. Want something else?", suggestions: ["Something else"] };
+}
+
+/**
+ * The invariant before every reply. Returns the reply unchanged when it obeys the Ask (plus the line naming the
+ * constraint met), a smaller list when only runner-ups broke it, or a fresh search under the Ask.
+ */
+/** Test seam: makes the next obeyAsk throw, to prove a fault never reaches the customer. */
+export const askFaults = { throwNext: false };
+
+export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { said: boolean; lastText?: string; lastOfferId?: string; text: string }): AgentReply {
+  if (askFaults.throwNext) {
+    askFaults.throwNext = false;
+    throw new Error("injected fault (test)");
+  }
+  const st = s24(ctx.tools.state);
+  // "Show the 3.9 one", "the closest is fine": relax the constraint that blocked, to the closest value there is.
+  // A yes to "Closest: X. Want it?" is the same relax.
+  if ((p.relaxBlocking || isAffirm(o.text)) && st.blocked && st.blocked.turn === (st.turn ?? 0) - 1 && st.ask) {
+    const b = st.blocked;
+    st.ask = { ...st.ask, [b.key]: b.value };
+    p = { ...p, ask: st.ask, ops: [...p.ops, { op: "relax", key: b.key, value: b.value }] };
+    o = { ...o, said: true };
+  }
+  st.blocked = undefined;
+  const ask = st.ask ?? p.ask;
+  const keys = keysFor(p, ctx);
+  // "The usual" and past orders are the customer's own pick, by name: never second-guessed by an older filter.
+  const chk = checkReply(ask, reply, (c) => (c.isUsual ? undefined : cardFacts(ctx, c)), { said: o.said, lastText: o.lastText, lastOfferId: o.lastOfferId, keys, emptyIgnores: p.ops.some((x) => x.key === "minRating" || x.op === "relax") || p.relaxBlocking });
+  if (chk.ok) return reply;
+  const gone = new Set(chk.dropped.map((d) => d.optionId));
+  const left = (reply.options ?? []).filter((c) => !gone.has(c.optionId));
+  const pickGone = !!reply.pick && gone.has(reply.pick);
+  const leadGone = !reply.pick && !!reply.options?.length && gone.has(reply.options[0]!.optionId);
+  if (!chk.ignored && left.length && !pickGone && !leadGone) return withoutCards(ctx, reply, gone);
+  // Search again under the Ask.
+  if (gone.size) withoutCards(ctx, reply, gone);
+  const { reply: fresh, req } = search(ctx, ask, o.text, keys);
+  if (fresh.options?.length) {
+    ctx.tools.state.lastRequest = req;
+    const key = keys.find((k) => p.ops.some((x) => x.key === k));
+    const c = key ? sayConstraint(ask, key) : "";
+    const said = p.correction || chk.ignored ? (c ? `Every pick here is ${c}${key === "minRating" ? " (sample data)" : ""}. ` : "Got it. ") : "";
+    return { ...fresh, text: `${said}${fresh.text}` };
+  }
+  return blocked(ctx, ask, o.text, keys);
+}

@@ -18,6 +18,7 @@ import { dishTrust } from "./reasons.ts";
 import { ist, openAt } from "./nudge.ts";
 import { plannerSkips } from "./voice.ts";
 import { priceAsk, sortAsk, timeLimit, type SortKey } from "./ask20.ts";
+import { askOf, ratingOf } from "./ask.ts";
 import { DESSERT_KINDS, cakeFeeds, kindMatches, kindOf, kindQuery, qtyFor, readKinds, sizeOf, weightOf, type KindAsk } from "./kinds.ts";
 import { CHINESE_KINDS } from "./kinds.ts";
 
@@ -684,6 +685,9 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Round 9: tweaks only ever remove hits; the diet and allergy filters above are untouched.
   const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
   const exD = new Set(req.excludeDishIds ?? []);
+  // Round 25: the conversation's Ask is a hard filter on every search: the rating the card shows (the dish's, else the kitchen's).
+  const minRating = askOf(tools.state)?.minRating;
+  if (minRating !== undefined) for (const [id, h] of seen) if (!((ratingOf(h.dish, h.restaurant) ?? 0) >= minRating)) seen.delete(id);
   if (!exC.size && !exD.size && !onlyR.size && !cuisineRes.length) return [...seen.values()];
   return [...seen.values()].filter(
     (h) =>
@@ -1439,7 +1443,8 @@ export function sortValue(ctx: PlanContext, c: Candidate, key: SortKey): number 
     case "cheapest":
       return c.estPaise;
     case "rating":
-      return -(main.hit.dish.rating ?? 0) * 100000 - (main.hit.dish.ratingCount ?? 0);
+      // Round 25: the rating the card shows (the dish's, else the kitchen's), the same one the Ask filters on.
+      return -(ratingOf(main.hit.dish, main.hit.restaurant) ?? 0) * 100000 - (main.hit.dish.ratingCount ?? 0);
     case "popular":
       return -(main.hit.dish.ordersThisWeek ?? 0);
   }

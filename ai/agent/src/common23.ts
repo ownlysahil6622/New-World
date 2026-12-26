@@ -81,15 +81,6 @@ export function quoteOf(tools: GuardedTools, card: OptionCard): Quote | undefine
   return o ? tools.state.quotes.get(o.quoteId) : undefined;
 }
 
-const ORD: Record<string, number> = { first: 1, "1st": 1, one: 1, second: 2, "2nd": 2, two: 2, third: 3, "3rd": 3, three: 3, fourth: 4, "4th": 4, four: 4, fifth: 5, "5th": 5, five: 5 };
-
-/** "the 2nd one", "the third", "number 2": a 1-based position, or undefined. */
-export function ordinalIn(t: string): number | undefined {
-  const m = /\b(?:the )?(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th)\b|\b(?:number|no|option|card) ?([1-5])\b/.exec(t);
-  if (!m) return undefined;
-  return m[1] ? ORD[m[1]] : Number(m[2]);
-}
-
 /**
  * A card for these lines at this kitchen, built and quoted now (a fresh quote). Every dish is re-checked
  * against diet and allergens first; undefined when any is unsafe, sold out or the cart fails.

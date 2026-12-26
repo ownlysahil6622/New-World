@@ -334,11 +334,6 @@ export function ambiguousWord(raw: string): string | undefined {
   return undefined;
 }
 
-/** Feature check: the service filters by kind itself (round 22 real service and the eval fake). */
-export function serviceHasKinds(tools: GuardedTools): boolean {
-  return tools.hasCountMenu();
-}
-
 /** The searchMenu filters for a kind ask (the service honours them when it can; callers re-check with kindMatches). */
 export function kindQuery(ask: KindAsk): Pick<MenuSearchQuery, "kinds" | "crust" | "size" | "style"> {
   return {
