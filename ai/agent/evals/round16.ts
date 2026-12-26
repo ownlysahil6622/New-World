@@ -311,7 +311,8 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     }
     if (chk.one) {
       if (opts.length !== 1 || !rep.onePick) fail(`${at} A2 expected one pick, got ${opts.length} cards: "${rep.text}"`);
-      if ((rep.suggestions ?? []).join(" | ") !== ONE_CHIPS) fail(`${at} A2 chips are ${(rep.suggestions ?? []).join(" | ")}`);
+      // Round 24 (0019 #7): the first chip may be the step toward the bill.
+      if ((rep.suggestions ?? []).filter((s, k) => !(k === 0 && s === "Yes, open the bill")).join(" | ") !== ONE_CHIPS) fail(`${at} A2 chips are ${(rep.suggestions ?? []).join(" | ")}`);
       if (orderAction) fail(`${at} A2 an "Order this" chip`);
     }
     if (chk.exactly !== undefined) {

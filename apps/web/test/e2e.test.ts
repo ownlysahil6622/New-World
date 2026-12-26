@@ -813,7 +813,9 @@ test("round 13 + 16: biryani → 3 more appended → which is best → one pick 
   assert.ok(isBiryani(picked), `still biryani: ${picked.headline}`);
   assert.ok((picked.reasons?.length ?? 0) >= 1 && picked.reasons!.length <= 3, `1–3 reasons: ${JSON.stringify(picked.reasons)}`);
   for (const x of picked.reasons!) assert.doesNotMatch(`${x.claim} ${x.evidence}`, /\b(?:best|safe|perfect)\b|!/i, "no banned word in a reason");
-  assert.deepEqual(r3.reply.suggestions, ["Why this?", "Show 2 others"], "the one-pick chips, exactly");
+  // Round 24 (0019 #1, #7): a clear pick ends with the offer, and its first chip moves toward the bill.
+  assert.equal(r3.reply.offer?.optionId, picked.optionId, "the closing question offers the one pick");
+  assert.deepEqual(r3.reply.suggestions, ["Yes, open the bill", "Why this?", "Show 2 others"], "the one-pick chips, exactly");
   assert.ok(!r3.reply.actions?.some((a) => a.label === "Order this" || a.input?.type === "order_dish" || a.input?.type === "choose_option"), "no Order action next to the answer");
   assert.equal(r3.reply.close, undefined, "no separate close: the card is the answer");
   assert.ok(r3.reply.spoken && r3.reply.spoken.includes(picked.dishes[0]!.name), `spoken names the pick: ${r3.reply.spoken}`);

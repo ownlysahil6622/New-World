@@ -331,7 +331,8 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
     if (chk.pickOnScreen) {
       if (!r.onePick || cards.length !== 1) fail(`${at} one pick: expected exactly one card with onePick, got ${cards.length}: "${r.text}"`);
       else if (!before.some((x) => x.optionId === cards[0]!.optionId)) fail(`${at} one pick: the card was not on screen`);
-      if ((r.suggestions ?? []).join(" | ") !== "Why this? | Show 2 others") fail(`${at} one pick: chips are ${(r.suggestions ?? []).join(" | ")}`);
+      // Round 24 (0019 #7): the first chip may be the step toward the bill.
+      if ((r.suggestions ?? []).filter((s, k) => !(k === 0 && s === "Yes, open the bill")).join(" | ") !== "Why this? | Show 2 others") fail(`${at} one pick: chips are ${(r.suggestions ?? []).join(" | ")}`);
       if ((r.actions ?? []).some((a) => /order/i.test(a.label))) fail(`${at} one pick: an Order chip`);
     }
     if (chk.screenAtLeast && before.length < chk.screenAtLeast) fail(`${at} only ${before.length} cards on screen, expected the whole thread (${chk.screenAtLeast}+)`);

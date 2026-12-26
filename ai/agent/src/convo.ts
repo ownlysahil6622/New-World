@@ -373,7 +373,7 @@ export function ackFor(prev: ParsedRequest | undefined, next: ParsedRequest | un
   }
   if (dietNew) return `${dietNew} it is.`;
   const out = (next.excludeKeywords ?? []).filter((w) => !(prev.excludeKeywords ?? []).includes(w));
-  if (out.length) return /fried|fry/.test(out.join(" ")) && out.length > 2 ? "Nothing fried, then." : `No ${out.slice(0, 2).join(" or ")}, then.`;
+  if (out.length) return /fried|fry/.test(out.join(" ")) && (out.length > 2 || out.join(" ") === "fried") ? "Nothing fried, then." : `No ${out.slice(0, 2).join(" or ")}, then.`;
   if (next.budgetPaise && next.budgetPaise !== prev.budgetPaise) return `Under ${rupees(next.budgetPaise)}, then.`;
   if (next.lessSpicy) return "Milder, then.";
   if (next.moreSpicy) return "Spicier, then.";
