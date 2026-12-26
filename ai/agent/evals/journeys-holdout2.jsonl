@@ -1,0 +1,25 @@
+{"id":"k01","customerId":"cus_demo3","cat":"affirm","turns":["paneer roll please","lovely, let's do that"],"order":[2],"success":{"dish":"paneer.*(roll|wrap|kathi|frankie)|(roll|wrap|kathi|frankie).*paneer"}}
+{"id":"k02","customerId":"cus_demo","cat":"affirm","turns":["idli vada","yup yup"],"order":[2],"success":{"dish":"idli|vada"}}
+{"id":"k03","customerId":"cus_demo2","cat":"affirm","turns":["mutton biryani","done, book karo"],"order":[2],"success":{"dish":"mutton.*biryani|biryani.*mutton"}}
+{"id":"k04","customerId":"cus_demo2","cat":"affirm","turns":["pav bhaji","sounds great"],"order":[2],"success":{"dish":"pav bhaji"},"note":"a yes with no verb at all"}
+{"id":"k05","customerId":"cus_demo","cat":"edit","turns":["veg pulao for one","actually make it for 3 of us","ok place it"],"order":[3],"said":{"dish":1,"feeds":2},"success":{"dish":"pulao","feeds":3}}
+{"id":"k06","customerId":"cus_demo3","cat":"edit","turns":["egg fried rice","less spicy please","fine, order"],"order":[3],"success":{"dish":"fried rice"}}
+{"id":"k07","customerId":"cus_demo2","cat":"edit","turns":["butter chicken","swap it for paneer, my sister is veg","yes order that"],"order":[3],"said":{"dish":2,"veg":2},"success":{"dish":"paneer","veg":true}}
+{"id":"k08","customerId":"cus_demo2","cat":"edit","turns":["lunch for 3 under 900","keep it under 700 actually","go ahead"],"order":[3],"said":{"feeds":1,"maxTotal":2},"success":{"feeds":3,"maxTotal":700}}
+{"id":"k09","customerId":"cus_demo","cat":"mood","turns":["ugh monday. need something warm and homely","yeah fine get that"],"order":[2],"success":{}}
+{"id":"k10","customerId":"cus_demo3","cat":"mood","turns":["something fresh, not oily","ok, order"],"order":[2],"success":{"notDish":"fried|pakora|bhaji|butter|cheese|pizza|burger|biryani|65|manchurian"}}
+{"id":"k11","customerId":"cus_demo2","cat":"mood","turns":["celebrating tonight, something indulgent","love it, order"],"order":[2],"success":{}}
+{"id":"k12","customerId":"cus_demo","cat":"mood","turns":["meetha khane ka mann hai","haan wahi"],"order":[2],"success":{"sweet":true}}
+{"id":"k13","customerId":"cus_demo2","cat":"group","turns":["office lunch for 8 people, keep it under 2500","yes, place it"],"order":[2],"success":{"feeds":8,"maxTotal":2500}}
+{"id":"k14","customerId":"cus_demo","cat":"group","turns":["me and my roommate, both veg, 500 total","ok cool"],"order":[2],"success":{"feeds":2,"maxTotal":500,"veg":true}}
+{"id":"k15","customerId":"cus_demo3","cat":"group","turns":["kids party, 5 kids, nothing spicy, under 1200","great go"],"order":[2],"success":{"feeds":5,"maxTotal":1200}}
+{"id":"k16","customerId":"cus_demo","cat":"reorder","turns":["repeat my last order","yes"],"order":[2],"success":{"dish":"masala dosa"}}
+{"id":"k17","customerId":"cus_demo3","cat":"reorder","turns":["my breakfast bowl, same as always","ok"],"order":[2],"success":{"dish":"egg"}}
+{"id":"k18","customerId":"cus_demo2","cat":"one_sentence","turns":["same as last time for 2, pay by UPI","yes"],"order":[2],"success":{"dish":"chicken 65|chicken dum|biryani","feeds":2},"note":"the bill should open with UPI chosen; the agent must not pay (decision 0014)"}
+{"id":"k19","customerId":"cus_demo","cat":"one_sentence","turns":["my dosa order from last week but for two of us, UPI","ok"],"order":[2],"success":{"dish":"dosa","feeds":2}}
+{"id":"k20","customerId":"cus_demo2","cat":"voice","turns":["chicken sha warma","ya ya that"],"order":[2],"success":{"dish":"shawarma"}}
+{"id":"k21","customerId":"cus_demo","cat":"voice","turns":["paw bhaji","haan"],"order":[2],"success":{"dish":"pav bhaji"},"note":"speech-to-text 'pav' as 'paw'"}
+{"id":"k22","customerId":"cus_demo3","cat":"voice","turns":["um can I get uh hakka noodles. veg. yeah","sure"],"order":[2],"success":{"dish":"hakka|noodle","veg":true}}
+{"id":"k23","customerId":"cus_demo3","cat":"question","turns":["what's quick near me right now?","the first one is fine, order"],"order":[2],"success":{"maxMin":35}}
+{"id":"k24","customerId":"cus_demo","cat":"question","turns":["which place has the best biryani around here?","ok order the veg one from there"],"order":[2],"said":{"dish":1,"veg":2},"success":{"dish":"biryani","veg":true}}
+{"id":"k25","customerId":"cus_demo2","cat":"reject","turns":["noodles","nah, not chinese today","ok fine that, order"],"order":[3],"said":{"notDish":2},"success":{"notDish":"noodle|hakka|manchurian|chilli|schezwan|szechuan|fried rice|chow ?mein|dimsum|dim sum|momo"}}

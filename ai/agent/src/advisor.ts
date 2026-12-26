@@ -328,9 +328,10 @@ function closerFor(tools: GuardedTools, rest: number): string {
   const a = adv(tools.state);
   const v = talk(tools.state).turns ?? 0;
   const list =
-    rest === 2 ? ["Want the other two?", "Two more below if you'd like a choice.", "Or one of the two below?"]
-    : rest === 1 ? ["Want the other one?", "There's one more below."]
-    : rest > 2 ? [`Want to hear about the other ${rest}?`, `${rest} more below.`]
+    // Round 24 (0019): never "Want the other two?": a yes must only mean the offer on the table (the bill).
+    rest === 2 ? ["Two more below if you'd like a choice.", "Or one of the two below."]
+    : rest === 1 ? ["There's one more below."]
+    : rest > 2 ? [`${rest} more below.`]
     : ["Want the details?", "Say something else for another."];
   for (let i = 0; i < list.length; i++) {
     const c = list[(v + i) % list.length]!;
@@ -407,7 +408,12 @@ export function rejectNamed(ctx: PlanContext, ask: RejectAsk): RejectHit | undef
   if (!gone && (many || !isRuleWord(ask.name, tools.customer.tasteProfile.spiceLevel))) {
     // Round 19 (0008 #8): a dish refused by name that is not on screen (or never was): every dish of that name
     // near you stays out for the thread, whichever kitchen makes it, unless a kitchen was named.
-    const menu = tools.lookupDish(ask.name, { openNow: false, limit: 30 }).filter((h) => namesDish(ask.name, h.dish.name));
+    const menuAll = tools.lookupDish(ask.name, { openNow: false, limit: 30 });
+    // Round 24 (Steve): "no South Indian today" names a cuisine (a kitchen's own cuisine), not a dish: the planner
+    // turns down the whole cuisine and shows alternatives.
+    const cuisineSaid = ask.name.trim().toLowerCase().replace(/\s+(?:today|tonight|food|please|pls|now)$/, "");
+    if (menuAll.some((h) => h.restaurant.cuisines.some((c) => c.toLowerCase() === cuisineSaid))) return undefined;
+    const menu = menuAll.filter((h) => namesDish(ask.name, h.dish.name));
     if (menu.length) {
       const kitchen = menu.find((h) => namesDish(h.restaurant.name, ask.name.replace(/^.*?\b(?:from|at)\b/, "")) && /\b(?:from|at)\b/.test(ask.name));
       const keys = kitchen ? [`${dishKey(kitchen.dish.name)}@${kitchen.restaurant.id}`] : [...new Set(menu.map((h) => dishKey(h.dish.name)))];
@@ -798,7 +804,8 @@ function summaryOf(ctx: PlanContext, cards: OptionCard[], said: string): string 
     const hero = cards[0] ? mainDish(ctx.tools, cards[0]) : undefined;
     why = lightLine(hero, cards.length);
   }
-  const out = bits.join(", ");
+  // Round 24: "no fried" reads "not fried" ("These are not fried."), never "These are no fried."
+  const out = bits.join(", ").replace(/\bno fried\b/g, "not fried");
   if (!out || out === "for one") return why;
   return `${cards.length === 1 ? "It's" : "These are"} ${out.replace(/^for one, /, "")}.${why ? ` ${why}` : ""}`;
 }
@@ -1221,7 +1228,7 @@ export function heroSwap(ctx: PlanContext, reply: AgentReply, dismissedId: strin
     options: fresh ? [cards.find((c) => c.optionId === fresh.optionId)!, ...cards.filter((c) => c.optionId !== fresh.optionId)] : cards,
     pick: hero.optionId,
     runnerUps: cards.slice(1).map((c) => c.optionId),
-    spoken: spokenFor(tools, hero, cards.length > 1 ? "Want the others?" : "Want the details?", "Then try"),
+    spoken: spokenFor(tools, hero, cards.length > 1 ? "Others are below." : "Want the details?", "Then try"),
   };
   // Two in a row: one question (0013). 0007's reason actions stay on the wire (they re-rank without teaching
   // the profile, and round 11 holds them); the advisor UI shows the ask's chips in their place.

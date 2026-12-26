@@ -91,3 +91,25 @@ export function maskPin(text: string): string {
 export function upiStartStep(app?: UpiApp): "app" | "pin" {
   return app ? "pin" : "app";
 }
+
+/** Round 24: what the voice says as the UPI sheet opens after a bill (decision 0014: the PIN is only typed). */
+export function upiLine(app?: UpiApp): string {
+  return app ? `Opening UPI with app ${app}. Type your PIN on the keypad.` : "Opening UPI. Pick your app, then type your PIN.";
+}
+
+const squash = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'₹ ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Round 24: the line on screen already says this sentence (ignoring case and punctuation). */
+export function hasSentence(text: string, sentence: string): boolean {
+  const q = squash(sentence);
+  return !!q && squash(text).includes(q);
+}
+
+/** Round 24 (0019): the spoken reply ends with the offer question, said exactly once. */
+export function offerOnce(say: string, question: string): string {
+  const q = question.trim();
+  if (!q) return say;
+  const esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const base = say.replace(new RegExp(`\\s*${esc}`, "gi"), "").trim();
+  return base ? `${base} ${q}` : q;
+}

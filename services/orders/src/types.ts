@@ -680,7 +680,14 @@ export interface AgentReply {
    * "order": open the bill for that card (never pays). "pay": open the UPI sheet, with `app` pre-chosen
    * so it sits at the PIN step. The PIN is only ever typed by the customer; nothing here can pay.
    */
-  act?: { kind: "order"; optionId: string } | { kind: "pay"; app?: "A" | "B" | "C" };
+  act?: { kind: "order"; optionId: string; pay?: { app?: "A" | "B" | "C" } } | { kind: "pay"; app?: "A" | "B" | "C" };
+  /**
+   * Round 24 (decision 0019): the one closing question, set when the reply ends with "Shall I open the bill for X?".
+   * In rules mode `question` is already the last sentence of `text` (with Claude writing, it is not: show it). The first chip
+   * ("Yes, open the bill") sends the yes. A yes opens the bill for `optionId` (act "order"); it never pays.
+   * An empty `question` means the offer still stands from the turn before and was already said: not shown or spoken again.
+   */
+  offer?: { kind: "bill"; optionId: string; question: string };
   /**
    * Round 20: restaurants, when the customer asks for places ("nearest burger place", "a proper burger
    * place", "show me Smash & Bun"). Shown as restaurant cards, visibly different from dish cards.

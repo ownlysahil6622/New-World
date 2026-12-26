@@ -20,6 +20,8 @@ export interface ReorderAsk {
   people?: number;
   spice?: "less" | "more";
   like?: boolean;
+  /** Round 24 (0019 #9): the same sentence says to pay ("…, pay by UPI"): no question back when the order already fits. */
+  go?: boolean;
 }
 
 /** Reads a reorder ask, or undefined. Plain questions about history ("what did I order last time?") are not one. */
@@ -45,7 +47,8 @@ export function reorderAsk(raw: string): ReorderAsk | undefined {
   if (like && !hadOn) return undefined;
   if (/\bbut\b/.test(t) && !people && !spice) return undefined;
   const base: ReorderAsk["base"] = hadOn ? "day" : that && !last && !usual ? "that" : usual && !last ? "usual" : "last";
-  return { base, ...(dm ? { day: DAYS.indexOf(dm[1]!) } : {}), ...(yest ? { yesterday: true } : {}), ...(people && people >= 1 && people <= 20 ? { people } : {}), ...(spice ? { spice } : {}), ...(like ? { like } : {}) };
+  const go = /\bpay\b/.test(t);
+  return { base, ...(go ? { go } : {}), ...(dm ? { day: DAYS.indexOf(dm[1]!) } : {}), ...(yest ? { yesterday: true } : {}), ...(people && people >= 1 && people <= 20 ? { people } : {}), ...(spice ? { spice } : {}), ...(like ? { like } : {}) };
 }
 
 function history(tools: GuardedTools): OrderHistoryEntry[] {
@@ -172,7 +175,7 @@ export function reorderReply(ctx: Ctx23, ask: ReorderAsk, hadReorderCard: boolea
 
   if (ask.people) {
     const s = scaleFor(tools, lines, ask.people);
-    if (s.fed >= ask.people && !ask.spice) {
+    if (s.fed >= ask.people && !ask.spice && !(ask.go && s.fed === ask.people)) {
       const big = lines.map((l) => tools.dish(l.dishId)).filter((d): d is Dish => !!d && isMainCourse(d) && d.serves > 1);
       return { reply: { text: `${cap(base.when)} already feeds ${s.fed}${big.length ? `: the ${big[0]!.name.replace(/\s*\(serves \d+\)/i, "")} serves ${big[0]!.serves}` : ""}. Want it as it is, or for ${s.fed * 2}?`, suggestions: [ask.base === "usual" ? "The usual" : "Same as last time", `${ask.base === "usual" ? "Usual" : "Same as last time but"} for ${Math.min(20, s.fed * 2)}`] } };
     }

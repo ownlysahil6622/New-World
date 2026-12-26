@@ -83,7 +83,8 @@ for (const mode of ["rules", "claude"] as const) {
     assert.equal(r5.onePick, true, r5.text);
     assert.equal(r5.options?.length, 1, "one card");
     assert.ok(before5.some((c) => c.optionId === r5.options![0]!.optionId), "a card on screen, not a new search");
-    assert.deepEqual(r5.suggestions, ["Why this?", "Show 2 others"]);
+    // Round 24 (0019 #7): the first chip is the step toward the bill.
+    assert.deepEqual(r5.suggestions, ["Yes, open the bill", "Why this?", "Show 2 others"]);
     assert.equal(r5.confirmation, undefined, "never ordered before the tap");
     assert.equal(s.state().quotes.get(r5.options![0]!.quoteId)?.bill.grandTotalPaise, r5.options![0]!.bill.grandTotalPaise, "the card's ₹ is its quote's");
     quoted(s, r5);
@@ -309,8 +310,9 @@ test("messy phrasing: Steve's list never dead-ends and never points off the scre
   assert.equal(back.highlight, r0.options![0]!.optionId);
   const spicy = await s.say("is that one spicy");
   assert.equal(spicy.answer?.dishId, back.close!.dishId, "'that one' is the card in focus");
+  // Round 24 (0019 #1): "ok that" is a yes to the card in focus: its bill opens (never pays).
   const ok = await s.say("ok that");
-  assert.equal(ok.close?.dishId, back.close!.dishId);
+  assert.ok(ok.confirmation?.lines.some((l) => l.dishId === back.close!.dishId), "the bill is for the card in focus");
   const none = await s.say("none of these");
   assert.ok(none.options?.length || /That's every/.test(none.text));
   const diff = await s.say("something different");

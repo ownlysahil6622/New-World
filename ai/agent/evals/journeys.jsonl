@@ -1,0 +1,60 @@
+{"id":"j01","customerId":"cus_demo2","cat":"vague","turns":["I'm hungry","idk something filling","ok sure get me that"],"order":[3],"success":{},"note":"the most common opening; one nudge, then yes"}
+{"id":"j02","customerId":"cus_demo","cat":"vague","turns":["something light","yeah that works, order it"],"order":[2],"success":{"notDish":"biryani|pizza|thali|burger|butter|cheese|fried|family|for two"},"note":"light means light"}
+{"id":"j03","customerId":"cus_demo3","cat":"vague","turns":["what should I eat tonight","surprise me","sounds good, go ahead"],"order":[3],"success":{}}
+{"id":"j04","customerId":"cus_demo2","cat":"vague","turns":["had a long day, want comfort food","ok do it"],"order":[2],"success":{}}
+{"id":"j05","customerId":"cus_demo2","cat":"vague","turns":["it's cold and raining, I want something hot and soupy","perfect, that one"],"order":[2],"success":{"dish":"soup|ramen|pho|thukpa|rasam|khow|broth|jhol|shorba|laksa"}}
+{"id":"j06","customerId":"cus_demo","cat":"vague","turns":["feeling a bit sick, something easy on the stomach","ok yes please order"],"order":[2],"success":{"dish":"khichdi|curd rice|idli|soup|dal|rasam|upma|porridge|congee|pongal|rice"}}
+{"id":"j07","customerId":"cus_demo2","cat":"vague","turns":["I want something spicy","spicier","yes that one, order"],"order":[3],"success":{}}
+{"id":"j08","customerId":"cus_demo3","cat":"vague","turns":["something quick, I'm starving","fine, go ahead"],"order":[2],"success":{"maxMin":35}}
+{"id":"j09","customerId":"cus_demo2","cat":"vague","turns":["bored of the usual stuff, something different","hmm ok, sure"],"order":[2],"success":{}}
+{"id":"j10","customerId":"cus_demo","cat":"vague","turns":["sweet craving","yes get it"],"order":[2],"success":{"sweet":true}}
+{"id":"j11","customerId":"cus_demo2","cat":"named","turns":["wheat bun burger","yeah sure"],"order":[2],"success":{"dish":"burger","dishText":"wheat|multigrain|millet|whole ?grain"},"note":"the rival's exact ask; it lectured instead of searching"}
+{"id":"j12","customerId":"cus_demo2","cat":"named","turns":["burger but healthy, like a whole wheat bun","which one has more protein?","ok order that"],"order":[3],"q":[2],"success":{"dish":"burger"}}
+{"id":"j13","customerId":"cus_demo2","cat":"named","turns":["chicken biryani","order it"],"order":[2],"success":{"dish":"chicken.*biryani|biryani.*chicken"}}
+{"id":"j14","customerId":"cus_demo","cat":"named","turns":["masala dosa","yes"],"order":[2],"success":{"dish":"masala dosa"}}
+{"id":"j15","customerId":"cus_demo2","cat":"named","turns":["momos","steamed ones","that's good, place it"],"order":[3],"said":{"dish":1},"success":{"dish":"momo"}}
+{"id":"j16","customerId":"cus_demo3","cat":"named","turns":["pasta","a creamy one","go ahead"],"order":[3],"success":{"dish":"pasta|spaghetti|penne|fettuccine|alfredo|mac"}}
+{"id":"j17","customerId":"cus_demo2","cat":"named","turns":["butter chicken with naan","yes order"],"order":[2],"success":{"dish":"butter chicken"}}
+{"id":"j18","customerId":"cus_demo","cat":"named","turns":["paneer tikka","the first one"],"order":[2],"success":{"dish":"paneer tikka"}}
+{"id":"j19","customerId":"cus_demo2","cat":"named","turns":["shawarma","ok that"],"order":[2],"success":{"dish":"shawarma"}}
+{"id":"j20","customerId":"cus_demo2","cat":"named","turns":["pizza","a medium one","fine order it"],"order":[3],"said":{"dish":1},"success":{"dish":"pizza"}}
+{"id":"j21","customerId":"cus_demo2","cat":"group","turns":["dinner for 4 under 1500","go ahead"],"order":[2],"success":{"feeds":4,"maxTotal":1500}}
+{"id":"j22","customerId":"cus_demo2","cat":"group","turns":["dinner for 4 under 1500, two of us are veg","looks good, order it"],"order":[2],"success":{"feeds":4,"maxTotal":1500}}
+{"id":"j23","customerId":"cus_demo","cat":"group","turns":["lunch for me and my wife, under 600","yes please"],"order":[2],"success":{"feeds":2,"maxTotal":600}}
+{"id":"j24","customerId":"cus_demo2","cat":"group","turns":["ordering for 6 people, biryani, around 2000","okay book it"],"order":[2],"success":{"feeds":6,"dish":"biryani","maxTotal":2200}}
+{"id":"j25","customerId":"cus_demo2","cat":"budget","turns":["something under 200","yeah ok"],"order":[2],"success":{"maxTotal":200}}
+{"id":"j26","customerId":"cus_demo3","cat":"budget","turns":["cheap dinner, under 250","that one is fine, order it"],"order":[2],"success":{"maxTotal":250}}
+{"id":"j27","customerId":"cus_demo2","cat":"group","turns":["food for a house party of 10, mix of veg and non veg","budget is 3500","ok go ahead"],"order":[3],"said":{"feeds":1,"maxTotal":2},"success":{"feeds":10,"maxTotal":3500}}
+{"id":"j28","customerId":"cus_demo2","cat":"group","turns":["me and 2 friends, we want pizza","order it"],"order":[2],"success":{"dish":"pizza","feeds":3}}
+{"id":"j29","customerId":"cus_demo2","cat":"voice","turns":["weed bun burger","yeah sure"],"order":[2],"success":{"dish":"burger","dishText":"wheat|multigrain|millet|whole ?grain"},"note":"the rival's speech-to-text error, verbatim"}
+{"id":"j30","customerId":"cus_demo2","cat":"typo","turns":["chiken biriyani","ok order"],"order":[2],"success":{"dish":"chicken.*biryani|biryani.*chicken"}}
+{"id":"j31","customerId":"cus_demo","cat":"typo","turns":["panner butter masala","yes"],"order":[2],"success":{"dish":"paneer butter masala|paneer makhani|butter paneer"}}
+{"id":"j32","customerId":"cus_demo2","cat":"typo","turns":["i want a burgr","yes that"],"order":[2],"success":{"dish":"burger"}}
+{"id":"j33","customerId":"cus_demo2","cat":"voice","turns":["show me some mo mos","the steamed one, order it"],"order":[2],"success":{"dish":"momo"}}
+{"id":"j34","customerId":"cus_demo","cat":"voice","turns":["masala dosa and filter copy","yes order"],"order":[2],"success":{"dish":"masala dosa"}}
+{"id":"j35","customerId":"cus_demo2","cat":"voice","turns":["butter chicken nan","go ahead"],"order":[2],"success":{"dish":"butter chicken"}}
+{"id":"j36","customerId":"cus_demo3","cat":"voice","turns":["egg fried rice um and uh something spicy","ok"],"order":[2],"success":{"dish":"egg.*fried rice|fried rice"}}
+{"id":"j37","customerId":"cus_demo2","cat":"hinglish","turns":["kuch spicy khana hai","haan yahi order kar do"],"order":[2],"success":{}}
+{"id":"j38","customerId":"cus_demo","cat":"hinglish","turns":["bhook lagi hai, kuch halka sa","theek hai, mangwa do"],"order":[2],"success":{"notDish":"biryani|pizza|thali|burger|butter|cheese|fried|family|for two"}}
+{"id":"j39","customerId":"cus_demo2","cat":"hinglish","turns":["4 log hai, 1500 ke andar dinner","haan karo order"],"order":[2],"success":{"feeds":4,"maxTotal":1500}}
+{"id":"j40","customerId":"cus_demo2","cat":"hinglish","turns":["biryani chahiye, chicken wali","ye wala order karo"],"order":[2],"success":{"dish":"chicken.*biryani|biryani.*chicken"}}
+{"id":"j41","customerId":"cus_demo","cat":"hinglish","turns":["kuch meetha mangwa do","haan ye theek hai"],"order":[2],"success":{"sweet":true}}
+{"id":"j42","customerId":"cus_demo2","cat":"hinglish","turns":["aaj kuch accha khilao yaar","chalo yehi le lo"],"order":[2],"success":{}}
+{"id":"j43","customerId":"cus_demo3","cat":"hinglish","turns":["jaldi wala kuch, 30 min mein","haan done"],"order":[2],"success":{"maxMin":30}}
+{"id":"j44","customerId":"cus_demo2","cat":"hinglish","turns":["rajma chawal milega?","haan order kar do"],"order":[2],"success":{"dish":"rajma"}}
+{"id":"j45","customerId":"cus_demo2","cat":"change","turns":["biryani","actually no, something lighter","ok that, order it"],"order":[3],"said":{"notDish":2},"success":{"notDish":"biryani|pizza|thali|burger|butter|cheese|fried|family|for two"}}
+{"id":"j46","customerId":"cus_demo2","cat":"change","turns":["pizza for 2","wait make it 3 people","fine go ahead"],"order":[3],"said":{"dish":1,"feeds":2},"success":{"dish":"pizza","feeds":3}}
+{"id":"j47","customerId":"cus_demo2","cat":"change","turns":["chicken burger","hmm make it veg","yes order"],"order":[3],"said":{"dish":1,"veg":2},"success":{"dish":"burger","veg":true}}
+{"id":"j48","customerId":"cus_demo3","cat":"change","turns":["noodles","no wait, I'd rather have a dosa","ok that one"],"order":[3],"said":{"dish":2},"success":{"dish":"dosa"}}
+{"id":"j49","customerId":"cus_demo2","cat":"change","turns":["dinner for 2 under 800","change the budget to 1000","ok book it"],"order":[3],"said":{"feeds":1,"maxTotal":2},"success":{"feeds":2,"maxTotal":1000}}
+{"id":"j50","customerId":"cus_demo2","cat":"question","turns":["chicken biryani","how long will it take?","ok order it"],"order":[3],"q":[2],"success":{"dish":"chicken.*biryani|biryani.*chicken"}}
+{"id":"j51","customerId":"cus_demo2","cat":"question","turns":["burger","how much is it all in?","fine, order"],"order":[3],"q":[2],"success":{"dish":"burger"}}
+{"id":"j52","customerId":"cus_demo","cat":"question","turns":["paneer biryani","is it very spicy?","ok go ahead"],"order":[3],"q":[2],"success":{"dish":"paneer.*biryani|biryani.*paneer"}}
+{"id":"j53","customerId":"cus_demo2","cat":"question","turns":["momos","are they any good? what are the ratings like","alright order the first one"],"order":[3],"q":[2],"success":{"dish":"momo"}}
+{"id":"j54","customerId":"cus_demo3","cat":"question","turns":["thai noodles","does it have nuts? I'm allergic to tree nuts","ok order it"],"order":[3],"q":[2],"success":{"dish":"noodle|pad thai|thai"}}
+{"id":"j55","customerId":"cus_demo2","cat":"question","turns":["dinner for 4 under 1500","what does that come to per person?","ok go ahead and order"],"order":[3],"q":[2],"success":{"feeds":4,"maxTotal":1500}}
+{"id":"j56","customerId":"cus_demo2","cat":"reject","turns":["burger","not that one, something else","yes that's better, order"],"order":[3],"success":{"dish":"burger"}}
+{"id":"j57","customerId":"cus_demo","cat":"reject","turns":["something light","no I don't like salads","ok order this"],"order":[3],"said":{"notDish":2},"success":{"notDish":"salad"}}
+{"id":"j58","customerId":"cus_demo2","cat":"reject","turns":["biryani","not from Saffron Handi, somewhere else","ok this one"],"order":[3],"said":{"dish":1,"kitchenNot":2},"success":{"dish":"biryani","kitchenNot":"saffron handi"}}
+{"id":"j59","customerId":"cus_demo2","cat":"reject","turns":["pizza","too expensive","ok that's fine, order"],"order":[3],"success":{"dish":"pizza"}}
+{"id":"j60","customerId":"cus_demo2","cat":"reorder","turns":["the usual","yes"],"order":[2],"success":{"dish":"chicken 65|chicken dum biryani"}}

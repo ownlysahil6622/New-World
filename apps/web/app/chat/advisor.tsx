@@ -269,8 +269,11 @@ export function HeroCard({
   avoid,
   blocked,
   fresh,
+  offered,
   onOpen,
 }: {
+  /** Round 24 (0019): the card the closing question offers ("Shall I open the bill for X?"): the pink pick state. */
+  offered?: boolean;
   card: OptionCard;
   quote?: CardQuote;
   live?: AdvisorLive;
@@ -311,7 +314,7 @@ export function HeroCard({
           <span>✕ Not this</span>
         </div>
       )}
-      <article ref={swipe.body} key={fresh} className="adv-hero" aria-labelledby={nameId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
+      <article ref={swipe.body} key={fresh} className="adv-hero" aria-labelledby={nameId} data-offered={offered || undefined} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
         {/* Round 18: the whole card opens the dish sheet (details, all-in price, Order now). Controls sit above it. */}
         {onOpen && <button type="button" className="adv-hero__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
         <div className="adv-hero__top">
@@ -386,7 +389,7 @@ export function HeroCard({
   );
 }
 
-export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, blocked, answer, onOpen }: { card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; blocked?: { kind: "allergy" | "diet"; label: string } | null; answer?: AnswerState; onOpen?: () => void }) {
+export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, blocked, answer, offered, onOpen }: { offered?: boolean; card: OptionCard; quote?: CardQuote; live?: AdvisorLive; chosen?: boolean; dimmed?: boolean; soldOut?: boolean; avoid?: string[]; blocked?: { kind: "allergy" | "diet"; label: string } | null; answer?: AnswerState; onOpen?: () => void }) {
   const first = card.dishes[0];
   const mark = cardDiet(card.dishes);
   const name = nameOf(card);
@@ -397,7 +400,7 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, b
   const allergy = blocked ? null : allergyLineOf(card.dishes, avoid);
   const reason = rowReasonOf(card);
   return (
-    <article className="adv-row" data-option={card.optionId} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
+    <article className="adv-row" data-option={card.optionId} data-offered={offered || undefined} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
       {onOpen && <button type="button" className="adv-row__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
       <span className="adv-row__art">{first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
       <span className="adv-row__mid">
