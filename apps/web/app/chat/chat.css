@@ -1373,3 +1373,37 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .svoice__input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--nw-accent); }
 .upi__eyebrow { margin-top: 4px; }
 .sheet__scroll > .svoice { margin: 0 0 12px; }
+
+/* ---------- Round 23 (decision 0017) ---------- */
+/* A card the customer's rules now rule out: the food dims, the reason stands where Order was (never a button). */
+.blocked-note { position: relative; z-index: 2; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 12px; background: var(--nw-bg-3); font-size: var(--nw-label-size); font-weight: 600; line-height: 1.25; color: var(--nw-ink-2); max-width: 100%; }
+.blocked-note[data-kind="allergy"] { color: var(--nw-allergy-ink); }
+.blocked-note .allergy-tag::after { content: "·"; margin-left: 6px; font-weight: 600; }
+.blocked-note__text { min-width: 0; }
+.blocked-note--row { display: flex; min-height: 0; padding: 0; background: none; border-radius: 0; font-size: var(--nw-caption-size); }
+.adv-hero[data-blocked] .adv-hero__buy { flex-wrap: wrap; row-gap: 10px; }
+.adv-hero[data-blocked] .adv-hero__buy > .blocked-note { width: 100%; min-height: 44px; justify-content: center; }
+.adv-hero[data-blocked] .adv-hero__top, .adv-hero[data-blocked] .adv-hero__why, .adv-hero[data-blocked] .adv-hero__fact, .adv-hero[data-blocked] .adv-hero__note { opacity: 0.5; }
+.adv-row[data-blocked] .adv-row__art, .adv-row[data-blocked] .adv-row__name, .adv-row[data-blocked] .adv-row__fact { opacity: 0.5; }
+.res-hero[data-blocked] .res-hero__art, .res-hero[data-blocked] .res-hero__name, .res-hero[data-blocked] .food-line, .res-hero[data-blocked] .fact-line { opacity: 0.5; }
+.close[data-blocked] > :not(.blocked-note) { opacity: 0.5; }
+
+/* "A or B": two columns at 375 px. Calm: one surface, pink only on the verdict pick's Order. */
+.cmp { width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 8px 0; table-layout: fixed; margin-left: -8px; width: calc(100% + 16px); }
+.cmp th, .cmp td { vertical-align: top; text-align: left; background: var(--nw-bg-2); padding: 4px 12px; }
+.cmp thead th { padding-top: 12px; border-radius: 16px 16px 0 0; }
+.cmp tbody tr:last-child td { padding: 10px 12px 12px; border-radius: 0 0 16px 16px; }
+.cmp__open { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; min-height: 44px; }
+.cmp__name { display: flex; align-items: flex-start; gap: 6px; font-size: 0.9375rem; font-weight: 620; line-height: 1.25; color: var(--nw-ink); }
+.cmp__name .mark { flex: none; margin-top: 3px; }
+.cmp__kitchen { font-size: var(--nw-caption-size); font-weight: 500; color: var(--nw-ink-3); line-height: 1.3; }
+.cmp__price { padding-top: 8px !important; font-size: var(--nw-fact-price-size); font-weight: 640; letter-spacing: -0.01em; color: var(--nw-ink); }
+.cmp__unit { font-size: var(--nw-caption-size); font-weight: 500; color: var(--nw-ink-3); letter-spacing: 0; }
+.cmp__fact { font-size: var(--nw-caption-size); font-weight: 500; line-height: 1.4; color: var(--nw-ink-2); }
+.cmp td[data-best="win"] { color: var(--nw-ink); font-weight: 650; }
+.cmp td.cmp__price[data-best="lose"] { color: var(--nw-ink-2); }
+.cmp__act .adv-order, .cmp__act .blocked-note { width: 100%; min-width: 0; justify-content: center; padding: 0 8px; }
+.cmp__act .adv-order:not(.adv-order--small) { min-height: 44px; }
+.cmp__act .adv-order--small { min-height: 44px; }
+.svoice__line[data-recap] { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.adv-row__why.blocked-note { font-family: var(--nw-font); font-weight: 600; }

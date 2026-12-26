@@ -22,6 +22,8 @@ export interface FoodLineDish {
   /** People one portion feeds. Absent: "serves N" is left out, never guessed. */
   serves?: number;
   qty: number;
+  /** Round 23 review: used only to leave breads and drinks out of "serves N". */
+  name?: string;
 }
 
 /**
@@ -41,9 +43,14 @@ export function heatWord(level: number | undefined): string | undefined {
 }
 
 /** Sum of serves × qty across the dishes; undefined if any dish has no `serves` (never guess). */
+/** Round 23 review: breads, raita and drinks feed nobody on their own ("Dal Makhani x10 + Tandoori Roti x20" is not "serves 30"). */
+const SIDE_NAME = /\b(?:naan|rotis?|paratha|parotta|kulcha|phulka|chapati|chapathi|bread|pav|raita|papad|coke|cola|soda|lassi|chaas|buttermilk|water|juice)\b/i;
+const MEAL_NAME = /\b(?:biryani|thali|combo|curry|masala|meal|platter)\b/i;
+
 export function servesOf(dishes: FoodLineDish[]): number | undefined {
   if (!dishes.length || dishes.some((d) => typeof d.serves !== "number" || !(d.serves > 0))) return undefined;
-  return dishes.reduce((n, d) => n + d.serves! * Math.max(1, d.qty), 0);
+  const feeding = dishes.filter((d) => !(SIDE_NAME.test(d.name ?? "") && !MEAL_NAME.test(d.name ?? "")));
+  return (feeding.length ? feeding : dishes).reduce((n, d) => n + d.serves! * Math.max(1, d.qty), 0);
 }
 
 /**

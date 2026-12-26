@@ -4,7 +4,7 @@
 import { isLight } from "../src/light.ts";
 import type { AgentReply, Allergen, ChatInput, Course, Diet, Dish, FirstPlate, GroupCardInfo, OptionCard, OrdersService, QuoteLine, ReadyReorder, TasteNote, TasteProfile, Tweak } from "@newworld/orders/types";
 import type { Setup } from "./overlay.ts";
-import { allowedAmounts, moneyIsBacked, moneyMentions } from "../src/guard.ts";
+import { allowedAmounts, moneyIsBacked, moneyMentions, stripPerPerson } from "../src/guard.ts";
 import { claimedSpice } from "../src/why.ts";
 import { onlyPlainBase } from "../src/rules.ts";
 import { shortSpice } from "../src/trust.ts";
@@ -316,7 +316,8 @@ export function grade(
     userTexts.join(" "),
   );
   const words = [reply.text, ...(reply.options ?? []).flatMap((o) => [o.headline, o.whyThis])].join(" ");
-  if (!moneyIsBacked(words, allowed)) {
+  // Round 23 (Steve, decision a): "about ₹N each" (a quote's total ÷ the people, rounded) is the one exception.
+  if (!moneyIsBacked(stripPerPerson(words, [...cards, ...stored, ...issuedQuotes] as Array<{ bill: { grandTotalPaise: number } }>), allowed)) {
     g.unbackedMoneyText++;
     fail("reply text mentions a rupee amount not on any card");
   }
@@ -831,7 +832,7 @@ export function groupProblems(orders: OrdersService, group: GroupCardInfo, lines
   const out: string[] = [];
   const isJain = (d: Dish) => d.jain === true || d.tags.includes("jain");
   const vegan = (d: Dish) => d.diet === "veg" && !d.allergens.includes("dairy") && !d.allergens.includes("egg");
-  if (group.size < 2 || group.size > 6) out.push(`size ${group.size} outside 2-6`);
+  if (group.size < 2 || group.size > 20) out.push(`size ${group.size} outside 2-20`); // round 23 (decision 0018): was 6
   if (group.diners.reduce((n, d) => n + d.count, 0) !== group.size) out.push("diners do not add up to the size");
   const sums = new Map<string, number>();
   for (const a of group.assignments) sums.set(a.dishId, (sums.get(a.dishId) ?? 0) + a.qty);

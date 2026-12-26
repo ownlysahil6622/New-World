@@ -528,9 +528,9 @@ test("small groups: one sentence -> one cart sized for the group, the veg diner 
     assert.ok(served >= 4, "the cart is sized for 4");
   }
 
-  // Outside 2-6: the agent asks back instead of guessing.
-  const big = await ok<ChatResponse>("POST", "/api/chat", { customerId: "cus_demo2", input: { type: "text", text: "dinner for 9, two are veg" } });
-  assert.ok(!(big.reply.options ?? []).some((o) => o.group && o.group.size > 6), "never a group card above 6");
+  // Round 23 (decision 0018): groups go up to 20. Above that, the agent asks back instead of guessing.
+  const big = await ok<ChatResponse>("POST", "/api/chat", { customerId: "cus_demo2", input: { type: "text", text: "dinner for 25, two are veg" } });
+  assert.ok(!(big.reply.options ?? []).some((o) => o.group && o.group.size > 20), "never a group card above 20");
 });
 
 test("ready reorder: the usual kitchen is closed -> the closest safe match elsewhere, freshly quoted, and it says so", async () => {

@@ -243,14 +243,15 @@ describe("checkGroupCart: the one hard group gate", () => {
     const jain: GroupRequest = { size: 2, diners: [{ label: "1 Jain", count: 1, jain: true }, { label: "1 other", count: 1 }] };
     const other: GroupAssignment = { dishId: "dsh_sh-chicken-dum", qty: 1, forLabel: "1 other", checks: [] };
     throwsCode(() => svc.checkGroupCart(NONVEG, [{ dishId: "dsh_sh-veg-dum", qty: 1, forLabel: "1 Jain", checks: [] }, other], jain), "bad_request");
-    assert.ok(svc.checkGroupCart(NONVEG, [{ dishId: "dsh_sh-lime-soda", qty: 1, forLabel: "1 Jain", checks: [] }, other], jain).length);
+    // Round 23: a drink alone no longer feeds the Jain diner; servings must be covered by a Jain main.
+    assert.ok(svc.checkGroupCart(NONVEG, [{ dishId: "dsh_sh-jain-paneer-biryani", qty: 1, forLabel: "1 Jain", checks: [] }, { dishId: "dsh_sh-lime-soda", qty: 1, forLabel: "1 Jain", checks: [] }, other], jain).length);
     const vegan: GroupRequest = { size: 2, diners: [{ label: "1 vegan", count: 1, vegan: true }, { label: "1 other", count: 1 }] };
     throwsCode(() => svc.checkGroupCart(NONVEG, [{ dishId: "dsh_sh-veg-dum", qty: 1, forLabel: "1 vegan", checks: [] }], vegan), "bad_request"); // dairy
   });
 
-  test("size outside 2-6, or diners that don't add up, is bad_request", () => {
+  test("size outside 2-20 (round 23; was 2-6), or diners that don't add up, is bad_request", () => {
     const { svc } = setup();
-    throwsCode(() => svc.checkGroupCart(NONVEG, goodLines, { size: 7, diners: [{ label: "1 veg", count: 1, diet: "veg" }, { label: "3 others", count: 6 }] }), "bad_request");
+    throwsCode(() => svc.checkGroupCart(NONVEG, goodLines, { size: 21, diners: [{ label: "1 veg", count: 1, diet: "veg" }, { label: "3 others", count: 20 }] }), "bad_request");
     throwsCode(() => svc.checkGroupCart(NONVEG, goodLines, { size: 1, diners: [{ label: "1 veg", count: 1, diet: "veg" }] }), "bad_request");
     throwsCode(() => svc.checkGroupCart(NONVEG, goodLines, { ...four, size: 5 }), "bad_request");
     throwsCode(() => svc.checkGroupCart(NONVEG, [{ ...goodLines[0]!, forLabel: "the dog" }], four), "bad_request");

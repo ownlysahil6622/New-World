@@ -685,6 +685,9 @@ function reviewReply(ctx: Ctx20, raw: string, screen: OptionCard[]): Turn20 | un
     const h = tools.lookupDish(nameWords, { openNow: false, limit: 5 })[0];
     if (h && isSafe(h.dish, tools.customer, tools.state)) d = h.dish;
   }
+  // Round 23 (0017 #5): the dish just answered about, else the first card still on screen, before "which dish?".
+  if (!d && tools.state.lastAsked) d = tools.dish(tools.state.lastAsked.dishId);
+  if (!d && screen[0]) d = cardMain(tools, screen[0]);
   if (!d) return { reply: { text: "Which dish? Nothing is on screen yet. Tell me one and I'll tell you what people say.", suggestions: ["Burger", "Biryani", "Surprise me"] } };
   const R = tools.restaurantName(d.restaurantId);
   const rating = d.rating !== undefined && d.ratingCount ? `The ${d.name} from ${R} is rated ${d.rating} by ${d.ratingCount.toLocaleString("en-IN")} people` : `The ${d.name} from ${R} has no ratings yet`;

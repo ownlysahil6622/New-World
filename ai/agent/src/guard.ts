@@ -17,6 +17,7 @@ import type {
   GroupAssignment,
   GroupCardInfo,
   GroupRequest,
+  GroupCheckResult,
   MatchCheck,
   MenuSearchQuery,
   OptionCard,
@@ -230,6 +231,15 @@ export class GuardedTools {
   /** Round 8: the one hard group gate (services/orders/src/group.ts). Throws when a diner's dish breaks their need. */
   checkGroupCart(lines: GroupAssignment[], group: GroupRequest, quote?: Quote): MatchCheck[] {
     return this.orders.checkGroupCart(this.customer.id, lines, group, quote);
+  }
+
+  /**
+   * Round 23 (decision 0018): the full group gate, when the service has it (feature-detected; older or fake
+   * services return undefined and the caller falls back to checkGroupCart). Throws exactly as checkGroupCart.
+   */
+  checkGroupOrder(lines: GroupAssignment[], group: GroupRequest, quote?: Quote): GroupCheckResult | undefined {
+    const f = this.orders.checkGroupOrder;
+    return typeof f === "function" ? f.call(this.orders, this.customer.id, lines, group, quote) : undefined;
   }
 
   /** Round 15 review: identity of the menu behind these tools, for per-service caches (never the service itself). */
@@ -537,6 +547,8 @@ export class GuardedTools {
       if (!Number.isInteger(l.qty) || l.qty < 1 || l.qty > 20) throw new GuardError("bad_input", `bad qty for ${l.dishId}`);
       merged.set(l.dishId, (merged.get(l.dishId) ?? 0) + l.qty);
     }
+    // Round 23 (Werner, groups up to 20): one dish may reach 40 (40 rotis for 20 people), sent as lines of 20.
+    for (const [dishId, qty] of merged) if (qty > 40) throw new GuardError("bad_input", `bad qty for ${dishId}`);
     for (const dishId of merged.keys()) {
       if (!this.state.seenDishIds.has(dishId)) {
         throw new GuardError("off_menu", `${dishId} was not returned by search_menu or get_usuals`);
@@ -549,7 +561,7 @@ export class GuardedTools {
     const cart = this.orders.buildCart(
       this.customer.id,
       restaurantId,
-      [...merged].map(([dishId, qty]) => ({ dishId, qty })),
+      [...merged].flatMap(([dishId, qty]) => (qty > 20 ? [{ dishId, qty: 20 }, { dishId, qty: qty - 20 }] : [{ dishId, qty }])),
     );
     this.state.carts.set(cart.id, cart);
     this.lineOrder.set(cart.id, [...merged.keys()]);
@@ -715,6 +727,23 @@ export function allowedAmounts(quotes: Quote[], userText = ""): Set<number> {
     for (const u of totals) if (u !== t) gap(u, t);
   }
   return ok;
+}
+
+/**
+ * Round 23 (Steve, decision a): the one stated exception to "every ₹ from a quote". A per-person figure,
+ * "about ₹N each", where N is a quote's grand total ÷ the people (2 to 20), rounded to the rupee and labelled
+ * "about". Returns the text with those phrases taken out, so the usual checks run on the rest.
+ */
+export const PER_PERSON_RE = /\babout ₹([\d,]+) each\b/g;
+export function perPersonPaise(totalPaise: number, people: number): number {
+  return Math.round(totalPaise / people / 100) * 100;
+}
+export function stripPerPerson(text: string, quotes: Array<{ bill: { grandTotalPaise: number } }>): string {
+  return text.replace(PER_PERSON_RE, (m, n: string) => {
+    const p = Number(n.replace(/,/g, "")) * 100;
+    for (const q of quotes) for (let k = 2; k <= 20; k++) if (perPersonPaise(q.bill.grandTotalPaise, k) === p) return "";
+    return m;
+  });
 }
 
 /** True when every rupee figure in `text` is backed by a quote or the customer. */

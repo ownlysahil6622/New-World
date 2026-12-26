@@ -2,7 +2,8 @@
 // A small thread state plus a follow-up router, in code, run before pick, edit and every engine
 // (rules and the Claude hybrid alike). Deterministic, ₹0, no model call. Every card still comes from
 // the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
-import type { AgentReply, ChatFocus, Dish, OptionCard, ReplyAction, ThreadAnchor } from "@newworld/orders/types";
+import type { AgentReply, Allergen, ChatFocus, Dish, OptionCard, ReplyAction, ThreadAnchor } from "@newworld/orders/types";
+const ALLERGENS: readonly Allergen[] = ["peanut", "tree_nut", "dairy", "gluten", "egg", "soy", "sesame", "mustard", "fish", "shellfish"];
 import { bannedAllergens, formatEta, rupees, type GuardedTools } from "./guard.ts";
 import { lastPlans, mealMissingBase, parseRequest, planCandidates, quoteCandidate, replyForRequest, type Candidate, type ParsedRequest, type Plan, type PlanContext } from "./rules.ts";
 import { ALLERGEN_WORD, SPICE_WORD, defaultQty, dishKey } from "./answer.ts";
@@ -91,7 +92,9 @@ function plural(word: string): string {
 }
 
 function topicOf(r: ParsedRequest): { topic: string; noun: string; food: boolean } {
-  const w = r.dishForms?.[0] ?? r.named?.[0] ?? r.exact?.[0]?.name ?? r.keywords.find((k) => k.length > 2);
+  // Round 23: the kind said ("cake") names the topic, never a qualifier ("3 more birthdays").
+  const kl = r.kindAsk && !r.kindAsk.mixed ? r.kindAsk.label.toLowerCase() : undefined;
+  const w = kl ?? r.dishForms?.[0] ?? r.named?.[0] ?? r.exact?.[0]?.name ?? r.keywords.find((k) => k.length > 2 && !/^(?:birthday|bday|anniversary|party)$/.test(k));
   if (w) return { topic: w, noun: plural(w), food: true };
   if (r.light) return { topic: "light food", noun: "light dishes", food: false };
   if (r.meal) return { topic: r.meal, noun: `${r.meal} picks`, food: false };
@@ -233,6 +236,27 @@ export function syncThread(ctx: PlanContext, input: string, reply: AgentReply, r
     } else if (changed && req && req.kind !== "order") {
       st.thread = undefined;
     } else if (th) {
+      // Round 23 (Guillermo): after a safety answer the list on screen is the safe alternatives, so the thread is
+      // about them now: "Show 3 more" says "similar dishes with no tree nuts", never "butter chickens", and the
+      // next page keeps the allergens out (they are also in the conversation's own allergen set).
+      const safe = reply.text.match(/similar dish(?:es)? with no (.+?) listed/);
+      if (safe) {
+        const NUT: Record<string, Allergen[]> = { peanut: ["peanut"], peanuts: ["peanut"], "tree nut": ["tree_nut"], "tree nuts": ["tree_nut"], nuts: ["peanut", "tree_nut"] };
+        const gone = safe[1]!.split(/,| or | and /).map((x) => x.trim()).flatMap((x) => NUT[x] ?? (ALLERGENS.includes(x.replace(/ /g, "_") as Allergen) ? [x.replace(/ /g, "_") as Allergen] : []));
+        const base = { ...th.request, allergens: [...new Set([...th.request.allergens, ...gone])], named: undefined, exact: undefined };
+        th.request = base;
+        th.label = `dishes like the ${th.topic} with no ${safe[1]}`;
+        th.topic = th.label;
+        th.noun = th.label;
+        th.food = false;
+        th.pages = [cards.map((c) => c.optionId)];
+        th.seen = new Set([...th.seen, ...cards.map((c) => cardKey(tools, c))]);
+        th.shown = new Set(cards.map((c) => c.optionId));
+        th.focus = undefined;
+        const now = getThread(tools);
+        if (now) now.offers = undefined;
+        return;
+      }
       // Edits, "similar" and taps: another page in the same thread.
       th.pages.push(cards.map((c) => c.optionId));
       for (const c of cards) {

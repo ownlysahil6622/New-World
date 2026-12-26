@@ -2,6 +2,7 @@
 // Explore: browse by cuisine and restaurant, open a menu, add to a cart, see "Your orders".
 // The tap path next to talking (round 3). Same cards, marks and bill rules as the chat.
 // Data: one catalogue call (lib/shop.ts); search and filters run on the phone, so they're instant.
+import { mergeLines } from "./mergelines";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Course, Diet } from "@newworld/orders/types";
 import { shopApi, type CatalogueRestaurant, type MenuDish, type PastOrder } from "../../lib/api";
@@ -744,7 +745,7 @@ function OrdersList({
               </span>
             </span>
           </div>
-          <p className="t-caption ink2">{o.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</p>
+          <p className="t-caption ink2">{mergeLines(o.lines).map((l) => `${l.qty} × ${l.name}`).join(", ")}</p>
           <div className="ocard__actions">
             {o.canReorder ? (
               <button type="button" className="btn btn--sm btn--solid" disabled={busy} onClick={() => onReorder(o)}>

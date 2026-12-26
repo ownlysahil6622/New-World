@@ -16,7 +16,7 @@ import { editReply } from "./edit.ts";
 import { annotateWhy } from "./why.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { readyReorder } from "./ready.ts";
-import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
+import { GROUP_MAX, GROUP_MIN, assignCard, buildGroup, groupDiners, groupWarningLine, hasDietNeed } from "./group.ts";
 import { isOrderIt, questionReply, similarReply, defaultQty } from "./answer.ts";
 import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
 import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus, threadFirst, reviveThread, startFresh, syncThread, threadChips, threadFallback, threadFocusFor, threadReply, type Thread } from "./thread.ts";
@@ -29,6 +29,8 @@ import { cardKey } from "./dismiss.ts";
 import { dishKey } from "./answer.ts";
 import { noteOffer, r20, turn20, type Turn20 } from "./r20.ts";
 import { askedForAvoided, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "./r22.ts";
+import { after23a, billName, isAddEdit, turn23a, type Turn23a } from "./r23a.ts";
+import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick } from "./ask20.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
@@ -223,7 +225,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     try {
       tools.allowDish(d);
     } catch (e) {
-      throw new AgentError("bad_request", `That dish doesn't fit your diet or allergies (${(e as Error).message}).`);
+      throw new AgentError("bad_request", `That dish doesn't fit your diet or allergies: ${plainError(e)}.`);
     }
     if (!d.available) return { text: `${d.name} is sold out right now. Want something like it?`, suggestions: DEFAULT_SUGGESTIONS };
     const n = Number.isInteger(qty) && qty! >= 1 && qty! <= 20 ? qty! : (tools.state.lastClose?.dishId === d.id ? tools.state.lastClose.qty : defaultQty(tools, d));
@@ -243,7 +245,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       noteTap(tools.state, `order dish ${d.id}`);
       return r;
     } catch (e) {
-      return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+      return { text: `Sorry, I couldn't get that ready: ${plainError(e)}. Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
     }
   }
 
@@ -271,7 +273,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       focusOption(tools, optionId, "pick");
       return r;
     } catch (e) {
-      return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+      return { text: `Sorry, I couldn't get that ready: ${plainError(e)}. Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
     }
   }
 
@@ -318,7 +320,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           noteTap(state, `option ${optionId} (in words)`);
           return r;
         } catch (e) {
-          return { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+          return { text: `Sorry, I couldn't get that ready: ${plainError(e)}. Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
         }
       },
     };
@@ -364,6 +366,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let onionTurn = false;
     let t20: Turn20 | undefined;
     let t22: Turn22 | undefined;
+    /** Round 23 B (0017 #4-7, #10). */
+    let tb: Turn23 | undefined;
+    /** Round 23 A (0017 #1-3, #8, #9): positions, card questions, pairs, one of each, quantities, the safety net. */
+    let t23: (Turn23a & { rewriteReq?: ParsedRequest }) | undefined;
+    let own23 = false;
     /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
     let turnedDown: string[] = [];
     let avoidNote: string | undefined;
@@ -624,7 +631,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const said = (input.input.type === "text" ? input.input.text : raw).slice(0, 1000);
       const focusId = input.input.type === "text" ? input.input.focus?.optionId : undefined;
       // Round 19 (0008 #7): wanting onion or garlic rules out Jain picks for the thread; the rest still applies.
-      if (wantsOnion(said)) {
+      if (wantsOnion(said) && !isAddEdit(said, screenBefore.length)) {
         vs.notJain = true;
         const lr = state.lastRequest as ParsedRequest | undefined;
         if (lr?.jain) state.lastRequest = { ...lr, jain: undefined };
@@ -672,12 +679,27 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // A fresh search for that dish, never "still my pick" on the old thread.
         state.thread = undefined;
       }
+      // Round 23 B (0017 #4-7, #10): reorder, kitchen trust, compare, money and the pay moment, honest answers.
+      if (!onionTurn && !bareGreeting && !isInjection(raw)) {
+        tb = turn23b({ ...ctx, now: now(), focusId, choose: rctx.choose }, said, raw, { conf: vs.bill?.conf, hasCards });
+        if (tb?.rewrite) {
+          raw = tb.rewrite;
+          inp = { ...inp, text: raw };
+        }
+      }
       // Round 22: counts, the one question for a word that spans kinds or a party, and the answers to them.
-      if (!onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus) {
+      if (!onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus && !tb?.reply) {
         t22 = turn22(ctx, raw);
         if (t22?.rewrite) {
           raw = t22.rewrite;
           inp = { ...inp, text: raw };
+        }
+        if (!t22?.reply) {
+          t23 = turn23a(ctx, raw, { screen: screenBefore, focusId });
+          if (t23?.rewrite) {
+            raw = t23.rewrite;
+            inp = { ...inp, text: raw };
+          }
         }
       }
       const generalPath = (): void => {
@@ -710,8 +732,27 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (tb?.reply) {
+        pre = tb.reply;
+        scopeSeen = "food";
+        t20 = { reply: tb.reply, own: tb.own, keep: tb.keep, lead: tb.lead };
+        if (tb.keep) keepScreen = true;
+        advisorRouted = true;
+        if (tb.reply.act) voiceRouted = true;
       } else if (t22?.reply) {
         pre = t22.reply;
+        scopeSeen = "food";
+      } else if (t23?.dismiss) {
+        const a = adv(state);
+        const c = screenBefore.find((x) => x.optionId === t23!.dismiss!.optionId)!;
+        a.rejected = [...(a.rejected ?? []).filter((r) => r.key !== cardKey(tools, c)), { key: cardKey(tools, c), name: t23.dismiss.name }];
+        rejectedSaid = t23.dismiss.name;
+        turnedDown = t23.dismiss.turnedDown;
+        swapped = { type: "dismiss", optionId: t23.dismiss.optionId };
+        scopeSeen = "food";
+      } else if (t23?.reply || t23?.rewriteReq) {
+        pre = t23.reply ?? replyForRequest(ctx, t23.rewriteReq!);
+        own23 = !!t23.own;
         scopeSeen = "food";
       } else if (!bareGreeting && (t20 = turn20({ ...ctx, now: now(), focusId }, raw, { hasCards, countAsked: !!countAsked }))) {
         // Round 20 (0009): places, sorts, more of the same, the yes to "the others", categories, reviews, past
@@ -808,7 +849,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           noteTap(state, `option ${inp.optionId}`);
           focusOption(tools, inp.optionId, "pick");
         } catch (e) {
-          reply = { text: `Sorry, I couldn't get that ready (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+          reply = { text: `Sorry, I couldn't get that ready: ${plainError(e)}. Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
         }
       }
     } else if (inp.type === "reorder_usual") {
@@ -823,7 +864,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           reply = confirmationReply(tools, q.id, `Your usual from ${u.restaurantName}.`);
           noteTap(state, `reorder usual ${u.id}`);
         } catch (e) {
-          reply = { text: `Sorry, your usual isn't available right now (${(e as Error).message}).`, suggestions: DEFAULT_SUGGESTIONS };
+          reply = { text: `Sorry, your usual isn't available right now: ${plainError(e)}.`, suggestions: DEFAULT_SUGGESTIONS };
         }
       }
     } else if (inp.type === "remove_dish") {
@@ -854,7 +895,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
               suggestions: ["Less spicy", "Cheaper", "Something else"],
             };
           } catch (e) {
-            reply = { text: `Sorry, I couldn't re-price that (${(e as Error).message}). Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
+            reply = { text: `Sorry, I couldn't re-price that: ${plainError(e)}. Want me to look again?`, suggestions: DEFAULT_SUGGESTIONS };
           }
         }
       }
@@ -1037,7 +1078,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // reasons from data on every card, the line names the pick and its top reason. Group cards keep their own
     // flow and get reasons only. "More" batches get reasons against the hero on screen.
     if (reply.options?.length && allergiesConfirmed(customer)) {
-      const listLike = !t20?.own && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
+      const listLike = !t20?.own && !own23 && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
       if (listLike && reply.options.some((o) => o.group)) {
         reasonsOnly(ctx, reply.options);
         adv(state).list = false;
@@ -1059,6 +1100,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       reply = { ...reply, text: once(reply.text), ...(reply.spoken ? { spoken: once(reply.spoken) } : {}) };
     }
     if (t20?.lead) reply = t20.lead(reply);
+    else if (tb?.rewrite && tb.lead && reply.options?.length) reply = tb.lead(reply);
 
     // Round 9: tweak chips on option replies while the customer has no history; the cards are kept for the next tweak.
     if (reply.options?.length) {
@@ -1074,7 +1116,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
 
     // Round 15 (decision 0011 §5): boilerplate once, rotating openers, one friend reason for the hero.
-    if (reply.options?.length && !slotReply && !keepScreen && !reply.confirmation && !reply.pick) reply = toneList(tools, reply, now());
+    if (reply.options?.length && !slotReply && !keepScreen && !own23 && !reply.confirmation && !reply.pick) reply = toneList(tools, reply, now());
     // Round 22: the size a cake or pizza was planned at, said back (the quote shows the count; this says why).
     if (reply.options?.length && !slotReply && !keepScreen && !reply.confirmation && !reply.more) {
       const sz = sizeLine(tools, state.lastRequest as ParsedRequest | undefined, reply.options[0]);
@@ -1086,6 +1128,25 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     // Round 22: "dessert after biryani": biryani now; the dessert when they ask.
     if ((state.lastRequest as ParsedRequest | undefined)?.dessertLater && reply.options?.length && !reply.more && inp.type === "text") reply = { ...reply, text: `${reply.text} Say "dessert" when you're ready for one.` };
+    // Round 23 A: the safety net (no unrelated pick, no dead end, no "Still on…" on a real turn), then what was said first.
+    if (allergiesConfirmed(customer) && inp.type === "text" && input.input.type === "text") {
+      reply = after23a(ctx, reply, { raw: (inp as { text: string }).text, screen: screenBefore, textTurn: true, routed: !!(routed || advisorRouted || voiceRouted || t20 || t22?.reply || t23?.reply || t23?.rewriteReq || answered || keepScreen) });
+    }
+    if (t23?.prefix && (reply.options?.length || reply.text)) reply = { ...reply, text: `${t23.prefix} ${reply.text}`, ...(reply.spoken ? { spoken: `${t23.prefix} ${reply.spoken}` } : {}) };
+    if (reply.act?.kind === "order") {
+      const bn = billName(tools, ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === (reply.act as { optionId?: string }).optionId));
+      if (bn) reply = { ...reply, text: reply.text.replace(/^Opening the bill for the [^.]+?\./, `Opening the bill for ${bn}.`) };
+    }
+    // Round 23 (decision 0018): the group gate's warnings (breads, many of one dish), said once, in one line.
+    {
+      const g = reply.confirmation?.group ?? (reply.options?.find((o) => o.optionId === reply.pick) ?? reply.options?.[0])?.group;
+      const wl = groupWarningLine(g);
+      const saidW = ((state as unknown as { groupWarned?: string[] }).groupWarned ??= []);
+      if (wl && !saidW.includes(wl) && !reply.text.includes(wl)) {
+        reply = { ...reply, text: `${reply.text} ${wl}` };
+        saidW.push(wl);
+      }
+    }
     trackPage(state, reply);
 
     // Round 13 (decision 0010 §1, §3): the thread follows every path; no dead ends while it is open.
@@ -1093,7 +1154,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (!routed && !advisorRouted) syncThread(ctx, inp.type, reply, requestBefore);
       const th = state.thread as Thread | undefined;
       if (th && /^I can help you order food/.test(reply.text)) reply = threadFallback(ctx) ?? reply;
-      if (th && !routed && !advisorRouted && !slotReply && reply.options?.length) {
+      if (th && !routed && !advisorRouted && !own23 && !slotReply && reply.options?.length) {
         const chips = threadChips(ctx, reply.options);
         if (chips.length) reply = { ...reply, suggestions: chips };
       }
@@ -1144,6 +1205,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     if (avoidNote && (reply.options?.length || reply.answer)) reply = { ...reply, text: `${avoidNote} ${reply.text}`, ...(reply.spoken ? { spoken: `${avoidNote} ${reply.spoken}` } : {}) };
     // Round 17: a kitchen name that ends in "." never leaves a double full stop, on screen or spoken.
+    if (allergiesConfirmed(customer)) reply = finish23b(tools, reply);
     reply = { ...reply, text: tidyStops(reply.text), ...(reply.spoken ? { spoken: tidyStops(reply.spoken) } : {}) };
     if (reply.ask) reply = { ...reply, ask: { ...reply.ask, question: tidyStops(reply.ask.question) } };
     // R5: never the same sentence twice in a row.

@@ -7,7 +7,8 @@ import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNee
 import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
 import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./language/understand.ts";
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
-import { DISH_FORMS, FOOD_ALIASES, NONVEG_WORDS } from "./language/lexicon.ts";
+import { DISH_FORMS, FOOD_ALIASES, NONVEG_WORDS, SWEET_ALIASES, SWEET_WORDS } from "./language/lexicon.ts";
+import { breadQty as tableBreadQty, maxServings, splitLines, tableFills, tooManyOfOne } from "./portion.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
 import { isLight, isLightSide } from "./light.ts";
 import { annotateTrust, rankOptions, refreshReasons } from "./trust.ts";
@@ -113,6 +114,8 @@ export interface ParsedRequest {
   // --- Round 22 (12k dishes, decision: kind first) ---
   /** A dish kind named ("cake", "fried momos", "medium pizza"): every card's main dish is that kind and variant. */
   kindAsk?: KindAsk;
+  /** Round 23: "tikka masala": the gravy (a dry tikka, a biryani or a pizza never fits). */
+  gravy?: boolean;
   /** "eggless": no dish with egg (allergen or an egg diet). This request only; never saved as an allergy. */
   eggless?: boolean;
   /** "keto", "high protein": the menu's own tag, on every card. Said plainly when nothing has it. */
@@ -197,6 +200,26 @@ function withKinds(raw: string, out: ParsedRequest): void {
       out.light = undefined;
     }
   }
+  // Round 23 (0017 #3): "something with rice" names rice dishes (the word alone is too common to be a food word).
+  if (/\b(?:with rice|rice (?:dish|dishes|meal|bowl|plate)|some rice|rice based)\b/.test(t) && !out.keywords.includes("rice")) {
+    out.keywords = [...out.keywords, "rice"];
+    if (out.kind === "unknown") out.kind = "order";
+  }
+  // Round 23 (0017 #9): "paneer tikka masala" is the gravy, never the dry tikka: the whole phrase is the dish form.
+  const tm = t.match(/\b(paneer|chicken|mushroom|soya|veg|fish|prawn|mutton)? ?tikka masala\b/);
+  if (tm) {
+    out.keywords = [...new Set([...out.keywords, "tikka masala"])];
+    out.dishForms = tm[1] ? [...new Set([...(out.dishForms ?? []).filter((f) => f !== "tikka" && f !== "kebab"), tm[1]])] : out.dishForms?.filter((f) => f !== "tikka" && f !== "kebab");
+    if (!out.dishForms?.length) out.dishForms = undefined;
+    out.gravy = true;
+    if (out.kind === "unknown") out.kind = "order";
+  }
+  // Round 23 (0017 #9): a plain sweet named ("gulab jamun", "rasmalai") is a dessert ask, never a meal.
+  if (!ka && out.keywords.length && out.keywords.some((k) => SWEET_WORDS.has(k)) && !out.dishForms?.some((f) => !SWEET_WORDS.has(f) && !(SWEET_ALIASES[f] ?? []).length)) {
+    out.meal = "dessert";
+    out.light = undefined;
+    if (out.kind === "unknown") out.kind = "order";
+  }
   if (/\begg ?less\b|\bwithout eggs?\b|\bno eggs?\b|\begg ?free\b/.test(t)) out.eggless = true;
   const tags: string[] = [];
   if (/\bketo\b/.test(t)) tags.push("keto");
@@ -236,7 +259,7 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
   const DIFFERENT = /something else|other options|more options|different|another|kuch aur|dusra kuch|aur dikhao/;
   const isRefinement =
     prev.kind === "order" && !next.people && !next.keywords.length && !next.meal && !next.parts && !next.exact &&
-    (next.spice || next.diet || next.light || next.allergens.length || next.budgetPaise || next.excludeKeywords || next.fastest || next.maxEtaMin || next.minBudgetPaise || next.sortBy || next.eggless || next.needTags || CHEAPER.test(t) || DIFFERENT.test(t) || variantOf(prev, raw));
+    (next.spice || next.diet || next.light || next.heavy || next.allergens.length || next.budgetPaise || next.excludeKeywords || next.fastest || next.maxEtaMin || next.minBudgetPaise || next.sortBy || next.eggless || next.needTags || CHEAPER.test(t) || DIFFERENT.test(t) || variantOf(prev, raw));
   // "add one more person", "ek aur banda": grow the last head count.
   const more = t.match(/\b(?:add|plus|\+) ?(\d{1,2}|one|another)? ?(?:more )?(?:person|people|guest|friend|banda|log)\b|\b(\d{1,2}|one|1) (?:more|aur|extra) (?:person|people|guest|friend|banda|log|for 1 people|for 2 people)\b|\bone more\b/);
   if (prev.kind === "order" && more && !next.keywords.length && !next.meal) {
@@ -253,7 +276,12 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
   }
   // "actually make it 3 people": a head count alone changes the last request.
   const onlyPeople =
-    prev.kind === "order" && next.people && !next.keywords.length && !next.meal && !next.parts && !next.exact && /\b(?:make it|actually|instead|change|now|ab|nahi)\b/.test(t);
+    prev.kind === "order" && next.people && !next.keywords.length && !next.meal && !next.parts && !next.exact && (/\b(?:make it|actually|instead|change|now|ab|nahi)\b/.test(t) || (/^\s*(?:for|for just|just) \d{1,2}(?: people| of us| log)?\s*$/i.test(raw.trim()) && !!prev.parts?.length));
+  // Round 23 (0017 #2): "one veg one non veg" after "pizza for 2" splits the same food by diet, never drops it.
+  if (prev.kind === "order" && next.parts?.length && !next.keywords.length && !next.kindAsk && !next.meal && !next.exact && (prev.keywords.length || prev.kindAsk || prev.dishForms?.length)) {
+    const n = Math.max(next.people ?? 0, next.parts.reduce((a, p) => a + p.count, 0), prev.people ?? 1);
+    return { ...prev, kind: "order", people: n, parts: next.parts, clarify: undefined, budgetPaise: next.budgetPaise ?? prev.budgetPaise };
+  }
   if (onlyPeople) return { ...prev, kind: "order", people: next.people, clarify: undefined, budgetPaise: next.budgetPaise ?? prev.budgetPaise, budgetInWords: next.budgetPaise ? next.budgetInWords : prev.budgetInWords };
   if (!isRefinement) return next;
   // Round 20: "Not Tikki Chole burger, something else" refuses that dish, not burgers: a dish name's own food word
@@ -271,6 +299,7 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
     jain: next.jain ?? prev.jain,
     vegan: next.vegan ?? prev.vegan,
     light: next.light ?? prev.light,
+    heavy: next.heavy ?? (next.light ? undefined : prev.heavy),
     allergens: [...new Set([...prev.allergens, ...next.allergens])],
     budgetPaise: next.budgetPaise ?? prev.budgetPaise,
     budgetInWords: next.budgetPaise ? next.budgetInWords : prev.budgetInWords,
@@ -290,6 +319,14 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
     merged.cheapest = undefined;
   }
   if (!merged.excludeKeywords!.length) merged.excludeKeywords = undefined;
+  // Round 23 (0017 #3): "something else, no burgers" refuses the form too, so the ask is never "burgers, no burgers".
+  if (next.excludeKeywords?.length) {
+    const ex = (k: string) => next.excludeKeywords!.some((x) => k === x || k.includes(x));
+    if (merged.dishForms?.length) merged.dishForms = merged.dishForms.filter((f) => !ex(f));
+    if (!merged.dishForms?.length) merged.dishForms = undefined;
+    if (merged.named?.length) merged.named = merged.named.filter((n) => !next.excludeKeywords!.some((x) => n.includes(x)));
+    if (!merged.named?.length) merged.named = undefined;
+  }
   // Round 22: "no pizza" after pizza drops the kind too (the words and the kind go together).
   if (merged.kindAsk && next.excludeKeywords?.some((k) => readKinds(k)?.kinds.some((x) => merged.kindAsk!.kinds.includes(x)))) merged.kindAsk = undefined;
   // A new variant said as a refinement ("thin crust", "fried ones", "half kg") narrows the kind on screen.
@@ -401,7 +438,7 @@ export interface Candidate {
 // ---------------------------------------------------------------------------
 
 const SELF_CONTAINED_RE =
-  /biryani|pulao|\brice\b|chawal|khichdi|khichuri|bhaat|\bbhat\b|paratha|baati|bafla|litti|thali|meals|sadya|bowl|pizza|noodle|penne|pasta|pad thai|dosa|idli|appam|puttu|pongal|\bbath\b|sandwich|toast|omelette|benedict|pancake|oats|poha|upma|chilla|pesarattu|\bpav\b|bhature|kulcha|baati|rotti|salad|soup|yoghurt/i;
+  /biryani|pulao|\brice\b|chawal|khichdi|khichuri|bhaat|\bbhat\b|paratha|baati|bafla|litti|thali|meals|sadya|bowl|pizza|noodle|maggi|ramen|ramyeon|udon|soba|laksa|chow ?mein|hakka|penne|pasta|pad thai|dosa|idli|appam|puttu|pongal|\bbath\b|sandwich|toast|omelette|benedict|pancake|oats|poha|upma|chilla|pesarattu|\bpav\b|bhature|kulcha|baati|rotti|salad|soup|yoghurt/i;
 /** Round 16 review: food already in its own bread or wrap; a kitchen's kulcha or naan never rides along with it ("Tikki Burger + Two Butter Kulchas"). */
 const IN_BREAD_RE = /\b(?:burgers?|wraps?|rolls?|frankie|kathi|shawarma|tacos?|burrito|hot ?dogs?|subs?|sliders?|vada pav|dabeli|kulcha wrap)\b/i;
 const DRY_RE = /\b(?:fry|fried|tikka|kebab|seekh|tandoori|roast|sukka|ularthiyathu|vepudu|pollichathu|65|manchurian|satay|chaap|dry|tawa|chilli paneer|dragon)\b/i;
@@ -767,6 +804,8 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     // Round 21: "A treat" (something sweet) is a sweet, never a biryani box or a rice plate that has a sweet on the side.
     if (dessertMeal && h.dish.course === "combo" && SWEET_NOT_MEAL.test(`${h.dish.name} ${h.dish.description}`)) return false;
     if (breakfastOnly && !h.dish.tags.includes("breakfast")) return false;
+    // Round 23: "tikka masala" is a gravy: never a dry tikka, a biryani or a pizza.
+    if (req.gravy && (!WET_RE.test(h.dish.name) || h.dish.course === "rice" || /biryani|pizza|dosa|roll|wrap|burger|chilli|chili|manchurian|schezwan|szechuan|hot garlic|hakka|noodles|thai|curry bowl/i.test(h.dish.name))) return false;
     // Round 21: light is the menu's own words, checked once in light.ts (never the bare tag: it marks mini biryanis).
     if (req.light && !isLight(h.dish)) return false;
     // Starters count as a meal only when asked for by name ("kebabs"), as a snack, or as a light salad/soup
@@ -842,7 +881,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     const breads = rh.filter((h) => h.dish.course === "bread" && (!req.light || isLightSide(h.dish))).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
     const sharedBreads = breads.filter(sharedOk);
     // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
-    const breadQty = (h: DishHit) => (/\bpcs\b|\(\d/i.test(h.dish.name) ? people : Math.max(2, people * 2));
+    // Round 23: about 2 pieces a head, counting the pieces in a pack ("Neer Dosa (4 pcs)" for 12 is 6 packs, not 12).
+    const breadQty = (h: DishHit) => tableBreadQty(h.dish, people);
+    // Round 23 review: breads go with a curry, for the people eating it ("8 naan for a table where 2 have a
+    // curry" was "about 4 would do" on the gate). Noodles, pasta and rice dishes are not curries, whatever the
+    // name says ("Maggi Masala").
+    const curryLine = (l: { hit: DishHit }) => l.hit.dish.course === "main" && WET_RE.test(l.hit.dish.name) && !IN_BREAD_RE.test(l.hit.dish.name) && !/\b(?:maggi|noodles?|pasta|ramen|chow ?mein|fried rice|biryani|pulao|soup)\b/i.test(l.hit.dish.name);
+    const curryEaters = (ls: Array<{ hit: DishHit; qty: number }>) => Math.min(people, ls.filter(curryLine).reduce((n, l) => n + l.qty * Math.max(1, l.hit.dish.serves), 0));
     const combos: Lines[] = [];
 
     if (parts.length) {
@@ -865,6 +910,17 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
           options.length = 0;
           break;
         }
+        // Round 23 (0017 #2): a part of 4 or more gets a few dishes (at most 3 of each), never "7 x one biryani".
+        if (p.count >= 4 && !p.keywords?.length) {
+          const pool = rh
+            .filter((h) => shapeOk(h) && h.dish.spiceLevel >= lo && h.dish.spiceLevel <= hi && (!p.jain || isJain(h)) && (!p.diet || h.dish.diet === p.diet) && (!p.vegan || !h.dish.allergens.some((a) => a === "dairy" || a === "egg")) && h.dish.course !== "combo")
+            .sort((a, b) => (b.dish.ordersThisWeek ?? 0) - (a.dish.ordersThisWeek ?? 0) || a.dish.pricePaise - b.dish.pricePaise);
+          const fills = tableFills(pool, p.count, 3).map((f) => f.map((x) => ({ hit: x.hit, qty: x.qty, forLabel: diners.partLabels[pi] })));
+          if (fills.length) {
+            options.push(fills);
+            continue;
+          }
+        }
         options.push(fits.map((h) => [{ hit: h, qty: Math.ceil(p.count / h.dish.serves), forLabel: diners.partLabels[pi] }]));
       }
       const rest = people - parts.reduce((n, p) => n + p.count, 0);
@@ -872,8 +928,10 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         let partial: Lines[] = [[]];
         for (const opt of options) partial = partial.flatMap((acc) => opt.map((o) => [...acc, ...o]));
         const fillers = rest > 0 ? [...anchors].filter((h) => h.dish.course !== "combo" || h.dish.serves <= rest).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise).slice(0, 4) : [];
+        // Round 23: the rest of a big table gets a few dishes too (at most 3 of each).
+        const restFills = rest >= 4 ? tableFills([...anchors].filter((h) => h.dish.course !== "combo").sort((a, b) => (b.dish.ordersThisWeek ?? 0) - (a.dish.ordersThisWeek ?? 0) || a.dish.pricePaise - b.dish.pricePaise), rest, 3) : [];
         for (const acc of partial.slice(0, 27)) {
-          const withRest = rest > 0 ? fillers.map((f) => [...acc, { hit: f, qty: Math.ceil(rest / f.dish.serves), forLabel: diners.restLabel }]) : [acc];
+          const withRest = rest >= 4 && restFills.length ? restFills.map((f) => [...acc, ...f.map((x) => ({ hit: x.hit, qty: x.qty, forLabel: diners.restLabel }))]) : rest > 0 ? fillers.map((f) => [...acc, { hit: f, qty: Math.ceil(rest / f.dish.serves), forLabel: diners.restLabel }]) : [acc];
           for (const lines of withRest) {
             // Same dish for the same diners -> one line. The same dish for different diners stays two
             // lines, so each says who it is for (the cart merges them; the gate checks the sum).
@@ -886,9 +944,9 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
             }
             const ls = [...merged.values()];
             combos.push(ls);
-            const curry = ls.some((l) => l.hit.dish.course === "main" && WET_RE.test(l.hit.dish.name));
+            const eaters = curryEaters(ls);
             const bread = sharedBreads[0];
-            if (curry && bread) combos.push([...ls, { hit: bread, qty: breadQty(bread), side: true, forLabel: GROUP_SHARED }]);
+            if (eaters > 0 && bread) combos.push([...ls, { hit: bread, qty: tableBreadQty(bread.dish, eaters), side: true, forLabel: GROUP_SHARED }]);
           }
         }
       }
@@ -913,6 +971,19 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
             }
           }
         }
+      }
+    }
+    // Round 23 (0017 #2): a table of 4 or more gets a few dishes that feed it (servings from `serves`, at most 3 of
+    // one dish, breads at about 2 a head with a curry), next to the plain combos above (which the cap below trims).
+    if (!parts.length && people >= 4 && !req.exact?.length && anchors.length) {
+      const pool = anchors
+        .filter((h) => h.dish.course !== "combo" || h.dish.serves <= people)
+        .sort((a, b) => Number(askWords.length ? nameMatches(b, askWords) : 0) - Number(askWords.length ? nameMatches(a, askWords) : 0) || (b.dish.ordersThisWeek ?? 0) - (a.dish.ordersThisWeek ?? 0) || a.dish.pricePaise - b.dish.pricePaise);
+      for (const fill of tableFills(pool, people)) {
+        const lines: Lines = fill.map((f) => ({ hit: f.hit, qty: f.qty }));
+        combos.push(lines);
+        const eaters = curryEaters(fill);
+        if (eaters > 0 && breads.length) combos.push([...lines, { hit: breads[0]!, qty: tableBreadQty(breads[0]!.dish, eaters), side: true }]);
       }
     }
     // Meals for 2+ with no base get the cheapest bread or plain rice; without one they are dropped.
@@ -955,6 +1026,15 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       const mains = lines.filter((l) => l.hit.dish.course !== "bread" && !l.side);
       const serves = mains.reduce((n, l) => n + l.hit.dish.serves * l.qty, 0);
       if (serves < people) continue;
+      // Round 23 (0017 #2): a table of 4+ gets at most 3 of one dish (unless that dish was asked for) and servings
+      // within heads + 30%.
+      if (people >= 4 && !req.exact?.length) {
+        const meal = mains.filter((l) => !isSideLine(l));
+        // A dish the customer named ("dal makhani for 20") may go past 3 of one: that is what they asked for.
+        const askedDish = (id: string) => meal.some((l) => l.hit.dish.id === id && (!!req.named?.includes(cleanName(l.hit.dish.name)) || (forms.length > 0 && formMatches(l.hit, forms)) || (askWords.length > 0 && askWords.some((k) => l.hit.dish.name.toLowerCase().includes(k)))));
+        if (tooManyOfOne(meal.map((l) => ({ dish: l.hit.dish, qty: l.qty })), askedDish)) continue;
+        if (serves > maxServings(people) && !meal.some((l) => askedDish(l.hit.dish.id))) continue;
+      }
       let score = 0;
       const avgSpice = mains.reduce((n, l) => n + l.hit.dish.spiceLevel, 0) / mains.length;
       if (!parts.length) score -= 2 * Math.abs(avgSpice - target);
@@ -981,6 +1061,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       score -= 0.3 * km;
       if (req.fastest) score -= (req.keywords.length ? 0.1 : 0.5) * eta;
       if (req.named?.length) score += 8 * mains.filter((l) => req.named!.includes(cleanName(l.hit.dish.name))).length;
+      // Round 23: "tikka masala" is closest to the North Indian masala gravies, not an Indo-Chinese chilli gravy.
+      if (req.gravy) score += 4 * mains.filter((l) => /tikka masala|butter masala|makhani|kadai|kadhai|lababdar|do pyaza|korma/i.test(l.hit.dish.name)).length - 4 * mains.filter((l) => /chilli|manchurian|schezwan|noodles/i.test(l.hit.dish.name)).length;
+      // Round 23 (0017 #9): "kuch meetha" leads with plain sweets (gulab jamun, rasmalai), never a chilli sorbet.
+      if (dessertMeal && !req.kindAsk && req.keywords.every((k) => k === "sweet" || k === "dessert" || k === "mithai")) {
+        score += 2.5 * mains.filter((l) => l.hit.dish.kind === "dessert_other" || [...SWEET_WORDS].some((w) => l.hit.dish.name.toLowerCase().includes(w))).length;
+        score -= 3 * mains.filter((l) => /\b(?:chilli|chili|pepper|jalapeno|masala)\b/i.test(l.hit.dish.name)).length;
+      }
       if (snackMeal) {
         score += 2 * mains.filter((l) => l.hit.dish.course === "starter" || /chaat|street food|party/.test(l.hit.dish.tags.join(" "))).length;
         score -= 2 * mains.filter((l) => l.hit.dish.course === "combo" || l.hit.dish.course === "rice" || WET_RE.test(l.hit.dish.name)).length;
@@ -1265,7 +1352,18 @@ function peopleWords(n: number): string {
 
 const SPICE_WORD = ["no spice", "mild", "medium spice", "hot", "very hot"];
 
-export function headlineFor(c: { lines: Array<{ name: string; qty: number }> }, people: number): string {
+export function headlineFor(c0: { lines: Array<{ name: string; qty: number }> }, people: number): string {
+  // Round 23 review: a dish over 20 travels as two cart lines (20 + rest); the headline says it once, summed.
+  const merged = new Map<string, { name: string; qty: number }>();
+  for (const l of c0.lines) {
+    const m = merged.get(l.name);
+    if (m) m.qty += l.qty;
+    else merged.set(l.name, { name: l.name, qty: l.qty });
+  }
+  // Breads, raita and drinks never lead the headline ("Butter Naan x8 + ..." read as a bread order).
+  const sideName = (n: string) => /\b(?:naan|roti|rotis|paratha|parotta|kulcha|phulka|chapati|chapathi|bread|pav|raita|papad|coke|cola|soda|lassi|chaas|buttermilk|water|juice)\b/i.test(n) && !/\b(?:biryani|thali|combo|curry|masala|meal)\b/i.test(n);
+  const all = [...merged.values()];
+  const c = { lines: all.some((l) => !sideName(l.name)) ? [...all.filter((l) => !sideName(l.name)), ...all.filter((l) => sideName(l.name))] : all };
   const [a, b] = c.lines;
   if (!a) return "Your order";
   if (c.lines.length === 1) return a.qty > 1 && people > 1 ? `${a.name} x${a.qty}` : `${a.name}${people > 1 && !/two|2\)/i.test(a.name) ? ` ${peopleWords(people)}` : ""}`;
@@ -1402,7 +1500,7 @@ export function quoteCandidate(tools: GuardedTools, plan: Plan, c: Candidate, us
   if (mealMissingBase(c.lines.map((l) => l.hit.dish), plan.people, plan.req)) return undefined;
   let q: Quote;
   try {
-    const cart = tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })));
+    const cart = tools.buildCart(c.restaurantId, splitLines(c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty }))));
     q = tools.quote(cart.id);
   } catch {
     return undefined;
@@ -1416,7 +1514,7 @@ export function quoteCandidate(tools: GuardedTools, plan: Plan, c: Candidate, us
   const parts = plan.req.parts ?? [];
   if (parts.length && plan.people >= GROUP_MIN && plan.people <= GROUP_MAX) {
     const { diners } = groupDiners(parts, plan.people);
-    group = buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, plan.people, q, plan.req.budgetPaise);
+    group = buildGroup(tools, splitLines(c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED }))), diners, plan.people, q, plan.req.budgetPaise);
     // A diet need makes the gate mandatory; spice-only parts ("mild for the kids") show without it.
     if (!group && hasDietNeed(parts)) return undefined;
   } else if (hasDietNeed(parts)) return undefined; // a diet need outside 2-6 is never shown unchecked
@@ -2004,14 +2102,14 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       if (mealMissingBase(c.lines.map((l) => l.hit.dish), p.people, t.req)) continue;
       let q: Quote;
       try {
-        q = tools.quote(tools.buildCart(c.restaurantId, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty }))).id);
+        q = tools.quote(tools.buildCart(c.restaurantId, splitLines(c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })))).id);
       } catch {
         continue;
       }
       // A group's closest option still passes the group gate (no budget: it is named as over).
       if (keepParts && t.req.parts?.length) {
         const { diners } = groupDiners(t.req.parts, p.people);
-        if (!buildGroup(tools, c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED })), diners, p.people, q)) continue;
+        if (!buildGroup(tools, splitLines(c.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty, forLabel: l.forLabel ?? GROUP_SHARED }))), diners, p.people, q)) continue;
       }
       const total = q.bill.grandTotalPaise;
       const what = headlineFor({ lines: q.lines }, p.people);

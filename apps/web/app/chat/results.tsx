@@ -103,6 +103,20 @@ export function AllergyLine({ text, as: Tag = "p", className = "" }: { text: str
   );
 }
 
+/**
+ * Round 23 (decision 0017): stands where Order was on a card the customer's rules now rule out (an allergy or a
+ * stricter diet said after the card appeared). Allergy: the red tag, icon and the word "Allergy", then the human
+ * words ("Contains tree nuts"). Diet: plain grey words ("Not veg"). Never a button.
+ */
+export function BlockedNote({ block, className = "" }: { block: { kind: "allergy" | "diet"; label: string }; className?: string }) {
+  return (
+    <span className={`blocked-note ${className}`.trim()} data-kind={block.kind} role="note">
+      {block.kind === "allergy" && <AllergyTag />}
+      <span className="blocked-note__text">{block.label}</span>
+    </span>
+  );
+}
+
 /** "₹356 all-in · 32–42 min · ★ 4.5": the price leads, in ink; the rest is quiet. */
 export function FactLine({ total, loading, eta, rating, forN, allIn = true, size = "card" }: { total: number; loading?: boolean; eta: { minMinutes: number; maxMinutes: number }; rating?: number; forN?: number; allIn?: boolean; size?: "card" | "row" }) {
   return (

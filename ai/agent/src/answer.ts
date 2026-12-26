@@ -324,7 +324,7 @@ function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}
       let verdict: DishAnswer["verdict"];
       if (asked.diet === "eggless") {
         const egg = d.allergens.includes("egg") || d.diet === "egg";
-        lead = egg ? "No, it lists egg." : "Yes, no egg on the kitchen's allergen list.";
+        lead = egg ? "No, it lists egg." : "Yes, no egg on the kitchen's allergen list, but the kitchen can't promise there's no trace. Tell me if it's an allergy.";
         verdict = egg ? "no" : "yes";
       } else if (asked.diet === "non_veg") {
         verdict = d.diet === "non_veg" ? "yes" : "no";

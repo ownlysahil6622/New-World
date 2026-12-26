@@ -6,7 +6,7 @@
 import type { Bill, Diet, Eta, Photo, ReplyAction } from "@newworld/orders/types";
 import { DishTile, familyFor } from "./foodtile";
 import { DietMark } from "./parts";
-import { AllergyLine, FactLine, NotThis, allergyLineOf } from "./results";
+import { AllergyLine, BlockedNote, FactLine, NotThis, allergyLineOf } from "./results";
 import { CLAUSE_MAX, foodLine } from "./foodline";
 import { rupees } from "../../lib/format";
 import { followUpOf } from "./answers";
@@ -37,7 +37,10 @@ export function DishAnswerCard({
   onAction,
   onOrder,
   orderDisabled,
+  blocked,
 }: {
+  /** Round 23: the customer's rules rule this dish out: no Order and no order chips, the reason in their place. */
+  blocked?: { kind: "allergy" | "diet"; label: string } | null;
   /** Round 16: one portion, the quote on screen. Opens the bill, never pays. */
   onOrder?: () => void;
   orderDisabled?: boolean;
@@ -57,16 +60,16 @@ export function DishAnswerCard({
     return <div className="res-hero res-hero--loading" aria-busy="true" aria-label="Loading the dish" />;
   }
   const food = foodLine([{ description: info.description, spiceLevel: info.spiceLevel, serves: info.serves, qty: 1 }], CLAUSE_MAX.card);
-  const allergy = allergyLineOf([{ allergens: info.allergens }], avoid);
+  const allergy = blocked ? null : allergyLineOf([{ allergens: info.allergens }], avoid);
   // Every next step the agent offered, up to 3. A plain "order 1 of this dish" is left out:
   // the card's Order already does that. "2 of these, ₹431" or a serves-2 dish stay.
   const steps = (actions ?? [])
-    .filter((x) => x.input && !(x.input.type === "order_dish" && x.input.dishId === dishId && (x.input.qty ?? 1) === 1))
+    .filter((x) => x.input && !(x.input.type === "order_dish" && (blocked || (x.input.dishId === dishId && (x.input.qty ?? 1) === 1))))
     .slice(0, 3);
   const next = steps.length ? undefined : followUpOf(actions);
   return (
     <div className="dishanswer">
-      <article className="res-hero" aria-label={`${info.name} from ${info.restaurantName}`}>
+      <article className="res-hero" data-blocked={blocked ? blocked.kind : undefined} aria-label={`${info.name} from ${info.restaurantName}`}>
         <span className="res-hero__art">
           <DishTile name={info.name} id={dishId} family={familyFor(info.name, info.restaurantName)} diet={info.diet} photo={info.photo} restaurantName={info.restaurantName} />
         </span>
@@ -89,7 +92,8 @@ export function DishAnswerCard({
         {live && (
           <div className="res-hero__foot">
             <NotThis name={info.name} onClick={onNotThis} />
-            {onOrder && quote?.state === "ok" && (
+            {blocked && <BlockedNote block={blocked} />}
+            {onOrder && !blocked && quote?.state === "ok" && (
               <button
                 type="button"
                 className="adv-order"
