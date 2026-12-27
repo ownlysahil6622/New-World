@@ -589,26 +589,48 @@ export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<
   return core.length > 0 && core.every((d) => !isMealBase(d));
 }
 
-/** All dishes the menu tool will give us for this customer, fetched by course x spice so no page is cut off. */
+/**
+ * Round 27 (1 lakh new dishes): a dish is proven when enough people have rated it (the same 50 the trust
+ * lines use). The new dishes have at most 40 ratings, so they are not, and neither are today's thinly rated
+ * ones. A dish with no rating data at all (older catalogues, fixtures) counts as proven: nothing to weigh.
+ */
+export const PROVEN_RATINGS = 50;
+export function isProven(d: { ratingCount?: number }): boolean {
+  return d.ratingCount === undefined || d.ratingCount >= PROVEN_RATINGS;
+}
+
+/**
+ * All dishes the menu tool will give us for this customer, fetched by course x spice so no page is cut off.
+ *
+ * Round 27: every pool query is asked twice, proven dishes first (minRatingCount) and then the whole menu. The
+ * pages are nearest-first and capped at 50, and the new dishes at the nearest kitchens filled them, pushing out
+ * the favourites a kitchen 1 km away is known for. The proven pages are what the pool was before the new menu;
+ * the whole-menu pages still bring the new dishes in, where a later step lets them lead only when they fit the
+ * ask better than any proven dish (`provenFirst`). Same safe filters on every query.
+ */
 export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] {
   const seen = new Map<string, DishHit>();
   const base = { diet: req.diet, excludeAllergens: req.allergens, limit: 50 } as const;
+  const proven = { ...base, minRatingCount: PROVEN_RATINGS } as const;
   for (const course of ALL_COURSES) {
-    const first = tools.searchMenu({ ...base, courses: [course] });
-    first.forEach((h) => seen.set(h.dish.id, h));
-    if (first.length >= 50) {
-      for (let s = 0; s <= 4; s++) {
-        tools
-          .searchMenu({ ...base, courses: [course], minSpice: s as SpiceLevel, maxSpice: s as SpiceLevel })
-          .forEach((h) => seen.set(h.dish.id, h));
+    for (const b of [proven, base]) {
+      const first = tools.searchMenu({ ...b, courses: [course] });
+      first.forEach((h) => seen.set(h.dish.id, h));
+      // The spice split reaches past a full page; for the whole menu it would only add more new dishes nearby.
+      if (first.length >= 50 && b === proven) {
+        for (let s = 0; s <= 4; s++) {
+          tools
+            .searchMenu({ ...b, courses: [course], minSpice: s as SpiceLevel, maxSpice: s as SpiceLevel })
+            .forEach((h) => seen.set(h.dish.id, h));
+        }
       }
     }
   }
   // Round 22: with 1,000 desserts (and 12,000 dishes) the nearest pages above miss a Jain or a cheap dessert two
   // streets away: ask the menu for those directly (the same safe filters; the service clears them).
-  if (req.jain) for (const course of req.meal === "dessert" ? (["dessert"] as Course[]) : ANCHOR_COURSES) tools.searchMenu({ ...base, courses: [course], jain: true } as never).forEach((h) => seen.set(h.dish.id, h));
+  if (req.jain) for (const b of [proven, base]) for (const course of req.meal === "dessert" ? (["dessert"] as Course[]) : ANCHOR_COURSES) tools.searchMenu({ ...b, courses: [course], jain: true } as never).forEach((h) => seen.set(h.dish.id, h));
   if (req.meal === "dessert" && (req.budgetPaise || req.cheaper || req.cheapest)) {
-    for (const max of [8000, 12000, 16000, 25000]) tools.searchMenu({ ...base, courses: ["dessert"], maxPricePaise: max, maxPerRestaurant: 3, ...(req.jain ? { jain: true } : {}) } as never).forEach((h) => seen.set(h.dish.id, h));
+    for (const b of [proven, base]) for (const max of [8000, 12000, 16000, 25000]) tools.searchMenu({ ...b, courses: ["dessert"], maxPricePaise: max, maxPerRestaurant: 3, ...(req.jain ? { jain: true } : {}) } as never).forEach((h) => seen.set(h.dish.id, h));
   }
   // Round 10: with 2,000+ dishes the nearest-first pages above fill up before a niche cuisine's
   // kitchens appear. When the customer names something, also ask the menu for those words directly
@@ -617,10 +639,10 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Named dishes too ("dal makhani" in "2 butter naan and dal makhani"), so every kitchen that has them is seen.
   const asked = [...new Set([...(req.keywords ?? []), ...(req.dishForms ?? []), ...(req.exact ?? []).map((e) => e.name), ...(req.named ?? [])])].filter((k) => k.length > 2);
   for (const text of asked) {
-    tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
+    for (const b of [proven, base]) tools.searchByCourse({ ...b, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
   // Round 24: the attribute's words too ("multigrain", "soup"), so a description-only match is in the pool.
-  for (const a of req.attrs ?? []) for (const text of a.words.slice(0, 4)) tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
+  for (const a of req.attrs ?? []) for (const text of a.words.slice(0, 4)) for (const b of [proven, base]) tools.searchByCourse({ ...b, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   // Round 22: a kind asked for is fetched by kind (the service filters; kitchens capped per page so every kitchen
   // that makes it is seen), per variant, per size for a table, and per flavour said. A service without kinds gets
   // the kind word as text; kindMatches re-checks every hit either way.
@@ -643,9 +665,10 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
       got += page.length;
       page.forEach((h) => seen.set(h.dish.id, h));
       if (!got) break;
+      tools.searchMenu({ ...proven, ...kq, ...q } as never).forEach((h) => seen.set(h.dish.id, h));
     }
     if (!got) kinded = false;
-    if (!kinded) tools.searchByCourse({ ...base, text: ka.label === "Chinese" ? "chinese" : ka.label }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
+    if (!kinded) for (const b of [proven, base]) tools.searchByCourse({ ...b, text: ka.label === "Chinese" ? "chinese" : ka.label }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
   // Round 17: a dish the customer loved (decision 0008) is looked up by name, so a kitchen past the
   // nearest pages still gets its row. The search is the same safe one; a dish the diet rules out stays out.
@@ -659,13 +682,15 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // course by price, lowest first: a band under 50 rows is every dish at or under that price. The same
   // diet and allergy filters apply (the service clears them).
   if (req.cheapest) {
-    for (const course of [...ANCHOR_COURSES, "starter", "bread"] as Course[]) {
-      for (const max of [6000, 9000, 12000, 16000, 22000]) {
-        const band = tools.searchMenu({ ...base, courses: [course], maxPricePaise: max });
-        band.forEach((h) => seen.set(h.dish.id, h));
-        if (band.length >= 50) {
-          for (let s = 0; s <= 4; s++) tools.searchMenu({ ...base, courses: [course], maxPricePaise: max, minSpice: s as SpiceLevel, maxSpice: s as SpiceLevel }).forEach((h) => seen.set(h.dish.id, h));
-          break;
+    for (const b of [proven, base]) {
+      for (const course of [...ANCHOR_COURSES, "starter", "bread"] as Course[]) {
+        for (const max of [6000, 9000, 12000, 16000, 22000]) {
+          const band = tools.searchMenu({ ...b, courses: [course], maxPricePaise: max });
+          band.forEach((h) => seen.set(h.dish.id, h));
+          if (band.length >= 50) {
+            for (let s = 0; s <= 4; s++) tools.searchMenu({ ...b, courses: [course], maxPricePaise: max, minSpice: s as SpiceLevel, maxSpice: s as SpiceLevel }).forEach((h) => seen.set(h.dish.id, h));
+            break;
+          }
         }
       }
     }
@@ -689,7 +714,7 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Round 15: a cuisine asked for: its kitchens directly, so a niche cuisine is never crowded out.
   const cuisineRes = (req.cuisines ?? []).map((c) => new RegExp(`(?:^|[^a-z])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z])`, "i"));
   if (cuisineRes.length) {
-    tools.searchByCourse({ ...base, cuisines: req.cuisines }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
+    for (const b of [proven, base]) tools.searchByCourse({ ...b, cuisines: req.cuisines }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
   // Round 9: tweaks only ever remove hits; the diet and allergy filters above are untouched.
   const exC = new Set((req.excludeCuisines ?? []).map((x) => x.toLowerCase()));
@@ -780,6 +805,8 @@ export interface PlanContext {
 
 export interface Plan {
   req: ParsedRequest;
+  /** Round 27: 1 when a candidate may lead (proven, or a better fit than every proven one), else 0. */
+  lead?: (c: Candidate) => number;
   people: number;
   candidates: Candidate[];
   /** Restaurants the menu tools returned anything from (open, in range). */
@@ -874,11 +901,13 @@ function exactCandidates(ctx: PlanContext, req: ParsedRequest, byRest: Map<strin
     const lines: Lines = [];
     for (const it of items) {
       // "2 naan" beside a named dish: the plainest dish here with that word (Naan, then Butter Naan), cheapest first.
-      const hit = it.partial
-        ? rh
-            .filter((h) => cleanName(h.dish.name).split(" ").includes(it.name))
-            .sort((a, b) => cleanName(a.dish.name).split(" ").length - cleanName(b.dish.name).split(" ").length || a.dish.pricePaise - b.dish.pricePaise)[0]
-        : rh.find((h) => cleanName(h.dish.name) === it.name);
+      const plainest = () =>
+        rh
+          .filter((h) => cleanName(h.dish.name).split(" ").includes(it.name))
+          .sort((a, b) => cleanName(a.dish.name).split(" ").length - cleanName(b.dish.name).split(" ").length || Number(isProven(b.dish)) - Number(isProven(a.dish)) || a.dish.pricePaise - b.dish.pricePaise)[0];
+      // Round 27: a one-word dish ("2 naan") is a dish name somewhere on the bigger menu ("Naan"), so it is no longer
+      // read as part of a name. A kitchen without a dish of exactly that name still gives its plainest one (Butter Naan).
+      const hit = it.partial ? plainest() : (rh.find((h) => cleanName(h.dish.name) === it.name) ?? (!it.name.includes(" ") ? plainest() : undefined));
       if (!hit) break;
       const qty = it.qty ?? (items.length === 1 && req.people ? Math.ceil(req.people / hit.dish.serves) : 1);
       lines.push({ hit, qty });
@@ -889,7 +918,8 @@ function exactCandidates(ctx: PlanContext, req: ParsedRequest, byRest: Map<strin
     if (req.budgetPaise && est > req.budgetPaise) continue;
     out.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: 100 - est / 10000 - 0.3 * rh[0]!.distanceKm, isUsual: false });
   }
-  return out.sort((a, b) => b.score - a.score);
+  // Round 27: the same name at several kitchens: where it is proven (enough ratings) first, then nearest and cheapest.
+  return out.sort((a, b) => Number(provenCard(b)) - Number(provenCard(a)) || b.score - a.score);
 }
 
 export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
@@ -1013,12 +1043,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       kp.alternates.sort(by);
       kp.all.sort(by);
     }
-    return { req, people, candidates: kp.candidates, alternates: kp.alternates, restaurantIds, loved: kp.loved, all: kp.all };
+    return { req, people, candidates: kp.candidates, alternates: kp.alternates, restaurantIds, loved: kp.loved, all: kp.all, lead: kp.lead };
   }
   const candidates: Candidate[] = [];
   const alternates: Candidate[] = [];
   const all: Candidate[] = [];
   let loved: Candidate | undefined;
+  const kitchenScored: Candidate[][] = [];
   const askWords = [...new Set([...req.keywords, ...forms])].filter((k) => k.length > 2);
   const linesFit = (lines: Lines) =>
     Math.max(0, ...lines.filter((l) => !isSideLine(l)).map((l) => (req.named?.includes(cleanName(l.hit.dish.name)) ? 10 : 0) + askWords.filter((k) => l.hit.dish.name.toLowerCase().includes(k)).length));
@@ -1027,7 +1058,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     const km = rh[0]!.distanceKm;
     const pack = ctx.packagingPaise(rid);
     // Round 21: a light meal never comes with garlic bread or a butter naan; only a plain bread is light enough.
-    const breads = rh.filter((h) => h.dish.course === "bread" && (!req.light || isLightSide(h.dish))).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+    const breads = rh.filter((h) => h.dish.course === "bread" && (!req.light || isLightSide(h.dish))).sort((a, b) => Number(isProven(b.dish)) - Number(isProven(a.dish)) || a.dish.pricePaise - b.dish.pricePaise);
     const sharedBreads = breads.filter(sharedOk);
     // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
     // Round 23: about 2 pieces a head, counting the pieces in a pack ("Neer Dosa (4 pcs)" for 12 is 6 packs, not 12).
@@ -1136,7 +1167,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       }
     }
     // Meals for 2+ with no base get the cheapest bread or plain rice; without one they are dropped.
-    const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name) && (!req.light || isLightSide(h.dish))).sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
+    const rices = rh.filter((h) => h.dish.course === "rice" && h.dish.spiceLevel === 0 && !/biryani/i.test(h.dish.name) && (!req.light || isLightSide(h.dish))).sort((a, b) => Number(isProven(b.dish)) - Number(isProven(a.dish)) || a.dish.pricePaise - b.dish.pricePaise);
     const baseFix: Lines[] = [];
     // In a group, a shared side must suit every diner (a veg diner eats the bread too).
     const fixBread = parts.length ? sharedBreads[0] : breads[0];
@@ -1158,7 +1189,6 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         if (mains.length >= 2 && mains.some((l) => fit(l) > fit(mains[0]!))) combos[i] = [...[...mains].sort((a, b) => fit(b) - fit(a)), ...ls.filter((l) => isSideLine(l))];
       }
     }
-    let best: Candidate | undefined;
     // Round 7: the best combo with a different main dish, for a second row from this place.
     const scored: Candidate[] = [];
     const eta = etaMinutes(ctx, rh[0]!);
@@ -1230,27 +1260,48 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       else if (softBudget && est > softBudget && !req.minBudgetPaise) score -= 2;
       const cand = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
       scored.push(cand);
-      if (!best || (req.cheapest ? better(cand, best) < 0 : score > best.score + 1e-9 || (Math.abs(score - best.score) <= 1e-9 && trustOf(cand) > trustOf(best)))) best = cand;
     }
     all.push(...scored);
     for (const c of scored) {
       if (!c.lines.some((l) => !l.side && lovedNote(notes, l.hit.dish.id))) continue;
       if (!loved || c.score > loved.score) loved = c;
     }
+    kitchenScored.push(scored);
+  }
+  // Round 27: today's proven favourites lead. A card whose main is a new, thinly rated dish leads only when it fits
+  // the ask better than every proven card (more of the asked words or the exact name in it, or cheaper for
+  // "cheapest"), or when no proven card fits at all. Never by being nearer.
+  // The fit that lets a new dish lead counts the asked words in the dish's name, tags and kitchen cuisines (so a
+  // new "Punjabi Aloo Samosa" never out-fits a dish from a North Indian kitchen for "north indian").
+  const leadFit = (lines: Lines) =>
+    Math.max(0, ...feedingLines(lines).map((l) => (req.named?.includes(cleanName(l.hit.dish.name)) ? 10 : 0) + askWords.filter((k) => dishText(l.hit).includes(k)).length + (req.attrs?.length && attrMatches(l.hit, req.attrs) ? 1 : 0)));
+  const lead = provenLead(all, req, leadFit);
+  const before = (a: Candidate, b: Candidate) => lead(b) - lead(a) || better(a, b);
+  for (const scored of kitchenScored) {
+    let best: Candidate | undefined;
+    for (const cand of scored) {
+      if (!best || lead(cand) > lead(best)) {
+        best = cand;
+        continue;
+      }
+      if (lead(cand) < lead(best)) continue;
+      if (req.cheapest ? better(cand, best) < 0 : cand.score > best.score + 1e-9 || (Math.abs(cand.score - best.score) <= 1e-9 && trustOf(cand) > trustOf(best))) best = cand;
+    }
     if (best) {
       candidates.push(best);
       const key = mainKey(best);
       // A runner-up must carry the asked-for dish as fully as the best does (no Veg Stew for "chicken stew").
       const bestFit = linesFit(best.lines);
+      const b0 = best;
       const second = scored
-        .filter((c) => c !== best && mainKey(c) !== key && linesFit(c.lines) >= bestFit)
-        .sort(better)[0];
+        .filter((c) => c !== b0 && mainKey(c) !== key && linesFit(c.lines) >= bestFit)
+        .sort(before)[0];
       if (second) alternates.push(second);
     }
   }
-  candidates.sort(better);
-  alternates.sort(better);
-  all.sort(better);
+  candidates.sort(before);
+  alternates.sort(before);
+  all.sort(before);
   // Round 22: a dish named by its full name ("butter chicken") keeps its company: kitchens without it offer the
   // same kind of dish (a curry), never a burger, when there are at least two of those.
   if (req.named?.length && !req.kindAsk) {
@@ -1279,11 +1330,42 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     all.sort(by);
   }
   if (req.fastest) {
-    const fast = fastestOnly(ctx, hits, candidates);
+    // Round 27: the fastest of the cards that may lead (proven, or a better fit); new dishes only when none may.
+    const leading = candidates.filter((c) => lead(c) === 1);
+    const fast = fastestOnly(ctx, hits, leading.length ? leading : candidates);
     const ids = new Set(fast.map((c) => c.restaurantId));
-    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds, loved: loved && ids.has(loved.restaurantId) ? loved : undefined, all: all.filter((c) => ids.has(c.restaurantId)) };
+    return { req, people, candidates: fast, alternates: alternates.filter((c) => ids.has(c.restaurantId)), restaurantIds, loved: loved && ids.has(loved.restaurantId) ? loved : undefined, all: all.filter((c) => ids.has(c.restaurantId)), lead };
   }
-  return { req, people, candidates, alternates, restaurantIds, loved, all };
+  return { req, people, candidates, alternates, restaurantIds, loved, all, lead };
+}
+
+/** Round 27: the lines that feed people (not a side, a bread or a drink); a dessert counts when it is the meal. */
+function feedingLines(lines: Candidate["lines"]): Candidate["lines"] {
+  const m = lines.filter((l) => !l.side && l.hit.dish.course !== "bread" && l.hit.dish.course !== "drink");
+  return m.length ? m : lines;
+}
+
+/** Round 27: every dish that feeds people on the card is proven (isProven). */
+export function provenCard(c: Candidate): boolean {
+  return feedingLines(c.lines).every((l) => isProven(l.hit.dish));
+}
+
+/**
+ * Round 27: 1 when a card may lead: it is proven, or it fits the ask better than every proven card (a higher
+ * `fit`: the exact name or more of the asked words; or cheaper, for "cheapest"), or there is no proven card.
+ * 0 otherwise: it still shows, after the proven ones.
+ */
+export function provenLead(all: Candidate[], req: Pick<ParsedRequest, "cheapest">, fit: (lines: Candidate["lines"]) => number): (c: Candidate) => number {
+  const proven = all.filter(provenCard);
+  if (!proven.length || proven.length === all.length) return () => 1;
+  const bestFit = Math.max(...proven.map((c) => fit(c.lines)));
+  const floor = Math.min(...proven.map((c) => c.estPaise));
+  const memo = new Map<Candidate, number>();
+  return (c) => {
+    let v = memo.get(c);
+    if (v === undefined) memo.set(c, (v = provenCard(c) || fit(c.lines) > bestFit || (!!req.cheapest && c.estPaise < floor) ? 1 : 0));
+    return v;
+  };
 }
 
 /** Round 22: the relevance words of a kind ask: what was said besides the kind ("chocolate", "paneer", "malai"). */
@@ -1341,7 +1423,7 @@ function planKinds(
   byRest: Map<string, DishHit[]>,
   people: number,
   o: { spiceMin: number; spiceMax: number; target: number; notes: ReturnType<GuardedTools["notes"]>; trustOf: (c: Candidate) => number; likes: string[]; dislikes: string[] },
-): { candidates: Candidate[]; alternates: Candidate[]; all: Candidate[]; loved?: Candidate } {
+): { candidates: Candidate[]; alternates: Candidate[]; all: Candidate[]; loved?: Candidate; lead: (c: Candidate) => number } {
   const ka = req.kindAsk!;
   const quals = kindQualifiers(req);
   const saidSpice = req.spice?.source === "said";
@@ -1378,6 +1460,7 @@ function planKinds(
     return score;
   };
   const all: Candidate[] = [];
+  const perKitchen: Candidate[][] = [];
   const bestBy = new Map<string, Candidate>();
   const secondBy = new Map<string, Candidate>();
   let loved: Candidate | undefined;
@@ -1413,18 +1496,24 @@ function planKinds(
       scored.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: scoreOf(lines, est, km), isUsual: false });
     }
     if (!scored.length) continue;
-    const better = req.cheapest ? (a: Candidate, b: Candidate) => a.estPaise - b.estPaise || b.score - a.score : (a: Candidate, b: Candidate) => b.score - a.score || o.trustOf(b) - o.trustOf(a) || a.estPaise - b.estPaise;
-    scored.sort(better);
     all.push(...scored);
+    perKitchen.push(scored);
+  }
+  // Round 27: proven dishes lead; a new one only when it fits the ask better (its name, or more of the words said).
+  const lead = provenLead(all, req, (lines) => Math.max(0, ...lines.map((l) => (isNamed(l.hit) ? 10 : 0) + quals.filter((k) => dishText(l.hit).includes(k)).length)));
+  const better0 = req.cheapest ? (a: Candidate, b: Candidate) => a.estPaise - b.estPaise || b.score - a.score : (a: Candidate, b: Candidate) => b.score - a.score || o.trustOf(b) - o.trustOf(a) || a.estPaise - b.estPaise;
+  const rank = (a: Candidate, b: Candidate) => lead(b) - lead(a) || better0(a, b);
+  for (const scored of perKitchen) {
+    const rid = scored[0]!.restaurantId;
+    scored.sort(rank);
     bestBy.set(rid, scored[0]!);
     const key0 = cleanName(scored[0]!.lines[0]!.hit.dish.name);
     const second = scored.find((c) => cleanName(c.lines[0]!.hit.dish.name) !== key0);
     if (second) secondBy.set(rid, second);
     for (const c of scored) if (c.lines.some((l) => lovedNote(o.notes, l.hit.dish.id)) && (!loved || c.score > loved.score)) loved = c;
   }
-  const rank = req.cheapest ? (a: Candidate, b: Candidate) => a.estPaise - b.estPaise || b.score - a.score : (a: Candidate, b: Candidate) => b.score - a.score || o.trustOf(b) - o.trustOf(a) || a.estPaise - b.estPaise;
   all.sort(rank);
-  if (req.cheapest) return { candidates: [...bestBy.values()].sort(rank), alternates: [...secondBy.values()].sort(rank), all, loved };
+  if (req.cheapest) return { candidates: [...bestBy.values()].sort(rank), alternates: [...secondBy.values()].sort(rank), all, loved, lead };
   // One row per kitchen, picked from the spread list: each kitchen's best dish whose name (and, for a mixed ask,
   // kind) is not on an earlier row yet, so three kitchens never show three "Masala Dosa" or three fried rices.
   const spread = spreadCandidates(all, !!ka.mixed);
@@ -1432,7 +1521,7 @@ function planKinds(
   for (const c of spread) if (!first.has(c.restaurantId)) first.set(c.restaurantId, c);
   const candidates = [...first.values()];
   const alternates = [...secondBy.values()].filter((c) => !candidates.includes(c)).sort(rank);
-  return { candidates, alternates, all: spread, loved };
+  return { candidates, alternates, all: spread, loved, lead };
 }
 
 /** Round 20: cards in the customer's sort (stable: the planner's order breaks ties). */
@@ -1559,6 +1648,16 @@ function askedFit(tools: GuardedTools, req: ParsedRequest): ((c: OptionCard) => 
  * carries the attribute ("wheat bun", "soupy") moves up, name before description; a sweet ask puts a plain dessert
  * above a half-savoury combo. A stable sort: nothing is dropped, and every other order is kept.
  */
+/** Round 27: 1 for a card whose main dishes are all proven (isProven), else 0; undefined when that tells no cards apart. */
+export function cardLead(tools: GuardedTools, cards: OptionCard[]): ((c: OptionCard) => number) | undefined {
+  const proven = (c: OptionCard) =>
+    c.dishes.filter((d) => !["bread", "drink", "side"].includes(tools.dishCourse(d.dishId) ?? "main")).every((d) => isProven(tools.dish(d.dishId) ?? {}));
+  const memo = new Map(cards.map((c) => [c.optionId, proven(c) ? 1 : 0] as const));
+  const n = [...memo.values()].filter((v) => v === 1).length;
+  if (!n || n === cards.length) return undefined;
+  return (c) => memo.get(c.optionId) ?? 1;
+}
+
 function steerByAsk(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest): OptionCard[] {
   const sweet = req.meal === "dessert" && !req.kindAsk && !req.keywords.length;
   if (!req.attrs?.length && !sweet) return cards;
@@ -1942,7 +2041,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     if (options.length) {
       const order = options.map((o) => o.optionId);
       annotateTrust(tools, options, { budgetPaise: parsed.budgetPaise, people: plan.people, plannerRank: (c) => order.indexOf(c.optionId) });
-      options = rankOptions(options);
+      options = rankOptions(options, "match", undefined, cardLead(tools, options));
     }
     tools.state.lastOptionIds = options.map((c) => c.optionId);
     return withFiltered(
@@ -2075,7 +2174,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
       plannerRank: (c) => plannerOrder.indexOf(c.optionId),
     });
     const fit = askedFit(tools, parsed);
-    if (!plan.exact) options = rankOptions(options, parsed.fastest ? "fastest" : parsed.cheapest ? "cheapest" : "match", fit);
+    if (!plan.exact) options = rankOptions(options, parsed.fastest ? "fastest" : parsed.cheapest ? "cheapest" : "match", fit, cardLead(tools, options));
     if (!plan.exact && !parsed.fastest && !parsed.cheapest) options = steerByAsk(tools, options, parsed);
     // Round 20: the customer's own sort, on the cards' own numbers.
     if (parsed.sortBy && !plan.exact) options = sortCards(tools, options, parsed.sortBy);

@@ -85,7 +85,9 @@ function replacement(ctx: PlanContext, now: Date, exclude: Set<string>, dismisse
     .filter((c) => !exclude.has(candKey(c)))
     .map((c) => ({ c, score: c.score - penalty(c.restaurantId) }));
   const seenKeys = new Set<string>();
-  const ranked = pool.sort((a, b) => b.score - a.score).filter((x) => (seenKeys.has(`${x.c.restaurantId}|${candKey(x.c)}`) ? false : (seenKeys.add(`${x.c.restaurantId}|${candKey(x.c)}`), true)));
+  // Round 27: proven dishes first (plan.lead), as on the first cards; then the best score.
+  const lead = (c: Candidate) => plan.lead?.(c) ?? 1;
+  const ranked = pool.sort((a, b) => lead(b.c) - lead(a.c) || b.score - a.score).filter((x) => (seenKeys.has(`${x.c.restaurantId}|${candKey(x.c)}`) ? false : (seenKeys.add(`${x.c.restaurantId}|${candKey(x.c)}`), true)));
   preferOther(ranked, (x) => x.c.restaurantId, dismissedRid);
   for (const { c } of ranked.slice(0, MAX_TRIES)) {
     const cards = quoteTopOptions(tools, { ...plan, candidates: [c], alternates: undefined }, 1);

@@ -435,6 +435,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       if (q.minSpice !== undefined && d.spiceLevel < q.minSpice) continue;
       if (q.maxSpice !== undefined && d.spiceLevel > q.maxSpice) continue;
       if (q.maxPricePaise !== undefined && d.pricePaise > q.maxPricePaise) continue;
+      if (q.minRatingCount !== undefined && !((d.ratingCount ?? 0) >= q.minRatingCount)) continue;
       const k = restOrd[i]!;
       const km = kmR[k]!;
       if (Number.isNaN(km)) continue;

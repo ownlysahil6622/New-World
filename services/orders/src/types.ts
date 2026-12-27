@@ -1202,6 +1202,11 @@ export interface MenuSearchQuery {
   maxPerRestaurant?: number;
   /** Never return these dishes (e.g. ones the customer turned down). Also left out of `total`. */
   excludeDishIds?: string[];
+  /**
+   * Round 27 (additive): only dishes with at least this many ratings (a dish with no ratingCount never matches).
+   * The agent's "proven first" pages: today's favourites are not crowded out by the 1 lakh new dishes.
+   */
+  minRatingCount?: number;
 }
 
 /**

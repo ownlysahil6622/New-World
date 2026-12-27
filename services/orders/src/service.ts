@@ -828,7 +828,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     const { fit, km, rs } = m.view;
     const restOrd = ix.restOrd;
     const courses = q.courses?.length ? q.courses : undefined;
-    const { style, crust, size, jain, minSpice, maxSpice, maxPricePaise } = q;
+    const { style, crust, size, jain, minSpice, maxSpice, maxPricePaise, minRatingCount } = q;
     const n = m.cand ? m.cand.length : ix.dishes.length;
     // Two or more query words, all known: a name holding them side by side gets PHRASE_BONUS (each is then a name word, 10).
     const phrase = m.qIds.length >= 2 && m.qIds.every((w) => w >= 0) ? m.qIds : undefined;
@@ -849,6 +849,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       if (minSpice !== undefined && d.spiceLevel < minSpice) continue;
       if (maxSpice !== undefined && d.spiceLevel > maxSpice) continue;
       if (maxPricePaise !== undefined && d.pricePaise > maxPricePaise) continue;
+      if (minRatingCount !== undefined && !((d.ratingCount ?? 0) >= minRatingCount)) continue;
       if (excludeIds?.has(d.id)) continue;
       if (tags && !d.tags.some((x) => tags.includes(x))) continue;
       let score = 0;
