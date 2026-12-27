@@ -248,9 +248,11 @@ test("a: with the bill open, 'show me <another food>' is a new ask, never the bi
     assert.doesNotMatch(last.text, /^(?:Here it is|Still open): /, `${ask}: ${last.text}`);
     assert.doesNotMatch(last.text, /outside my kitchen|only help with food/i, ask);
   }
-  // Naming the bill's own dish is still the bill.
-  const b = await chatWithBill("cus_demo", "I want veg paneer burger.", "yes", "show me the burger");
-  assert.match(b.at(-1).text, /^Here it is: /);
+  // Naming the bill's own dish in full is still the bill; one word of it ("the burger") is a new ask (Carmack's re-review).
+  const b = await chatWithBill("cus_demo", "I want veg paneer burger.", "yes");
+  const full = (b[1].confirmation.lines.map((l: any) => orders.getDish(l.dishId)?.name).find(Boolean) as string).replace(/\s*\([^)]*\)/g, "");
+  const c = await chatWithBill("cus_demo", "I want veg paneer burger.", "yes", `show me the ${full}`);
+  assert.match(c.at(-1).text, /^Here it is: /);
 });
 
 test("'ha ha' and 'hahaha' are laughter, never a yes; 'ha' and 'ha bhai' are", async () => {
@@ -332,4 +334,39 @@ test("'add naan' when the card already has naan for the table adds nothing, and 
     assert.match(r.text, /^Already on it\. Now \d+ × .*Naan/, r.text);
     assert.equal(naan(r.options[0]), before);
   } else assert.match(r.text, /^Added/);
+});
+
+// --- Carmack's re-review: every all-in phrasing, a raise keeps all in, "total" never steals a head count --------
+
+test("all in: Hinglish and 'inclusive' phrasings cap the whole bill; a bare raise keeps all in; 'food price' switches back", async () => {
+  for (const [say, cap] of [["veg burger sab mila ke 120", 120], ["veg burger total 120", 120], ["veg burger 120 mein sab kuch", 120], ["veg burger under 120 all inclusive", 120], ["120 all inclusive burger", 120], ["final price 150 burger", 150]] as const) {
+    const [a] = await chat("cus_demo2", say);
+    assert.ok(a.options?.length, `${say}: ${a.text}`);
+    for (const o of a.options) assert.ok(o.bill.grandTotalPaise <= cap * 100, `${say}: ₹${o.bill.grandTotalPaise / 100} all in`);
+    assert.match(a.text, new RegExp(`under ₹${cap} all in`), `${say}: ${a.text}`);
+  }
+  const [, raised] = await chat("cus_demo2", "veg burger under 120 all in", "under 130 now");
+  for (const o of raised.options) assert.ok(o.bill.grandTotalPaise <= 13000, `raise: ₹${o.bill.grandTotalPaise / 100} all in`);
+  assert.match(raised.text, /under ₹130 all in/);
+  const [, food] = await chat("cus_demo2", "veg burger under 120 all in", "under 200 food price");
+  assert.doesNotMatch(food.text, /under ₹200 all in/);
+  for (const o of food.options) assert.ok(o.bill.itemTotalPaise <= 20000);
+  for (const t of ["total 2 people", "2 total", "burger for 2 total"]) assert.equal(parseAsk(t).ask.maxTotalPaise, undefined, t);
+});
+
+test("with the bill open: 'show me burgers' / 'show me paneer' are new asks; only the bill dish's full name shows the bill; drinks show drinks", async () => {
+  const head = ["veg paneer burger under 200", "ok order it"];
+  for (const t of ["show me burgers", "show me paneer"]) {
+    const r = (await chatWithBill("cus_demo2", ...head, t))[2];
+    assert.doesNotMatch(r.text, /^(?:Here it is|Still open)/, `${t}: ${r.text}`);
+  }
+  const bill = (await chatWithBill("cus_demo2", ...head))[1];
+  const name = bill.confirmation.lines.map((l: any) => orders.getDish(l.dishId)?.name).find(Boolean) as string;
+  const again = (await chatWithBill("cus_demo2", ...head, `show me the ${name.replace(/\s*\([^)]*\)/g, "")}`))[2];
+  assert.match(again.text, /^Here it is/, again.text);
+  for (const t of ["show me something to drink", "show me drinks"]) {
+    const r = (await chatWithBill("cus_demo2", ...head, t))[2];
+    assert.ok(r.options?.length, `${t}: ${r.text}`);
+    for (const o of r.options) for (const d of o.dishes) assert.equal(orders.getDish(d.dishId)?.course, "drink", `${t}: ${d.name}`);
+  }
 });

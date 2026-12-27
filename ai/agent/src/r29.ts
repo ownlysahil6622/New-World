@@ -440,9 +440,12 @@ export function showAgain(said: string, billNames: string): boolean {
   if (NOT_SHOW.test(t.replace(/\b(?:bill|order|details?|cart|photo|picture|pics?)\b/g, " ")) || LIST_ASK.test(t)) return false;
   // Carmack's review: only a bare "show me" / "show it" / "show me the bill" / "dikhao", or a line naming the bill's
   // own dish. Any other content word ("show me a dessert", "show me something sweet") is a new ask.
-  const names = new Set(billNames.toLowerCase().split(/[^a-z]+/).filter(Boolean));
+  // Carmack's re-review: the dish's full name, never one word of it ("show me burgers", "show me paneer" are new asks).
   const rest = t.split(" ").filter((w) => w && !SHOW_FILLER.has(w) && !SHOW.test(w));
-  return rest.every((w) => names.has(w) || names.has(w.replace(/s$/, "")));
+  if (!rest.length) return true;
+  const said1 = rest.join(" ");
+  const norm = (x: string) => x.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z]+/).filter(Boolean).join(" ");
+  return billNames.split("|").map(norm).filter(Boolean).some((n) => n === said1 || n === said1.replace(/s$/, "") || n.replace(/s$/, "") === said1);
 }
 const SHOW_FILLER = new Set(
   ("can could would will you u please pls plz show me us it to the a an my our bill order again once more mujhe zara " +

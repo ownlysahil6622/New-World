@@ -7,7 +7,7 @@ import { nameMisses29, post29, say29, showAgain, turn29, foodIn, type Pre29 } fr
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
-import { ALL_IN_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
+import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
 import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
@@ -412,8 +412,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     const askBefore29 = st25.ask;
     // Round 29 (Carmack): a budget said with "all in" / "total" / "including delivery" is the whole bill; a plain one is food.
-    if (parsed25?.ops.some((x) => x.key === "maxTotalPaise" && x.op !== "remove")) state.budgetAllIn = ALL_IN_WORDS.test(text25);
-    else if (parsed25 && !parsed25.ask.maxTotalPaise) state.budgetAllIn = undefined;
+    // A new number alone ("under 130 now") keeps how the last budget was meant; "food price" switches back; a budget
+    // cleared (or a fresh start) clears it.
+    if (parsed25?.ops.some((x) => x.key === "maxTotalPaise" && x.op !== "remove")) {
+      if (ALL_IN_WORDS.test(text25)) state.budgetAllIn = true;
+      else if (FOOD_PRICE_WORDS.test(text25) || isStartFresh(text25)) state.budgetAllIn = undefined;
+    } else if (parsed25 && !parsed25.ask.maxTotalPaise) state.budgetAllIn = undefined;
     if (parsed25) st25.ask = parsed25.ask;
     st25.said = text25;
     if (parsed25?.spiceNum) st25.spiceNum = true;
@@ -877,7 +881,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // the card when it is still live). Never "outside my kitchen".
         if (!yes24 && vs.bill && (vs.bill.conf || vs.bill.optionId)) {
           const bc = vs.bill.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
-          const names = [...(bc?.dishes ?? []).map((d) => d.name), ...(vs.bill.conf?.lines ?? []).map((l) => tools.dish(l.dishId)?.name ?? "")].join(" ");
+          const names = [...(bc?.dishes ?? []).map((d) => d.name), ...(vs.bill.conf?.lines ?? []).map((l) => tools.dish(l.dishId)?.name ?? "")].join("|");
           if (showAgain(said, names)) {
             const bn = bc ? (billName(tools, bc) ?? mainOf(tools, bc)?.name ?? bc.headline) : undefined;
             const what = bn ? (/^(?:the|a|an|\d)/i.test(bn) ? bn : `the ${bn}`) : "your order";

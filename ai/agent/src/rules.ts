@@ -39,6 +39,8 @@ export interface ParsedRequest {
   keywords: string[];
   allergens: Allergen[];
   meal?: "breakfast" | "lunch" | "dinner" | "snack" | "dessert";
+  /** Round 29b (Carmack): "something to drink", "show me drinks": drinks only (the drink course). */
+  drinkAsk?: boolean;
   /** 1-based option index for "the first one". */
   pick?: number;
   /** Follow-up refinements of the previous request. */
@@ -227,6 +229,14 @@ function withKinds(raw: string, out: ParsedRequest): void {
     out.meal = "dessert";
     out.light = undefined;
     if (out.kind === "unknown") out.kind = "order";
+  }
+  // Round 29b (Carmack): "something to drink", "show me drinks", "kuch peene ko": the drink course, nothing else.
+  if (/ (?:drinks?|something to drink|anything to drink|beverages?|cold drinks?|thanda|kuch peene(?: ko| ke liye)?|peene ko) /.test(t) && !/ (?:no|not|without|skip) (?:a |any )?drinks? /.test(t) && !out.dishForms?.length && !out.kindAsk && !out.named?.length && out.keywords.every((k) => /^(?:drinks?|beverages?|cold drinks?|thanda)$/.test(k))) {
+    out.drinkAsk = true;
+    out.meal = undefined;
+    out.keywords = out.keywords.filter((k) => !/^(?:drinks?|beverages?|cold drinks?|thanda)$/.test(k));
+    if (out.kind === "unknown") out.kind = "order";
+    out.clarify = undefined;
   }
   if (/\begg ?less\b|\bwithout eggs?\b|\bno eggs?\b|\begg ?free\b/.test(t)) out.eggless = true;
   // Round 24 (0019 #5): "wheat bun burger", "something hot and soupy": the attribute steers the pick (never a filter).
@@ -1049,7 +1059,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const target = req.spice?.target ?? noted.target;
   const spiceMin = req.spice?.min ?? 0;
   const spiceMax = req.spice?.max ?? noted.max;
-  const dessertMeal = req.meal === "dessert" || (req.keywords.length > 0 && req.keywords.every((k) => k === "sweet" || k === "dessert"));
+  const dessertMeal = !req.drinkAsk && (req.meal === "dessert" || (req.keywords.length > 0 && req.keywords.every((k) => k === "sweet" || k === "dessert")));
   const likes = profile.likes.map((l) => l.toLowerCase());
   const dislikes = profile.dislikes.map((l) => l.toLowerCase());
   const softBudget = req.budgetPaise ?? (profile.usualBudgetPerPersonPaise ? profile.usualBudgetPerPersonPaise * people * 1.3 : undefined);
@@ -1059,7 +1069,7 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
 
   /** Course, mood and meal checks; spice is checked separately so group parts can have their own window. */
   const shapeOk = (h: DishHit) => {
-    const courses: Course[] = dessertMeal ? ["dessert", "combo"] : req.light || req.keywords.length || snackMeal ? [...ANCHOR_COURSES, "starter"] : ANCHOR_COURSES;
+    const courses: Course[] = req.drinkAsk ? ["drink"] : dessertMeal ? ["dessert", "combo"] : req.light || req.keywords.length || snackMeal ? [...ANCHOR_COURSES, "starter"] : ANCHOR_COURSES;
     if (!courses.includes(h.dish.course)) return false;
     // Round 15 review: plain rice (Steamed Rice, Biryani Rice Only) never feeds a diner unless asked for
     // (it was paired as "Biryani Rice Only x2 + one biryani" for 3 people). It can still come as the side.
@@ -2278,7 +2288,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
-  if (usual && options.length && !different && !parsed.kindAsk && !parsed.needTags && !parsed.eggless && !parsed.onlyRestaurantIds?.length && !parsed.keywords.length && !parsed.light && !parsed.heavy && !parsed.cheapest && !parsed.fastest && !parsed.sortBy && !parsed.maxEtaMin && !parsed.minBudgetPaise && !parsed.untried && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
+  if (usual && options.length && !different && !parsed.kindAsk && !parsed.needTags && !parsed.eggless && !parsed.onlyRestaurantIds?.length && !parsed.keywords.length && !parsed.light && !parsed.heavy && !parsed.cheapest && !parsed.fastest && !parsed.sortBy && !parsed.maxEtaMin && !parsed.minBudgetPaise && !parsed.untried && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.drinkAsk && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
     const card = usualCard(tools, usual);
     const fits =
       card &&

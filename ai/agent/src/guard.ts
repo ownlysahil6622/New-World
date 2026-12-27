@@ -786,7 +786,10 @@ export function formatEta(q: { eta: { minMinutes: number; maxMinutes: number } }
 }
 
 /** "all in", "total", "including delivery", "everything included": the budget is the whole bill (round 29, Carmack). */
-export const ALL_IN_WORDS = /\ball[- ]?in\b|\b(?:in )?total\b|\bincl(?:uding|uded|\.)? (?:of )?(?:delivery|fees?|everything|all|taxes?|charges?|gst)\b|\beverything included\b|\bwith (?:delivery|all (?:the )?fees|fees|taxes)\b|\bsab (?:mila ?ke|milake|mila kar)\b|\bdelivery (?:ke )?(?:saath|sath|included)\b/i;
+export const ALL_IN_WORDS = /\ball[- ]?in\b|\ball[- ]?inclusive\b|\binclusive\b|\bsab kuch\b|\bfinal (?:price|amount|bill|total)\b|\b(?:in )?total\b|\bincl(?:uding|uded|\.)? (?:of )?(?:delivery|fees?|everything|all|taxes?|charges?|gst)\b|\beverything included\b|\bwith (?:delivery|all (?:the )?fees|fees|taxes)\b|\bsab (?:mila ?ke|milake|mila kar|milaa ke)\b|\bdelivery (?:ke )?(?:saath|sath|included)\b/i;
+
+/** "food price", "item price", "just the food": the budget is the food price again (round 29, Carmack). */
+export const FOOD_PRICE_WORDS = /\b(?:food|item|items|menu|dish) (?:price|prices|cost|total|only)\b|\bjust (?:the )?food\b|\bonly (?:the )?food\b|\bwithout (?:delivery|fees|the fees|taxes)\b|\bexcluding (?:delivery|fees|taxes)\b|\bbefore (?:delivery|fees|taxes)\b/i;
 
 /** The bill amount a budget is checked against: the grand total for an all-in budget, else the food (item) total. */
 export function spendPaise(state: Pick<ConversationState, "budgetAllIn"> | undefined, b: { itemTotalPaise: number; grandTotalPaise: number }): number {
