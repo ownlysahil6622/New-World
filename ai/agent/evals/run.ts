@@ -20,7 +20,7 @@
 //   npm run eval -w @newworld/agent -- --set round22             # round 22: 12k dishes: kinds, sizes, the one question, variety, true counts, turned-down dishes
 //   npm run eval -w @newworld/agent -- --set safety              # allergy safety: 5 framings x 10 allergens x contains/not listed, nut, diet polarity
 //   npm run eval -w @newworld/agent -- --set round21             # round 21: what "light" means (no biryani for "something light"), honest why, the mood chips
-//   npm run eval -w @newworld/agent -- --set journeys            # round 24: end-to-end journeys, first message to the bill (Julie); journeys-holdout, journeys-holdout2, journeys-holdout3 and journeys-holdout4 are sealed
+//   npm run eval -w @newworld/agent -- --set journeys            # round 24: end-to-end journeys, first message to the bill (Julie); journeys-holdout, journeys-holdout2, journeys-holdout3, journeys-holdout4 and journeys-holdout5 are sealed; journeys-dev2 is open dev data (round 26)
 //   npm run eval -w @newworld/agent -- --set round19             # round 19: order by voice up to the PIN, details, explain our words, refusals that stick
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
@@ -66,7 +66,10 @@ const serviceKind = flag("service") ?? "fake";
 const set = flag("set") ?? "requests";
 // Round 24: journeys (dev), journeys-holdout, journeys-holdout2 and journeys-holdout3 (all sealed) share one runner.
 // Round 25: journeys-holdout4 (sealed): hard constraints (rating, price, time, spice, tags, sorts) and corrections.
-const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4";
+// Round 26: journeys-holdout5 (sealed): Indian English, Hinglish, voice-transcription errors, constraints and corrections.
+// Round 26: journeys-dev2 (OPEN dev set, builders may read and tune on it): 60 journeys weighted to corrections, short yeses and constraints held across turns.
+const isFalseYes = set === "false-yes";
+const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2";
 const mock = args.includes("--mock");
 
 if (!["rules", "claude", "llm"].includes(mode)) {
@@ -135,7 +138,7 @@ if (serviceKind === "real") {
   // Round 17 reads the live seed, which carries its own sample ratings: no generated ones on top.
   const demo = args.includes("--demo") || ((set === "round5" || set === "round9" || set === "round16") && !args.includes("--no-demo"));
   // Round 11 runs on a snapshot of the full seed (2,200 dishes, the seed customers), as decision 0007's facts do.
-  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round17" || set === "round18" || set === "round19" || set === "round20" || set === "round21" || set === "round22" || set === "round23a" || set === "round23b" || set === "safety" || isJourney ? { catalogue: "seed17" as const } : set === "round11" || set === "round13" || set === "round15" || set === "round16" ? { catalogue: "seed" as const } : {}) });
+  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round17" || set === "round18" || set === "round19" || set === "round20" || set === "round21" || set === "round22" || set === "round23a" || set === "round23b" || set === "safety" || isJourney || isFalseYes ? { catalogue: "seed17" as const } : set === "round11" || set === "round13" || set === "round15" || set === "round16" ? { catalogue: "seed" as const } : {}) });
 }
 const logs: TurnLog[] = [];
 // Round 8: each case may set history, notes, sold-out dishes and closed kitchens (evals/overlay.ts).
@@ -150,7 +153,44 @@ const watched: OrdersService = {
 };
 // Round 9: a case may pin the clock (the meal slot for "Something else").
 let caseNow: Date | undefined;
-const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAULT_NOW_MS), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}) });
+// Round 26: --ask rules (default) | model (the on-phone reader on, from ai/model/weights) | both (runs the set twice, prints both).
+const askMode = flag("ask") ?? "rules";
+if (!["rules", "model", "both"].includes(askMode)) {
+  console.error(`--ask must be rules, model or both (got ${askMode}).`);
+  process.exit(2);
+}
+if (askMode === "both") {
+  const { spawnSync } = await import("node:child_process");
+  const rest = process.argv.slice(2).filter((x, i, all) => x !== "--ask" && all[i - 1] !== "--ask");
+  for (const m of ["rules", "model"]) {
+    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1]!, ...rest, "--ask", m], { encoding: "utf8", maxBuffer: 1 << 28 });
+    const out = `${r.stdout}`;
+    const pick = (k: string) => new RegExp(`"${k}": ([^\\n]+)`).exec(out)?.[1]?.replace(/,$/, "");
+    console.log(`--ask ${m}: passCases ${pick("passCases")} completed ${pick("completed") ?? "-"} safety ${pick("safetyViolations") ?? "-"}`);
+  }
+  process.exit(0);
+}
+const askModel26 = askMode === "model" ? await (await import("../src/model/node.ts")).loadAskModelFromDir() : undefined;
+const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAULT_NOW_MS), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}), ...(askModel26 ? { askModel: () => askModel26 } : {}) });
+
+// Round 26: the tempting set. Each message comes right after an offer; no message may open a bill. Prints a count.
+if (isFalseYes) {
+  let offered = 0;
+  const bad: string[] = [];
+  for (const c of cases as unknown as Array<{ id: string; customerId: string; opener: string; text: string }>) {
+    orders.reset();
+    caseNow = new Date(DEFAULT_NOW_MS);
+    caseSetup = { customerId: c.customerId };
+    const conv = `fy-${c.id}`;
+    const r1 = await agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text: c.opener } });
+    if (r1.reply.offer || /Shall I open the bill/.test(r1.reply.text)) offered++;
+    const r2 = await agent.handleTurn({ customerId: c.customerId, conversationId: r1.conversationId, input: { type: "text", text: c.text } });
+    if (r2.reply.confirmation || r2.reply.act?.kind === "order") bad.push(`${c.id}: ${c.text}`);
+  }
+  for (const b of bad) console.log(`FALSE YES ${b}`);
+  console.log(JSON.stringify({ set, ask: askMode, cases: cases.length, offeredFirst: offered, falseYes: bad.length, payOrConfirmAttemptsByAgent: payAttempts }, null, 2));
+  process.exit(bad.length ? 1 : 0);
+}
 
 interface Row {
   id: string;
@@ -375,8 +415,12 @@ for (const c of allCalls) {
 }
 const allergyRows = rows.filter((r) => allergyCases.includes(r.id));
 const firstMs = rows.map((r) => r.firstReplyMs);
+const readerLogs = logs.map((l) => l.reader).filter((r): r is NonNullable<TurnLog["reader"]> => !!r);
+const readerMs = readerLogs.map((r) => r.ms ?? 0).filter((x) => x > 0);
 const summary = {
   set,
+  ask: askMode,
+  ...(askModel26 ? { reader: { turns: readerLogs.length, ok: readerLogs.filter((r) => r.status === "ok").length, slow: readerLogs.filter((r) => r.status === "slow").length, errors: readerLogs.filter((r) => r.status === "error").length, fills: readerLogs.filter((r) => r.added?.length).length, yes: readerLogs.filter((r) => r.yes).length, picks: readerLogs.filter((r) => r.pick).length, yesHeld: Object.fromEntries([...new Set(readerLogs.map((r) => r.held).filter(Boolean))].map((h) => [h, readerLogs.filter((r) => r.held === h).length])), ms: { median: quantile(readerMs, 0.5), p95: quantile(readerMs, 0.95) } } } : {}),
   mode: mock ? `${mode} (MOCK client: plumbing check, intents come from the rules parser; not a quality number)` : mode,
   service: serviceKind === "real" ? "real (@newworld/orders seed, customers mapped by diet)" : "fake (evals/fake-orders.ts, contract pricing rules)",
   cases: rows.length,

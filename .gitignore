@@ -12,3 +12,10 @@ next-env.d.ts
 .data/
 out/
 .next-*/
+
+# Round 26: on-phone model (training venv and caches stay local)
+ai/model/.venv/
+ai/model/.cache/
+ai/model/runs/
+ai/model/data/gen/
+.claude/worktrees/

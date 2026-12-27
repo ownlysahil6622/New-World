@@ -260,7 +260,8 @@ export function wantsOnion(raw: string): boolean {
   const t = words(raw.slice(0, 400));
   const allium = "(?:onions?|garlic|pyaaz|pyaz|lahsun|lehsun)";
   if (new RegExp(`\\b(?:add|want|with|like|need|love|extra|some|more|having|include|put)\\b(?: \\w+){0,3} ${allium}\\b`).test(t) && !new RegExp(`\\b(?:no|without|dont want|don t want|not)\\b(?: \\w+){0,2} ${allium}\\b`).test(t)) return true;
-  return new RegExp(`\\bjain\\b[^.]*\\b(?:doesnt|doesn t|does not|dont|don t|no|without|has no|have no)\\b(?: \\w+){0,2} ${allium}`).test(t);
+  // Round 26: "jain food please, no onion no garlic" asks for Jain; only "Jain X doesn't have onion" says why it is not wanted.
+  return new RegExp(`\\bjain\\b[^.]*\\b(?:doesnt|doesn t|does not|dont|don t|has no|have no|comes without|is without)\\b(?: \\w+){0,2} ${allium}`).test(t);
 }
 
 /** The food words to keep after an onion sentence ("burger"), with the Jain words removed. */

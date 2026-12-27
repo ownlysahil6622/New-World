@@ -1,7 +1,7 @@
 // Journeys eval (round 24 baseline). Owner: Julie. End-to-end conversations: from a realistic opening to the bill.
 //   npm run eval -w @newworld/agent -- --set journeys                    # 60 dev journeys, rules, free
 //   npm run eval -w @newworld/agent -- --set journeys --service real     # same, on Werner's live seed
-//   --set journeys-holdout, --set journeys-holdout2, --set journeys-holdout3, --set journeys-holdout4  are SEALED: builders must not read evals/journeys-holdout*.jsonl.
+//   --set journeys-holdout, --set journeys-holdout2, --set journeys-holdout3, --set journeys-holdout4, --set journeys-holdout5  are SEALED: builders must not read evals/journeys-holdout*.jsonl.
 //
 // A journey is scripted customer turns, written the way people talk (not tuned to what the engine handles).
 // It is COMPLETED when, at some turn, the bill opens (reply.act "order" with its confirmation, or a confirmation)

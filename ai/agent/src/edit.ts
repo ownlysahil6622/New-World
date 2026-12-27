@@ -389,9 +389,9 @@ function removeItem(ctx: PlanContext, shown: Shown[], edit: { what: string }, re
     return { reply: { text: `There's no ${w} on it, so nothing changed. The card above is as it was.`, suggestions: ["Cheaper", "Add a drink", "Something else"] } };
   }
   if (!removed.length) return undefined;
-  if (!changed) {
-    return { reply: { text: `That would leave nothing to eat. Want something else instead?`, suggestions: ["Something else", "Cheaper"] } };
-  }
+  // Round 26: "no soup" when the soup is the whole meal on the card: a refusal of that food, not an edit that
+  // empties the order. The normal engines answer it with the food refused (a new pick, never a dead end).
+  if (!changed) return undefined;
   const names = [...new Set(removed)];
   const firstRemoved = shown.flatMap((s) => s.quote.lines).find((l) => names.includes(l.name));
   const say = (cards: OptionCard[]) => `Removed ${names.join(" / ")}. ${totalWords(cards)}`;

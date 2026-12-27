@@ -18,7 +18,7 @@ import { dishTrust } from "./reasons.ts";
 import { ist, openAt } from "./nudge.ts";
 import { plannerSkips } from "./voice.ts";
 import { priceAsk, sortAsk, timeLimit, type SortKey } from "./ask20.ts";
-import { askOf, ratingOf } from "./ask.ts";
+import { askOf, ratingOf, type Ask } from "./ask.ts";
 import { DESSERT_KINDS, cakeFeeds, kindMatches, kindOf, kindQuery, qtyFor, readKinds, sizeOf, weightOf, type KindAsk } from "./kinds.ts";
 import { CHINESE_KINDS } from "./kinds.ts";
 
@@ -688,6 +688,14 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Round 25: the conversation's Ask is a hard filter on every search: the rating the card shows (the dish's, else the kitchen's).
   const minRating = askOf(tools.state)?.minRating;
   if (minRating !== undefined) for (const [id, h] of seen) if (!((ratingOf(h.dish, h.restaurant) ?? 0) >= minRating)) seen.delete(id);
+  // Round 26: what kind of food was asked ("light", "keto", "high protein", "vegan", "jain") is a filter when the
+  // menu has it: only dishes the seed tags that way, as long as at least one hit carries every such tag. Never
+  // loosens anything (diet and allergens are filtered above); with no tagged dish it stays a steer, as before.
+  const wantTags = tagFilter.off ? [] : askTags(askOf(tools.state));
+  if (wantTags.length) {
+    const tagged = (h: DishHit) => wantTags.every((t) => h.dish.tags.includes(t));
+    if ([...seen.values()].some(tagged)) for (const [id, h] of seen) if (!tagged(h)) seen.delete(id);
+  }
   if (!exC.size && !exD.size && !onlyR.size && !cuisineRes.length) return [...seen.values()];
   return [...seen.values()].filter(
     (h) =>
@@ -714,6 +722,18 @@ function otherCuisineDish(h: DishHit, cuisines: string[], res: RegExp[]): boolea
 function dishText(h: DishHit): string {
   return `${h.dish.name} ${h.dish.tags.join(" ")} ${h.restaurant.cuisines.join(" ")}`.toLowerCase();
 }
+
+/**
+ * Round 26: the Ask's food kinds the seed tags dishes with (filters); the rest ("healthy", "filling") only steer.
+ * Vegan here only adds "the kitchen tags it so" on top of the diet filters, which still apply; Jain is held in obey.ts.
+ */
+export function askTags(ask: Ask | undefined): string[] {
+  if (!ask) return [];
+  const t = (ask.tags ?? []).filter((x) => ["light", "high_protein", "keto", "sweet"].includes(x));
+  if (ask.vegan) t.push("vegan");
+  return [...new Set(t)];
+}
+const tagFilter = { off: false };
 
 function isJain(h: DishHit): boolean {
   return h.dish.jain === true || h.dish.tags.includes("jain") || /\bjain\b/i.test(h.dish.name);
@@ -1796,7 +1816,16 @@ export function clarifyReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
 export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
   const budget = parsed.kind === "order" || parsed.kind === "usual" ? parsed.budgetPaise : undefined;
   ctx.tools.state.pending = undefined;
-  const reply = capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), budget);
+  let reply = capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), budget);
+  // Round 26: the food kind ("light", "keto") filters only while something still fits; else it is a steer again.
+  if (!reply.options?.length && !tagFilter.off && askTags(askOf(ctx.tools.state)).length) {
+    tagFilter.off = true;
+    try {
+      reply = capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), budget);
+    } finally {
+      tagFilter.off = false;
+    }
+  }
   // "Why this" on every card, from facts only (round 4).
   if (reply.options?.length) {
     const people = Math.max(parsed.people ?? 1, (parsed.parts ?? []).reduce((n, p) => n + p.count, 0));

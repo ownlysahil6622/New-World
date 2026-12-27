@@ -171,6 +171,25 @@ function negatedFood(t: string, lang: LanguageContext): string[] {
       break;
     }
   }
+  // Round 26: "that's not mutton, I said mutton" insists on the food (the dish shown was the wrong one): no refusal.
+  for (const w of [...out]) {
+    const e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b(?:i said|i asked for|i wanted|i want|i need|said|only|sirf|bola tha|chahiye tha) (?:a |an |the |some )?${e}\\b`).test(t)) out.splice(out.indexOf(w), 1);
+  }
+  // Round 26: the Hindi order puts the "no" after the food: "fried rice cancel", "pyaaz hatao", "paneer nahi chahiye".
+  for (let i = 1; i < toks.length; i++) {
+    if (!/^(?:cancel|cancelled|hatao|hata|hatado|remove|drop|nahi|nai|mat|nako|vendam|beda)$/.test(toks[i]!)) continue;
+    // "nahi" before a verb of wanting is the same refusal; "spicy nahi" and the like are not food and stay with their own rules.
+    for (const span of [2, 1]) {
+      if (i - span < 0) continue;
+      const two = toks.slice(i - span, i).join(" ");
+      const f = foodWordsIn(two, lang).filter((k) => two.endsWith(k));
+      if (f.length) {
+        out.push(f.sort((a, b) => b.length - a.length)[0]!);
+        break;
+      }
+    }
+  }
   return [...new Set(out)];
 }
 
@@ -387,7 +406,7 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   // People.
   const ppl =
     t.match(/\bfor (\d{1,2}) people\b/) ??
-    t.match(/\bfor (\d{1,2})\b(?! ?(?:rupees|rs|₹|min|minutes|hours|pm|am|o clock|baje))/) ??
+    t.match(/\bfor (\d{1,2})\b(?![.,]\d)(?! ?(?:rupees|rs|₹|min|minutes|hours|pm|am|o clock|baje|stars?|rating|rated|plus))/) ??
     t.match(/\b(\d{1,2}) of us\b/) ??
     t.match(/\bfamily of (\d{1,2})\b/);
   if (ppl) out.people = Number(ppl[1]);
@@ -528,6 +547,10 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
     if (p.child && !out.spice) out.spice = { min: 0, max: 1, target: 1, source: "said" };
     if (p.jain) (out.jain = true), (out.diet = "veg");
     if (p.count > 1 && !out.people) out.people = p.count;
+    // Round 26: "my parents and me", "for my sister and myself": the customer eats too.
+    if (!out.people || out.people === p.count) {
+      if (/\b(?:and|aur|plus|n|with) (?:me|myself|main|mai|mere liye)\b|\bme (?:and|aur|plus|with) (?:my|mere|meri)\b/.test(t)) out.people = p.count + 1;
+    }
   }
   // "my usual, and for my roommate too": one usual each.
   if (out.kind === "usual" && !out.usualScale && others.length && /\b(?:too|also|bhi|as well|and)\b/.test(t)) {
