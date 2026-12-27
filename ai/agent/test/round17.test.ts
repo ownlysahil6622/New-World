@@ -25,7 +25,8 @@ test("cheapest: every dish the customer may eat at the price floor is in the pla
     const pool = new Set(collectHits(tools, req).map((h) => h.dish.id));
     for (const course of ["main", "combo", "rice"] as const) {
       // Round 27: with 112k dishes ₹60 holds more than one page of mains; the floor is the highest of these bands under a page.
-      const floor = [6000, 5000, 4000].map((max) => tools.searchMenu({ courses: [course], maxPricePaise: max, limit: 50 })).find((b) => b.length < 50)!;
+      // Round 29 (real price brackets, mains from ₹49): lower bands too.
+      const floor = [6000, 5000, 4000, 3000, 2000].map((max) => tools.searchMenu({ courses: [course], maxPricePaise: max, limit: 50 })).find((b) => b.length < 50)!;
       assert.ok(floor, "the probe band is complete");
       for (const h of floor) assert.ok(pool.has(h.dish.id), `${id}: ${h.dish.name} (₹${h.dish.pricePaise / 100}, ${h.restaurant.name}) is in the pool`);
     }

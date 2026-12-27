@@ -14,6 +14,9 @@
 // 3. Seed fields: id dsh_<kitchen prefix>-r27-<slug>, photo placeholder (no images: colour + icon),
 //    modest sample ratings and low order counts (proven favourites stay on top), mango and jackfruit
 //    dishes unavailable (December).
+// 4. Round 29: José's price brackets (reprice.ts, docs/design/0022-price-brackets.md): kind "other" gets a real kind
+//    and every price moves through the fixed per-category map in seed/recipes/price-map.json. The recipe prices
+//    above stay as they were (they rank the dishes); `raw` in GeneratedDetail keeps them.
 //
 // Pure and deterministic: no Math.random, no clock. ./manifest.json pins the output.
 import { createHash } from "node:crypto";
@@ -21,9 +24,10 @@ import recipeJson from "../../seed/recipes/menu-1-lakh.json" with { type: "json"
 import type { Allergen, SeedDish, SeedRestaurantsFile } from "../types.ts";
 import type { GeneratedDishes } from "./compose.ts";
 import { FRIED_HEAVY, lintDish, rupees } from "./lint.ts";
+import { repriceKitchen } from "./reprice.ts";
 
 /** Bump when the output changes on purpose (then rewrite manifest.json). */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 type PartDiet = "vegan" | "veg" | "egg" | "non_veg";
 interface Part {
@@ -499,7 +503,8 @@ export interface GeneratedDetail {
   capacity: number;
   /** How many dishes it got: plan.newDishes, unless the 65% rule moved some (see generateDetailed). */
   target: number;
-  dishes: Array<{ seed: SeedDish; built: Built }>;
+  /** seed: as served (round 29 prices and kind); raw: as built, at the recipe's own (round 27) price and kind. */
+  dishes: Array<{ seed: SeedDish; built: Built; raw: SeedDish }>;
 }
 
 let MEMO: { base: SeedRestaurantsFile; out: GeneratedDishes; detail: Map<string, GeneratedDetail> } | undefined;
@@ -538,7 +543,12 @@ export function generateDetailed(base: SeedRestaurantsFile): Map<string, Generat
     }
   }
   for (const { r, p, c, cap, target } of work) {
-    const dishes = pickForKitchen({ ...p, newDishes: target }, c).map((built) => ({ seed: toSeed(built, r.id, prefixes.get(r.id)!), built }));
+    const picked = pickForKitchen({ ...p, newDishes: target }, c);
+    const raws = picked.map((built) => toSeed(built, r.id, prefixes.get(r.id)!));
+    // Round 29: José's price brackets and real kinds for "other" (reprice.ts); the base menu is the context
+    // that keeps a generated combo under its parts.
+    const seeds = repriceKitchen(raws, undefined, r.dishes);
+    const dishes = picked.map((built, i) => ({ seed: seeds[i]!, built, raw: raws[i]! }));
     out[r.id] = dishes.map((x) => x.seed);
     detail.set(r.id, { plan: p, capacity: cap, target, dishes });
   }

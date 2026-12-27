@@ -1,5 +1,5 @@
 {
-  "generatorVersion": 3,
+  "generatorVersion": 4,
   "count": 100000,
   "perRestaurant": {
     "rst_tulsi-tiffin-room": 976,
@@ -151,5 +151,5 @@
     "rst_kulfi-kone-parlour": 488,
     "rst_chill-bowl-parlour": 505
   },
-  "checksum": "c847bb95784a0e4650df4a4ea5d097f6086d09bdbfb203ff8292a21570249c31"
+  "checksum": "710abefaf34ed10f303e079d5c2740bcf91827e58a508f8ec70ffd9dcf61335b"
 }
