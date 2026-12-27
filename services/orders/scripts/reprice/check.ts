@@ -20,7 +20,7 @@ const oldBase = JSON.parse(execFileSync("git", ["show", `${rev}:services/orders/
 const base = readBaseMenu();
 const detail = generateDetailed(base);
 
-type K = { rid: string; dishes: Array<{ before: SeedDish; after: SeedDish }> };
+type K = { rid: string; baseCount: number; dishes: Array<{ before: SeedDish; after: SeedDish }> };
 const kitchens: K[] = [];
 let bad = 0;
 const fail = (s: string) => {
@@ -29,7 +29,7 @@ const fail = (s: string) => {
 for (let i = 0; i < base.restaurants.length; i++) {
   const r = base.restaurants[i]!, o = oldBase.restaurants[i]!;
   if (r.id !== o.id || r.dishes.length !== o.dishes.length) throw new Error(`kitchen ${r.id} changed shape`);
-  const k: K = { rid: r.id, dishes: r.dishes.map((d, j) => ({ before: o.dishes[j]!, after: d })) };
+  const k: K = { rid: r.id, baseCount: r.dishes.length, dishes: r.dishes.map((d, j) => ({ before: o.dishes[j]!, after: d })) };
   for (const g of detail.get(r.id)?.dishes ?? []) k.dishes.push({ before: g.raw, after: g.seed });
   kitchens.push(k);
 }
@@ -39,33 +39,38 @@ for (const k of kitchens)
   for (const { before, after } of k.dishes) {
     const a = { ...after, priceRupees: 0, kind: undefined }, b = { ...before, priceRupees: 0, kind: undefined };
     if (JSON.stringify(a) !== JSON.stringify(b)) fail(`${after.id}: a field other than price/kind changed`);
-    if (after.kind !== before.kind && before.kind !== "other") fail(`${after.id}: kind ${before.kind} -> ${after.kind} (only "other" may move)`);
+    // Kind "other" may move; so may a wrong kind on a bread (round 29b: "Tandoori Roti" kind kebab -> bread).
+    if (after.kind !== before.kind && before.kind !== "other" && !(after.course === "bread" && after.kind === "bread"))
+      fail(`${after.id}: kind ${before.kind} -> ${after.kind} (only "other", or a bread's wrong kind, may move)`);
   }
 
 // 2. Stats per pricing group.
-const groups = new Map<string, { b: number[]; a: number[] }>();
+const groups = new Map<string, { b: number[]; a: number[]; base: number[] }>();
 for (const k of kitchens)
-  for (const { before, after } of k.dishes) {
+  k.dishes.forEach(({ before, after }, j) => {
     const g = priceGroup(after);
-    if (!g) continue;
+    if (!g) return;
     let e = groups.get(g);
-    if (!e) groups.set(g, (e = { b: [], a: [] }));
+    if (!e) groups.set(g, (e = { b: [], a: [], base: [] }));
     e.b.push(before.priceRupees);
     e.a.push(after.priceRupees);
-  }
+    if (j < k.baseCount) e.base.push(after.priceRupees);
+  });
 const q = (s: number[], p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))]!;
 const pad = (x: unknown, n: number) => String(x).padStart(n);
-console.log(`group            n  | before: min  med  band%   max | after: min  med  band%   max | bracket`);
+console.log(`group            n  | before: min  med  band%   max | after: min  med  band%   max | base menu only:  n  med band% | bracket`);
 const outside: string[] = [];
 const rows = [...groups].sort((x, y) => y[1].a.length - x[1].a.length);
-for (const [g, { b, a }] of rows) {
+for (const [g, { b, a, base }] of rows) {
   const br = PRICE_MAP.brackets[g]!;
   const st = (v: number[]) => {
     const s = [...v].sort((x, y) => x - y);
     const inBand = s.filter((x) => x >= br.bandLow && x <= br.bandHigh).length / s.length;
     return `${pad(s[0], 5)} ${pad(q(s, 0.5), 4)} ${pad((inBand * 100).toFixed(0), 5)}% ${pad(s[s.length - 1], 5)}`;
   };
-  console.log(`${g.padEnd(14)} ${pad(a.length, 5)} |       ${st(b)} |       ${st(a)} | ${br.floor}/${br.bandLow}-${br.bandHigh}/${br.ceiling}`);
+  const bs = [...base].sort((x, y) => x - y);
+  const bb = bs.length ? `${pad(bs.length, 5)} ${pad(q(bs, 0.5), 4)} ${pad(((bs.filter((x) => x >= br.bandLow && x <= br.bandHigh).length / bs.length) * 100).toFixed(0), 4)}%` : "    -";
+  console.log(`${g.padEnd(14)} ${pad(a.length, 5)} |       ${st(b)} |       ${st(a)} |       ${bb} | ${br.floor}/${br.bandLow}-${br.bandHigh}/${br.ceiling}`);
   // A combo may sit under the floor to stay under its parts (2 Idli + 1 Vada); a bigger single size above the
   // ceiling to stay over the smaller one. Both are counted, not failed.
   const out = a.filter((x) => x < br.floor - 9 || x > br.ceiling).length;
@@ -78,6 +83,18 @@ for (const k of kitchens) for (const { after } of k.dishes) {
 }
 
 if (outside.length) console.log(`\noutside floor/ceiling (combos under their parts, or a size kept above a smaller one): ${outside.join(", ")}`);
+
+// 2b. Course and kind agree on price (round 29b): a bread or a side never priced as a main (over its course's
+// ceiling), a main never priced as a side.
+let crossed = 0;
+for (const k of kitchens) for (const { after } of k.dishes) {
+  if (after.serves !== 1) continue;
+  const g = priceGroup(after);
+  const cap = after.course === "bread" ? PRICE_MAP.brackets.bread!.ceiling : after.course === "side" ? PRICE_MAP.brackets.side!.ceiling : undefined;
+  if (cap !== undefined && after.priceRupees > cap) (crossed++, fail(`${after.id}: ${after.course} ${after.name} ₹${after.priceRupees} priced as ${g}`));
+  if (after.course === "main" && g === "side") (crossed++, fail(`${after.id}: main ${after.name} ₹${after.priceRupees} priced as a side`));
+}
+console.log(`\ncourse/kind mispriced (bread or side over its ceiling, main priced as a side): ${crossed}`);
 
 // 3. Sizes and portions, 4. combos.
 let fams = 0, pairs = 0, combos = 0;

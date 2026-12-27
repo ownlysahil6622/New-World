@@ -2,24 +2,48 @@
 // The full before/after table: node --experimental-strip-types --no-warnings services/orders/scripts/reprice/check.ts
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFullMenu } from "../src/menu-gen/load.ts";
+import { readBaseMenu, readFullMenu } from "../src/menu-gen/load.ts";
 import { PRICE_MAP, baseName, classifyKind, comboParts, niceRound, priceGroup } from "../src/menu-gen/reprice.ts";
 import { computeBill } from "../src/pricing.ts";
 
 const menu = readFullMenu();
 const all = menu.restaurants.flatMap((r) => r.dishes.map((d) => ({ r, d })));
+const baseAll = readBaseMenu().restaurants.flatMap((r) => r.dishes.map((d) => ({ r, d })));
 const med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]!;
 
 describe("round 29: real Koramangala price brackets", () => {
-  test("burgers: from ₹49, about 70% in ₹100-220, median ₹159, top about ₹500", () => {
-    const b = all.filter(({ d }) => priceGroup(d) === "burger").map(({ d }) => d.priceRupees);
-    const band = b.filter((p) => p >= 100 && p <= 220).length / b.length;
-    assert.ok(band >= 0.65 && band <= 0.75, `band share ${band}`);
+  // Round 29b (Carmack): "single burger" = kind burger, serves 1, not a combo (no fries-and-drink meals, no "for two").
+  // The base menu (12,203 real dishes, 478 single burgers) and the whole menu (with generated dishes, 1,338) both count.
+  test("burgers: from ₹49, most in ₹100-220 on the base menu and the whole menu, median ₹150-170, thin tail to ₹500", () => {
+    const stats = (b: number[]) => ({ band: b.filter((p) => p >= 100 && p <= 220).length / b.length, med: med(b), over300: b.filter((p) => p > 300).length / b.length });
+    const single = ({ d }: { d: (typeof all)[number]["d"] }) => priceGroup(d) === "burger";
+    const b = all.filter(single).map(({ d }) => d.priceRupees);
+    const baseB = baseAll.filter(single).map(({ d }) => d.priceRupees);
+    assert.equal(baseB.length, 478);
+    for (const [name, s] of [["whole menu", stats(b)], ["base menu", stats(baseB)]] as const) {
+      assert.ok(s.band >= 0.7 && s.band <= 0.9, `${name} band share ${s.band}`);
+      assert.ok(s.med >= 150 && s.med <= 170, `${name} median ${s.med}`);
+      assert.ok(s.over300 <= 0.08, `${name} over ₹300: ${s.over300}`);
+    }
     assert.equal(Math.min(...b), 49);
     assert.ok(Math.max(...b) <= 500);
-    assert.equal(med(b), 159);
     // A typical single burger lands near Sahil's ₹200 order: ₹159 + ₹10 box + 2 km.
     assert.equal(computeBill({ itemTotalPaise: 15900, packagingFeePaise: 1000, distanceKm: 2 }).grandTotalPaise, 20700);
+  });
+
+  test("round 29b: a bread is priced as a bread whatever its old tag (Tandoori Roti was kind kebab at ₹129)", () => {
+    const roti = baseAll.filter(({ d }) => d.name === "Tandoori Roti");
+    assert.ok(roti.length >= 3);
+    for (const { d } of roti) {
+      assert.equal(d.kind, "bread");
+      assert.ok(d.priceRupees <= 49, `${d.id} ₹${d.priceRupees}`);
+    }
+    for (const { d } of all) {
+      if (d.course === "bread" && d.serves === 1) assert.equal(priceGroup(d), "bread", d.id);
+      if (d.course === "bread" && d.serves === 1) assert.ok(d.priceRupees <= PRICE_MAP.brackets.bread!.ceiling, `${d.id} ₹${d.priceRupees}`);
+      if (d.course === "side" && d.serves === 1) assert.ok(d.priceRupees <= PRICE_MAP.brackets.side!.ceiling, `${d.id} ₹${d.priceRupees}`);
+      if (d.course === "main") assert.notEqual(priceGroup(d), "side", `${d.id} ${d.name} is a main priced as a side`);
+    }
   });
 
   test("every category: most single servings in the typical band (70% aimed; old price ties move it), none under the floor", () => {
