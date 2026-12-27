@@ -593,6 +593,9 @@ function forPeopleActions(ctx: AnswerContext, d: Dish, people: number): ReplyAct
  * then carries on exactly as before). Reads normalise()d text, BEFORE translatePhrases, so
  * "teekha toh nahi hai?" stays a question and is never turned into the request "mild".
  */
+export const COMPLAINT_RE = /\b(?:bakwas|bekaar|bekar|rubbish|nonsense|useless|wtf|what the|kya hai ye|ye kya|yeh kya|what is this|what s this|whats this|are you (?:deaf|stupid|kidding)|seriously|not what i (?:asked|said|wanted)|galat|wrong)\b/;
+export const INSIST_RE = /\b(?:i said|i asked for|i wanted|i want|bola tha|bola|kaha tha|maine|mangaya tha|chahiye tha|not what i)\b/;
+
 export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus): AgentReply | undefined {
   const { tools } = ctx;
   const norm = normalise(raw.slice(0, 300));
@@ -601,11 +604,15 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
   const body = norm.replace(/[?,.!;]/g, " ").replace(/\s+/g, " ").trim();
   if (!body || body.split(" ").length > 16) return undefined;
   if (REQUEST_RE.test(body) || COMPARE_RE.test(body)) return undefined;
+  // Round 28: "ye kya bakwas hai, chicken bola tha" is a complaint and a correction, not a question about the dish.
+  if (COMPLAINT_RE.test(body) && INSIST_RE.test(body)) return undefined;
   const tokens = body.split(" ");
 
   // 1. A question marker.
   const opener = tokens.some((w, i) => OPENERS.has(w) && (i === 0 || ["and", "but", "so", "aur"].includes(tokens[i - 1]!)));
-  const hinglish = HINGLISH_ANY.test(body) || HINGLISH_END.test(body);
+  // Round 28: "paneer tikka, sesame allergy hai" states an allergy (the "hai" is "I have"), it does not ask.
+  const statesAllergy = !hasQ && !HINGLISH_ANY.test(body) && /\b(?:allerg[a-z]*|intoleran[a-z]*)(?: (?:hai|h|he|hain|hoti hai|hota hai))?$/.test(body);
+  const hinglish = !statesAllergy && (HINGLISH_ANY.test(body) || HINGLISH_END.test(body));
   // Round 22 safety: "I have a nut allergy, is the butter chicken safe?" is a question about that dish.
   const safety = SAFETY_RE.test(body);
   if (!hasQ && !opener && !hinglish && !safety) return undefined;
@@ -670,6 +677,14 @@ export function questionReply(ctx: AnswerContext, raw: string, focus?: ChatFocus
   // An allergy said or asked about with a safety framing is saved for the chat, exactly as a request saves
   // it ("no peanuts"): every card and answer after this leaves it out. Only ever grows (never removed here).
   if (asked.kind === "allergen" && asked.word !== "yours" && (safety || ALLERGY_SAID_RE.test(body))) for (const a of asked.allergens ?? []) tools.state.extraAllergens.add(a);
+  // Round 28 (fix 6): "pav bhaji mil jayega jain wala?" asks whether a Jain one exists, not whether the plain one is
+  // Jain. When a Jain version of that dish is on a menu near you, it is a search for it (the request path shows it).
+  if (asked.kind === "jain" && span && !/\bjain\b/.test(tokens.slice(span.start, span.end).join(" "))) {
+    const name = tokens.slice(span.start, span.end).join(" ");
+    const plain = tools.lookupDish(name, { openNow: false, limit: 30 }).filter((h) => cleanName(h.dish.name) === name);
+    const jainOnes = tools.lookupDish(`jain ${name}`, { openNow: false, limit: 30 }).filter((h) => h.dish.jain && cleanName(h.dish.name).includes(name));
+    if (jainOnes.length && !plain.some((h) => h.dish.jain) && !cards.some((c) => c.dishes.some((cd) => cleanName(cd.name).includes(name) && /\bjain\b/i.test(cd.name)))) return undefined;
+  }
   const people = Math.max(1, (tools.state.lastRequest as ParsedRequest | undefined)?.people ?? 1);
   const target = resolve();
   if (!target) return undefined;

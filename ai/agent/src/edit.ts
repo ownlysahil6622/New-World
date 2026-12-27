@@ -6,10 +6,11 @@
 // bill; nothing here confirms or pays. Every edit is re-carted and re-quoted through the guarded
 // tools, so diet, allergens and "totals only from quotes" hold exactly as for a new search.
 // Free, deterministic, offline: the same in rules mode, the Claude hybrid and the browser build.
+import { isAffirm } from "./state.ts";
 import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
 import { effectiveDiet, rupees, formatEta, type GuardedTools } from "./guard.ts";
 import { canonicalise } from "./language/understand.ts";
-import { NONVEG_WORDS, SIDE_WORDS } from "./language/lexicon.ts";
+import { NONVEG_WORDS, SIDE_WORDS, SWEET_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
 import { breadQty as tableBreadQty } from "./portion.ts";
@@ -21,7 +22,7 @@ interface Shown {
 }
 
 export type Edit =
-  | { kind: "spice"; dir: 1 | -1 }
+  | { kind: "spice"; dir: 1 | -1; abs?: boolean }
   | { kind: "cheaper" }
   | { kind: "add"; what: string; qty: number; said?: boolean }
   | { kind: "remove"; what: string }
@@ -34,16 +35,51 @@ const YES = /^(?:yes|yeah|yep|yup|ok|okay|sure|haan|han|haa|ha|ji|haan ji|ji haa
 const NO = /^(?:no|nope|nah|nahi|na|no thanks|no thank you|no keep it|keep it|leave it|no leave it|no change|rehne do|nahi chahiye|no need)(?: please| pls| as it is| as it was| thanks)?$/;
 const CHEAPER_PICK = /^(?:a |something )?(?:cheaper|sasta|sasti|cheapest)(?: pick| one| option| wala| wali)?(?: please)?$/;
 
+// Round 28 (B/A from the unseen set): any "also / bhi / aur / sath mein / plus" with a food is an addition to the
+// order on screen, in English or Hinglish, whatever the verb ("daal do", "de do", "chahiye", "add kar do").
+const ADD_SIGNAL = /\b(?:also|bhi|aur|sath|saath|plus|too|as well|add|along|alongside|extra|with it|with that|on the side)\b/;
+const NOT_ADD = /\b(?:instead|rather|only|sirf|not|no|nahi|nahin|mat|hatao|hata|remove|without|cancel|change|replace|dikhao|show|options|else|other|another|different|person|people|log|logon|banda|guest|chalega|chalegi|works|fine|theek|thik|ok|okay|good|better|cheaper|spicy|spicier|mild|milder|less|more|for me|for him|for her|for my)\b/;
+const ADD_FILLER = /\b(?:and|also|plus|aur|bhi|sath mein|saath mein|sath me|saath me|ke sath|ke saath|sath|saath|with it|with that|with this|along with it|along with that|alongside|as well|too|please|pls|add karo|add kar do|add kardo|add|kar do|kardo|karo|kar|daal do|dal do|daalo|dalo|daal|dal do|de do|dedo|dena|chahiye|bhejo|mangwa do|mangwado|mangao|get me|get|give me|i want|i ll have|we want|want|need|some|something|kuch|a|an|one|ek|the|extra|after|afterwards|later|after that|for dessert|for after|isme|ismein|on the side|side me|uske|iske|to it|to that|to this)\b/g;
+
+/** "aur ek gulab jamun bhi daal do", "kuch meetha bhi", "sath mein ek coke", "plus something sweet": an addition, or undefined. */
+export function addOnOf(text: string): Edit | undefined {
+  if (/\?/.test(text)) return undefined;
+  const w = canonicalise(text).words.replace(/[.,!]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!ADD_SIGNAL.test(w) || NOT_ADD.test(w) || w.split(" ").length > 10) return undefined;
+  const qm = /(?:^| )(\d) (?!min|star|rs)/.exec(w);
+  let t = ` ${w.replace(/(?:^| )\d(?= )/g, " ")} `;
+  for (let i = 0; i < 3; i++) t = t.replace(ADD_FILLER, " ");
+  let what = t.replace(/\s+/g, " ").trim();
+  if (/^(?:(?:meetha|mitha|mithai|sweet|sweets|dessert|desserts|sweet dish|kuch|something)(?: |$))+$/.test(what) && what !== "kuch" && what !== "something") what = "sweet";
+  else if (/^(?:thanda|thanda drink|cold drink|cold drinks|soft drink|soft drinks|drink|drinks|cold|thandi|beverage)$/.test(what)) what = "drink";
+  if (!what || what.split(" ").length > 3) return undefined;
+  const p = parseRequest(what, 2);
+  const food = what === "sweet" || what === "drink" || p.keywords.length > 0 || p.meal === "dessert" || new RegExp(`^(?:${SIDE_WORDS})`).test(what);
+  if (!food || p.people || p.budgetPaise || p.allergens.length || p.diet) return undefined;
+  return { kind: "add", what, qty: qm ? Number(qm[1]) : 1, ...(qm ? { said: true } : {}) };
+}
+
 /** Reads a follow-up as an edit of the cards on screen, or undefined. */
 export function parseEdit(text: string): Edit | undefined {
+  const addOn = addOnOf(text);
+  if (addOn) return addOn;
   const { words, canonical } = canonicalise(text);
-  const w = words.replace(/[.!?]+$/g, "").trim();
+  // Round 28 (fix 7): "isme ... bhi add kar do", "with this, ..." point at the order on screen: the rest is the edit.
+  const w = words.replace(/[.!?]+$/g, "").trim().replace(/^(?:isme|ismein|is mein|is me|iske saath|iske sath|with this|with that|to this|to that|in this)\s+/, "");
   const c = canonical.replace(/\s+/g, " ").trim();
   if (w.split(" ").length > 7) return undefined;
+  // "actually she also wants something sweet after", "he wants a coke too": an addition to the order, never a new one.
+  const also = /^(?:actually |oh |and |ok |okay |also |plus )*(?:she|he|they|we|i|my [a-z]+|mom|dad|papa|mummy) (?:also |too |bhi )?(?:wants?|would like|d like|needs?|will have|ll have|wants to have) (?:also |too )?(?:a |an |one |some |something |kuch |ek )?([a-z][a-z ]{1,25}?)(?: (?:too|also|as well|after|afterwards|later|after that|for dessert|bhi|please))*$/.exec(w);
+  if (also && /\b(?:also|too|as well|bhi|after|afterwards|later)\b/.test(w) && !/\b(?:instead|rather|only|not)\b/.test(w)) {
+    const what = also[1]!.trim().replace(/^(?:something|kuch) /, "");
+    if (what && !/^(?:more|else|different|other)$/.test(what)) return { kind: "add", what, qty: 1 };
+  }
 
   // Spice: negations first ("zyada teekha nahi" is milder, never spicier).
   if (/^(?:thoda |little |a bit |bit |slightly |make it |please |pls )*(?:mild|less spicy|milder|less spice|not so spicy|too spicy)(?: karo| kar do| please| pls| now| banao)*$/.test(c) || /^(?:less spicy|milder|too spicy|less hot)/.test(w)) {
-    return { kind: "spice", dir: -1 };
+    // Round 28: "spicy wala nahi", "not spicy", "mild one": a cap (mild), not "one step milder than this".
+    const abs = !/\b(?:less|milder|kam|too|thoda|little|bit|slightly|even|zyada|bahut|very)\b/.test(w);
+    return { kind: "spice", dir: -1, ...(abs ? { abs: true } : {}) };
   }
   if (/^(?:thoda |little |a bit |bit |slightly |make it |please |pls )*(?:aur |more |even more |extra )?(?:spicy|spicier|very spicy|hotter|more spicy|more spice|more heat)(?: karo| kar do| please| pls| now| banao)*$/.test(c) && /spic|teekha|hot|heat|mirch/.test(w) && (/aur|more|spicier|hotter|extra|zyada|very|thoda|make it/.test(w))) {
     return { kind: "spice", dir: 1 };
@@ -120,14 +156,29 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
   // A yes (or "a cheaper pick") to the offer we made last turn.
   const pending = st.pending;
   st.pending = undefined;
-  if (pending && YES.test(words)) {
+  if (pending && (YES.test(words) || isAffirm(text))) {
     const card = quoteCard(tools, pending.restaurantId, pending.lines, pending.people);
     if (card) {
-      // The customer chose to go over the budget they said; it no longer caps this conversation.
-      st.lastRequest = { ...req, kind: req.kind === "usual" ? req.kind : "order", people: pending.people, budgetPaise: undefined, budgetInWords: undefined };
+      // The customer chose to go over the budget they said; it no longer caps this conversation. A yes to a swap
+      // ("Add X instead?") is not that: the budget stays.
+      st.lastRequest = pending.kind === "alt" ? { ...req, kind: req.kind === "usual" ? req.kind : "order" } : { ...req, kind: req.kind === "usual" ? req.kind : "order", people: pending.people, budgetPaise: undefined, budgetInWords: undefined };
       st.lastOptionIds = [card.optionId];
       annotateWhy(tools, [card], { people: pending.people, spice: req.spice });
       return { reply: { text: `Here it is: ${rupees(card.bill.grandTotalPaise)} all in. Tap to order.`, options: [card], suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+    }
+  }
+  // Round 28 (Steve, live): "spicy wala nahi" to an offer that is already mild: say so, and the offer stands.
+  if (pending) {
+    const e = parseEdit(text);
+    if (e?.kind === "spice" && e.dir < 0 && e.abs) {
+      const mains = pending.lines.map((l) => tools.dish(l.dishId)).filter((d) => d && !SIDE.includes(d.course) && d.course !== "dessert" && d.course !== "drink");
+      const card = mains.length && mains.every((d) => d!.spiceLevel <= 1) ? quoteCard(tools, pending.restaurantId, pending.lines, pending.people) : undefined;
+      if (card) {
+        st.pending = pending;
+        const name = mains[0]!.name.replace(/\s*\([^)]*\)/g, "");
+        const over = req.budgetPaise && card.bill.grandTotalPaise > req.budgetPaise ? `, ${rupees(card.bill.grandTotalPaise - req.budgetPaise)} over your ${rupees(req.budgetPaise)}` : "";
+        return { reply: { text: `The ${name} is already mild, so it stays. That's ${rupees(card.bill.grandTotalPaise)} all in${over}. Want it?`, suggestions: ["Yes", "Something else"] } };
+      }
     }
   }
   if (pending && CHEAPER_PICK.test(words) && req.kind === "order" && req.budgetPaise) {
@@ -221,6 +272,45 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
           return r;
         }
       }
+      // Round 28 (fix 7): "she also wants something sweet after" where the kitchen sells no sweets: the same ask
+      // again, at a place that has both (the main stays the kind asked for; nothing else changes).
+      if ((/^(?:sweet|sweets|dessert|desserts|meetha|mithai|something sweet|drink)$/.test(edit.what.trim()) || SWEET_WORDS.has(edit.what.trim())) && req.kind === "order") {
+        const heroRid = all[0]!.quote.restaurantId;
+        const keep = { ids: [...st.lastOptionIds], req: st.lastRequest };
+        const again = replyForRequest(ctx, req);
+        const rows = shownCards(tools).filter((r) => r.quote.restaurantId !== heroRid).slice(0, 5);
+        const isDrink = edit.what.trim() === "drink";
+        const kinds = isDrink ? "drinks" : "sweets";
+        const heroName = tools.restaurantName(heroRid);
+        for (const row of rows) {
+          const r = addItem(ctx, [row], menu, edit, req, people);
+          const card = r.reply.options?.[0];
+          // Both: a main that is not itself the add-on, and the add-on.
+          const courses = (card?.dishes ?? []).map((d) => tools.dish(d.dishId)?.course);
+          const addCourse = isDrink ? "drink" : "dessert";
+          if (card && courses.some((c) => c === addCourse) && courses.some((c) => c && c !== addCourse && !SIDE.includes(c))) {
+            // Steve (round 28): one plain line, the same dish (or its closest) and the add-on, as one order.
+            const names = card.dishes.map((d) => d.name.replace(/\s*\([^)]*\)/g, ""));
+            const both = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+            return { ...r, reply: { ...r.reply, options: [card], text: `${heroName} has no ${kinds}. ${tools.restaurantName(row.quote.restaurantId)} has the ${both}. Want both from there?` } };
+          }
+        }
+        void again;
+        st.lastOptionIds = keep.ids;
+        st.lastRequest = keep.req;
+        // No kitchen near you has both: say so, and the first dish stays on offer (a yes still bills it).
+        const hero = all[0]!;
+        const heroCard = (tools.state as { lastCards?: OptionCard[] }).lastCards?.find((c) => c.quoteId === hero.quote.id);
+        const main = hero.quote.lines.find((l) => !SIDE.includes(tools.dish(l.dishId)?.course as never))?.name ?? hero.quote.lines[0]!.name;
+        return {
+          ...first!,
+          reply: {
+            text: `${heroName} has no ${kinds}, and I couldn't find a nearby kitchen with both. Shall I open the bill for the ${main.replace(/\s*\([^)]*\)/g, "")}?`,
+            ...(heroCard ? { options: [heroCard] } : {}),
+            suggestions: ["Yes, open the bill", "Something else"],
+          },
+        };
+      }
       return first!;
     }
     case "remove": {
@@ -232,8 +322,18 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
     }
     case "people":
       return resize(ctx, shown, menu, edit, req, people);
-    case "spice":
+    case "spice": {
+      // Round 28: "spicy wala nahi" when the lead card is already mild (1 or less): say so; the cards stay.
+      if (edit.dir < 0 && edit.abs) {
+        const lead = lineSpice(tools, all[0]!.lines);
+        if (lead.hottest <= 1) {
+          const main = all[0]!.quote.lines.map((l) => tools.dish(l.dishId)).find((d) => d && !SIDE.includes(d.course) && d.course !== "dessert" && d.course !== "drink");
+          const card = (tools.state as { lastCards?: OptionCard[] }).lastCards?.find((c) => c.quoteId === all[0]!.quote.id);
+          if (main) return { reply: { text: `The ${main.name.replace(/\s*\([^)]*\)/g, "")} is already ${main.spiceLevel === 0 ? "no spice" : "mild"}, so it stays.`, ...(card ? { options: [card], pick: card.optionId } : {}), suggestions: ["Even milder", "Cheaper", "Something else"] }, signal: { type: "less_spicy" } };
+        }
+      }
       return changeSpice(ctx, all.slice(0, 2), menu, edit.dir, req, people);
+    }
     case "cheaper":
       return makeCheaper(ctx, all.slice(0, 2), menu, req, people);
   }
@@ -358,6 +458,10 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
     }
     const m = missing[0]!;
     const alt = missing.find((x) => x.alt)?.alt;
+    // Round 28: a yes to "Add X instead?" adds X to the same order (it was an offer with nothing to confirm).
+    if (alt && shown.length === 1 && shown[0]!.quote.restaurantId === alt.restaurant.id) {
+      ctx.tools.state.pending = { restaurantId: alt.restaurant.id, lines: [...shown[0]!.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), { dishId: alt.dish.id, qty: edit.qty }], people, kind: "alt" };
+    }
     return {
       reply: {
         text: `${missing.length > 1 ? "Neither place has" : `${m.rest} doesn't have`} ${article(edit.what)}.${alt ? ` Add ${alt.dish.name} instead?` : ""}`,

@@ -42,9 +42,30 @@ export function warmReader(): void {
   const url = process.env.NEXT_PUBLIC_ASK_MODEL;
   if (readerStarted || !url) return;
   readerStarted = true;
+  // Round 28: load and first-read times for the test-mode transcript, read as globalThis.__nwReader (this phone only).
+  const t0 = performance.now();
+  const note = (x: Record<string, unknown>) => {
+    const g = globalThis as { __nwReader?: Record<string, unknown> };
+    g.__nwReader = { ...g.__nwReader, ...x };
+  };
+  note({ state: "loading" });
   loadAskModelFromUrl(url)
-    .then((m) => (reader = m))
-    .catch(() => {});
+    .then((m) => {
+      note({ state: "loaded", loadMs: Math.round(performance.now() - t0) });
+      let firstDone = false;
+      reader = {
+        ...m,
+        read(text, prev, screen) {
+          if (firstDone) return m.read(text, prev, screen);
+          firstDone = true;
+          const r0 = performance.now();
+          const p = m.read(text, prev, screen);
+          p.then(() => note({ firstReadMs: Math.round(performance.now() - r0) }), () => note({ firstReadMs: "failed" }));
+          return p;
+        },
+      };
+    })
+    .catch(() => note({ state: "failed" }));
 }
 
 // ---------- Storage: JSON with Map and Set tagged ----------

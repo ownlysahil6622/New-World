@@ -11,7 +11,7 @@ import { isSafe, rupees, type GuardedTools } from "./guard.ts";
 import { mainDishId } from "./trust.ts";
 import { dishForm, topNearby } from "./reasons.ts";
 import { normalise } from "./language/normalise.ts";
-import { DISH_FORMS } from "./language/lexicon.ts";
+import { DISH_FORMS, FOOD_ALIASES } from "./language/lexicon.ts";
 import { parseRequest, type ParsedRequest } from "./rules.ts";
 
 const SPICE_WORD = ["not spicy", "mild", "medium", "hot", "very hot"];
@@ -300,6 +300,10 @@ export function rejectRest(raw: string, name: string): string {
 
 /** True when the words name an ingredient, diet or allergen rule rather than a dish ("no onion", "no kanda"). */
 export function isRuleWord(said: string, spice: number): boolean {
+  // Round 28: "veg nahi" refuses a diet, not a dish called "Veg".
+  if (/^(?:pure )?(?:veg|non veg|nonveg|non vegetarian|vegetarian|vegan|jain)(?: (?:food|khana|dishes|options|wala|wali))?$/.test(said.trim())) return true;
+  // Round 28: "spicy wala nahi", "not the hot one": a spice cap on the dish shown, never a dish called "Spicy".
+  if (/^(?:too |very |extra |the )?(?:spicy|spicier|teekha|tikha|hot|mirchi|masaledar|fiery)(?: (?:one|wala|wali|version|food|khana|dishes))?$/.test(said.trim())) return true;
   const p = parseRequest(`no ${said}`, spice as SpiceLevel);
   return !!(p.allergens.length || p.diet || p.jain || p.vegan || p.excludeKeywords?.length);
 }
@@ -329,7 +333,12 @@ export function searchAsk(raw: string, spice: number): string | undefined {
 // Acknowledgements: a few words for what the last message changed
 // ---------------------------------------------------------------------------
 
-const UNCOUNTED = /(?:rice|dal|khichdi|chaat|food|pulao|halwa|kheer|maggi|noodles|fries|momos|pav bhaji)$/;
+// Round 28 (fix 8): "Pongals, sure." and "Pastas" read wrong: these are said as they are.
+const UNCOUNTED = /(?:rice|dal|khichdi|chaat|food|pulao|halwa|kheer|maggi|noodles|fries|momos|pav bhaji|pongal|upma|poha|pasta|penne|sushi|ramen|pho|soup|salad|shawarma|bhaji|chole|rajma|manchurian|dhokla)$/;
+/** Words that ride alongside the dish ("idli and coffee"), never in front of it ("coffee idli"). */
+const SIDE_ITEMS = /^(?:coffee|tea|chai|lassi|juice|naan|roti|paratha|parotta|raita|coke|cola|soda|buttermilk|chaas|water|shake|dessert|ice cream|kulfi|salad|soup|fries)$/;
+/** Every search term that a dish form stands for ("penne" is pasta): never an extra word in front of another form. */
+const FORM_TERMS: ReadonlySet<string> = new Set([...DISH_FORMS].flatMap((f) => [f, ...(FOOD_ALIASES[f] ?? [])]));
 
 /** "burgers", "biryanis" for a count; an acknowledgement keeps "biryani" ("Biryani, sure."). */
 function pluralOf(w: string, ack = false): string {
@@ -347,6 +356,16 @@ export function foodPhrase(r: ParsedRequest, opts: { plural?: boolean; ack?: boo
   if (!head) return undefined;
   const extra = r.keywords.filter((k) => k !== form && k.length > 2 && !DISH_FORMS.has(k) && !head.includes(k)).slice(0, 2);
   const noun = form && opts.plural !== false ? pluralOf(form, opts.ack) : head;
+  if (opts.ack) {
+    // Round 28 (fix 8): "pizza ya pasta" is "Pizza or pasta, sure.", never "Penne pizzas"; a side rides after the
+    // dish ("Idli and coffee"), and a word that is another dish's own term never sits in front of this one.
+    const forms = [...new Set((r.dishForms ?? []).filter((f) => DISH_FORMS.has(f)))];
+    if (forms.length >= 2) return `${forms[0]} or ${forms[1]}`;
+    const keep = extra.filter((k) => !FORM_TERMS.has(k));
+    const sides = keep.filter((k) => SIDE_ITEMS.test(k));
+    const mods = keep.filter((k) => !SIDE_ITEMS.test(k));
+    return [...mods, noun].join(" ") + (sides.length ? ` and ${sides.join(" and ")}` : "");
+  }
   return [...extra, noun].join(" ");
 }
 

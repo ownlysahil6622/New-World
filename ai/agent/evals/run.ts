@@ -69,7 +69,7 @@ const set = flag("set") ?? "requests";
 // Round 26: journeys-holdout5 (sealed): Indian English, Hinglish, voice-transcription errors, constraints and corrections.
 // Round 26: journeys-dev2 (OPEN dev set, builders may read and tune on it): 60 journeys weighted to corrections, short yeses and constraints held across turns.
 const isFalseYes = set === "false-yes";
-const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2";
+const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2" || set === "journeys-sim10" || set === "journeys-holdout6";
 const mock = args.includes("--mock");
 
 if (!["rules", "claude", "llm"].includes(mode)) {

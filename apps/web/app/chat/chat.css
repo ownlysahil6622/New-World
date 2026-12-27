@@ -1420,3 +1420,12 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .offer-q + .replychips { margin-top: 10px; }
 .adv-hero[data-offered] { box-shadow: inset 0 0 0 1.5px var(--nw-accent), var(--nw-shadow-card); }
 .adv-row[data-offered] { box-shadow: inset 3px 0 0 var(--nw-accent); padding-left: 12px; }
+
+/* ============ Round 28: test mode (?test=1). "Copy my chat" sits in the top bar, beside You: in the flow,
+   so it never covers the composer or a card. Quiet pink: tint fill, pink ink. ============ */
+.testcopy { position: relative; flex: none; margin-left: auto; margin-right: 8px; height: 32px; padding: 0 12px; border-radius: var(--nw-r-pill); background: var(--nw-accent-tint); color: var(--nw-accent-ink); font-size: var(--nw-caption-size); font-weight: 600; white-space: nowrap; }
+.testcopy::before { content: ""; position: absolute; inset: -6px -2px; } /* 44 px hit area */
+.testcopy:active { background: color-mix(in srgb, var(--nw-accent-tint) 70%, var(--nw-accent) 30%); }
+.top .anchor { flex: 0 1 auto; }
+.testcopy__toast { padding: 12px 16px; }
+.testcopy__text { display: block; width: 100%; min-height: 40vh; margin-top: 12px; padding: 12px; font: 0.75rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; color: var(--nw-ink); user-select: text; -webkit-user-select: text; resize: none; }
