@@ -27,7 +27,7 @@ import { FRIED_HEAVY, lintDish, rupees } from "./lint.ts";
 import { repriceKitchen } from "./reprice.ts";
 
 /** Bump when the output changes on purpose (then rewrite manifest.json). */
-export const GENERATOR_VERSION = 4;
+export const GENERATOR_VERSION = 5;
 
 type PartDiet = "vegan" | "veg" | "egg" | "non_veg";
 interface Part {

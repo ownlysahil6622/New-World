@@ -10,8 +10,9 @@
 //    declares it. Sides (raita, chutney, pickle, salan) stay "other" and are priced as sides.
 //
 // 2. repriceKitchen: every price moves through a fixed, monotone map per category (seed/recipes/price-map.json,
-//    fitted once by scripts/reprice/fit.ts on the round-28 menu): about 70% of a category's single-serve dishes
-//    land in José's typical band, the rest spread to floor and ceiling. Because the map is monotone, what made
+//    fitted once by scripts/reprice/fit.ts on the round-28 menu): at least 70% of a category's single-serve dishes,
+//    on the base menu and on the whole menu, land in José's typical band; a thin tail runs to the ceiling.
+//    A dish is priced by what it is served as: a bread as a bread, a side of a main kind as a side (round 29b). Because the map is monotone, what made
 //    a dish dearer before (paneer over aloo, chicken over paneer, a premium kitchen) still makes it dearer.
 //    - Sizes of one dish in one kitchen ("(Half)"/"(Full)", "(Cup)"/"(Flask, serves 4)", "(6 pcs)"/"(10 pcs)"):
 //      the cheapest is priced, the others keep their old ratio to it, and a bigger size always costs more.
@@ -80,8 +81,14 @@ const SIDE_WORDS = /\b(?:raita|chutney|pickle|achar|sambol|toum|curd|coleslaw|ad
 /** Kinds the seed's food-safety rules tie to an allergen (seed.ts WHEAT_KINDS / DAIRY_KINDS): never guessed. */
 const PIZZA_NAMES = /\b(?:pizza|margherita|marinara|diavola|quattro formaggi|funghi|ortolana|pollo pesto|pepperoni|farmhouse slice|cheese slice|slice)\b/;
 
-/** The kind a dish should have. Only dishes with kind "other" (or none) are ever changed. */
+/** Kinds a dish served as a bread may keep (neer dosa, sheermal, buns); any other kind on a bread becomes "bread". */
+const BREAD_COURSE_KINDS: ReadonlySet<string> = new Set(["bread", "dosa", "dessert_other"]);
+
+/** The kind a dish should have. Dishes with kind "other" (or none) get one; a bread with a wrong kind becomes "bread". */
 export function classifyKind(d: Pick<SeedDish, "name" | "course" | "kind" | "allergens" | "serves">): DishKind | undefined {
+  // Round 29b (Carmack): an old wrong tag on a bread ("Tandoori Roti" was kind "kebab", a loaf was "sandwich") priced
+  // it as that kind (₹30 roti -> ₹129). A dish served as a bread is a bread, unless it is a dosa or a sweet bread.
+  if (d.course === "bread" && d.kind !== undefined && d.kind !== "other" && !BREAD_COURSE_KINDS.has(d.kind)) return "bread";
   if (d.kind !== undefined && d.kind !== "other") return d.kind;
   const n = d.name.toLowerCase();
   if (d.course === "dessert") return "dessert_other";
@@ -98,7 +105,8 @@ export function classifyKind(d: Pick<SeedDish, "name" | "course" | "kind" | "all
   }
   if (d.course === "side" || SIDE_WORDS.test(n)) return "other";
   if (d.course === "bread") return "bread";
-  for (const [re, k] of RULES) if (re.test(n)) return k;
+  // The side words (kimchi, salan) name a side only off the main course: "Kimchi Jjigae" is a soup, not a ₹169 side.
+  for (const [re, k] of RULES) if (re.test(n) && !(k === "other" && d.course === "main")) return k;
   if (d.course === "starter") return "snack";
   if (d.course === "rice") return "rice";
   // José: price the remaining mains like a curry (they are: haleem, nihari, kosha mangsho, avial, shukto, gongura ...).
@@ -126,11 +134,24 @@ export function niceAtOrBelow(p: number): number {
   return Math.max(10, q);
 }
 
+/** Kinds a side may keep for pricing: their own bands are side-sized (fries at ₹99, a vada, a cup of soup). */
+const SIDE_KEEPS_KIND: ReadonlySet<string> = new Set(["snack", "vada", "chaat", "soup", "bread"]);
+
 /** The pricing group of a single-serve dish: its kind, "side" for kind other, "combo_for_1" for a combo. */
 export function priceGroup(d: Pick<SeedDish, "course" | "serves" | "kind">): string | undefined {
   if (d.serves > 1) return undefined;
   if (d.course === "combo") return "combo_for_1";
+  return singleGroup(d);
+}
+/**
+ * The group a dish is priced in per person: "bread" for anything served as a bread, "side" for kind other and for a
+ * side of a main kind (a side Caesar salad is not a ₹189 main), else its kind. Fries and other snacks served as a
+ * side keep the snack band. Course wins over kind (round 29b): a ₹30 roti tagged kebab became ₹129.
+ */
+export function singleGroup(d: Pick<SeedDish, "course" | "kind">): string {
+  if (d.course === "bread") return "bread";
   if (!d.kind || d.kind === "other") return "side";
+  if (d.course === "side" && !SIDE_KEEPS_KIND.has(d.kind)) return "side";
   return d.kind;
 }
 
@@ -230,7 +251,7 @@ export function repriceKitchen(dishes: readonly SeedDish[], map: PriceMap = PRIC
     const g = priceGroup(d);
     if (g) return clampNice(mapPrice(g, old[i]!, map), map.brackets[g]);
     const per = old[i]! / d.serves;
-    const single = d.kind && d.kind !== "other" ? d.kind : "side";
+    const single = singleGroup(d);
     const ratio = mapPrice(single, per, map) / per;
     const ceil = d.serves === 2 ? map.forTwoCeiling : map.familyCeiling;
     return Math.min(niceAtOrBelow(ceil), niceRound(old[i]! * ratio));
