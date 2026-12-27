@@ -40,3 +40,5 @@ Recommendation:
 - Claude Haiku 5.5 fills the Ask from each message. The rules keep picking, guarding and pricing.
 - Estimated cost is about 25 paise for a typical 5-message chat: list price $0.10 per million input tokens and $0.50 per million output tokens, at about ₹85/$.
 - This needs a small server so the key is never in the public site.
+
+**Sahil, 2026-12-27: not yet.** We stay on the rules only, at ₹0. We'll come back to this when Sahil raises it.
