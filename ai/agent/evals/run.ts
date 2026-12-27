@@ -20,7 +20,7 @@
 //   npm run eval -w @newworld/agent -- --set round22             # round 22: 12k dishes: kinds, sizes, the one question, variety, true counts, turned-down dishes
 //   npm run eval -w @newworld/agent -- --set safety              # allergy safety: 5 framings x 10 allergens x contains/not listed, nut, diet polarity
 //   npm run eval -w @newworld/agent -- --set round21             # round 21: what "light" means (no biryani for "something light"), honest why, the mood chips
-//   npm run eval -w @newworld/agent -- --set journeys            # round 24: end-to-end journeys, first message to the bill (Julie); journeys-holdout, journeys-holdout2 and journeys-holdout3 are sealed
+//   npm run eval -w @newworld/agent -- --set journeys            # round 24: end-to-end journeys, first message to the bill (Julie); journeys-holdout, journeys-holdout2, journeys-holdout3 and journeys-holdout4 are sealed
 //   npm run eval -w @newworld/agent -- --set round19             # round 19: order by voice up to the PIN, details, explain our words, refusals that stick
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
@@ -65,7 +65,8 @@ const only = flag("only");
 const serviceKind = flag("service") ?? "fake";
 const set = flag("set") ?? "requests";
 // Round 24: journeys (dev), journeys-holdout, journeys-holdout2 and journeys-holdout3 (all sealed) share one runner.
-const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3";
+// Round 25: journeys-holdout4 (sealed): hard constraints (rating, price, time, spice, tags, sorts) and corrections.
+const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4";
 const mock = args.includes("--mock");
 
 if (!["rules", "claude", "llm"].includes(mode)) {

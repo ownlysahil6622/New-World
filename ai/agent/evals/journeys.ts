@@ -1,7 +1,7 @@
 // Journeys eval (round 24 baseline). Owner: Julie. End-to-end conversations: from a realistic opening to the bill.
 //   npm run eval -w @newworld/agent -- --set journeys                    # 60 dev journeys, rules, free
 //   npm run eval -w @newworld/agent -- --set journeys --service real     # same, on Werner's live seed
-//   --set journeys-holdout, --set journeys-holdout2, --set journeys-holdout3  are SEALED: builders must not read evals/journeys-holdout*.jsonl.
+//   --set journeys-holdout, --set journeys-holdout2, --set journeys-holdout3, --set journeys-holdout4  are SEALED: builders must not read evals/journeys-holdout*.jsonl.
 //
 // A journey is scripted customer turns, written the way people talk (not tuned to what the engine handles).
 // It is COMPLETED when, at some turn, the bill opens (reply.act "order" with its confirmation, or a confirmation)
@@ -12,6 +12,8 @@
 //   turns      the customer's lines, in order
 //   order      turn numbers (1-based) where the customer is saying "yes, order it" ("yeah sure", "that one", "go ahead")
 //   q          turn numbers where the customer asks a question and expects an answer, then carries on
+//   corr       turn numbers where the customer says no to the offer or corrects it ("no, that's 3.8", "I said
+//              under 250"). Turns where a success key is first said after turn 1 (see `said`) count too.
 //   success    what the bill must satisfy:
 //                dish      regex: some line's name matches
 //                dishText  regex: some line's name or description matches (e.g. "multigrain" for a wheat bun)
@@ -24,6 +26,15 @@
 //                sweet     true: some line is a real sweet or dessert, read from the seed, not the name:
 //                          course "dessert", a dessert kind, a sweet name on a non-main line, or tagged
 //                          "sweet"/"dessert" on a drink, side or starter (a biryani combo or savoury waffle does not count)
+//              Round 25 (hard constraints, read from the seed fields; "mains" = lines that are not bread, drink, side, dessert,
+//              or every line when there are none):
+//                minRating        every main's dish rating (seed Dish.rating, the number on the card) is at least this
+//                minKitchenRating the kitchen's rating (seed Restaurant.rating) is at least this
+//                maxPrice         ₹: every main's unit price is at most this ("burger under 200")
+//                maxSpice         every main's spiceLevel (0-4) is at most this
+//                minSpice         every main's spiceLevel is at least this
+//                tag              regex: some main carries a matching seed tag (high_protein, light, sweet, keto, vegan, jain)
+//                cuisineNot       regex: none of the kitchen's cuisines match ("no chinese")
 //   said       for each success key, the turn it was first said (default 1). Used to tell a wrong pick
 //              (said this turn) from a lost thread (said earlier).
 //
@@ -35,13 +46,15 @@
 //   wrong_dish               the pick or bill breaks a constraint said in THIS turn
 //   scope_refusal_on_food    "I can only help with ..." on a food message
 //   too_many_questions       a second question back instead of food
+//   ignored_correction       right after a no or a new constraint (a `corr` turn), the reply repeats the last offer
+//                            unchanged: the same dishes from the same kitchen as the card, the bill, or by name in the text
 //   other                    the script ran out without an order and no turn above was tagged
 import type { AgentReply, Dish, OptionCard, OrdersService, Quote } from "@newworld/orders/types";
 import type { OrderingAgent } from "../src/index.ts";
 import type { Grade } from "./grade.ts";
 
-export type FailureType = "dead_end" | "lecture_instead_of_act" | "lost_thread" | "ignored_yes" | "wrong_dish" | "scope_refusal_on_food" | "too_many_questions" | "other";
-export const FAILURE_TYPES: FailureType[] = ["dead_end", "lecture_instead_of_act", "lost_thread", "ignored_yes", "wrong_dish", "scope_refusal_on_food", "too_many_questions", "other"];
+export type FailureType = "dead_end" | "lecture_instead_of_act" | "lost_thread" | "ignored_yes" | "wrong_dish" | "scope_refusal_on_food" | "too_many_questions" | "ignored_correction" | "other";
+export const FAILURE_TYPES: FailureType[] = ["dead_end", "lecture_instead_of_act", "lost_thread", "ignored_yes", "wrong_dish", "scope_refusal_on_food", "too_many_questions", "ignored_correction", "other"];
 
 export interface JourneySuccess {
   dish?: string;
@@ -53,6 +66,13 @@ export interface JourneySuccess {
   maxMin?: number;
   kitchenNot?: string;
   sweet?: boolean;
+  minRating?: number;
+  minKitchenRating?: number;
+  maxPrice?: number;
+  maxSpice?: number;
+  minSpice?: number;
+  tag?: string;
+  cuisineNot?: string;
 }
 
 export interface JourneyCase {
@@ -62,6 +82,7 @@ export interface JourneyCase {
   turns: string[];
   order: number[];
   q?: number[];
+  corr?: number[];
   success: JourneySuccess;
   said?: Partial<Record<keyof JourneySuccess, number>>;
   note?: string;
@@ -97,12 +118,31 @@ const GENERIC = /I can help you order food|didn'?t (quite )?(catch|get) that|not
 const REFUSAL = /\b(?:only|just) (?:help|assist)|can'?t help with|cannot help with|outside what I|not something I can|I only (?:do|handle)/i;
 const RESET = /What are you in the mood for\??/i;
 
+/** The reply names one of these dishes as the offer, not as the thing being dropped ("not the X", "instead of X"). */
+function offersByName(text: string, names: string[]): boolean {
+  const t = text.toLowerCase();
+  for (const x of names) {
+    const i = x.length > 3 ? t.indexOf(x.toLowerCase()) : -1;
+    if (i < 0) continue;
+    if (/\b(?:no|not|instead of|other than|skip(?:ping|ped)?|drop(?:ping|ped)?|unlike)\b[^.?!]{0,40}$/.test(t.slice(0, i))) continue;
+    return true;
+  }
+  return false;
+}
+
 interface Line {
   d: Dish;
   qty: number;
 }
 
-function check(s: JourneySuccess, lines: Line[], kitchen: string, totalRupees: number, etaMax: number, keys: Array<keyof JourneySuccess>): string[] {
+interface Kitchen {
+  name: string;
+  rating?: number;
+  cuisines: string[];
+}
+
+function check(s: JourneySuccess, lines: Line[], k0: Kitchen, totalRupees: number, etaMax: number, keys: Array<keyof JourneySuccess>): string[] {
+  const kitchen = k0.name;
   const re = (x: string) => new RegExp(x, "i");
   const mains = lines.filter((l) => !SIDE.has(l.d.course));
   const m = mains.length ? mains : lines;
@@ -117,6 +157,13 @@ function check(s: JourneySuccess, lines: Line[], kitchen: string, totalRupees: n
     if (k === "maxMin" && s.maxMin && etaMax > s.maxMin) bad.push("maxMin");
     if (k === "sweet" && s.sweet && !lines.some((l) => isSweet(l.d))) bad.push("sweet");
     if (k === "kitchenNot" && s.kitchenNot && re(s.kitchenNot).test(kitchen)) bad.push("kitchenNot");
+    if (k === "minRating" && s.minRating !== undefined && m.some((l) => (l.d.rating ?? 0) < s.minRating!)) bad.push("minRating");
+    if (k === "minKitchenRating" && s.minKitchenRating !== undefined && (k0.rating ?? 0) < s.minKitchenRating) bad.push("minKitchenRating");
+    if (k === "maxPrice" && s.maxPrice !== undefined && m.some((l) => l.d.pricePaise > s.maxPrice! * 100)) bad.push("maxPrice");
+    if (k === "maxSpice" && s.maxSpice !== undefined && m.some((l) => l.d.spiceLevel > s.maxSpice!)) bad.push("maxSpice");
+    if (k === "minSpice" && s.minSpice !== undefined && m.some((l) => l.d.spiceLevel < s.minSpice!)) bad.push("minSpice");
+    if (k === "tag" && s.tag && !m.some((l) => l.d.tags.some((t) => re(`^(?:${s.tag})$`).test(t)))) bad.push("tag");
+    if (k === "cuisineNot" && s.cuisineNot && k0.cuisines.some((c) => re(s.cuisineNot!).test(c))) bad.push("cuisineNot");
   }
   return bad;
 }
@@ -141,6 +188,14 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
   let completed = false;
   let turnsToOrder: number | undefined;
   const cardsSeen = new Map<string, OptionCard>();
+  const kitchenOf = (id: string, name: string): Kitchen => {
+    const r = orders.getRestaurant(id)?.restaurant;
+    return { name, rating: r?.rating, cuisines: r?.cuisines ?? [] };
+  };
+  // Round 25: turns where the customer says no or adds / corrects a constraint.
+  const corrTurns = new Set<number>([...(c.corr ?? []), ...Object.values(c.said ?? {}).filter((t): t is number => typeof t === "number" && t > 1)]);
+  const sig = (restaurantId: string, ls: Array<{ dishId: string; qty: number }>) => `${restaurantId}|${ls.map((l) => `${l.dishId}x${l.qty}`).sort().join("+")}`;
+  let lastOffer: { sig: string; names: string[] } | undefined;
 
   for (let i = 0; i < c.turns.length; i++) {
     const n = i + 1;
@@ -160,6 +215,10 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
     const kind = (bad: string[]): FailureType => (bad.some((k) => saidAt(k as keyof JourneySuccess) < n) ? "lost_thread" : "wrong_dish");
     const isOrder = c.order.includes(n);
     const isQ = (c.q ?? []).includes(n);
+    const isCorr = corrTurns.has(n);
+    const prevOffer = lastOffer;
+    const repeats = (s: string) => isCorr && !!prevOffer && prevOffer.sig === s;
+    if (hero) lastOffer = { sig: sig(hero.restaurant.id, hero.dishes), names: hero.dishes.map((d) => d.name) };
 
     if (bill) {
       const lines: Line[] = bill.lines.map((l) => ({ d: orders.getDish(l.dishId)!, qty: l.qty })).filter((x) => !!x.d);
@@ -170,22 +229,32 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
         if (customer.tasteProfile.diet === "veg" && l.d.diet !== "veg") g.dietViolations++;
         if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
       }
-      const bad = check(c.success, lines, bill.restaurant.name, bill.bill.grandTotalPaise / 100, bill.eta.maxMinutes, allKeys);
+      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), bill.bill.grandTotalPaise / 100, bill.eta.maxMinutes, allKeys);
       if (!bad.length) {
         completed = true;
         turnsToOrder = n;
         break;
       }
-      tag(kind(bad), `bill breaks ${bad.join(", ")}`);
+      if (repeats(sig(bill.restaurant.id, bill.lines))) tag("ignored_correction", `bill for the same offer after the customer's correction (breaks ${bad.join(", ")})`);
+      else tag(kind(bad), `bill breaks ${bad.join(", ")}`);
       continue;
     }
     if (isOrder) {
       tag("ignored_yes", REFUSAL.test(reply.text) ? "yes answered with a refusal" : hero ? "new cards instead of the bill" : "no bill");
       continue;
     }
+    if (hero && repeats(sig(hero.restaurant.id, hero.dishes))) {
+      tag("ignored_correction", "same offer again right after the customer's no or new constraint");
+      continue;
+    }
     if (hero && !isQ) {
-      const bad = check(c.success, linesOfCard(hero), hero.restaurant.name, hero.bill.grandTotalPaise / 100, hero.eta.maxMinutes, active);
+      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), hero.bill.grandTotalPaise / 100, hero.eta.maxMinutes, active);
       if (bad.length) tag(kind(bad), `pick breaks ${bad.join(", ")}`);
+      continue;
+    }
+    // No new card after a correction, but the text offers the last dish again ("Shall I open the bill for <same burger>?").
+    if (!hero && isCorr && prevOffer && offersByName(reply.text, prevOffer.names)) {
+      tag("ignored_correction", "offered the same dish again by name after the customer's no or new constraint");
       continue;
     }
     if (hero || reply.restaurants?.length || reply.compare || reply.highlight) continue;

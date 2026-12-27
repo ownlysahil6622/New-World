@@ -4,6 +4,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { ConversationState, GuardedTools } from "./guard.ts";
 import { words20 } from "./ask20.ts";
+import type { Ask, AskKey } from "./ask.ts";
 
 /** Plain JSON, so the browser build can save it with the rest of the conversation. */
 export interface State24 {
@@ -15,6 +16,10 @@ export interface State24 {
   offer?: { kind: "bill"; optionId: string; turn: number };
   /** The last closing question said, so it is never said twice in a row for the same pick. */
   lastOffer?: { line: string; turn: number };
+  /** Round 25: everything the customer asked for (ask.ts), carried across turns. Search and every reply obey it. */
+  ask?: Ask;
+  /** Round 25: the one constraint that blocked the last search, and the closest value there is ("show the 3.9 one"). */
+  blocked?: { key: AskKey; value: number; turn: number };
 }
 
 export function s24(state: ConversationState): State24 {

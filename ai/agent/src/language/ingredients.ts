@@ -24,23 +24,6 @@ export const INGREDIENT_WORDS: readonly string[] = [
   "sugar", "jaggery", "chocolate", "vanilla", "lemon", "lime", "mango", "pineapple", "raisin", "dates", "gelatin", "msg",
 ];
 
-const SORTED = [...INGREDIENT_WORDS].sort((a, b) => b.length - a.length);
-
-/** Ingredient words in a text (whole words, longest first, each once). */
-export function ingredientWordsIn(text: string): string[] {
-  const t = ` ${text.toLowerCase().replace(/[^a-z]+/g, " ")} `;
-  const out: string[] = [];
-  let rest = t;
-  for (const w of SORTED) {
-    const re = new RegExp(`(?<=\\s)${w}(?:s|es)?(?=\\s)`);
-    if (re.test(rest)) {
-      out.push(w);
-      rest = rest.replace(new RegExp(`(?<=\\s)${w}(?:s|es)?(?=\\s)`, "g"), " ");
-    }
-  }
-  return out;
-}
-
 /** True when the word (or its plural) is in the text as a whole word. */
 export function mentions(text: string, word: string): boolean {
   const t = ` ${text.toLowerCase().replace(/[^a-z]+/g, " ")} `;

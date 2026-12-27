@@ -48,12 +48,6 @@ export function servingsOf(lines: Array<{ dish: Pick<Dish, "serves">; qty: numbe
   return lines.reduce((n, l) => n + Math.max(1, l.dish.serves) * l.qty, 0);
 }
 
-/** True when the lines feed `heads` without waste: every head covered, at most heads + 30%. */
-export function feedsTable(lines: Array<{ dish: Pick<Dish, "serves">; qty: number }>, heads: number): boolean {
-  const s = servingsOf(lines);
-  return s >= heads && s <= maxServings(heads);
-}
-
 /** True when some dish on the card is more than MAX_SAME orders (ignoring the dishes in `asked`). */
 export function tooManyOfOne(lines: Array<{ dish: Pick<Dish, "id" | "serves">; qty: number }>, asked: (id: string) => boolean = () => false): boolean {
   return lines.some((l) => l.qty > MAX_SAME && !asked(l.dish.id));

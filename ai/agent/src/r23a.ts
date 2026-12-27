@@ -15,7 +15,7 @@ import { effectiveDiet, isSafe, perPersonPaise, rupees, type GuardedTools } from
 import { headlineFor, languageContext, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { readKinds } from "./kinds.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
-import { pageIds, talk } from "./page.ts";
+import { talk } from "./page.ts";
 import { r20 } from "./r20.ts";
 import { rejectedIdsFor } from "./r22.ts";
 import { annotateWhy } from "./why.ts";
@@ -64,14 +64,6 @@ function nameOf(tools: GuardedTools, card: OptionCard): string {
 /** Every dish on the card, with counts: "2 × Veg Dum Biryani + 4 × Butter Naan". */
 function cardWords(card: OptionCard): string {
   return card.dishes.map((d) => `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}`).join(" + ");
-}
-
-/** The cards on screen, in page order (what "the first one" means). */
-export function screenOf(tools: GuardedTools): OptionCard[] {
-  const st = tools.state;
-  const cards = (st.lastCards ?? []) as OptionCard[];
-  const byId = new Map(cards.map((c) => [c.optionId, c]));
-  return pageIds(st).map((id) => byId.get(id)).filter((c): c is OptionCard => !!c && st.options.has(c.optionId));
 }
 
 function heads(req: ParsedRequest | undefined): number {

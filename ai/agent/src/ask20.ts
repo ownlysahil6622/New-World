@@ -4,8 +4,9 @@
 // "why this order", "more of the same", the open start and unfinished starts. Each is a general rule over the
 // words, never a list of the test's sentences.
 import { normalise } from "./language/normalise.ts";
+import { parseAsk, sortOf, type SortKey } from "./ask.ts";
 
-export type SortKey = "nearest" | "fastest" | "cheapest" | "rating" | "popular";
+export type { SortKey } from "./ask.ts";
 
 /** Lowercase, Roman, punctuation as spaces ("&" read as "and"), one space between words. */
 export function words20(raw: string): string {
@@ -20,23 +21,13 @@ function rawLow(raw: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Time: "delivered in 20 minutes", "within 30 min", "in under half an hour", "20 min mein"
+// 1. Time: read by the Ask (ask.ts, round 25): "delivered in 20 minutes", "within 30 min", "half an hour", "20 min mein"
 // ---------------------------------------------------------------------------
-
-const MIN = "(?:min|mins|minute|minutes|minit|mint)";
 
 /** The most minutes the customer will wait, or undefined. 10 to 120. */
 export function timeLimit(raw: string): number | undefined {
-  const t = `${rawLow(raw)} | ${words20(raw)}`;
-  if (/\b(?:half an hour|half hour|aadha ghanta|adha ghanta)\b/.test(t) && /\b(?:in|within|under|less than|inside|by|mein|me|tak)\b/.test(t)) return 30;
-  if (/\b(?:in|within|under|less than|inside)\s+(?:an|one|1|ek)\s+hour\b/.test(t)) return 60;
-  const m =
-    new RegExp(`\\b(?:in|within|under|less than|below|inside|by|max|maximum|at most|before)\\s+(?:about\\s+|around\\s+|the next\\s+|next\\s+)?(\\d{1,3})\\s*${MIN}\\b`).exec(t) ??
-    new RegExp(`\\b(\\d{1,3})\\s*${MIN}\\s+(?:mein|me|tak|ke andar|or less|max|delivery|deliver|door|mai)\\b`).exec(t) ??
-    new RegExp(`\\b(?:delivered|delivery|deliver|arrive|reach|here|there|come)\\b[a-z ]{0,20}?\\b(\\d{1,3})\\s*${MIN}\\b`).exec(t);
-  if (!m) return undefined;
-  const n = Number(m[1]);
-  return n >= 10 && n <= 120 ? n : undefined;
+  const n = parseAsk(raw).ask.maxMinutes;
+  return n !== undefined && n >= 10 && n <= 120 ? n : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,20 +77,9 @@ export function priceAsk(raw: string): PriceAsk | undefined {
 // 3. Sorts: superlatives are sorts or filters, never names
 // ---------------------------------------------------------------------------
 
-const SORTS: Array<[RegExp, SortKey]> = [
-  [/\b(?:nearest|closest|least distance|shortest distance|sabse paas|sabse pass|paas wala|pass wala|by distance)\b/, "nearest"],
-  [/\b(?:fastest|quickest|soonest|earliest|by (?:delivery )?time|by eta|delivery time|sabse jaldi|jaldi wala)\b/, "fastest"],
-  [/\b(?:cheapest|lowest price|least expensive|by price|price low to high|sabse sasta|sasta wala)\b/, "cheapest"],
-  [/\b(?:best rated|highest rated|top rated|best rating|highest rating|by rating|by ratings|with (?:their |the )?ratings?|rating wise|best reviewed|top reviewed)\b/, "rating"],
-  [/\b(?:most popular|most ordered|best ?sellers?|best ?selling|top sellers?|by popularity)\b/, "popular"],
-];
-
-/** The sort the words ask for, if any. */
+/** The sort the words ask for, if any (the Ask's sort words, ask.ts). */
 export function sortAsk(raw: string): SortKey | undefined {
-  const t = words20(raw);
-  const r = rawLow(raw);
-  for (const [re, k] of SORTS) if (re.test(t) || re.test(r)) return k;
-  return undefined;
+  return sortOf(raw);
 }
 
 /** "Which is the nearest one?", "which one is closest", "the closest?": a question about what is on screen. */

@@ -33,6 +33,8 @@ import { askedForAvoided, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "
 import { after23a, billName, isAddEdit, turn23a, type Turn23a } from "./r23a.ts";
 import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
+import { parseAsk, saidConstraint } from "./ask.ts";
+import { finishAsk, obeyAsk } from "./obey.ts";
 import { closeReply, endTurn, headCountEdit, isAffirm, orderRef, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
@@ -311,6 +313,20 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (state.thread) state.thread = reviveThread(state.thread);
 
     let inp: ChatInput = input.input;
+    // Round 25: what the customer asks for, read once from the whole message and carried across turns (ask.ts).
+    // Search obeys it (collectHits), and obeyAsk (checkReply) holds every reply to it before it goes out.
+    const st25 = s24(state);
+    const lastOffer25 = st25.offer && st25.offer.turn === (st25.turn ?? 0) - 1 ? st25.offer.optionId : undefined;
+    // Never a crash in front of a customer: a fault in the Ask logs and the turn goes on as before round 25.
+    let parsed25: ReturnType<typeof parseAsk> | undefined;
+    const text25 = inp.type === "text" ? inp.text : "";
+    try {
+      parsed25 = inp.type === "text" ? parseAsk(inp.text, isStartFresh(inp.text) ? {} : st25.ask) : undefined;
+    } catch (e) {
+      askFault("parseAsk", e);
+    }
+    if (parsed25) st25.ask = parsed25.ask;
+    const said25 = !!parsed25 && saidConstraint(parsed25);
     const ctx = { tools, packagingPaise, prepMinutes, clock: now };
     const rctx = {
       ...ctx,
@@ -1180,6 +1196,25 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // "Something else" picks re-run the slot's picks on a dismiss, never an older typed request.
     if (reply.options?.length && !slotReply && inp.type !== "similar") state.cardSource = inp.type === "first_picks" ? { kind: "first" } : { kind: "request" };
 
+    // Round 25: the invariant. Every card meets every hard constraint in the Ask, and a message that carried one
+    // gets a reply that acts on it. Otherwise search again under the Ask, or say honestly what blocks and offer to relax it.
+    if (parsed25 && allergiesConfirmed(customer) && !reply.confirmation && !reply.act) {
+      const before = reply;
+      const snap = { lastOptionIds: [...state.lastOptionIds], options: new Map(state.options), lastRequest: state.lastRequest, ask: st25.ask, blocked: st25.blocked };
+      let obeyed = reply;
+      try {
+        obeyed = obeyAsk(ctx, reply, parsed25, { said: said25, lastText: talkState.lastText, lastOfferId: lastOffer25, text: text25 });
+      } catch (e) {
+        askFault("obeyAsk", e);
+        Object.assign(state, { lastOptionIds: snap.lastOptionIds, options: snap.options, lastRequest: snap.lastRequest });
+        Object.assign(st25, { ask: snap.ask, blocked: snap.blocked });
+        obeyed = before;
+      }
+      if (obeyed !== reply) {
+        reply = obeyed;
+        keepScreen = false;
+      }
+    }
     // Trust markers (decision 0004) on every card any path returns (edits, usuals, taps, the
     // Claude paths). Cards the rules engine already checked keep their checks and order.
     if (reply.options?.length) {
@@ -1348,7 +1383,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const st = s24(state);
       const still = /^(?:Still on|We're still on) ([^:]+):/.exec(reply.text);
       const pk = st.pick && st.pick.turn === (st.turn ?? 0) - 1 ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.pick!.optionId && state.options.has(c.optionId) && state.lastOptionIds.includes(c.optionId)) : undefined;
-      if (still && pk && inp.type === "text" && !reply.options?.length && !reply.confirmation && !reply.act && !vs.bill) {
+      // Round 25 (0020 #6): never after a "no" or a constraint: repeating the offer would ignore what was said.
+      if (still && pk && inp.type === "text" && !said25 && !parsed25?.correction && !reply.options?.length && !reply.confirmation && !reply.act && !vs.bill) {
         reply = recoverReply(billName(tools, pk) ?? mainOf(tools, pk)?.name ?? pk.headline, still[1], pk.optionId);
         keepScreen = true;
       }
@@ -1364,6 +1400,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const name = billName(tools, card) ?? (card ? (mainOf(tools, card)?.name ?? card.headline) : "your order");
         reply = { ...opened, text: payNextLine(name), spoken: "Opening the bill, then UPI. Type your PIN to pay.", act: { kind: "order", optionId: oid, pay: {} }, suggestions: ["Change it"] };
         vs.bill = { optionId: oid, turn: talkState.turns ?? 0, conf: opened.confirmation };
+      }
+    }
+    if (parsed25 && allergiesConfirmed(customer)) {
+      try {
+        reply = finishAsk(ctx, reply, parsed25);
+      } catch (e) {
+        askFault("finishAsk", e);
       }
     }
     // Round 24 (0019 #1, #7): a clear pick ends with one closing question, and the first chip moves toward the bill.
@@ -1434,6 +1477,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     },
   };
+}
+
+/** Round 25: a fault in the Ask path is logged and never reaches the customer (the turn keeps its earlier reply). */
+function askFault(where: string, e: unknown): void {
+  console.error(`[agent] ${where} failed; reply kept without it:`, e instanceof Error ? e.message : e);
 }
 
 /** Adds OptionCard.group to cards that lack it (talk edits), or drops cards the group gate rejects. */

@@ -1002,7 +1002,9 @@ function widenings(ctx: PlanContext, th: Thread): Widening[] {
   // 3. A bit over budget.
   if (r.budgetPaise) {
     const up = Math.ceil((r.budgetPaise * 1.25) / 5000) * 5000;
-    out.push({ chip: `${cap(th.topic)} up to ${rupees(up)}`, say: `${th.topic} up to ${rupees(up)}`, offer: { label: normalise(`${th.topic} up to ${rupees(up)}`), kind: "widen", request: { ...r, budgetPaise: up } } });
+    // Round 25 (fuzz): no invented figure. "Up to ₹350" was 1.25 × the budget, a ₹ from no quote; the widened
+    // search quotes its own cards.
+    out.push({ chip: `${cap(th.topic)} a bit over budget`, say: `${th.topic} a bit over your budget`, offer: { label: normalise(`${th.topic} a bit over budget`), kind: "widen", request: { ...r, budgetPaise: up } } });
   }
   // 4. Relax spice.
   if (r.spice?.source === "said" && r.spice.max < 4) {
