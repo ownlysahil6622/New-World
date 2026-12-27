@@ -13,7 +13,7 @@ import { canonicalise } from "./language/understand.ts";
 import { NONVEG_WORDS, SIDE_WORDS, SWEET_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, priceAllIn, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
-import { breadQty as tableBreadQty } from "./portion.ts";
+import { BREADS_PER_PERSON, breadQty as tableBreadQty } from "./portion.ts";
 
 type Line = { dishId: string; qty: number };
 interface Shown {
@@ -428,6 +428,7 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
   const added: string[] = [];
   const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
   const missing: Array<{ rest: string; alt?: DishHit }> = [];
+  const already: string[] = [];
   for (const s of shown) {
     const { hit, alt } = findItem(edit.what, menu(s.quote.restaurantId));
     if (!hit) {
@@ -435,6 +436,20 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
       continue;
     }
     const lines = s.lines.map((l) => ({ ...l }));
+    // Round 29b: breads now come with the curry ("6 × Butter Naan" for 3). "Add naan" with no count, when a naan
+    // already covers the table, adds nothing: the card already has it (never 6 more on top).
+    const w = edit.what.toLowerCase().replace(/^(?:a|an|the|some|one|ek)\s+/, "").replace(/s$/, "");
+    if (hit.dish.course === "bread" && !edit.said) {
+      const covered = lines.find((l) => {
+        const d = ctx.tools.dish(l.dishId);
+        return d?.course === "bread" && (w === "bread" || d.name.toLowerCase().includes(w)) && l.qty >= tableBreadQty(d, Math.max(1, people));
+      });
+      if (covered) {
+        already.push(`${covered.qty} × ${ctx.tools.dish(covered.dishId)!.name}`);
+        edited.push({ restaurantId: s.quote.restaurantId, lines });
+        continue;
+      }
+    }
     const have = lines.find((l) => l.dishId === hit.dish.id);
     // Round 23 (0017 #2): a bread for a table with no count said is about 2 pieces a head ("add naan" for 3 is 6).
     const qty = hit.dish.course === "bread" && !edit.said && people >= 2 ? tableBreadQty(hit.dish, people) : edit.qty;
@@ -468,6 +483,10 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
         suggestions: alt ? [`Add ${alt.dish.name}`, "No thanks"] : ["Add a drink", "Something else"],
       },
     };
+  }
+  if (already.length && !added.length) {
+    const say = () => `Already on it. Now ${already[0]}${people >= 2 ? ` for ${people}, about ${BREADS_PER_PERSON} a head` : ""}. Say a number for more.`;
+    return showEdited(ctx, edited, req, people, say, ["Cheaper", "Less spicy", "Something else"]);
   }
   const names = [...new Set(added)];
   const addedQty = edited[0]?.lines.find((l) => ctx.tools.dish(l.dishId)?.name === names[0])?.qty ?? 1;

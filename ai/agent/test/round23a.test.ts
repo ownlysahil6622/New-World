@@ -82,7 +82,8 @@ test("edits: the reply names exactly what changed; breads feed the table; an add
   const [, two] = await say("cus_demo2", "veg steamed momos for 3", "make it 2 plates");
   assert.match(two!.text, /Now 2 ×.*was 3/);
   const [, , naan] = await say("cus_demo2", "dal makhani", "make it for 3", "add naan");
-  assert.match(naan!.text, /Added 6 ×/);
+  // Round 29b: with breads priced as breads the dal card for 3 already carries 6 naan; then nothing is added.
+  assert.match(naan!.text, /Added 6 ×|^Already on it\. Now 6 × /);
   const [pizza, gb] = await say("cus_demo2", "pizza for 2", "add garlic bread");
   const kitchen = pizza!.options![0]!.restaurant.id;
   for (const o of gb!.options ?? []) assert.equal(o.restaurant.id, kitchen, "same kitchen");

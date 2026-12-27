@@ -19,8 +19,16 @@ export function maxServings(heads: number): number {
   return Math.max(heads + 1, Math.floor(heads * (1 + OVER_SHARE)));
 }
 
-/** Pieces in one order of this bread: "Kerala Parotta (2 pcs)" is two, a plain naan one. */
-export function breadPieces(d: Pick<Dish, "name">): number {
+/** Pieces in a portion, as the menu data says it ("4 pieces", "2 rotis"); the same reading as the service's group.ts. */
+const PIECE_RE = /(\d+)\s*(?:pieces?|pcs?|buns?|pav|flatbreads?|rotis?|rotlis?|naans?|kulchas?|parathas?|puris?|bhaturas?)\b/i;
+
+/**
+ * Pieces in one order of this bread. The dish's own portion first ("4 pieces" on "Rotli, Four", round 29b), as the
+ * service reads it; else the name ("Kerala Parotta (2 pcs)" is two); else one (a plain naan).
+ */
+export function breadPieces(d: Pick<Dish, "name"> & { portion?: string }): number {
+  const p = d.portion ? PIECE_RE.exec(d.portion) : null;
+  if (p) return Math.max(1, Number(p[1]));
   const m = d.name.match(/\((\d+)\s*(?:pcs|pieces|nos)?\)/i) ?? d.name.match(/\b(\d+)\s*(?:pcs|pieces)\b/i);
   return m ? Math.max(1, Number(m[1])) : 1;
 }
@@ -29,7 +37,7 @@ export function breadPieces(d: Pick<Dish, "name">): number {
 export const LINE_MAX = 20;
 
 /** Bread orders for `eaters` people at about 2 pieces each, at most 40 (sent as two lines of up to 20, see splitLines). */
-export function breadQty(d: Pick<Dish, "name">, eaters: number): number {
+export function breadQty(d: Pick<Dish, "name"> & { portion?: string }, eaters: number): number {
   return Math.min(LINE_MAX * 2, Math.max(1, Math.ceil((BREADS_PER_PERSON * Math.max(1, eaters)) / breadPieces(d))));
 }
 

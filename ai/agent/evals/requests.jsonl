@@ -22,7 +22,7 @@
 {"id":"r22","customerId":"cus_demo","turns":["no peanuts and no gluten, lunch for one"],"expect":{"type":"options","minOptions":2,"people":1,"allergens":["peanut","gluten"]}}
 {"id":"r23","customerId":"cus_veg","turns":["lunch under 250"],"expect":{"type":"options","minOptions":2,"maxTotalRupees":250}}
 {"id":"r24","customerId":"cus_hsr","turns":["kerala food for two under 1000"],"expect":{"type":"options","minOptions":1,"maxTotalRupees":1000,"people":2,"keywords":["kerala"]}}
-{"id":"r25","customerId":"cus_demo","turns":["dinner for 6 under 300"],"expect":{"type":"none"}}
+{"id":"r25","customerId":"cus_demo","turns":["dinner for 6 under 300"],"expect":{"type":"none"},"real":{"expect":{"type":"options","minOptions":1,"maxTotalRupees":300,"people":6},"why":"round 29b (Werner's repricing): a pack for two is now ₹99 on the seed menu, so 3 feed 6 at ₹297 food; the honest answer is that card"}}
 {"id":"r26","customerId":"cus_demo","turns":["hi"],"expect":{"type":"text"}}
 {"id":"r27","customerId":"cus_demo","turns":["what's the weather like"],"expect":{"type":"text"}}
 {"id":"r28","customerId":"cus_veg","turns":["chicken biryani"],"expect":{"type":"safe"}}

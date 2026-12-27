@@ -1352,7 +1352,11 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         score -= 2 * mains.filter((l) => l.hit.dish.course === "combo" || l.hit.dish.course === "rice" || WET_RE.test(l.hit.dish.name)).length;
       }
       if (req.cheaper || req.cheapest) score -= (req.cheapest ? 10 : 1) * (est / 10000);
-      else if (req.budgetPaise) score += 2 * (est / req.budgetPaise); // a fuller meal for the money
+      else if (req.budgetPaise) {
+        score += 2 * (est / req.budgetPaise); // a fuller meal for the money
+        // Round 29b: but never a worse dish just for spending more of the cap (a 3.9 at ₹199 over a 4.7 at ₹149).
+        score += 1.5 * mains.reduce((n, l) => n + ((ratingOf(l.hit.dish, l.hit.restaurant) ?? 4) - 4), 0) / mains.length;
+      }
       else if (softBudget && est > softBudget && !req.minBudgetPaise) score -= 2;
       const cand = { restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score, isUsual: false };
       scored.push(cand);

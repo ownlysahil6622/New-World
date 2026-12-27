@@ -93,7 +93,7 @@ export async function runR23A(agent: OrderingAgent, orders: OrdersService & { _q
       const hit = lines.filter((l) => re(name).test(l.name)).reduce((n, l) => n + l.qty, 0);
       if (hit !== qty) fail(`${at} A4 ${hit} × /${name}/, expected ${qty}: "${rep.text}"`);
     }
-    if (chk.onlyChanged && !/\b(?:Now \d+ ×|Added|was \d+|Removed)\b/.test(rep.text)) fail(`${at} A4 the reply does not say what changed: "${rep.text}"`);
+    if (chk.onlyChanged && !/\bNow \d+ ×|\b(?:Added|was \d+|Removed)\b/.test(rep.text)) fail(`${at} A4 the reply does not say what changed: "${rep.text}"`);
     if (chk.eachOf) for (const w of chk.eachOf) if (!cards.some((card) => mainsOf(card).some((x) => re(w).test(x.d.name)))) fail(`${at} A5 no card with /${w}/: ${cards.map((x) => x.headline).join(" | ")}`);
     if (chk.oneKitchen && hero) for (const w of chk.oneKitchen) if (!merged(hero).some((x) => re(w).test(x.d.name))) fail(`${at} A5 the hero has no /${w}/: ${hero.headline}`);
   }

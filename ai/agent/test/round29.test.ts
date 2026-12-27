@@ -297,3 +297,39 @@ test("closest: a reply that offers its closest card carries the code flag, and t
   assert.equal(closestCard(r), true);
   assert.equal(closestCard({ ...r, closest: undefined }), false, "the same words without the flag are not a closest offer");
 });
+
+// --- Round 29b (Werner's data): a bread's pack size comes from its portion, as the service reads it ------------
+
+test("bread pieces: the portion ('4 pieces') counts before the name, so 'Rotli, Four' is one order for two", async () => {
+  const { breadPieces, breadQty } = await import("../src/portion.ts");
+  assert.equal(breadPieces({ name: "Rotli, Four", portion: "4 pieces" }), 4);
+  assert.equal(breadQty({ name: "Rotli, Four", portion: "4 pieces" }, 2), 1);
+  assert.equal(breadQty({ name: "Rotli, Four", portion: "4 pieces" }, 4), 2);
+  assert.equal(breadPieces({ name: "Kerala Parotta (2 pcs)" }), 2, "no portion: the name still counts");
+  assert.equal(breadPieces({ name: "Butter Naan", portion: "1 piece" }), 1);
+  assert.equal(breadPieces({ name: "Tandoori Roti" }), 1);
+  // The real menu: every bread with "N pieces" in its portion is N pieces to the planner.
+  const four = orders.getDish("dsh_vgf-rotli-four") as { name: string; portion?: string } | undefined;
+  assert.ok(four, "Rotli, Four is on the menu");
+  assert.equal(four!.portion, "4 pieces");
+  assert.equal(breadQty(four!, 2), 1);
+});
+
+test("'no not that, something not chinese': the card goes and the rest is the request, so no Chinese card leads", async () => {
+  const [, r] = await chat("cus_demo2", "food for me and my gf under 600 total", "no not that, something not chinese");
+  assert.ok(r.options?.length, r.text);
+  for (const o of r.options) {
+    const cuisines: string[] = orders.getRestaurant(o.restaurant.id)?.restaurant?.cuisines ?? [];
+    assert.ok(!cuisines.some((c) => /chinese/i.test(c)), `${o.headline} at ${o.restaurant.name} is ${cuisines.join("/")}`);
+  }
+});
+
+test("'add naan' when the card already has naan for the table adds nothing, and says so", async () => {
+  const [, two, r] = await chat("cus_demo2", "dal makhani", "make it for 3", "add naan");
+  const naan = (c: any) => c.dishes.filter((d: any) => /naan/i.test(d.name)).reduce((n: number, d: any) => n + d.qty, 0);
+  const before = two.options?.[0] ? naan(two.options[0]) : 0;
+  if (before >= 6) {
+    assert.match(r.text, /^Already on it\. Now \d+ × .*Naan/, r.text);
+    assert.equal(naan(r.options[0]), before);
+  } else assert.match(r.text, /^Added/);
+});

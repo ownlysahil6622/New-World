@@ -1110,9 +1110,23 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const name = d?.name ?? refusedCur.headline;
         const a = adv(state);
         a.rejected = [...(a.rejected ?? []).filter((r) => r.key !== cardKey(tools, refusedCur)), { key: cardKey(tools, refusedCur), name }];
-        rejectedSaid = name;
-        turnedDown = rejectedIdsFor(tools, name, screenBefore, refusedCur);
-        swapped = { type: "dismiss", optionId: refusedCur.optionId };
+        // Round 29b: "no not that, something not chinese" refuses the card and asks again in one breath: the card
+        // stays out and the rest of the sentence is the request, never the next card on screen (it may be Chinese).
+        const rest = /\b(?:something|anything)\b.*$/i.exec(said)?.[0] ?? "";
+        const pr = rest ? parseRequest(rest, tools.customer.tasteProfile.spiceLevel) : undefined;
+        if (pr?.kind === "order" && (pr.excludeKeywords?.length || pr.excludeCuisines?.length)) {
+          state.dismissed ??= new Set();
+          state.dismissed.add(cardKey(tools, refusedCur));
+          for (const id of rejectedIdsFor(tools, name, screenBefore, refusedCur)) state.avoidDishIds!.add(id);
+          rejectCont = { said: name };
+          raw = rest;
+          inp = { ...inp, text: raw } as typeof inp;
+          if (!(pre = advisorTurn(raw, hasCards))) generalPath();
+        } else {
+          rejectedSaid = name;
+          turnedDown = rejectedIdsFor(tools, name, screenBefore, refusedCur);
+          swapped = { type: "dismiss", optionId: refusedCur.optionId };
+        }
       } else if (focused) {
         const sc = scope(raw, { hasThread: true });
         scopeSeen = sc.scope;

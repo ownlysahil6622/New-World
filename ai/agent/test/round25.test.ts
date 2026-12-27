@@ -225,7 +225,8 @@ for (const cus of ["cus_demo", "cus_demo2", "cus_demo3"]) {
       // The card shows the number the filter used.
       assert.equal(c.social?.rating, shown(orders, c));
     }
-    assert.match(r1.text, /Rated 4\.\d|Rated [45] \(sample data\)/);
+    // Round 29b: the pick line says the rating back in the round-29 form ("…, rated 4.4 (sample data)."), lower case.
+    assert.match(r1.text, /rated 4\.\d|rated [45] \(sample data\)/i);
     const r2 = await say("No, what you're showing me is 3.8 rated. I want 4 plus rated");
     assert.doesNotMatch(r2.text, /^(?:Still on|Let's stay with|Same as I said)/);
     assert.ok(r2.options?.length, r2.text);
