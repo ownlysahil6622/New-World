@@ -6,6 +6,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { HARD, breaks, saidConstraint, checkReply, metLine, ratingOf, sayConstraint, sayValue, sayWhat, type Ask, type AskKey, type CardFacts, type Parsed } from "./ask.ts";
 import { mainOf } from "./convo.ts";
+import { effectiveDiet } from "./guard.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 
@@ -23,7 +24,27 @@ export function cardFacts(ctx: PlanContext, c: OptionCard): CardFacts {
     diets: c.dishes.map((d) => d.diet),
     names: [main?.name ?? c.headline, ...c.dishes.map((d) => d.name)],
     kind: main?.kind,
+    feeds: q ? feedsOf(tools, q.lines) : undefined,
+    jain: q ? jainOf(tools, q.lines) : undefined,
   };
+}
+
+/** Round 26: how many the card's mains feed (lines that are not bread, drink, side or dessert; every line if none are). */
+function feedsOf(tools: PlanContext["tools"], lines: Array<{ dishId: string; qty: number }>): number | undefined {
+  const ds = lines.map((l) => ({ l, d: tools.dish(l.dishId) }));
+  if (ds.some((x) => !x.d)) return undefined;
+  const mains = ds.filter((x) => !["bread", "drink", "side", "dessert"].includes(x.d!.course));
+  // A cake or a dessert box is sized by weight, not judged here.
+  if (!mains.length) return undefined;
+  return mains.reduce((n, x) => n + x.l.qty * Math.max(1, x.d!.serves ?? 1), 0);
+}
+
+/** Round 26: Jain marks of the card's mains (bread, drink, side and dessert lines are not judged here). */
+function jainOf(tools: PlanContext["tools"], lines: Array<{ dishId: string }>): boolean[] | undefined {
+  const ds = lines.map((l) => tools.dish(l.dishId));
+  if (ds.some((d) => !d)) return undefined;
+  const mains = ds.filter((d) => !["bread", "drink", "side", "dessert"].includes(d!.course));
+  return (mains.length ? mains : ds).map((d) => d!.jain === true || d!.tags.includes("jain") || /\bjain\b/i.test(d!.name));
 }
 
 /** The rules engine's honest near miss on time: the line says plainly that nothing makes it in time. */
@@ -35,15 +56,29 @@ const NEAR_MISS = /\bNothing near you can get here within \d+ min\b/;
  * exception: the rules engine's near miss ("Nothing near you can get here within 20 min. The quickest is…"),
  * allowed only when the line says so plainly (checked again in finishAsk, which also adds the chip that relaxes it).
  */
-function keysFor(p: Parsed, ctx: PlanContext, reply?: AgentReply): AskKey[] {
+function keysFor(p: Parsed, ctx: PlanContext, reply?: AgentReply, text = ""): AskKey[] {
   const now = new Set(p.ops.map((o) => o.key));
   const always: AskKey[] = ["minRating", "exclude", "maxMinutes", "maxTotalPaise", "maxItemPaise"];
-  const keys = HARD.filter((k) => always.includes(k) || now.has(k));
+  // A non-veg ask from a veg customer is answered by the guard ("You're set to veg"), never by dropping veg cards.
+  const nonVegBlocked = s24(ctx.tools.state).ask?.diet === "non_veg" && effectiveDiet(ctx.tools.customer, ctx.tools.state) !== "non_veg";
+  const keys = HARD.filter((k) => (always.includes(k) || now.has(k)) && !(k === "diet" && nonVegBlocked));
+  // Round 26: a spice range said as a number ("spice level 3 or more", "spice 1 or less") holds across turns too.
+  for (const k of ["spiceMax", "spiceMin"] as AskKey[]) if (!keys.includes(k) && spiceSaidAsNumber(ctx, k)) keys.push(k);
   const missed = (ctx.tools.state.lastRequest as ParsedRequest | undefined)?.etaMissed;
   const near = !!missed && (!reply || NEAR_MISS.test(reply.text));
   // The food carries too: a constraint said alone ("any budget is fine", "4+ only") keeps the food on screen.
   const carry = saidConstraint(p) && !now.has("dish") ? (["dish"] as AskKey[]) : [];
-  return [...keys.filter((k) => !(near && k === "maxMinutes")), ...carry];
+  // Round 26: a table size said earlier carries: a card for one is not the answer for "3 of us" two turns later.
+  // A quantity edit ("make it 2 plates", "one less") is the customer resizing on purpose: not held to the old table.
+  const resize = /\b(?:\d+|one|two|three|four|five|ek|do|teen|char) (?:plates?|portions?|servings?|packs?|boxes?|pieces?|pcs)\b|\bmake it \d+\b|\b(?:less|fewer|smaller|bigger|more|kam|zyada)\b/.test(text.toLowerCase());
+  const people = !resize && (s24(ctx.tools.state).ask?.people ?? 1) > 1 ? (["people"] as AskKey[]) : [];
+  const jain = s24(ctx.tools.state).ask?.jain ? (["jain"] as AskKey[]) : [];
+  return [...keys.filter((k) => !(near && k === "maxMinutes")), ...carry, ...people, ...jain];
+}
+
+function spiceSaidAsNumber(ctx: PlanContext, k: AskKey): boolean {
+  const ask = s24(ctx.tools.state).ask;
+  return !!ask && (ask as Record<string, unknown>)[k] !== undefined && !!s24(ctx.tools.state).spiceNum;
 }
 
 function withoutCards(ctx: PlanContext, reply: AgentReply, ids: Set<string>): AgentReply {
@@ -70,8 +105,8 @@ export function finishAsk(ctx: PlanContext, reply: AgentReply, p: Parsed | undef
     st.blocked = { key: "maxTotalPaise", value: Math.max(...totals) * 100, turn: st.turn ?? 0 };
   }
   if (!p || !ask || !reply.options?.length || reply.confirmation) return reply;
-  const keys = keysFor(p, ctx, reply);
-  const bad = new Set(reply.options.filter((c) => !c.isUsual && breaks(ask, cardFacts(ctx, c), keys).length).map((c) => c.optionId));
+  const keys = keysFor(p, ctx, reply, s24(ctx.tools.state).said);
+  const bad = new Set(reply.options.filter((c) => !(c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length)) && breaks(ask, cardFacts(ctx, c), keys).length).map((c) => c.optionId));
   if (bad.size) {
     reply = withoutCards(ctx, reply, bad);
     if (!reply.options?.length) return blocked(ctx, ask, "", keys);
@@ -125,7 +160,21 @@ function requestFor(ctx: PlanContext, ask: Ask, text: string): ParsedRequest {
     etaMissed: undefined,
     ...(ask.sort ? { sortBy: ask.sort } : {}),
     ...(ask.people ? { people: ask.people } : {}),
+    // Round 26: a spice range in the Ask is the search's spice window (it was only checked on the cards before).
+    ...(ask.spiceMin !== undefined || ask.spiceMax !== undefined ? { spice: spiceWindow(ask, base) } : {}),
+    // Round 26: Jain and vegan said on an earlier turn hold on this search too (only ever tighten).
+    ...(ask.jain ? { jain: true, diet: "veg" as const } : {}),
+    ...(ask.vegan ? { vegan: true, diet: "veg" as const } : {}),
   };
+}
+
+type SpiceLevel = NonNullable<ParsedRequest["spice"]>["min"];
+
+function spiceWindow(ask: Ask, base: ParsedRequest): NonNullable<ParsedRequest["spice"]> {
+  const min = Math.max(ask.spiceMin ?? 0, base.spice?.min ?? 0);
+  const max = Math.min(ask.spiceMax ?? 4, base.spice?.max ?? 4);
+  const lo = Math.min(min, max);
+  return { min: lo as SpiceLevel, max: max as SpiceLevel, target: Math.min(max, Math.max(lo, base.spice?.target ?? lo)) as SpiceLevel, source: "said" };
 }
 
 /** Search under the Ask; only cards that meet it. */
@@ -176,7 +225,10 @@ function blocked(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): Agen
     const value = sayValue(key, best.f);
     const st = s24(ctx.tools.state);
     const num = key === "minRating" ? best.f.rating : key === "maxMinutes" ? best.f.minutes : key === "maxItemPaise" ? Math.max(...best.f.itemPaise) : key === "spiceMax" ? best.f.spice : best.f.totalPaise;
-    if (num !== undefined && Number.isFinite(num)) st.blocked = { key, value: num, turn: st.turn ?? 0 };
+    const q = ctx.tools.state.quotes.get(best.c.quoteId);
+    // Round 26: the closest card itself, so a yes to "Want it?" opens its bill instead of searching again.
+    const near = q ? { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })) } : undefined;
+    if (num !== undefined && Number.isFinite(num)) st.blocked = { key, value: num, turn: st.turn ?? 0, ...(near ? { closest: near } : {}) };
     const what = sayWhat(ask);
     const closest = value ? `Closest: the ${name} from ${best.c.restaurant.name}${key === "minRating" ? ` at ${value} (sample data)` : `, ${value}`}.` : "";
     const chip = key === "minRating" ? `Show the ${value} one` : key === "maxMinutes" ? `${value} is fine` : key === "spiceMax" ? `${value[0]!.toUpperCase()}${value.slice(1)} is fine` : `Show the ${value.replace(" all in", "")} one`;
@@ -210,9 +262,11 @@ export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { sai
   }
   st.blocked = undefined;
   const ask = st.ask ?? p.ask;
-  const keys = keysFor(p, ctx);
+  const keys = keysFor(p, ctx, undefined, o.text);
   // "The usual" and past orders are the customer's own pick, by name: never second-guessed by an older filter.
-  const chk = checkReply(ask, reply, (c) => (c.isUsual ? undefined : cardFacts(ctx, c)), { said: o.said, lastText: o.lastText, lastOfferId: o.lastOfferId, keys, emptyIgnores: p.ops.some((x) => x.key === "minRating" || x.op === "relax") || p.relaxBlocking });
+  // Round 26: except Jain, which only tightens: a usual with onion is not an answer to "Jain food please".
+  const usualOk = (c: OptionCard) => c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length);
+  const chk = checkReply(ask, reply, (c) => (usualOk(c) ? undefined : cardFacts(ctx, c)), { said: o.said, lastText: o.lastText, lastOfferId: o.lastOfferId, keys, emptyIgnores: p.ops.some((x) => x.key === "minRating" || x.op === "relax") || p.relaxBlocking });
   if (chk.ok) return reply;
   const gone = new Set(chk.dropped.map((d) => d.optionId));
   const left = (reply.options ?? []).filter((c) => !gone.has(c.optionId));

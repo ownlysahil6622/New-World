@@ -47,7 +47,7 @@ export const SPELLINGS: Record<string, string> = {
   spicey: "spicy", spici: "spicy", spicyy: "spicy", hott: "hot",
   // dish spellings
   biriyani: "biryani", biriani: "biryani", briyani: "biryani", biryaani: "biryani", biryanii: "biryani", birani: "biryani",
-  butr: "butter", buttr: "butter", buter: "butter", naans: "naan", nans: "naan", panner: "paneer", paner: "paneer", panir: "paneer", chiken: "chicken", chikken: "chicken", chikn: "chicken", chkn: "chicken",
+  butr: "butter", buttr: "butter", buter: "butter", naans: "naan", nans: "naan", panner: "paneer", paner: "paneer", panir: "paneer", lollypop: "lollipop", lolipop: "lollipop", lollypops: "lollipop", lolipops: "lollipop", chiken: "chicken", chikken: "chicken", chikn: "chicken", chkn: "chicken",
   murgh: "chicken", murga: "chicken", murg: "chicken", gosht: "mutton", machli: "fish", machhli: "fish", meen: "fish",
   dosai: "dosa", dosas: "dosa", idly: "idli", idlis: "idli", momo: "momos", noodle: "noodles", chawal: "rice", anda: "egg",
   ande: "egg", doodh: "milk", moongfali: "peanut", mungfali: "peanut", kaju: "cashew", badam: "almond", chole: "chole",
@@ -237,6 +237,7 @@ export const COMMON_WORDS = new Set(
   karo kar raha rahi rahe hona ho hoga lagi laga lag kaisa kaise kaun kab kahan kyun wahi same usual rice nice name game
   near far away fast slow less free kid kids son daughter wife husband mom dad friend team boss guests party cook cooked
   sweet salt salty sour bitter plain simple fresh extra side sides main starter starters drink drinks bread
+  kharab kharaab kharap kharaap kharabi pet tabiyat tabiyet theek thik
   mild medium milder spicier sakta sakti sakte khata khati khate kha khaa khana khaana pee peeta hu hoon hun raha rahi rahe tha thi the hota hoti
   hote karta karti karte milega milegi chahta chahti lena leni dena deni wale wala wali kitna kitne kitni sab sabko
   mat koi kisi kuchh jo jab tab ab phir yahan wahan accha acha theek thik haan nahin hungry mood feeling craving

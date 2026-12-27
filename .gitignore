@@ -15,3 +15,10 @@ out/
 
 # Round 27: generated-menu cache (only if the generator ever takes > 1 s; see services/orders/src/menu-gen/generate.ts)
 services/orders/.menu-cache/
+
+# Round 26: on-phone model (training venv and caches stay local)
+ai/model/.venv/
+ai/model/.cache/
+ai/model/runs/
+ai/model/data/gen/
+.claude/worktrees/

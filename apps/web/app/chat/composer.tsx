@@ -3,6 +3,7 @@
 // [Something else] [Order] row is gone: Order lives on each card. In voice mode the voice bar takes its place.
 import { forwardRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { BrowseIcon } from "./orb";
+import { warmReader } from "../../lib/api";
 
 export function MicIcon() {
   return (
@@ -78,6 +79,7 @@ export const Composer = forwardRef<
             autosize(e.target);
           }}
           onKeyDown={onKeyDown}
+          onFocus={warmReader}
         />
         {has || !onMic ? (
           <button type="submit" className="composer__btn" aria-label="Send" disabled={!has}>

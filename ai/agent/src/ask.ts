@@ -55,6 +55,8 @@ export interface Parsed {
   relaxBlocking: boolean;
   /** A question about what is on screen ("is it mild?", "kaunsa kam teekha hai"): nothing here is an ask. */
   question: boolean;
+  /** Round 26: the spice limit was said as a number on the 0-4 scale ("spice 1 or less"). */
+  spiceNum?: boolean;
 }
 
 /** Hard filters on a card. */
@@ -134,7 +136,7 @@ const NUMERIC: NumAttr[] = [
   { key: "count", lo: 1, hi: 10, unit: /^(?:options|choices|picks|suggestions|ideas|cards)$/ },
 ];
 
-const MIN_BEFORE = /^(?:above|over|more than|at least|atleast|minimum|not less than|no less than|greater than|upwards of|better than|higher than)$/;
+const MIN_BEFORE = /^(?:above|over|more than|at least|atleast|kam se kam|kamse kam|minimum|not less than|no less than|greater than|upwards of|better than|higher than)$/;
 const MAX_BEFORE = /^(?:under|below|less than|within|max|maximum|upto|up to|at most|not more than|no more than|inside|in|budget|budget of|budget is|lower than|cheaper than)$/;
 const MIN_AFTER = /^(?:plus|and above|or above|and up|or more|or higher|or better|and higher|upwards|se upar|se zyada|ke upar|minimum)$/;
 const MAX_AFTER = /^(?:or less|or below|and below|or under|max|maximum|tak|se kam|ke andar|mein|me|or lower|at most)$/;
@@ -229,7 +231,7 @@ function readNumbers(tk: string[], all: string, prev: Ask = {}): NumRead[] {
 
 const WORDS: Array<{ key: AskKey; value: unknown; re: RegExp }> = [
   { key: "minRating", value: 4, re: /\b(?:well rated|highly rated|high rated|good rating|good ratings|rated well|rated highly|good reviews|well reviewed)\b/ },
-  { key: "diet", value: "non_veg", re: /(?<!\b(?:no|not|without|nahi) )\bnon ?veg(?:etarian)?\b/ },
+  { key: "diet", value: "non_veg", re: /(?<!\b(?:no|not|without|nahi|bina|avoid|skip|skipping) )\bnon ?veg(?:etarian)?\b(?! (?:nahi|nahin|nai|mat|not|no|band|cancel|avoid|skip)\b)/ },
   { key: "diet", value: "veg", re: /(?<!\bnon ?)(?<!\b(?:no|not|without) )\b(?:veg|vegetarian|veggie|shakahari)\b(?! ?(?:and|or|plus) non)/ },
   { key: "vegan", value: true, re: /\bvegan\b/ },
   { key: "jain", value: true, re: /\bjain\b/ },
@@ -298,6 +300,7 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
   let t = tk.join(" ");
   const ask: Ask = { ...prev };
   const ops: AskOp[] = [];
+  let spiceNum = false;
   const correction = CORRECTION.test(t) || /\bi (?:said|asked for|wanted|told you)\b/.test(t);
   const set = (key: AskKey, value: unknown) => {
     const before = (prev as Record<string, unknown>)[key];
@@ -362,12 +365,34 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
     set(w.key, w.value);
   }
   if (tags.size) ask.tags = [...tags];
+  // Round 26: spice as a number on the menu's 0-4 scale ("spice 1 or less", "spice level 3 or more", "max spice 2").
+  const sp = /\bspice(?: level)?(?: of| is| should be)? ?(?:(max|maximum|at most|under|below|upto|up to|min|minimum|at least|atleast|above|over) )?([0-4])(?: (or less|or below|or lower|max|or more|or above|or higher|plus|and above|and up))?\b/.exec(t);
+  if (sp && !taken.has("spiceMax") && !taken.has("spiceMin")) {
+    const n = Number(sp[2]);
+    const up = /^(?:min|minimum|at least|atleast|above|over)$/.test(sp[1] ?? "") || /^(?:or more|or above|or higher|plus|and above|and up)$/.test(sp[3] ?? "");
+    const down = /^(?:max|maximum|at most|under|below|upto|up to)$/.test(sp[1] ?? "") || /^(?:or less|or below|or lower|max)$/.test(sp[3] ?? "");
+    if (up !== down) {
+      if (up) {
+        delete ask.spiceMax;
+        set("spiceMin", n);
+      } else {
+        delete ask.spiceMin;
+        set("spiceMax", n);
+      }
+      taken.add("spiceMax");
+      taken.add("spiceMin");
+      spiceNum = true;
+    }
+  }
 
   // Refusals: "no paneer", "not pizza", "without chicken", "except burgers", "anything but biryani".
   const ex = new Set(prev.exclude ?? []);
   for (const m of t.matchAll(/\b(?:no|not|without|except|skip|avoid|anything but|but not|nahi)\s+(?:the\s+|a\s+|any\s+)?([a-z]+(?: [a-z]+)?)/g)) {
     const two = m[1]!;
     const w = FOOD2.test(two) ? FOOD2.exec(two)![0] : FOOD.test(two.split(" ")[0]!) ? one(two.split(" ")[0]!) : undefined;
+    // Round 26: "that's not mutton, I said mutton": the food is insisted on, not refused.
+    // Review (Carmack): never "i dont want chicken" or "only egg free": those refuse it again.
+    if (w && new RegExp(`(?<!\\b(?:dont|don t|do not|not|never|nahi|no) )\\b(?:i said|i asked for|i wanted|i want|said|want|need|only|sirf|bola tha|chahiye) (?:a |an |the |some )?${w}(?:e?s)?\\b(?! free)`).test(t.replace(/\b(?:i |we )(?=(?:dont|don t|do not|never) )/g, ""))) continue;
     if (w && !ex.has(w)) {
       ex.add(w);
       ops.push({ op: "add", key: "exclude", value: w });
@@ -394,8 +419,18 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
     }
   }
   if (ask.dish && ask.exclude) ask.dish = ask.dish.filter((d) => !ask.exclude!.includes(d));
+  // Round 26: wanting onion or garlic ("add some onions, Jain burger doesn't have onion") is the opposite of a Jain ask.
+  // Review (Carmack): any refused onion ("i dont want onion", "free of garlic", "onion nahi") keeps Jain: only tighten.
+  if (ask.jain && /\b(?:add|with|want|wants|need|like|extra|some)\b(?: [a-z]+){0,3} (?:onions?|garlic|pyaz|pyaaz|lehsun)\b/.test(t) && !alliumRefused(t)) {
+    delete ask.jain;
+    const i = ops.findIndex((o) => o.key === "jain");
+    if (i >= 0) ops.splice(i, 1);
+  }
+  // Round 26: "veg only, skipping egg", "keep the whole order veg": a meat or egg word is not the food asked any more.
+  if (ask.dish && (ask.diet === "veg" || ask.vegan || ask.jain)) ask.dish = ask.dish.filter((d) => !/^(?:chicken|mutton|fish|prawn|egg|keema)$/.test(d));
   if (ask.dish && !ask.dish.length) delete ask.dish;
-  return { ask, ops, correction, relaxBlocking, question };
+  if (ops.some((o) => o.key === "spiceMax" || o.key === "spiceMin") && /\bspice\b(?: \w+){0,3} [0-4]\b|\b[0-4] (?:\w+ ){0,2}spice\b/.test(t)) spiceNum = true;
+  return { ask, ops, correction, relaxBlocking, question, ...(spiceNum ? { spiceNum } : {}) };
 }
 
 /** The ops changed something the cards must obey (not just the food or a tag). */
@@ -418,9 +453,26 @@ export interface CardFacts {
   names: string[];
   /** The main dish's kind from the menu data ("burger", "ice_cream"), when it has one. */
   kind?: string;
+  /** Round 26: how many the card's mains feed (dish serves × qty), when known. */
+  feeds?: number;
+  /** Round 26: per main line, whether the kitchen marks it Jain. */
+  jain?: boolean[];
 }
 
 const PROTEIN = /^(?:paneer|chicken|mutton|fish|prawn|egg|mushroom|tofu|keema)$/;
+
+/** Round 26: the words a menu uses for each protein ("meen" is fish), so "fish curry" never comes back as an egg curry. */
+const PROTEIN_WORDS: Record<string, string> = {
+  fish: "fish|meen|machli|machh|macher|pomfret|surmai|bangda|rawas|basa|seer|tilapia|salmon|tuna|mackerel|sardine|karimeen|anchovy|bhetki|rohu|hilsa|ilish",
+  prawn: "prawns?|shrimps?|jhinga|chemmeen|royyala|eral",
+  mutton: "mutton|lamb|gosht|goat|nalli|paya|keema|kheema|raan",
+  chicken: "chicken|kozhi|murgh?|chooza|chiken|natu kodi|kodi",
+  egg: "eggs?|anda|omelet|omelette|bhurji|mutta|motte",
+  paneer: "paneer|cottage cheese",
+  mushroom: "mushrooms?",
+  tofu: "tofu",
+  keema: "keema|kheema|mince",
+};
 
 /** The food forms in the Ask ("burger", not "paneer"): a card's main must be one of them. */
 export function formsOf(ask: Ask): string[] {
@@ -436,13 +488,26 @@ export function breaks(ask: Ask, f: CardFacts, keys: AskKey[] = HARD): AskKey[] 
   if (on("maxTotalPaise") && ask.maxTotalPaise !== undefined && f.totalPaise > ask.maxTotalPaise) out.push("maxTotalPaise");
   if (on("maxMinutes") && ask.maxMinutes !== undefined && f.minutes > ask.maxMinutes) out.push("maxMinutes");
   if (on("spiceMax") && ask.spiceMax !== undefined && f.spice !== undefined && f.spice > ask.spiceMax) out.push("spiceMax");
+  if (on("spiceMin") && ask.spiceMin !== undefined && f.spice !== undefined && f.spice < ask.spiceMin) out.push("spiceMin");
   if (on("diet") && ask.diet === "veg" && f.diets.some((d) => d !== "veg")) out.push("diet");
+  // Round 26: "non veg please" said now: an all-veg card is not what was asked. Only cards are dropped; the
+  // customer's own diet and allergens are held by the guard, so this never loosens anything.
+  if (on("diet") && ask.diet === "non_veg" && f.diets.length && f.diets.every((d) => d === "veg")) out.push("diet");
+  if (on("people") && (ask.people ?? 1) > 1 && f.feeds !== undefined && f.feeds < ask.people!) out.push("people");
   const forms = formsOf(ask);
   if (on("dish") && forms.length) {
     const kind = (f.kind ?? "").replace(/_/g, " ");
     const main = (f.names[0] ?? "").toLowerCase();
     if (!forms.some((x) => (kind && (kind === x || kind.startsWith(x))) || new RegExp(`\\b${x}(?:e?s)?\\b`).test(main))) out.push("dish");
   }
+  // Round 26: a protein asked ("fish curry", "chicken anything"): the main is made of it.
+  const proteins = (ask.dish ?? []).filter((d) => PROTEIN_WORDS[d]);
+  if (on("dish") && proteins.length && !out.includes("dish")) {
+    const main = (f.names[0] ?? "").toLowerCase();
+    if (!proteins.some((x) => new RegExp(`\\b(?:${PROTEIN_WORDS[x]})\\b`).test(main))) out.push("dish");
+  }
+  // Round 26: a Jain ask holds on every turn: each main is one the kitchen marks Jain (only ever tightens).
+  if (on("jain") && ask.jain && f.jain?.length && f.jain.some((j) => !j)) out.push("jain");
   if (on("exclude") && ask.exclude?.length) {
     const names = f.names.join(" | ").toLowerCase();
     if (ask.exclude.some((x) => new RegExp(`\\b${x}(?:e?s)?\\b`).test(names))) out.push("exclude");
@@ -526,4 +591,45 @@ export function sayValue(key: AskKey, f: CardFacts): string {
 export function metLine(ask: Ask, f: CardFacts): string | undefined {
   if (ask.minRating !== undefined && f.rating !== undefined) return `Rated ${f.rating} (sample data).`;
   return undefined;
+}
+
+/**
+ * Review (Carmack, round 26): onion or garlic is turned down somewhere in these words ("no onion", "i dont want
+ * onion", "free of garlic", "zero onion", "onion nahi", "onion free"). Words as tokens() or voice.ts words() give them.
+ */
+export function alliumRefused(t: string): boolean {
+  const a = "(?:onions?|garlic|pyaz|pyaaz|lehsun|lahsun)";
+  // "Jain burger does not have onion" gives the reason Jain is not wanted: it refuses nothing.
+  t = t.replace(new RegExp(`\\bjain\\b(?: [a-z]+){0,2} (?:(?:doesnt|doesn t|does not|dont|don t|do not|wont|won t|will not) (?:have|has|contain|contains|come with|use|include)|has no|have no|is without|comes without)(?: [a-z]+){0,2} ${a}\\b`, "g"), " ");
+  return new RegExp(`\\b(?:no|not|without|bina|nahi|nahin|dont|don t|do not|zero|skip|avoid|minus|hold|free of|free from)\\b(?: [a-z]+){0,3} ${a}\\b`).test(t) || new RegExp(`\\b${a} (?:free|nahi|nahin|mat|na|bina|not)\\b`).test(t);
+}
+
+// ---------------------------------------------------------------------------
+// Round 26 (decision 0021): the parsers the on-phone reader's decode uses. The model only says which words are a
+// number, a dish and so on; these turn those words into values, so the model never writes a value.
+// ---------------------------------------------------------------------------
+
+/** The first number in these words, read the way parseAsk reads it ("four and a half" 4.5, "teen sau" 300, "2k" 2000, "char" 4). */
+export function numberIn(raw: string): number | undefined {
+  const tk = tokens(raw);
+  const n = tk.find((w) => isNum(w));
+  if (n !== undefined) return Number(n);
+  for (const w of tk) {
+    if (HINDI[w] !== undefined) return HINDI[w];
+    if (w === "one") return 1;
+  }
+  return undefined;
+}
+
+/** A word (or two) the Ask tracks as food, in its own singular form ("burgers" burger, "fried rice"), else undefined. */
+export function foodWord(raw: string): string | undefined {
+  const t = tokens(raw).join(" ");
+  if (FOOD2.test(t)) return FOOD2.exec(t)![0];
+  return FOOD.test(t) ? one(t) : undefined;
+}
+
+/** The value a word attribute's own words give ("mild" 1, "not too spicy" 2, "cheapest"), or undefined. */
+export function wordValue(key: AskKey, raw: string): unknown {
+  const t = tokens(raw).join(" ");
+  return WORDS.find((w) => w.key === key && w.re.test(t))?.value;
 }

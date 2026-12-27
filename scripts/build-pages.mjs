@@ -7,6 +7,10 @@
 //    (round 27: the page trusts it after that and skips its own full validation, see backend.ts)
 //    seed/menu.<hash>.json with default fields left out (services/orders/src/slim.ts), and fetched
 //    by the page (apps/web/lib/browser/menu.ts). The service worker caches it after first use.
+// 0b. Round 26 (decision 0021): the on-phone reader (ai/model/weights: int8 ONNX + vocab + manifest, plus
+//    onnxruntime-web's own ort.wasm.min.mjs and .wasm) goes to model/<hash>/, one folder named by the hash of
+//    everything in it, so every URL is versioned. NEXT_PUBLIC_ASK_MODEL names its manifest, the way the menu is
+//    named. Never in the install precache; the service worker caches it first use, cache-first.
 // Env: PAGES_BASE_PATH (default /New-World) for a different repo name or a custom domain ("").
 // Runs with --experimental-strip-types (package.json) so it can use the service's own validator.
 import { execFileSync } from "node:child_process";
@@ -41,16 +45,37 @@ const menuJson = JSON.stringify(slimSeed(restaurantsSeed));
 if (!isDeepStrictEqual(expandSeed(JSON.parse(menuJson)), restaurantsSeed)) throw new Error("slimSeed/expandSeed do not round-trip the seed");
 const menuFile = `seed/menu.${createHash("sha256").update(menuJson).digest("hex").slice(0, 12)}.json`;
 
+// ---------- 0b. The on-phone reader ----------
+const weightsDir = join(root, "ai/model/weights");
+const ortDir = join(root, "node_modules/onnxruntime-web/dist");
+const readerManifest = JSON.parse(readFileSync(join(weightsDir, "manifest.json"), "utf8"));
+const modelParts = [
+  ["manifest.json", join(weightsDir, "manifest.json")],
+  [readerManifest.model, join(weightsDir, readerManifest.model)],
+  [readerManifest.vocab, join(weightsDir, readerManifest.vocab)],
+  ["ort.wasm.min.mjs", join(ortDir, "ort.wasm.min.mjs")],
+  ["ort-wasm-simd-threaded.mjs", join(ortDir, "ort-wasm-simd-threaded.mjs")],
+  ["ort-wasm-simd-threaded.wasm", join(ortDir, "ort-wasm-simd-threaded.wasm")],
+];
+const modelHash = createHash("sha256");
+for (const [name, p] of modelParts) modelHash.update(name).update(readFileSync(p));
+const modelDir = `model/${modelHash.digest("hex").slice(0, 12)}`;
+const modelBytes = modelParts.reduce((n, [, p]) => n + statSync(p).size, 0);
+// Decision 0021's ship bar: the whole reader download is 30 MB or less.
+if (modelBytes > 30e6) throw new Error(`The on-phone reader is ${(modelBytes / 1e6).toFixed(1)} MB; the bar is 30 MB.`);
+
 // ---------- 1. Static export (build folder is the output, so a running dev server's .next is untouched) ----------
 rmSync(out, { recursive: true, force: true });
 execFileSync(join(root, "node_modules/.bin/next"), ["build"], {
   cwd: web,
   stdio: "inherit",
-  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out", NEXT_PUBLIC_SEED_FILE: menuFile },
+  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out", NEXT_PUBLIC_SEED_FILE: menuFile, NEXT_PUBLIC_ASK_MODEL: `${base}/${modelDir}/manifest.json` },
 });
 if (!existsSync(join(out, "index.html"))) throw new Error("next build did not produce apps/web/out/index.html");
 mkdirSync(join(out, "seed"), { recursive: true });
 writeFileSync(join(out, menuFile), menuJson);
+mkdirSync(join(out, modelDir), { recursive: true });
+for (const [name, p] of modelParts) writeFileSync(join(out, modelDir, name), readFileSync(p));
 
 // ---------- 2a. Icons: "NW" monogram on brand pink, plain PNG encoder ----------
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -180,7 +205,8 @@ const files = walk(out)
   .filter((f) => !f.endsWith(".txt") && !f.endsWith(".map") && f !== "sw.js" && !f.startsWith("."));
 // The menu is left out of the install precache (it would double the first visit's download while the
 // page is still loading); it is cached the first time it passes through, and once more after activate.
-const urls = files.filter((f) => f !== menuFile).map((f) => `${base}/${f}`.replace(/index\.html$/, ""));
+// Round 26: the reader (about 29 MB) is never precached: it is fetched only when chat opens.
+const urls = files.filter((f) => f !== menuFile && !f.startsWith("model/")).map((f) => `${base}/${f}`.replace(/index\.html$/, ""));
 const version = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 12);
 
 // Secret scan: nothing that looks like a key ships in the static site.
@@ -196,6 +222,10 @@ const CACHE = "nw-${version}";
 const SHELL = ${JSON.stringify(urls)};
 const START = ${JSON.stringify(`${base}/`)};
 const MENU = ${JSON.stringify(`${base}/${menuFile}`)};
+const MODEL = ${JSON.stringify(`${base}/model/`)};
+const MODEL_NOW = ${JSON.stringify(`${base}/${modelDir}/`)};
+// The reader keeps its own cache across app versions (its URLs are hashed); only other model folders are pruned.
+const MODEL_CACHE = "nwm-1";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -207,6 +237,7 @@ self.addEventListener("activate", (e) => {
       .then(() => self.clients.claim())
       // The menu: usually already in the HTTP cache from the page's own fetch, so no second download.
       .then(() => caches.open(CACHE).then((c) => c.match(MENU).then((hit) => hit || c.add(MENU))))
+      .then(() => caches.open(MODEL_CACHE).then((c) => c.keys().then((ks) => Promise.all(ks.filter((k) => !new URL(k.url).pathname.startsWith(MODEL_NOW)).map((k) => c.delete(k))))))
       .catch(() => {}),
   );
 });
@@ -218,10 +249,12 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).catch(() => caches.match(START)));
     return;
   }
-  if (new URL(req.url).pathname === MENU) {
+  // Round 26: the on-phone reader, cache-first under its hashed folder (a new model is a new URL).
+  const isModel = new URL(req.url).pathname.startsWith(MODEL);
+  if (new URL(req.url).pathname === MENU || isModel) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        if (res.ok) { const copy = res.clone(); caches.open(isModel ? MODEL_CACHE : CACHE).then((c) => c.put(req, copy)); }
         return res;
       })),
     );
@@ -233,4 +266,5 @@ self.addEventListener("fetch", (e) => {
 writeFileSync(join(out, "sw.js"), sw);
 writeFileSync(join(out, ".nojekyll"), "");
 
+console.log(`reader: ${modelDir} ${(modelBytes / 1e6).toFixed(1)} MB (not precached)`);
 console.log(`\nbuild:pages done -> ${relative(root, out)} (base path "${base}", ${files.length} files, cache nw-${version}, menu ${menuFile} ${(menuJson.length / 1e6).toFixed(2)} MB)`);
