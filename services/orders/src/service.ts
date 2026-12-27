@@ -28,7 +28,7 @@ import {
   travelMinutes,
 } from "./pricing.ts";
 import { ALLERGENS, DIETS, DISH_KINDS, loadCatalogue, type Catalogue } from "./seed.ts";
-import { TopK, deepFreeze, intersectSorted, tokens, unionSorted } from "./menu-index.ts";
+import { TopK, deepFreeze, intersectSorted, tokens, unionSorted, type Postings } from "./menu-index.ts";
 import { checkGroupAssignments } from "./group.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
@@ -99,6 +99,8 @@ export interface OrdersServiceOptions {
   trackingSpeed?: number;
   /** Default SERVICE_RADIUS_KM (10). */
   serviceRadiusKm?: number;
+  /** Round 27: see LoadOptions.trustedSeed in seed.ts. Only the static page sets it, for the build-validated menu. */
+  trustedSeed?: boolean;
 }
 
 /** The contract interface plus read helpers the agent and routes may use. */
@@ -443,7 +445,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   const savedHours = new Map<string, { open: string; close: string }>();
 
   function init(): State {
-    const cat = loadCatalogue(opts.restaurants, opts.customers);
+    const cat = loadCatalogue(opts.restaurants, opts.customers, { trustedSeed: opts.trustedSeed });
     const customers = new Map<string, Customer>();
     for (const sc of cat.seedCustomers) {
       const history: OrderHistoryEntry[] = sc.pastOrders
@@ -716,12 +718,13 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     view: FitView;
     /** Kitchens allowed by q.cuisines (by kitchen position), when given. */
     rAllow?: Uint8Array;
-    qTokens: string[];
+    /** Query words as index word ids (-1: no dish has it), duplicates kept. */
+    qIds: number[];
     tags?: string[];
-    likes: string[];
-    dislikes: string[];
+    likes: number[];
+    dislikes: number[];
     /** Candidate dish positions (ascending), or undefined for "every dish". */
-    cand?: readonly number[];
+    cand?: Postings;
     excludeIds?: Set<string>;
     kinds?: Set<string>;
   }
@@ -748,28 +751,75 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     if (q.kinds?.length) kinds = new Set(q.kinds);
     if (q.kind !== undefined) kinds = kinds ? (kinds.has(q.kind) ? new Set([q.kind]) : new Set()) : new Set([q.kind]);
     // Candidates: intersect the posting lists we have (text words: any word; kinds: any; courses: any).
-    const lists: (readonly number[])[] = [];
-    if (qTokens.length) lists.push(unionSorted(qTokens.map((tk) => ix.byToken.get(tk) ?? [])));
+    const qIds = ix.wordIds(qTokens);
+    const lists: Postings[] = [];
+    if (qIds.length) lists.push(unionSorted(qIds.map((w) => ix.postings(w))));
     if (kinds) lists.push(unionSorted([...kinds].map((k) => ix.byKind.get(k) ?? [])));
     if (q.courses?.length) lists.push(unionSorted(q.courses.map((k) => ix.byCourse.get(k) ?? [])));
-    let cand: readonly number[] | undefined;
+    let cand: Postings | undefined;
     if (lists.length) {
       lists.sort((a, b) => a.length - b.length);
       cand = lists[0]!;
       for (let k = 1; k < lists.length && cand.length; k++) cand = intersectSorted(cand, lists[k]!);
     }
     return {
-      ix, tp, q, view, rAllow, qTokens, cand, kinds,
+      ix, tp, q, view, rAllow, qIds, cand, kinds,
       tags: q.tags?.length ? q.tags.map((x) => x.toLowerCase()) : undefined,
-      likes: tp.likes.flatMap(tokens),
-      dislikes: tp.dislikes.flatMap(tokens),
+      likes: ix.wordIds(tp.likes.flatMap(tokens)).filter((w) => w >= 0),
+      dislikes: ix.wordIds(tp.dislikes.flatMap(tokens)).filter((w) => w >= 0),
       excludeIds: q.excludeDishIds?.length ? new Set(q.excludeDishIds) : undefined,
     };
   }
 
+  /**
+   * Round 27 (latency at 112k): the word part of the score, added up along posting lists instead of looked
+   * up per candidate. A query word is worth 4 in the search words and 10 in the name or tags (name words
+   * are search words too, so +4 then +6). One scratch array per service, cleared after each use.
+   */
+  let wordScore: Int32Array | undefined;
+  function addWordScores(ix: Catalogue["index"], qIds: readonly number[], sign: 1 | -1): Int32Array {
+    const acc = (wordScore = wordScore && wordScore.length === ix.dishes.length ? wordScore : new Int32Array(ix.dishes.length));
+    for (const w of qIds) {
+      if (w < 0) continue;
+      const p = ix.postings(w);
+      for (let j = 0; j < p.length; j++) acc[p[j]!]! += sign * 4;
+      const np = ix.namePostings(w);
+      for (let j = 0; j < np.length; j++) acc[np[j]!]! += sign * 6;
+    }
+    return acc;
+  }
+  /** Likes (+3 if any) and dislikes (-5 if any) per dish, kept for the last few profiles. */
+  const tasteMasks = new Map<string, Int8Array>();
+  function tasteMask(ix: Catalogue["index"], likes: readonly number[], dislikes: readonly number[]): Int8Array | undefined {
+    if (!likes.length && !dislikes.length) return undefined;
+    const key = `${ix.dishes.length}|${likes.join(",")}|${dislikes.join(",")}`;
+    let m = tasteMasks.get(key);
+    if (!m) {
+      m = new Int8Array(ix.dishes.length);
+      const like = new Uint8Array(ix.dishes.length);
+      for (const w of likes) for (const i of ix.postings(w)) like[i] = 1;
+      for (let i = 0; i < like.length; i++) if (like[i]) m[i] = 3;
+      like.fill(0);
+      for (const w of dislikes) for (const i of ix.postings(w)) like[i] = 1;
+      for (let i = 0; i < like.length; i++) if (like[i]) m[i]! -= 5;
+      if (tasteMasks.size >= 8) tasteMasks.delete(tasteMasks.keys().next().value!);
+      tasteMasks.set(key, m);
+    }
+    return m;
+  }
+
   /** Calls `fn` for every dish that passes every filter, with searchMenu's score (higher first). */
   function eachMatch(m: PreparedMenu, fn: (i: number, r: Restaurant, km: number, score: number) => void): void {
-    const { ix, q, tp, qTokens, tags, likes, dislikes, kinds, excludeIds, rAllow } = m;
+    const words = m.qIds.length ? addWordScores(m.ix, m.qIds, 1) : undefined;
+    try {
+      eachMatchScored(m, words, tasteMask(m.ix, m.likes, m.dislikes), fn);
+    } finally {
+      if (words) addWordScores(m.ix, m.qIds, -1);
+    }
+  }
+
+  function eachMatchScored(m: PreparedMenu, words: Int32Array | undefined, taste: Int8Array | undefined, fn: (i: number, r: Restaurant, km: number, score: number) => void): void {
+    const { ix, q, tp, tags, kinds, excludeIds, rAllow } = m;
     const { fit, km, rs } = m.view;
     const restOrd = ix.restOrd;
     const courses = q.courses?.length ? q.courses : undefined;
@@ -793,18 +843,13 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       if (maxPricePaise !== undefined && d.pricePaise > maxPricePaise) continue;
       if (excludeIds?.has(d.id)) continue;
       if (tags && !d.tags.some((x) => tags.includes(x))) continue;
-      const w = ix.words[i]!;
       let score = 0;
-      if (qTokens.length) {
-        let matched = 0;
-        for (const tk of qTokens) {
-          if (w.nameToks.has(tk)) (matched++, (score += 10));
-          else if (w.hay.has(tk)) (matched++, (score += 4));
-        }
-        if (matched === 0) continue;
+      if (words) {
+        // Every word found scores 4 or 10, so 0 means no query word in this dish.
+        score = words[i]!;
+        if (score === 0) continue;
       }
-      if (likes.length && likes.some((l) => w.hay.has(l))) score += 3;
-      if (dislikes.length && dislikes.some((l) => w.hay.has(l))) score -= 5;
+      if (taste) score += taste[i]!;
       score -= Math.abs(d.spiceLevel - tp.spiceLevel);
       const dk = km[k]!;
       score -= dk * 0.3;
@@ -1016,13 +1061,22 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const top = new TopK<Scored>(limit, cmp);
       const byR = perR ? new Map<string, TopK<Scored>>() : undefined;
       let total = 0;
+      const probe: Scored = { i: 0, score: 0, km: 0, r: undefined as unknown as Restaurant };
       eachMatch(m, (i, r, km, score) => {
         total++;
-        const x = { i, score, km, r };
-        if (!byR) return void top.offer(x);
-        let t = byR.get(r.id);
-        if (!t) byR.set(r.id, (t = new TopK<Scored>(perR, cmp)));
-        t.offer(x);
+        let t = top;
+        if (byR) {
+          const got = byR.get(r.id);
+          if (!got) byR.set(r.id, (t = new TopK<Scored>(perR, cmp)));
+          else t = got;
+        }
+        // Round 27: most matches lose to the page's current last; compare before allocating one.
+        const last = t.items.length >= (byR ? perR : limit) ? t.items[t.items.length - 1] : undefined;
+        if (last) {
+          probe.i = i, probe.score = score, probe.km = km, probe.r = r;
+          if (cmp(probe, last) >= 0) return;
+        }
+        t.offer({ i, score, km, r });
       });
       if (byR) for (const t of byR.values()) for (const x of t.items) top.offer(x);
       const hits = top.items.map(({ i, km, r }): DishHit => ({ dish: m.ix.dishes[i]!, restaurant: hitRestaurant(r), distanceKm: km }));
@@ -1053,17 +1107,20 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const tp = c.tasteProfile;
       const qWords = tokens(q.name);
       if (!qWords.length) return [];
-      const qKey = qWords.join(" ");
+      const ix = s.cat.index;
+      const qIds = ix.wordIds(qWords);
       const onlyOpen = q.openNow ?? true;
       const limit = Math.max(1, Math.min(50, Math.floor(q.limit ?? 10)));
       const t = now();
-      const ix = s.cat.index;
       // Round 22: candidates from the name-word index (every query word must hit a name word, typos
       // allowed), not a tokenise-everything scan of 12k names.
-      let cand: number[] | undefined;
+      let cand: Postings | undefined;
       for (const w of new Set(qWords)) {
-        const lists: (readonly number[])[] = [];
-        for (const [v, l] of ix.byNameWord) if (v === w || (w.length >= 5 && v.length >= 4 && within(w, v, 1))) lists.push(l);
+        const lists: Postings[] = [];
+        for (const [id, l] of ix.byNameWord) {
+          const v = ix.wordText[id]!;
+          if (v === w || (w.length >= 5 && v.length >= 4 && within(w, v, 1))) lists.push(l);
+        }
         const u = unionSorted(lists);
         cand = cand ? intersectSorted(cand, u) : u;
         if (!cand.length) return [];
@@ -1082,7 +1139,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           kitchens.set(d.restaurantId, (k = km > radiusKm || (onlyOpen && !open) ? null : { km, open }));
         }
         if (!k) continue;
-        const isExact = ix.nameWords[i]!.join(" ") === qKey;
+        const isExact = ix.nameIs(i, qIds);
         const conflict = profileConflict(d, tp);
         const hit: DishLookupHit = {
           dish: d,
@@ -1095,7 +1152,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         (isExact ? exact : close).push(hit);
       }
       const pool = exact.length ? exact : close;
-      const nWords = (h: DishLookupHit) => ix.nameWords[ix.pos.get(h.dish.id)!]!.length;
+      const nWords = (h: DishLookupHit) => ix.nameLength(ix.pos.get(h.dish.id)!);
       pool.sort(
         (a, b) =>
           Number(b.openNow) - Number(a.openNow) ||
@@ -1126,6 +1183,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       const form = q.dishForm ? tokens(q.dishForm)[0] : undefined;
       const formRe = form ? new RegExp(`\\b${form.replace(/[^a-z0-9]/g, "")}(?:s|es)?\\b`) : undefined;
       const kTokens = (q.keywords ?? []).flatMap((k) => (typeof k === "string" ? tokens(k) : []));
+      const kIds = s.cat.index.wordIds(kTokens);
       if (q.name !== undefined && (typeof q.name !== "string" || q.name.length > MAX_LOOKUP_NAME))
         throw new OrdersError("bad_request", "name must be a short string.");
       const nameWords = q.name ? tokens(q.name).filter((w) => !NAME_FILLER.has(w)) : [];
@@ -1157,12 +1215,11 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
             else if (d.tags.some((x) => tokens(x).includes(form!))) score += 6;
             else continue;
           }
-          if (kTokens.length) {
-            const { hay, nameToks } = ix.words[i]!;
+          if (kIds.length) {
             let matched = 0;
-            for (const tk of kTokens) {
-              if (nameToks.has(tk)) (matched++, (score += 10));
-              else if (hay.has(tk)) (matched++, (score += 4));
+            for (const w of kIds) {
+              if (ix.inName(i, w)) (matched++, (score += 10));
+              else if (ix.hay(i, w)) (matched++, (score += 4));
             }
             if (matched === 0) continue;
           }

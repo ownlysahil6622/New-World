@@ -8,6 +8,8 @@
     "./core": "./src/core.ts",
     "./types": "./src/types.ts",
     "./taste": "./src/taste.ts",
-    "./group": "./src/group.ts"
+    "./group": "./src/group.ts",
+    "./menu-index": "./src/menu-index.ts",
+    "./menu": "./src/menu-gen/load.ts"
   }
 }

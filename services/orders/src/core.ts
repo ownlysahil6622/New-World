@@ -34,6 +34,7 @@ export {
 } from "./group.ts";
 export { learnTaste, emptyTasteMemory, forgetLearned, watchingNotes, TASTE_NOTE, SIGNALS_TO_LEARN, type TasteMemory, type LearnSignal } from "./taste.ts";
 export { expandSeed, slimSeed } from "./slim.ts";
+export { composeMenu, generatedCounts, type GeneratedDishes } from "./menu-gen/compose.ts";
 
 /** The demo customers (small; bundled everywhere). */
 export const seedCustomers = customersJson as unknown as SeedCustomersFile;

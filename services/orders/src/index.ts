@@ -9,12 +9,17 @@
 //   createOrdersService({ now: () => t, trackingSpeed: 60 })
 import restaurantsJson from "../seed/restaurants.json" with { type: "json" };
 import { createOrdersServiceFrom, seedCustomers, type OrdersServiceImpl, type OrdersServiceOptions } from "./core.ts";
+import { composeMenu } from "./menu-gen/compose.ts";
+import { generateDishes } from "./menu-gen/generate.ts";
 import type { SeedRestaurantsFile } from "./types.ts";
 
 // Round 22: everything except the restaurant seed lives in ./core.ts (the static build imports that).
 export * from "./core.ts";
 
-export const seedRestaurants = restaurantsJson as unknown as SeedRestaurantsFile;
+/** restaurants.json as written (the hand-checked base menu). */
+export const baseRestaurants = restaurantsJson as unknown as SeedRestaurantsFile;
+/** Round 27: the whole menu: the base plus the generated dishes, appended per kitchen (src/menu-gen/). */
+export const seedRestaurants = composeMenu(baseRestaurants, generateDishes(baseRestaurants));
 
 /** A fresh service over the bundled seed. Validates the seed and throws loudly if it is bad. */
 export function createOrdersService(

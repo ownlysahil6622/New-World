@@ -12,3 +12,6 @@ next-env.d.ts
 .data/
 out/
 .next-*/
+
+# Round 27: generated-menu cache (only if the generator ever takes > 1 s; see services/orders/src/menu-gen/generate.ts)
+services/orders/.menu-cache/

@@ -4,6 +4,7 @@
 // 2. Adds what an installable web app needs: manifest, icons (drawn here, no downloads),
 //    an offline-shell service worker, and .nojekyll so Pages serves the _next folder.
 // 0. Round 22: the menu (12k dishes) is NOT bundled into the JS. It is validated here, written as
+//    (round 27: the page trusts it after that and skips its own full validation, see backend.ts)
 //    seed/menu.<hash>.json with default fields left out (services/orders/src/slim.ts), and fetched
 //    by the page (apps/web/lib/browser/menu.ts). The service worker caches it after first use.
 // Env: PAGES_BASE_PATH (default /New-World) for a different repo name or a custom domain ("").
@@ -28,7 +29,9 @@ const ON_BRAND = "#FFFFFF"; // --nw-on-brand
 
 // ---------- 0. The menu as a fetched, slim JSON file ----------
 const seedDir = join(root, "services/orders/seed");
-const restaurantsSeed = JSON.parse(readFileSync(join(seedDir, "restaurants.json"), "utf8"));
+// Round 27: the whole menu: restaurants.json plus the generated dishes (services/orders/src/menu-gen/).
+const { readFullMenu } = await import("../services/orders/src/menu-gen/load.ts");
+const restaurantsSeed = readFullMenu();
 const customersSeed = JSON.parse(readFileSync(join(seedDir, "customers.json"), "utf8"));
 const { validateSeed } = await import("../services/orders/src/seed.ts");
 const { slimSeed, expandSeed } = await import("../services/orders/src/slim.ts");

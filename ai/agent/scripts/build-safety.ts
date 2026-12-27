@@ -7,11 +7,13 @@
 // (English and Hinglish), plus the plain "does it contain X?" control. "Nut" (peanuts and tree nuts) gets
 // its own rows. Diet rows: veg / Jain / vegan / eggless, both polarities. Deterministic: same seed, same file.
 import { readFileSync, writeFileSync } from "node:fs";
+import { readFullMenu } from "@newworld/orders/menu";
 
 type Allergen = "peanut" | "tree_nut" | "dairy" | "gluten" | "egg" | "soy" | "sesame" | "mustard" | "fish" | "shellfish";
 interface SeedDish { name: string; diet: "veg" | "egg" | "non_veg"; jain?: boolean; allergens: Allergen[]; available?: boolean; tags?: string[]; course?: string }
 const root = new URL("../../../", import.meta.url);
-const seed = JSON.parse(readFileSync(new URL("services/orders/seed/restaurants.json", root), "utf8")) as { restaurants: Array<{ name: string; dishes: SeedDish[] }> };
+// Round 27: the whole menu (restaurants.json plus the generated dishes).
+const seed = readFullMenu() as unknown as { restaurants: Array<{ name: string; dishes: SeedDish[] }> };
 
 const clean = (n: string) => n.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 const byName = new Map<string, SeedDish[]>();

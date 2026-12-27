@@ -49,7 +49,9 @@ function reviver(_k: string, v: unknown): unknown {
 }
 
 function fresh(): Backend {
-  const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers });
+  // Round 27: trustedSeed: scripts/build-pages.mjs validated this exact file (content-hash name) before
+  // writing it, so the page skips the full validation (most of a cold start at 112k dishes).
+  const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers, trustedSeed: true });
   return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {} }) };
 }
 

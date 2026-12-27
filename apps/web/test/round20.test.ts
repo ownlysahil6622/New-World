@@ -2,12 +2,13 @@
 //   node --test --experimental-strip-types apps/web/test/round20.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFullMenu } from "../../../services/orders/src/menu-gen/load.ts";
 import { categoryOf, contrast, hashId, TILE_INK, TILE_PALETTE, tileIcon, tileShade } from "../app/chat/swatch.ts";
 import { distance, restaurantView } from "../app/chat/rcard.ts";
 
 type Seed = { restaurants: Array<{ dishes: Array<{ id: string; name: string }> }> };
-const seed = JSON.parse(readFileSync(new URL("../../../services/orders/seed/restaurants.json", import.meta.url), "utf8")) as Seed;
+// Round 27: the whole menu, restaurants.json plus the generated dishes.
+const seed = readFullMenu() as unknown as Seed;
 const dishes = seed.restaurants.flatMap((r) => r.dishes);
 
 test("tile shade is deterministic per dish id and always from the palette", () => {

@@ -4,7 +4,7 @@
 // Also the "A treat" chip, which gave a biryani box with a sweet on the side. Real seed, Wed 19:30 IST, rules.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFullMenu } from "@newworld/orders/menu";
 import type { AgentReply, Dish, OptionCard, OrdersService } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
 import { heavyWord, isLight, isLightSide, lightForm, lightLine, lightWhy } from "../src/light.ts";
@@ -81,7 +81,7 @@ test("light.ts: the reason says only what the checks proved, never calories", ()
 });
 
 test("light.ts on the seed: no biryani, pizza, thali or garlic bread is ever light; plenty is", () => {
-  const seed = JSON.parse(readFileSync(new URL("../../../services/orders/seed/restaurants.json", import.meta.url), "utf8")) as { restaurants: Array<{ dishes: Dish[] }> };
+  const seed = readFullMenu() as unknown as { restaurants: Array<{ dishes: Dish[] }> };
   const all = seed.restaurants.flatMap((r) => r.dishes);
   const light = all.filter((d) => isLight(d));
   assert.ok(light.length > 400, `light dishes: ${light.length}`);
