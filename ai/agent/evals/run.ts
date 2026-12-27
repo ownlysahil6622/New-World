@@ -171,7 +171,7 @@ if (askMode === "both") {
   process.exit(0);
 }
 const askModel26 = askMode === "model" ? await (await import("../src/model/node.ts")).loadAskModelFromDir() : undefined;
-const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAULT_NOW_MS), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}), ...(askModel26 ? { askModel: () => askModel26 } : {}) });
+const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAULT_NOW_MS), onTurn: (l) => logs.push(l), ...(mock ? { client: mockClaude(rulesLikeHandler).client } : {}), ...(askModel26 ? { askModel: () => askModel26, readerBudgetMs: Number(flag("reader-ms") ?? Infinity) } : {}) });
 
 // Round 26: the tempting set. Each message comes right after an offer; no message may open a bill. Prints a count.
 if (isFalseYes) {

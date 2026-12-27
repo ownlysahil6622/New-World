@@ -65,7 +65,8 @@ test(`50 fixed messages read the same as the saved outputs`, async () => {
   for (const m of MESSAGES) assert.deepEqual(got[m], want.outputs[m], m);
 });
 
-test("the reader is fast: p95 under 150 ms per message in Node, one thread", async () => {
+// Review (Carmack): a wall-clock gate flakes under a loaded test run; it runs with NW_PERF=1 (npm run test:model).
+test("the reader is fast: p95 under 150 ms per message in Node, one thread", { skip: !process.env.NW_PERF }, async () => {
   const ms: number[] = [];
   for (let i = 0; i < 60; i++) {
     const t0 = performance.now();
@@ -143,6 +144,22 @@ test("a slow reader: the turn uses rules; after 3 slow turns it is off for the c
   assert.deepEqual(replies.map(strip), (await chat(lines)).replies.map(strip));
   assert.deepEqual(logs.map((l) => (l.reader as { status: string }).status), ["slow", "slow", "slow", "off", "off"]);
   assert.equal(calls, 3);
+});
+
+test("a reader whose own clock is over budget is slow (one-thread WASM blocks the timer in the browser)", async () => {
+  const late = fakeModel(async () => ({ ...yesTo(), ms: 400 }));
+  const lines = ["veg burger", "zaroor bhai jaldi", "cheaper", "momos"];
+  const { replies, logs } = await chat(lines, () => late);
+  assert.deepEqual(replies.map(strip), (await chat(lines)).replies.map(strip));
+  assert.deepEqual(logs.map((l) => (l.reader as { status: string }).status), ["slow", "slow", "slow", "off"]);
+});
+
+test("a reader yes with a place word is never a yes to the hero card", async () => {
+  const always = () => fakeModel(async () => yesTo());
+  for (const t of ["yes the 2nd one", "haan dusra wala"]) {
+    const r = await chat(["veg burger", t], always);
+    assert.ok(!(r.logs[1]!.reader as { yes?: boolean }).yes, `no reader yes for "${t}"`);
+  }
 });
 
 test("a reader yes opens the bill only with a live offer, no '?', no NOT_YES veto, and no constraint in the message", async () => {

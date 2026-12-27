@@ -391,7 +391,8 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
     const two = m[1]!;
     const w = FOOD2.test(two) ? FOOD2.exec(two)![0] : FOOD.test(two.split(" ")[0]!) ? one(two.split(" ")[0]!) : undefined;
     // Round 26: "that's not mutton, I said mutton": the food is insisted on, not refused.
-    if (w && new RegExp(`\\b(?:i said|i asked for|i wanted|i want|said|want|need|only|sirf|bola tha|chahiye) (?:a |an |the |some )?${w}(?:e?s)?\\b`).test(t)) continue;
+    // Review (Carmack): never "i dont want chicken" or "only egg free": those refuse it again.
+    if (w && new RegExp(`(?<!\\b(?:dont|don t|do not|not|never|nahi|no) )\\b(?:i said|i asked for|i wanted|i want|said|want|need|only|sirf|bola tha|chahiye) (?:a |an |the |some )?${w}(?:e?s)?\\b(?! free)`).test(t.replace(/\b(?:i |we )(?=(?:dont|don t|do not|never) )/g, ""))) continue;
     if (w && !ex.has(w)) {
       ex.add(w);
       ops.push({ op: "add", key: "exclude", value: w });
@@ -419,7 +420,8 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
   }
   if (ask.dish && ask.exclude) ask.dish = ask.dish.filter((d) => !ask.exclude!.includes(d));
   // Round 26: wanting onion or garlic ("add some onions, Jain burger doesn't have onion") is the opposite of a Jain ask.
-  if (ask.jain && /\b(?:add|with|want|wants|need|like|extra|some)\b(?: [a-z]+){0,3} (?:onions?|garlic|pyaz|pyaaz|lehsun)\b/.test(t) && !/\b(?:no|without|bina|nahi) (?:onions?|garlic|pyaz|pyaaz|lehsun)\b/.test(t)) {
+  // Review (Carmack): any refused onion ("i dont want onion", "free of garlic", "onion nahi") keeps Jain: only tighten.
+  if (ask.jain && /\b(?:add|with|want|wants|need|like|extra|some)\b(?: [a-z]+){0,3} (?:onions?|garlic|pyaz|pyaaz|lehsun)\b/.test(t) && !alliumRefused(t)) {
     delete ask.jain;
     const i = ops.findIndex((o) => o.key === "jain");
     if (i >= 0) ops.splice(i, 1);
@@ -589,6 +591,17 @@ export function sayValue(key: AskKey, f: CardFacts): string {
 export function metLine(ask: Ask, f: CardFacts): string | undefined {
   if (ask.minRating !== undefined && f.rating !== undefined) return `Rated ${f.rating} (sample data).`;
   return undefined;
+}
+
+/**
+ * Review (Carmack, round 26): onion or garlic is turned down somewhere in these words ("no onion", "i dont want
+ * onion", "free of garlic", "zero onion", "onion nahi", "onion free"). Words as tokens() or voice.ts words() give them.
+ */
+export function alliumRefused(t: string): boolean {
+  const a = "(?:onions?|garlic|pyaz|pyaaz|lehsun|lahsun)";
+  // "Jain burger does not have onion" gives the reason Jain is not wanted: it refuses nothing.
+  t = t.replace(new RegExp(`\\bjain\\b(?: [a-z]+){0,2} (?:(?:doesnt|doesn t|does not|dont|don t|do not|wont|won t|will not) (?:have|has|contain|contains|come with|use|include)|has no|have no|is without|comes without)(?: [a-z]+){0,2} ${a}\\b`, "g"), " ");
+  return new RegExp(`\\b(?:no|not|without|bina|nahi|nahin|dont|don t|do not|zero|skip|avoid|minus|hold|free of|free from)\\b(?: [a-z]+){0,3} ${a}\\b`).test(t) || new RegExp(`\\b${a} (?:free|nahi|nahin|mat|na|bina|not)\\b`).test(t);
 }
 
 // ---------------------------------------------------------------------------

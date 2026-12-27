@@ -83,8 +83,11 @@ export function isAffirm(raw: string): boolean {
 /** Round 26: the rules' NOT_YES veto, for the on-phone reader's yes ("haan but cheaper" is never a yes). */
 export function vetoYes(raw: string): boolean {
   const t = words20(raw);
-  return /\?/.test(raw) || NOT_YES.test(t) || NOT_LIKE.test(t) || ASKING.test(t);
+  // Review (Carmack): a place word ("yes the 2nd one", "haan dusra wala") is a pick, never the reader's yes to the hero.
+  return /\?/.test(raw) || NOT_YES.test(t) || NOT_LIKE.test(t) || ASKING.test(t) || PLACE.test(t);
 }
+
+const PLACE = /\b(?:1st|2nd|3rd|top|middle|bottom|pehla|pehli|pehle|dusra|dusri|doosra|doosri|teesra|teesri|tisra|aakhri|akhri|two|three|1|2|3)\b/;
 
 /** A question without its "?" ("do you think it's good", "is that fine"): never a yes from the reader. */
 const ASKING = /^(?:(?:ok|okay|so|and|hmm|but)\s+)*(?:is|are|was|were|do|does|did|should|shall|would|could|can|will|am|has|have) (?:it|this|that|these|those|they|i|we|you|u|there|the)\b|\b(?:you think|u think|think so|any good|worth it)\b|\b(?:just (?:one|1)|(?:give|show|get) me (?:one|1|a|an|any|some|more))\b|\b(?:hi|hello|hey|hii+|namaste|again|love|loved|like|liked|continue|lets continue)\b/;

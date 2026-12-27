@@ -98,6 +98,9 @@ export async function loadAskModel(src: { manifest: Manifest; model: Uint8Array;
       };
     },
   };
+  // Review (Carmack): one warm-up pass at load, so the customer's first message is not the slow cold run
+  // (and a model that cannot run at all fails here, where the caller keeps rules on).
+  await model.read("hi", undefined, { cards: 0, offer: false, bill: false });
   return model;
 }
 

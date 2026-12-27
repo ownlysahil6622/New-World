@@ -122,6 +122,8 @@ export interface CreateAgentOptions {
    * It only feeds understanding; rules answer every turn without it.
    */
   askModel?: () => AskModel | undefined;
+  /** Review (Carmack): the reader's time budget per turn (default 150 ms). Evals set it high so scores do not depend on machine load. */
+  readerBudgetMs?: number;
 }
 
 export class AgentError extends Error {
@@ -166,6 +168,9 @@ async function readerWithin(m: AskModel, text: string, ask: Parameters<AskModel[
     });
     const r = await Promise.race([m.read(text, ask, screen), slow]);
     if (r === "slow") return r;
+    // Review (Carmack): one-thread WASM runs on the caller's thread, so the timer above cannot fire while it
+    // computes (the browser's main thread). The reader's own clock is the real check: over budget is slow.
+    if (typeof r?.ms === "number" && r.ms > ms) return "slow";
     if (!r || typeof r.intent !== "string" || !Number.isFinite(r.intentP) || !Array.isArray(r.spans) || !r.flags) return "error";
     return r;
   } catch {
@@ -355,7 +360,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       c26.s26 ??= { slow: 0 };
       if (c26.s26.off) log26 = { status: "off" };
       else {
-        const r = await readerWithin(am26, inp.text, isStartFresh(inp.text) ? undefined : st25.ask, { cards: screenBefore.length, offer: !!lastOffer25, bill: !!voice(state).bill });
+        const r = await readerWithin(am26, inp.text, isStartFresh(inp.text) ? undefined : st25.ask, { cards: screenBefore.length, offer: !!lastOffer25, bill: !!voice(state).bill }, opts.readerBudgetMs ?? 150);
         if (r === "slow") {
           c26.s26.slow++;
           if (c26.s26.slow >= 3) c26.s26.off = true;

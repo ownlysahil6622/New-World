@@ -174,7 +174,8 @@ function negatedFood(t: string, lang: LanguageContext): string[] {
   // Round 26: "that's not mutton, I said mutton" insists on the food (the dish shown was the wrong one): no refusal.
   for (const w of [...out]) {
     const e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`\\b(?:i said|i asked for|i wanted|i want|i need|said|only|sirf|bola tha|chahiye tha) (?:a |an |the |some )?${e}\\b`).test(t)) out.splice(out.indexOf(w), 1);
+    // Review (Carmack): never "i dont want chicken" or "only egg free": those refuse it again.
+    if (new RegExp(`(?<!\\b(?:dont|don t|do not|not|never|nahi|no) )\\b(?:i said|i asked for|i wanted|i want|i need|said|only|sirf|bola tha|chahiye tha) (?:a |an |the |some )?${e}\\b(?! free)`).test(t.replace(/\b(?:i |we )(?=(?:dont|don t|do not|never) )/g, ""))) out.splice(out.indexOf(w), 1);
   }
   // Round 26: the Hindi order puts the "no" after the food: "fried rice cancel", "pyaaz hatao", "paneer nahi chahiye".
   for (let i = 1; i < toks.length; i++) {
@@ -185,7 +186,11 @@ function negatedFood(t: string, lang: LanguageContext): string[] {
       const two = toks.slice(i - span, i).join(" ");
       const f = foodWordsIn(two, lang).filter((k) => two.endsWith(k));
       if (f.length) {
-        out.push(f.sort((a, b) => b.length - a.length)[0]!);
+        const food = f.sort((a, b) => b.length - a.length)[0]!;
+        // Review (Carmack): "teekha paneer nahi, normal paneer chahiye" turns down one paneer, not paneer.
+        const later = toks.slice(i + 1).join(" ");
+        const e = food.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (!new RegExp(`\\b${e}\\b(?! (?:cancel|cancelled|hatao|hata|hatado|remove|drop|nahi|nai|mat|nako|vendam|beda)\\b)`).test(later)) out.push(food);
         break;
       }
     }
@@ -549,7 +554,7 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
     if (p.count > 1 && !out.people) out.people = p.count;
     // Round 26: "my parents and me", "for my sister and myself": the customer eats too.
     if (!out.people || out.people === p.count) {
-      if (/\b(?:and|aur|plus|n|with) (?:me|myself|main|mai|mere liye)\b|\bme (?:and|aur|plus|with) (?:my|mere|meri)\b/.test(t)) out.people = p.count + 1;
+      if (/\b(?:and|aur|plus|n|with) (?:me|myself|main(?! (?:course|dish|meal|thing|item))|mai|mere liye)\b|\bme (?:and|aur|plus|with) (?:my|mere|meri)\b/.test(t)) out.people = p.count + 1;
     }
   }
   // "my usual, and for my roommate too": one usual each.

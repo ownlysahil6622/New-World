@@ -11,7 +11,7 @@
     "eval": "node --experimental-strip-types --no-warnings evals/run.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "eval:live": "node --env-file=../../apps/web/.env.local --experimental-strip-types --no-warnings evals/run.ts --set holdout --mode claude",
-    "test:model": "node --test --experimental-strip-types --no-warnings test/model.test.ts"
+    "test:model": "NW_PERF=1 node --test --experimental-strip-types --no-warnings test/model.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

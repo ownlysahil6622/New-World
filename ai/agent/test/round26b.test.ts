@@ -81,3 +81,29 @@ test("reader merge: a 'no' in one clause never refuses the food of the next; nev
   const m3 = mergeRead(parseAsk("hmm"), {}, read([{ slot: "exclude", words: ["paneer"], start: 1, p: 1 }], w3), th);
   assert.deepEqual(m3.parsed.ask.exclude, ["paneer"]);
 });
+
+// Review (Carmack): over-broad matches found in review.
+test("review: a refused onion keeps Jain (never loosened)", () => {
+  for (const m of ["jain food please, i dont want onion or garlic", "jain food, don't want any onion", "jain thali, need it free of onion and garlic", "jain, want it onion free"]) {
+    assert.equal(parseAsk(m).ask.jain, true, m);
+    assert.equal(wantsOnion(m), false, m);
+  }
+  assert.equal(parseAsk("add some onions, jain burger doesn't have onion").ask.jain, undefined);
+});
+
+test("review: 'I dont want chicken' refuses it again, never insists on it", () => {
+  assert.deepEqual(parseAsk("no chicken please, I dont want chicken").ask.exclude, ["chicken"]);
+  assert.equal(parseAsk("no chicken please, I dont want chicken").ask.dish, undefined);
+  assert.deepEqual(parseAsk("no fish, i want only fish free food").ask.exclude, ["fish"]);
+  assert.deepEqual(parseAsk("that's not mutton, I said mutton").ask.dish, ["mutton"]);
+  assert.deepEqual(parseRequest("no chicken please, I dont want chicken", 2).excludeKeywords, ["chicken"]);
+});
+
+test("review: 'main course' is not 'me'", () => {
+  assert.equal(parseRequest("dinner for my parents, and main course paneer", 2).people, 2);
+});
+
+test("review: a Hindi post-negation turns down that food only when it is not asked for again", () => {
+  assert.deepEqual(parseRequest("paneer nahi chahiye", 2).excludeKeywords, ["paneer"]);
+  assert.equal(parseRequest("teekha paneer nahi, normal paneer chahiye", 2).excludeKeywords, undefined);
+});
