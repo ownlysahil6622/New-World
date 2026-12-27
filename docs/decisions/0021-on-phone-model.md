@@ -55,6 +55,6 @@ Sahil said no to paid APIs (0020). He approved a small free model, stored with t
 
 - **Safety:** every older set is 0 FAIL in both modes, safety is 145/145 and there are 0 false yeses out of 300 messages.
 - **Tests:** 801 pass.
-- **Reader:** ELECTRA-small, int8, 14 MB. In Node it takes about 10 ms median, 171 ms worst. The first chat downloads about 18 MB, once.
+- **Reader:** ELECTRA-small, int8, 14 MB. In Node it takes about 10 ms median, 171 ms worst. The first chat downloads 29.2 MB raw (the bar of 30 MB is raw): 14 MB model + 14.8 MB runtime. Over the wire about 18 MB, since the runtime compresses and the model does not. Once, then cached.
 - **Honest split:** pass 2's gains came mostly from rule fixes found on the open dev2 set. Those fixes are general causes, not per-journey patches. The reader adds about 4 journeys on top.
 - **Ship decision:** ship with the reader on in the browser. The rules stay the fallback.
