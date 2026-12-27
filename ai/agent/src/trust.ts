@@ -332,9 +332,11 @@ export type RankBy = "match" | "fastest" | "cheapest";
  * The same keys let the UI re-sort client-side (Cheapest = bill.grandTotalPaise, Fastest =
  * eta.maxMinutes, Top rated = social.rating) with no new request.
  */
-export function rankOptions(cards: OptionCard[], by: RankBy = "match", asked?: (c: OptionCard) => number): OptionCard[] {
+export function rankOptions(cards: OptionCard[], by: RankBy = "match", asked?: (c: OptionCard) => number, leads?: (c: OptionCard) => number): OptionCard[] {
   // What was asked comes first: "butter chicken" puts Butter Chicken above a biryani you love.
   const fit = (c: OptionCard) => asked?.(c) ?? 0;
+  // Round 27: then today's proven favourites, ahead of new, thinly rated dishes that fit no better.
+  const lead = (c: OptionCard) => leads?.(c) ?? 1;
   const score = (c: OptionCard) => c.match?.score ?? 0;
   const rating = (c: OptionCard) => c.social?.rating ?? 0;
   const eta = (c: OptionCard) => c.eta.maxMinutes * 100 + c.eta.minMinutes;
@@ -343,6 +345,6 @@ export function rankOptions(cards: OptionCard[], by: RankBy = "match", asked?: (
   const keyed = [...cards];
   if (by === "fastest") keyed.sort((a, b) => eta(a) - eta(b) || score(b) - score(a) || price(a) - price(b));
   else if (by === "cheapest") keyed.sort((a, b) => price(a) - price(b) || score(b) - score(a) || eta(a) - eta(b));
-  else keyed.sort((a, b) => fit(b) - fit(a) || score(b) - score(a) || tie(a, b));
+  else keyed.sort((a, b) => fit(b) - fit(a) || lead(b) - lead(a) || score(b) - score(a) || tie(a, b));
   return keyed;
 }

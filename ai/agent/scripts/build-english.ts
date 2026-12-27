@@ -12,6 +12,7 @@
 // a real English word is never corrected. Re-run when the menu or the glossary grows.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { readFullMenu } from "@newworld/orders/menu";
 import { COMMON_WORDS, FOOD_ALIASES, PHRASES, SPELLINGS, VOCAB, DISH_FORMS } from "../src/language/lexicon.ts";
 import { INGREDIENT_WORDS } from "../src/language/ingredients.ts";
 import { editDistance, soundKey } from "../src/language/fuzzy.ts";
@@ -29,7 +30,8 @@ const KEEP_CORRECTABLE = new Set(
 // ---------------------------------------------------------------------------
 // Food vocabulary: menu words, lexicon, glossary
 // ---------------------------------------------------------------------------
-const seed = JSON.parse(readFileSync(new URL("services/orders/seed/restaurants.json", root), "utf8")) as {
+// Round 27: the whole menu (restaurants.json plus the generated dishes), so generated names are known words.
+const seed = readFullMenu() as unknown as {
   restaurants: Array<{ name: string; cuisines: string[]; menu?: Array<{ name: string; tags?: string[]; description?: string }>; dishes?: Array<{ name: string; tags?: string[] }> }>;
 };
 const menuTokens = new Set<string>();

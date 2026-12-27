@@ -4,9 +4,9 @@
 // UI is identical in both modes. No API key, no network: Claude mode is server-only.
 // Round 22: "@newworld/orders/core", not the package root, so the 12k-dish seed is not in this bundle:
 // the menu is fetched as JSON (./menu.ts) and the service built from it.
-import { createOrdersServiceFrom, expandSeed, seedCustomers, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders/core";
-import type { SeedRestaurantsFile } from "@newworld/orders/types";
-import { fetchMenu } from "./menu";
+import { composeMenu, createOrdersServiceFrom, expandSeed, prepareCatalogue, seedCustomers, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders/core";
+import type { SeedDish, SeedRestaurantsFile } from "@newworld/orders/types";
+import { fetchGeneratedMenuText, fetchMenu, generatedMenuUrl } from "./menu";
 import { createAgent, AgentError, loadAskModelFromUrl, type AskModel, type OrderingAgent } from "@newworld/agent";
 import type { ApiError, DoorAnswer, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
@@ -64,7 +64,9 @@ function reviver(_k: string, v: unknown): unknown {
 }
 
 function fresh(): Backend {
-  const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers });
+  // Round 27: trustedSeed: scripts/build-pages.mjs validated this exact file (content-hash name) before
+  // writing it, so the page skips the full validation (most of a cold start at 112k dishes).
+  const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers, trustedSeed: true });
   return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {}, askModel: () => reader }) };
 }
 
@@ -91,12 +93,156 @@ async function load(): Promise<Backend> {
   if (b) return b;
   return (loading ??= (async () => {
     try {
-      menu ??= expandSeed(await fetchMenu());
-      return loadNow();
+      if (!menu) {
+        menu = expandSeed(await fetchMenu());
+        mark("baseParsed");
+      }
+      // A browser that saved carts, chats or orders with generated dishes waits for them (the slower first
+      // reply of before), so nothing it saved points at a dish the service does not have yet.
+      if (!fullMenu && savedMentionsGenerated()) await loadGenerated().catch(() => {});
+      if (fullMenu) menu = fullMenu;
+      const ready = loadNow();
+      mark("serviceReady");
+      if (!fullMenu) scheduleGenerated();
+      return ready;
     } finally {
       loading = undefined;
     }
   })());
+}
+
+// ---------- Round 27: the 100k generated dishes, added after first paint ----------
+// The page builds its service from the base menu (12k dishes, ./menu.ts) and replies from it at once. Then,
+// off the critical path, it fetches the generated file (one kitchen per line), parses it a kitchen at a time
+// and indexes the whole menu in idle slices (never more than SLICE_MS of work in one go, so the UI never
+// freezes), and swaps it into the service in one step (extendMenu) when no call is running: between turns,
+// never during one. Until then searches see the base menu only; proven-first ranking leads with it anyway.
+// Node, the API routes and the evals load the whole menu up front, as before.
+
+/** Longest piece of background work between two chances for the page to paint or take input. */
+const SLICE_MS = 30;
+let fullMenu: SeedRestaurantsFile | undefined;
+let generatedLoading: Promise<void> | undefined;
+let inFlight = 0;
+
+/** Load timings for the round 27 measurements (performance.now() ms), read from the console as __nwMenu. */
+const times: Record<string, number> = {};
+function mark(k: string): void {
+  if (times[k] !== undefined) return;
+  times[k] = Math.round(performance.now());
+  const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+  if (heap) times[`${k}HeapMB`] = Math.round(heap / 1e6);
+  (globalThis as { __nwMenu?: unknown }).__nwMenu = { ...times, dishes: b?.orders.stats().dishes };
+}
+
+function savedMentionsGenerated(): boolean {
+  try {
+    return (localStorage.getItem(KEY) ?? "").includes("-r27-");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Next task, not throttled the way timers are (a background tab's setTimeout waits up to a second); input and
+ * paint still get their turn between two tasks.
+ */
+let channel: MessageChannel | undefined;
+const queue: Array<() => void> = [];
+function nextTask(f: () => void): void {
+  if (typeof MessageChannel === "undefined") return void setTimeout(f, 0);
+  if (!channel) {
+    channel = new MessageChannel();
+    channel.port1.onmessage = () => queue.shift()?.();
+  }
+  queue.push(f);
+  channel.port2.postMessage(0);
+}
+
+/** Runs a step generator in slices of at most SLICE_MS, yielding to the page between slices. */
+let longestSlice = 0;
+function inSlices<T>(g: Generator<void, T, void>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const step = () => {
+      const t0 = performance.now();
+      try {
+        for (;;) {
+          const r = g.next();
+          if (r.done) return resolve(r.value);
+          if (performance.now() - t0 >= SLICE_MS) break;
+        }
+      } catch (e) {
+        return reject(e);
+      } finally {
+        longestSlice = Math.max(longestSlice, Math.round(performance.now() - t0));
+        times.longestSliceMs = longestSlice;
+      }
+      nextTask(step);
+    };
+    nextTask(step);
+  });
+}
+
+function* parseGenerated(text: string, out: Record<string, SeedDish[]>): Generator<void, void, void> {
+  let at = text.indexOf("\n");
+  const head = JSON.parse(text.slice(0, at)) as { version?: number; kind?: string; dishes?: number };
+  if (head.version !== 1 || head.kind !== "generated") throw new Error("generated menu: unknown header");
+  let n = 0;
+  while (at < text.length - 1) {
+    yield;
+    const end = text.indexOf("\n", at + 1);
+    const line = text.slice(at + 1, end < 0 ? text.length : end);
+    at = end < 0 ? text.length : end;
+    if (!line) continue;
+    const k = expandSeed({ version: 1, restaurants: [JSON.parse(line)] } as unknown).restaurants[0]!;
+    out[k.id] = k.dishes;
+    n += k.dishes.length;
+  }
+  if (n !== head.dishes) throw new Error(`generated menu: ${n} dishes, header says ${head.dishes}`);
+}
+
+/** Fetches, parses and indexes the generated dishes; sets fullMenu. Once per page (again after a failure). */
+function loadGenerated(): Promise<void> {
+  if (fullMenu || !generatedMenuUrl()) return Promise.resolve();
+  return (generatedLoading ??= (async () => {
+    const text = await fetchGeneratedMenuText();
+    mark("genFetched");
+    const generated: Record<string, SeedDish[]> = {};
+    await inSlices(parseGenerated(text, generated));
+    mark("genParsed");
+    const whole = composeMenu(menu!, generated);
+    // Builds and keeps the catalogue core for `whole`, so extendMenu (and any reset) is then a quick swap.
+    await inSlices(prepareCatalogue(whole, seedCustomers, { trustedSeed: true }));
+    mark("genIndexed");
+    fullMenu = whole;
+    addGeneratedNow();
+  })().catch((e: unknown) => {
+    generatedLoading = undefined; // offline or a bad file: stay on the base menu, try again on a later load
+    console.warn("[browser backend] generated menu not added:", e);
+    throw e;
+  }));
+}
+
+function scheduleGenerated(): void {
+  // After first paint and the first reply's work: the next idle moment (or 1 s at the latest).
+  const start = () => void loadGenerated().catch(() => {});
+  const ric = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (ric) ric(start, { timeout: 1000 });
+  else setTimeout(start, 200);
+}
+
+/** Swaps the whole menu into the service, only when no /api call is running (so never mid-turn). */
+function addGeneratedNow(): void {
+  if (!fullMenu || !b || inFlight > 0) return;
+  if (menu === fullMenu) return;
+  try {
+    b.orders.extendMenu(fullMenu);
+    menu = fullMenu;
+    mark("genAdded");
+  } catch (e) {
+    fullMenu = undefined; // not a superset of what the service has (should not happen): stay on the base menu
+    console.warn("[browser backend] generated menu not added:", e);
+  }
 }
 
 function loadNow(): Backend {
@@ -253,8 +399,11 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
 
 /** Same contract as fetch('/api/...'): resolves with the JSON body, or throws BrowserApiError. */
 export async function browserCall(method: string, path: string, body: Body): Promise<unknown> {
+  addGeneratedNow(); // between calls only: a turn never sees the menu change under it
+  inFlight++;
   try {
     const res = await route(method, new URL(path, "http://local"), body);
+    if (/\/(chat|ready)\b/.test(path)) mark("firstReply");
     // A round trip through JSON, like the network: the UI never holds live service objects.
     return JSON.parse(JSON.stringify(res));
   } catch (e) {
@@ -266,6 +415,8 @@ export async function browserCall(method: string, path: string, body: Body): Pro
     console.error("[browser backend]", e);
     throw new BrowserApiError(500, "internal", "Something went wrong on our side.");
   } finally {
+    inFlight--;
     save();
+    addGeneratedNow();
   }
 }

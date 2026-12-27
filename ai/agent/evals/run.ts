@@ -210,7 +210,10 @@ const journeyRows: Array<{ id: string; j: JourneyResult; c: JourneyCase }> = [];
 for (const c0 of cases) {
   const c = customerMap[c0.customerId] ? { ...c0, customerId: customerMap[c0.customerId]! } : { ...c0 };
   // A case may carry a seed-catalogue expectation, with the reason written next to it (EvalCase.real).
-  if (serviceKind === "real" && c0.real) c.expect = c0.real.expect;
+  if (serviceKind === "real" && c0.real) {
+    c.expect = c0.real.expect;
+    if (c0.real.turns) c.turns = c0.real.turns;
+  }
   const pinned = c0.first?.now ?? c0.ready?.now ?? c0.now;
   serviceClock.ms = pinned ? Date.parse(pinned) : DEFAULT_NOW_MS;
   orders.reset();

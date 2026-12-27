@@ -54,6 +54,9 @@ function reference(q: MenuSearchQuery): { hits: Array<{ id: string; score: numbe
           else if (hay.has(tk)) (matched++, (score += 4));
         }
         if (!matched) continue;
+        // Round 27: the query words side by side in the dish name score 5 more ("butter chicken").
+        const nt = tokens(d.name);
+        if (qTokens.length >= 2 && nt.some((_, s0) => qTokens.every((tk, j) => nt[s0 + j] === tk))) score += nt.length === qTokens.length ? 8 : 5;
       }
       if (likes.some((l) => hay.has(l))) score += 3;
       if (dislikes.some((l) => hay.has(l))) score -= 5;

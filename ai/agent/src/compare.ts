@@ -158,7 +158,9 @@ export function compareReply(ctx: Ctx23, ask: CompareAsk): Turn23 | undefined {
       if (!c) return undefined;
       tools.state.lastOptionIds = [c.optionId];
       remember(tools, [c]);
-      return { reply: { text: `${why ? `${cap1(why)}, so ` : `I can't find ${missing} near you, so `}only the ${have.name} fits: ${rupees(c.bill.grandTotalPaise)} all in, ${c.eta.minMinutes}–${c.eta.maxMinutes} min.`, options: [c], pick: c.optionId, runnerUps: [], suggestions: ["Order it", "Show others"] }, own: true };
+      const lead = `${why ? `${cap1(why)}, so ` : `I can't find ${missing} near you, so `}only the ${have.name} fits`;
+      // Round 27: a pick is always said aloud too (no rupee sign in speech).
+      return { reply: { text: `${lead}: ${rupees(c.bill.grandTotalPaise)} all in, ${c.eta.minMinutes}–${c.eta.maxMinutes} min.`, spoken: `${lead}. Shall I open the bill for the ${have.name.replace(/ \([^)]*\)/g, "")}?`, options: [c], pick: c.optionId, runnerUps: [], suggestions: ["Order it", "Show others"] }, own: true };
     }
     const ca = cardOfDish(tools, da);
     const cb = cardOfDish(tools, db);

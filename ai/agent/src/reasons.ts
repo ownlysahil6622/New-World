@@ -76,7 +76,14 @@ export function formPool(tools: GuardedTools, form: string): Dish[] {
   if (near) {
     for (const k of near) for (const d of tools.kitchenMenu(k.id)) if (d.available && re.test(d.name) && isSafe(d, tools.customer, tools.state)) byId.set(d.id, d);
   } else {
-    for (const h of tools.searchByCourse({ text: form }, ALL_COURSES, false)) if (h.dish.available && re.test(h.dish.name)) byId.set(h.dish.id, h.dish);
+    // Round 27: only dishes rated by TOP_MIN_COUNT or more count for "top of N" (the one caller), so ask for those
+    // (the 1 lakh new dishes filled the nearest pages), split by spice when a course's page is full.
+    const q = { text: form, minRatingCount: TOP_MIN_COUNT, limit: 50 } as const;
+    for (const course of ALL_COURSES) {
+      const page = tools.peekMenu({ ...q, courses: [course] });
+      const pages = page.length >= 50 ? ([0, 1, 2, 3, 4] as const).map((s) => tools.peekMenu({ ...q, courses: [course], minSpice: s, maxSpice: s })) : [page];
+      for (const h of pages.flat()) if (h.dish.available && re.test(h.dish.name)) byId.set(h.dish.id, h.dish);
+    }
   }
   const out = [...byId.values()];
   m.set(form, out);

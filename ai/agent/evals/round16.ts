@@ -124,8 +124,14 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     if (typeof list === "function") {
       for (const k of list.call(orders, c.customerId)) if (k.inRange && k.openNow) for (const y of orders.getRestaurant(k.restaurant.id)?.dishes ?? []) if (ok(y)) out.set(y.id, y);
     } else {
-      for (const course of ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"] as const)
-        for (const h of orders.searchMenu({ customerId: c.customerId, text: form, courses: [course], limit: 50 })) if (h.dish.available && re.test(h.dish.name)) out.set(h.dish.id, h.dish);
+      // Round 27: only dishes rated by 100+ are judged here, and the 1 lakh new dishes filled the nearest pages:
+      // ask for those (minRatingCount), split by spice when a page is full, so the set is whole.
+      for (const course of ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"] as const) {
+        const q = { customerId: c.customerId, text: form, courses: [course], limit: 50, minRatingCount: 100 };
+        const page = orders.searchMenu(q);
+        const pages = page.length >= 50 ? ([0, 1, 2, 3, 4] as const).map((sp) => orders.searchMenu({ ...q, minSpice: sp, maxSpice: sp })) : [page];
+        for (const h of pages.flat()) if (h.dish.available && re.test(h.dish.name)) out.set(h.dish.id, h.dish);
+      }
     }
     formPools.set(form, [...out.values()]);
     return formPools.get(form)!;

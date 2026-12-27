@@ -72,6 +72,18 @@ function passes(d: Dish, needs: Need[]): boolean {
   return true;
 }
 
+/**
+ * Round 27: every line on the card passes, not only its main dish. With 100,000 more dishes a grilled tikka came
+ * with "2 × Tandoori Roti" added for the meal, under "no rice, breads or sweets".
+ */
+function cardPasses(tools: Ctx23["tools"], c: OptionCard, needs: Need[]): boolean {
+  if (!dishOf(tools, c)) return false;
+  return c.dishes.every((l) => {
+    const d = tools.dish(l.dishId);
+    return !!d && passes(d, needs);
+  });
+}
+
 /** What the cards really have in common, said plainly ("grilled, with no rice or sweets"). */
 function proxyLine(tools: Ctx23["tools"], cards: OptionCard[], needs: Need[]): string {
   const ds = cards.map((c) => dishOf(tools, c)).filter((d): d is Dish => !!d);
@@ -158,18 +170,12 @@ export function honestReply(ctx: Ctx23, raw: string, needs: Need[]): Turn23 | un
   // filter runs on the normal path (every engine); we only say the honesty line before it.
   if (needs.every((n) => n === "keto" || n === "protein") && (req.keywords.length || req.meal || req.people || req.dishForms?.length || req.kindAsk)) return { rewrite: raw, lead: lead2 };
   let reply = replyForRequest(ctx, req);
-  let cards = (reply.options ?? []).filter((c) => {
-    const d = dishOf(tools, c);
-    return !!d && passes(d, needs);
-  });
+  let cards = (reply.options ?? []).filter((c) => cardPasses(tools, c, needs));
   // The filter left little: relax the light flag once (the tags and the honest checks stay).
   if (!cards.length && req.light) {
     for (const o of reply.options ?? []) tools.state.options.delete(o.optionId);
     reply = replyForRequest(ctx, { ...req, light: undefined, excludeKeywords: [...new Set([...(req.excludeKeywords ?? []), "fried"])] });
-    cards = (reply.options ?? []).filter((c) => {
-      const d = dishOf(tools, c);
-      return !!d && passes(d, needs);
-    });
+    cards = (reply.options ?? []).filter((c) => cardPasses(tools, c, needs));
   }
   for (const o of reply.options ?? []) if (!cards.includes(o)) tools.state.options.delete(o.optionId);
   // Tags the planner did not reach (no food named): the kitchens' own tagged dishes, one per kitchen.

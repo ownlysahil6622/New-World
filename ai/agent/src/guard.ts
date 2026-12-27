@@ -244,7 +244,9 @@ export class GuardedTools {
 
   /** Round 15 review: identity of the menu behind these tools, for per-service caches (never the service itself). */
   cacheScope(): object {
-    return this.orders;
+    // Round 27: the page adds the generated dishes to the same service (extendMenu), so the menu's own identity.
+    const f = (this.orders as { menuScope?: () => object }).menuScope;
+    return typeof f === "function" ? f.call(this.orders) : this.orders;
   }
 
   /**
@@ -280,6 +282,27 @@ export class GuardedTools {
       return page.filter((h) => at.has(h.dish.course)).map((h, i) => [h, i] as const).sort((a, b) => at.get(a[0].dish.course)! - at.get(b[0].dish.course)! || a[1] - b[1]).map(([h]) => h);
     }
     return courses.flatMap((course) => this.search({ ...q, courses: [course], limit: 50 }, markSeen));
+  }
+
+  /**
+   * Round 27 (latency at 112k dishes): every dish of one kitchen this customer may eat, in menu order, from one
+   * kitchenMenu call (the same filters as searchMenu with no text; the safety filter below still runs). Undefined
+   * when the service has no kitchenMenu: the caller keeps the search-by-name way.
+   */
+  safeKitchenMenu(restaurantId: string, q: { diet?: Diet; excludeAllergens?: Allergen[] } = {}): DishHit[] | undefined {
+    const fn = (this.orders as { kitchenMenu?: (q: Record<string, unknown>) => DishHit[] }).kitchenMenu;
+    if (typeof fn !== "function") return undefined;
+    const f = this.finalQuery(q);
+    const hits = fn.call(this.orders, { customerId: f.customerId, restaurantId, diet: f.diet, excludeAllergens: f.excludeAllergens, ...(f.excludeDishIds ? { excludeDishIds: f.excludeDishIds } : {}) });
+    const km = kmMemo(this.orders, this.customer.id);
+    const safe: DishHit[] = [];
+    for (const h of hits) {
+      km.set(h.restaurant.id, h.distanceKm);
+      if (!isSafe(h.dish, this.customer, this.state) || this.avoided(h.dish.id)) continue;
+      this.state.seenDishIds.add(h.dish.id);
+      safe.push(h);
+    }
+    return safe;
   }
 
   /** Round 22: a turned-down dish stays hidden unless asked for by name this turn. */

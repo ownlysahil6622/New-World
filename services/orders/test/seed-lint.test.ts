@@ -8,13 +8,12 @@
 // Under-declaring is the bug this test exists to catch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import type { Allergen, SeedDish, SeedRestaurantsFile } from "../src/types.ts";
 import { lightTagProblems } from "../src/seed.ts";
+import { readFullMenu } from "../src/menu-gen/load.ts";
 
-const file = JSON.parse(
-  readFileSync(new URL("../seed/restaurants.json", import.meta.url), "utf8"),
-) as SeedRestaurantsFile;
+// Round 27: the whole menu, restaurants.json plus the generated dishes.
+const file: SeedRestaurantsFile = readFullMenu();
 
 const dishes: Array<{ r: string; d: SeedDish }> = file.restaurants.flatMap((r) =>
   r.dishes.map((d) => ({ r: r.id, d })),

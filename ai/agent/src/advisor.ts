@@ -719,6 +719,8 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
     }
     // What every card is ("These are veg, under ₹200") only when the acknowledgement did not just say it.
     let sum = ackSaid ? "" : summaryOf(ctx, cards, reply.text);
+    // Round 27: "Same 5 as before." never repeats what every card is when the last answer just said it (0011 R5).
+    if (again && sum && prevText.includes(sum)) sum = "";
     // Round 18 review: "Here are 5 veg burgers." rather than "Here are 5 burgers. ... These are veg."
     if (asked && countNoun && head.includes(` ${countNoun}`) && sum) {
       const m = /^(These are|It's) (.+)\.$/.exec(sum);

@@ -3,12 +3,13 @@
 //   node --test --experimental-strip-types apps/web/test/tiles-art.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFullMenu } from "../../../services/orders/src/menu-gen/load.ts";
 import { chooseArt, dietOf, familyFor, proteinsOf, type Diet } from "../app/chat/art.ts";
 
 type SeedDish = { name: string; diet: Diet };
 type Seed = { restaurants: Array<{ name: string; cuisines: string[]; dishes: SeedDish[] }> };
-const seed = JSON.parse(readFileSync(new URL("../../../services/orders/seed/restaurants.json", import.meta.url), "utf8")) as Seed;
+// Round 27: the whole menu, restaurants.json plus the generated dishes.
+const seed = readFullMenu() as unknown as Seed;
 const dishes = seed.restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, cuisines: r.cuisines, restaurant: r.name })));
 
 test("the seed has the full menu", () => {

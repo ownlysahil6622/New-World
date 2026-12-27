@@ -3,6 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   ALLERGENS,
+  baseRestaurants,
   OrdersError,
   SeedValidationError,
   computeBill,
@@ -48,7 +49,7 @@ function assertBillInvariant(b: Bill) {
     assert.equal(v % 100, 0, `not whole rupees: ${v} paise`);
 }
 
-const allSeedDishes = seedRestaurants.restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, restaurantId: r.id })));
+const allSeedDishes = baseRestaurants.restaurants.flatMap((r) => r.dishes.map((d) => ({ ...d, restaurantId: r.id })));
 const COURSES: Course[] = ["starter", "main", "bread", "rice", "side", "dessert", "drink", "combo"];
 const TEXTS = [undefined, "biryani", "chicken", "paneer", "dosa", "dinner", "sweet", "noodles", "prawn", "fish", "nut", "peanut", "egg", "jain", "comfort"];
 
@@ -57,7 +58,7 @@ describe("seed", () => {
   test("the bundled seed is valid", () => {
     assert.deepEqual(validateSeed(seedRestaurants, seedCustomers), []);
     const { svc } = setup();
-    assert.deepEqual(svc.stats(), { restaurants: 148, dishes: 12203 });
+    assert.deepEqual(svc.stats(), { restaurants: 148, dishes: 112203 }); // round 27: 12,203 + 100,000 generated
     assert.ok(svc.getCustomer("cus_demo"), "default UI customer exists");
     assert.ok(svc.getCustomer("cus_demo2"));
   });

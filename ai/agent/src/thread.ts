@@ -1207,6 +1207,16 @@ export function startFresh(tools: GuardedTools): AgentReply {
   st.lastClose = undefined;
   st.lastDismissal = undefined;
   st.tweaksSpent = [];
+  // Round 27: the ✕ also ends what was asked for (rating, budget, dish) and any open offer, so nothing carries
+  // into the new request. Diet stays: it only ever tightens.
+  const s24 = (st as { s24?: { ask?: object; offer?: unknown; pick?: unknown; lastOffer?: unknown; spiceNum?: boolean } }).s24;
+  if (s24) {
+    s24.ask = {};
+    s24.offer = undefined;
+    s24.pick = undefined;
+    s24.lastOffer = undefined;
+    s24.spiceNum = undefined;
+  }
   return { text: "Fresh start. What are you hungry for?", suggestions: ["Something light", "Biryani", "Surprise me"], thread: null };
 }
 

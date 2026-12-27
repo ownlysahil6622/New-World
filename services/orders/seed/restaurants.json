@@ -29,19 +29,19 @@
           "dishId": "dsh_tt-r22-benne-rava-dosa",
           "name": "Kiran M.",
           "stars": 5,
-          "text": "The Benne Rava Dosa was lacy with crisp holes, nicely done. Tastes homemade in the best way."
+          "text": "Butter on the Benne Rava Dosa was generous, very Davangere. Lovely food, lovely packing."
         },
         {
           "dishId": "dsh_tt-r22-jain-ghee-roast-set-dosa",
           "name": "Tanvi K.",
           "stars": 4,
-          "text": "The Jain Ghee Roast Set Dosa were spongy and soaked up the chutney. A little smaller than I expected."
+          "text": "The Jain Ghee Roast Set Dosa were spongy and soaked up the chutney. Could have used a little more seasoning."
         },
         {
           "dishId": "dsh_tt-r22-benne-podi-paper-dosa",
           "name": "Arjun G.",
           "stars": 4,
-          "text": "Butter on the Benne Podi Paper Dosa was generous, very Davangere. Arrived twenty minutes late due to rain."
+          "text": "Podi on the Benne Podi Paper Dosa was coarse and smoky, good with ghee. A notch too spicy for me."
         }
       ],
       "dishes": [
@@ -4324,7 +4324,8 @@
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "rice",
@@ -4864,6 +4865,7 @@
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "peanut",
             "sesame"
           ],
@@ -10586,7 +10588,8 @@
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -28740,14 +28743,16 @@
       "dishes": [
         {
           "id": "dsh_ll-green-curry-veg",
-          "name": "Thai Green Curry (Veg)",
-          "description": "Vegetables and tofu in green curry with coconut milk and Thai basil. Vegetarian curry paste.",
+          "name": "Thai Green Curry (Tofu)",
+          "description": "Vegetables and tofu in green curry with coconut milk and Thai basil. The paste has shrimp paste and fish sauce.",
           "priceRupees": 340,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -28757,7 +28762,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Thai Green Curry (Veg)",
+            "alt": "Thai Green Curry (Tofu)",
             "url": "/dishes/d_ll_green_curry_veg.jpg"
           },
           "available": true,
@@ -28849,15 +28854,17 @@
         },
         {
           "id": "dsh_ll-pad-thai-veg",
-          "name": "Pad Thai (Veg)",
-          "description": "Rice noodles with tofu, bean sprouts, tamarind and crushed peanuts. Made eggless.",
+          "name": "Pad Thai (Tofu)",
+          "description": "Rice noodles with tofu, bean sprouts, tamarind and crushed peanuts. Made eggless. With fish sauce and dried shrimp.",
           "priceRupees": 320,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -28867,7 +28874,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Pad Thai (Veg)",
+            "alt": "Pad Thai (Tofu)",
             "url": "/dishes/d_ll_pad_thai_veg.jpg"
           },
           "available": true,
@@ -28937,14 +28944,16 @@
         },
         {
           "id": "dsh_ll-tom-yum-veg",
-          "name": "Tom Yum Soup (Veg)",
-          "description": "Hot and sour lemongrass soup with mushrooms. Light but properly spicy.",
+          "name": "Tom Yum Soup (Mushroom)",
+          "description": "Hot and sour lemongrass soup with mushrooms. Light but properly spicy. The paste has shrimp paste and fish sauce.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "starter",
@@ -28954,7 +28963,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Tom Yum Soup (Veg)",
+            "alt": "Tom Yum Soup (Mushroom)",
             "url": "/dishes/d_ll_tom_yum_veg.jpg"
           },
           "available": true,
@@ -28992,14 +29001,16 @@
         },
         {
           "id": "dsh_ll-papaya-salad",
-          "name": "Som Tam (Veg)",
-          "description": "Raw papaya, tomato and long beans pounded with lime and chilli. Peanuts on top.",
+          "name": "Som Tam",
+          "description": "Raw papaya, tomato and long beans pounded with lime and chilli. Peanuts on top. With fish sauce and dried shrimp.",
           "priceRupees": 240,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "peanut"
+            "peanut",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "starter",
@@ -29009,7 +29020,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Som Tam (Veg)",
+            "alt": "Som Tam",
             "url": "/dishes/d_ll_papaya_salad.jpg"
           },
           "available": true,
@@ -43354,13 +43365,13 @@
           "dishId": "dsh_sbr-chhana-kofta-biryani",
           "name": "Sneha I.",
           "stars": 4,
-          "text": "The Chhana Kofta Biryani went perfectly with a cold drink. Tasty but a bit monotonous after half."
+          "text": "The Chhana Kofta Biryani went perfectly with a cold drink. Nice, though I prefer eating it at the shop."
         },
         {
           "dishId": "dsh_sbr-veg-biryani-combo-for-two",
           "name": "Suresh A.",
           "stars": 4,
-          "text": "Biryani in the Veg Biryani Combo for Two was the star, nicely layered. Took fifteen minutes longer than shown."
+          "text": "Biryani in the Veg Biryani Combo for Two was the star, nicely layered. Packaging could be sturdier."
         }
       ],
       "dishes": [
@@ -44987,19 +44998,19 @@
           "dishId": "dsh_sgd-mushroom-xacuti",
           "name": "Kiran P.",
           "stars": 3,
-          "text": "The roasted coconut and poppy seed masala in the Mushroom Xacuti was really aromatic. Bas theek tha, nothing more."
+          "text": "The roasted coconut and poppy seed masala in the Mushroom Xacuti was really aromatic. Arrived cold and a bit soggy."
         },
         {
           "dishId": "dsh_sgd-khatkhatem",
           "name": "Bhavana C.",
           "stars": 4,
-          "text": "The Khatkhatem beat the canteen near my office easily. Arrived only lukewarm, flavour made up for it."
+          "text": "The Khatkhatem was nicely seasoned. A little smaller than I expected."
         },
         {
           "dishId": "dsh_sgd-ros-omelette",
           "name": "Nandini G.",
           "stars": 4,
-          "text": "The Ros Omelette was well portioned for breakfast. Delivery took a little longer on a Friday."
+          "text": "The Ros Omelette made a lazy Sunday morning better. Fine for a weekday, not special."
         }
       ],
       "dishes": [
@@ -50721,6 +50732,7 @@
           "jain": true,
           "spiceLevel": 1,
           "allergens": [
+            "dairy",
             "sesame",
             "mustard"
           ],
@@ -61723,19 +61735,19 @@
           "dishId": "dsh_ynb-r22-corn-and-cheese-jhol-momos-6-pcs",
           "name": "Sneha B.",
           "stars": 5,
-          "text": "Cheese in the Corn and Cheese Jhol Momos oozed out with every bite. Five stars, no notes."
+          "text": "The Corn and Cheese Jhol Momos had a homely, careful taste. Tasted the same as my last order, consistent."
         },
         {
           "dishId": "dsh_ynb-r22-mushroom-chilli-momos-12-pcs",
           "name": "Kiran J.",
           "stars": 4,
-          "text": "The Mushroom Chilli Momos was so good I reordered the next day. Delivery partner struggled to find my building."
+          "text": "The gravy with the Mushroom Chilli Momos was well balanced. Lid was loose, small spill in the bag."
         },
         {
           "dishId": "dsh_ynb-r22-pork-jhol-momos-6-pcs",
           "name": "Nikhil R.",
           "stars": 4,
-          "text": "The Pork Jhol Momos is my Friday treat now. Would be perfect with a little more care on packing."
+          "text": "Shared the Pork Jhol Momos with my brother, we both liked it. Good taste, a little long on the wait."
         }
       ],
       "dishes": [
@@ -71444,13 +71456,13 @@
           "dishId": "dsh_spc-chicken-bulgogi-burger",
           "name": "Imran A.",
           "stars": 5,
-          "text": "The Chicken Bulgogi Burger had a good amount of filling. Fresh and tasty, no complaints."
+          "text": "The Chicken Bulgogi Burger was proper food. Fresh and tasty, no complaints."
         },
         {
           "dishId": "dsh_spc-tteokbokki-burger",
           "name": "Rahul C.",
           "stars": 4,
-          "text": "The Tteokbokki Burger is a sensible weekday order. Arrived a bit jumbled in the box."
+          "text": "The Tteokbokki Burger is good enough to order twice a week. Enjoyed it, not quite top-tier yet."
         }
       ],
       "dishes": [
@@ -72086,20 +72098,23 @@
         },
         {
           "id": "dsh_spc-vegan-kimchi-small-jar",
-          "name": "Vegan Kimchi (Small Jar)",
-          "description": "House kimchi with napa cabbage, gochugaru, kelp and salt. Fully vegetarian.",
+          "name": "Napa Kimchi (Small Jar)",
+          "description": "House kimchi with napa cabbage, gochugaru, kelp and salt. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
-          "allergens": [],
+          "allergens": [
+            "fish",
+            "shellfish"
+          ],
           "serves": 1,
           "course": "side",
           "kind": "other",
           "tags": [],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Kimchi (Small Jar)"
+            "alt": "Napa Kimchi (Small Jar)"
           },
           "available": true,
           "portion": "200 g",
@@ -72250,7 +72265,7 @@
         {
           "id": "dsh_spc-chicken-bulgogi-burger",
           "name": "Chicken Bulgogi Burger",
-          "description": "Soy-and-pear marinated grilled chicken with sesame, vegan kimchi slaw and gochujang mayo in a toasted bun.",
+          "description": "Soy-and-pear marinated grilled chicken with sesame, kimchi slaw and gochujang mayo in a toasted bun. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 320,
           "diet": "non_veg",
           "jain": false,
@@ -72259,7 +72274,9 @@
             "gluten",
             "egg",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -72287,6 +72304,7 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
+            "egg",
             "soy",
             "sesame"
           ],
@@ -72338,7 +72356,7 @@
         {
           "id": "dsh_spc-pork-bulgogi-burger",
           "name": "Pork Bulgogi Burger",
-          "description": "Thin-sliced pork bulgogi, caramelised onion, vegan kimchi and sesame in a toasted bun.",
+          "description": "Thin-sliced pork bulgogi, caramelised onion, kimchi and sesame in a toasted bun. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 380,
           "diet": "non_veg",
           "jain": false,
@@ -72346,7 +72364,9 @@
           "allergens": [
             "gluten",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -72405,6 +72425,7 @@
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy",
             "sesame"
           ],
@@ -72427,16 +72448,18 @@
         {
           "id": "dsh_spc-kimchi-egg-burger",
           "name": "Kimchi Egg Burger",
-          "description": "Fried egg, stir-fried vegan kimchi, cheese and gochujang mayo in a toasted bun.",
+          "description": "Fried egg, stir-fried kimchi, cheese and gochujang mayo in a toasted bun. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 240,
-          "diet": "egg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "dairy",
             "egg",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -72540,15 +72563,17 @@
         {
           "id": "dsh_spc-tofu-bulgogi-burger",
           "name": "Tofu Bulgogi Burger",
-          "description": "Pan-seared tofu in bulgogi marinade, vegan kimchi slaw and lettuce in a toasted bun. Vegan.",
+          "description": "Pan-seared tofu in bulgogi marinade, kimchi slaw and lettuce in a toasted bun. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 260,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -73349,15 +73374,17 @@
         {
           "id": "dsh_hlb-green-papaya-salad",
           "name": "Green Papaya Salad",
-          "description": "Shredded raw papaya with herbs, peanuts and lime-soy dressing.",
+          "description": "Shredded raw papaya with herbs, peanuts and lime-soy dressing. With fish sauce and dried shrimp.",
           "priceRupees": 240,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "starter",
@@ -73651,13 +73678,13 @@
           "dishId": "dsh_zac-r22-grilled-chicken-quinoa-salad-large",
           "name": "Asha V.",
           "stars": 5,
-          "text": "Neat little meal, the Grilled Chicken Quinoa Salad was enough for lunch. Kitchen clearly knows what it is doing."
+          "text": "Solid Grilled Chicken Quinoa Salad for the money. Couldn't ask for more."
         },
         {
           "dishId": "dsh_zac-shish-taouk-burger",
           "name": "Harish M.",
           "stars": 4,
-          "text": "The Shish Taouk Burger tasted freshly cooked, not reheated. Bread went a bit chewy on the way."
+          "text": "Soft bread, good Shish Taouk Burger. Thoda kam tha quantity, otherwise accha."
         }
       ],
       "dishes": [
@@ -76979,13 +77006,13 @@
           "dishId": "dsh_snb-korean-fried-chicken-burger",
           "name": "Farah J.",
           "stars": 4,
-          "text": "The Korean Fried Chicken Burger is now my go-to cheap dinner. Nice, though I wanted a bit more of everything."
+          "text": "The Korean Fried Chicken Burger stayed crisp on the way. Tasty, just not filling enough for dinner."
         },
         {
           "dishId": "dsh_snb-egg-and-cheese-burger",
           "name": "Divya I.",
           "stars": 3,
-          "text": "The fried egg in the Egg and Cheese Burger was messy but good. Portion was small for what I paid."
+          "text": "The fried egg in the Egg and Cheese Burger was messy but good. Bas theek tha, nothing more."
         }
       ],
       "dishes": [
@@ -77828,6 +77855,7 @@
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy",
             "sesame"
           ],
@@ -77914,7 +77942,8 @@
           "spiceLevel": 2,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "main",
@@ -78937,19 +78966,19 @@
           "dishId": "dsh_stt-r22-tuna-millet-salad",
           "name": "Manoj H.",
           "stars": 4,
-          "text": "Solid Tuna Millet Salad for the money. Enjoyed it, though I prefer the weekend batch."
+          "text": "The Tuna Millet Salad is my Friday treat now. Arrived a bit jumbled in the box."
         },
         {
           "dishId": "dsh_stt-bombay-masala-toast",
           "name": "Harish R.",
           "stars": 5,
-          "text": "The Bombay Masala Toast was buttery and toasted golden. Will order this for guests next time."
+          "text": "Generous butter on the Bombay Masala Toast, like an old Irani cafe. Better than most places in Koramangala."
         },
         {
           "dishId": "dsh_stt-r22-grilled-halloumi-baby-spinach-salad-large",
           "name": "Lakshmi H.",
           "stars": 3,
-          "text": "The Grilled Halloumi Baby Spinach Salad was fresh and neatly done. Bland for my taste, though packing was good."
+          "text": "Good Grilled Halloumi Baby Spinach Salad for a quick lunch at my desk. Felt reheated, not freshly made."
         }
       ],
       "dishes": [
@@ -88840,14 +88869,15 @@
         {
           "id": "dsh_gri-bubble-waffle-cone",
           "name": "Bubble Waffle Cone",
-          "description": "Eggless Hong Kong-style bubble waffle with ice cream and toppings.",
+          "description": "Hong Kong-style bubble waffle with ice cream and toppings.",
           "priceRupees": 260,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -93114,14 +93144,15 @@
         {
           "id": "dsh_csc-r22-strawberry-ice-cream-cone",
           "name": "Strawberry Ice Cream Cone",
-          "description": "One scoop of fresh strawberry ice cream with fruit pieces, in an eggless waffle cone.",
+          "description": "One scoop of fresh strawberry ice cream with fruit pieces, in a waffle cone made with egg.",
           "priceRupees": 140,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -93334,14 +93365,15 @@
         },
         {
           "id": "dsh_csc-r22-vegan-dark-chocolate-frozen-dessert-cone",
-          "name": "Vegan Dark Chocolate Frozen Dessert Cone",
-          "description": "Dark Chocolate frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Dark Chocolate Frozen Dessert Cone",
+          "description": "Dark Chocolate frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -93349,11 +93381,11 @@
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Dark Chocolate Frozen Dessert Cone"
+            "alt": "Dairy-free Dark Chocolate Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -93505,14 +93537,15 @@
         {
           "id": "dsh_csc-r22-hazelnut-ice-cream-cone",
           "name": "Hazelnut Ice Cream Cone",
-          "description": "One scoop of roasted hazelnut ice cream, in an eggless waffle cone.",
+          "description": "One scoop of roasted hazelnut ice cream, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -93648,14 +93681,15 @@
         {
           "id": "dsh_csc-r22-pista-ice-cream-cone",
           "name": "Pista Ice Cream Cone",
-          "description": "One scoop of pistachio ice cream with roasted pistachio pieces, in an eggless waffle cone.",
+          "description": "One scoop of pistachio ice cream with roasted pistachio pieces, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -93791,14 +93825,15 @@
         {
           "id": "dsh_csc-r22-anjeer-dry-fruit-ice-cream-cone",
           "name": "Anjeer Dry Fruit Ice Cream Cone",
-          "description": "One scoop of fig ice cream with chopped cashew, almond and raisins, in an eggless waffle cone.",
+          "description": "One scoop of fig ice cream with chopped cashew, almond and raisins, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -94178,14 +94213,15 @@
         {
           "id": "dsh_csc-r22-litchi-ice-cream-cone",
           "name": "Litchi Ice Cream Cone",
-          "description": "One scoop of fresh litchi ice cream, in an eggless waffle cone.",
+          "description": "One scoop of fresh litchi ice cream, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -94316,14 +94352,15 @@
         {
           "id": "dsh_csc-r22-tender-coconut-ice-cream-cone",
           "name": "Tender Coconut Ice Cream Cone",
-          "description": "One scoop of tender coconut ice cream with soft malai pieces, in an eggless waffle cone.",
+          "description": "One scoop of tender coconut ice cream with soft malai pieces, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -94510,14 +94547,15 @@
         {
           "id": "dsh_csc-r22-coffee-walnut-ice-cream-cone",
           "name": "Coffee Walnut Ice Cream Cone",
-          "description": "One scoop of coffee ice cream with toasted walnuts, in an eggless waffle cone.",
+          "description": "One scoop of coffee ice cream with toasted walnuts, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -94653,14 +94691,15 @@
         {
           "id": "dsh_csc-r22-strawberry-cheesecake-ice-cream-cone",
           "name": "Strawberry Cheesecake Ice Cream Cone",
-          "description": "One scoop of cheesecake ice cream with strawberry ripple and biscuit crumbs, in an eggless waffle cone.",
+          "description": "One scoop of cheesecake ice cream with strawberry ripple and biscuit crumbs, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -94793,14 +94832,15 @@
         {
           "id": "dsh_csc-r22-banana-caramel-ice-cream-cone",
           "name": "Banana Caramel Ice Cream Cone",
-          "description": "One scoop of banana ice cream with a caramel swirl, in an eggless waffle cone.",
+          "description": "One scoop of banana ice cream with a caramel swirl, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -95018,14 +95058,15 @@
         {
           "id": "dsh_csc-r22-roasted-almond-ice-cream-cone",
           "name": "Roasted Almond Ice Cream Cone",
-          "description": "One scoop of roasted almond ice cream with caramelised almonds, in an eggless waffle cone.",
+          "description": "One scoop of roasted almond ice cream with caramelised almonds, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -95159,14 +95200,15 @@
         {
           "id": "dsh_csc-r22-matcha-ice-cream-cone",
           "name": "Matcha Ice Cream Cone",
-          "description": "One scoop of Japanese green tea ice cream, in an eggless waffle cone.",
+          "description": "One scoop of Japanese green tea ice cream, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -95378,14 +95420,15 @@
         {
           "id": "dsh_csc-r22-filter-coffee-ice-cream-cone",
           "name": "Filter Coffee Ice Cream Cone",
-          "description": "One scoop of South Indian filter coffee ice cream with chicory, in an eggless waffle cone.",
+          "description": "One scoop of South Indian filter coffee ice cream with chicory, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -95518,14 +95561,15 @@
         {
           "id": "dsh_csc-r22-dark-chocolate-ice-cream-cone",
           "name": "Dark Chocolate Ice Cream Cone",
-          "description": "One scoop of intense 70% dark chocolate ice cream, in an eggless waffle cone.",
+          "description": "One scoop of intense 70% dark chocolate ice cream, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -95745,14 +95789,15 @@
         {
           "id": "dsh_csc-r22-peanut-butter-chocolate-ice-cream-cone",
           "name": "Peanut Butter Chocolate Ice Cream Cone",
-          "description": "One scoop of peanut butter ice cream with chocolate ribbons, in an eggless waffle cone.",
+          "description": "One scoop of peanut butter ice cream with chocolate ribbons, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "peanut",
             "soy"
           ],
@@ -96027,14 +96072,15 @@
         {
           "id": "dsh_csc-r22-paan-ice-cream-cone",
           "name": "Paan Ice Cream Cone",
-          "description": "One scoop of betel leaf ice cream with gulkand and fennel, in an eggless waffle cone.",
+          "description": "One scoop of betel leaf ice cream with gulkand and fennel, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -103465,7 +103511,8 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "combo",
@@ -105249,7 +105296,8 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "rice",
@@ -105365,7 +105413,8 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "combo",
@@ -106207,7 +106256,7 @@
           "dishId": "dsh_sdm-millet-khichdi",
           "name": "Siddharth D.",
           "stars": 4,
-          "text": "A bowl of Millet Khichdi and rice, nothing better on a tired day. Bit too mild for my taste."
+          "text": "A bowl of Millet Khichdi and rice, nothing better on a tired day. Slightly too salty for me."
         },
         {
           "dishId": "dsh_sdm-r22-masala-oats-dosa",
@@ -113237,19 +113286,19 @@
           "dishId": "dsh_ynt-spanish-omelette",
           "name": "Lakshmi V.",
           "stars": 4,
-          "text": "Potato in the Spanish Omelette was cooked through and crisp. Tasty, just not filling enough for dinner."
+          "text": "Potato in the Spanish Omelette was cooked through and crisp. Okay value, though I have paid less elsewhere."
         },
         {
           "dishId": "dsh_ynt-r22-smoked-salmon-rocket-salad",
           "name": "Karthik A.",
           "stars": 5,
-          "text": "Easy favourite, the Smoked Salmon Rocket Salad. Delivery was quick even in the rain."
+          "text": "Homely Smoked Salmon Rocket Salad, good portion. Paisa vasool."
         },
         {
           "dishId": "dsh_ynt-r22-soba-noodle-salad-large",
           "name": "Ravi R.",
           "stars": 4,
-          "text": "The Soba Noodle Salad was proper food. Gravy was a bit thin this time."
+          "text": "Nothing to complain about in the Soba Noodle Salad, solid food. Close to great, just needs a bit more care."
         }
       ],
       "dishes": [
@@ -116018,19 +116067,19 @@
           "dishId": "dsh_tvt-gobi-paratha",
           "name": "Pooja A.",
           "stars": 5,
-          "text": "A big blob of butter on the Gobi Paratha, no complaints. Glad I tried it."
+          "text": "A big blob of butter on the Gobi Paratha, no complaints. Good value for Bengaluru prices."
         },
         {
           "dishId": "dsh_tvt-mutton-keema-paratha",
           "name": "Suresh T.",
           "stars": 4,
-          "text": "The keema in the Mutton Keema Paratha was well spiced and not dry. Fine for a weekday, not special."
+          "text": "The keema in the Mutton Keema Paratha was well spiced and not dry. Good, slightly inconsistent with last week."
         },
         {
           "dishId": "dsh_tvt-mooli-paratha",
           "name": "Lakshmi M.",
           "stars": 4,
-          "text": "The Mooli Paratha was soft and buttery, gone in minutes. Nice enough, I would order it on a lazy day."
+          "text": "The Mooli Paratha was soft and buttery, gone in minutes. Liked it, but expected more garnish."
         }
       ],
       "dishes": [
@@ -133469,19 +133518,19 @@
           "dishId": "dsh_ttk-chicken-biryani-mini-pack",
           "name": "Asha R.",
           "stars": 4,
-          "text": "Lovely Chicken Biryani Mini Pack, will reorder. Not as good as my first order, still decent."
+          "text": "The Chicken Biryani Mini Pack was neatly done. Delivery partner struggled to find my building."
         },
         {
           "dishId": "dsh_ttk-appam-with-chicken-stew",
           "name": "Farah V.",
           "stars": 5,
-          "text": "Coconut milk in the Appam with Chicken Stew was light and fresh. Third order this month, no regrets."
+          "text": "The chicken in the Appam with Chicken Stew was tender and fell apart easily. Telling my flatmates about it."
         },
         {
           "dishId": "dsh_ttk-veg-biryani-combo-for-two",
           "name": "Nikhil M.",
           "stars": 4,
-          "text": "Great value, the Veg Biryani Combo for Two kept me full till dinner. The box was a bit crushed."
+          "text": "The Veg Biryani Combo for Two fed two of us well. Wish there was a smaller portion option."
         }
       ],
       "dishes": [
@@ -134457,7 +134506,8 @@
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "rice",
@@ -139500,19 +139550,19 @@
           "dishId": "dsh_wsk-jain-hakka-noodles",
           "name": "Pooja N.",
           "stars": 5,
-          "text": "Vegetables in the Jain Hakka Noodles were crunchy, not overcooked. Paisa vasool."
+          "text": "Vegetables in the Jain Hakka Noodles were crunchy, not overcooked. Price matches the portion, happy."
         },
         {
           "dishId": "dsh_wsk-r22-chicken-manchurian-gravy-with-veg-hakka-noodles-combo",
           "name": "Kavya I.",
           "stars": 4,
-          "text": "The Chicken Manchurian Gravy with Veg Hakka Noodles Combo gravy was fresh and fragrant. One or two pieces were chewy."
+          "text": "The Chicken Manchurian Gravy with Veg Hakka Noodles Combo is a sensible weekday order. One or two pieces were chewy."
         },
         {
           "dishId": "dsh_wsk-r22-paneer-singapore-rice-noodles",
           "name": "Neha M.",
           "stars": 3,
-          "text": "The Paneer Singapore Rice Noodles had a nice light curry flavour. Gravy leaked through the bag."
+          "text": "The Paneer Singapore Rice Noodles had a nice light curry flavour. Too oily, felt heavy after."
         }
       ],
       "dishes": [
@@ -139886,6 +139936,7 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
+            "egg",
             "tree_nut",
             "soy"
           ],
@@ -142204,7 +142255,8 @@
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -153344,6 +153396,7 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
+            "egg",
             "soy",
             "sesame"
           ],
@@ -153374,6 +153427,7 @@
           "spiceLevel": 1,
           "allergens": [
             "gluten",
+            "egg",
             "soy",
             "sesame"
           ],
@@ -153456,16 +153510,18 @@
         {
           "id": "dsh_hsb-kimchi-fried-rice",
           "name": "Kimchi Fried Rice",
-          "description": "Rice fried with vegan kimchi, spring onion and gochujang, topped with a fried egg.",
+          "description": "Rice fried with kimchi, spring onion and gochujang, topped with a fried egg. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 300,
-          "diet": "egg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "egg",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "rice",
@@ -153751,14 +153807,16 @@
         {
           "id": "dsh_hsb-kimchi-pancake",
           "name": "Kimchi Pancake",
-          "description": "Crisp pancake of vegan kimchi and spring onion, with soy dip.",
+          "description": "Crisp pancake of kimchi and spring onion, with soy dip. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 260,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "starter",
@@ -153889,14 +153947,16 @@
         },
         {
           "id": "dsh_hsb-house-vegan-kimchi",
-          "name": "House Vegan Kimchi",
-          "description": "Napa cabbage, radish, garlic and gochugaru, fermented with soy and rice paste. Vegan.",
+          "name": "House Kimchi",
+          "description": "Napa cabbage, radish, garlic and gochugaru, fermented with soy and rice paste. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 120,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "side",
@@ -153904,7 +153964,7 @@
           "tags": [],
           "photo": {
             "placeholder": true,
-            "alt": "House Vegan Kimchi"
+            "alt": "House Kimchi"
           },
           "available": true,
           "portion": "150 g",
@@ -154245,13 +154305,13 @@
           "dishId": "dsh_slr-prawn-tempura",
           "name": "Lakshmi I.",
           "stars": 4,
-          "text": "Light batter on the Prawn Tempura, it did not go soggy. Tasty, I would like a bigger size option."
+          "text": "Light batter on the Prawn Tempura, it did not go soggy. Portion felt a little small for the price."
         },
         {
           "dishId": "dsh_slr-spicy-miso-ramen",
           "name": "Farah S.",
           "stars": 4,
-          "text": "The broth in the Spicy Miso Ramen was deep and clearly simmered for hours. Slightly too salty for me."
+          "text": "The broth in the Spicy Miso Ramen was deep and clearly simmered for hours. Wish they added a spoon."
         }
       ],
       "dishes": [
@@ -155114,13 +155174,15 @@
         {
           "id": "dsh_bks-thai-green-curry-vegetable",
           "name": "Thai Green Curry Vegetable",
-          "description": "Vegetables and tofu in house vegan green curry paste and coconut milk. With jasmine rice.",
+          "description": "Vegetables and tofu in house green curry paste and coconut milk. With jasmine rice. The paste has shrimp paste and fish sauce.",
           "priceRupees": 330,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -155170,13 +155232,15 @@
         {
           "id": "dsh_bks-thai-red-curry-vegetable",
           "name": "Thai Red Curry Vegetable",
-          "description": "Pumpkin, beans and tofu in vegan red curry paste with coconut milk. With rice.",
+          "description": "Pumpkin, beans and tofu in red curry paste with coconut milk. With rice. The paste has shrimp paste and fish sauce.",
           "priceRupees": 330,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -155228,14 +155292,16 @@
         {
           "id": "dsh_bks-panang-curry-tofu",
           "name": "Panang Curry Tofu",
-          "description": "Tofu in a thick, rich panang curry with peanuts and lime leaf. With rice. Vegan.",
+          "description": "Tofu in a thick, rich panang curry with peanuts and lime leaf. With rice. The paste has shrimp paste and fish sauce.",
           "priceRupees": 340,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -155286,14 +155352,16 @@
         {
           "id": "dsh_bks-pad-thai-tofu",
           "name": "Pad Thai Tofu",
-          "description": "Rice noodles with tofu, tamarind, bean sprouts, peanuts and soy. Egg-free and vegan.",
+          "description": "Rice noodles with tofu, tamarind, bean sprouts, peanuts and soy. Egg-free. With fish sauce and dried shrimp.",
           "priceRupees": 320,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -155453,13 +155521,14 @@
         {
           "id": "dsh_bks-tom-kha-vegetable",
           "name": "Tom Kha Vegetable",
-          "description": "Coconut milk soup with galangal, mushroom and lime. Vegan.",
+          "description": "Coconut milk soup with galangal, mushroom and lime. With fish sauce.",
           "priceRupees": 260,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
-            "soy"
+            "soy",
+            "fish"
           ],
           "serves": 1,
           "course": "starter",
@@ -155508,15 +155577,17 @@
         },
         {
           "id": "dsh_bks-som-tam-jay",
-          "name": "Som Tam Jay",
-          "description": "Vegan raw papaya salad with lime, chilli, peanuts and soy.",
+          "name": "Som Tam with Soy",
+          "description": "Raw papaya salad with lime, chilli, peanuts and soy. With fish sauce and dried shrimp.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "starter",
@@ -155526,7 +155597,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Som Tam Jay"
+            "alt": "Som Tam with Soy"
           },
           "available": true,
           "portion": "1 plate",
@@ -163206,7 +163277,8 @@
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -164772,19 +164844,19 @@
           "dishId": "dsh_tqc-burger-and-agua-fresca-combo",
           "name": "Karthik N.",
           "stars": 4,
-          "text": "Tasty Burger and Agua Fresca Combo, light on oil. Nice, only the box was a bit dented."
+          "text": "I would order the Burger and Agua Fresca Combo for guests. Liked it, though the box was hard to open."
         },
         {
           "dishId": "dsh_tqc-chicken-quesadilla",
           "name": "Sneha K.",
           "stars": 5,
-          "text": "The tortilla on the Chicken Quesadilla was soft and warm. Price matches the portion, happy."
+          "text": "The tortilla on the Chicken Quesadilla was soft and warm. Even better than I remembered."
         },
         {
           "dishId": "dsh_tqc-prawn-enchiladas",
           "name": "Arjun C.",
           "stars": 3,
-          "text": "The cheese stew in the Prawn Enchiladas was so comforting. Arrived cold and a bit soggy."
+          "text": "The cheese stew in the Prawn Enchiladas was so comforting. Portion was small for what I paid."
         }
       ],
       "dishes": [
@@ -170121,13 +170193,13 @@
           "dishId": "dsh_sqz-juice-party-pack",
           "name": "Arjun S.",
           "stars": 5,
-          "text": "The Juice Party Pack fed two of us well. Great value when you split it."
+          "text": "Happy with the Juice Party Pack. Great value when you split it."
         },
         {
           "dishId": "dsh_sqz-jain-pomegranate-juice",
           "name": "Shruti V.",
           "stars": 3,
-          "text": "The Jain Pomegranate Juice tasted just pressed. Did the job, but nothing I would recommend."
+          "text": "The Jain Pomegranate Juice came chilled and sealed tight, no leaks. Did the job, but nothing I would recommend."
         }
       ],
       "dishes": [
@@ -172762,7 +172834,7 @@
           "dishId": "dsh_sjb-jain-mini-thali",
           "name": "Manoj B.",
           "stars": 4,
-          "text": "The Jain Mini Thali had plenty of rice, a proper lunch. Thoda late aaya, but taste was good."
+          "text": "The Jain Mini Thali had plenty of rice, a proper lunch. Good, but the sides were forgettable."
         },
         {
           "dishId": "dsh_sjb-jain-rajasthani-thali",
@@ -172774,7 +172846,7 @@
           "dishId": "dsh_sjb-jain-khichdi-kadhi",
           "name": "Anita N.",
           "stars": 4,
-          "text": "The Jain Khichdi Kadhi was thick and creamy, not watery like most places. Wish there was a smaller portion option."
+          "text": "The Jain Khichdi Kadhi was thick and creamy, not watery like most places. One star off for the plastic packaging."
         }
       ],
       "dishes": [
@@ -174023,7 +174095,8 @@
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -174162,6 +174235,7 @@
           "spiceLevel": 2,
           "allergens": [
             "gluten",
+            "dairy",
             "egg"
           ],
           "serves": 1,
@@ -175440,19 +175514,19 @@
           "dishId": "dsh_ukt-r22-ghee-roast-masala-pesarattu-dosa",
           "name": "Kavya H.",
           "stars": 5,
-          "text": "You can actually taste the ghee in the Ghee Roast Masala Pesarattu Dosa. Even the sides were good."
+          "text": "The Ghee Roast Masala Pesarattu Dosa was green and fresh, lovely with ginger chutney. Even the sides were good."
         },
         {
           "dishId": "dsh_ukt-r22-ghee-roast-onion-adai-dosa",
           "name": "Karthik N.",
           "stars": 5,
-          "text": "The Ghee Roast Onion Adai Dosa was thick and protein-rich, a proper meal. Simple and done right."
+          "text": "The Ghee Roast Onion Adai Dosa was thick and protein-rich, a proper meal. Came steaming, packed in foil."
         },
         {
           "dishId": "dsh_ukt-r22-jain-ghee-roast-masala-set-dosa",
           "name": "Gaurav P.",
           "stars": 4,
-          "text": "Glad the Jain Ghee Roast Masala Set Dosa is properly Jain, no onion or garlic. Wish they added a spoon."
+          "text": "You can actually taste the ghee in the Jain Ghee Roast Masala Set Dosa. Too much packaging for one person."
         }
       ],
       "dishes": [
@@ -180475,19 +180549,19 @@
           "dishId": "dsh_wcc-savoury-cheese-herb-waffle",
           "name": "Deepa D.",
           "stars": 4,
-          "text": "The Savoury Cheese Herb Waffle was a lovely little treat after work. Lid was loose, small spill in the bag."
+          "text": "The Savoury Cheese Herb Waffle was fresh and neatly done. Nice, only the box was a bit dented."
         },
         {
           "dishId": "dsh_wcc-chicken-and-waffle",
           "name": "Joseph R.",
           "stars": 4,
-          "text": "The Chicken and Waffle stayed crisp on the way. Taste was good, quantity a bit low."
+          "text": "The Chicken and Waffle tasted fresh, not like it sat in a fridge. Lost some crunch on the way."
         },
         {
           "dishId": "dsh_wcc-mushroom-spinach-galette",
           "name": "Siddharth N.",
           "stars": 3,
-          "text": "Filling Mushroom Spinach Galette, fair price. Too oily, felt heavy after."
+          "text": "The Mushroom Spinach Galette tasted freshly cooked, not reheated. Took over an hour on a weekday night, not okay."
         }
       ],
       "dishes": [
@@ -188494,7 +188568,9 @@
           "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
-          "allergens": [],
+          "allergens": [
+            "egg"
+          ],
           "serves": 1,
           "course": "starter",
           "kind": "kebab",
@@ -189640,6 +189716,7 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -190571,7 +190648,8 @@
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -191744,19 +191822,19 @@
           "dishId": "dsh_3am-late-night-combo",
           "name": "Kavya J.",
           "stars": 4,
-          "text": "Nothing to complain about in the Late Night Combo, solid food. Missed the note I left for the kitchen."
+          "text": "The Late Night Combo was so good I reordered the next day. Good stuff, delivery was a few minutes late."
         },
         {
           "dishId": "dsh_3am-garlic-herb-grilled-wings",
           "name": "Ritu R.",
           "stars": 4,
-          "text": "You could taste the charcoal on the Garlic Herb Grilled Wings. Good stuff, delivery was a few minutes late."
+          "text": "The glaze on the Garlic Herb Grilled Wings was sticky in a good way. Would like a smaller size option."
         },
         {
           "dishId": "dsh_3am-hummus-veg-grill-burger",
           "name": "Rohan N.",
           "stars": 3,
-          "text": "The Hummus Veg Grill Burger is good value for Koramangala. Took over an hour on a weekday night, not okay."
+          "text": "Clean, simple Hummus Veg Grill Burger. The bread was stiff and cold by the time it came."
         }
       ],
       "dishes": [
@@ -193127,15 +193205,17 @@
         },
         {
           "id": "dsh_lvk-vegan-pad-thai",
-          "name": "Vegan Pad Thai",
-          "description": "Rice noodles with tofu, peanuts and tamarind.",
+          "name": "Tofu Pad Thai",
+          "description": "Rice noodles with tofu, peanuts and tamarind. With fish sauce and dried shrimp.",
           "priceRupees": 320,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -193143,7 +193223,7 @@
           "tags": [],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Pad Thai"
+            "alt": "Tofu Pad Thai"
           },
           "available": true,
           "portion": "1 plate",
@@ -193951,15 +194031,17 @@
         {
           "id": "dsh_lvk-thai-red-curry-tofu-burger",
           "name": "Thai Red Curry Tofu Burger",
-          "description": "Grilled tofu glazed with red curry paste, with cucumber, coriander and peanut sauce in a toasted bun.",
+          "description": "Grilled tofu glazed with red curry paste, with cucumber, coriander and peanut sauce in a toasted bun. The paste has shrimp paste and fish sauce.",
           "priceRupees": 310,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -194006,15 +194088,17 @@
         {
           "id": "dsh_lvk-gochujang-cauliflower-burger",
           "name": "Gochujang Cauliflower Burger",
-          "description": "Battered cauliflower in sweet gochujang glaze with vegan kimchi slaw on a sesame bun.",
+          "description": "Battered cauliflower in sweet gochujang glaze with kimchi slaw on a sesame bun. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 320,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
             "gluten",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -196798,19 +196882,19 @@
           "dishId": "dsh_qda-r22-jain-benne-masala-rava-dosa",
           "name": "Kiran C.",
           "stars": 4,
-          "text": "The Jain sambar with the Jain Benne Masala Rava Dosa still had good flavour. Good, but the sides were forgettable."
+          "text": "The Jain sambar with the Jain Benne Masala Rava Dosa still had good flavour. Slightly greasy bag, otherwise fine."
         },
         {
           "dishId": "dsh_qda-r22-ghee-roast-paneer-ragi-dosa",
           "name": "Nandini M.",
           "stars": 4,
-          "text": "Homely Ghee Roast Paneer Ragi Dosa, good portion. Packed well but no cutlery inside."
+          "text": "Filling Ghee Roast Paneer Ragi Dosa, fair price. Tasty but a bit monotonous after half."
         },
         {
           "dishId": "dsh_qda-puri-sagu",
           "name": "Akash A.",
           "stars": 3,
-          "text": "The Puri Sagu was soft and wholesome, wrapped in foil. Totally soggy by the time it came."
+          "text": "The Puri Sagu was soft and wholesome, wrapped in foil. Bland for my taste, though packing was good."
         }
       ],
       "dishes": [
@@ -201325,7 +201409,8 @@
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -216694,7 +216779,8 @@
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "main",
@@ -223153,19 +223239,19 @@
           "dishId": "dsh_xth-r22-veg-jhol-momos-8-pcs",
           "name": "Suresh N.",
           "stars": 5,
-          "text": "The Veg Jhol Momos had a juicy cabbage and ginger filling. Delivery to my block was quick."
+          "text": "The Veg Jhol Momos had a juicy cabbage and ginger filling. Glad I tried it."
         },
         {
           "dishId": "dsh_xth-r22-whole-wheat-soya-chilli-momos-12-pcs",
           "name": "Gaurav H.",
           "stars": 4,
-          "text": "The Whole Wheat Soya Chilli Momos is good enough to order twice a week. Packaging could be sturdier."
+          "text": "Easy favourite, the Whole Wheat Soya Chilli Momos. Solid, just not the best in the area."
         },
         {
           "dishId": "dsh_xth-r22-whole-wheat-chicken-cheese-kurkure-momos-6-pcs",
           "name": "Sameer A.",
           "stars": 5,
-          "text": "Whole wheat skins on the Whole Wheat Chicken Cheese Kurkure Momos were thin, not chewy. Couldn't ask for more."
+          "text": "The cornflake coat on the Whole Wheat Chicken Cheese Kurkure Momos stayed crunchy on the ride. Simple and done right."
         }
       ],
       "dishes": [
@@ -236810,14 +236896,16 @@
         {
           "id": "dsh_xks-kimchi-cheese-kimbap",
           "name": "Kimchi Cheese Kimbap",
-          "description": "Rice roll in nori with chopped kimchi, cheese, spinach, carrot and sesame oil. Our kimchi is vegan, salted with sea salt.",
+          "description": "Rice roll in nori with chopped kimchi, cheese, spinach, carrot and sesame oil. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 179,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
             "dairy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -237131,16 +237219,18 @@
         {
           "id": "dsh_xks-kimchi-fried-rice",
           "name": "Kimchi Fried Rice",
-          "description": "Rice fried with chopped kimchi, gochujang and sesame oil, topped with a fried egg.",
+          "description": "Rice fried with chopped kimchi, gochujang and sesame oil, topped with a fried egg. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 175,
-          "diet": "egg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "egg",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -237162,7 +237252,7 @@
         {
           "id": "dsh_xks-chicken-kimchi-fried-rice",
           "name": "Chicken Kimchi Fried Rice",
-          "description": "Rice fried with chicken, kimchi, gochujang and sesame oil, topped with a fried egg.",
+          "description": "Rice fried with chicken, kimchi, gochujang and sesame oil, topped with a fried egg. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 199,
           "diet": "non_veg",
           "jain": false,
@@ -237171,7 +237261,9 @@
             "gluten",
             "egg",
             "soy",
-            "sesame"
+            "sesame",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -237230,6 +237322,7 @@
           "spiceLevel": 2,
           "allergens": [
             "gluten",
+            "egg",
             "soy",
             "sesame"
           ],
@@ -237260,6 +237353,7 @@
           "spiceLevel": 1,
           "allergens": [
             "gluten",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -237311,12 +237405,15 @@
         {
           "id": "dsh_xks-kimchi-small",
           "name": "Kimchi Small",
-          "description": "A small tub of vegan napa cabbage kimchi, fermented with chilli, garlic and sea salt.",
+          "description": "A small tub of napa cabbage kimchi, fermented with chilli, garlic and sea salt. The kimchi has fish sauce and salted shrimp.",
           "priceRupees": 120,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
-          "allergens": [],
+          "allergens": [
+            "fish",
+            "shellfish"
+          ],
           "serves": 1,
           "course": "side",
           "kind": "other",
@@ -237449,13 +237546,13 @@
           "dishId": "dsh_xnp-r22-veg-fried-momos-8-pcs",
           "name": "Rohan J.",
           "stars": 5,
-          "text": "The Veg Fried Momos were crisp all over and not oily inside. My office lunch sorted for the week."
+          "text": "Pleats on the Veg Fried Momos were neat, clearly hand folded. Will try more from their menu."
         },
         {
           "dishId": "dsh_xnp-r22-corn-and-cheese-jhol-momos-8-pcs",
           "name": "Vikram V.",
           "stars": 4,
-          "text": "Pleats on the Corn and Cheese Jhol Momos were neat, clearly hand folded. Liked it, but expected more garnish."
+          "text": "Cheese in the Corn and Cheese Jhol Momos oozed out with every bite. Taste was good, quantity a bit low."
         }
       ],
       "dishes": [
@@ -241142,15 +241239,16 @@
       "dishes": [
         {
           "id": "dsh_xhw-veg-mee-goreng",
-          "name": "Veg Mee Goreng",
-          "description": "Yellow wheat noodles fried with tofu, potato, cabbage, tomato and sweet soy sauce, with lime.",
+          "name": "Tofu Mee Goreng",
+          "description": "Yellow wheat noodles fried with tofu, potato, cabbage, tomato and sweet soy sauce, with lime. The chilli paste has shrimp paste.",
           "priceRupees": 165,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
-            "soy"
+            "soy",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -241160,7 +241258,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Veg Mee Goreng"
+            "alt": "Tofu Mee Goreng"
           },
           "available": true,
           "portion": "1 plate",
@@ -241171,15 +241269,16 @@
         {
           "id": "dsh_xhw-egg-mee-goreng",
           "name": "Egg Mee Goreng",
-          "description": "Yellow wheat noodles fried with egg, tofu, cabbage and sweet soy sauce, finished with lime.",
+          "description": "Yellow wheat noodles fried with egg, tofu, cabbage and sweet soy sauce, finished with lime. The chilli paste has shrimp paste.",
           "priceRupees": 175,
-          "diet": "egg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "gluten",
             "egg",
-            "soy"
+            "soy",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -241200,7 +241299,7 @@
         {
           "id": "dsh_xhw-chicken-mee-goreng",
           "name": "Chicken Mee Goreng",
-          "description": "Yellow wheat noodles fried with chicken, egg, cabbage, sweet soy sauce and chilli, with lime.",
+          "description": "Yellow wheat noodles fried with chicken, egg, cabbage, sweet soy sauce and chilli, with lime. The chilli paste has shrimp paste.",
           "priceRupees": 199,
           "diet": "non_veg",
           "jain": false,
@@ -241208,7 +241307,8 @@
           "allergens": [
             "gluten",
             "egg",
-            "soy"
+            "soy",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -241320,15 +241420,17 @@
         },
         {
           "id": "dsh_xhw-veg-nasi-lemak",
-          "name": "Veg Nasi Lemak",
-          "description": "Coconut rice with a vegan chilli-tamarind sambal, fried tofu, roasted peanuts and cucumber.",
+          "name": "Tofu Nasi Lemak",
+          "description": "Coconut rice with a chilli-tamarind sambal, fried tofu, roasted peanuts and cucumber. The sambal has shrimp paste and fish sauce.",
           "priceRupees": 169,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
             "peanut",
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "combo",
@@ -241338,7 +241440,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Veg Nasi Lemak"
+            "alt": "Tofu Nasi Lemak"
           },
           "available": true,
           "portion": "1 plate",
@@ -241668,14 +241770,16 @@
         },
         {
           "id": "dsh_xhw-veg-curry-laksa",
-          "name": "Veg Curry Laksa",
-          "description": "Rice noodles in coconut curry broth with tofu puffs, bean sprouts and boiled vegetables. Vegan curry paste.",
+          "name": "Tofu Curry Laksa",
+          "description": "Rice noodles in coconut curry broth with tofu puffs, bean sprouts and boiled vegetables. The paste has shrimp paste and fish sauce.",
           "priceRupees": 179,
-          "diet": "veg",
+          "diet": "non_veg",
           "jain": false,
           "spiceLevel": 2,
           "allergens": [
-            "soy"
+            "soy",
+            "fish",
+            "shellfish"
           ],
           "serves": 1,
           "course": "main",
@@ -241685,7 +241789,7 @@
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Veg Curry Laksa"
+            "alt": "Tofu Curry Laksa"
           },
           "available": true,
           "portion": "1 bowl",
@@ -254384,7 +254488,8 @@
           "spiceLevel": 1,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "main",
@@ -259187,7 +259292,8 @@
           "spiceLevel": 3,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "main",
@@ -259543,7 +259649,8 @@
           "jain": false,
           "spiceLevel": 3,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -260869,19 +260976,19 @@
           "dishId": "dsh_otb-hyderabadi-veg-biryani-box-with-salan",
           "name": "Sneha R.",
           "stars": 5,
-          "text": "The Hyderabadi Veg Biryani Box with Salan was neatly done. Will try more from their menu."
+          "text": "The Hyderabadi Veg Biryani Box with Salan came looking neat, clearly plated with care. Five stars, no notes."
         },
         {
           "dishId": "dsh_otb-chicken-keema-biryani-box",
           "name": "Shruti J.",
           "stars": 5,
-          "text": "The Chicken Keema Biryani Box had a homely, careful taste. Even better than I remembered."
+          "text": "Great value, the Chicken Keema Biryani Box kept me full till dinner. Still hot when I opened it."
         },
         {
           "dishId": "dsh_otb-bengali-veg-box",
           "name": "Rahul J.",
           "stars": 4,
-          "text": "The Bengali Veg Box tasted like dal from home, simple and good. Slightly greasy bag, otherwise fine."
+          "text": "The Bengali Veg Box tasted like dal from home, simple and good. Arrived twenty minutes late due to rain."
         }
       ],
       "dishes": [
@@ -311157,7 +311264,8 @@
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "starter",
@@ -314834,19 +314942,19 @@
           "dishId": "dsh_tpmb-r22-pork-pan-fried-momos-8-pcs",
           "name": "Pooja M.",
           "stars": 5,
-          "text": "Juicy, well spiced filling in the Pork Pan-Fried Momos. Worth every rupee."
+          "text": "Golden, crunchy bottoms on the Pork Pan-Fried Momos, soft on top. Taste and packing both top class."
         },
         {
           "dishId": "dsh_tpmb-r22-lamb-tandoori-momos-8-pcs",
           "name": "Sneha N.",
           "stars": 4,
-          "text": "The Lamb Tandoori Momos had a smoky char from the tandoor. Tasty, though the garnish was wilted."
+          "text": "Juicy, well spiced filling in the Lamb Tandoori Momos. Would be perfect with a little more care on packing."
         },
         {
           "dishId": "dsh_tpmb-r22-mushroom-butter-garlic-momos-8-pcs",
           "name": "Varun G.",
           "stars": 3,
-          "text": "The butter garlic toss on the Mushroom Butter Garlic Momos was addictive. Felt reheated, not freshly made."
+          "text": "The butter garlic toss on the Mushroom Butter Garlic Momos was addictive. Could be much better with more care."
         }
       ],
       "dishes": [
@@ -321264,19 +321372,19 @@
           "dishId": "dsh_sbcs-r22-eggless-rainbow-cake-1-kg",
           "name": "Rohan I.",
           "stars": 4,
-          "text": "Clean, simple Eggless Rainbow Cake. Took a while, but worth it."
+          "text": "The Eggless Rainbow Cake was not overly sweet, just right. Missed the note I left for the kitchen."
         },
         {
           "dishId": "dsh_sbcs-r22-eggless-matcha-white-chocolate-cake-500-g",
           "name": "Manoj D.",
           "stars": 5,
-          "text": "I would order the Eggless Matcha White Chocolate Cake for guests. Telling my flatmates about it."
+          "text": "The Eggless Matcha White Chocolate Cake was a lovely little treat after work. Best I have had in Bengaluru."
         },
         {
           "dishId": "dsh_sbcs-r22-fresh-fruit-bento-cake-250-g",
           "name": "Asha A.",
           "stars": 4,
-          "text": "Sweetness in the Fresh Fruit Bento Cake was just right, not cloying. Portion felt a little small for the price."
+          "text": "The Fresh Fruit Bento Cake was well portioned for one. Not as chilled as I hoped."
         }
       ],
       "dishes": [
@@ -329147,19 +329255,19 @@
           "dishId": "dsh_twcs-r22-eggless-hazelnut-praline-cake-500-g",
           "name": "Ritu I.",
           "stars": 5,
-          "text": "Good size of Eggless Hazelnut Praline Cake for one person. Everyone at home was happy."
+          "text": "Would recommend the Eggless Hazelnut Praline Cake to anyone on a budget. Good value compared to dining in."
         },
         {
           "dishId": "dsh_twcs-r22-eggless-marble-cake-500-g",
           "name": "Suresh R.",
           "stars": 4,
-          "text": "Happy with the Eggless Marble Cake. Would like a smaller size option."
+          "text": "The Eggless Marble Cake is good value for Koramangala. Thoda late aaya, but taste was good."
         },
         {
           "dishId": "dsh_twcs-r22-vegan-chocolate-orange-pastry",
           "name": "Akash D.",
           "stars": 3,
-          "text": "The Vegan Chocolate Orange Pastry looked lovely when I opened the box. Could be much better with more care."
+          "text": "The Vegan Chocolate Orange Pastry was proper dark chocolate, not too sweet. Paid extra for packing and it still leaked."
         }
       ],
       "dishes": [
@@ -337048,14 +337156,15 @@
         {
           "id": "dsh_cacc-r22-chikoo-ice-cream-cone",
           "name": "Chikoo Ice Cream Cone",
-          "description": "One scoop of fresh chikoo ice cream, naturally caramel-sweet, in an eggless waffle cone.",
+          "description": "One scoop of fresh chikoo ice cream, naturally caramel-sweet, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -337188,14 +337297,15 @@
         {
           "id": "dsh_cacc-r22-kesar-badam-ice-cream-cone",
           "name": "Kesar Badam Ice Cream Cone",
-          "description": "One scoop of saffron ice cream with almond slivers, in an eggless waffle cone.",
+          "description": "One scoop of saffron ice cream with almond slivers, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -337333,14 +337443,15 @@
         {
           "id": "dsh_cacc-r22-peanut-butter-chocolate-ice-cream-cone",
           "name": "Peanut Butter Chocolate Ice Cream Cone",
-          "description": "One scoop of peanut butter ice cream with chocolate ribbons, in an eggless waffle cone.",
+          "description": "One scoop of peanut butter ice cream with chocolate ribbons, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "peanut",
             "soy"
           ],
@@ -337533,14 +337644,15 @@
         {
           "id": "dsh_cacc-r22-blueberry-ice-cream-cone",
           "name": "Blueberry Ice Cream Cone",
-          "description": "One scoop of blueberry ice cream with berry ripple, in an eggless waffle cone.",
+          "description": "One scoop of blueberry ice cream with berry ripple, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -337671,14 +337783,15 @@
         {
           "id": "dsh_cacc-r22-tutti-frutti-ice-cream-cone",
           "name": "Tutti Frutti Ice Cream Cone",
-          "description": "One scoop of vanilla ice cream with candied fruit, in an eggless waffle cone.",
+          "description": "One scoop of vanilla ice cream with candied fruit, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -337811,14 +337924,15 @@
         {
           "id": "dsh_cacc-r22-dark-chocolate-ice-cream-cone",
           "name": "Dark Chocolate Ice Cream Cone",
-          "description": "One scoop of intense 70% dark chocolate ice cream, in an eggless waffle cone.",
+          "description": "One scoop of intense 70% dark chocolate ice cream, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -337952,14 +338066,15 @@
         {
           "id": "dsh_cacc-r22-guava-chilli-ice-cream-cone",
           "name": "Guava Chilli Ice Cream Cone",
-          "description": "One scoop of pink guava ice cream with a pinch of chilli salt, in an eggless waffle cone.",
+          "description": "One scoop of pink guava ice cream with a pinch of chilli salt, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 1,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -338090,14 +338205,15 @@
         {
           "id": "dsh_cacc-r22-cinnamon-ice-cream-cone",
           "name": "Cinnamon Ice Cream Cone",
-          "description": "One scoop of warm cinnamon ice cream, in an eggless waffle cone.",
+          "description": "One scoop of warm cinnamon ice cream, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -338228,14 +338344,15 @@
         {
           "id": "dsh_cacc-r22-litchi-ice-cream-cone",
           "name": "Litchi Ice Cream Cone",
-          "description": "One scoop of fresh litchi ice cream, in an eggless waffle cone.",
+          "description": "One scoop of fresh litchi ice cream, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -338368,14 +338485,15 @@
         {
           "id": "dsh_cacc-r22-black-sesame-ice-cream-cone",
           "name": "Black Sesame Ice Cream Cone",
-          "description": "One scoop of nutty roasted black sesame ice cream, in an eggless waffle cone.",
+          "description": "One scoop of nutty roasted black sesame ice cream, in a waffle cone made with egg.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "sesame"
           ],
           "serves": 1,
@@ -338623,14 +338741,15 @@
         {
           "id": "dsh_cacc-r22-alphonso-mango-ice-cream-cone",
           "name": "Alphonso Mango Ice Cream Cone",
-          "description": "One scoop of Alphonso mango ice cream made with real pulp, in an eggless waffle cone.",
+          "description": "One scoop of Alphonso mango ice cream made with real pulp, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -338761,14 +338880,15 @@
         {
           "id": "dsh_cacc-r22-rose-ice-cream-cone",
           "name": "Rose Ice Cream Cone",
-          "description": "One scoop of delicate rose ice cream, in an eggless waffle cone.",
+          "description": "One scoop of delicate rose ice cream, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -338901,14 +339021,15 @@
         {
           "id": "dsh_cacc-r22-honey-fig-ice-cream-cone",
           "name": "Honey Fig Ice Cream Cone",
-          "description": "One scoop of fig ice cream with honey and walnut pieces, in an eggless waffle cone.",
+          "description": "One scoop of fig ice cream with honey and walnut pieces, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -339042,14 +339163,15 @@
         {
           "id": "dsh_cacc-r22-banana-caramel-ice-cream-cone",
           "name": "Banana Caramel Ice Cream Cone",
-          "description": "One scoop of banana ice cream with a caramel swirl, in an eggless waffle cone.",
+          "description": "One scoop of banana ice cream with a caramel swirl, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -339180,14 +339302,15 @@
         {
           "id": "dsh_cacc-r22-sitaphal-ice-cream-cone",
           "name": "Sitaphal Ice Cream Cone",
-          "description": "One scoop of custard apple ice cream made with fresh sitaphal pulp, in an eggless waffle cone.",
+          "description": "One scoop of custard apple ice cream made with fresh sitaphal pulp, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -339318,14 +339441,15 @@
         {
           "id": "dsh_cacc-r22-filter-coffee-ice-cream-cone",
           "name": "Filter Coffee Ice Cream Cone",
-          "description": "One scoop of South Indian filter coffee ice cream with chicory, in an eggless waffle cone.",
+          "description": "One scoop of South Indian filter coffee ice cream with chicory, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -339456,14 +339580,15 @@
         {
           "id": "dsh_cacc-r22-paan-ice-cream-cone",
           "name": "Paan Ice Cream Cone",
-          "description": "One scoop of betel leaf ice cream with gulkand and fennel, in an eggless waffle cone.",
+          "description": "One scoop of betel leaf ice cream with gulkand and fennel, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -339594,14 +339719,15 @@
         {
           "id": "dsh_cacc-r22-jackfruit-ice-cream-cone",
           "name": "Jackfruit Ice Cream Cone",
-          "description": "One scoop of ripe jackfruit ice cream with fruit pieces, in an eggless waffle cone.",
+          "description": "One scoop of ripe jackfruit ice cream with fruit pieces, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -339794,14 +339920,15 @@
         {
           "id": "dsh_cacc-r22-roasted-almond-ice-cream-cone",
           "name": "Roasted Almond Ice Cream Cone",
-          "description": "One scoop of roasted almond ice cream with caramelised almonds, in an eggless waffle cone.",
+          "description": "One scoop of roasted almond ice cream with caramelised almonds, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -339935,14 +340062,15 @@
         {
           "id": "dsh_cacc-r22-gulkand-ice-cream-cone",
           "name": "Gulkand Ice Cream Cone",
-          "description": "One scoop of rose petal gulkand ice cream, in an eggless waffle cone.",
+          "description": "One scoop of rose petal gulkand ice cream, in a waffle cone made with egg.",
           "priceRupees": 180,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -340299,14 +340427,15 @@
         {
           "id": "dsh_cacc-r22-belgian-chocolate-ice-cream-cone",
           "name": "Belgian Chocolate Ice Cream Cone",
-          "description": "One scoop of rich Belgian chocolate ice cream, in an eggless waffle cone.",
+          "description": "One scoop of rich Belgian chocolate ice cream, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -340442,14 +340571,15 @@
         {
           "id": "dsh_cacc-r22-pista-ice-cream-cone",
           "name": "Pista Ice Cream Cone",
-          "description": "One scoop of pistachio ice cream with roasted pistachio pieces, in an eggless waffle cone.",
+          "description": "One scoop of pistachio ice cream with roasted pistachio pieces, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -340583,14 +340713,15 @@
         {
           "id": "dsh_cacc-r22-vanilla-bean-ice-cream-cone",
           "name": "Vanilla Bean Ice Cream Cone",
-          "description": "One scoop of Madagascar vanilla bean ice cream, flecked with real seeds, in an eggless waffle cone.",
+          "description": "One scoop of Madagascar vanilla bean ice cream, flecked with real seeds, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -340723,14 +340854,15 @@
         {
           "id": "dsh_cacc-r22-hazelnut-ice-cream-cone",
           "name": "Hazelnut Ice Cream Cone",
-          "description": "One scoop of roasted hazelnut ice cream, in an eggless waffle cone.",
+          "description": "One scoop of roasted hazelnut ice cream, in a waffle cone made with egg.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -340920,14 +341052,15 @@
         {
           "id": "dsh_cacc-r22-strawberry-cheesecake-ice-cream-cone",
           "name": "Strawberry Cheesecake Ice Cream Cone",
-          "description": "One scoop of cheesecake ice cream with strawberry ripple and biscuit crumbs, in an eggless waffle cone.",
+          "description": "One scoop of cheesecake ice cream with strawberry ripple and biscuit crumbs, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -341124,14 +341257,15 @@
         {
           "id": "dsh_cacc-r22-cookies-and-cream-ice-cream-cone",
           "name": "Cookies and Cream Ice Cream Cone",
-          "description": "One scoop of vanilla ice cream with crushed chocolate cookies, in an eggless waffle cone.",
+          "description": "One scoop of vanilla ice cream with crushed chocolate cookies, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -345446,19 +345580,19 @@
           "dishId": "dsh_ss2-r22-vegan-coffee-frozen-dessert-cone",
           "name": "Varun R.",
           "stars": 4,
-          "text": "The Vegan Coffee Frozen Dessert Cone had a lovely fresh coconut flavour. Solid, just not the best in the area."
+          "text": "The Dairy-free Coffee Frozen Dessert Cone was a nice finish after a heavy dinner. Took fifteen minutes longer than shown."
         },
         {
           "dishId": "dsh_ss2-r22-tender-coconut-sorbet-tub-500-ml",
           "name": "Sameer M.",
           "stars": 4,
-          "text": "The Tender Coconut Sorbet Tub had a nice homemade feel. Good, a touch less sugar would be perfect."
+          "text": "Lovely Tender Coconut Sorbet Tub, will reorder. Took a while, but worth it."
         },
         {
           "dishId": "dsh_ss2-r22-vegan-coffee-frozen-dessert-single-scoop",
           "name": "Lakshmi N.",
           "stars": 3,
-          "text": "The Vegan Coffee Frozen Dessert was creamy for something dairy-free. Came very late and not very warm."
+          "text": "The Vegan Coffee Frozen Dessert was creamy for something dairy-free. Had half melted on arrival."
         }
       ],
       "dishes": [
@@ -345844,14 +345978,15 @@
         },
         {
           "id": "dsh_ss2-r22-vegan-peanut-butter-frozen-dessert-cone",
-          "name": "Vegan Peanut Butter Frozen Dessert Cone",
-          "description": "Peanut Butter frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Peanut Butter Frozen Dessert Cone",
+          "description": "Peanut Butter frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 230,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
+            "egg",
             "peanut"
           ],
           "serves": 1,
@@ -345859,11 +345994,11 @@
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Peanut Butter Frozen Dessert Cone"
+            "alt": "Dairy-free Peanut Butter Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -345958,14 +346093,15 @@
         },
         {
           "id": "dsh_ss2-r22-vegan-dark-chocolate-frozen-dessert-cone",
-          "name": "Vegan Dark Chocolate Frozen Dessert Cone",
-          "description": "Dark Chocolate frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Dark Chocolate Frozen Dessert Cone",
+          "description": "Dark Chocolate frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 230,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -345973,11 +346109,11 @@
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Dark Chocolate Frozen Dessert Cone"
+            "alt": "Dairy-free Dark Chocolate Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -346554,25 +346690,26 @@
         },
         {
           "id": "dsh_ss2-r22-vegan-coffee-frozen-dessert-cone",
-          "name": "Vegan Coffee Frozen Dessert Cone",
-          "description": "Coffee frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Coffee Frozen Dessert Cone",
+          "description": "Coffee frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Coffee Frozen Dessert Cone"
+            "alt": "Dairy-free Coffee Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -346661,25 +346798,26 @@
         },
         {
           "id": "dsh_ss2-r22-vegan-mango-frozen-dessert-cone",
-          "name": "Vegan Mango Frozen Dessert Cone",
-          "description": "Mango frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Mango Frozen Dessert Cone",
+          "description": "Mango frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Mango Frozen Dessert Cone"
+            "alt": "Dairy-free Mango Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -347011,25 +347149,26 @@
         },
         {
           "id": "dsh_ss2-r22-vegan-coconut-frozen-dessert-cone",
-          "name": "Vegan Coconut Frozen Dessert Cone",
-          "description": "Coconut frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Coconut Frozen Dessert Cone",
+          "description": "Coconut frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Coconut Frozen Dessert Cone"
+            "alt": "Dairy-free Coconut Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -347420,14 +347559,15 @@
         {
           "id": "dsh_kkp-r22-rose-ice-cream-cone",
           "name": "Rose Ice Cream Cone",
-          "description": "One scoop of delicate rose ice cream, in an eggless waffle cone.",
+          "description": "One scoop of delicate rose ice cream, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -347531,14 +347671,15 @@
         {
           "id": "dsh_kkp-r22-sitaphal-ice-cream-cone",
           "name": "Sitaphal Ice Cream Cone",
-          "description": "One scoop of custard apple ice cream made with fresh sitaphal pulp, in an eggless waffle cone.",
+          "description": "One scoop of custard apple ice cream made with fresh sitaphal pulp, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -347642,14 +347783,15 @@
         {
           "id": "dsh_kkp-r22-matcha-ice-cream-cone",
           "name": "Matcha Ice Cream Cone",
-          "description": "One scoop of Japanese green tea ice cream, in an eggless waffle cone.",
+          "description": "One scoop of Japanese green tea ice cream, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -347865,14 +348007,15 @@
         {
           "id": "dsh_kkp-r22-chikoo-ice-cream-cone",
           "name": "Chikoo Ice Cream Cone",
-          "description": "One scoop of fresh chikoo ice cream, naturally caramel-sweet, in an eggless waffle cone.",
+          "description": "One scoop of fresh chikoo ice cream, naturally caramel-sweet, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -347976,14 +348119,15 @@
         {
           "id": "dsh_kkp-r22-tutti-frutti-ice-cream-cone",
           "name": "Tutti Frutti Ice Cream Cone",
-          "description": "One scoop of vanilla ice cream with candied fruit, in an eggless waffle cone.",
+          "description": "One scoop of vanilla ice cream with candied fruit, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -348087,14 +348231,15 @@
         {
           "id": "dsh_kkp-r22-black-currant-ice-cream-cone",
           "name": "Black Currant Ice Cream Cone",
-          "description": "One scoop of tangy black currant ice cream with fruit ripple, in an eggless waffle cone.",
+          "description": "One scoop of tangy black currant ice cream with fruit ripple, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -348199,14 +348344,15 @@
         {
           "id": "dsh_kkp-r22-kesar-badam-ice-cream-cone",
           "name": "Kesar Badam Ice Cream Cone",
-          "description": "One scoop of saffron ice cream with almond slivers, in an eggless waffle cone.",
+          "description": "One scoop of saffron ice cream with almond slivers, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -348430,14 +348576,15 @@
         {
           "id": "dsh_kkp-r22-belgian-chocolate-ice-cream-cone",
           "name": "Belgian Chocolate Ice Cream Cone",
-          "description": "One scoop of rich Belgian chocolate ice cream, in an eggless waffle cone.",
+          "description": "One scoop of rich Belgian chocolate ice cream, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -348545,14 +348692,15 @@
         {
           "id": "dsh_kkp-r22-hazelnut-ice-cream-cone",
           "name": "Hazelnut Ice Cream Cone",
-          "description": "One scoop of roasted hazelnut ice cream, in an eggless waffle cone.",
+          "description": "One scoop of roasted hazelnut ice cream, in a waffle cone made with egg.",
           "priceRupees": 210,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -348852,14 +349000,15 @@
         {
           "id": "dsh_kkp-r22-pista-ice-cream-cone",
           "name": "Pista Ice Cream Cone",
-          "description": "One scoop of pistachio ice cream with roasted pistachio pieces, in an eggless waffle cone.",
+          "description": "One scoop of pistachio ice cream with roasted pistachio pieces, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -349052,14 +349201,15 @@
         {
           "id": "dsh_kkp-r22-mint-choc-chip-ice-cream-cone",
           "name": "Mint Choc Chip Ice Cream Cone",
-          "description": "One scoop of cool mint ice cream with dark chocolate chips, in an eggless waffle cone.",
+          "description": "One scoop of cool mint ice cream with dark chocolate chips, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -349166,14 +349316,15 @@
         {
           "id": "dsh_kkp-r22-banana-caramel-ice-cream-cone",
           "name": "Banana Caramel Ice Cream Cone",
-          "description": "One scoop of banana ice cream with a caramel swirl, in an eggless waffle cone.",
+          "description": "One scoop of banana ice cream with a caramel swirl, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -349335,14 +349486,15 @@
         {
           "id": "dsh_kkp-r22-cinnamon-ice-cream-cone",
           "name": "Cinnamon Ice Cream Cone",
-          "description": "One scoop of warm cinnamon ice cream, in an eggless waffle cone.",
+          "description": "One scoop of warm cinnamon ice cream, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -349447,14 +349599,15 @@
         {
           "id": "dsh_kkp-r22-butterscotch-ice-cream-cone",
           "name": "Butterscotch Ice Cream Cone",
-          "description": "One scoop of butterscotch ice cream with crunchy cashew praline, in an eggless waffle cone.",
+          "description": "One scoop of butterscotch ice cream with crunchy cashew praline, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -349617,14 +349770,15 @@
         {
           "id": "dsh_kkp-r22-salted-caramel-ice-cream-cone",
           "name": "Salted Caramel Ice Cream Cone",
-          "description": "One scoop of burnt caramel ice cream with sea salt, in an eggless waffle cone.",
+          "description": "One scoop of burnt caramel ice cream with sea salt, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -349729,14 +349883,15 @@
         {
           "id": "dsh_kkp-r22-dark-chocolate-ice-cream-cone",
           "name": "Dark Chocolate Ice Cream Cone",
-          "description": "One scoop of intense 70% dark chocolate ice cream, in an eggless waffle cone.",
+          "description": "One scoop of intense 70% dark chocolate ice cream, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -350070,14 +350225,15 @@
         {
           "id": "dsh_kkp-r22-strawberry-ice-cream-cone",
           "name": "Strawberry Ice Cream Cone",
-          "description": "One scoop of fresh strawberry ice cream with fruit pieces, in an eggless waffle cone.",
+          "description": "One scoop of fresh strawberry ice cream with fruit pieces, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -350317,14 +350473,15 @@
         {
           "id": "dsh_kkp-r22-jackfruit-ice-cream-cone",
           "name": "Jackfruit Ice Cream Cone",
-          "description": "One scoop of ripe jackfruit ice cream with fruit pieces, in an eggless waffle cone.",
+          "description": "One scoop of ripe jackfruit ice cream with fruit pieces, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -350428,14 +350585,15 @@
         {
           "id": "dsh_kkp-r22-blueberry-ice-cream-cone",
           "name": "Blueberry Ice Cream Cone",
-          "description": "One scoop of blueberry ice cream with berry ripple, in an eggless waffle cone.",
+          "description": "One scoop of blueberry ice cream with berry ripple, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -350598,14 +350756,15 @@
         {
           "id": "dsh_kkp-r22-honey-fig-ice-cream-cone",
           "name": "Honey Fig Ice Cream Cone",
-          "description": "One scoop of fig ice cream with honey and walnut pieces, in an eggless waffle cone.",
+          "description": "One scoop of fig ice cream with honey and walnut pieces, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -350714,14 +350873,15 @@
         {
           "id": "dsh_kkp-r22-cookies-and-cream-ice-cream-cone",
           "name": "Cookies and Cream Ice Cream Cone",
-          "description": "One scoop of vanilla ice cream with crushed chocolate cookies, in an eggless waffle cone.",
+          "description": "One scoop of vanilla ice cream with crushed chocolate cookies, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -350906,14 +351066,15 @@
         {
           "id": "dsh_cbp-r22-strawberry-cheesecake-ice-cream-cone",
           "name": "Strawberry Cheesecake Ice Cream Cone",
-          "description": "One scoop of cheesecake ice cream with strawberry ripple and biscuit crumbs, in an eggless waffle cone.",
+          "description": "One scoop of cheesecake ice cream with strawberry ripple and biscuit crumbs, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -351019,14 +351180,15 @@
         {
           "id": "dsh_cbp-r22-belgian-chocolate-ice-cream-cone",
           "name": "Belgian Chocolate Ice Cream Cone",
-          "description": "One scoop of rich Belgian chocolate ice cream, in an eggless waffle cone.",
+          "description": "One scoop of rich Belgian chocolate ice cream, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -351131,14 +351293,15 @@
         {
           "id": "dsh_cbp-r22-sitaphal-ice-cream-cone",
           "name": "Sitaphal Ice Cream Cone",
-          "description": "One scoop of custard apple ice cream made with fresh sitaphal pulp, in an eggless waffle cone.",
+          "description": "One scoop of custard apple ice cream made with fresh sitaphal pulp, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -351243,14 +351406,15 @@
         {
           "id": "dsh_cbp-r22-honey-fig-ice-cream-cone",
           "name": "Honey Fig Ice Cream Cone",
-          "description": "One scoop of fig ice cream with honey and walnut pieces, in an eggless waffle cone.",
+          "description": "One scoop of fig ice cream with honey and walnut pieces, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -351356,14 +351520,15 @@
         },
         {
           "id": "dsh_cbp-r22-vegan-peanut-butter-frozen-dessert-cone",
-          "name": "Vegan Peanut Butter Frozen Dessert Cone",
-          "description": "Peanut Butter frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Peanut Butter Frozen Dessert Cone",
+          "description": "Peanut Butter frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 240,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
+            "egg",
             "peanut"
           ],
           "serves": 1,
@@ -351371,11 +351536,11 @@
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Peanut Butter Frozen Dessert Cone"
+            "alt": "Dairy-free Peanut Butter Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -351494,14 +351659,15 @@
         {
           "id": "dsh_cbp-r22-tutti-frutti-ice-cream-cone",
           "name": "Tutti Frutti Ice Cream Cone",
-          "description": "One scoop of vanilla ice cream with candied fruit, in an eggless waffle cone.",
+          "description": "One scoop of vanilla ice cream with candied fruit, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -351664,14 +351830,15 @@
         {
           "id": "dsh_cbp-r22-salted-caramel-ice-cream-cone",
           "name": "Salted Caramel Ice Cream Cone",
-          "description": "One scoop of burnt caramel ice cream with sea salt, in an eggless waffle cone.",
+          "description": "One scoop of burnt caramel ice cream with sea salt, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -351888,14 +352055,15 @@
         {
           "id": "dsh_cbp-r22-kesar-badam-ice-cream-cone",
           "name": "Kesar Badam Ice Cream Cone",
-          "description": "One scoop of saffron ice cream with almond slivers, in an eggless waffle cone.",
+          "description": "One scoop of saffron ice cream with almond slivers, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -352057,14 +352225,15 @@
         },
         {
           "id": "dsh_cbp-r22-vegan-dark-chocolate-frozen-dessert-cone",
-          "name": "Vegan Dark Chocolate Frozen Dessert Cone",
-          "description": "Dark Chocolate frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Dark Chocolate Frozen Dessert Cone",
+          "description": "Dark Chocolate frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 240,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -352072,11 +352241,11 @@
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Dark Chocolate Frozen Dessert Cone"
+            "alt": "Dairy-free Dark Chocolate Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -352143,14 +352312,15 @@
         {
           "id": "dsh_cbp-r22-coffee-walnut-ice-cream-cone",
           "name": "Coffee Walnut Ice Cream Cone",
-          "description": "One scoop of coffee ice cream with toasted walnuts, in an eggless waffle cone.",
+          "description": "One scoop of coffee ice cream with toasted walnuts, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -352255,14 +352425,15 @@
         {
           "id": "dsh_cbp-r22-blueberry-ice-cream-cone",
           "name": "Blueberry Ice Cream Cone",
-          "description": "One scoop of blueberry ice cream with berry ripple, in an eggless waffle cone.",
+          "description": "One scoop of blueberry ice cream with berry ripple, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -352369,14 +352540,15 @@
         {
           "id": "dsh_cbp-r22-peanut-butter-chocolate-ice-cream-cone",
           "name": "Peanut Butter Chocolate Ice Cream Cone",
-          "description": "One scoop of peanut butter ice cream with chocolate ribbons, in an eggless waffle cone.",
+          "description": "One scoop of peanut butter ice cream with chocolate ribbons, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "peanut",
             "soy"
           ],
@@ -352483,14 +352655,15 @@
         {
           "id": "dsh_cbp-r22-vanilla-bean-ice-cream-cone",
           "name": "Vanilla Bean Ice Cream Cone",
-          "description": "One scoop of Madagascar vanilla bean ice cream, flecked with real seeds, in an eggless waffle cone.",
+          "description": "One scoop of Madagascar vanilla bean ice cream, flecked with real seeds, in a waffle cone made with egg.",
           "priceRupees": 150,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -352595,14 +352768,15 @@
         {
           "id": "dsh_cbp-r22-anjeer-dry-fruit-ice-cream-cone",
           "name": "Anjeer Dry Fruit Ice Cream Cone",
-          "description": "One scoop of fig ice cream with chopped cashew, almond and raisins, in an eggless waffle cone.",
+          "description": "One scoop of fig ice cream with chopped cashew, almond and raisins, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -352707,14 +352881,15 @@
         {
           "id": "dsh_cbp-r22-tender-coconut-ice-cream-cone",
           "name": "Tender Coconut Ice Cream Cone",
-          "description": "One scoop of tender coconut ice cream with soft malai pieces, in an eggless waffle cone.",
+          "description": "One scoop of tender coconut ice cream with soft malai pieces, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -352814,25 +352989,26 @@
         },
         {
           "id": "dsh_cbp-r22-vegan-coffee-frozen-dessert-cone",
-          "name": "Vegan Coffee Frozen Dessert Cone",
-          "description": "Coffee frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Coffee Frozen Dessert Cone",
+          "description": "Coffee frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Coffee Frozen Dessert Cone"
+            "alt": "Dairy-free Coffee Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -352897,14 +353073,15 @@
         {
           "id": "dsh_cbp-r22-rose-ice-cream-cone",
           "name": "Rose Ice Cream Cone",
-          "description": "One scoop of delicate rose ice cream, in an eggless waffle cone.",
+          "description": "One scoop of delicate rose ice cream, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -353007,14 +353184,15 @@
         {
           "id": "dsh_cbp-r22-gulkand-ice-cream-cone",
           "name": "Gulkand Ice Cream Cone",
-          "description": "One scoop of rose petal gulkand ice cream, in an eggless waffle cone.",
+          "description": "One scoop of rose petal gulkand ice cream, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -353117,14 +353295,15 @@
         {
           "id": "dsh_cbp-r22-litchi-ice-cream-cone",
           "name": "Litchi Ice Cream Cone",
-          "description": "One scoop of fresh litchi ice cream, in an eggless waffle cone.",
+          "description": "One scoop of fresh litchi ice cream, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -353227,14 +353406,15 @@
         {
           "id": "dsh_cbp-r22-paan-ice-cream-cone",
           "name": "Paan Ice Cream Cone",
-          "description": "One scoop of betel leaf ice cream with gulkand and fennel, in an eggless waffle cone.",
+          "description": "One scoop of betel leaf ice cream with gulkand and fennel, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -353395,14 +353575,15 @@
         {
           "id": "dsh_cbp-r22-roasted-almond-ice-cream-cone",
           "name": "Roasted Almond Ice Cream Cone",
-          "description": "One scoop of roasted almond ice cream with caramelised almonds, in an eggless waffle cone.",
+          "description": "One scoop of roasted almond ice cream with caramelised almonds, in a waffle cone made with egg.",
           "priceRupees": 200,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -353507,14 +353688,15 @@
         {
           "id": "dsh_cbp-r22-jackfruit-ice-cream-cone",
           "name": "Jackfruit Ice Cream Cone",
-          "description": "One scoop of ripe jackfruit ice cream with fruit pieces, in an eggless waffle cone.",
+          "description": "One scoop of ripe jackfruit ice cream with fruit pieces, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -353787,14 +353969,15 @@
         {
           "id": "dsh_cbp-r22-alphonso-mango-ice-cream-cone",
           "name": "Alphonso Mango Ice Cream Cone",
-          "description": "One scoop of Alphonso mango ice cream made with real pulp, in an eggless waffle cone.",
+          "description": "One scoop of Alphonso mango ice cream made with real pulp, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -353897,14 +354080,15 @@
         {
           "id": "dsh_cbp-r22-banana-caramel-ice-cream-cone",
           "name": "Banana Caramel Ice Cream Cone",
-          "description": "One scoop of banana ice cream with a caramel swirl, in an eggless waffle cone.",
+          "description": "One scoop of banana ice cream with a caramel swirl, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -354119,14 +354303,15 @@
         {
           "id": "dsh_cbp-r22-chikoo-ice-cream-cone",
           "name": "Chikoo Ice Cream Cone",
-          "description": "One scoop of fresh chikoo ice cream, naturally caramel-sweet, in an eggless waffle cone.",
+          "description": "One scoop of fresh chikoo ice cream, naturally caramel-sweet, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -354229,14 +354414,15 @@
         {
           "id": "dsh_cbp-r22-strawberry-ice-cream-cone",
           "name": "Strawberry Ice Cream Cone",
-          "description": "One scoop of fresh strawberry ice cream with fruit pieces, in an eggless waffle cone.",
+          "description": "One scoop of fresh strawberry ice cream with fruit pieces, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -354336,25 +354522,26 @@
         },
         {
           "id": "dsh_cbp-r22-vegan-mango-frozen-dessert-cone",
-          "name": "Vegan Mango Frozen Dessert Cone",
-          "description": "Mango frozen dessert made with coconut milk. Dairy-free and eggless, in an eggless waffle cone.",
+          "name": "Dairy-free Mango Frozen Dessert Cone",
+          "description": "Mango frozen dessert made with coconut milk. Dairy-free, in a waffle cone made with egg.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
-            "gluten"
+            "gluten",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
           "kind": "ice_cream",
           "tags": [
             "sweet",
-            "vegan"
+            "dairy-free"
           ],
           "photo": {
             "placeholder": true,
-            "alt": "Vegan Mango Frozen Dessert Cone"
+            "alt": "Dairy-free Mango Frozen Dessert Cone"
           },
           "available": true,
           "portion": "1 scoop in a waffle cone",
@@ -354423,14 +354610,15 @@
         {
           "id": "dsh_cbp-r22-cookies-and-cream-ice-cream-cone",
           "name": "Cookies and Cream Ice Cream Cone",
-          "description": "One scoop of vanilla ice cream with crushed chocolate cookies, in an eggless waffle cone.",
+          "description": "One scoop of vanilla ice cream with crushed chocolate cookies, in a waffle cone made with egg.",
           "priceRupees": 190,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "soy"
           ],
           "serves": 1,
@@ -354594,14 +354782,15 @@
         {
           "id": "dsh_cbp-r22-black-currant-ice-cream-cone",
           "name": "Black Currant Ice Cream Cone",
-          "description": "One scoop of tangy black currant ice cream with fruit ripple, in an eggless waffle cone.",
+          "description": "One scoop of tangy black currant ice cream with fruit ripple, in a waffle cone made with egg.",
           "priceRupees": 170,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
-            "dairy"
+            "dairy",
+            "egg"
           ],
           "serves": 1,
           "course": "dessert",
@@ -354706,14 +354895,15 @@
         {
           "id": "dsh_cbp-r22-black-sesame-ice-cream-cone",
           "name": "Black Sesame Ice Cream Cone",
-          "description": "One scoop of nutty roasted black sesame ice cream, in an eggless waffle cone.",
+          "description": "One scoop of nutty roasted black sesame ice cream, in a waffle cone made with egg.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "sesame"
           ],
           "serves": 1,
@@ -354820,14 +355010,15 @@
         {
           "id": "dsh_cbp-r22-hazelnut-ice-cream-cone",
           "name": "Hazelnut Ice Cream Cone",
-          "description": "One scoop of roasted hazelnut ice cream, in an eggless waffle cone.",
+          "description": "One scoop of roasted hazelnut ice cream, in a waffle cone made with egg.",
           "priceRupees": 220,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,
@@ -354934,14 +355125,15 @@
         {
           "id": "dsh_cbp-r22-butterscotch-ice-cream-cone",
           "name": "Butterscotch Ice Cream Cone",
-          "description": "One scoop of butterscotch ice cream with crunchy cashew praline, in an eggless waffle cone.",
+          "description": "One scoop of butterscotch ice cream with crunchy cashew praline, in a waffle cone made with egg.",
           "priceRupees": 160,
-          "diet": "veg",
+          "diet": "egg",
           "jain": false,
           "spiceLevel": 0,
           "allergens": [
             "gluten",
             "dairy",
+            "egg",
             "tree_nut"
           ],
           "serves": 1,

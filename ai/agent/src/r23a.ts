@@ -693,7 +693,8 @@ export function after23a(ctx: PlanContext, reply: AgentReply, a: After23a): Agen
   }
   // "paneer tikka masala" where no kitchen has it: say so before the closest gravy.
   const tm = t.match(/\b((?:paneer|chicken|mushroom|soya|veg|fish|prawn|mutton) )?tikka masala\b/);
-  if (tm && reply.options?.length && !reply.options.some((o) => o.dishes.some((d) => d.name.toLowerCase().includes(t.match(/[a-z ]*tikka masala/)![0].trim())))) {
+  // Round 27: the dish said ("paneer tikka masala"), never the whole message before it ("butter chicken or paneer ...").
+  if (tm && reply.options?.length && !reply.options.some((o) => o.dishes.some((d) => d.name.toLowerCase().includes(tm[0].trim())))) {
     return { ...reply, text: `No ${tm[0]} near you right now; the closest gravy is below. ${reply.text}` };
   }
   return reply;

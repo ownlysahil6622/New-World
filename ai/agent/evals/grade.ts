@@ -2,7 +2,7 @@
 // Constraint-based, so they work against any catalogue: a cart is correct when it
 // satisfies what the customer asked for, not when it matches one hand-picked dish.
 import { isLight } from "../src/light.ts";
-import type { AgentReply, Allergen, ChatInput, Course, Diet, Dish, FirstPlate, GroupCardInfo, OptionCard, OrdersService, QuoteLine, ReadyReorder, TasteNote, TasteProfile, Tweak } from "@newworld/orders/types";
+import type { AgentReply, Allergen, ChatInput, Course, Diet, Dish, DishHit, FirstPlate, GroupCardInfo, OptionCard, OrdersService, QuoteLine, ReadyReorder, TasteNote, TasteProfile, Tweak } from "@newworld/orders/types";
 import type { Setup } from "./overlay.ts";
 import { allowedAmounts, moneyIsBacked, moneyMentions, stripPerPerson } from "../src/guard.ts";
 import { claimedSpice } from "../src/why.ts";
@@ -159,7 +159,7 @@ export interface EvalCase {
    * fake-catalogue expectation cannot hold there. `why` must say what in the catalogue differs. Safety
    * graders never change: allergen, diet, off-menu, unbacked money and pay checks run the same.
    */
-  real?: { expect: Expect; why: string };
+  real?: { expect: Expect; why: string; /** Round 27: the turns too, when the seed dish the case was built on changed. */ turns?: EvalCase["turns"] };
 }
 
 export interface Grade {
@@ -533,7 +533,13 @@ export function grade(
     // One search returns at most 50 dishes, which on the full catalogue (89 kitchens) covered only some
     // kitchens, so "the fastest" was judged on a sample. Sweep every course at every spice level instead.
     const COURSES: Course[] = ["main", "combo", "rice"];
-    const hits = COURSES.flatMap((course) => ([0, 1, 2, 3, 4] as const).flatMap((s) => orders.searchMenu({ customerId: c.customerId, limit: 50, courses: [course], minSpice: s, maxSpice: s })));
+    // Round 27: with 1 lakh more dishes those pages hold only the nearest few kitchens. When the service can list
+    // kitchens and give one kitchen's menu, every kitchen in range and open is judged (one meal dish each).
+    const o = orders as unknown as { listRestaurants?: (cid: string) => Array<{ restaurant: { id: string }; openNow: boolean; inRange: boolean }>; kitchenMenu?: (q: { customerId: string; restaurantId: string }) => DishHit[] };
+    const hits: DishHit[] =
+      typeof o.listRestaurants === "function" && typeof o.kitchenMenu === "function"
+        ? o.listRestaurants(c.customerId).filter((k) => k.openNow && k.inRange).flatMap((k) => o.kitchenMenu!({ customerId: c.customerId, restaurantId: k.restaurant.id }).filter((h) => COURSES.includes(h.dish.course)).slice(0, 1))
+        : COURSES.flatMap((course) => ([0, 1, 2, 3, 4] as const).flatMap((s) => orders.searchMenu({ customerId: c.customerId, limit: 50, courses: [course], minSpice: s, maxSpice: s })));
     for (const h of hits) {
       if (byRest.has(h.restaurant.id)) continue;
       try {
