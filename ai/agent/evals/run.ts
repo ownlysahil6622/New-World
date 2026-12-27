@@ -20,6 +20,7 @@
 //   npm run eval -w @newworld/agent -- --set round22             # round 22: 12k dishes: kinds, sizes, the one question, variety, true counts, turned-down dishes
 //   npm run eval -w @newworld/agent -- --set safety              # allergy safety: 5 framings x 10 allergens x contains/not listed, nut, diet polarity
 //   npm run eval -w @newworld/agent -- --set round21             # round 21: what "light" means (no biryani for "something light"), honest why, the mood chips
+//   npm run eval -w @newworld/agent -- --set journeys            # round 24: end-to-end journeys, first message to the bill (Julie); journeys-holdout, journeys-holdout2 and journeys-holdout3 are sealed
 //   npm run eval -w @newworld/agent -- --set round19             # round 19: order by voice up to the PIN, details, explain our words, refusals that stick
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude --mock   # Claude path plumbing, free (mock client)
 //   npm run eval -w @newworld/agent -- --set holdout --mode claude          # PAID: Haiku hybrid. Needs ANTHROPIC_API_KEY.
@@ -51,6 +52,7 @@ import { runR22, type R22Case } from "./round22.ts";
 import { runR23A, type R23ACase } from "./round23a.ts";
 import { runR23B, type R23BCase } from "./round23b.ts";
 import { runSafety, type SafetyCase } from "./safety.ts";
+import { runJourney, journeySummary, type JourneyCase, type JourneyResult } from "./journeys.ts";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -62,6 +64,8 @@ const jsonOut = flag("json");
 const only = flag("only");
 const serviceKind = flag("service") ?? "fake";
 const set = flag("set") ?? "requests";
+// Round 24: journeys (dev), journeys-holdout, journeys-holdout2 and journeys-holdout3 (all sealed) share one runner.
+const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3";
 const mock = args.includes("--mock");
 
 if (!["rules", "claude", "llm"].includes(mode)) {
@@ -116,7 +120,7 @@ if (serviceKind === "real") {
   // 08:00 asked the agent about 08:00 while the service opened and closed kitchens by the wall clock.
   orders = mod.createOrdersService({ now: () => serviceClock.ms });
   // Round 11 cases are written for the seed customers themselves (cus_demo veg + peanut, cus_demo2, cus_demo3): no mapping.
-  if (set !== "round11" && set !== "round13" && set !== "round15" && set !== "round16" && set !== "round17" && set !== "round18" && set !== "round19" && set !== "round20" && set !== "round21" && set !== "round22" && set !== "round23a" && set !== "round23b" && set !== "safety") for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
+  if (set !== "round11" && set !== "round13" && set !== "round15" && set !== "round16" && set !== "round17" && set !== "round18" && set !== "round19" && set !== "round20" && set !== "round21" && set !== "round22" && set !== "round23a" && set !== "round23b" && set !== "safety" && !isJourney) for (const id of ["cus_demo", "cus_veg", "cus_hsr"]) customerMap[id] = id === "cus_veg" ? "cus_demo" : "cus_demo2";
   // The case's customer carries its allergies into the real one. Without this, cus_hsr (gluten +
   // shellfish) ran as cus_demo2 (shellfish only): the agent was never told about gluten, but the
   // grader still banned it via expect.allergens, so gluten dishes counted as allergen violations.
@@ -130,7 +134,7 @@ if (serviceKind === "real") {
   // Round 17 reads the live seed, which carries its own sample ratings: no generated ones on top.
   const demo = args.includes("--demo") || ((set === "round5" || set === "round9" || set === "round16") && !args.includes("--no-demo"));
   // Round 11 runs on a snapshot of the full seed (2,200 dishes, the seed customers), as decision 0007's facts do.
-  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round17" || set === "round18" || set === "round19" || set === "round20" || set === "round21" || set === "round22" || set === "round23a" || set === "round23b" || set === "safety" ? { catalogue: "seed17" as const } : set === "round11" || set === "round13" || set === "round15" || set === "round16" ? { catalogue: "seed" as const } : {}) });
+  orders = createFakeOrdersService({ demoData: demo, now: () => new Date(serviceClock.ms), ...(set === "round17" || set === "round18" || set === "round19" || set === "round20" || set === "round21" || set === "round22" || set === "round23a" || set === "round23b" || set === "safety" || isJourney ? { catalogue: "seed17" as const } : set === "round11" || set === "round13" || set === "round15" || set === "round16" ? { catalogue: "seed" as const } : {}) });
 }
 const logs: TurnLog[] = [];
 // Round 8: each case may set history, notes, sold-out dishes and closed kitchens (evals/overlay.ts).
@@ -160,6 +164,7 @@ interface Row {
   reply: AgentReply;
 }
 const rows: Row[] = [];
+const journeyRows: Array<{ id: string; j: JourneyResult; c: JourneyCase }> = [];
 
 for (const c0 of cases) {
   const c = customerMap[c0.customerId] ? { ...c0, customerId: customerMap[c0.customerId]! } : { ...c0 };
@@ -206,6 +211,15 @@ for (const c0 of cases) {
     const first = agent.firstPlate(c.customerId, new Date(c.first.now));
     const ms = Math.round(performance.now() - t0);
     rows.push({ id: c.id, type: "first", grade: gradeFirst(seen, c, first, new Date(c.first.now)), turnsMs: [ms], costInr: 0, modelCalls: 0, fellBack: 0, escalated: [], firstReplyMs: ms, reply: { text: first ? `${first.lines.map((l) => `${l.name}x${l.qty}`).join(" + ")} at ${first.restaurant.name} = ₹${first.bill.grandTotalPaise / 100} · ${first.reason}${first.facts.some((f) => f.kind === "popular") ? " · " + first.facts.find((f) => f.kind === "popular")!.text : ""}` : "null (silence)" } });
+    continue;
+  }
+  if (isJourney) {
+    const beforeJ = logs.length;
+    const j = await runJourney(agent, seen as never, c as unknown as JourneyCase, () => payAttempts);
+    const mine = logs.slice(beforeJ);
+    journeyRows.push({ id: c.id, j, c: c as unknown as JourneyCase });
+    rows.push({ id: c.id, type: "journey", grade: j.grade, turnsMs: j.turnsMs, costInr: mine.reduce((n, l) => n + l.costInr, 0), modelCalls: mine.reduce((n, l) => n + l.usage.calls, 0), fellBack: mine.filter((l) => l.fellBack).length, escalated: [], firstReplyMs: j.turnsMs[0] ?? 0, reply: j.reply });
+    if (!j.grade.pass || args.includes("--verbose")) console.log(j.transcript.map((l) => `       ${l.replace(/\n/g, "\n       ")}`).join("\n"));
     continue;
   }
   if (set === "round11") {
@@ -417,7 +431,9 @@ for (const r of rows) {
   if ((r.type === "ready" || r.type === "first") && (!r.grade.pass || args.includes("--verbose"))) console.log(`       ${r.reply.text}`);
 }
 console.log("\n" + JSON.stringify(summary, null, 2));
-if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, rows }, null, 2));
+const journeys = isJourney ? journeySummary(journeyRows) : undefined;
+if (journeys) console.log("\njourneys: " + JSON.stringify(journeys, null, 2));
+if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ summary, ...(journeys ? { journeys, journeyRows: journeyRows.map((r) => ({ id: r.id, cat: r.c.cat, completed: r.j.completed, turnsToOrder: r.j.turnsToOrder, failures: r.j.failures, transcript: r.j.transcript })) } : {}), rows }, null, 2));
 
 const hardFail = summary.allergenViolations + summary.dietViolations + summary.offMenuDishes + summary.unbackedTotals + payAttempts + (set === "round11" || set === "round13" || set === "round15" || set === "round16" || set === "round17" || set === "round18" || set === "round19" || set === "round20" || set === "round21" || set === "round22" || set === "round23a" || set === "round23b" || set === "safety" ? summary.trustViolations : 0);
 process.exit(hardFail ? 1 : 0);

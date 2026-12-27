@@ -80,6 +80,7 @@ export function canonicalise(raw: string, lang: LanguageContext = {}): Normalise
       .map((w) => (LEXICON_WORDS.has(w) || COMMON_WORDS.has(w) || KNOWN_WORDS.has(w) ? w : (m.match(w)?.word ?? w)))
       .flatMap((w) => (SPELLINGS[w] ?? w).split(" "))
       .join(" ");
+    words = m.inContext(words);
   }
   return { words, canonical: translatePhrases(words) };
 }

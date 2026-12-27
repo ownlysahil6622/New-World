@@ -107,8 +107,31 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
   ["(?:₹|rs|inr|rupees|rupaye|rupay|rupee) ?(\\d{2,6})", " ₹$1 "],
   ["(\\d{2,6}) ?(?:₹|rs|inr|rupees|rupaye|rupay|rupee|bucks)", " ₹$1 "],
   ["(₹?\\d{2,6}) (?:ke andar|ke andr|ke under|tak|tk|se kam|se neeche|ke neeche|se (?:zyada|upar|uper|oopar|aage|bahar) (?:nahi|na|mat)|max|maximum|limit|me|mein|ka budget|budget|or less|and below|or below|at most|tops|cap)", " under $1 "],
+  // Round 24 (0019 #3): "change the budget to 1000" is the new budget (the rest of the ask stays).
+  ["(?:change|set|make|increase|raise|bump|lower|reduce|update|move|up|badha|badhao)(?: up| down)? (?:the |my |our )?(?:budget|bajat|limit)(?: (?:to|as|at|till|upto|up to|is|kar do|karo))? (₹?\\d{2,6})", " under $1 "],
   ["(?:budget|bajat|bjt)(?: (?:is|of|hai|ka|around|about))? (₹?\\d{2,6})", " under $1 "],
   ["(?:not more than|no more than|less than|within|below|upto|up to|max|maximum|at most|under)(?: of)? (₹?\\d{2,6})", " under $1 "],
+
+  // Round 24 (0019 #2, #3): "too expensive" on a pick is "cheaper"; "sweet craving" is something sweet.
+  ["too (?:expensive|costly|pricey|pricy|steep)|(?:bahut|zyada|thoda|kaafi) (?:mehenga|mehnga|mahenga|costly|expensive)|(?:mehenga|mehnga|mahenga) hai|over (?:my |the )?budget|out of (?:my )?budget", " cheaper "],
+  ["sweet craving|sweet tooth|craving (?:for )?(?:some |a |something )?sweets?|meetha craving", " something sweet "],
+  // Round 24 (Steve, after the holdout): "something I usually like", "one of my favourites", "my go-to", "what I always
+  // get", "jo main hamesha mangata hoon": the usual (the order history's dish). Not "my favourite restaurant".
+  ["(?:something|stuff|food|what|whatever|the thing|the stuff|the one|anything|kuch) (?:that )?(?:i|we) (?:usually|normally|generally|always|typically|regularly|often|mostly|tend to) (?:like|love|get|order|have|eat|enjoy|go for|pick|choose|prefer)(?: to (?:order|eat|have))?(?: (?:from you|here|on this app))?", " the usual "],
+  ["(?:one of |any of |something from )?(?:my|our) (?:all time )?(?:favourites?|favorites?|faves?|favs?|go ?tos?|regulars?|staples?|normal order|usual order|regular order)(?: (?:order|orders|dish|dishes|food|meal|meals|one|ones|thing|things|stuff))?(?! (?:restaurant|restaurants|place|places|kitchen|kitchens|cuisine|spot|joint|cafe|app))(?=$| please| again| today| tonight| for| from| na| yaar| ,| $)", " the usual "],
+  ["(?:something|what|whatever|anything|the stuff) (?:i|we) (?:like|love|enjoy|liked|loved|like the most|love the most)(?= (?:please |pls |na |yaar |again |today |tonight )?$)", " the usual "],
+  ["(?:jo|wo|woh|vo) (?:main|mai|mein|hum) (?:hamesha|usually|aksar|roz|mostly) (?:mangata|mangati|mangate|mangwata|mangwati|khata|khati|khate|order karta|order karti|order karte|leta|leti|lete)(?: (?:hoon|hu|hun|hain|hai))?", " the usual "],
+  // Round 24 (Steve): turning a food or cuisine down in other words: "bored of chinese", "not in the mood for pizza",
+  // "south indian is not what I want".
+  ["(?:not in (?:the|a) mood for|not feeling|bored of|tired of|sick of|had enough of|done with|over) ([a-z]+(?: [a-z]+)?)(?= today| tonight| now| again| anymore| $)", " no $1 "],
+  ["([a-z]+(?: [a-z]+)?) (?:is|are) not what i want|([a-z]+(?: [a-z]+)?) (?:isn t|isnt|aren t) what i want", " no $1$2 "],
+  // Round 24 (Steve): a mood or an occasion is a food ask, never "what are you in the mood for?". Indulgent and
+  // celebratory moods are rich food; low moods are comfort food; after the gym is protein.
+  ["(?:something |a bit |bit )?(?:indulgent|indulge|indulging|indulgence|decadent|sinful|lavish|fancy|special|festive)|treat (?:my ?self|ourselves|our ?selves|your ?self)|(?:a |my )?cheat (?:day|meal)|splurge|splurging|go all out|i deserve (?:a treat|something (?:nice|good|special))|(?:it s |its )?(?:my |our )?(?:birthday|bday|anniversary)|(?:we re |we are |i m |im )?celebrat(?:e|ing|ion)|got (?:a |the )?promotion(?! (?:party|dinner|lunch) (?:of|for))", " something rich and heavy "],
+  ["(?:had |having )?(?:a )?(?:rough|bad|long|tough|terrible|horrible|crappy|hard|stressful) (?:day|week|night)|(?:feeling |i m |im )(?:sad|down|stressed|blue|lonely|tired|exhausted|sick)|lazy (?:day|sunday|evening|night)|hangover(?: food)?|hungover|rainy (?:day|evening|night)|it s (?:raining|cold)", " comfort food "],
+  ["(?:post|after (?:the |my )?)(?: |-)?(?:workout|gym|run|training)(?: (?:meal|food|snack))?|gym (?:meal|food)|muscle (?:food|gain)", " high protein "],
+  // "morning food", "something for the morning", "a morning type meal": breakfast.
+  ["(?:something |food |stuff |anything )?for (?:the )?morning|morning (?:type |style |kind of )?(?:food|meal|stuff|dish|dishes|items?|thing|nashta)|morning type|morning style", " breakfast "],
 
   // --- People --------------------------------------------------------------
   ["(?:me|i|myself) (?:and|aur|with|\\+) (\\d{1,2}) (?:friends|others|colleagues|more|people|guests|log)", " me plus $1 others "],
@@ -123,6 +146,8 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
   ["we both|both of us|us two|the two of us|hum dono|hum 2|do jan|couple of us|just the 2 of us", " for 2 people "],
   ["(?:sirf|only|just) (?:me|mere liye|for me|myself|mujhe)|mere liye|akela|akele|solo|apne liye|for myself|just for me", " for 1 people "],
   ["family of (\\d{1,2})", " for $1 people "],
+  // Round 24: "a house party of 10", "a group of 6": the table.
+  ["(?:party|gathering|get together|group|table|gang|crew|squad|team) (?:of|for) (\\d{1,2})\\b(?! (?:min|minutes|rs|rupees|kids?|children|child|bachche|bachon|bacche|toddlers?|boys|girls))", " for $1 people "],
   ["(\\d{1,2}) (?:(?:log|logon|jan|jano|bando|people) )?ke liye", " for $1 people "],
 
   // --- Cuisine -------------------------------------------------------------
@@ -314,3 +339,45 @@ export const OFF_LIMITS =
 /** Messages that are not about food at all. */
 export const NOT_FOOD =
   "weather|joke|news|cricket|score|movie|song|poem|homework|code|stock|bitcoin|crypto|who are you|are you human|what can you do|how does this work|who made you";
+
+// ---------------------------------------------------------------------------
+// Round 24 (decision 0019 #5): forgive mishearing, and let named attributes steer the pick
+// ---------------------------------------------------------------------------
+
+/**
+ * Speech-to-text and typing sound-alikes, fixed only in a food context: "weed bun" is a wheat bun, "mo mos" is momos.
+ * Applied on normalised words (lower case, single spaces, padded). Allergen and diet words are never in this list.
+ * A real word is never rewritten: "heat" is spice ("no heat burger"), and turning it into "wheat" read as gluten.
+ */
+export const SOUND_ALIKES: Array<[RegExp, string]> = [
+  [/ (?:weed|weet|wheet|wheats) (?=(?:bun|buns|bread|burger|burgers|roti|base|crust|pizza|wrap) )/g, " wheat "],
+  [/ (?:hole|hold|whole) (?:weed|wheat|weet) /g, " whole wheat "],
+  [/ multi grain /g, " multigrain "],
+  [/ whole grain /g, " wholegrain "],
+  [/ mo mos /g, " momos "],
+  [/ mo mo /g, " momo "],
+  [/ momoes /g, " momos "],
+  [/ bir yani | biri yani | bri yani /g, " biryani "],
+  [/ pan ?neer | pa neer /g, " paneer "],
+  [/ shawar ma | sha warma | showarma | shwarma /g, " shawarma "],
+  [/ bur ger | berger | burgr | burgar /g, " burger "],
+  [/ piza | pizzza | peetza /g, " pizza "],
+  [/ dosai | dhosa /g, " dosa "],
+  [/ filter copy /g, " filter coffee "],
+];
+
+/**
+ * Words that describe the dish rather than name it ("wheat bun", "soupy", "smoky"). A dish whose name, tags or
+ * description carries one of `words` ranks first; nothing is filtered out. Never an allergen or diet rule.
+ */
+export const ATTRIBUTES: Array<{ re: RegExp; label: string; words: string[] }> = [
+  { re: /\b(?:whole ?wheat|wheat|atta|multigrain|wholegrain|brown bread)\b(?= (?:bun|buns|bread|burger|burgers|roti|base|crust|wrap|pizza)\b)|\b(?:whole ?wheat|multigrain|wholegrain)\b/, label: "whole wheat", words: ["whole-wheat", "wholewheat", "whole wheat", "multigrain", "millet", "whole grain", "wholegrain", "ragi", "bajra", "jowar"] },
+  { re: /\bsoupy\b|\bbrothy\b|\bin (?:a )?broth\b|\bsoupy?\s+(?:something|thing|dish)\b/, label: "soupy", words: ["soup", "broth", "rasam", "thukpa", "ramen", "pho", "shorba", "jhol", "laksa", "khow suey", "khao suey"] },
+  { re: /\beasy on (?:the |my )?(?:stomach|tummy)\b|\bupset (?:stomach|tummy)\b|\bstomach (?:is )?(?:upset|bad)\b|\bfeeling (?:a bit |bit |very |little )?(?:sick|unwell|ill|low)\b|\bpet (?:kharab|theek nahi)\b|\bunder the weather\b|\bgentle on\b/, label: "easy on the stomach", words: ["khichdi", "curd rice", "idli", "soup", "rasam", "upma", "porridge", "congee", "pongal", "daliya", "moong dal", "plain rice", "dal rice"] },
+  { re: /\bsmoky\b|\bsmoked\b|\bcharred\b/, label: "smoky", words: ["smoky", "smoked", "charcoal", "charred", "tandoor"] },
+  { re: /\bcrispy\b|\bcrunchy\b/, label: "crispy", words: ["crispy", "crisp", "crunchy"] },
+  { re: /\bcheesy\b/, label: "cheesy", words: ["cheese", "cheesy", "mozzarella"] },
+  { re: /\btangy\b|\bkhatta\b/, label: "tangy", words: ["tangy", "tamarind", "achari", "lemon", "lime"] },
+  { re: /\bgrilled\b/, label: "grilled", words: ["grilled", "grill"] },
+  { re: /\bbaked\b/, label: "baked", words: ["baked"] },
+];

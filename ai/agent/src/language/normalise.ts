@@ -1,6 +1,6 @@
 // Normaliser: any message -> lowercase Roman words the parser can read. Owner: Liang.
 // Pure functions, no network, safe in the browser. See lexicon.ts for the data.
-import { DEVANAGARI_WORDS, DO_IS_TWO_BEFORE, NUMBER_WORDS, PHRASES, SPELLINGS } from "./lexicon.ts";
+import { DEVANAGARI_WORDS, DO_IS_TWO_BEFORE, NUMBER_WORDS, PHRASES, SOUND_ALIKES, SPELLINGS } from "./lexicon.ts";
 
 // ---------------------------------------------------------------------------
 // Devanagari -> Roman
@@ -136,6 +136,8 @@ function normaliseUncached(raw: string): string {
   t = t.replace(/ hazaar /g, " 1000 ");
   // Repeated words or short phrases: "jaldi jaldi", "same old same old".
   for (let i = 0; i < 2; i++) t = t.replace(/ ((?:[a-z]+ ){1,3})\1+/g, " $1");
+  // Round 24 (0019 #5): sound-alikes in a food context ("weed bun" -> "wheat bun", "mo mos" -> "momos").
+  for (const [re, rep] of SOUND_ALIKES) t = t.replace(re, rep);
   return t.trim().replace(/\s+/g, " ");
 }
 

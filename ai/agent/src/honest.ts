@@ -44,11 +44,18 @@ function proxied(ctx: Ctx23, raw: string, needs: Need[]): ParsedRequest {
   const { tools } = ctx;
   const t = raw.replace(/\b(?:she|he|they|i|my \w+) (?:is|am|are) (?:diabetic|pregnant|on keto)\b/gi, " ").replace(/\bfor my (?:mom|mother|dad|father|wife|husband|parents?|grand\w+)\b/gi, " ");
   const p = parseRequest(t, tools.customer.tasteProfile.spiceLevel);
-  const keywords = p.keywords.filter((k) => !/^(?:diabetic|diabetes|sugar|keto|protein|sodium|salt|healthy|pregnant|pregnancy|low|carb|carbs)$/.test(k));
+  const keywords = p.keywords.filter((k) => !/^(?:diabetic|diabetes|sugar|keto|protein|high_protein|high protein|sodium|salt|healthy|pregnant|pregnancy|low|carb|carbs)$/.test(k));
   const tags = new Set(p.needTags ?? []);
   if (needs.includes("keto")) tags.add("keto");
   if (needs.includes("protein")) tags.add("high_protein");
   const req: ParsedRequest = { ...p, kind: "order", keywords, clarify: undefined, ...(tags.size ? { needTags: [...tags] } : {}) };
+  // Round 24 (0019 #3): asks add up. "Which one has more protein?" over burgers is about burgers: with no food said,
+  // the thread's food stays (its words, kind and attributes); only a new food replaces it.
+  const base = getThread(tools)?.request ?? (tools.state.lastRequest as ParsedRequest | undefined);
+  if (!keywords.length && !p.dishForms?.length && !p.kindAsk && !p.meal && base?.kind === "order" && (base.keywords.length || base.dishForms?.length || base.kindAsk) && (/\b(?:which|these|those|them|one|ones|it|more|higher|most|better|healthier|lighter)\b/i.test(raw) || raw.trim().split(/\s+/).length <= 3) && !/\b(?:something|anything|else|different|other)\b/i.test(raw)) {
+    const r = base;
+    Object.assign(req, { keywords: r.keywords, ...(r.dishForms ? { dishForms: r.dishForms } : {}), ...(r.kindAsk ? { kindAsk: r.kindAsk } : {}), ...(r.attrs ? { attrs: r.attrs } : {}), ...(r.people ? { people: r.people } : {}) });
+  }
   if (needs.some((n) => n === "diabetic" || n === "sodium" || n === "pregnant" || n === "healthy")) req.light = true;
   return req;
 }
@@ -126,9 +133,27 @@ export function honestReply(ctx: Ctx23, raw: string, needs: Need[]): Turn23 | un
   const req = proxied(ctx, raw, needs);
   const lead2 = (r: AgentReply): AgentReply => {
     const line = proxyLine(tools, r.options ?? [], needs);
-    const body = r.text.replace(/\s*These are nothing fried\.|\s*Why light: [^.]*\.|\s*It's nothing fried\./g, "");
+    const body = r.text.replace(/\s*These are (?:nothing|not) fried\.|\s*Why light: [^.]*\.|\s*It's (?:nothing|not) fried\.|^\s*No(?:thing)? fried, then\.\s*/g, "");
     return { ...r, text: `${lead}${line ? `; ${line}` : ""}. ${body}`.replace(/\s+/g, " ").trim(), ...(r.spoken ? { spoken: `${SHORT[needs[0]!]}. ${r.spoken}` } : {}) };
   };
+  // Round 24 (0019 #2, #3): "which one has more protein?" over the cards on screen: the one the kitchen tags for it,
+  // said with the honesty line; none tagged: the same food, tagged, as new cards (never a different food).
+  const scr = screen(tools);
+  if (/\bwhich\b/.test(t) && scr.length && !needs.some((n) => n === "pregnant")) {
+    const fit = scr.filter((c) => {
+      const d = dishOf(tools, c);
+      return !!d && passes(d, needs) && (!needs.includes("healthy") || !FRIED.test(d.name));
+    });
+    if (fit.length) {
+      const c = fit[0]!;
+      const why = needs.includes("protein") ? "the kitchen tags it high-protein" : needs.includes("keto") ? "the kitchen tags it keto" : "it's not fried";
+      return { reply: { text: `${lead}. Of these, the ${nameOf(tools, c)} at ${c.restaurant.name}: ${why}.`, spoken: `${SHORT[needs[0]!]}. The ${nameOf(tools, c)}.`, highlight: c.optionId, suggestions: ["Order it", "Show more"] }, keep: true };
+    }
+    if (req.keywords.length || req.dishForms?.length || req.kindAsk) {
+      const r = replyForRequest(ctx, req);
+      if (r.options?.length) return { reply: r, lead: (x) => lead2({ ...x, text: `None of those is tagged for it. ${x.text}` }) };
+    }
+  }
   // Keto or high protein with a food, meal or table said ("dinner for 3 high protein"): the planner's own tag
   // filter runs on the normal path (every engine); we only say the honesty line before it.
   if (needs.every((n) => n === "keto" || n === "protein") && (req.keywords.length || req.meal || req.people || req.dishForms?.length || req.kindAsk)) return { rewrite: raw, lead: lead2 };

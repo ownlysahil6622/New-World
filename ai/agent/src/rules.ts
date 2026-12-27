@@ -7,7 +7,9 @@ import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNee
 import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
 import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./language/understand.ts";
 import { FuzzyMatcher, menuVocabulary } from "./language/fuzzy.ts";
-import { DISH_FORMS, FOOD_ALIASES, NONVEG_WORDS, SWEET_ALIASES, SWEET_WORDS } from "./language/lexicon.ts";
+import { ATTRIBUTES, DISH_FORMS, FOOD_ALIASES, NONVEG_WORDS, SWEET_ALIASES, SWEET_WORDS } from "./language/lexicon.ts";
+import { normalise } from "./language/normalise.ts";
+import { INGREDIENT_WORDS } from "./language/ingredients.ts";
 import { breadQty as tableBreadQty, maxServings, splitLines, tableFills, tooManyOfOne } from "./portion.ts";
 import { annotateWhy, cardSummary } from "./why.ts";
 import { isLight, isLightSide } from "./light.ts";
@@ -122,6 +124,8 @@ export interface ParsedRequest {
   needTags?: string[];
   /** "dessert after biryani": the dessert waits until asked for. */
   dessertLater?: boolean;
+  /** Round 24 (0019 #5): words that describe the dish ("wheat bun", "soupy"): dishes carrying them rank first. */
+  attrs?: Array<{ label: string; words: string[] }>;
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -189,7 +193,9 @@ const KIND_NOISE = /^(?:cakes?|cupcakes?|cheesecakes?|pastr(?:y|ies)|brownies?|w
  */
 function withKinds(raw: string, out: ParsedRequest): void {
   const t = ` ${raw.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ")} `;
-  const ka = readKinds(raw);
+  const ka0 = readKinds(raw);
+  // "bored of chinese", "not in the mood for pizza": the kind turned down is never the kind asked for.
+  const ka = ka0 && out.excludeKeywords?.some((k) => readKinds(k)?.kinds.some((x) => ka0.kinds.includes(x))) ? undefined : ka0;
   if (ka) {
     out.kindAsk = ka;
     if (out.kind === "unknown") out.kind = "order";
@@ -221,6 +227,20 @@ function withKinds(raw: string, out: ParsedRequest): void {
     if (out.kind === "unknown") out.kind = "order";
   }
   if (/\begg ?less\b|\bwithout eggs?\b|\bno eggs?\b|\begg ?free\b/.test(t)) out.eggless = true;
+  // Round 24 (0019 #5): "wheat bun burger", "something hot and soupy": the attribute steers the pick (never a filter).
+  {
+    const nt = ` ${normalise(raw).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ")} `;
+    const attrs = ATTRIBUTES.filter((a) => {
+      const m = a.re.exec(nt);
+      return !!m && !/\b(?:no|not|non|without|nahi|bina|avoid|skip)\s+(?:\w+\s+)?$/.test(nt.slice(0, m.index));
+    });
+    if (attrs.length) {
+      out.attrs = attrs.map((a) => ({ label: a.label, words: a.words }));
+      if (out.kind === "unknown") out.kind = "order";
+      // "hot and soupy" on a cold day: hot is the temperature, not the heat.
+      if (attrs.some((a) => a.label === "soupy") && out.spice?.source === "said" && !/\bspic|teekh|mirch|fiery|very hot\b/.test(t)) out.spice = undefined;
+    }
+  }
   const tags: string[] = [];
   if (/\bketo\b/.test(t)) tags.push("keto");
   if (/\bhigh ?-?protein\b|\bprotein ?(?:rich|packed)\b/.test(t)) tags.push("high_protein");
@@ -246,6 +266,53 @@ function variantOf(prev: ParsedRequest, raw: string): boolean {
 }
 
 /** Follow-ups ("less spicy", "veg only", "cheaper", "kam teekha") refine the last request. */
+const REFINE_STOP = new Set(
+  "the a an one ones wala wali wale vala waala waali please pls plz with extra more some something kuch thing type kind style version i want give me make it get try lets let s that this ok okay yes yeah how about what about maybe then instead and or nice good really very bit little go for".split(" "),
+);
+
+/**
+ * "the cheesy one", "a crispy one", "the paneer one", "smoky please", "bbq wala" after a kind ("pizza", "dosa"):
+ * the same kind, with those words steering the lead card. Undefined when the line asks for a new food, a head count,
+ * a diet, an allergen, a meal, "something else", or is longer than a short modifier.
+ */
+function refineWithin(prev: ParsedRequest, next: ParsedRequest, raw: string): ParsedRequest | undefined {
+  const kinds = prev.dishForms?.length || prev.kindAsk || prev.keywords.length;
+  if (prev.kind !== "order" || !kinds || prev.clarify) return undefined;
+  if (next.dishForms?.length || next.kindAsk || next.people || next.meal || next.exact || next.parts || next.diet || next.allergens.length || next.named?.length) return undefined;
+  const t = canonicalise(raw).canonical.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || t.split(" ").length > 6) return undefined;
+  if (/\b(?:else|other|another|different|first|second|third|last|cheaper|same|usual|no|not|nahi|without|healthy|healthier|light|lighter|sweet|dessert)\b/.test(t)) return undefined;
+  const something = /\b(?:something|kuch|anything)\b/.test(t);
+  const words = t.split(" ").filter((w) => !REFINE_STOP.has(w) && w.length > 1);
+  const attrs = [...(next.attrs ?? [])];
+  // "something crispy" keeps the kind only for a texture or flavour word; "something chicken" is a new ask.
+  if (something && !attrs.length) return undefined;
+  let keywords = prev.keywords;
+  if (!attrs.length) {
+    // The parser already read it as spice, budget or speed: the older refinement path has it.
+    if (next.spice || next.budgetPaise || next.fastest || next.maxEtaMin || next.light || next.heavy || next.sortBy) return undefined;
+    // "the paneer one", "bbq wala", or one bare word ("paneer"): two bare words ("chicken tikka") are a new dish.
+    const shaped = /\b(?:one|wala|wali|wale|vala|waala|version|style|type)\b/.test(t) || words.length === 1;
+    if (!shaped || !words.length || words.length > 2 || next.kind === "pick") return undefined;
+    // Only words that are on a menu: "asdf" or "lighter" is not a flavour.
+    if (!next.keywords.length && !words.every((w) => MENU_WORDS.has(w) || INGREDIENT_WORDS.includes(w))) return undefined;
+    // A word the lexicon knows ("the paneer one", "chicken wala"): the same as "paneer pizza".
+    if (next.keywords.length) keywords = [...new Set([...prev.keywords, ...next.keywords])];
+    // A modifier it does not ("bbq", "tandoori"): it steers by the dish name.
+    else attrs.push({ label: words.join(" "), words: [words.join(" ")] });
+  }
+  return {
+    ...prev,
+    kind: "order",
+    keywords,
+    ...(attrs.length ? { attrs } : {}),
+    spice: next.spice ?? prev.spice,
+    budgetPaise: next.budgetPaise ?? prev.budgetPaise,
+    budgetInWords: next.budgetPaise ? next.budgetInWords : prev.budgetInWords,
+    clarify: undefined,
+  };
+}
+
 export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedRequest, raw: string): ParsedRequest {
   if (!prev) return next;
   // The answer to our clarifying question fills the gap and keeps everything else.
@@ -283,7 +350,16 @@ export function mergeFollowUp(prev: ParsedRequest | undefined, next: ParsedReque
     return { ...prev, kind: "order", people: n, parts: next.parts, clarify: undefined, budgetPaise: next.budgetPaise ?? prev.budgetPaise };
   }
   if (onlyPeople) return { ...prev, kind: "order", people: next.people, clarify: undefined, budgetPaise: next.budgetPaise ?? prev.budgetPaise, budgetInWords: next.budgetPaise ? next.budgetInWords : prev.budgetInWords };
+  // Round 24 (Steve, after the holdout): "pizza", then "the cheesy one" / "a crispy one" / "the paneer one" / "bbq
+  // one": the kind stays and the words pick within it. They steer which card leads (a boost), never filter.
+  const within = isRefinement ? undefined : refineWithin(prev, next, raw);
+  if (within) return within;
   if (!isRefinement) return next;
+  // Round 24 (0019 #3): "actually no, something lighter" turns the food down and asks for something new: the food
+  // goes, the rest of the ask (people, budget, diet) stays. "No, cheaper" or "no not masala, plain" keep the food.
+  if (/^\s*(?:(?:actually|hmm+|umm*|wait|arre|nahi|no+|nah|nope)[\s,.!]+)*(?:no+|nah|nope|nahi|na)\b[\s,.!]+(?:i want |give me |make it |let s do |rather )?(?:something|kuch|anything)\b/i.test(raw) && (prev.keywords.length || prev.dishForms?.length || prev.kindAsk || prev.named?.length)) {
+    prev = { ...prev, keywords: [], dishForms: undefined, kindAsk: undefined, named: undefined, exact: undefined, attrs: undefined };
+  }
   // Round 20: "Not Tikki Chole burger, something else" refuses that dish, not burgers: a dish name's own food word
   // (the thread's dish form) is kept when the refusal names more than it.
   if (next.excludeKeywords && next.excludeKeywords.length > 1) {
@@ -409,8 +485,15 @@ function buildLanguageContext(tools: GuardedTools): LanguageContext {
   const names = new Set(hits.map((h) => h.dish.name));
   for (const n of tools.menuNames(kitchens.keys())) names.add(n);
   for (const n of names) items.push({ name: n });
-  return { matcher: new FuzzyMatcher(menuVocabulary(items)), dishNames: [...names] };
+  const vocab = menuVocabulary(items);
+  for (const w of vocab) MENU_WORDS.add(w);
+  const matcher = new FuzzyMatcher(vocab);
+  matcher.setDishNames(names);
+  return { matcher, dishNames: [...names] };
 }
+
+/** Round 24: every word on the menus seen so far ("bbq", "tandoori"), so "the bbq one" steers and "asdf" does not. */
+const MENU_WORDS = new Set<string>();
 
 // ---------------------------------------------------------------------------
 // Planning
@@ -535,6 +618,8 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   for (const text of asked) {
     tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   }
+  // Round 24: the attribute's words too ("multigrain", "soup"), so a description-only match is in the pool.
+  for (const a of req.attrs ?? []) for (const text of a.words.slice(0, 4)) tools.searchByCourse({ ...base, text }, ALL_COURSES).forEach((h) => seen.set(h.dish.id, h));
   // Round 22: a kind asked for is fetched by kind (the service filters; kitchens capped per page so every kitchen
   // that makes it is seen), per variant, per size for a table, and per flavour said. A service without kinds gets
   // the kind word as text; kindMatches re-checks every hit either way.
@@ -630,6 +715,12 @@ function isJain(h: DishHit): boolean {
   return h.dish.jain === true || h.dish.tags.includes("jain") || /\bjain\b/i.test(h.dish.name);
 }
 
+/** Round 24: the dish carries one of the attribute's words in its name, tags or description. */
+export function attrMatches(h: { dish: { name: string; tags: string[]; description?: string } }, attrs: Array<{ words: string[] }>): boolean {
+  const t = ` ${h.dish.name} ${h.dish.tags.join(" ")} ${h.dish.description ?? ""} `.toLowerCase().replace(/[^a-z-]+/g, " ");
+  return attrs.every((a) => a.words.some((w) => t.includes(` ${w}`)));
+}
+
 function matchesKeywords(h: DishHit, kws: string[]): boolean {
   if (!kws.length) return true;
   const t = dishText(h);
@@ -711,6 +802,28 @@ function excludedBy(h: DishHit, ex: string[] | undefined): boolean {
   return ex.some((k) => name.includes(k) || cuisine.includes(k));
 }
 
+/**
+ * Round 24 (Steve): "not South Indian today" turns down the cuisine's own kinds too, wherever they are cooked (a
+ * dosa at a cafe). Learned from the menu, not a list: a kind is the cuisine's when at least half its dishes nearby
+ * (and 3 or more) come from kitchens of that cuisine.
+ */
+function cuisineKinds(hits: DishHit[], ex: string[] | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!ex?.length) return out;
+  const words = ex.filter((k) => hits.some((h) => h.restaurant.cuisines.some((c) => c.toLowerCase().includes(k))));
+  if (!words.length) return out;
+  const total = new Map<string, number>();
+  const ofIt = new Map<string, number>();
+  for (const h of hits) {
+    const k = kindOf(h.dish);
+    if (!k || /_other$/.test(k)) continue;
+    total.set(k, (total.get(k) ?? 0) + 1);
+    if (h.restaurant.cuisines.some((c) => words.some((w) => c.toLowerCase().includes(w)))) ofIt.set(k, (ofIt.get(k) ?? 0) + 1);
+  }
+  for (const [k, n] of ofIt) if (n >= 3 && n / total.get(k)! >= 0.5) out.add(k);
+  return out;
+}
+
 function cleanName(n: string): string {
   return n.toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z0-9]+/).filter((w) => w && w !== "with").join(" ");
 }
@@ -760,10 +873,13 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const byRest = new Map<string, DishHit[]>();
   // Round 20: "delivered in 20 minutes" is a hard limit on the kitchen's time to the door (the quote re-checks).
   const etaMax = (h: DishHit) => (ctx.prepMinutes?.(h.restaurant.id) ?? 20) + Math.ceil(Math.round(h.distanceKm * 4 * 1000) / 1000) + 5 + 10;
+  // The excluded cuisine's kinds, judged on everything near the customer (not only this ask's hits).
+  const exKinds = req.excludeKeywords?.length ? cuisineKinds(collectHits(tools, { kind: "order", keywords: [], allergens: [] }), req.excludeKeywords) : new Set<string>();
   for (const h of hits) {
     if (req.maxEtaMin && etaMax(h) > req.maxEtaMin) continue;
     if (req.jain && !isJain(h)) continue;
     if (excludedBy(h, req.excludeKeywords)) continue;
+    if (exKinds.size && exKinds.has(kindOf(h.dish) ?? "")) continue;
     // Round 19 (0008 #7, #8): a dish refused by name stays out (any kitchen) unless named exactly again; wanting
     // onion keeps Jain picks out.
     if (plannerSkips(tools, h.dish, isJain(h), namedExactly(h))) continue;
@@ -1061,12 +1177,16 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
       score -= 0.3 * km;
       if (req.fastest) score -= (req.keywords.length ? 0.1 : 0.5) * eta;
       if (req.named?.length) score += 8 * mains.filter((l) => req.named!.includes(cleanName(l.hit.dish.name))).length;
+      // Round 24 (0019 #5): a named attribute ("wheat bun", "soupy") in the dish's name, tags or description ranks first.
+      if (req.attrs?.length) score += 6 * mains.filter((l) => attrMatches(l.hit, req.attrs!)).length + 4 * mains.filter((l) => attrMatches({ dish: { name: l.hit.dish.name, tags: l.hit.dish.tags } }, req.attrs!)).length;
       // Round 23: "tikka masala" is closest to the North Indian masala gravies, not an Indo-Chinese chilli gravy.
       if (req.gravy) score += 4 * mains.filter((l) => /tikka masala|butter masala|makhani|kadai|kadhai|lababdar|do pyaza|korma/i.test(l.hit.dish.name)).length - 4 * mains.filter((l) => /chilli|manchurian|schezwan|noodles/i.test(l.hit.dish.name)).length;
       // Round 23 (0017 #9): "kuch meetha" leads with plain sweets (gulab jamun, rasmalai), never a chilli sorbet.
       if (dessertMeal && !req.kindAsk && req.keywords.every((k) => k === "sweet" || k === "dessert" || k === "mithai")) {
         score += 2.5 * mains.filter((l) => l.hit.dish.kind === "dessert_other" || [...SWEET_WORDS].some((w) => l.hit.dish.name.toLowerCase().includes(w))).length;
         score -= 3 * mains.filter((l) => /\b(?:chilli|chili|pepper|jalapeno|masala)\b/i.test(l.hit.dish.name)).length;
+        // Round 24: a sweet ask leads with a dessert, not a breakfast combo that is half savoury (Chow Chow Bath).
+        score -= 3 * mains.filter((l) => l.hit.dish.course === "combo" && !l.hit.dish.tags.includes("party")).length;
       }
       if (snackMeal) {
         score += 2 * mains.filter((l) => l.hit.dish.course === "starter" || /chaat|street food|party/.test(l.hit.dish.tags.join(" "))).length;
@@ -1400,6 +1520,28 @@ function askedFit(tools: GuardedTools, req: ParsedRequest): ((c: OptionCard) => 
   };
 }
 
+/**
+ * Round 24 (0019 #5): what the customer described steers the order, after what they named. A card whose main dish
+ * carries the attribute ("wheat bun", "soupy") moves up, name before description; a sweet ask puts a plain dessert
+ * above a half-savoury combo. A stable sort: nothing is dropped, and every other order is kept.
+ */
+function steerByAsk(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest): OptionCard[] {
+  const sweet = req.meal === "dessert" && !req.kindAsk && !req.keywords.length;
+  if (!req.attrs?.length && !sweet) return cards;
+  const val = (c: OptionCard): number => {
+    let v = 0;
+    const ds = c.dishes.map((d) => tools.dish(d.dishId)).filter((d): d is NonNullable<typeof d> => !!d);
+    const mains = ds.filter((d) => !["bread", "drink", "side"].includes(d.course));
+    if (req.attrs?.length) {
+      if (mains.some((d) => attrMatches({ dish: { name: d.name, tags: d.tags } }, req.attrs!))) v += 2;
+      else if (mains.some((d) => attrMatches({ dish: d }, req.attrs!))) v += 1;
+    }
+    if (sweet && mains.length && mains.every((d) => d.course === "dessert")) v += 1;
+    return v;
+  };
+  return cards.map((c, i) => ({ c, i, v: val(c) })).sort((a, b) => b.v - a.v || a.i - b.i).map((x) => x.c);
+}
+
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -1708,7 +1850,8 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
   parsed = groupCap(parsed);
   if (parsed.clarify && parsed.kind === "order") return clarifyReply(ctx, parsed);
   if (parsed.payHelp) {
-    return { text: "I never pay or place orders for you. Pick an option, tap it, then tap Pay with UPI to confirm. What would you like?", suggestions: DEFAULT_SUGGESTIONS };
+    // Round 24 (0019): "place it" phrases are never refused. With nothing picked yet, ask what to open the bill for.
+    return { text: "Happy to open the bill for you; you pay by typing your UPI PIN yourself. Which dish should I order?", suggestions: DEFAULT_SUGGESTIONS };
   }
   if (parsed.thanks) return { text: "Anytime! Tell me when you're hungry again.", suggestions: DEFAULT_SUGGESTIONS };
   if (parsed.kind === "unknown") {
@@ -1775,7 +1918,9 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
   let dietNote = "";
   const diet = effectiveDiet(tools.customer, tools.state);
   if (diet !== "non_veg") {
-    const nonVeg = (k: string) => NONVEG_WORDS.includes(k) && !(diet === "egg" && k === "egg");
+    // "paneer tikka", "veg kebab", "soya tikka": the dish style, not meat.
+    const vegStyle = parsed.keywords.some((k) => /^(?:paneer|soya|veg|vegetable|mushroom|aloo|gobi|tofu|chaap|hara|corn|bharwan|achari paneer)$/.test(k));
+    const nonVeg = (k: string) => NONVEG_WORDS.includes(k) && !(diet === "egg" && k === "egg") && !(vegStyle && (k === "tikka" || k === "kebab"));
     const blocked = [...new Set([...parsed.keywords, ...(parsed.parts ?? []).flatMap((p) => p.keywords ?? [])].filter(nonVeg))];
     const partBlocked = (parsed.parts ?? []).some((p) => p.diet === "non_veg");
     if (blocked.length || partBlocked || parsed.wantNonVeg) {
@@ -1817,7 +1962,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
 
   // The usual is the obvious first option when it fits what was asked.
   const usual = tools.getUsuals()[0];
-  if (usual && options.length && !different && !parsed.kindAsk && !parsed.needTags && !parsed.eggless && !parsed.onlyRestaurantIds?.length && !parsed.keywords.length && !parsed.light && !parsed.cheapest && !parsed.fastest && !parsed.sortBy && !parsed.maxEtaMin && !parsed.minBudgetPaise && !parsed.untried && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
+  if (usual && options.length && !different && !parsed.kindAsk && !parsed.needTags && !parsed.eggless && !parsed.onlyRestaurantIds?.length && !parsed.keywords.length && !parsed.light && !parsed.heavy && !parsed.cheapest && !parsed.fastest && !parsed.sortBy && !parsed.maxEtaMin && !parsed.minBudgetPaise && !parsed.untried && !parsed.exact && !parsed.parts && !parsed.excludeKeywords && !parsed.excludeCuisines && !parsed.excludeDishIds && !parsed.meal?.match(/breakfast|dessert|snack/) && (plan.people ?? 1) === 1) {
     const card = usualCard(tools, usual);
     const fits =
       card &&
@@ -1888,6 +2033,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     });
     const fit = askedFit(tools, parsed);
     if (!plan.exact) options = rankOptions(options, parsed.fastest ? "fastest" : parsed.cheapest ? "cheapest" : "match", fit);
+    if (!plan.exact && !parsed.fastest && !parsed.cheapest) options = steerByAsk(tools, options, parsed);
     // Round 20: the customer's own sort, on the cards' own numbers.
     if (parsed.sortBy && !plan.exact) options = sortCards(tools, options, parsed.sortBy);
     // A named dish: when the best row has it by name, rows without any asked word in a dish name go.

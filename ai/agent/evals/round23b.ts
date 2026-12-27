@@ -31,7 +31,7 @@ export interface R23BCase extends Omit<R22Case, "grade"> {
 
 const MINE = ["mainQty", "sample", "noClaim", "heroDiet", "compare", "noBrowse", "spokenMax", "noSpiceNote", "billHas"] as const;
 const SIDE = new Set(["bread", "drink", "side", "dessert"]);
-const BROWSE = /^(?:show (?:\d+ )?(?:more|others?)|milder|spicier|cheaper|less spicy|why this\??|which is best for me\??|show 3 more)$/i;
+const BROWSE = /^(?:show (?:\d+ )?(?:more|others?)|milder|spicier|cheaper|less spicy|why this\??|which is best for me\??|show 3 more(?: [a-z]+)?)$/i;
 
 export async function runR23B(agent: OrderingAgent, orders: OrdersService & { _quotes?: Map<string, Quote> }, c: R23BCase, payAttempts: () => number): Promise<R13Result> {
   const base: Record<string, R22Check> = {};
@@ -44,7 +44,8 @@ export async function runR23B(agent: OrderingAgent, orders: OrdersService & { _q
   const g = r.grade;
   // Decision 0017 §5 (Steve, round 23): kitchen trust answers carry "(sample data)" in the line itself. Round 18's
   // W4 ("no 'sample' in the line") stays for every other turn, and for every spoken line.
-  const labelled = new Set(Object.entries(c.grade).filter(([, v]) => v.sample).map(([k]) => (k === "last" ? (r.replies?.length ?? 0) : Number(k))));
+  // Round 24 (0019 #10): the compare verdict leans on sample ratings and says "(sample data)" in its line.
+  const labelled = new Set([...Object.entries(c.grade).filter(([, v]) => v.sample).map(([k]) => (k === "last" ? (r.replies?.length ?? 0) : Number(k))), ...(r.replies ?? []).flatMap((x, i) => (x.compare || /(?:For you: |a tie)[^.]*\(sample data\)\.$/.test(x.text) ? [i + 1] : []))]);
   g.reasons = g.reasons.filter((x) => !(/^@(\d+) W4 "sample" in the line/.test(x) && labelled.has(Number(/^@(\d+)/.exec(x)![1]))));
   if (!g.reasons.length) g.pass = true;
   const fail = (msg: string) => {

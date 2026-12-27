@@ -1407,3 +1407,16 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .cmp__act .adv-order--small { min-height: 44px; }
 .svoice__line[data-recap] { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .adv-row__why.blocked-note { font-family: var(--nw-font); font-weight: 600; }
+
+/* Round 24 (decision 0019): the offer. The first chip moves toward the bill: a filled pink chip, the one primary.
+   The offered card wears a quiet pink pick state (a hairline ring), so "Yes, open the bill" plainly means this one. */
+.chip--btn.chip--primary { background: var(--nw-accent); color: var(--nw-on-accent); box-shadow: none; font-weight: 600; }
+.chip--btn.chip--primary:active:not(:disabled) { background: var(--nw-accent-press); }
+.chip--btn.chip--primary:disabled { background: var(--nw-accent); color: var(--nw-on-accent); opacity: 0.5; }
+.chip--btn.chip--primary:focus-visible { box-shadow: var(--nw-focus); }
+.offer-q { margin-top: 14px; font-size: var(--nw-label-size); font-weight: 560; line-height: 1.35; color: var(--nw-ink); }
+.turn[data-kind="agent"] > .offer-q { padding-left: 34px; }
+.turn[data-kind="options"] > .offer-q { padding: 0 var(--nw-gutter); }
+.offer-q + .replychips { margin-top: 10px; }
+.adv-hero[data-offered] { box-shadow: inset 0 0 0 1.5px var(--nw-accent), var(--nw-shadow-card); }
+.adv-row[data-offered] { box-shadow: inset 3px 0 0 var(--nw-accent); padding-left: 12px; }

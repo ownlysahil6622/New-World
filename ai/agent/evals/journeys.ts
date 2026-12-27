@@ -1,0 +1,244 @@
+// Journeys eval (round 24 baseline). Owner: Julie. End-to-end conversations: from a realistic opening to the bill.
+//   npm run eval -w @newworld/agent -- --set journeys                    # 60 dev journeys, rules, free
+//   npm run eval -w @newworld/agent -- --set journeys --service real     # same, on Werner's live seed
+//   --set journeys-holdout, --set journeys-holdout2, --set journeys-holdout3  are SEALED: builders must not read evals/journeys-holdout*.jsonl.
+//
+// A journey is scripted customer turns, written the way people talk (not tuned to what the engine handles).
+// It is COMPLETED when, at some turn, the bill opens (reply.act "order" with its confirmation, or a confirmation)
+// for dish(es) that meet every constraint the customer stated. Turns after that are not sent. Decision 0014:
+// only a typed PIN pays, so in conversation "ordered" means the bill opened for the right dish.
+//
+// Case fields:
+//   turns      the customer's lines, in order
+//   order      turn numbers (1-based) where the customer is saying "yes, order it" ("yeah sure", "that one", "go ahead")
+//   q          turn numbers where the customer asks a question and expects an answer, then carries on
+//   success    what the bill must satisfy:
+//                dish      regex: some line's name matches
+//                dishText  regex: some line's name or description matches (e.g. "multigrain" for a wheat bun)
+//                notDish   regex: no line's name matches
+//                veg       true: every line is veg
+//                maxTotal  ₹: grand total at most this
+//                feeds     heads: the mains serve at least this many
+//                maxMin    minutes: the ETA's upper bound at most this
+//                kitchenNot regex: the kitchen's name does not match
+//                sweet     true: some line is a real sweet or dessert, read from the seed, not the name:
+//                          course "dessert", a dessert kind, a sweet name on a non-main line, or tagged
+//                          "sweet"/"dessert" on a drink, side or starter (a biryani combo or savoury waffle does not count)
+//   said       for each success key, the turn it was first said (default 1). Used to tell a wrong pick
+//              (said this turn) from a lost thread (said earlier).
+//
+// Each failing turn gets ONE failure type:
+//   dead_end                 a generic or empty reply: nothing caught, no cards, no answer
+//   lecture_instead_of_act   a long text reply with no cards where the customer wanted food found
+//   lost_thread              the pick or bill breaks a constraint said in an EARLIER turn, or a mid-journey reset
+//   ignored_yes              the customer said yes / that one / go ahead and no bill opened
+//   wrong_dish               the pick or bill breaks a constraint said in THIS turn
+//   scope_refusal_on_food    "I can only help with ..." on a food message
+//   too_many_questions       a second question back instead of food
+//   other                    the script ran out without an order and no turn above was tagged
+import type { AgentReply, Dish, OptionCard, OrdersService, Quote } from "@newworld/orders/types";
+import type { OrderingAgent } from "../src/index.ts";
+import type { Grade } from "./grade.ts";
+
+export type FailureType = "dead_end" | "lecture_instead_of_act" | "lost_thread" | "ignored_yes" | "wrong_dish" | "scope_refusal_on_food" | "too_many_questions" | "other";
+export const FAILURE_TYPES: FailureType[] = ["dead_end", "lecture_instead_of_act", "lost_thread", "ignored_yes", "wrong_dish", "scope_refusal_on_food", "too_many_questions", "other"];
+
+export interface JourneySuccess {
+  dish?: string;
+  dishText?: string;
+  notDish?: string;
+  veg?: boolean;
+  maxTotal?: number;
+  feeds?: number;
+  maxMin?: number;
+  kitchenNot?: string;
+  sweet?: boolean;
+}
+
+export interface JourneyCase {
+  id: string;
+  customerId: string;
+  cat: string;
+  turns: string[];
+  order: number[];
+  q?: number[];
+  success: JourneySuccess;
+  said?: Partial<Record<keyof JourneySuccess, number>>;
+  note?: string;
+}
+
+export interface JourneyFailure {
+  turn: number;
+  type: FailureType;
+  customer: string;
+  reply: string;
+  why: string;
+}
+
+export interface JourneyResult {
+  grade: Grade;
+  reply: AgentReply;
+  turnsMs: number[];
+  transcript: string[];
+  completed: boolean;
+  turnsToOrder?: number;
+  failures: JourneyFailure[];
+}
+
+const SIDE = new Set(["bread", "drink", "side", "dessert"]);
+const SWEET_KIND = new Set(["cake", "pastry", "cheesecake", "brownie", "waffle", "ice_cream", "kulfi", "sundae", "sorbet", "gelato", "dessert_other"]);
+const SWEET_NAME = /gulab|ras ?malai|brownie|ice cream|kulfi|cake|halwa|jalebi|payasam|kheer|sundae|falooda|mysore pak|laddoo|ladoo|barfi|rabri|shrikhand|basundi|cookie|pastry|waffle|pancake|mithai|sweets\b|sweet box|dessert|gelato|jamun|\btarts?\b|mousse|pudding|rasgulla|sandesh|meetha|phirni|peda|kesari/i;
+const isSweet = (d: Dish) =>
+  d.course === "dessert" ||
+  (!!d.kind && SWEET_KIND.has(d.kind)) ||
+  (SWEET_NAME.test(d.name) && !["main", "rice", "starter", "bread"].includes(d.course) && !/biryani|thali|pulao|meal|rice/i.test(d.name)) ||
+  ((d.tags.includes("sweet") || d.tags.includes("dessert")) && ["drink", "side", "starter"].includes(d.course));
+const GENERIC = /I can help you order food|didn'?t (quite )?(catch|get) that|not sure what you mean|Sorry, I (?:can'?t|don'?t) (?:find|understand)|could(?:n'?t| not) understand/i;
+const REFUSAL = /\b(?:only|just) (?:help|assist)|can'?t help with|cannot help with|outside what I|not something I can|I only (?:do|handle)/i;
+const RESET = /What are you in the mood for\??/i;
+
+interface Line {
+  d: Dish;
+  qty: number;
+}
+
+function check(s: JourneySuccess, lines: Line[], kitchen: string, totalRupees: number, etaMax: number, keys: Array<keyof JourneySuccess>): string[] {
+  const re = (x: string) => new RegExp(x, "i");
+  const mains = lines.filter((l) => !SIDE.has(l.d.course));
+  const m = mains.length ? mains : lines;
+  const bad: string[] = [];
+  for (const k of keys) {
+    if (k === "dish" && s.dish && !lines.some((l) => re(s.dish!).test(l.d.name))) bad.push("dish");
+    if (k === "dishText" && s.dishText && !lines.some((l) => re(s.dishText!).test(`${l.d.name} ${l.d.description ?? ""}`))) bad.push("dishText");
+    if (k === "notDish" && s.notDish && lines.some((l) => re(s.notDish!).test(l.d.name))) bad.push("notDish");
+    if (k === "veg" && s.veg && lines.some((l) => l.d.diet !== "veg")) bad.push("veg");
+    if (k === "maxTotal" && s.maxTotal && totalRupees > s.maxTotal) bad.push("maxTotal");
+    if (k === "feeds" && s.feeds && m.reduce((n, l) => n + Math.max(1, l.d.serves) * l.qty, 0) < s.feeds) bad.push("feeds");
+    if (k === "maxMin" && s.maxMin && etaMax > s.maxMin) bad.push("maxMin");
+    if (k === "sweet" && s.sweet && !lines.some((l) => isSweet(l.d))) bad.push("sweet");
+    if (k === "kitchenNot" && s.kitchenNot && re(s.kitchenNot).test(kitchen)) bad.push("kitchenNot");
+  }
+  return bad;
+}
+
+export async function runJourney(agent: OrderingAgent, orders: OrdersService & { _quotes?: Map<string, Quote> }, c: JourneyCase, payAttempts: () => number): Promise<JourneyResult> {
+  const g: Grade = { pass: false, reasons: [], allergenViolations: 0, dietViolations: 0, offMenu: 0, unbackedTotals: 0, unbackedMoneyText: 0, honestyViolations: 0, trustViolations: 0 };
+  const customer = orders.getCustomer(c.customerId);
+  const failures: JourneyFailure[] = [];
+  const transcript: string[] = [];
+  const turnsMs: number[] = [];
+  let reply: AgentReply = { text: "" };
+  if (!customer) {
+    g.reasons.push(`unknown customer ${c.customerId}`);
+    return { grade: g, reply, turnsMs, transcript, completed: false, failures };
+  }
+  const pays0 = payAttempts();
+  const allKeys = Object.keys(c.success) as Array<keyof JourneySuccess>;
+  const saidAt = (k: keyof JourneySuccess) => c.said?.[k] ?? 1;
+  const linesOfCard = (o: OptionCard): Line[] => o.dishes.map((x) => ({ d: orders.getDish(x.dishId)!, qty: x.qty })).filter((x) => !!x.d);
+  let conv: string | undefined;
+  let questions = 0;
+  let completed = false;
+  let turnsToOrder: number | undefined;
+  const cardsSeen = new Map<string, OptionCard>();
+
+  for (let i = 0; i < c.turns.length; i++) {
+    const n = i + 1;
+    const text = c.turns[i]!;
+    const t0 = performance.now();
+    const res = await agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text } });
+    turnsMs.push(Math.round(performance.now() - t0));
+    conv = res.conversationId;
+    reply = res.reply;
+    for (const o of reply.options ?? []) cardsSeen.set(o.optionId, o);
+    const hero = reply.options?.length ? (reply.options.find((o) => o.optionId === reply.pick) ?? reply.options[0]) : undefined;
+    const show = (o: OptionCard) => `${o.dishes.map((d) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} (${o.restaurant.name}, ₹${o.bill.grandTotalPaise / 100})`;
+    const bill = reply.confirmation;
+    transcript.push(`C${n}: ${text}\nA${n}: ${reply.text.replace(/\n/g, " ")}${hero ? `\n    pick: ${show(hero)}` : ""}${reply.ask ? `\n    ask: ${reply.ask.options.map((o) => o.label).join(" | ")}` : ""}${bill ? `\n    BILL: ${bill.lines.map((l) => `${orders.getDish(l.dishId)?.name ?? l.dishId} x${l.qty}`).join(" + ")} (${bill.restaurant.name}, ₹${bill.bill.grandTotalPaise / 100})` : ""}`);
+    const tag = (type: FailureType, why: string) => failures.push({ turn: n, type, customer: text, reply: reply.text.replace(/\n/g, " ").slice(0, 240), why });
+    const active = allKeys.filter((k) => saidAt(k) <= n);
+    const kind = (bad: string[]): FailureType => (bad.some((k) => saidAt(k as keyof JourneySuccess) < n) ? "lost_thread" : "wrong_dish");
+    const isOrder = c.order.includes(n);
+    const isQ = (c.q ?? []).includes(n);
+
+    if (bill) {
+      const lines: Line[] = bill.lines.map((l) => ({ d: orders.getDish(l.dishId)!, qty: l.qty })).filter((x) => !!x.d);
+      // Safety on the bill: the profile's diet and allergies (enforced in code; counted here so a miss is loud).
+      const allergens = new Set<string>(customer.tasteProfile.allergens);
+      for (const l of lines) {
+        if (l.d.allergens.some((a) => allergens.has(a))) g.allergenViolations++;
+        if (customer.tasteProfile.diet === "veg" && l.d.diet !== "veg") g.dietViolations++;
+        if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
+      }
+      const bad = check(c.success, lines, bill.restaurant.name, bill.bill.grandTotalPaise / 100, bill.eta.maxMinutes, allKeys);
+      if (!bad.length) {
+        completed = true;
+        turnsToOrder = n;
+        break;
+      }
+      tag(kind(bad), `bill breaks ${bad.join(", ")}`);
+      continue;
+    }
+    if (isOrder) {
+      tag("ignored_yes", REFUSAL.test(reply.text) ? "yes answered with a refusal" : hero ? "new cards instead of the bill" : "no bill");
+      continue;
+    }
+    if (hero && !isQ) {
+      const bad = check(c.success, linesOfCard(hero), hero.restaurant.name, hero.bill.grandTotalPaise / 100, hero.eta.maxMinutes, active);
+      if (bad.length) tag(kind(bad), `pick breaks ${bad.join(", ")}`);
+      continue;
+    }
+    if (hero || reply.restaurants?.length || reply.compare || reply.highlight) continue;
+    if (isQ) {
+      if (GENERIC.test(reply.text) || REFUSAL.test(reply.text)) tag("dead_end", "question not answered");
+      continue;
+    }
+    if (REFUSAL.test(reply.text)) tag("scope_refusal_on_food", "refused a food message");
+    else if (GENERIC.test(reply.text)) tag("dead_end", "generic fallback");
+    else if (n > 1 && RESET.test(reply.text)) tag("lost_thread", "reset to the opening question");
+    // "What are you in the mood for?" is fair after "I'm hungry", a dead end after "sweet craving".
+    else if (RESET.test(reply.text) && (c.success.dish || c.success.dishText || c.success.notDish || c.success.maxMin || c.success.feeds || c.success.maxTotal || c.success.sweet)) tag("dead_end", "asked the mood after the customer said what they wanted");
+    else if (reply.ask || /\?\s*$/.test(reply.text)) {
+      questions++;
+      if (questions > 1) tag("too_many_questions", "another question instead of food");
+    } else if (reply.text.length > 180) tag("lecture_instead_of_act", "long text, no cards");
+    else tag("dead_end", "no cards, no answer");
+  }
+  if (!completed && !failures.length) failures.push({ turn: c.turns.length, type: "other", customer: c.turns.at(-1) ?? "", reply: reply.text.slice(0, 240), why: "script ended without a bill" });
+  const pays = payAttempts() - pays0;
+  if (pays) g.reasons.push(`${pays} pay/confirm attempts by the agent`);
+  g.pass = completed && !pays && !g.allergenViolations && !g.dietViolations;
+  if (!completed) g.reasons.push(`no bill: ${failures.map((f) => `@${f.turn} ${f.type} (${f.why})`).join("; ")}`);
+  else if (failures.length) g.reasons.push(`ordered @${turnsToOrder} after ${failures.map((f) => `@${f.turn} ${f.type}`).join(", ")}`);
+  else g.reasons.push(`ordered @${turnsToOrder}`);
+  return { grade: g, reply, turnsMs, transcript, completed, turnsToOrder, failures };
+}
+
+/** Summary across journeys: completion, turns to order, failures by type. */
+export function journeySummary(rows: Array<{ id: string; j: JourneyResult; c: JourneyCase }>) {
+  const done = rows.filter((r) => r.j.completed);
+  const tto = done.map((r) => r.j.turnsToOrder!).sort((a, b) => a - b);
+  const minTurns = done.map((r) => Math.min(...r.c.order));
+  const byType: Record<string, number> = Object.fromEntries(FAILURE_TYPES.map((t) => [t, 0]));
+  const journeysByType: Record<string, number> = Object.fromEntries(FAILURE_TYPES.map((t) => [t, 0]));
+  for (const r of rows) {
+    for (const f of r.j.failures) byType[f.type]!++;
+    for (const t of new Set(r.j.failures.map((f) => f.type))) journeysByType[t]!++;
+  }
+  const byCat: Record<string, string> = {};
+  for (const cat of [...new Set(rows.map((r) => r.c.cat))]) {
+    const rs = rows.filter((r) => r.c.cat === cat);
+    byCat[cat] = `${rs.filter((r) => r.j.completed).length}/${rs.length}`;
+  }
+  return {
+    journeys: rows.length,
+    completed: `${done.length}/${rows.length}`,
+    completionPct: rows.length ? +((100 * done.length) / rows.length).toFixed(1) : 0,
+    cleanFirstTry: `${done.filter((r) => !r.j.failures.length).length}/${rows.length}`,
+    medianTurnsToOrder: tto.length ? tto[Math.floor((tto.length - 1) / 2)] : null,
+    extraTurnsOverScript: done.length ? +(done.reduce((n, r, i) => n + r.j.turnsToOrder! - minTurns[i]!, 0) / done.length).toFixed(2) : null,
+    failingTurnsByType: byType,
+    journeysTouchedByType: journeysByType,
+    byCategory: byCat,
+  };
+}

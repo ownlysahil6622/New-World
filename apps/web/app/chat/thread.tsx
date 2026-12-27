@@ -92,7 +92,7 @@ export function ThreadAnchor({ thread, onEdit, onClear, disabled }: { thread: Th
 
 /** Words to send (echoed as the customer's message), a structured action, or a one-tap tweak. */
 /** Round 16: `local` chips act on the answer on screen ("Why this?" expands the hero's reasons; "Show 2 others"). */
-export type Chip = { label: string; text?: string; action?: ReplyAction; tweak?: Tweak; local?: "why" | "others" };
+export type Chip = { label: string; text?: string; action?: ReplyAction; tweak?: Tweak; local?: "why" | "others"; /** Round 24 (0019): the step toward the bill ("Yes, open the bill"): a filled pink chip. */ primary?: boolean };
 
 /** Wrapping chips under a reply. Only the latest reply's chips are live; older rows are not drawn. */
 export function ReplyChips({ chips, busy, onChip, label = "Next steps", moods }: { chips: Chip[]; busy: boolean; onChip: (c: Chip) => void; label?: string; moods?: boolean }) {
@@ -128,7 +128,7 @@ export function ReplyChips({ chips, busy, onChip, label = "Next steps", moods }:
   return (
     <div className="replychips" data-moods={moods || undefined} role="group" aria-label={label}>
       {chips.map((c) => (
-        <button key={c.label} type="button" className="chip chip--btn replychips__chip" disabled={busy} onClick={() => onChip(c)}>
+        <button key={c.label} type="button" className={`chip chip--btn replychips__chip${c.primary ? " chip--primary" : ""}`} disabled={busy} onClick={() => onChip(c)}>
           {c.label}
         </button>
       ))}

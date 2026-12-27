@@ -254,6 +254,8 @@ function verdictOf(ctx: Ctx23, cards: OptionCard[], onScreenAlready: boolean): T
     const why = (winner === a ? sa : sb).why;
     verdict = `For you: the ${winner === a ? la : lb}${why.length ? `, ${why.join(" and ")}` : ""}.`;
   }
+  // Round 24 (0019 #10): ratings are sample data in this prototype; the verdict that leans on them says so.
+  if (/\brated\b/.test(`${facts} ${trade}`) && !/sample data/.test(verdict)) verdict = verdict.replace(/\.$/, " (sample data).");
   r23b(tools.state).compare = { ids: [a.card.optionId, b.card.optionId], turn: 0 };
   if (!onScreenAlready) tools.state.lastOptionIds = [a.card.optionId, b.card.optionId];
   const text = `${facts} ${trade} ${verdict}`.replace(/\s+/g, " ").trim();

@@ -14,7 +14,7 @@ import { cartLines, mergeLines } from "./mergelines";
 import { nameOf, promiseLine, type DismissVia } from "./results";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
-import { looksLikePin, maskPin, payIntent, planAct, type ActBill, type ActCard, type UpiApp } from "./act";
+import { hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
 import { otherPicksLabel, showMoreLabel } from "./counts";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
@@ -70,7 +70,7 @@ type Action =
 type Source = "chat" | "nudge" | "explore" | "reorder" | "card_edit" | "ready" | "door" | "first_plate";
 
 /** Round 13: every reply ends with 2–3 chips (a guiding question: up to 4; round 16 moods: up to 6). Cleared when the next turn starts. */
-type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are the moods (44 high). */ moods?: boolean } & (
+type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are the moods (44 high). */ moods?: boolean; /** Round 24 (0019): the offer question, shown above the chips when the line on screen does not already end with it. */ offerQ?: string } & (
   | { kind: "you"; text: string; state: "sending" | "sent" | "failed" }
   | { kind: "agent"; text: string; tone?: "error"; action?: Action; rid?: string; request?: string; replyActions?: ReplyAction[]; /** Round 23: the pre-pay recap (said with a bill or a pay act): shown in full on the bill strip. */ recap?: boolean }
   | { kind: "allergy"; text: string }
@@ -123,6 +123,8 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       ring?: string;
       /** Round 23 (decision 0017 §6): these cards side by side, in this column order, under the verdict line. */
       compare?: string[];
+      /** Round 24 (0019): the card the live offer ("Shall I open the bill for X?") is about: the pink pick state. */
+      offerId?: string;
     }
   | {
       /** Round 13 §4: the agent points at a card already on screen; the reply brings it down as a row. */
@@ -1050,6 +1052,14 @@ export default function Chat() {
   // ---------- Round 19 (decision 0014): the reply's act, order by conversation up to the PIN ----------
   /** After an act "order", the agent's spoken line waits for the bill, so the total and the next step are said together. */
   const actSay = useRef<string | undefined>(undefined);
+  /** Round 24 (0019 #9): an order act that also asked to pay. Consumed by the bill it opens; any other reply clears it. */
+  const payNext = useRef<{ app?: UpiApp } | null>(null);
+  /** Opens the UPI sheet for a bill just pushed, once it is in the transcript. Stops at the app list or the PIN keypad. */
+  const payWhenShown = (msgId: string, app?: UpiApp, tries = 0) => {
+    const m = msgsRef.current.find((x) => x.id === msgId && x.kind === "confirm");
+    if (m) return void pay(msgId, app, "words");
+    if (tries < 40) setTimeout(() => payWhenShown(msgId, app, tries + 1), 50);
+  };
   /** The cards and the newest unpaid bill, as the act sees them (fresh from msgsRef, never a stale closure). */
   function actContext(): { cards: ActCard[]; bill: ActBill | null; now: number } {
     const list = msgsRef.current;
@@ -1105,7 +1115,10 @@ export default function Chat() {
       const m = msgsRef.current.find((x): x is OptionsMsg => x.id === plan.msgId && x.kind === "options");
       const card = m?.cards.find((c) => c.optionId === plan.optionId);
       if (!card) return false;
-      actSay.current = viaVoice ? (reply.spoken ?? "Your bill is open. Say pay, or tap Pay.") : undefined;
+      const payToo = act.kind === "order" ? act.pay : undefined;
+      actSay.current = viaVoice ? (payToo ? upiLine(payToo.app) : (reply.spoken ?? "Your bill is open. Say pay, or tap Pay.")) : undefined;
+      // Round 24 (0019 #9): "same as last time for 2, pay by UPI": when this bill opens, the UPI sheet follows.
+      payNext.current = payToo ?? null;
       setTrust(null);
       setTimeout(() => void choose(plan.msgId, card, viaVoice), 0);
       return viaVoice;
@@ -1143,6 +1156,11 @@ export default function Chat() {
       // Round 18 review: the hero is always reply.pick (the card the line names), whatever the wire order.
       const reply = inDisplayOrder(netReply);
       const out: NewMsg[] = [];
+      // Round 24: a pending "then pay" belongs only to the bill its order act opens.
+      const payThen = reply.confirmation ? (reply.act?.kind === "order" && reply.act.pay ? reply.act.pay : payNext.current) : null;
+      payNext.current = null;
+      // Round 24 (0019 #1): the one closing question, about a card the customer can see.
+      const offer = reply.offer?.kind === "bill" && !reply.confirmation && reply.act?.kind !== "pay" ? reply.offer : undefined;
       // Steve: if the customer spoke, the agent answers out loud (short line only; payment is still a tap).
       const spokeToUs = byVoiceNext.current;
       // At most one agent line above a card set.
@@ -1273,7 +1291,9 @@ export default function Chat() {
       if (reply.confirmation) {
         const total = reply.confirmation.bill.grandTotalPaise;
         const prev = expectTotal.current;
+        const confirmId = mid();
         out.push({
+          id: confirmId,
           kind: "confirm",
           card: reply.confirmation,
           state: "default",
@@ -1289,8 +1309,10 @@ export default function Chat() {
           const f = focusRef.current;
           if (f?.kind === "close") patch(f.msgId, "close", (m) => ({ close: { ...m.close, movedToPaise: total } }));
         }
-        const next = actSay.current;
+        const next = payThen ? upiLine(payThen.app) : actSay.current;
         actSay.current = undefined;
+        // Round 24 (0019 #9): the whole order in one sentence: the bill, then the UPI sheet. It stops at the PIN.
+        if (payThen && total > 0) setTimeout(() => payWhenShown(confirmId, payThen.app), 0);
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           // Round 19: opened by words ("help me place this order"): the total, then what's next in the agent's words.
           const say = total === 0 ? "Your credit covers it. Say place the order, or tap it." : next ? `${rupees(total)} total, all in. ${next}` : `${rupees(total)} total, all in. Say pay, or tap Pay.`;
@@ -1300,7 +1322,8 @@ export default function Chat() {
         // Round 19: the act took over the voice line (said when the bill opens, or replaced by the re-price line).
       } else if (spokeToUs && (reply.spoken || lineText)) {
         // Round 16 §7: the agent's own voice reply (≤ 2 sentences: the pick, one reason, a question). Never a count.
-        sayRef.current(reply.spoken ?? `${dietNote && words !== said ? dietNote : ""}${lineText}`);
+        const say = reply.spoken ?? `${dietNote && words !== said ? dietNote : ""}${lineText}`;
+        sayRef.current(offer ? offerOnce(say, offer.question) : say);
       }
       compareNext.current = undefined;
       expectTotal.current = undefined;
@@ -1317,12 +1340,23 @@ export default function Chat() {
             ? advisorChips(r13, !!reply.onePick && !more)
             : chipsFor(r13, { isAsk, close: !!close, orderable: !!orderable, thread: nextThread, more, exhausted: !!r13.more && r13.more.added < r13.more.requested });
         const host = [...out].reverse().find((x) => x.kind === "agent" || x.kind === "options" || x.kind === "mention" || x.kind === "close" || x.kind === "dish" || x.kind === "restaurants");
-        if (host && chips.length) {
-          host.chips = chips;
+        // Round 24 (0019 #7): with an offer on the table, suggestions[0] ("Yes, open the bill") leads, filled pink.
+        const yes = offer ? reply.suggestions?.[0]?.trim() : undefined;
+        const live = yes ? [{ label: yes, text: yes, primary: true }, ...chips.filter((c) => c.label.trim().toLowerCase() !== yes.toLowerCase())].slice(0, asked ? 6 : 3) : chips;
+        if (host && live.length) {
+          host.chips = live;
           if (asked) host.moods = true;
+          // In rules mode the question already ends the line on screen; with the model writing it may not: show it once.
+          if (offer?.question && !hasSentence(lineText, offer.question)) host.offerQ = offer.question;
         }
       }
       push(...out);
+      // Round 24: the offered card wears the pick state (the newest answer holding it); every other answer drops it.
+      setMsgs((prev) => {
+        const at = offer ? prev.reduce((hit, m, idx) => (m.kind === "options" && m.cards.some((c) => c.optionId === offer.optionId) ? idx : hit), -1) : -1;
+        if (at < 0 && !prev.some((m) => m.kind === "options" && m.offerId)) return prev;
+        return prev.map((m, idx) => (m.kind !== "options" ? m : idx === at ? { ...m, offerId: offer!.optionId } : m.offerId ? { ...m, offerId: undefined } : m));
+      });
 
       // The thread and the focus (spec §1 rule 6: the primary always follows the current focus).
       const sameThread = !!nextThread && !!cur && nextThread.id === cur.id;
@@ -2807,7 +2841,7 @@ export default function Chat() {
     const isLive = liveIdx.has(i) && !explore;
     const lv = isLive ? advisorLive(live ?? m) : undefined;
     const vis = visibleCards(m);
-    const st = (c: OptionCard) => ({ chosen: m.chosenId === c.optionId, dimmed: !!m.chosenId && m.chosenId !== c.optionId, soldOut: m.soldOutId === c.optionId, blocked: blockOf(c.dishes, rules) });
+    const st = (c: OptionCard) => ({ offered: !m.chosenId && m.offerId === c.optionId, chosen: m.chosenId === c.optionId, dimmed: !!m.chosenId && m.chosenId !== c.optionId, soldOut: m.soldOutId === c.optionId, blocked: blockOf(c.dishes, rules) });
     const row = (c: OptionCard) => (
       <RunnerRow key={c.optionId} card={c} quote={m.quotes?.[c.optionId]} live={lv && { ...lv, onPromote: (x) => promote(m.id, x), onOrder: (x) => void choose(m.id, x) }} avoid={avoidNow} answer={lv?.answers[c.optionId] ?? answers[`opt:${c.optionId}`]} onOpen={() => openTrust(m.id, c)} {...st(c)} />
     );
@@ -3050,6 +3084,7 @@ export default function Chat() {
               )}
               {more}
               {/* Round 13 §7: the reply's chips, under its content. Only the latest reply has them. */}
+              {m.offerQ && chips && chips.length > 0 && !busy && !payMoment && <p className="offer-q">{m.offerQ}</p>}
               {chips && chips.length > 0 && !busy && !payMoment && (
                 <ReplyChips chips={chips} busy={busy} onChip={tapChip} moods={m.moods} label={m.moods ? "Moods" : m.kind === "agent" && /\?\s*$/.test(m.text) ? "Answers" : answerHere ? "Refine" : "Next steps"} />
               )}

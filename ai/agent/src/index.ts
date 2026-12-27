@@ -21,6 +21,7 @@ import { isOrderIt, questionReply, similarReply, defaultQty } from "./answer.ts"
 import { dismissReply, recordShown, undoReply } from "./dismiss.ts";
 import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus, threadFirst, reviveThread, startFresh, syncThread, threadChips, threadFallback, threadFocusFor, threadReply, type Thread } from "./thread.ts";
 import { pageIds, trackPage, talk } from "./page.ts";
+import { DISH_FORMS } from "./language/lexicon.ts";
 import { adv, advisorChips, countOf, greetingReply, heroSwap, heroUndo, isColdStart, isShowTwo, moodAsk, onePickKind, onePickReply, reasonsOnBatch, reasonsOnly, rejectLine, rejectNamed, shapeList, showTwoReply, stripGreeting, whyNamedReply, whyThisReply, type CountAsk } from "./advisor.ts";
 import { mainOf, namesDish, rejectAsk, rejectRest, searchAsk, whyAsk } from "./convo.ts";
 import { getThread, targetCard } from "./thread.ts";
@@ -31,7 +32,8 @@ import { noteOffer, r20, turn20, type Turn20 } from "./r20.ts";
 import { askedForAvoided, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "./r22.ts";
 import { after23a, billName, isAddEdit, turn23a, type Turn23a } from "./r23a.ts";
 import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
-import { goAhead, isBareYes, isUnfinished, likesPick } from "./ask20.ts";
+import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
+import { closeReply, endTurn, headCountEdit, isAffirm, orderRef, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -435,6 +437,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       return undefined;
     };
+    /** Round 24 (0019 #9): the sentence also said to pay ("…, pay by UPI"): open the bill, then the UPI step. */
+    let payToo = false;
+    /** Round 24 (0019 #6): a past order named by its food that we could not find or quote: said before the search. */
+    let pastNote: string | undefined;
     // Round 19 (0008, decision 0014): order and pay by voice up to the PIN, details, our own words explained.
     // These read the customer's own words and run before the gate (they are about the food on screen).
     let voiceRouted = false;
@@ -519,7 +525,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const name = mainOf(tools, card)?.name ?? card.headline;
           r20(state).billOffer = { optionId: card.optionId, turn: talkState.turns ?? 0 };
           voiceRouted = true;
-          return { text: `Great choice. Shall I open the bill for the ${name}?`, highlight: card.optionId, suggestions: ["Yes, order it", "Show 2 others"] };
+          // Round 24: the offer already on the table is never said twice in a row (R5).
+          const again = (talkState.lastText ?? "").endsWith(`Shall I open the bill for the ${name}?`);
+          return { text: `Great choice. Shall I open the bill for the ${name}${again ? " now" : ""}?`, highlight: card.optionId, suggestions: ["Yes, open the bill", "Show 2 others"] };
         }
       }
       // A PIN in chat is never read back, kept or sent on: the keypad is the only way in.
@@ -628,10 +636,124 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text)) {
       const g0 = performance.now();
       let raw = inp.text.slice(0, 1000);
-      const said = (input.input.type === "text" ? input.input.text : raw).slice(0, 1000);
+      let said = (input.input.type === "text" ? input.input.text : raw).slice(0, 1000);
       const focusId = input.input.type === "text" ? input.input.focus?.optionId : undefined;
+      // Round 24 (0019 #1): every offer waits for its answer. A yes ("yeah sure", "go ahead", "that one", "haan
+      // order kar do") right after a reply with a clear pick opens the bill for it (never pays: only a typed PIN does).
+      let yes24: AgentReply | undefined;
+      let place24: AgentReply | undefined;
+      payToo = saysPayToo(said);
+      // Guillermo (round 24): "Same as last time for 2, pay by UPI" with an unpaid bill open is a new order in one
+      // sentence: it opens its own bill (replacing the open one) and then UPI. The open bill is never paid for it.
+      if (payToo && vs.bill) vs.bill = undefined;
+      {
+        const st = s24(state);
+        const o20 = r20(state).offer;
+        const pending20 = !!o20 && o20.turn === (talkState.turns ?? 0) - 1;
+        if (!vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && isAffirm(said)) {
+          // The pick on screen first; a card the customer has open (focus) wins over it.
+          const card = yesCard(tools, () => (focusId ? currentCard(tools, focusId) : undefined));
+          if (card) yes24 = orderCard(card);
+        }
+        // Round 24 (Steve): "the first one is fine, order": that card's bill (the page as shown), with or without a pick.
+        const ref = !yes24 && !vs.bill ? orderRef(said) : undefined;
+        if (ref) {
+          const ids = pageIds(state);
+          const id = ref === -1 ? ids.at(-1) : ids[ref - 1];
+          const card = id ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === id) : undefined;
+          if (card) yes24 = orderCard(card);
+        }
+        // Round 24 (Steve): "the veg one from there", "order from that place": the kitchen just named (the places
+        // listed) or shown (the pick's kitchen), with the qualifier picking the dish there; "order" opens its bill.
+        const pr = !yes24 ? placeRef(said) : undefined;
+        if (pr) {
+          const places = r20(state).places ?? [];
+          const pk = st.pick ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.pick!.optionId) : undefined;
+          const rid = places[0]?.restaurantId ?? pk?.restaurant.id ?? ((state.lastCards ?? []) as OptionCard[])[0]?.restaurant.id;
+          if (rid) {
+            const q = pr.rest ? parseRequest(pr.rest, customer.tasteProfile.spiceLevel) : undefined;
+            const lr = state.lastRequest as ParsedRequest | undefined;
+            const form = r20(state).placeForm || lr?.dishForms?.[0] || lr?.kindAsk?.label;
+            const food = q?.keywords.length ? { keywords: q.keywords, dishForms: q.dishForms } : form ? { keywords: [form], ...(DISH_FORMS.has(form) ? { dishForms: [form] } : {}) } : { keywords: [] as string[] };
+            // An allergen said in the qualifier ("the one with no gluten from there") holds on every try below.
+            const req: ParsedRequest = { kind: "order", allergens: q?.allergens ?? [], ...food, ...(q?.diet ? { diet: q.diet } : {}), ...(q?.spice ? { spice: q.spice } : {}), ...(q?.light ? { light: true } : {}), ...(q?.budgetPaise ? { budgetPaise: q.budgetPaise } : {}), ...(q?.attrs ? { attrs: q.attrs } : {}), onlyRestaurantIds: [rid] };
+            let r = replyForRequest(ctx, req);
+            if (!r.options?.length && req.keywords.length) r = replyForRequest(ctx, { ...req, keywords: [], dishForms: undefined });
+            // Nothing there fits the qualifier: that kitchen's best for the customer (diet kept), said plainly by the lead line.
+            if (!r.options?.length) r = replyForRequest(ctx, { kind: "order", keywords: [], allergens: req.allergens, ...(req.diet ? { diet: req.diet } : {}), onlyRestaurantIds: [rid] });
+            if (r.options?.length) {
+              r20(state).places = undefined;
+              const lead = r.options.find((o) => o.optionId === r.pick) ?? r.options[0]!;
+              place24 = pr.order ? orderCard(lead) : { ...r, text: `At ${tools.restaurantName(rid)}: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}` };
+              if (pr.order) yes24 = place24;
+            }
+          }
+        }
+        // Guillermo (round 24): a yes while a bill is open keeps that bill (shown again, same order). Never a new pick.
+        if (!yes24 && vs.bill && isAffirm(said)) {
+          const bc = vs.bill.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
+          const bn = bc ? (billName(tools, bc) ?? mainOf(tools, bc)?.name ?? bc.headline) : undefined;
+          const the = bn ? (/^(?:the|a|an|\d)/i.test(bn) ? ` for ${bn}` : ` for the ${bn}`) : "";
+          const line = `Your bill${the} is open: tap Pay with UPI, then type your PIN. Nothing is charged until you do.`;
+          yes24 = { text: talkState.lastText === line ? `Still open, ready when you are: tap Pay with UPI and type your PIN.` : line, ...(vs.bill.conf ? { confirmation: vs.bill.conf } : {}), suggestions: ["Pay now", "Change it"] };
+        }
+        // Round 24 (0019 #6): "the burger I had last time": that past order's dish, quoted now; none: say so, then search.
+        const pm = yes24 ? undefined : pastMention(said);
+        if (pm) {
+          const hist = [...customer.orderHistory].sort((a, b) => b.placedAt.localeCompare(a.placedAt));
+          let hit: { dishId: string; when: string } | undefined;
+          for (const o of hist) {
+            const l = o.lines.find((x) => {
+              const d = tools.dish(x.dishId);
+              return !!d && (namesDish(pm, d.name) || d.name.toLowerCase().includes(pm.toLowerCase()));
+            });
+            if (l) {
+              hit = { dishId: l.dishId, when: new Date(o.placedAt).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }) };
+              break;
+            }
+          }
+          const d = hit ? tools.dish(hit.dishId) : undefined;
+          const card = d && isSafe(d, customer, state) ? cardForDish(d.id) : undefined;
+          if (card && d) {
+            state.lastOptionIds = [card.optionId];
+            yes24 = { text: `${pastLine(d.name, tools.restaurantName(d.restaurantId), hit!.when)} Here it is again at today's price, ${rupees(card.bill.grandTotalPaise)} all in.`, options: [card], pick: card.optionId, runnerUps: [], suggestions: ["Something like it"] };
+          } else {
+            pastNote = d ? `The ${d.name} you had isn't available right now (sample data).` : `I don't see ${/^(?:a|an|the) /.test(pm) ? pm : `a ${pm}`} in your past orders (sample data).`;
+            raw = pm;
+            inp = { ...inp, text: raw };
+          }
+        }
+        // Round 24 (Steve, after the holdout): "no, breakfast-type stuff" is "No. Breakfast": the comma ends the no,
+        // and the rest is a new ask for a meal or a food (never read as "no breakfast").
+        const noThen = yes24 ? undefined : /^\s*(?:no+|nah|nope|nahi|naah)\s*[,.!;:-]+\s*(.+)$/i.exec(said);
+        if (noThen && noThen[1]!.trim().split(/\s+/).length <= 6 && !/\b(?:not|no|without|don'?t|nahi|never|else|other|order|pay|like|love|want|go|book|same)\b/i.test(noThen[1]!)) {
+          const rest = parseRequest(noThen[1]!, customer.tasteProfile.spiceLevel);
+          if (rest.meal || rest.dishForms?.length || rest.kindAsk) {
+            raw = `actually ${noThen[1]!.trim()}`;
+            said = raw;
+            inp = { ...inp, text: raw };
+          }
+        }
+        // Round 24 (0019 #2): short replies act on the pick on screen. "same but 2" is that many of it; "no not
+        // masala, plain" is the same dish the other way ("plain dosa"), a fresh search.
+        if (!yes24 && screenBefore.length && !inp.focus) {
+          const sb = sameButN(said) ?? headCountEdit(said, (state.lastRequest as ParsedRequest | undefined)?.people);
+          const cur = sb ? undefined : currentCard(tools, focusId);
+          const lr24 = state.lastRequest as ParsedRequest | undefined;
+          const sw = cur ? variantSwap(said, mainOf(tools, cur)?.name ?? cur.headline, lr24?.dishForms?.[0]) : undefined;
+          if (sb || sw) {
+            raw = (sb ?? sw)!;
+            inp = { ...inp, text: raw };
+            if (sw) {
+              state.thread = undefined;
+              // "no not veg, chicken": the veg choice made in this chat is lifted; the profile's diet still holds in code.
+              if (state.dietOverride && /\b(?:not|no|nahi)\s+(?:the\s+)?veg\b/.test(words20(said)) && !/^veg\b/.test(sw)) state.dietOverride = undefined;
+            }
+          }
+        }
+      }
       // Round 19 (0008 #7): wanting onion or garlic rules out Jain picks for the thread; the rest still applies.
-      if (wantsOnion(said) && !isAddEdit(said, screenBefore.length)) {
+      if (!yes24 && wantsOnion(said) && !isAddEdit(said, screenBefore.length)) {
         vs.notJain = true;
         const lr = state.lastRequest as ParsedRequest | undefined;
         if (lr?.jain) state.lastRequest = { ...lr, jain: undefined };
@@ -672,7 +794,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       };
       const hasCards = screenBefore.length > 0;
       // Round 22: a turned-down dish asked for by name is the customer's call: shown this turn, with a note.
-      const askedAvoid = askedForAvoided(tools, said);
+      const askedAvoid = yes24 ? [] : askedForAvoided(tools, said);
       if (askedAvoid.length) {
         state.avoidAllowed = new Set(askedAvoid.map((a) => a.id));
         avoidNote = `You'd turned down the ${askedAvoid[0]!.name} earlier; here it is since you asked.`;
@@ -680,7 +802,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         state.thread = undefined;
       }
       // Round 23 B (0017 #4-7, #10): reorder, kitchen trust, compare, money and the pay moment, honest answers.
-      if (!onionTurn && !bareGreeting && !isInjection(raw)) {
+      if (!yes24 && !onionTurn && !bareGreeting && !isInjection(raw)) {
         tb = turn23b({ ...ctx, now: now(), focusId, choose: rctx.choose }, said, raw, { conf: vs.bill?.conf, hasCards });
         if (tb?.rewrite) {
           raw = tb.rewrite;
@@ -688,7 +810,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       // Round 22: counts, the one question for a word that spans kinds or a party, and the answers to them.
-      if (!onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus && !tb?.reply) {
+      if (!yes24 && !onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus && !tb?.reply) {
         t22 = turn22(ctx, raw);
         if (t22?.rewrite) {
           raw = t22.rewrite;
@@ -727,7 +849,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           }
         }
       };
-      if (onionTurn) {
+      if (yes24) {
+        pre = yes24;
+        scopeSeen = "food";
+        voiceRouted = keepScreen = advisorRouted = true;
+      } else if (place24) {
+        pre = place24;
+        scopeSeen = "food";
+      } else if (onionTurn) {
         scopeSeen = "food";
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
@@ -1212,9 +1341,43 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (reply.text === talkState.lastText && /^Still on /.test(reply.text)) reply = { ...reply, text: reply.text.replace(/^Still on ([^:]+): want/, "We're still on $1. Want") };
     // Round 19: no reply is ever the reply before it, word for word.
     else if (reply.text === talkState.lastText && reply.text) reply = { ...reply, text: `Same as I said: ${/^(?:The|It|Try|Go|My|How|Here|Yes|No|That|This|There|Nothing|Opening)\b/.test(reply.text) ? reply.text.charAt(0).toLowerCase() + reply.text.slice(1) : reply.text}` };
+    if (pastNote && (reply.options?.length || reply.text)) reply = { ...reply, text: `${pastNote} ${reply.text}` };
+    // Round 24 (0019 #8): recover instead of a no-op. "Still on burger: want 3 more…?" after a line we could not read,
+    // with a clear pick on screen: act on the best guess (that pick), the bill first, and two chips.
+    {
+      const st = s24(state);
+      const still = /^(?:Still on|We're still on) ([^:]+):/.exec(reply.text);
+      const pk = st.pick && st.pick.turn === (st.turn ?? 0) - 1 ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.pick!.optionId && state.options.has(c.optionId) && state.lastOptionIds.includes(c.optionId)) : undefined;
+      if (still && pk && inp.type === "text" && !reply.options?.length && !reply.confirmation && !reply.act && !vs.bill) {
+        reply = recoverReply(billName(tools, pk) ?? mainOf(tools, pk)?.name ?? pk.headline, still[1], pk.optionId);
+        keepScreen = true;
+      }
+    }
+    // Round 24 (0019 #9): the whole order in one sentence. The bill opens for the clear pick, then the UPI sheet
+    // (act.pay); it stops at the PIN, which only the customer types.
+    if (payToo && allergiesConfirmed(customer) && !reply.ask) {
+      const pickCard = reply.confirmation ? undefined : closeFor(tools, reply, false).card;
+      const opened = reply.confirmation ? reply : pickCard ? orderCard(pickCard) : undefined;
+      const oid = opened?.act?.kind === "order" ? opened.act.optionId : opened?.confirmation ? (reply.act?.kind === "order" ? reply.act.optionId : undefined) : undefined;
+      if (opened?.confirmation && oid) {
+        const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === oid);
+        const name = billName(tools, card) ?? (card ? (mainOf(tools, card)?.name ?? card.headline) : "your order");
+        reply = { ...opened, text: payNextLine(name), spoken: "Opening the bill, then UPI. Type your PIN to pay.", act: { kind: "order", optionId: oid, pay: {} }, suggestions: ["Change it"] };
+        vs.bill = { optionId: oid, turn: talkState.turns ?? 0, conf: opened.confirmation };
+      }
+    }
+    // Round 24 (0019 #1, #7): a clear pick ends with one closing question, and the first chip moves toward the bill.
+    if (allergiesConfirmed(customer)) reply = closeReply(state, reply, { ...closeFor(tools, reply, keepScreen || !!reply.answer), quiet: keepScreen && !reply.pick, modelWords: writer === "model" || engine === "llm" });
     if (allergiesConfirmed(customer)) noteOffer(state, reply);
+    // Round 24 (0019 #10): the "Show 3 more" chip names the food the thread is on.
+    if (reply.suggestions?.includes("Show 3 more")) {
+      const th = state.thread as Thread | undefined;
+      const label = moreChip(th?.food ? th.topic : undefined);
+      if (label !== "Show 3 more") reply = { ...reply, suggestions: reply.suggestions.map((s) => (s === "Show 3 more" ? label : s)) };
+    }
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;
+    endTurn(state, talkState.turns);
 
     state.usage.calls += usage.calls;
     state.usage.inputTokens += usage.inputTokens;
@@ -1274,6 +1437,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 }
 
 /** Adds OptionCard.group to cards that lack it (talk edits), or drops cards the group gate rejects. */
+/** Round 24: the clear pick of a reply (hero, single card, or the card an answer was about), and its bill name. */
+function closeFor(tools: GuardedTools, reply: AgentReply, aboutScreen: boolean): { card?: OptionCard; name?: string; list?: OptionCard } {
+  const opts = reply.options ?? [];
+  const live = (id?: string) => (id ? ((tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === id && tools.state.options.has(id)) : undefined);
+  const card = reply.pick ? opts.find((o) => o.optionId === reply.pick) : opts.length === 1 ? opts[0] : opts.length ? undefined : (live(reply.highlight) ?? (aboutScreen ? currentCard(tools) : undefined));
+  // Round 24 (Steve, after the holdout): the lead card IS the pick. A list with no named pick carries the offer on
+  // its first card, so a yes ("ok send it", "sure") always has something to open.
+  const lead = card ?? (opts.length > 1 ? opts[0] : undefined);
+  if (!lead) return {};
+  if (!card) return { card: lead, name: billName(tools, lead) ?? mainOf(tools, lead)?.name ?? lead.headline };
+  return { card, name: billName(tools, card) ?? mainOf(tools, card)?.name ?? card.headline };
+}
+
 function groupCards(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest, people: number): OptionCard[] {
   const parts = req.parts ?? [];
   const out: OptionCard[] = [];

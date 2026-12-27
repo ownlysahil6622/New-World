@@ -5,6 +5,9 @@ import { COMMON_WORDS, VOCAB } from "./lexicon.ts";
 import { ENGLISH_WORDS } from "./english.ts";
 import { NAME_FILLERS } from "./food-words.ts";
 
+/** Diet and allergen words: never corrected from or into (a wrong fix here is a safety bug). */
+const PROTECTED = /^(?:veg|vegan|vegetarian|nonveg|egg|eggs|eggless|jain|dairy|milk|lactose|nut|nuts|peanut|peanuts|cashew|almond|gluten|wheat|soy|soya|sesame|fish|prawn|prawns|shrimp|crab|shellfish|chicken|mutton|lamb|meat|pork|beef|keema|mustard)$/;
+
 /** Optimal string alignment distance (adjacent swaps count as one edit). */
 export function editDistance(a: string, b: string, max = 3): number {
   if (a === b) return 0;
@@ -104,6 +107,50 @@ export class FuzzyMatcher {
       }
     }
     return tie ? undefined : best;
+  }
+
+  /** Round 24: word pairs from the menu's own dish names ("pav bhaji", "veg biryani"), for context fixes. */
+  private pairs = new Map<string, Set<string>>();
+
+  /** Learns the menu's word pairs from its dish names. */
+  setDishNames(names: Iterable<string>): void {
+    for (const n of names) {
+      const ws = n.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3);
+      for (let i = 0; i + 1 < ws.length; i++) {
+        const [a, b] = [ws[i]!, ws[i + 1]!];
+        if (!this.pairs.has(b)) this.pairs.set(b, new Set());
+        if (!this.pairs.has(a)) this.pairs.set(a, new Set());
+        this.pairs.get(b)!.add(`L:${a}`);
+        this.pairs.get(a)!.add(`R:${b}`);
+      }
+    }
+  }
+
+  /**
+   * Round 24 (Steve): a misheard word next to a real dish word ("paw bhaji", "chole bature", "masla dosa"): the menu's
+   * own pair wins when exactly one partner of that dish word is one edit or one sound away. Allergen and diet words
+   * are never changed, and never produced. No hand-made list: the pairs come from the dish names nearby.
+   */
+  inContext(text: string): string {
+    if (!this.pairs.size) return text;
+    const ws = text.split(" ");
+    for (let i = 0; i < ws.length; i++) {
+      const w = ws[i]!;
+      if (w.length < 3 || !/^[a-z]+$/.test(w) || this.set.has(w) || COMMON_WORDS.has(w) || PROTECTED.test(w)) continue;
+      const found = new Set<string>();
+      for (const [j, side] of [[i + 1, "L"], [i - 1, "R"]] as const) {
+        const n = ws[j];
+        if (!n || n.length < 3 || COMMON_WORDS.has(n) || NAME_FILLERS.has(n)) continue;
+        for (const tag of this.pairs.get(n) ?? []) {
+          if (!tag.startsWith(`${side}:`)) continue;
+          const x = tag.slice(2);
+          if (x === w || x[0] !== w[0] || PROTECTED.test(x) || NAME_FILLERS.has(x)) continue;
+          if (editDistance(w, x, 1) <= 1 || soundKey(w) === soundKey(x)) found.add(x);
+        }
+      }
+      if (found.size === 1) ws[i] = [...found][0]!;
+    }
+    return ws.join(" ");
   }
 
   /** Corrects every unknown word in a space-separated string. */

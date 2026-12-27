@@ -1,0 +1,20 @@
+{"id":"h01","customerId":"cus_demo2","cat":"reorder","turns":["what did I order last time? same again","yes"],"order":[2],"success":{"dish":"chicken 65|chicken dum biryani"}}
+{"id":"h02","customerId":"cus_demo","cat":"reorder","turns":["order my usual dosa","yep"],"order":[2],"success":{"dish":"dosa"}}
+{"id":"h03","customerId":"cus_demo3","cat":"vague","turns":["something high protein for after the gym","ok get me that"],"order":[2],"success":{"dishText":"protein|egg|chicken|paneer|tofu|soya"}}
+{"id":"h04","customerId":"cus_demo2","cat":"vague","turns":["low cal dinner","sounds good, order"],"order":[2],"success":{"notDish":"pizza|biryani|burger|fried|cheese|butter|family|for two"}}
+{"id":"h05","customerId":"cus_demo2","cat":"named","turns":["veggie burger with a wheat bun","yeah sure"],"order":[2],"success":{"dish":"burger","veg":true}}
+{"id":"h06","customerId":"cus_demo2","cat":"hinglish","turns":["kuch chatpata, street food types","haan ye wala"],"order":[2],"success":{}}
+{"id":"h07","customerId":"cus_demo","cat":"named","turns":["gulab jamun for 4 people","yes order"],"order":[2],"success":{"dish":"gulab"}}
+{"id":"h08","customerId":"cus_demo2","cat":"group","turns":["I'm with my parents, they're veg, I'm not. dinner for 3 under 1200","go for it"],"order":[2],"success":{"feeds":3,"maxTotal":1200}}
+{"id":"h09","customerId":"cus_demo2","cat":"named","turns":["chicken tikka roll","that's the one"],"order":[2],"success":{"dish":"chicken.*(roll|wrap|kathi|frankie)|(roll|wrap|kathi|frankie).*chicken"}}
+{"id":"h10","customerId":"cus_demo2","cat":"named","turns":["fish curry and rice","ok order"],"order":[2],"success":{"dish":"fish"}}
+{"id":"h11","customerId":"cus_demo3","cat":"vague","turns":["breakfast type stuff","ok that one"],"order":[2],"success":{"dish":"poha|idli|dosa|upma|paratha|egg|toast|pancake|omelette|sandwich|bhurji|vada|pongal"}}
+{"id":"h12","customerId":"cus_demo2","cat":"named","turns":["filter coffee and something to munch","yes go"],"order":[2],"success":{"dish":"coffee"}}
+{"id":"h13","customerId":"cus_demo2","cat":"question","turns":["burger","is that place reliable? do they deliver on time","ok order"],"order":[3],"q":[2],"success":{"dish":"burger"}}
+{"id":"h14","customerId":"cus_demo2","cat":"change","turns":["dosa","no not masala, plain","order it"],"order":[3],"said":{"dish":1,"notDish":2},"success":{"dish":"dosa","notDish":"masala"}}
+{"id":"h15","customerId":"cus_demo","cat":"hinglish","turns":["chole bhature","haan bhai"],"order":[2],"success":{"dish":"chole"}}
+{"id":"h16","customerId":"cus_demo2","cat":"named","turns":["thali","yes, open the bill"],"order":[2],"success":{"dish":"thali"}}
+{"id":"h17","customerId":"cus_demo2","cat":"named","turns":["ice cream","chocolate","ok send it"],"order":[3],"said":{"dish":1,"dishText":2},"success":{"dish":"ice cream|sundae|gelato|scoop","dishText":"chocolate|choco|cocoa"}}
+{"id":"h18","customerId":"cus_demo2","cat":"group","turns":["dinner for two, nothing too spicy, around 700","yeah that'll do"],"order":[2],"success":{"feeds":2,"maxTotal":750}}
+{"id":"h19","customerId":"cus_demo2","cat":"named","turns":["chicken wings","the second one"],"order":[2],"success":{"dish":"wing"}}
+{"id":"h20","customerId":"cus_demo2","cat":"reorder","turns":["tired, just get me something I usually like","sure"],"order":[2],"success":{}}
