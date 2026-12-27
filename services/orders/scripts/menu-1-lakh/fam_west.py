@@ -165,7 +165,7 @@ Truffle Mushroom|sauteed mushrooms and truffle mayo|E|e|n|0|60|x:patty=mushroom
 Aloo Tikki|crisp potato and peas patty|G|vg|n|1|0
 Veg|crumbed vegetable patty|G|vg|n|0|10
 Paneer|crumbed paneer patty|GD|v|n|0|50|t:high_protein
-Crispy Chicken|buttermilk-fried chicken fillet|GD|n|n|0|80|t:high_protein
+Crispy Chicken|buttermilk-fried chicken fillet|GDE|n|n|0|80|t:high_protein
 Grilled Chicken|grilled chicken thigh||n|n|0|80|t:high_protein
 Smashed Chicken|smashed chicken patty with crisp edges||n|n|0|90|t:high_protein
 Mutton|mutton patty||n|n|0|150|t:high_protein
@@ -188,11 +188,11 @@ Lemon Pepper|tossed in lemon and black pepper||n|n|1|10
 Hot Honey|drizzled with hot honey||n|n|2|20
 """),
         fc_cut=pool("""
-Fried Chicken Wings|buttermilk-fried chicken wings|GD|n|n|0|0|portion:6_wings
-Chicken Strips|buttermilk-fried chicken strips|GD|n|n|0|20|portion:5_strips
-Popcorn Chicken|bite-size fried chicken|GD|n|n|0|-30|portion:1_box_(200_g)
-Fried Chicken (2 pcs)|two pieces of bone-in fried chicken|GD|n|n|0|0|portion:2_pieces
-Fried Chicken Bucket|eight pieces of bone-in fried chicken|GD|n|n|0|0|mult:3.4|serves:4|portion:8_pieces|t:party
+Fried Chicken Wings|buttermilk-fried chicken wings|GDE|n|n|0|0|portion:6_wings
+Chicken Strips|buttermilk-fried chicken strips|GDE|n|n|0|20|portion:5_strips
+Popcorn Chicken|bite-size fried chicken|GDE|n|n|0|-30|portion:1_box_(200_g)
+Fried Chicken (2 pcs)|two pieces of bone-in fried chicken|GDE|n|n|0|0|portion:2_pieces
+Fried Chicken Bucket|eight pieces of bone-in fried chicken|GDE|n|n|0|0|mult:3.4|serves:4|portion:8_pieces|t:party
 """),
         fries=pool("""
 Salted Fries|thick-cut salted fries||vg|n|0|0
@@ -410,7 +410,7 @@ Mediterranean|hummus, olives, cucumber and tomato|Z|vg|n|0|20
 Peri Peri|peri peri dressing and charred corn||vg|n|3|10
 Tandoori|tandoori marinade and mint yogurt|D|v|n|2|10
 Thai Peanut|peanut-lime dressing, cabbage and herbs|PSG|vg|n|1|20
-Gochujang|gochujang glaze, kimchi-style slaw and sesame|SZG|vg|n|3|20
+Gochujang|gochujang glaze, quick-pickled slaw and sesame|SZG|vg|n|3|20
 Pesto|basil pesto and roasted vegetables|DT|v|n|0|30
 Harissa|harissa, roasted peppers and yogurt|D|v|n|3|20
 Miso Ginger|miso-ginger dressing and greens|SG|vg|n|0|20
@@ -461,7 +461,7 @@ Sprouts Salad|moong sprouts, onion, tomato and lemon||vg|n|1|-40
 Watermelon Feta Salad|watermelon, feta and mint|D|v|y|0|20
 Quinoa Salad|quinoa, cucumber, cherry tomato and lemon||vg|y|0|20
 Chickpea Salad|chickpeas, onion, tomato and cumin dressing||vg|n|1|-10
-Thai Raw Papaya Salad|raw papaya, peanuts, lime and chilli|P|vg|n|3|0
+Thai Raw Papaya Salad|raw papaya, peanuts, lime, chilli, dried shrimp and fish sauce|PFH|n|n|3|0
 Burrata Salad|burrata, heirloom tomato and basil|D|v|y|0|160
 """),
     ),

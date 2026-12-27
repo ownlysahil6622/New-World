@@ -480,7 +480,7 @@ Chilli Garlic|tossed in chilli garlic oil||vg|n|3|30
 Tamarind Chilli|in a sweet-sour tamarind chilli sauce||vg|n|2|0
 Thai Garlic Pepper|with crushed garlic and white pepper|SG|vg|n|1|0
 Lemongrass Coconut|in a lemongrass and coconut milk sauce||vg|n|1|10
-Tom Yum|in a hot-sour tom yum paste||vg|n|3|10
+Tom Yum|in a hot-sour tom yum paste with fish sauce and shrimp paste|FH|n|n|3|10
 """)
     add("pan_asian", "base", """
 Brown Rice Bowl|over brown rice with greens||vg|n|0|10|kind:bowl
@@ -522,7 +522,7 @@ Mushroom Sukka|mushroom sukka with coconut||vg|n|2|80
          desc=["{bread} with {curry}.", "{bread}, with {curry} for dipping."])
     add("japanese_korean", "korean", """
 Korean Corn Cheese|sweet corn baked with mayo and cheese|DE|e|n|0|-60
-Kimchi Fried Rice with Egg|kimchi fried rice with a fried egg|SGE|e|n|2|-20
+Kimchi Fried Rice with Egg|kimchi fried rice (kimchi made with fish sauce and salted shrimp) with a fried egg|SGEFH|n|n|2|-20
 Bulgogi Paneer Rice Bowl|bulgogi paneer over rice|SGZD|v|n|1|0
 Korean Ramyeon|spicy instant-style ramyeon with egg and spring onion|GSE|e|n|3|-60
 Cheese Ramyeon|spicy ramyeon with egg and melted cheese|GSED|e|n|3|-40

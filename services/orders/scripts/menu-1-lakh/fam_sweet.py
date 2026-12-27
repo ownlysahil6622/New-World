@@ -208,7 +208,7 @@ Dark Chocolate Sea Salt|dark chocolate with sea salt|DS|v|y|0|40
         format=pool("""
 Ice Cream (1 Scoop)|one scoop||vg|y|0|0|portion:1_scoop_(80_g)
 Ice Cream (2 Scoops)|two scoops||vg|y|0|0|mult:1.8|portion:2_scoops_(160_g)
-Ice Cream Waffle Cone|one scoop in a waffle cone|G|vg|y|0|30|portion:1_scoop_in_a_waffle_cone
+Ice Cream Waffle Cone|one scoop in a waffle cone made with egg|GE|e|y|0|30|portion:1_scoop_in_a_waffle_cone
 Ice Cream Tub (500 ml)|a 500 ml tub||vg|y|0|0|mult:3.6|serves:4|portion:500_ml_tub|t:party
 Ice Cream Tub (1 L)|a one-litre tub||vg|y|0|0|mult:6.4|serves:8|portion:1_litre_tub|t:party
 Milkshake|blended into a thick milkshake||vg|y|0|80|kind:shake|course:drink|portion:350_ml

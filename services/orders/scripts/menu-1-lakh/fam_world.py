@@ -19,7 +19,7 @@ Veg Ball|vegetable balls||vg|n|0|0|w:sauce=manchurian/hot-garlic/schezwan|x:dry=
 Potato|crisp potato fingers||vg|n|0|-10|w:sauce=honey-chilli/chilli/salt-and-pepper/schezwan
 Lotus Stem|crisp lotus stem||vg|n|0|50|w:sauce=honey-chilli/chilli/salt-and-pepper/hot-garlic
 Egg|boiled eggs|E|e|n|0|20|w:sauce=chilli/manchurian/schezwan/garlic
-Chicken Lollipop|frenched chicken wings||n|n|0|110|w:sauce=none/schezwan/honey-chilli/hot-garlic/dragon|w:dry=dry|t:party
+Chicken Lollipop|frenched chicken wings in an egg batter|E|n|n|0|110|w:sauce=none/schezwan/honey-chilli/hot-garlic/dragon|w:dry=dry|t:party
 """),
         sauce=pool("""
 Chilli {protein}|tossed with green chilli, onion, capsicum and soy|SG|vg|n|3|0
@@ -223,10 +223,10 @@ F["pan_asian"] = dict(
 Thai Basil|stir-fried with holy basil, chilli, garlic and soy sauce|SG|vg|n|3|0
 Lemongrass Chilli|with lemongrass, fresh chilli and soy sauce|SG|vg|n|3|0
 Satay|in a peanut satay sauce|PSG|vg|n|1|20
-Sambal|in a hot chilli sambal||vg|n|4|10
+Sambal|in a hot chilli sambal with shrimp paste|H|n|n|4|10
 Black Bean|in a fermented black bean sauce|SG|vg|n|2|10
 Sweet Chilli|in a sweet chilli glaze||vg|n|1|0
-Penang|in a Penang curry sauce with coconut milk||vg|n|2|20
+Penang|in a Penang curry sauce with coconut milk, shrimp paste and fish sauce|FH|n|n|2|20
 Rendang|in a slow, dry rendang with toasted coconut||vg|n|2|40|w:protein=chicken/mutton/tofu/mushroom
 Ginger Scallion|with young ginger, scallion and soy sauce|SG|vg|n|1|0
 Sriracha Lime|in a hot chilli-garlic sauce with lime||vg|n|3|0
@@ -248,11 +248,11 @@ Rice Noodles|tossed with flat rice noodles||vg|n|0|10|kind:noodles
 Stir-Fry|as a stir-fry, rice on the side||vg|n|0|20|kind:other
 """),
         curry_colour=pool("""
-Green|Thai green curry with coconut milk, basil and bamboo shoot||vg|n|3|0
-Red|Thai red curry with coconut milk and bell pepper||vg|n|3|0
-Yellow|Thai yellow curry with coconut milk and potato||vg|n|2|0
-Massaman|Massaman curry with peanuts and potato|P|vg|n|1|20
-Panang|thick Panang curry with kaffir lime||vg|n|2|10
+Green|Thai green curry with coconut milk, basil, bamboo shoot, fish sauce and shrimp paste|FH|n|n|3|0
+Red|Thai red curry with coconut milk, bell pepper, fish sauce and shrimp paste|FH|n|n|3|0
+Yellow|Thai yellow curry with coconut milk, potato, fish sauce and shrimp paste|FH|n|n|2|0
+Massaman|Massaman curry with peanuts, potato, fish sauce and shrimp paste|PFH|n|n|1|20
+Panang|thick Panang curry with kaffir lime, fish sauce and shrimp paste|FH|n|n|2|10
 """),
         curry_with=pool(f"""
 {NONE}
@@ -260,16 +260,16 @@ and Jasmine Rice|with steamed jasmine rice||vg|y|0|60|course:combo
 """),
         soup=pool("""
 Pho|Vietnamese pho: rice noodles in a clear star-anise broth with {protein}, herbs and lime||vg|n|1|0
-Tom Yum|hot-sour tom yum with {protein}, lemongrass and galangal||vg|n|3|-60
-Tom Kha|coconut-galangal tom kha with {protein}||vg|n|1|-50
+Tom Yum|hot-sour tom yum with {protein}, lemongrass, galangal, fish sauce and shrimp paste|FH|n|n|3|-60
+Tom Kha|coconut-galangal tom kha with {protein} and fish sauce|F|n|n|1|-50
 Khow Suey|Burmese coconut curry noodles with {protein} and crisp toppings|G|vg|n|2|20
-Curry Laksa|coconut curry laksa with rice noodles and {protein}||vg|n|3|40
+Curry Laksa|coconut curry laksa with rice noodles, {protein}, shrimp paste and fish sauce|FH|n|n|3|40
 Mohinga|Burmese rice noodle soup with {protein} and banana stem|F|n|n|2|0|w:protein=fish
 """),
         street=pool("""
-Pad Thai|wok-fried rice noodles with tamarind, {protein}, peanuts and bean sprouts|PSEG|e|n|1|0
-Mee Goreng|Malaysian fried egg noodles with {protein} and sambal|GSE|e|n|3|0
-Nasi Goreng|Indonesian fried rice with {protein} and a fried egg|SEG|e|n|2|0
+Pad Thai|wok-fried rice noodles with tamarind, {protein}, peanuts, bean sprouts, dried shrimp and fish sauce|PSEGFH|n|n|1|0
+Mee Goreng|Malaysian fried egg noodles with {protein} and a shrimp-paste sambal|GSEH|n|n|3|0
+Nasi Goreng|Indonesian fried rice with shrimp paste, {protein} and a fried egg|SEGH|n|n|2|0
 Char Kway Teow|smoky flat rice noodles with {protein}, egg and soy sauce|SEG|e|n|2|10
 Banh Mi|Vietnamese baguette with pickled carrot, {protein}, coriander and mayo|GE|e|n|1|-60
 Rice Paper Rolls|fresh rolls with {protein}, herbs and peanut dip|P|vg|n|0|-60
@@ -327,7 +327,7 @@ Prawn|prawns|H|n|n|0|180
         don_base=pool("""
 Don|over Japanese rice with pickles and spring onion||vg|n|0|0|kind:bowl|course:rice
 Bibimbap|over rice with namul vegetables, a fried egg and gochujang|EZSG|e|n|1|40|kind:bowl|course:rice|w:style=bulgogi/gochujang
-Kimchi Fried Rice|tossed with kimchi fried rice and a fried egg|ESG|e|n|2|30|kind:fried_rice|course:rice|w:style=bulgogi/gochujang
+Kimchi Fried Rice|tossed with kimchi fried rice (kimchi made with fish sauce and salted shrimp) and a fried egg|ESGFH|n|n|2|30|kind:fried_rice|course:rice|w:style=bulgogi/gochujang
 """),
         sushi_fill=pool("""
 Cucumber|cucumber and sesame|Z|vg|n|0|0
@@ -340,7 +340,7 @@ Crispy Tofu|crispy tofu and spring onion|S|vg|n|0|60
 Asparagus Tempura|asparagus tempura|G|vg|n|0|80
 Mango Cream Cheese|mango and cream cheese|D|v|n|0|70
 Smoked Salmon Cream Cheese|smoked salmon and cream cheese|FD|n|n|0|280
-Kimchi|vegan kimchi and pickled radish|SG|vg|n|2|40
+Kimchi|kimchi (made with fish sauce and salted shrimp) and pickled radish|SGFH|n|n|2|40
 """),
         sushi_roll=pool("""
 Maki|thin maki roll|SG|vg|n|0|0|portion:6_pieces
@@ -358,9 +358,9 @@ Bulgogi Chicken Kimbap|seaweed rice roll with bulgogi chicken|SGZ|n|n|1|20
 Cheese Kimbap|seaweed rice roll with cheese and egg|DESG|e|n|0|0
 Veg Japchae|glass noodles with vegetables, sesame and soy sauce|SZG|vg|n|0|0
 Chicken Japchae|glass noodles with chicken, vegetables, sesame and soy sauce|SZG|n|n|0|50
-Kimchi Jjigae|kimchi and gochujang stew with tofu|SG|vg|n|3|20
+Kimchi Jjigae|kimchi and gochujang stew with tofu; the kimchi has fish sauce and salted shrimp|SGFH|n|n|3|20
 Sundubu Jjigae|soft tofu stew with egg and chilli|SEG|e|n|3|20
-Kimchi Pancake|crisp kimchi jeon|GS|vg|n|2|-20
+Kimchi Pancake|crisp kimchi jeon; the kimchi has fish sauce and salted shrimp|GSFH|n|n|2|-20
 Veg Mandu|Korean dumplings with vegetables and glass noodles|GS|vg|n|0|-20
 Chicken Mandu|Korean dumplings with chicken|GS|n|n|0|0
 """),
@@ -372,9 +372,9 @@ Snow Cheese|dusted with sweet cheese powder|GD|n|n|0|20
 Classic Crispy|double-fried, plain and crisp|G|n|n|0|-10
 """),
         kfc_cut=pool("""
-Chicken Wings|chicken wings||n|n|0|0|portion:6_wings
-Boneless Chicken|boneless chicken pieces||n|n|0|20|portion:1_box_(300_g)
-Chicken Drumsticks|chicken drumsticks||n|n|0|40|portion:4_drumsticks
+Chicken Wings|chicken wings in an egg batter|E|n|n|0|0|portion:6_wings
+Boneless Chicken|boneless chicken pieces in an egg batter|E|n|n|0|20|portion:1_box_(300_g)
+Chicken Drumsticks|chicken drumsticks in an egg batter|E|n|n|0|40|portion:4_drumsticks
 """),
     ),
     templates=[

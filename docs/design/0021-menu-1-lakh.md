@@ -61,8 +61,10 @@ Frankie*, *Thai Basil Tofu Bowl*, *Gongura Mutton Curry*, *Mangalorean Kingfish 
   kitchens. The vegan kitchens get vegan dishes only, and the Jain kitchen gets Jain dishes only.
   Each kitchen keeps its non-veg share within 10 points of today's. Pork, beef and raw fish only go
   where the menu already has them.
-- **Honest allergens.** Soy sauce, gochujang and miso count as **gluten** as well as soy. Thai curry
-  pastes are made without fish sauce, so the veg ones stay veg. Cakes contain egg unless they are
+- **Honest allergens.** Soy sauce, gochujang and miso count as **gluten** as well as soy. Thai and
+  South-East Asian pastes (Thai curries, tom yum, laksa, Penang, sambal, nasi goreng) and kimchi list
+  fish and/or shellfish (fish sauce, shrimp paste, salted shrimp) and are never veg (round 27 review:
+  conservative wins). Batter-fried chicken and waffle cones list egg; handvo dairy. Cakes contain egg unless they are
   named Eggless. Every Jain variant ends with "Jain: no onion, garlic or root vegetables."
 - **Prices** sit in today's Koramangala bands (median main ₹250, starter ₹170, drink ₹180).
   Sizes multiply the price: a family pack is 2.7× the price and serves 3; a 1 kg cake is 1.9× the

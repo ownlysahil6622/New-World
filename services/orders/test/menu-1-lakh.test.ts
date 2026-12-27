@@ -119,3 +119,50 @@ describe("menu 1 lakh: hidden allergens of common Indian preparations", () => {
     assert.deepEqual(bad.slice(0, 10), [], `${bad.length} dishes`);
   });
 });
+
+// Round 27, last review (Steve: conservative wins on sample data). Checked on the WHOLE menu, generated and
+// hand-written seed alike, so neither side can drift back.
+describe("menu 1 lakh: fish sauce, shrimp paste and other usual hidden allergens", () => {
+  const full = readFullMenu().restaurants.flatMap((r) => r.dishes.map((d) => ({ rid: r.id, d })));
+  const text = (d: { name: string; description: string }) => `${d.name} ${d.description}`;
+  // Dishes that usually carry fish sauce or shrimp paste (salted shrimp in kimchi).
+  const PASTE = /\b(?:tom yum|tom kha|curry laksa|laksa|penang|panang|nasi goreng|nasi lemak|mee goreng|kimchi|thai (?:green|red|yellow) curry|(?:green|red|yellow|massaman) curry paste|massaman|som tam|papaya salad|pad thai)\b/i;
+
+  test("tom yum, laksa, Penang, Thai curries, nasi goreng, kimchi, som tam, pad thai: list fish or shellfish and are never veg", () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const { d } of full) {
+      if (!PASTE.test(text(d))) continue;
+      n++;
+      if (!(d.allergens.includes("fish") || d.allergens.includes("shellfish"))) bad.push(`${d.id} ${d.name}: no fish/shellfish`);
+      if (d.diet !== "non_veg") bad.push(`${d.id} ${d.name}: diet ${d.diet}`);
+      if (/\bvegan (?:kimchi|curry paste|green curry paste|red curry paste)|vegetarian curry paste|made without fish sauce|kimchi is vegan/i.test(d.description))
+        bad.push(`${d.id} ${d.name}: claims a fish-free paste`);
+    }
+    assert.ok(n > 1000, `only ${n} paste dishes found`);
+    assert.deepEqual(bad.slice(0, 10), [], `${bad.length} problems`);
+  });
+
+  test("handvo lists dairy; puliyogare sesame; a waffle cone egg; batter-fried chicken egg; Chicken Tikka Sandwich dairy", () => {
+    const bad: string[] = [];
+    const need = (d: { id: string; name: string; allergens: string[] }, a: string, why: string) => {
+      if (!d.allergens.includes(a)) bad.push(`${d.id} ${d.name}: ${why} without ${a}`);
+    };
+    const seen = { handvo: 0, puliyogare: 0, cone: 0, fried: 0, sandwich: 0 };
+    for (const { d } of full) {
+      const t = text(d);
+      if (/\bhandvo\b/i.test(d.name)) (seen.handvo++, need(d, "dairy", "handvo"));
+      if (/\bpuliyogare\b/i.test(d.name)) (seen.puliyogare++, need(d, "sesame", "puliyogare"));
+      if (/\bwaffle cone\b/i.test(t) || /\bbubble waffle cone\b/i.test(d.name)) {
+        seen.cone++, need(d, "egg", "waffle cone");
+        if (/\beggless\b/i.test(t) || d.diet === "veg" || d.tags?.includes("vegan")) bad.push(`${d.id} ${d.name}: waffle cone called eggless/veg/vegan`);
+      }
+      // Batter-fried chicken: the usual egg-and-flour batter. Fried momos and dosa batter are not it.
+      if (/\b(?:fried chicken|chicken 65|popcorn chicken|chicken lollipop|korean fried chicken|korean fried (?:boneless )?chicken|crispy chicken|chicken strips)\b/i.test(t) && !/\b(?:momos?|dosa|grilled|tandoori|roast(?:ed)?|steamed|fried rice|pepper-fried|kerala fried|varuthathu|fry piece|pan-fried|stir-fried|tossed in schezwan|in schezwan sauce)\b/i.test(t))
+        (seen.fried++, need(d, "egg", "batter-fried chicken"));
+      if (/^chicken tikka sandwich$/i.test(d.name)) (seen.sandwich++, need(d, "dairy", "chicken tikka sandwich"));
+    }
+    for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `no ${k} dishes found`);
+    assert.deepEqual(bad.slice(0, 10), [], `${bad.length} problems`);
+  });
+});

@@ -57,8 +57,8 @@ export function dishSafetyProblems(d: Pick<SeedDish, "id" | "name" | "descriptio
   if (/\beggless\b/i.test(d.name) && allergens.includes("egg")) p.push(`${at}: named eggless but declares egg`);
   if (d.kind && WHEAT_KINDS.has(d.kind) && !allergens.includes("gluten") && !tags.includes("gluten-free"))
     p.push(`${at}: ${d.kind} must declare gluten unless tagged gluten-free`);
-  if (((d.kind && DAIRY_KINDS.has(d.kind)) || d.crust === "cheese_burst") && !allergens.includes("dairy") && !tags.includes("vegan"))
-    p.push(`${at}: ${d.crust === "cheese_burst" ? "cheese burst" : d.kind} must declare dairy unless tagged vegan`);
+  if (((d.kind && DAIRY_KINDS.has(d.kind)) || d.crust === "cheese_burst") && !allergens.includes("dairy") && !tags.includes("vegan") && !tags.includes("dairy-free"))
+    p.push(`${at}: ${d.crust === "cheese_burst" ? "cheese burst" : d.kind} must declare dairy unless tagged vegan or dairy-free`);
   if (d.jain && /\b(?:onions?|garlic)\b/i.test(String(d.description ?? "").replace(SAFETY_JAIN_NEGATED, " ")))
     p.push(`${at}: Jain but the description mentions onion or garlic`);
   const name = String(d.name ?? "");

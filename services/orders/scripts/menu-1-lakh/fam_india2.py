@@ -190,7 +190,7 @@ White Dhokla|rice and urad white dhokla with pepper||vg|y|0|0
 Rava Dhokla|instant rava dhokla|G|vg|y|0|0
 Khandvi|thin besan rolls with a mustard seed tadka|DM|v|y|1|20|x:style=tadka/sandwich
 Patra|colocasia leaf rolls steamed and tempered|Z|vg|n|1|10|x:style=green-chutney/jain
-Handvo|baked rice-lentil cake with bottle gourd and sesame|Z|vg|n|1|20|x:style=green-chutney
+Handvo|baked rice-lentil cake with curd, bottle gourd and sesame|DZ|v|n|1|20|x:style=green-chutney
 Methi Thepla|fenugreek thepla with curd and chhundo|GD|v|y|1|0|x:style=green-chutney/tadka
 Doodhi Thepla|bottle gourd thepla with curd and pickle|GD|v|y|1|0|x:style=green-chutney/tadka
 Fafda Jalebi|crisp fafda with papaya sambharo and a jalebi|GD|v|y|0|30|x:style=green-chutney/tadka/masala
@@ -281,7 +281,7 @@ Rezala|in a white rezala gravy with curd and poppy|D|v|n|0|40
 Dak Bungalow|dak bungalow style with potato and a boiled egg|E|e|n|1|30
 Kasundi|tossed in kasundi mustard|M|vg|n|2|20
 Curry|in a home-style curry||vg|n|1|0
-Fry|in a crisp, crumbed Kolkata cabin fry, with kasundi|GM|vg|n|0|40|w:catch=bhetki/chicken/chingri
+Fry|in a crisp, egg-crumbed Kolkata cabin fry, with kasundi|GME|vg|n|0|40|w:catch=bhetki/chicken/chingri
 """),
         veg=pool("""
 Shukto|mixed vegetables with bitter gourd and milk|DM|v|n|0|0|t:light

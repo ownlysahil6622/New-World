@@ -677,9 +677,9 @@
  "totals": {
   "families": 28,
   "distinctDishes": 16361,
-  "kitchenCandidateSum": 174411,
+  "kitchenCandidateSum": 174204,
   "allocated": 100000,
-  "sumOfCaps": 102761
+  "sumOfCaps": 102627
  },
  "families": {
   "south_tiffin": {
@@ -1975,9 +1975,10 @@
      {
       "id": "puliyogare",
       "name": "Puliyogare",
-      "phrase": "tamarind rice with peanuts and curry leaves",
+      "phrase": "tamarind rice with peanuts, sesame and curry leaves",
       "allergens": [
-       "peanut"
+       "peanut",
+       "sesame"
       ],
       "diet": "vegan",
       "jain": false,
@@ -8905,8 +8906,10 @@
      {
       "id": "chicken-65",
       "name": "Chicken 65",
-      "phrase": "Chicken 65 pieces",
-      "allergens": [],
+      "phrase": "Chicken 65 pieces in an egg batter",
+      "allergens": [
+       "egg"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 1,
@@ -9530,13 +9533,14 @@
     },
     {
      "name": "Chettinad Chicken 65 Biryani (Regular)",
-     "description": "Chicken 65 pieces biryani, Chettinad style, black pepper and fennel. With raita and salan.",
+     "description": "Chicken 65 pieces in an egg batter biryani, Chettinad style, black pepper and fennel. With raita and salan.",
      "priceRupees": 350,
      "diet": "non_veg",
      "jain": false,
      "spiceLevel": 3,
      "allergens": [
-      "dairy"
+      "dairy",
+      "egg"
      ],
      "serves": 1,
      "course": "rice",
@@ -12154,11 +12158,12 @@
      {
       "id": "handvo",
       "name": "Handvo",
-      "phrase": "baked rice-lentil cake with bottle gourd and sesame",
+      "phrase": "baked rice-lentil cake with curd, bottle gourd and sesame",
       "allergens": [
+       "dairy",
        "sesame"
       ],
-      "diet": "vegan",
+      "diet": "veg",
       "jain": false,
       "spice": 1,
       "price": 20,
@@ -13528,10 +13533,11 @@
      {
       "id": "fry",
       "name": "Fry",
-      "phrase": "in a crisp, crumbed Kolkata cabin fry, with kasundi",
+      "phrase": "in a crisp, egg-crumbed Kolkata cabin fry, with kasundi",
       "allergens": [
        "gluten",
-       "mustard"
+       "mustard",
+       "egg"
       ],
       "diet": "vegan",
       "jain": false,
@@ -14298,8 +14304,10 @@
      {
       "id": "chicken-lollipop",
       "name": "Chicken Lollipop",
-      "phrase": "frenched chicken wings",
-      "allergens": [],
+      "phrase": "frenched chicken wings in an egg batter",
+      "allergens": [
+       "egg"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 0,
@@ -16697,9 +16705,9 @@
    "distinctDishes": 957,
    "distinctBaseDishes": 957,
    "byDiet": {
-    "veg": 487,
-    "non_veg": 339,
-    "egg": 131
+    "veg": 332,
+    "non_veg": 543,
+    "egg": 82
    },
    "pools": {
     "sauce": [
@@ -16746,9 +16754,11 @@
      {
       "id": "sambal",
       "name": "Sambal",
-      "phrase": "in a hot chilli sambal",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "in a hot chilli sambal with shrimp paste",
+      "allergens": [
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 4,
       "price": 10
@@ -16779,9 +16789,12 @@
      {
       "id": "penang",
       "name": "Penang",
-      "phrase": "in a Penang curry sauce with coconut milk",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "in a Penang curry sauce with coconut milk, shrimp paste and fish sauce",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": 20
@@ -16863,9 +16876,12 @@
      {
       "id": "tom-yum",
       "name": "Tom Yum",
-      "phrase": "in a hot-sour tom yum paste",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "in a hot-sour tom yum paste with fish sauce and shrimp paste",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 10
@@ -17075,9 +17091,12 @@
      {
       "id": "green",
       "name": "Green",
-      "phrase": "Thai green curry with coconut milk, basil and bamboo shoot",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "Thai green curry with coconut milk, basil, bamboo shoot, fish sauce and shrimp paste",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 0
@@ -17085,9 +17104,12 @@
      {
       "id": "red",
       "name": "Red",
-      "phrase": "Thai red curry with coconut milk and bell pepper",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "Thai red curry with coconut milk, bell pepper, fish sauce and shrimp paste",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 0
@@ -17095,9 +17117,12 @@
      {
       "id": "yellow",
       "name": "Yellow",
-      "phrase": "Thai yellow curry with coconut milk and potato",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "Thai yellow curry with coconut milk, potato, fish sauce and shrimp paste",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": 0
@@ -17105,11 +17130,13 @@
      {
       "id": "massaman",
       "name": "Massaman",
-      "phrase": "Massaman curry with peanuts and potato",
+      "phrase": "Massaman curry with peanuts, potato, fish sauce and shrimp paste",
       "allergens": [
-       "peanut"
+       "peanut",
+       "fish",
+       "shellfish"
       ],
-      "diet": "vegan",
+      "diet": "non_veg",
       "jain": false,
       "spice": 1,
       "price": 20
@@ -17117,9 +17144,12 @@
      {
       "id": "panang",
       "name": "Panang",
-      "phrase": "thick Panang curry with kaffir lime",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "thick Panang curry with kaffir lime, fish sauce and shrimp paste",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": 10
@@ -17162,9 +17192,12 @@
      {
       "id": "tom-yum",
       "name": "Tom Yum",
-      "phrase": "hot-sour tom yum with {protein}, lemongrass and galangal",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "hot-sour tom yum with {protein}, lemongrass, galangal, fish sauce and shrimp paste",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": -60
@@ -17172,9 +17205,11 @@
      {
       "id": "tom-kha",
       "name": "Tom Kha",
-      "phrase": "coconut-galangal tom kha with {protein}",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "coconut-galangal tom kha with {protein} and fish sauce",
+      "allergens": [
+       "fish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 1,
       "price": -50
@@ -17194,9 +17229,12 @@
      {
       "id": "curry-laksa",
       "name": "Curry Laksa",
-      "phrase": "coconut curry laksa with rice noodles and {protein}",
-      "allergens": [],
-      "diet": "vegan",
+      "phrase": "coconut curry laksa with rice noodles, {protein}, shrimp paste and fish sauce",
+      "allergens": [
+       "fish",
+       "shellfish"
+      ],
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 40
@@ -17223,14 +17261,16 @@
      {
       "id": "pad-thai",
       "name": "Pad Thai",
-      "phrase": "wok-fried rice noodles with tamarind, {protein}, peanuts and bean sprouts",
+      "phrase": "wok-fried rice noodles with tamarind, {protein}, peanuts, bean sprouts, dried shrimp and fish sauce",
       "allergens": [
        "peanut",
        "soy",
        "egg",
-       "gluten"
+       "gluten",
+       "fish",
+       "shellfish"
       ],
-      "diet": "egg",
+      "diet": "non_veg",
       "jain": false,
       "spice": 1,
       "price": 0
@@ -17238,13 +17278,14 @@
      {
       "id": "mee-goreng",
       "name": "Mee Goreng",
-      "phrase": "Malaysian fried egg noodles with {protein} and sambal",
+      "phrase": "Malaysian fried egg noodles with {protein} and a shrimp-paste sambal",
       "allergens": [
        "gluten",
        "soy",
-       "egg"
+       "egg",
+       "shellfish"
       ],
-      "diet": "egg",
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 0
@@ -17252,13 +17293,14 @@
      {
       "id": "nasi-goreng",
       "name": "Nasi Goreng",
-      "phrase": "Indonesian fried rice with {protein} and a fried egg",
+      "phrase": "Indonesian fried rice with shrimp paste, {protein} and a fried egg",
       "allergens": [
        "soy",
        "egg",
-       "gluten"
+       "gluten",
+       "shellfish"
       ],
-      "diet": "egg",
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": 0
@@ -17444,14 +17486,15 @@
     },
     {
      "name": "Sambal Egg Fried Rice",
-     "description": "Two fried eggs in a hot chilli sambal, tossed through jasmine fried rice with soy sauce.",
+     "description": "Two fried eggs in a hot chilli sambal with shrimp paste, tossed through jasmine fried rice with soy sauce.",
      "priceRupees": 260,
-     "diet": "egg",
+     "diet": "non_veg",
      "jain": false,
      "spiceLevel": 4,
      "allergens": [
       "egg",
       "gluten",
+      "shellfish",
       "soy"
      ],
      "serves": 1,
@@ -17550,9 +17593,9 @@
    "distinctDishes": 295,
    "distinctBaseDishes": 295,
    "byDiet": {
-    "non_veg": 155,
-    "egg": 42,
-    "veg": 98
+    "non_veg": 167,
+    "egg": 35,
+    "veg": 93
    },
    "pools": {
     "broth": [
@@ -17997,13 +18040,15 @@
      {
       "id": "kimchi-fried-rice",
       "name": "Kimchi Fried Rice",
-      "phrase": "tossed with kimchi fried rice and a fried egg",
+      "phrase": "tossed with kimchi fried rice (kimchi made with fish sauce and salted shrimp) and a fried egg",
       "allergens": [
        "egg",
        "soy",
-       "gluten"
+       "gluten",
+       "fish",
+       "shellfish"
       ],
-      "diet": "egg",
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": 30,
@@ -18204,12 +18249,14 @@
      {
       "id": "kimchi",
       "name": "Kimchi",
-      "phrase": "vegan kimchi and pickled radish",
+      "phrase": "kimchi (made with fish sauce and salted shrimp) and pickled radish",
       "allergens": [
        "soy",
-       "gluten"
+       "gluten",
+       "fish",
+       "shellfish"
       ],
-      "diet": "vegan",
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": 40
@@ -18478,12 +18525,14 @@
      {
       "id": "kimchi-jjigae",
       "name": "Kimchi Jjigae",
-      "phrase": "kimchi and gochujang stew with tofu",
+      "phrase": "kimchi and gochujang stew with tofu; the kimchi has fish sauce and salted shrimp",
       "allergens": [
        "soy",
-       "gluten"
+       "gluten",
+       "fish",
+       "shellfish"
       ],
-      "diet": "vegan",
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 20
@@ -18505,12 +18554,14 @@
      {
       "id": "kimchi-pancake",
       "name": "Kimchi Pancake",
-      "phrase": "crisp kimchi jeon",
+      "phrase": "crisp kimchi jeon; the kimchi has fish sauce and salted shrimp",
       "allergens": [
        "gluten",
-       "soy"
+       "soy",
+       "fish",
+       "shellfish"
       ],
-      "diet": "vegan",
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": -20
@@ -18557,13 +18608,15 @@
      {
       "id": "kimchi-fried-rice-with-egg",
       "name": "Kimchi Fried Rice with Egg",
-      "phrase": "kimchi fried rice with a fried egg",
+      "phrase": "kimchi fried rice (kimchi made with fish sauce and salted shrimp) with a fried egg",
       "allergens": [
        "soy",
        "gluten",
-       "egg"
+       "egg",
+       "fish",
+       "shellfish"
       ],
-      "diet": "egg",
+      "diet": "non_veg",
       "jain": false,
       "spice": 2,
       "price": -20
@@ -18712,8 +18765,10 @@
      {
       "id": "chicken-wings",
       "name": "Chicken Wings",
-      "phrase": "chicken wings",
-      "allergens": [],
+      "phrase": "chicken wings in an egg batter",
+      "allergens": [
+       "egg"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 0,
@@ -18723,8 +18778,10 @@
      {
       "id": "boneless-chicken",
       "name": "Boneless Chicken",
-      "phrase": "boneless chicken pieces",
-      "allergens": [],
+      "phrase": "boneless chicken pieces in an egg batter",
+      "allergens": [
+       "egg"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 0,
@@ -18734,8 +18791,10 @@
      {
       "id": "chicken-drumsticks",
       "name": "Chicken Drumsticks",
-      "phrase": "chicken drumsticks",
-      "allergens": [],
+      "phrase": "chicken drumsticks in an egg batter",
+      "allergens": [
+       "egg"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 0,
@@ -18963,15 +19022,17 @@
     },
     {
      "name": "Gochujang Mushroom Kimchi Fried Rice",
-     "description": "Mushrooms, glazed in gochujang chilli paste, tossed with kimchi fried rice and a fried egg.",
+     "description": "Mushrooms, glazed in gochujang chilli paste, tossed with kimchi fried rice (kimchi made with fish sauce and salted shrimp) and a fried egg.",
      "priceRupees": 320,
-     "diet": "egg",
+     "diet": "non_veg",
      "jain": false,
      "spiceLevel": 3,
      "allergens": [
       "egg",
+      "fish",
       "gluten",
       "sesame",
+      "shellfish",
       "soy"
      ],
      "serves": 1,
@@ -21019,7 +21080,8 @@
       "phrase": "buttermilk-fried chicken fillet",
       "allergens": [
        "gluten",
-       "dairy"
+       "dairy",
+       "egg"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -21251,7 +21313,8 @@
       "phrase": "buttermilk-fried chicken wings",
       "allergens": [
        "gluten",
-       "dairy"
+       "dairy",
+       "egg"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -21265,7 +21328,8 @@
       "phrase": "buttermilk-fried chicken strips",
       "allergens": [
        "gluten",
-       "dairy"
+       "dairy",
+       "egg"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -21279,7 +21343,8 @@
       "phrase": "bite-size fried chicken",
       "allergens": [
        "gluten",
-       "dairy"
+       "dairy",
+       "egg"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -21293,7 +21358,8 @@
       "phrase": "two pieces of bone-in fried chicken",
       "allergens": [
        "gluten",
-       "dairy"
+       "dairy",
+       "egg"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -21307,7 +21373,8 @@
       "phrase": "eight pieces of bone-in fried chicken",
       "allergens": [
        "gluten",
-       "dairy"
+       "dairy",
+       "egg"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -24359,9 +24426,9 @@
    "distinctDishes": 1332,
    "distinctBaseDishes": 1320,
    "byDiet": {
-    "non_veg": 335,
-    "veg": 879,
-    "egg": 118
+    "non_veg": 339,
+    "veg": 876,
+    "egg": 117
    },
    "pools": {
     "style": [
@@ -24429,7 +24496,7 @@
      {
       "id": "gochujang",
       "name": "Gochujang",
-      "phrase": "gochujang glaze, kimchi-style slaw and sesame",
+      "phrase": "gochujang glaze, quick-pickled slaw and sesame",
       "allergens": [
        "soy",
        "sesame",
@@ -24980,11 +25047,13 @@
      {
       "id": "thai-raw-papaya-salad",
       "name": "Thai Raw Papaya Salad",
-      "phrase": "raw papaya, peanuts, lime and chilli",
+      "phrase": "raw papaya, peanuts, lime, chilli, dried shrimp and fish sauce",
       "allergens": [
-       "peanut"
+       "peanut",
+       "fish",
+       "shellfish"
       ],
-      "diet": "vegan",
+      "diet": "non_veg",
       "jain": false,
       "spice": 3,
       "price": 0
@@ -27470,8 +27539,8 @@
    "distinctDishes": 482,
    "distinctBaseDishes": 390,
    "byDiet": {
-    "veg": 429,
-    "egg": 53
+    "veg": 390,
+    "egg": 92
    },
    "pools": {
     "flavour": [
@@ -28005,11 +28074,12 @@
      {
       "id": "ice-cream-waffle-cone",
       "name": "Ice Cream Waffle Cone",
-      "phrase": "one scoop in a waffle cone",
+      "phrase": "one scoop in a waffle cone made with egg",
       "allergens": [
-       "gluten"
+       "gluten",
+       "egg"
       ],
-      "diet": "vegan",
+      "diet": "egg",
       "jain": true,
       "spice": 0,
       "price": 30,
@@ -28843,13 +28913,14 @@
     },
     {
      "name": "Cookies and Cream Ice Cream Waffle Cone",
-     "description": "Cookies and cream ice cream, one scoop in a waffle cone. Churned with whole milk.",
+     "description": "Cookies and cream ice cream, one scoop in a waffle cone made with egg. Churned with whole milk.",
      "priceRupees": 150,
-     "diet": "veg",
+     "diet": "egg",
      "jain": false,
      "spiceLevel": 0,
      "allergens": [
       "dairy",
+      "egg",
       "gluten",
       "soy"
      ],
@@ -33026,7 +33097,7 @@
    "capacity": 3579,
    "sizeVariantShareMax": 0.35,
    "usable": 3555,
-   "newDishes": 1246
+   "newDishes": 1257
   },
   {
    "id": "rst_kambli-udupi-upahara",
@@ -33104,7 +33175,7 @@
    "capacity": 2264,
    "sizeVariantShareMax": 0.35,
    "usable": 2240,
-   "newDishes": 1103
+   "newDishes": 1113
   },
   {
    "id": "rst_nawabi-deg",
@@ -34269,7 +34340,7 @@
    "capacity": 2817,
    "sizeVariantShareMax": 0.5,
    "usable": 2793,
-   "newDishes": 1145
+   "newDishes": 1155
   },
   {
    "id": "rst_palar-valley-biryani",
@@ -34312,7 +34383,7 @@
    "capacity": 2830,
    "sizeVariantShareMax": 0.5,
    "usable": 2806,
-   "newDishes": 1145
+   "newDishes": 1155
   },
   {
    "id": "rst_siridhanya-millet-kitchen",
@@ -34580,10 +34651,10 @@
     ]
    },
    "addOnCap": 40,
-   "capacity": 716,
+   "capacity": 677,
    "sizeVariantShareMax": 0.5,
-   "usable": 695,
-   "newDishes": 465
+   "usable": 656,
+   "newDishes": 440
   },
   {
    "id": "rst_ruchi-andhra-bhojanam",
@@ -34624,7 +34695,7 @@
    "capacity": 2816,
    "sizeVariantShareMax": 0.5,
    "usable": 2792,
-   "newDishes": 1135
+   "newDishes": 1145
   },
   {
    "id": "rst_karaikudi-chettinad-kitchen",
@@ -34707,7 +34778,7 @@
    "capacity": 2205,
    "sizeVariantShareMax": 0.35,
    "usable": 2181,
-   "newDishes": 1113
+   "newDishes": 1123
   },
   {
    "id": "rst_kudla-coast-kitchen",
@@ -34828,7 +34899,7 @@
    "capacity": 2092,
    "sizeVariantShareMax": 0.5,
    "usable": 1850,
-   "newDishes": 1030
+   "newDishes": 1039
   },
   {
    "id": "rst_wok-street-koramangala",
@@ -35739,7 +35810,7 @@
    "capacity": 2419,
    "sizeVariantShareMax": 0.5,
    "usable": 2395,
-   "newDishes": 1051
+   "newDishes": 1060
   },
   {
    "id": "rst_hopper-house-kitchen",
@@ -35862,7 +35933,7 @@
    "capacity": 1873,
    "sizeVariantShareMax": 0.35,
    "usable": 1675,
-   "newDishes": 1029
+   "newDishes": 1038
   },
   {
    "id": "rst_leafy-vegan-kitchen",
@@ -35899,10 +35970,10 @@
     ]
    },
    "addOnCap": 30,
-   "capacity": 1084,
+   "capacity": 958,
    "sizeVariantShareMax": 0.35,
-   "usable": 1084,
-   "newDishes": 704
+   "usable": 958,
+   "newDishes": 622
   },
   {
    "id": "rst_vinayaka-darshini",
@@ -35981,7 +36052,7 @@
    "capacity": 2266,
    "sizeVariantShareMax": 0.35,
    "usable": 2242,
-   "newDishes": 1077
+   "newDishes": 1087
   },
   {
    "id": "rst_madurai-mess",
@@ -36062,7 +36133,7 @@
    "capacity": 2575,
    "sizeVariantShareMax": 0.35,
    "usable": 2551,
-   "newDishes": 1088
+   "newDishes": 1097
   },
   {
    "id": "rst_mangalore-tiffin-room",
@@ -36142,7 +36213,7 @@
    "capacity": 2262,
    "sizeVariantShareMax": 0.35,
    "usable": 2238,
-   "newDishes": 929
+   "newDishes": 937
   },
   {
    "id": "rst_dosa-camp",
@@ -36855,7 +36926,7 @@
    "capacity": 2664,
    "sizeVariantShareMax": 0.35,
    "usable": 2648,
-   "newDishes": 1193
+   "newDishes": 1203
   },
   {
    "id": "rst_sandwich-depot",
@@ -37268,7 +37339,7 @@
    "capacity": 2760,
    "sizeVariantShareMax": 0.35,
    "usable": 2736,
-   "newDishes": 1072
+   "newDishes": 1081
   },
   {
    "id": "rst_protein-bowl-lab",
@@ -37501,10 +37572,10 @@
     ]
    },
    "addOnCap": 50,
-   "capacity": 1247,
+   "capacity": 1244,
    "sizeVariantShareMax": 0.35,
-   "usable": 1247,
-   "newDishes": 810
+   "usable": 1244,
+   "newDishes": 808
   },
   {
    "id": "rst_pomodoro-lane-pizzeria",
@@ -38134,10 +38205,10 @@
     ]
    },
    "addOnCap": 40,
-   "capacity": 518,
+   "capacity": 479,
    "sizeVariantShareMax": 0.5,
-   "usable": 497,
-   "newDishes": 336
+   "usable": 458,
+   "newDishes": 311
   },
   {
    "id": "rst_sorbet-street",

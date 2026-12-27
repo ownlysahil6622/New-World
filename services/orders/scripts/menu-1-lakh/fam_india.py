@@ -122,7 +122,7 @@ Brown Rice|made with brown rice||vg|y|0|20|w:bath=bisi-bele-bath/puliyogare/chit
 """),
         bath=pool("""
 Bisi Bele Bath|hot rice, toor dal and vegetables cooked with bisi bele masala and ghee, with boondi|DG|v|n|2|0|t:comfort
-Puliyogare|tamarind rice with peanuts and curry leaves|P|vg|n|2|-10
+Puliyogare|tamarind rice with peanuts, sesame and curry leaves|PZ|vg|n|2|-10
 Chitranna|lemon rice with peanuts and curry leaves|P|vg|y|1|-20|t:light
 Vangi Bath|brinjal rice with vangi bath masala||vg|n|2|0
 Tomato Bath|tomato rice with green peas||vg|n|2|-10
@@ -659,7 +659,7 @@ Chettinad|Chettinad style, black pepper and fennel||vg|n|3|10
         protein=pool("""
 Chicken|chicken on the bone||n|n|0|90|t:high_protein
 Boneless Chicken|boneless chicken||n|n|0|110|t:high_protein
-Chicken 65|Chicken 65 pieces||n|n|1|120|t:high_protein
+Chicken 65|Chicken 65 pieces in an egg batter|E|n|n|1|120|t:high_protein
 Mutton|mutton on the bone||n|n|0|200|t:high_protein
 Mutton Keema|mutton keema||n|n|0|180|t:high_protein
 Egg|two boiled eggs|E|e|n|0|20
