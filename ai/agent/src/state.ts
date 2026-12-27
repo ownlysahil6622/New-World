@@ -81,6 +81,8 @@ export function isAffirm(raw: string): boolean {
   // "open" is only the step when it opens the bill or the pick ("is it open" is a question).
   if (/\bopen\b(?! (?:it|the bill|bill|that|this))/.test(t)) return false;
   if (!t || t.length > 80) return false;
+  // Laughter is not a yes: "ha ha", "hahaha", "haha ok" ("ha" alone, "ha bhai", "ha thik" are).
+  if (/\bha(?:[\s,.!-]+ha)+\b|\b(?:ha){2,}h?\b/i.test(raw) || /\b(?:ha){2,}h?\b/.test(t)) return false;
   if (NOT_YES.test(t) || !YES_CORE.test(t)) return false;
   return t.split(" ").every((w) => YES_WORDS.has(w));
 }

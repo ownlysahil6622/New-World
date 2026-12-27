@@ -6,7 +6,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { HARD, breaks, saidConstraint, checkReply, metLine, ratingOf, sayConstraint, sayValue, sayWhat, type Ask, type AskKey, type CardFacts, type Parsed } from "./ask.ts";
 import { mainOf } from "./convo.ts";
-import { effectiveDiet, rupees as money } from "./guard.ts";
+import { effectiveDiet, rupees as money, spendPaise } from "./guard.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 
@@ -19,7 +19,7 @@ export function cardFacts(ctx: PlanContext, c: OptionCard): CardFacts {
     rating: ratingOf(main, tools.restaurant(c.restaurant.id)),
     itemPaise: q ? q.lines.map((l) => l.unitPricePaise) : [],
     totalPaise: c.bill.grandTotalPaise,
-    itemsTotalPaise: c.bill.itemTotalPaise,
+    itemsTotalPaise: spendPaise(tools.state, c.bill),
     minutes: c.eta.maxMinutes,
     spice: main?.spiceLevel,
     diets: c.dishes.map((d) => d.diet),
@@ -200,7 +200,7 @@ function search(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): { rep
  * stands, as long as it keeps the diet, Jain and every refusal: its miss is already said plainly.
  */
 function closestSaid(ctx: PlanContext, ask: Ask, reply: AgentReply, c: OptionCard): boolean {
-  return reply.options?.length === 1 && /\b(?:the closest is|this is the closest)\b[^?]*Want it\?/i.test(reply.text) && !breaks(ask, cardFacts(ctx, c), ["diet", "jain", "exclude"]).length;
+  return reply.options?.length === 1 && reply.closest === c.optionId && !breaks(ask, cardFacts(ctx, c), ["diet", "jain", "exclude"]).length;
 }
 
 /** Nothing meets the Ask: find the one constraint that blocks and the closest card without it. */
@@ -256,7 +256,7 @@ function blocked(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): Agen
     const chip = key === "minRating" ? `Show the ${value} one` : key === "maxMinutes" ? `${value} is fine` : key === "spiceMax" ? `${value[0]!.toUpperCase()}${value.slice(1)} is fine` : `Under ${money(Math.ceil((num ?? 0) / 5000) * 5000)}`;
     const asked = key === "spiceMax" ? `${sayConstraint(ask, key)} ${what}` : `${what} ${sayConstraint(ask, key)}`;
     ctx.tools.state.lastOptionIds = [best.c.optionId];
-    return { text: `No ${asked} is open right now. ${closest} Want it?`.replace(/\s+/g, " ").trim(), options: [best.c], pick: best.c.optionId, suggestions: ["Order this", "Something else", chip] };
+    return { text: `No ${asked} is open right now. ${closest} Want it?`.replace(/\s+/g, " ").trim(), options: [best.c], pick: best.c.optionId, ...(closest ? { closest: best.c.optionId } : {}), suggestions: ["Order this", "Something else", chip] };
   }
   const all = keys.map((k) => sayConstraint(ask, k)).filter(Boolean);
   return { text: all.length ? `Nothing open right now meets all of that: ${all.join(", ")}. Want me to drop one?` : "Nothing open right now fits that. Want something else?", suggestions: ["Something else"] };
@@ -309,7 +309,9 @@ export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { sai
     ctx.tools.state.lastRequest = req;
     const key = keys.find((k) => p.ops.some((x) => x.key === k));
     const c = key ? sayConstraint(ask, key) : "";
-    const said = p.correction || chk.ignored ? (c ? `Every pick here is ${c}${key === "minRating" ? " (sample data)" : ""}. ` : "Got it. ") : "";
+    // A new budget is said once, as the acknowledgement ("Under ₹300, then."); the say-back names it again with the price.
+    const budget = key === "maxTotalPaise" && ask.maxTotalPaise !== undefined ? `Under ${money(ask.maxTotalPaise)}${ctx.tools.state.budgetAllIn ? " all in" : ""}, then. ` : "";
+    const said = p.correction || chk.ignored ? (budget || (c ? `Every pick here is ${c}${key === "minRating" ? " (sample data)" : ""}. ` : "Got it. ")) : "";
     return { ...fresh, text: `${said}${fresh.text}` };
   }
   return blocked(ctx, ask, o.text, keys);

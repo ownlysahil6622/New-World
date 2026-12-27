@@ -21,6 +21,7 @@ import { s24 } from "./state.ts";
 import { SPICE_WORDS } from "./why.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { words20 } from "./ask20.ts";
+import { ALL_IN_WORDS, spendPaise } from "./guard.ts";
 
 const rs = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 const priceOf = (c: OptionCard) => (c.bill.itemTotalPaise === c.bill.grandTotalPaise ? `${rs(c.bill.grandTotalPaise)} all in` : `${rs(c.bill.itemTotalPaise)} (${rs(c.bill.grandTotalPaise)} all in)`);
@@ -77,7 +78,7 @@ function factsOf(ctx: PlanContext, c: OptionCard): CardFacts {
     rating: ratingOf(main, tools.restaurant(c.restaurant.id)),
     itemPaise: q ? q.lines.map((l) => l.unitPricePaise) : [],
     totalPaise: c.bill.grandTotalPaise,
-    itemsTotalPaise: c.bill.itemTotalPaise,
+    itemsTotalPaise: spendPaise(tools.state, c.bill),
     minutes: c.eta.maxMinutes,
     spice: main?.spiceLevel,
     diets: c.dishes.map((d) => d.diet),
@@ -115,7 +116,11 @@ export function factLine(ctx: PlanContext, ask: Ask, c: OptionCard): string {
   if ((ask.people ?? 1) > 1) bits.push(bad.has("people") ? `feeds ${f.feeds ?? 1}, not ${ask.people}` : `for ${ask.people}`);
   if (ask.maxTotalPaise !== undefined) {
     const over = (f.itemsTotalPaise ?? f.totalPaise) - ask.maxTotalPaise;
-    bits.push(bad.has("maxTotalPaise") ? `${priceOf(c)}, ${rs(Math.ceil(over / 100) * 100)} over your ${rs(ask.maxTotalPaise)}` : `under ${rs(ask.maxTotalPaise)} at ${priceOf(c)}`);
+    // An all-in budget is said as one ("under ₹150 all in at ₹142 all in"); a food budget shows both prices.
+    const allIn = !!ctx.tools.state.budgetAllIn;
+    const price = allIn ? `${rs(c.bill.grandTotalPaise)} all in` : priceOf(c);
+    const cap = `${rs(ask.maxTotalPaise)}${allIn ? " all in" : ""}`;
+    bits.push(bad.has("maxTotalPaise") ? `${price}, ${rs(Math.ceil(over / 100) * 100)} over your ${cap}` : `under ${cap} at ${price}`);
   }
   if (ask.maxItemPaise !== undefined) {
     const price = ask.maxTotalPaise === undefined ? `${priceOf(c)}, ` : "";
@@ -266,6 +271,7 @@ export function lead29(ctx: PlanContext, ask: Ask, o: { prefix?: string; skip?: 
     text: `${pre}${nothingLine(ask, asked)} The closest is the ${sayBack(ctx, ask, card).replace(/\.$/, "")}. Want it?`,
     options: [card],
     pick: card.optionId,
+    closest: card.optionId,
     suggestions: ["Order this", "Something else"],
   };
 }
@@ -387,9 +393,10 @@ export function turn29(ctx: PlanContext, said: string, o: { question: boolean; a
           if (!ok) fails = true;
           ans.push(f.rating === undefined ? "it has no rating yet" : `rated ${f.rating} (sample data), so ${ok ? "yes" : "no"}, ${ok ? "" : "not "}${v}${Number.isInteger(v) ? "+" : " or more"}`);
         } else if (k === "maxTotalPaise" || k === "maxItemPaise") {
-          const ok = c0Total(card, k) <= (v as number);
+          const allIn = k === "maxTotalPaise" && (!!ctx.tools.state.budgetAllIn || ALL_IN_WORDS.test(said));
+          const ok = (allIn ? card.bill.grandTotalPaise : c0Total(card, k)) <= (v as number);
           if (!ok) fails = true;
-          ans.push(`${priceOf(card)}, so ${ok ? "yes" : "no"}, ${ok ? "under" : "over"} ${rs(v as number)}`);
+          ans.push(`${allIn ? `${rs(card.bill.grandTotalPaise)} all in` : priceOf(card)}, so ${ok ? "yes" : "no"}, ${ok ? "under" : "over"} ${rs(v as number)}${allIn ? " all in" : ""}`);
         } else if (k === "spiceMax" || k === "spiceMin") {
           const ok = f.spice !== undefined && (k === "spiceMax" ? f.spice <= (v as number) : f.spice >= (v as number));
           if (!ok) fails = true;
@@ -412,7 +419,7 @@ export function turn29(ctx: PlanContext, said: string, o: { question: boolean; a
       if (best && same) {
         tools.state.options.delete(best.card.optionId);
         s29(ctx).last = { optionId: card.optionId, turn: s24(tools.state).turn ?? 0 };
-        return { reply: { text: `${line} Nothing near you meets all of that, and this is the closest. Want it?`, options: [card], pick: card.optionId, suggestions: ["Order this", "Something else"] } };
+        return { reply: { text: `${line} Nothing near you meets all of that, and this is the closest. Want it?`, options: [card], pick: card.optionId, closest: card.optionId, suggestions: ["Order this", "Something else"] } };
       }
       if (best) tools.state.options.delete(best.card.optionId);
       const r = lead29(ctx, merged, { prefix: line, skip: new Set([mainOf(tools, card)?.id ?? ""]) });
@@ -431,15 +438,23 @@ export function showAgain(said: string, billNames: string): boolean {
   const t = words20(said);
   if (!SHOW.test(t) || /\b\d+\b/.test(t) || t.split(" ").length > 24) return false;
   if (NOT_SHOW.test(t.replace(/\b(?:bill|order|details?|cart|photo|picture|pics?)\b/g, " ")) || LIST_ASK.test(t)) return false;
-  const names = billNames.toLowerCase();
-  return (parseAsk(said, {}).ask.dish ?? []).every((d) => names.includes(d.toLowerCase()));
+  // Carmack's review: only a bare "show me" / "show it" / "show me the bill" / "dikhao", or a line naming the bill's
+  // own dish. Any other content word ("show me a dessert", "show me something sweet") is a new ask.
+  const names = new Set(billNames.toLowerCase().split(/[^a-z]+/).filter(Boolean));
+  const rest = t.split(" ").filter((w) => w && !SHOW_FILLER.has(w) && !SHOW.test(w));
+  return rest.every((w) => names.has(w) || names.has(w.replace(/s$/, "")));
 }
+const SHOW_FILLER = new Set(
+  ("can could would will you u please pls plz show me us it to the a an my our bill order again once more mujhe zara " +
+    "dikhao dikha dikhado dikhaiye dikhaye dekhao do de dena na that this one what i am im ordering ordered item details " +
+    "let see display yaar bhai ok okay just haan ji now the which you re recommending recommended suggested").split(" "),
+);
 
 /** "Here it is." and the card said back; a card that misses part of the ask says it is the closest, and asks. */
 function shown(ctx: PlanContext, ask: Ask | undefined, c: OptionCard): AgentReply {
   s29(ctx).last = { optionId: c.optionId, turn: s24(ctx.tools.state).turn ?? 0 };
   if (!ask) return { text: `Here it is. ${nameOf(ctx, c)} from ${c.restaurant.name}, ${priceOf(c)}.`, options: [c], pick: c.optionId };
-  if (misses(ctx, ask, c).length) return { text: `Here it is; this is the closest there is. ${sayBack(ctx, ask, c)} Want it?`, options: [c], pick: c.optionId, suggestions: ["Order this", "Something else"] };
+  if (misses(ctx, ask, c).length) return { text: `Here it is; this is the closest there is. ${sayBack(ctx, ask, c)} Want it?`, options: [c], pick: c.optionId, closest: c.optionId, suggestions: ["Order this", "Something else"] };
   return { text: `Here it is. ${sayBack(ctx, ask, c)}`, options: [c], pick: c.optionId };
 }
 
@@ -565,10 +580,12 @@ function say29Inner(ctx: PlanContext, reply: AgentReply, o: { saidConstraint: bo
   // The engine's own lines before the pick sentence stay ("Under ₹200, then.", "Sorry, rated 4 or more this time.",
   // "For 4: 2 10-inch pizzas."); counts and filler go; the pick sentence becomes the say-back.
   const names = [lead.dishes[0]?.name, nameOf(ctx, lead)].filter((x): x is string => !!x).map((x) => x.toLowerCase());
-  const sentences = reply.text.match(/[^.?!]+(?:[.?!]+(?=\s|$)|$)(?:\s+|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [reply.text];
+  // Sentences end at . ? ! before a space or the end; a decimal ("rated 4.6 by 815") is not an end. The old
+  // pattern dropped the text up to a decimal, so a pick line with a rating skipped the say-back (round 29).
+  const sentences = reply.text.split(/(?<=[.?!])\s+/).map((x) => x.trim()).filter(Boolean);
   const at = sentences.findIndex((x) => names.some((n) => x.toLowerCase().includes(n)) || /^(?:Try|Go for|How about|My pick|I'd go with)\b/.test(x));
   if (at < 0) return reply;
-  const FILLER = /^(?:Yes, [\d,]+ |[\d,]+ fit\b|All in:|These are veg\.|Burgers, sure\.|[A-Z][a-z]+s, sure\.|Here (?:it is|they are)\.)/;
+  const FILLER = /^(?:Yes, [\d,]+ |[\d,]+ fit\b|All in:|These are veg\.|Here (?:it is|they are)\.)/;
   const head = sentences.slice(0, at).filter((x) => !FILLER.test(x)).join(" ") || undefined;
   // Lines after the pick that carry news ("For 4: 2 10-inch pizzas, each feeds about 2.") stay; filler and repeats go.
   const AFTER_DROP = /^(?:All in:|These are|Rated |Left out|Would you like|Shall I|Say "dessert"|Want it|It's (?:veg|mild|₹)|At the heat|Not spicy|Mild|Under ₹|₹)/;
@@ -594,7 +611,10 @@ function say29Inner(ctx: PlanContext, reply: AgentReply, o: { saidConstraint: bo
   for (const id of gone) tools.state.options.delete(id);
   tools.state.lastOptionIds = tools.state.lastOptionIds.filter((id) => !gone.has(id));
   s29(ctx).last = { optionId: lead.optionId, turn: st.turn ?? 0 };
-  const text = [head, `${still && !head ? stillLine(ctx, ask, lead, o.keys ?? []) : ""}${sayBack(ctx, ask, lead)}`, middle, tail].filter(Boolean).join(" ");
+  // The engine's own honest note on heat ("(nothing mild fits)") stays with the say-back.
+  const noneFits = /\(nothing [a-z -]+ fits\)/.exec(reply.text)?.[0];
+  const back = noneFits ? sayBack(ctx, ask, lead).replace(/\.$/, ` ${noneFits}.`) : sayBack(ctx, ask, lead);
+  const text = [head, `${still && !head ? stillLine(ctx, ask, lead, o.keys ?? []) : ""}${back}`, middle, tail].filter(Boolean).join(" ");
   return { ...reply, options: reply.options.filter((c) => !gone.has(c.optionId)), ...(reply.runnerUps ? { runnerUps: reply.runnerUps.filter((id) => !gone.has(id)) } : {}), text, spoken: spokenOf(text.replace(/ \(sample data\)/g, "").replace(/ \(₹[\d,]+ all in\)/g, "")), pick: lead.optionId };
 }
 
@@ -604,13 +624,13 @@ function say29Inner(ctx: PlanContext, reply: AgentReply, o: { saidConstraint: bo
  */
 export function nameMisses29(ctx: PlanContext, reply: AgentReply): AgentReply {
   const ask = s24(ctx.tools.state).ask;
-  if (!ask || reply.options?.length !== 1 || !/\b(?:the closest is|this is the closest)\b[^?]*Want it\?/i.test(reply.text)) return reply;
+  if (!ask || reply.options?.length !== 1 || reply.closest !== reply.options[0]!.optionId) return reply;
   const c = reply.options[0]!;
   const f = factsOf(ctx, c);
   const NAMED: Partial<Record<AskKey, RegExp>> = { minRating: /under your \d/, maxTotalPaise: /over your ₹/, maxItemPaise: /over your ₹[\d,]+ a dish/, maxMinutes: /later than you asked|relaxed the time/, spiceMax: /hotter than/, spiceMin: /milder than/ };
   const say: Partial<Record<AskKey, () => string>> = {
     minRating: () => `rated ${f.rating ?? "?"} (sample data), under your ${ask.minRating}`,
-    maxTotalPaise: () => `${rs(c.bill.itemTotalPaise - ask.maxTotalPaise!)} over your ${rs(ask.maxTotalPaise!)}`,
+    maxTotalPaise: () => `${rs(spendPaise(ctx.tools.state, c.bill) - ask.maxTotalPaise!)} over your ${rs(ask.maxTotalPaise!)}${ctx.tools.state.budgetAllIn ? " all in" : ""}`,
     maxItemPaise: () => `over your ${rs(ask.maxItemPaise!)} a dish`,
     maxMinutes: () => `${f.minutes} min, later than you asked`,
     spiceMax: () => `${spiceWord(f.spice ?? 0)}, hotter than you asked`,

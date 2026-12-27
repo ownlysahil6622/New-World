@@ -137,9 +137,9 @@ const NUMERIC: NumAttr[] = [
 ];
 
 const MIN_BEFORE = /^(?:above|over|more than|at least|atleast|kam se kam|kamse kam|minimum|not less than|no less than|greater than|upwards of|better than|higher than)$/;
-const MAX_BEFORE = /^(?:under|below|less than|within|max|maximum|upto|up to|at most|not more than|no more than|inside|in|budget|budget of|budget is|lower than|cheaper than)$/;
+const MAX_BEFORE = /^(?:ok with|okay with|fine with|happy with|good with|cool with|under|below|less than|within|max|maximum|upto|up to|at most|not more than|no more than|inside|in|budget|budget of|budget is|lower than|cheaper than)$/;
 const MIN_AFTER = /^(?:plus|and above|or above|and up|or more|or higher|or better|and higher|upwards|se upar|se zyada|ke upar|minimum)$/;
-const MAX_AFTER = /^(?:or less|or below|and below|or under|max|maximum|tak|se kam|ke andar|mein|me|or lower|at most)$/;
+const MAX_AFTER = /^(?:bhi chalega|bhi chalegi|bhi theek|bhi thik|bhi ok|or less|or below|and below|or under|max|maximum|tak|se kam|ke andar|mein|me|or lower|at most)$/;
 
 /** The comparator around tk[i]: "min", "max" or undefined. The nearest phrase wins. */
 function direction(tk: string[], i: number): "min" | "max" | undefined {

@@ -13,7 +13,7 @@
 //  - No model call, no network: runs in the browser build too. ₹0 per order.
 import { ratingOf } from "./ask.ts";
 import type { Allergen, Course, MatchCheck, OptionCard, SpiceLevel } from "@newworld/orders/types";
-import { bannedAllergens, effectiveDiet, formatEta, rupees, type GuardedTools } from "./guard.ts";
+import { bannedAllergens, effectiveDiet, formatEta, rupees, spendPaise, type GuardedTools } from "./guard.ts";
 import { SPICE_WORDS } from "./why.ts";
 import { lovedLine, lovedNote, notedSpice } from "./notes.ts";
 import { dinerWords, needOf, suits, FOR_EVERYONE, GROUP_SHARED } from "./group.ts";
@@ -186,13 +186,13 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
   // Budget (25): the stated cap first; otherwise the usual spend per person. Nothing known: full points.
   const total = card.bill.grandTotalPaise;
   if (ctx.budgetPaise) {
-    if (card.bill.itemTotalPaise <= ctx.budgetPaise) {
-      const diff = Math.floor((ctx.budgetPaise - card.bill.itemTotalPaise) / 100) * 100;
+    if (spendPaise(tools.state, card.bill) <= ctx.budgetPaise) {
+      const diff = Math.floor((ctx.budgetPaise - spendPaise(tools.state, card.bill)) / 100) * 100;
       checks.push({ kind: "budget", label: diff >= 100 ? `${rupees(diff)} under budget` : "Right at your budget", ok: true });
       pts.Budget = 25;
     } else {
       // Only reachable after the customer said yes to going over.
-      const over = Math.ceil((card.bill.itemTotalPaise - ctx.budgetPaise) / 100) * 100;
+      const over = Math.ceil((spendPaise(tools.state, card.bill) - ctx.budgetPaise) / 100) * 100;
       checks.push({ kind: "budget", label: `${rupees(over)} over your budget`, ok: false });
       pts.Budget = 0;
     }

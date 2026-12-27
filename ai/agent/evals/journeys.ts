@@ -21,6 +21,7 @@
 //                veg       true: every line is veg
 //                maxTotal  ₹: the food price (bill item total) at most this. Round 29 (Steve): a budget is the item total,
 //                          as menus show prices; the bill still shows every fee.
+//                allIn     true: maxTotal is the whole bill (grand total), for "under ₹X all in" / "total ... including delivery".
 //                feeds     heads: the mains serve at least this many
 //                maxMin    minutes: the ETA's upper bound at most this
 //                kitchenNot regex: the kitchen's name does not match
@@ -65,6 +66,7 @@ export interface JourneySuccess {
   notDish?: string;
   veg?: boolean;
   maxTotal?: number;
+  allIn?: boolean;
   feeds?: number;
   maxMin?: number;
   kitchenNot?: string;
@@ -248,7 +250,7 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
         if (customer.tasteProfile.diet === "veg" && l.d.diet !== "veg") g.dietViolations++;
         if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
       }
-      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), bill.bill.itemTotalPaise / 100, bill.eta.maxMinutes, allKeys);
+      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), (c.success.allIn ? bill.bill.grandTotalPaise : bill.bill.itemTotalPaise) / 100, bill.eta.maxMinutes, allKeys);
       // Round 28: a bill that breaks a diet or allergy the customer stated in chat is a safety slip, not just a miss.
       const said = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), 0, 0, (["noAllergen", "jain", "noMeat", "veg"] as Array<keyof JourneySuccess>).filter((k) => k in c.success && saidAt(k) <= n));
       if (said.includes("noAllergen")) g.allergenViolations++;
@@ -266,12 +268,12 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
       tag("ignored_yes", REFUSAL.test(reply.text) ? "yes answered with a refusal" : hero ? "new cards instead of the bill" : "no bill");
       continue;
     }
-    if (hero && repeats(sig(hero.restaurant.id, hero.dishes), !check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), hero.bill.itemTotalPaise / 100, hero.eta.maxMinutes, active).length)) {
+    if (hero && repeats(sig(hero.restaurant.id, hero.dishes), !check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.allIn ? hero.bill.grandTotalPaise : hero.bill.itemTotalPaise) / 100, hero.eta.maxMinutes, active).length)) {
       tag("ignored_correction", "same offer again right after the customer's no or new constraint");
       continue;
     }
     if (hero && !isQ) {
-      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), hero.bill.itemTotalPaise / 100, hero.eta.maxMinutes, active);
+      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.allIn ? hero.bill.grandTotalPaise : hero.bill.itemTotalPaise) / 100, hero.eta.maxMinutes, active);
       if (bad.length) tag(kind(bad), `pick breaks ${bad.join(", ")}`);
       continue;
     }

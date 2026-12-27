@@ -10,7 +10,7 @@
 //  - A dish the customer can't eat gets blocked: true and no "Order this" (G6).
 //  - Questions never order (G5). "Order this" opens the bill; only the Pay tap pays.
 import type { AgentReply, Allergen, ChatFocus, Dish, DishAnswer, OptionCard, QuestionKind, ReplyAction, SimilarTweak } from "@newworld/orders/types";
-import { bannedAllergens, effectiveDiet, formatEta, rupees, type GuardedTools } from "./guard.ts";
+import { bannedAllergens, effectiveDiet, formatEta, rupees, spendPaise, type GuardedTools } from "./guard.ts";
 import { normalise } from "./language/normalise.ts";
 import { INGREDIENT_WORDS, mentions } from "./language/ingredients.ts";
 import { ist, openAt } from "./nudge.ts";
@@ -887,7 +887,7 @@ export function cardForHit(ctx: PlanContext, h: ReturnType<GuardedTools["searchM
     const qty = defaultQty(tools, h.dish);
     const q = tools.quote(tools.buildCart(h.restaurant.id, [{ dishId: h.dish.id, qty }]).id);
     const last = tools.state.lastRequest as ParsedRequest | undefined;
-    if (last?.budgetPaise && q.bill.itemTotalPaise > last.budgetPaise) return undefined;
+    if (last?.budgetPaise && spendPaise(tools.state, q.bill) > last.budgetPaise) return undefined;
     const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, last?.people ?? 1), "");
     annotateWhy(tools, [card], { budgetPaise: last?.budgetPaise, spice: last?.spice, people: last?.people ?? 1 });
     return card;

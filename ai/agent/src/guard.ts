@@ -74,6 +74,11 @@ export interface ConversationState {
   /** Rules-mode memory for follow-ups like "less spicy". */
   lastRequest?: unknown;
   /**
+   * Round 29 (Carmack): the customer's budget is the whole bill ("under 150 all in", "total under 150 including
+   * delivery"). Otherwise a budget is the food price (decision 0025).
+   */
+  budgetAllIn?: boolean;
+  /**
    * An offer waiting for a yes (round 4): a cart over the stated budget that we named but did not
    * show as a card. "Yes" shows it (the customer has chosen to go over); anything else clears it.
    */
@@ -778,4 +783,12 @@ export function moneyIsBacked(text: string, allowed: Set<number>): boolean {
 
 export function formatEta(q: { eta: { minMinutes: number; maxMinutes: number } }): string {
   return `${q.eta.minMinutes}–${q.eta.maxMinutes} min`;
+}
+
+/** "all in", "total", "including delivery", "everything included": the budget is the whole bill (round 29, Carmack). */
+export const ALL_IN_WORDS = /\ball[- ]?in\b|\b(?:in )?total\b|\bincl(?:uding|uded|\.)? (?:of )?(?:delivery|fees?|everything|all|taxes?|charges?|gst)\b|\beverything included\b|\bwith (?:delivery|all (?:the )?fees|fees|taxes)\b|\bsab (?:mila ?ke|milake|mila kar)\b|\bdelivery (?:ke )?(?:saath|sath|included)\b/i;
+
+/** The bill amount a budget is checked against: the grand total for an all-in budget, else the food (item) total. */
+export function spendPaise(state: Pick<ConversationState, "budgetAllIn"> | undefined, b: { itemTotalPaise: number; grandTotalPaise: number }): number {
+  return state?.budgetAllIn ? b.grandTotalPaise : b.itemTotalPaise;
 }

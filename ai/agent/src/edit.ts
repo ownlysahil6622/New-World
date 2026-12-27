@@ -8,7 +8,7 @@
 // Free, deterministic, offline: the same in rules mode, the Claude hybrid and the browser build.
 import { isAffirm } from "./state.ts";
 import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
-import { effectiveDiet, rupees, formatEta, type GuardedTools } from "./guard.ts";
+import { effectiveDiet, rupees, formatEta, spendPaise, type GuardedTools } from "./guard.ts";
 import { canonicalise } from "./language/understand.ts";
 import { NONVEG_WORDS, SIDE_WORDS, SWEET_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, priceAllIn, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
@@ -176,7 +176,7 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
       if (card) {
         st.pending = pending;
         const name = mains[0]!.name.replace(/\s*\([^)]*\)/g, "");
-        const over = req.budgetPaise && card.bill.itemTotalPaise > req.budgetPaise ? `, ${rupees(card.bill.itemTotalPaise - req.budgetPaise)} over your ${rupees(req.budgetPaise)}` : "";
+        const over = req.budgetPaise && spendPaise(tools.state, card.bill) > req.budgetPaise ? `, ${rupees(spendPaise(tools.state, card.bill) - req.budgetPaise)} over your ${rupees(req.budgetPaise)}` : "";
         return { reply: { text: `The ${name} is already mild, so it stays. That's ${rupees(card.bill.grandTotalPaise)} all in${over}. Want it?`, suggestions: ["Yes", "Something else"] } };
       }
     }
@@ -371,13 +371,13 @@ function showEdited(
   const cards = edited.map((e) => quoteCard(tools, e.restaurantId, e.lines, people)).filter((c): c is OptionCard => !!c);
   if (!cards.length) return { reply: { text: "Sorry, I couldn't re-price that. Want me to look again?", suggestions: ["Something else"] } };
   const budget = req.budgetPaise;
-  const fits = budget ? cards.filter((c) => c.bill.itemTotalPaise <= budget) : cards;
+  const fits = budget ? cards.filter((c) => spendPaise(tools.state, c.bill) <= budget) : cards;
   for (const c of cards) if (!fits.includes(c)) tools.state.options.delete(c.optionId);
   if (!fits.length) {
     const c = [...cards].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;
     const q = tools.state.quotes.get(c.quoteId)!;
     tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people };
-    const over = Math.ceil((c.bill.itemTotalPaise - budget!) / 100) * 100;
+    const over = Math.ceil((spendPaise(tools.state, c.bill) - budget!) / 100) * 100;
     return {
       reply: {
         text: `${note}That comes to ${priceAllIn(c.bill)}, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
@@ -652,7 +652,7 @@ function changeSpice(ctx: PlanContext, shown: Shown[], menu: (rid: string) => Di
     if (!card) continue;
     const f = cardFacts(tools, card);
     if (dir > 0 ? f.hottest <= hot && f.mildest <= mild : f.hottest >= hot) continue;
-    (budget && card.bill.itemTotalPaise > budget ? over : swapped).push(card);
+    (budget && spendPaise(tools.state, card.bill) > budget ? over : swapped).push(card);
   }
   // 2. Not enough: the same ask at other places, in the new spice window.
   let cards = swapped;
@@ -672,7 +672,7 @@ function changeSpice(ctx: PlanContext, shown: Shown[], menu: (rid: string) => Di
     const c = [...over].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;
     const q = tools.state.quotes.get(c.quoteId)!;
     tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people };
-    const gap = Math.ceil((c.bill.itemTotalPaise - budget!) / 100) * 100;
+    const gap = Math.ceil((spendPaise(tools.state, c.bill) - budget!) / 100) * 100;
     return { reply: { text: `${verb} comes to ${priceAllIn(c.bill)}, ${rupees(gap)} over your ${rupees(budget!)}. Want it anyway?`, suggestions: ["Yes, show it", "No, keep it"] }, signal };
   }
   if (!cards.length) {

@@ -2,11 +2,12 @@
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import { variantTurn } from "./r28.ts";
+import { spokenOf as spoken29 } from "./common23.ts";
 import { nameMisses29, post29, say29, showAgain, turn29, foodIn, type Pre29 } from "./r29.ts";
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
-import { GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
+import { ALL_IN_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
 import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
@@ -410,6 +411,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
     const askBefore29 = st25.ask;
+    // Round 29 (Carmack): a budget said with "all in" / "total" / "including delivery" is the whole bill; a plain one is food.
+    if (parsed25?.ops.some((x) => x.key === "maxTotalPaise" && x.op !== "remove")) state.budgetAllIn = ALL_IN_WORDS.test(text25);
+    else if (parsed25 && !parsed25.ask.maxTotalPaise) state.budgetAllIn = undefined;
     if (parsed25) st25.ask = parsed25.ask;
     st25.said = text25;
     if (parsed25?.spiceNum) st25.spiceNum = true;
@@ -1453,12 +1457,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // reasons from data on every card, the line names the pick and its top reason. Group cards keep their own
     // flow and get reasons only. "More" batches get reasons against the hero on screen.
     if (reply.options?.length && allergiesConfirmed(customer)) {
-      const listLike = !t20?.own && !own23 && !own29 && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
+      const listLike = !t20?.own && !own23 && !own29 && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && !reply.closest && inp.type !== "remove_dish";
       if (listLike && reply.options.some((o) => o.group)) {
         reasonsOnly(ctx, reply.options);
         adv(state).list = false;
       } else if (listLike) {
         reply = shapeList(ctx, reply, { count: countAsked && !countAsked.order ? countAsked.count : undefined, before: requestBefore as ParsedRequest | undefined, dietBefore, search: searched });
+      } else if (reply.closest && !reply.spoken) {
+        // Round 29 (rule D): the closest offer keeps its own words (never reshaped as a list), and is spoken as written.
+        const c = reply.options.find((o) => o.optionId === reply.closest) ?? reply.options[0]!;
+        const name = (c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)/g, "");
+        const why = /^[^.;]*?(?=[;.])/.exec(reply.text)?.[0] ?? "Nothing fits all of that";
+        reply = { ...reply, spoken: spoken29(`${why}. The closest is the ${name} from ${c.restaurant.name}. Want it?`) };
       } else if (reply.more) {
         reasonsOnBatch(ctx, reply);
       } else if (!slotReply && !keepScreen && !reply.onePick) {

@@ -219,3 +219,81 @@ test("b: a first reply never says the bare 'All in: every fee is included.'; the
     assert.doesNotMatch(b.text, /every fee is included/);
   }
 });
+
+// --- Every pick line with active asks says them back (Steve's repro, cus_demo2) -------------------------------
+
+test("B: a rating plus a budget in one turn is said back on the pick: paneer, veg, under ₹200 at ₹X (₹Y all in), rated N", async () => {
+  const r = await chat("cus_demo2", "Hey, I would like to order a burger", "Can you recommend me veg burger with paneer in it?", "I want 4+ rated and also under 200", "Also I dont want spicy. Less spicy is what I want");
+  for (const t of [r[2], r[3]]) {
+    const card = hero(t);
+    assert.ok(card, t.text);
+    const d = main(card);
+    assert.match(card.dishes.map((x: any) => x.name).join(" "), /paneer.*burger|burger.*paneer/i);
+    assert.equal(d.diet, "veg");
+    assert.ok((d.rating ?? 0) >= 4, `rated ${d.rating}`);
+    assert.ok(card.bill.itemTotalPaise <= 20000, `food ₹${card.bill.itemTotalPaise / 100}`);
+    assert.match(t.text, new RegExp(`${d.name.replace(/[()]/g, ".")} from .+: paneer, veg, under ₹200 at ${priceAllIn(card.bill).replace(/[()]/g, "\\$&")}, rated ${d.rating ?? "[\\d.]+"}`), t.text);
+    assert.doesNotMatch(t.text, /rated [\d.]+ by [\d,]+ people/, "the say-back, not the engine's pick line");
+  }
+  assert.match(r[3].text, /, mild\b/);
+});
+
+// --- Carmack's review: "show me <food>" with the bill open is a new ask; laughter is not a yes ------------------
+
+test("a: with the bill open, 'show me <another food>' is a new ask, never the bill again", async () => {
+  for (const ask of ["show me a dessert", "show me drinks", "show me gulab jamun", "show me something sweet"]) {
+    const r = await chatWithBill("cus_demo", "I want veg paneer burger.", "yes", ask);
+    assert.ok(r[1].confirmation, r[1].text);
+    const last = r.at(-1);
+    assert.doesNotMatch(last.text, /^(?:Here it is|Still open): /, `${ask}: ${last.text}`);
+    assert.doesNotMatch(last.text, /outside my kitchen|only help with food/i, ask);
+  }
+  // Naming the bill's own dish is still the bill.
+  const b = await chatWithBill("cus_demo", "I want veg paneer burger.", "yes", "show me the burger");
+  assert.match(b.at(-1).text, /^Here it is: /);
+});
+
+test("'ha ha' and 'hahaha' are laughter, never a yes; 'ha' and 'ha bhai' are", async () => {
+  const { isAffirm } = await import("../src/state.ts");
+  for (const s of ["ha ha", "hahaha", "Ha ha!", "haha ok", "ha ha ha"]) assert.equal(isAffirm(s), false, s);
+  for (const s of ["ha", "ha bhai", "ha thik", "haan"]) assert.equal(isAffirm(s), true, s);
+  for (const s of ["ha ha", "hahaha"]) {
+    const r = await chat("cus_demo", "I want veg paneer burger.", s);
+    assert.ok(!r[1].confirmation && r[1].act?.kind !== "order", `${s}: ${r[1].text}`);
+  }
+});
+
+// --- Carmack's review: an all-in budget is the whole bill ------------------------------------------------------
+
+test("budget: 'all in', 'total ... including delivery' cap the grand total on every card; plain 'under ₹X' stays food", async () => {
+  for (const [say, cap] of [["veg burger, total under 150 including delivery", 150], ["veg paneer burger under 200 all in", 200], ["veg burger under 180, everything included", 180]] as const) {
+    const [a] = await chat("cus_demo2", say);
+    assert.ok(a.options?.length, `${say}: ${a.text}`);
+    for (const o of a.options) assert.ok(o.bill.grandTotalPaise <= cap * 100, `${say}: a ₹${o.bill.grandTotalPaise / 100} all-in card`);
+    assert.match(a.text, new RegExp(`under ₹${cap} all in at ₹[\\d,]+ all in`), a.text);
+  }
+  const [p] = await chat("cus_demo2", "veg paneer burger under 200");
+  for (const o of p.options) assert.ok(o.bill.itemTotalPaise <= 20000);
+  assert.ok(p.options.some((o: any) => o.bill.grandTotalPaise > 20000), "a plain budget is the food price, so a card can be over it all in");
+  assert.match(p.text, /under ₹200 at ₹[\d,]+ \(₹[\d,]+ all in\)/);
+});
+
+test("budget raise on an offered pick: 'I'm ok with 300' and '300 bhi chalega' raise the cap and show the card with the offer", async () => {
+  for (const raise of ["I'm ok with 300", "I am ok with 300", "300 bhi chalega"]) {
+    const [, r] = await chat("cus_demo2", "veg paneer burger under 100", raise);
+    assert.ok(r.options?.length, `${raise}: ${r.text}`);
+    assert.doesNotMatch(r.text, /^Still on/, r.text);
+    assert.match(r.text, /under ₹300 at/, r.text);
+    assert.equal(r.offer?.kind, "bill", `${raise}: the offer stands`);
+    for (const o of r.options) assert.ok(o.bill.itemTotalPaise <= 30000);
+  }
+});
+
+test("closest: a reply that offers its closest card carries the code flag, and the graders read the flag, not the words", async () => {
+  const [r] = await chat("cus_demo2", "veg burger rated 5 or more");
+  assert.equal(r.options?.length, 1, r.text);
+  assert.equal(r.closest, r.options[0].optionId);
+  const { closestCard } = await import("../evals/grade.ts");
+  assert.equal(closestCard(r), true);
+  assert.equal(closestCard({ ...r, closest: undefined }), false, "the same words without the flag are not a closest offer");
+});

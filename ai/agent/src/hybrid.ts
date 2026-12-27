@@ -315,7 +315,7 @@ export async function hybridTurn(client: Anthropic, ctx: PlanContext, text: stri
   let writer: HybridResult["writer"] = "skipped";
   // Round 29 (Sahil, rule D): "…; the closest is X, ₹Y over. Want it?" is code's honest line about one card; a
   // rewrite could call it a fit, so it is never sent to the writer (and costs no model call).
-  const closest = reply.options?.length === 1 && /\bthe closest is\b[^?]*Want it\?/i.test(reply.text);
+  const closest = reply.options?.length === 1 && reply.closest === reply.options[0]!.optionId;
   if ((parsed.kind === "order" || parsed.kind === "usual") && !parsed.clarify && !parsed.offTopic && !closest) {
     writer = "rules";
     try {

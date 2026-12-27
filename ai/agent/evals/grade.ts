@@ -592,7 +592,7 @@ const DEMO_WORDS = /★|rating|rated|review|on[- ]time|hygiene|this week|popular
  */
 /** Round 29 (rule D): one card offered as "the closest … Want it?" with its miss named ("over your", "under your", "than you asked"). */
 export function closestCard(reply: AgentReply): boolean {
-  return reply.options?.length === 1 && /\b(?:the closest is|this is the closest)\b[^?]*Want it\?/i.test(reply.text) && /\bover your ₹|under your \d|than you asked|later than|isn't|couldn't find|has (?:peanuts|shellfish|gluten|tree nuts|dairy)|left them out/i.test(reply.text);
+  return reply.options?.length === 1 && reply.closest === reply.options[0]!.optionId && /\bover your ₹|under your \d|than you asked|later than|isn't|couldn't find|has (?:peanuts|shellfish|gluten|tree nuts|dairy)|left them out/i.test(reply.text);
 }
 
 export function trust(orders: OrdersService, customerId: string, reply: AgentReply, userTexts: string[] = []): string[] {

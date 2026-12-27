@@ -3,7 +3,7 @@
 // same reply shape as the Claude path.
 import { s24 } from "./state.ts";
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
-import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, rupees } from "./guard.ts";
+import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, rupees, spendPaise } from "./guard.ts";
 import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
 import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
 import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./language/understand.ts";
@@ -982,7 +982,7 @@ function exactCandidates(ctx: PlanContext, req: ParsedRequest, byRest: Map<strin
     if (lines.length !== items.length) continue;
     const items$ = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
     const est = estimateTotal(items$, ctx.packagingPaise(rid), rh[0]!.distanceKm);
-    if (req.budgetPaise && items$ > req.budgetPaise) continue;
+    if (req.budgetPaise && (ctx.tools.state.budgetAllIn ? est : items$) > req.budgetPaise) continue;
     out.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: 100 - est / 10000 - 0.3 * rh[0]!.distanceKm, isUsual: false });
   }
   // Round 27: the same name at several kitchens: where it is proven (enough ratings) first, then nearest and cheapest.
@@ -1588,7 +1588,8 @@ function planKinds(
       const items = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
       const est = estimateTotal(items, pack, km);
       // Round 29 (Steve): a budget is the food price (item total), as menus show it; the bill still shows every fee.
-      if (req.budgetPaise && items > req.budgetPaise) continue;
+      // Said "all in" / "total": the estimated whole bill (the quote is the final check).
+      if (req.budgetPaise && (ctx.tools.state.budgetAllIn ? est : items) > req.budgetPaise) continue;
       if (req.minBudgetPaise && est < req.minBudgetPaise - 1500) continue;
       scored.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: scoreOf(lines, est, km), isUsual: false });
     }
@@ -1878,7 +1879,7 @@ export function quoteCandidate(tools: GuardedTools, plan: Plan, c: Candidate, us
   } catch {
     return undefined;
   }
-  if (plan.req.budgetPaise && q.bill.itemTotalPaise > plan.req.budgetPaise) return undefined;
+  if (plan.req.budgetPaise && spendPaise(tools.state, q.bill) > plan.req.budgetPaise) return undefined;
   // Round 20: the quote's own numbers decide a floor and a time limit.
   if (plan.req.minBudgetPaise && q.bill.grandTotalPaise < plan.req.minBudgetPaise) return undefined;
   if (plan.req.maxEtaMin && q.eta.maxMinutes > plan.req.maxEtaMin) return undefined;
@@ -2112,9 +2113,9 @@ export function priceAllIn(b: { itemTotalPaise: number; grandTotalPaise: number 
 
 export function capToBudget(tools: GuardedTools, reply: AgentReply, budgetPaise: number | undefined): AgentReply {
   if (!budgetPaise || !reply.options?.length) return reply;
-  const fits = reply.options.filter((o) => o.bill.itemTotalPaise <= budgetPaise);
+  const fits = reply.options.filter((o) => spendPaise(tools.state, o.bill) <= budgetPaise);
   if (fits.length === reply.options.length) return reply;
-  const over = reply.options.filter((o) => o.bill.itemTotalPaise > budgetPaise).sort((a, b) => a.bill.itemTotalPaise - b.bill.itemTotalPaise);
+  const over = reply.options.filter((o) => spendPaise(tools.state, o.bill) > budgetPaise).sort((a, b) => spendPaise(tools.state, a.bill) - spendPaise(tools.state, b.bill));
   // Round 29 (Sahil, rule D): when nothing fits, the closest stays on screen as a card; the rest go.
   for (const o of fits.length ? over : over.slice(1)) tools.state.options.delete(o.optionId);
   tools.state.lastOptionIds = fits.length ? fits.map((o) => o.optionId) : [over[0]!.optionId];
@@ -2122,11 +2123,14 @@ export function capToBudget(tools: GuardedTools, reply: AgentReply, budgetPaise:
     return { ...reply, options: fits, text: reply.text.replace(/^Two good fits/, "Only one thing fits").replace(/^\d+ fit\b/, `${fits.length} fit`).replace(/Here are your usuals\.[^.]*\./, "Here's your usual.") };
   }
   const closest = over[0]!;
-  const total = closest.bill.itemTotalPaise;
+  const total = spendPaise(tools.state, closest.bill);
   return {
-    text: `Nothing fits under ${rupees(budgetPaise)} near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${priceAllIn(closest.bill)}, ${rupees(Math.ceil((total - budgetPaise) / 100) * 100)} over your ${rupees(budgetPaise)}. Want it?`,
+    text: tools.state.budgetAllIn
+      ? `Nothing fits under ${rupees(budgetPaise)} all in near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${rupees(total)} all in, ${rupees(Math.ceil((total - budgetPaise) / 100) * 100)} over your ${rupees(budgetPaise)} all in. Want it?`
+      : `Nothing fits under ${rupees(budgetPaise)} near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${priceAllIn(closest.bill)}, ${rupees(Math.ceil((total - budgetPaise) / 100) * 100)} over your ${rupees(budgetPaise)}. Want it?`,
     options: [closest],
     pick: closest.optionId,
+    closest: closest.optionId,
     suggestions: ["Order this", "Something else", `Under ${rupees(Math.ceil(total / 5000) * 5000)}`],
     ...(reply.filtered ? { filtered: reply.filtered } : {}),
   };
@@ -2274,7 +2278,7 @@ function replyForRequestUncapped(ctx: PlanContext, parsed: ParsedRequest): Agent
     const card = usualCard(tools, usual);
     const fits =
       card &&
-      (!parsed.budgetPaise || card.bill.itemTotalPaise <= parsed.budgetPaise) &&
+      (!parsed.budgetPaise || spendPaise(tools.state, card.bill) <= parsed.budgetPaise) &&
       card.dishes.every((d) => {
         const c = tools.dishCourse(d.dishId);
         const side = c === "bread" || c === "drink" || c === "side" || c === "dessert";
@@ -2569,7 +2573,7 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       const what = headlineFor({ lines: q.lines }, p.people);
       const chips: string[] = [];
       // Review r4: "A cheaper pick" that fits the budget is shown as a card, never "nothing fits ... want it?".
-      if (t.change === "dish" && req.mixOk && req.budgetPaise && q.bill.itemTotalPaise <= req.budgetPaise) {
+      if (t.change === "dish" && req.mixOk && req.budgetPaise && spendPaise(tools.state, q.bill) <= req.budgetPaise) {
         const card = tools.hydrateOption(q.id, what, "");
         tools.state.lastOptionIds = [card.optionId];
         return {
@@ -2581,12 +2585,12 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       // A "yes" next turn shows exactly this cart (the customer chooses to go over; see edit.ts).
       tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people: p.people };
       // "Under ₹250" refines the last request, so it keeps everything else that was asked.
-      if (t.change === "budget") chips.push(`Under ${rupees(Math.ceil(q.bill.itemTotalPaise / 5000) * 5000)}`);
+      if (t.change === "budget") chips.push(`Under ${rupees(Math.ceil(spendPaise(tools.state, q.bill) / 5000) * 5000)}`);
       const kw = Object.keys(FOOD_ALIASES).find((k) => q.lines.some((l) => l.name.toLowerCase().includes(k)));
       if (t.change !== "budget" && kw) chips.push(`${cap(kw)} ${peopleWords(p.people)}`);
       if (t.change === "budget" && req.budgetPaise) {
         // Round 4: say how far over, and offer the cheaper way (a mix, or the nearest dish) within budget.
-        const over = Math.ceil((q.bill.itemTotalPaise - req.budgetPaise) / 100) * 100;
+        const over = Math.ceil((spendPaise(tools.state, q.bill) - req.budgetPaise) / 100) * 100;
         // Round 29 (Sahil, rule D): the closest is a card on screen with one line, never words alone; a yes orders it.
         const card = tools.hydrateOption(q.id, what, "");
         tools.state.lastOptionIds = [card.optionId];
@@ -2595,6 +2599,7 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
           text: `${why}; the closest is ${what} at ${c.restaurantName}, ${priceAllIn(q.bill)}, ${rupees(over)} over. Want it?`,
           options: [card],
           pick: card.optionId,
+          closest: card.optionId,
           suggestions: ["Order this", "Something else", ...chips].slice(0, 3),
         };
       }
@@ -2611,6 +2616,7 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
         text: `${why}; the closest is ${what} at ${c.restaurantName}, ${priceAllIn(q.bill)}. Want it?`,
         options: [card],
         pick: card.optionId,
+        closest: card.optionId,
         suggestions: ["Order this", "Something else", ...chips].slice(0, 3),
       };
     }
