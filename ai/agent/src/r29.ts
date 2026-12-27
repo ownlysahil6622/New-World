@@ -126,7 +126,8 @@ export function factLine(ctx: PlanContext, ask: Ask, c: OptionCard): string {
     bits.push(f.rating === undefined ? "no rating yet" : bad.has("minRating") ? `rated ${f.rating} (sample data), under your ${ask.minRating}` : `rated ${f.rating} (sample data)`);
   }
   if (ask.spiceMax !== undefined && f.spice !== undefined) bits.push(bad.has("spiceMax") ? `${spiceWord(f.spice)}, hotter than you asked` : spiceWord(f.spice));
-  else if (ask.spiceMin !== undefined && f.spice !== undefined) bits.push(bad.has("spiceMin") ? `${spiceWord(f.spice)}, milder than you asked` : spiceWord(f.spice));
+  // A heat floor met says "spicy": the say-back is about this card, and "hot" would read as every card's heat.
+  else if (ask.spiceMin !== undefined && f.spice !== undefined) bits.push(bad.has("spiceMin") ? `${spiceWord(f.spice)}, milder than you asked` : f.spice >= 3 ? "spicy" : spiceWord(f.spice));
   if (ask.maxMinutes !== undefined) bits.push(bad.has("maxMinutes") ? `${f.minutes} min, later than you asked` : `here in ${f.minutes} min`);
   return bits.join(", ");
 }
@@ -316,12 +317,14 @@ export function turn29(ctx: PlanContext, said: string, o: { question: boolean; a
   const offered = !!card || !!s29(ctx).last;
   // A limit changed in the same line ("I'll update my budget to 300. Can you show me the burger now?"): the best under the new ask.
   const changed = !!ask?.dish?.length && !!o.askBefore && JSON.stringify({ ...o.askBefore, dish: undefined }) !== JSON.stringify({ ...ask, dish: undefined }) && (ask.dish ?? []).every((d) => (o.askBefore?.dish ?? []).includes(d));
-  if (SHOW.test(t) && !NOT_SHOW.test(t) && !LIST_ASK.test(t) && changed && t.split(" ").length <= 40) {
+  // A count asked ("show me 3 burgers") is a list, never "show it".
+  const listed = (ask?.count ?? 1) > 1 && ask?.count !== o.askBefore?.count;
+  if (SHOW.test(t) && !NOT_SHOW.test(t) && !LIST_ASK.test(t) && !listed && changed && t.split(" ").length <= 40) {
     if (card && !misses(ctx, ask!, card).length) return { reply: shown(ctx, ask, card) };
     const r = lead29(ctx, ask!);
     if (r) return { reply: r };
   }
-  if (SHOW.test(t) && !NOT_SHOW.test(t) && !LIST_ASK.test(t) && !/\b\d+\b/.test(t) && !newAsk && !changed && offered && t.split(" ").length <= 24) {
+  if (SHOW.test(t) && !NOT_SHOW.test(t) && !LIST_ASK.test(t) && !listed && !/\b\d+\b/.test(t) && !newAsk && !changed && offered && t.split(" ").length <= 24) {
     const c = card;
     if (c) return { reply: shown(ctx, ask, c) };
     if (ask?.dish?.length) {
@@ -418,6 +421,18 @@ export function turn29(ctx: PlanContext, said: string, o: { question: boolean; a
     }
   }
   return undefined;
+}
+
+/**
+ * Round 29 (Sahil's chat): the bill is open and the customer says "can you show me?", "show it", "show me the bill",
+ * "dikhao": the order being placed, again. A food the bill does not hold ("show me pizza") is a new search.
+ */
+export function showAgain(said: string, billNames: string): boolean {
+  const t = words20(said);
+  if (!SHOW.test(t) || /\b\d+\b/.test(t) || t.split(" ").length > 24) return false;
+  if (NOT_SHOW.test(t.replace(/\b(?:bill|order|details?|cart|photo|picture|pics?)\b/g, " ")) || LIST_ASK.test(t)) return false;
+  const names = billNames.toLowerCase();
+  return (parseAsk(said, {}).ask.dish ?? []).every((d) => names.includes(d.toLowerCase()));
 }
 
 /** "Here it is." and the card said back; a card that misses part of the ask says it is the closest, and asks. */
@@ -556,7 +571,7 @@ function say29Inner(ctx: PlanContext, reply: AgentReply, o: { saidConstraint: bo
   const FILLER = /^(?:Yes, [\d,]+ |[\d,]+ fit\b|All in:|These are veg\.|Burgers, sure\.|[A-Z][a-z]+s, sure\.|Here (?:it is|they are)\.)/;
   const head = sentences.slice(0, at).filter((x) => !FILLER.test(x)).join(" ") || undefined;
   // Lines after the pick that carry news ("For 4: 2 10-inch pizzas, each feeds about 2.") stay; filler and repeats go.
-  const AFTER_DROP = /^(?:All in:|These are|Rated |Left out|Would you like|Shall I|Say "dessert"|Want it|It's (?:veg|mild)|At the heat|Not spicy|Mild|Under ₹|₹)/;
+  const AFTER_DROP = /^(?:All in:|These are|Rated |Left out|Would you like|Shall I|Say "dessert"|Want it|It's (?:veg|mild|₹)|At the heat|Not spicy|Mild|Under ₹|₹)/;
   const middle = sentences.slice(at + 1).filter((x) => !AFTER_DROP.test(x) && !FILLER.test(x) && !names.some((n) => x.toLowerCase().includes(n))).join(" ") || undefined;
   const tail = [/(Left out anything with [^.]+\.)/.exec(reply.text)?.[1], /(Say "dessert" when you're ready for one\.)/.exec(reply.text)?.[1]].filter(Boolean).join(" ");
   // The same dish as last turn, after a new limit: say it still fits, so the reply moves on.

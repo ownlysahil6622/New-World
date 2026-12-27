@@ -138,7 +138,7 @@ test("a made-up price or a 'paid' claim in Haiku's words is replaced by the rule
     const { say } = setup((req) => (isIntent(req) ? { text: JSON.stringify(intentFromRules("dinner for two under 800")) } : { text: lie }));
     const res = await say("cus_demo", "dinner for two under 800");
     assert.notEqual(res.reply.text, lie);
-    assert.match(res.reply.text, /every fee is included/);
+    assert.match(res.reply.text, /every fee is included|all in\)/); // Round 29: the fee promise is folded into the price
   }
 });
 

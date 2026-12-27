@@ -482,13 +482,17 @@ function article(what: string): string {
   return /s$/.test(w) || /^(?:dessert|bread|rice|raita)$/.test(w) ? w : /^[aeiou]/.test(w) ? `an ${w}` : `a ${w}`;
 }
 
+const COURSE_WORD: Record<string, string> = { bread: "bread", dessert: "dessert", sweet: "dessert", meetha: "dessert", drink: "drink", side: "side" };
+
 function removeItem(ctx: PlanContext, shown: Shown[], edit: { what: string }, req: ParsedRequest, people: number): EditResult | undefined {
   const w = edit.what.replace(/^(?:a|an|the|some)\s+/, "").replace(/s$/, "");
   const removed: string[] = [];
   const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
   let changed = 0;
   for (const s of shown) {
-    const gone = s.quote.lines.filter((l) => l.name.toLowerCase().includes(w));
+    // Round 29: "remove the bread" (or "the sweet", "the drink") takes off that course, whatever the bread is called.
+    const course = COURSE_WORD[w];
+    const gone = s.quote.lines.filter((l) => l.name.toLowerCase().includes(w) || (!!course && ctx.tools.dishCourse(l.dishId) === course));
     if (!gone.length) {
       edited.push({ restaurantId: s.quote.restaurantId, lines: s.lines });
       continue;

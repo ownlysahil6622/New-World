@@ -742,8 +742,11 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
     // The fee promise once per conversation (decision 0011 R6), as the first list always said it.
     const v = talk(st);
     // Round 28 (fix 9): the standing notes are short and said once per chat.
-    const fee = !v.feeSaid ? " All in: every fee is included." : "";
-    if (fee) v.feeSaid = true;
+    // Round 29 (Sahil's chat): the promise is folded into the price, "₹160 (₹219 all in)", never a bare "All in: every
+    // fee is included." A line that already says the all-in price ("₹92 all in") needs no second one.
+    const priced = /\ball in\b/.test(pick) || /\ball in\b/.test(head);
+    const fee = v.feeSaid || priced ? "" : hero.bill.itemTotalPaise && hero.bill.itemTotalPaise < hero.bill.grandTotalPaise ? ` It's ${rupees(hero.bill.itemTotalPaise)} (${rupees(hero.bill.grandTotalPaise)} all in).` : ` It's ${rupees(hero.bill.grandTotalPaise)} all in.`;
+    if (fee || priced) v.feeSaid = true;
     // Round 20: a time limit, a floor, a sort or "something new" leads the line with what was asked.
     const l20 = leadFor(ctx, req, cards, { before: opts.before, head, asked, clause: clausesOf(tools, hero, turn).find((c) => !prevText.includes(c)) });
     if (l20) {

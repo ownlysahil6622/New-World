@@ -138,9 +138,9 @@ test("§7 pay: app preselected, one recap line, no browse chips, spoken short", 
 test("§7 cash: UPI only; boilerplate once per conversation", async () => {
   const { say } = await talk("cus_demo2");
   const a = await say("biryani");
-  assert.match(a.text, /every fee is included/);
+  assert.match(a.text, /all in\)/); // Round 29: the fee promise is folded into the price
   const b = await say("pizza");
-  assert.doesNotMatch(b.text, /every fee is included/);
+  assert.doesNotMatch(b.text, /every fee is included|all in\)/);
   const c = await say("can I pay cash on delivery?");
   assert.match(c.text, /UPI only/);
 });

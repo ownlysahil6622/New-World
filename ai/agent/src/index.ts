@@ -2,7 +2,7 @@
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import { variantTurn } from "./r28.ts";
-import { nameMisses29, post29, say29, turn29, foodIn, type Pre29 } from "./r29.ts";
+import { nameMisses29, post29, say29, showAgain, turn29, foodIn, type Pre29 } from "./r29.ts";
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
@@ -869,6 +869,25 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const line = `Your bill${the} is open: tap Pay with UPI, then type your PIN. Nothing is charged until you do.`;
           yes24 = { text: talkState.lastText === line ? `Still open, ready when you are: tap Pay with UPI and type your PIN.` : line, ...(vs.bill.conf ? { confirmation: vs.bill.conf } : {}), suggestions: ["Pay now", "Change it"] };
         }
+        // Round 29 (Sahil's chat): the bill is open and "can you show me?": the order being placed, again (the bill, and
+        // the card when it is still live). Never "outside my kitchen".
+        if (!yes24 && vs.bill && (vs.bill.conf || vs.bill.optionId)) {
+          const bc = vs.bill.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
+          const names = [...(bc?.dishes ?? []).map((d) => d.name), ...(vs.bill.conf?.lines ?? []).map((l) => tools.dish(l.dishId)?.name ?? "")].join(" ");
+          if (showAgain(said, names)) {
+            const bn = bc ? (billName(tools, bc) ?? mainOf(tools, bc)?.name ?? bc.headline) : undefined;
+            const what = bn ? (/^(?:the|a|an|\d)/i.test(bn) ? bn : `the ${bn}`) : "your order";
+            const total = vs.bill.conf?.bill.grandTotalPaise ?? bc?.bill.grandTotalPaise;
+            yes24 = {
+              text: (() => {
+                const again = !!talkState.lastText?.startsWith("Here it is: ");
+                return `${again ? "Still open: " : "Here it is: "}${what}${bc ? ` from ${bc.restaurant.name}` : ""}${total ? `, ${rupees(total)} all in` : ""}. ${again ? "Tap" : "Your bill is open: tap"} Pay with UPI, then type your PIN.`;
+              })(),
+              ...(vs.bill.conf ? { confirmation: vs.bill.conf } : bc ? { options: [bc], pick: bc.optionId } : {}),
+              suggestions: ["Pay now", "Change it"],
+            };
+          }
+        }
         // Round 29 (Sahil): "show me", "the 272 burger is fine", "just for myself", "does it have paneer? is it 4+?".
         if (!yes24 && !place24 && !vs.bill && !phoneOnly) {
           try {
@@ -1103,7 +1122,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         pre = greetingReply(ctx, now());
         // Round 20 (0009 #2): a warm invite, never a list nobody asked for.
         if (pre.ask && !pre.options?.length) pre = { ...pre, text: `${isUnfinished(input.input.type === "text" ? input.input.text : "") ? "I'm listening." : "Hi!"} ${pre.text}`, ...(pre.spoken ? { spoken: `${isUnfinished(input.input.type === "text" ? input.input.text : "") ? "I'm listening." : "Hi!"} ${pre.spoken}` } : {}) };
-      } else if (!countAsked && (rejected = (() => { const ra = rejectAsk(raw); return ra ? rejectNamed(ctx, { ...ra, rest: rejectRest(raw, ra.name) }) : undefined; })())) {
+      } else if (!countAsked && (rejected = (() => {
+        const ra = rejectAsk(raw);
+        // Round 29: "remove the bread" with a bread on the card is an edit of the card (edit.ts), not a dish refused by name.
+        const course = ra ? ({ bread: "bread", breads: "bread", dessert: "dessert", sweet: "dessert", drink: "drink", side: "side" } as Record<string, string>)[ra.name.replace(/^the /, "")] : undefined;
+        if (course && screenBefore.some((c) => c.dishes.some((d) => tools.dishCourse(d.dishId) === course))) return undefined;
+        return ra ? rejectNamed(ctx, { ...ra, rest: rejectRest(raw, ra.name) }) : undefined;
+      })())) {
         // Round 18 (0007 #8): a dish refused by name comes off (the hero's Not this when it is the hero) and
         // stays out for the thread; already gone: say so, and "recommend me other" shows the next ones.
         rejectedSaid = rejected.said;

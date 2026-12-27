@@ -249,7 +249,7 @@ const WORDS: Array<{ key: AskKey; value: unknown; re: RegExp }> = [
   { key: "size", value: "medium", re: /\bmedium (?:pizza|size)\b/ },
   { key: "sort", value: "nearest", re: /\b(?:nearest|closest|least distance|shortest distance|sabse paas|sabse pass|paas wala|pass wala|by distance)\b/ },
   { key: "sort", value: "fastest", re: /\b(?:fastest|quickest|soonest|earliest|by (?:delivery )?time|by eta|delivery time|sabse jaldi|jaldi wala)\b/ },
-  { key: "sort", value: "cheapest", re: /\b(?:cheapest|lowest price|least expensive|by price|price low to high|sabse sasta|sasta wala)\b/ },
+  { key: "sort", value: "cheapest", re: /\b(?:cheapest|lowest price|least expensive|by price|price low to high|sabse sasta)\b/ },
   { key: "sort", value: "rating", re: /\b(?:best rated|highest rated|top rated|best rating|highest rating|by rating|by ratings|with (?:their |the )?ratings?|rating wise|best reviewed|top reviewed)\b/ },
   { key: "sort", value: "popular", re: /\b(?:most popular|most ordered|best ?sellers?|best ?selling|top sellers?|by popularity)\b/ },
 ];

@@ -171,3 +171,51 @@ test("'I am just ordering for myself' keeps one plate and the same search", asyn
   meetsSahil(hero(last), 200);
   assert.doesNotMatch(last.text, /Still on|Want help picking/);
 });
+
+// --- After the bill opens: "show me" shows it again (Sahil's chat replay) -----------------------------------
+
+/** Like chat(), but passes the open bill back the way the app does after a confirmation. */
+async function chatWithBill(customerId: string, ...texts: string[]) {
+  let conv: string | undefined;
+  let bill: any;
+  const out: any[] = [];
+  for (const text of texts) {
+    const r = await agent.handleTurn({ customerId, conversationId: conv, input: { type: "text", text, ...(bill ? { bill } : {}) } });
+    conv = r.conversationId;
+    const rep = r.reply as any;
+    if (rep.confirmation) bill = { open: true, orderId: rep.confirmation.orderId, ...(rep.act?.kind === "order" ? { optionId: rep.act.optionId } : {}), totalPaise: rep.confirmation.bill.grandTotalPaise };
+    out.push(rep);
+  }
+  return out;
+}
+
+test("a: with the bill open, 'can you show me?' shows the order being placed again, never 'outside my kitchen'", async () => {
+  for (const [yes, ask] of [["yes", "Can you show me?"], ["that's fine", "Can you show it to me?"], ["ok", "show me the bill"], ["haan", "dikhao"]] as const) {
+    const r = await chatWithBill("cus_demo", "I want veg paneer burger.", yes, ask);
+    const bill = r[1].confirmation;
+    assert.ok(bill, `${yes}: ${r[1].text}`);
+    const last = r.at(-1);
+    assert.doesNotMatch(last.text, /outside my kitchen|only help with food/i, ask);
+    assert.match(last.text, /^Here it is: .+paneer burger/i, last.text);
+    assert.ok(last.confirmation, `${ask}: the bill comes back`);
+    assert.deepEqual(last.confirmation.lines.map((l: any) => l.dishId), bill.lines.map((l: any) => l.dishId));
+    assert.equal(last.suggestions?.[0], "Pay now");
+  }
+  // A new food with the bill open is a new search, not the bill.
+  const p = await chatWithBill("cus_demo", "I want veg paneer burger.", "yes", "show me pizza");
+  assert.ok(!p.at(-1).confirmation && p.at(-1).options?.some((o: any) => /pizza/i.test(o.dishes.map((d: any) => d.name).join(" "))), p.at(-1).text);
+});
+
+// --- The fee promise is folded into the price ----------------------------------------------------------------
+
+test("b: a first reply never says the bare 'All in: every fee is included.'; the price carries it, once", async () => {
+  for (const [cus, first] of [["cus_demo", "I want veg paneer burger."], ["cus_demo", "Hey, I would like to order a burger."], ["cus_demo2", "biryani"], ["cus_demo2", "pizza"]] as const) {
+    const [a, b] = await chat(cus, first, "something else");
+    assert.doesNotMatch(a.text, /All in: every fee is included|Prices are all in/, a.text);
+    const card = hero(a);
+    assert.ok(card, a.text);
+    // The pick's own price, with what it costs all in.
+    assert.ok(a.text.includes(priceAllIn(card.bill)) || a.text.includes(`${"₹"}${(card.bill.grandTotalPaise / 100).toLocaleString("en-IN")} all in`), `${first}: ${a.text}`);
+    assert.doesNotMatch(b.text, /every fee is included/);
+  }
+});

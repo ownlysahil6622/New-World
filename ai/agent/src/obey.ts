@@ -130,7 +130,7 @@ function sayMet(ctx: PlanContext, ask: Ask, reply: AgentReply): AgentReply {
   if (!line || !lead || reply.text.includes(line)) return reply;
   // The engine already said it ("the top-rated burger near you at 4.9"): once is enough.
   const r = cardFacts(ctx, lead).rating;
-  if (r !== undefined && new RegExp(`\\b(?:at|rated|rating of) ${String(r).replace(".", "\\.")}(?![\\d.]| or more)`).test(reply.text)) return reply;
+  if (r !== undefined && new RegExp(`\\b(?:at|rated|rate it|rating of) ${String(r).replace(".", "\\.")}(?![\\d.]| or more)`).test(reply.text)) return reply;
   const said = /sample data/.test(reply.text) ? line.replace(" (sample data)", "") : line;
   const name = mainOf(ctx.tools, lead)?.name ?? lead.headline;
   // After the sentence that names the pick, else after the first sentence.

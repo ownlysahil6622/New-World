@@ -40,7 +40,7 @@ export function s24(state: ConversationState): State24 {
 const YES_WORDS = new Set(
   (
     // yes and agreement
-    "yes yess yesss yeah yea yeh yep yup ya yah haan haa han hanji ji ok okay okey okk okie k kk sure surely fine alright alrighty allright " +
+    "yes yess yesss yeah yea yeh yep yup ya yah ha haan haa han hanji ji ok okay okey okk okie k kk sure surely fine alright alrighty allright " +
     "cool great perfect good nice awesome lovely superb brilliant excellent fab fantastic amazing done deal right correct exactly absolutely definitely " +
     "totally course works work working sounds sound looks look seems seem better best tasty yummy " +
     // pointing at the pick
@@ -62,7 +62,7 @@ const YES_WORDS = new Set(
 );
 
 /** At least one of these must be in the line: a pure filler line ("hmm", "the") is not a yes. */
-const YES_CORE = /\b(?:yes+|yeah|yea|yeh|yep|yup|ya|yah|haan|haa|han|hanji|ji|ok|okay|okey|okk|okie|k|kk|sure|surely|fine|alright|alrighty|allright|cool|great|perfect|good|nice|awesome|lovely|done|deal|right|correct|exactly|absolutely|definitely|works?|sounds?|looks?|better|order|book|place|get|buy|take|grab|confirm|proceed|go ahead|le lo|lelo|karo|kar|kardo|dedo|mangwa\w*|mangao|bhej\w*|chalo|chalega|chalegi|sari|seri|houdu|sahi|badhiya|badiya|theek|thik|that|this|wala|wali|yehi|yahi|open (?:it|the bill|bill)|bill|send it|ship it|do it|go for it|go on|go with|thatll|will do)\b/;
+const YES_CORE = /\b(?:yes+|yeah|yea|yeh|yep|yup|ya|yah|ha|haan|haa|han|hanji|ji|ok|okay|okey|okk|okie|k|kk|sure|surely|fine|alright|alrighty|allright|cool|great|perfect|good|nice|awesome|lovely|done|deal|right|correct|exactly|absolutely|definitely|works?|sounds?|looks?|better|order|book|place|get|buy|take|grab|confirm|proceed|go ahead|le lo|lelo|karo|kar|kardo|dedo|mangwa\w*|mangao|bhej\w*|chalo|chalega|chalegi|sari|seri|houdu|sahi|badhiya|badiya|theek|thik|that|this|wala|wali|yehi|yahi|open (?:it|the bill|bill)|bill|send it|ship it|do it|go for it|go on|go with|thatll|will do)\b/;
 
 /** Never a yes: a no, a change, a question, or "more". */
 const NOT_YES = /\b(?:no|nah|nahi|nahin|nope|not|don t|dont|wait|cancel|stop|else|other|others|another|different|instead|change|more|less|but|cheaper|spicier|milder|why|what|which|how|kya|kaun|kitna|show|first|second|third|last)\b/;

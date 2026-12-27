@@ -718,7 +718,7 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   if (req.cheapest) {
     for (const b of [proven, base]) {
       for (const course of [...ANCHOR_COURSES, "starter", "bread"] as Course[]) {
-        for (const max of [6000, 9000, 12000, 16000, 22000]) {
+        for (const max of [2000, 3000, 4000, 6000, 9000, 12000, 16000, 22000]) {
           const band = tools.searchMenu({ ...b, courses: [course], maxPricePaise: max });
           band.forEach((h) => seen.set(h.dish.id, h));
           if (band.length >= 50) {
@@ -1146,7 +1146,10 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
     const km = rh[0]!.distanceKm;
     const pack = ctx.packagingPaise(rid);
     // Round 21: a light meal never comes with garlic bread or a butter naan; only a plain bread is light enough.
-    const breads = rh.filter((h) => h.dish.course === "bread" && (!req.light || isLightSide(h.dish))).sort((a, b) => Number(isProven(b.dish)) - Number(isProven(a.dish)) || a.dish.pricePaise - b.dish.pricePaise);
+    // Round 29 (real prices): a bread the customer named ("dal rice roti") comes first, and one their ask avoids
+    // ("not too oily": butter) last; then proven, then cheapest. Prices alone put a Butter Naan before the roti asked for.
+    const breadPref = (h: DishHit) => (req.keywords.some((k) => k.length > 2 && cleanName(h.dish.name).includes(k)) ? -1 : 0) + (attrAvoids(h.dish.name, req.attrs) ? 1 : 0);
+    const breads = rh.filter((h) => h.dish.course === "bread" && (!req.light || isLightSide(h.dish))).sort((a, b) => breadPref(a) - breadPref(b) || Number(isProven(b.dish)) - Number(isProven(a.dish)) || a.dish.pricePaise - b.dish.pricePaise);
     const sharedBreads = breads.filter(sharedOk);
     // "Kerala Parotta (2 pcs)" is already two pieces; a plain roti or naan is one.
     // Round 23: about 2 pieces a head, counting the pieces in a pack ("Neer Dosa (4 pcs)" for 12 is 6 packs, not 12).
