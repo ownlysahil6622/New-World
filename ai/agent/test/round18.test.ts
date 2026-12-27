@@ -136,7 +136,7 @@ test("0007 biryani: the budget is acknowledged, and 'why this dish' answers why 
   await say("Okay, let's restart. Help me get a biryani.");
   const b = await say("My budget is under 200.");
   assert.match(b.text, /^Under ₹200, then\. /);
-  assert.ok(b.options!.every((o) => o.bill.grandTotalPaise <= 20000));
+  assert.ok(b.options!.every((o) => o.bill.itemTotalPaise <= 20000));
   const hero = main(b.options![0]!);
   const w = await say("Why are you recommending me this dish?");
   assert.doesNotMatch(w.text, /^Still on/);

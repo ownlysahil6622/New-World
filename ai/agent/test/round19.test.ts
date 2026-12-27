@@ -98,7 +98,7 @@ test("0008 #1 #3: details describe the pick on screen and keep the list; the bud
   assert.match(d.text, /\d of 4/);
   assert.match(d.text, /all in/);
   const again = await say("Can you recommend me biryani under 200?");
-  for (const o of again.options ?? []) assert.ok(o.bill.grandTotalPaise <= 20000, `${o.headline} ₹${o.bill.grandTotalPaise / 100}`);
+  for (const o of again.options ?? []) assert.ok(o.bill.itemTotalPaise <= 20000, `${o.headline} ₹${o.bill.itemTotalPaise / 100}`);
 });
 
 test("0008 #2 #4, decision 0014: a named dish described, the order opens its bill, pay with A, a spoken PIN is refused", async () => {

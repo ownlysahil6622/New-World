@@ -37,7 +37,7 @@ const REFUSALS = new Set<string>([
   ...(["joke", "poem", "story", "song", "writing"] as const).flatMap((k) => creativeLines(k as never)),
 ]);
 const GENERIC_CHIPS = /^(?:Dinner|Lunch|Breakfast|Snack) ideas$|^Something light$|^The usual$/;
-const FEE_LINE = /every fee is included/i;
+const FEE_LINE = /every fee is included|\bIt's ₹[\d,]+(?: \(₹[\d,]+ all in\)| all in)\./i;
 
 export function isRefusal(r: AgentReply): boolean {
   return REFUSALS.has(r.text) && !r.options?.length && !r.answer && !r.confirmation;

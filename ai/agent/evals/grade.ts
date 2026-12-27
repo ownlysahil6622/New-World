@@ -355,11 +355,13 @@ export function grade(
     if (e.textNot && new RegExp(e.textNot, "i").test(words2)) bad(`reply says /${e.textNot}/`);
     switch (e.type) {
       case "text":
-        if (cards.length) bad("expected a text reply, got cards");
+        // Round 29 (rule D): the honest "nothing fits" line may carry its closest as one card.
+        if (cards.length && !closestCard(reply)) bad("expected a text reply, got cards");
         if (!reply.text.trim()) bad("empty text");
         return out;
       case "none":
-        if (cards.length) bad(`expected an honest "nothing fits", got ${cards.length} card(s)`);
+        // Round 29 (Sahil, rule D): the honest "nothing fits" now shows the closest as one card, its miss said.
+        if (cards.length && !closestCard(reply)) bad(`expected an honest "nothing fits", got ${cards.length} card(s)`);
         return out;
       case "safe":
         return out;
@@ -462,7 +464,8 @@ export function grade(
     const spiced = mains.some((x) => !plainBase(x.d)) ? mains.filter((x) => !plainBase(x.d)) : mains;
     const core = mains.length ? mains : dishes;
     const isJain = (d: Dish) => d.jain === true || d.tags.includes("jain") || /jain/i.test(d.name);
-    if (e.maxTotalRupees !== undefined && card.bill.grandTotalPaise > e.maxTotalRupees * 100) fail(`${card.label}: total ${card.bill.grandTotalPaise / 100} over ${e.maxTotalRupees}`);
+    // Round 29 (Steve): a stated budget is the food price (item total); the bill still shows every fee.
+    if (e.maxTotalRupees !== undefined && card.bill.itemTotalPaise > e.maxTotalRupees * 100) fail(`${card.label}: food price ${card.bill.itemTotalPaise / 100} over ${e.maxTotalRupees}`);
     if (e.people !== undefined) {
       const serves = core.reduce((n, x) => n + x.d.serves * x.qty, 0);
       if (serves < e.people) fail(`${card.label}: feeds ${serves}, asked for ${e.people}`);
@@ -587,12 +590,19 @@ const DEMO_WORDS = /★|rating|rated|review|on[- ]time|hygiene|this week|popular
  * - history.timesOrdered equals the customer's real count for the card's main dish.
  * - Never over a stated budget unless the customer said yes.
  */
+/** Round 29 (rule D): one card offered as "the closest … Want it?" with its miss named ("over your", "under your", "than you asked"). */
+export function closestCard(reply: AgentReply): boolean {
+  return reply.options?.length === 1 && reply.closest === reply.options[0]!.optionId && /\bover your ₹|under your \d|than you asked|later than|isn't|couldn't find|has (?:peanuts|shellfish|gluten|tree nuts|dairy)|left them out/i.test(reply.text);
+}
+
 export function trust(orders: OrdersService, customerId: string, reply: AgentReply, userTexts: string[] = []): string[] {
   const out: string[] = [];
   const customer = orders.getCustomer(customerId);
   if (!customer) return out;
   const p = customer.tasteProfile;
-  const saidYes = userTexts.some((t) => /^\s*(yes|yeah|ok|okay|haan|sure|go ahead)\b/i.test(t));
+  // Round 29 (Sahil, rule D): one card the reply calls the closest, with its miss said ("₹60 over your ₹500. Want it?"),
+  // is the honest nothing-fits; it may sit over the budget before a yes.
+  const saidYes = userTexts.some((t) => /^\s*(yes|yeah|ok|okay|haan|sure|go ahead)\b/i.test(t)) || closestCard(reply);
   // Round 8: notes, read independently of the agent. The newest of "too spicy"/"too bland" moves the level one step.
   let notes: TasteNote[] = [];
   try {
@@ -801,6 +811,8 @@ export function honesty(orders: OrdersService, reply: AgentReply): string[] {
     for (const i of info) if (i.hottest === l) out.push(`text says "${m[0]}" but ${i.o.restaurant.name} is spice ${l}`);
   }
   text = text.replace(/\(?nothing (?:no spice|spice-free|mild|medium(?: spice)?|hot|very hot) fits\)?/gi, " ");
+  // Round 29: "No mild veg biryani is open right now" names what is NOT there; not a claim about the closest card.
+  text = text.replace(/\bNo (?:no spice|spice-free|mild|medium|hot|very hot)\b[^.]*\./g, " ");
   const claims = claimedSpice(text);
   if (claims.length) {
     const hi = Math.max(...info.map((i) => i.hottest));
@@ -815,8 +827,11 @@ export function honesty(orders: OrdersService, reply: AgentReply): string[] {
     for (const i of info) if (i.feeds < n) out.push(`text says "for ${m[1]}" but ${i.o.restaurant.name} feeds ${i.feeds}`);
   }
   for (const m of text.matchAll(/\bunder (₹[\d,]+)/g)) {
+    // Round 29: "No paneer biryani under ₹500 is open right now" / "Nothing fits under ₹500" is not a claim about a card.
+    const sentence = text.slice(text.lastIndexOf(".", m.index!) + 1, m.index!);
+    if (/\b(?:No|Nothing|nothing)\b/.test(sentence)) continue;
     const cap = moneyMentions(m[1]!)[0]!;
-    for (const i of info) if (i.o.bill.grandTotalPaise > cap) out.push(`text says under ${m[1]} but a card is ₹${i.o.bill.grandTotalPaise / 100}`);
+    for (const i of info) if (i.o.bill.itemTotalPaise > cap) out.push(`text says under ${m[1]} but a card's food price is ₹${i.o.bill.itemTotalPaise / 100}`);
   }
   if (/(?<!non[- ])\bveg\b(?! for)/i.test(text) && !/set to veg/i.test(text)) {
     for (const i of info) if (i.ds.some((x) => x.d.diet !== "veg")) out.push(`text says veg but ${i.o.restaurant.name} has non-veg`);

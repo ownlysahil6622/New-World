@@ -89,13 +89,16 @@ test("review r4: the 'Yes, show it' and 'No, keep it' chips do what they say", a
   assert.match(kept.text, /no change/i);
 });
 
-test("review r4: 'A cheaper pick' within the budget is a card, never 'nothing fits'", async () => {
+// Round 29 (Sahil, rules C and D): the dish is kept (never a jump to another category to meet the budget), and the
+// closest is one card with its miss said, never words alone. Before: 'A cheaper pick' switched to Bisi Bele Bath.
+test("review r4: 'A cheaper pick' is a card, never words alone, and keeps the dish", async () => {
   const { orders, say } = setup();
   await say("paneer biryani for two under 500");
   const r = await say("A cheaper pick");
   assert.equal(r.options?.length, 1, r.text);
   assert.doesNotMatch(r.text, /nothing fits/i);
-  assert.ok(r.options![0]!.bill.grandTotalPaise <= 50000);
+  assert.match(r.options![0]!.dishes.map((d) => d.name).join(" "), /paneer/i);
+  assert.ok(r.options![0]!.bill.itemTotalPaise <= 50000 || /over your ₹500/.test(r.text), r.text);
   assert.deepEqual(honesty(orders, r), []);
 });
 

@@ -140,7 +140,7 @@ export function trustReply(ctx: Ctx23, raw: string, kind: TrustKind): Turn23 {
 
 export function bestAsk(raw: string): boolean {
   const t = norm(raw);
-  if (/\bbest (?:for me|value|price|deal)\b|\bcheap|\bnearest|\bfastest|\bquickest/.test(t)) return false;
+  if (/\bbest (?:for me|value|price|deal)\b|\bcheap|\bnearest|\bfastest|\bquickest|\bdiscount|\boffers?\b|\bcoupon|\bpromo/.test(t)) return false;
   return /\b(?:which|what)(?: one| [a-z]+){0,2} (?:is |s )?(?:the )?best\b|\bwhich (?:is|one is|s) better\b|\bbest [a-z ]*\b(?:here|near me|around|nearby|at|from)\b|^ (?:the )?best (?:one|dish)?\s*(?:here)? $|\bwhat s good here\b|\bwhat should i get here\b/.test(t);
 }
 

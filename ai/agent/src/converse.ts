@@ -434,6 +434,18 @@ function topicOf(phrase: string): { entry: GlossaryEntry; said: string } | undef
 
 /** Real options for a glossary topic: the cards, then "N kitchens near you make it." */
 function optionsFor(ctx: TalkCtx, said: string): AgentReply | undefined {
+  const r = optionsForAny(ctx, said);
+  // Round 29: a "closest … Want it?" card is not the dish asked about: the answer says it isn't on menus instead.
+  if (r?.options?.length && r.closest) {
+    const gone = new Set(r.options.map((o) => o.optionId));
+    for (const id of gone) ctx.tools.state.options.delete(id);
+    ctx.tools.state.lastOptionIds = ctx.tools.state.lastOptionIds.filter((id) => !gone.has(id));
+    return undefined;
+  }
+  return r;
+}
+
+function optionsForAny(ctx: TalkCtx, said: string): AgentReply | undefined {
   const { tools } = ctx;
   const req = parseRequest(said, tools.customer.tasteProfile.spiceLevel);
   if (req.kind !== "order" || (!req.keywords.length && !req.named && !req.exact)) {

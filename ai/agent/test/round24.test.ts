@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, OrdersService } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
-import { FORWARD_CHIP, closeReply, headCountEdit, isAffirm, moreChip, offerLine, orderRef, pastMention, placeRef, recoverReply, s24, sameButN, saysPayToo, variantSwap } from "../src/state.ts";
+import { FORWARD_CHIP, OTHER_CHIP, closeReply, headCountEdit, isAffirm, moreChip, offerLine, orderRef, pastMention, placeRef, recoverReply, s24, sameButN, saysPayToo, variantSwap } from "../src/state.ts";
 import { newConversation } from "../src/guard.ts";
 import { parseRequest } from "../src/rules.ts";
 import { normalise } from "../src/language/normalise.ts";
@@ -73,7 +73,7 @@ test("saysPayToo, pastMention, moreChip, offerLine", () => {
   assert.equal(moreChip("burger"), "Show 3 more burgers");
   assert.equal(moreChip("momos"), "Show 3 more momos");
   assert.equal(moreChip(undefined), "Show 3 more");
-  assert.equal(offerLine("Masala Dosa"), "Shall I open the bill for the Masala Dosa?");
+  assert.equal(offerLine("Masala Dosa"), "Would you like to order the Masala Dosa, or shall I suggest something else?");
 });
 
 test("closeReply records the pick and the offer, leads the chips with the bill, and never repeats the line", () => {
@@ -81,9 +81,9 @@ test("closeReply records the pick and the offer, leads the chips with the bill, 
   const card = { optionId: "o1", headline: "Masala Dosa" } as never;
   s24(st).turn = 3;
   const r = closeReply(st, { text: "Try the Masala Dosa.", options: [card], pick: "o1", suggestions: ["Why this?", "Show 2 others"] }, { card, name: "Masala Dosa" });
-  assert.match(r.text, /Shall I open the bill for the Masala Dosa\?$/);
-  assert.deepEqual(r.suggestions, [FORWARD_CHIP, "Why this?", "Show 2 others"]);
-  assert.deepEqual(r.offer, { kind: "bill", optionId: "o1", question: "Shall I open the bill for the Masala Dosa?" });
+  assert.match(r.text, /Would you like to order the Masala Dosa, or shall I suggest something else\?$/);
+  assert.deepEqual(r.suggestions, [FORWARD_CHIP, OTHER_CHIP, "Why this?", "Show 2 others"]);
+  assert.deepEqual(r.offer, { kind: "bill", optionId: "o1", question: "Would you like to order the Masala Dosa, or shall I suggest something else?" });
   assert.equal(s24(st).offer?.optionId, "o1");
   s24(st).turn = 4;
   const again = closeReply(st, { text: "Still my pick.", options: [card], pick: "o1" }, { card, name: "Masala Dosa" });
@@ -92,7 +92,7 @@ test("closeReply records the pick and the offer, leads the chips with the bill, 
   const bill = closeReply(st, { text: "Opening the bill.", confirmation: {} as never, act: { kind: "order", optionId: "o1" } }, { card });
   assert.ok(!bill.offer && !s24(st).pick, "a bill clears the pick");
   const rec = recoverReply("Kanda Bhaji Burger", "burger", "o2");
-  assert.match(rec.text, /^Still on burger: shall I open the bill for the Kanda Bhaji Burger, or show 3 more burgers\?$/);
+  assert.match(rec.text, /^Still on burger: would you like to order the Kanda Bhaji Burger, or shall I show 3 more burgers\?$/);
   assert.deepEqual(rec.suggestions, [FORWARD_CHIP, "Show 3 more burgers"]);
 });
 
@@ -117,7 +117,7 @@ test("#1 rival: 'wheat bun burger' searches, finds a whole-grain burger, and 'ye
   const r1 = await say("wheat bun burger");
   const d = orders.getDish(r1.options!.find((o) => o.optionId === r1.pick)!.dishes[0]!.dishId)!;
   assert.match(`${d.name} ${d.description}`, /wheat|multigrain|millet|whole ?grain/i);
-  assert.match(r1.text, /Shall I open the bill for the .+\?$/);
+  assert.match(r1.text, /Would you like to order the .+, or shall I suggest something else\?$/);
   assert.equal(r1.suggestions?.[0], FORWARD_CHIP);
   const r2 = await say("yeah sure");
   assert.ok(r2.confirmation && r2.act?.kind === "order", r2.text);
@@ -178,7 +178,7 @@ test("#3 a budget change keeps the head count; 'which one has more protein?' sta
   const r = await a.say("change the budget to 1000");
   const card = r.options!.find((o) => o.optionId === r.pick)!;
   const serves = card.dishes.reduce((n, d) => n + Math.max(1, a.orders.getDish(d.dishId)!.serves) * d.qty, 0);
-  assert.ok(serves >= 2 && card.bill.grandTotalPaise <= 100000, r.text);
+  assert.ok(serves >= 2 && card.bill.itemTotalPaise <= 100000, r.text);
   const b = await talk("cus_demo2");
   await b.say("burger but healthy, like a whole wheat bun");
   const q = await b.say("which one has more protein?");
@@ -221,7 +221,7 @@ test("#8 a line we can't read, with a pick on screen: the bill first, 2 chips", 
   const { say } = await talk("cus_demo2");
   await say("burger");
   const r = await say("asdf qwer");
-  assert.match(r.text, /shall I open the bill for the .+, or show 3 more burgers\?$/i);
+  assert.match(r.text, /would you like to order the .+, or shall I show 3 more burgers\?$/i);
   assert.deepEqual(r.suggestions, [FORWARD_CHIP, "Show 3 more burgers"]);
   assert.ok((await say("yes")).confirmation);
 });
@@ -485,9 +485,9 @@ test("review: an allergen said with 'from there' holds on the bill it opens", as
 test("review: an offer already said last turn is not shown or spoken again (empty question)", async () => {
   const { say } = await talk("cus_demo2");
   const r1 = await say("I want a burger");
-  assert.match(r1.offer?.question ?? "", /^Shall I open the bill/);
+  assert.match(r1.offer?.question ?? "", /^Would you like to order/);
   const r2 = await say("why this one");
   assert.equal(r2.offer?.optionId, r1.offer?.optionId);
   assert.equal(r2.offer?.question, "");
-  assert.doesNotMatch(`${r2.text} ${r2.spoken ?? ""}`, /Shall I open the bill/);
+  assert.doesNotMatch(`${r2.text} ${r2.spoken ?? ""}`, /Would you like to order/);
 });

@@ -74,6 +74,11 @@ export interface ConversationState {
   /** Rules-mode memory for follow-ups like "less spicy". */
   lastRequest?: unknown;
   /**
+   * Round 29 (Carmack): the customer's budget is the whole bill ("under 150 all in", "total under 150 including
+   * delivery"). Otherwise a budget is the food price (decision 0025).
+   */
+  budgetAllIn?: boolean;
+  /**
    * An offer waiting for a yes (round 4): a cart over the stated budget that we named but did not
    * show as a card. "Yes" shows it (the customer has chosen to go over); anything else clears it.
    */
@@ -740,7 +745,8 @@ export function allowedAmounts(quotes: Quote[], userText = ""): Set<number> {
   said.forEach((p) => ok.add(p));
   // Differences of real figures, in whole rupees: "₹58 under your budget", "₹42 over",
   // "₹40 cheaper" (between two quoted totals). Derived from quotes and the customer's numbers only.
-  const totals = quotes.map((q) => q.bill.grandTotalPaise);
+  // Round 29: a budget is the food price, so "₹45 over" can be an item total against the customer's number.
+  const totals = quotes.flatMap((q) => [q.bill.grandTotalPaise, q.bill.itemTotalPaise]);
   const gap = (a: number, b: number) => {
     const d = Math.abs(a - b);
     ok.add(Math.floor(d / 100) * 100);
@@ -777,4 +783,15 @@ export function moneyIsBacked(text: string, allowed: Set<number>): boolean {
 
 export function formatEta(q: { eta: { minMinutes: number; maxMinutes: number } }): string {
   return `${q.eta.minMinutes}–${q.eta.maxMinutes} min`;
+}
+
+/** "all in", "total", "including delivery", "everything included": the budget is the whole bill (round 29, Carmack). */
+export const ALL_IN_WORDS = /\ball[- ]?in\b|\ball[- ]?inclusive\b|\binclusive\b|\bsab kuch\b|\bfinal (?:price|amount|bill|total)\b|\b(?:in )?total\b|\bincl(?:uding|uded|\.)? (?:of )?(?:delivery|fees?|everything|all|taxes?|charges?|gst)\b|\beverything included\b|\bwith (?:delivery|all (?:the )?fees|fees|taxes)\b|\bsab (?:mila ?ke|milake|mila kar|milaa ke)\b|\bdelivery (?:ke )?(?:saath|sath|included)\b/i;
+
+/** "food price", "item price", "just the food": the budget is the food price again (round 29, Carmack). */
+export const FOOD_PRICE_WORDS = /\b(?:food|item|items|menu|dish) (?:price|prices|cost|total|only)\b|\bjust (?:the )?food\b|\bonly (?:the )?food\b|\bwithout (?:delivery|fees|the fees|taxes)\b|\bexcluding (?:delivery|fees|taxes)\b|\bbefore (?:delivery|fees|taxes)\b/i;
+
+/** The bill amount a budget is checked against: the grand total for an all-in budget, else the food (item) total. */
+export function spendPaise(state: Pick<ConversationState, "budgetAllIn"> | undefined, b: { itemTotalPaise: number; grandTotalPaise: number }): number {
+  return state?.budgetAllIn ? b.grandTotalPaise : b.itemTotalPaise;
 }

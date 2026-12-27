@@ -1409,7 +1409,7 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .adv-row__why.blocked-note { font-family: var(--nw-font); font-weight: 600; }
 
 /* Round 24 (decision 0019): the offer. The first chip moves toward the bill: a filled pink chip, the one primary.
-   The offered card wears a quiet pink pick state (a hairline ring), so "Yes, open the bill" plainly means this one. */
+   The offered card wears a quiet pink pick state (a hairline ring), so "Order this" plainly means this one. */
 .chip--btn.chip--primary { background: var(--nw-accent); color: var(--nw-on-accent); box-shadow: none; font-weight: 600; }
 .chip--btn.chip--primary:active:not(:disabled) { background: var(--nw-accent-press); }
 .chip--btn.chip--primary:disabled { background: var(--nw-accent); color: var(--nw-on-accent); opacity: 0.5; }

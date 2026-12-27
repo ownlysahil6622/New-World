@@ -507,7 +507,8 @@ test("small groups: one sentence -> one cart sized for the group, the veg diner 
     assertBill(o.bill);
     assert.ok(o.group, "each card says who it is for");
     assert.equal(o.group.size, 4);
-    assert.ok(o.bill.grandTotalPaise <= 120_000, `group total ${o.bill.grandTotalPaise} is within ₹1,200 (from the quote)`);
+    // Round 29 (Steve): a budget is the food price (item total); the bill still shows every fee.
+    assert.ok(o.bill.itemTotalPaise <= 120_000, `group food price ${o.bill.itemTotalPaise} is within ₹1,200 (from the quote)`);
     const veg = o.group.diners.find((d) => d.diet === "veg");
     assert.ok(veg && veg.count === 1, "one veg diner");
     const forVeg = o.group.assignments.filter((a) => a.forLabel === veg.label);
@@ -815,7 +816,7 @@ test("round 13 + 16: biryani → 3 more appended → which is best → one pick 
   for (const x of picked.reasons!) assert.doesNotMatch(`${x.claim} ${x.evidence}`, /\b(?:best|safe|perfect)\b|!/i, "no banned word in a reason");
   // Round 24 (0019 #1, #7): a clear pick ends with the offer, and its first chip moves toward the bill.
   assert.equal(r3.reply.offer?.optionId, picked.optionId, "the closing question offers the one pick");
-  assert.deepEqual(r3.reply.suggestions, ["Yes, open the bill", "Why this?", "Show 2 others"], "the one-pick chips, exactly");
+  assert.deepEqual(r3.reply.suggestions, ["Order this", "Something else", "Why this?", "Show 2 others"], "the one-pick chips, exactly (round 29: Order this · Something else lead)");
   assert.ok(!r3.reply.actions?.some((a) => a.label === "Order this" || a.input?.type === "order_dish" || a.input?.type === "choose_option"), "no Order action next to the answer");
   assert.equal(r3.reply.close, undefined, "no separate close: the card is the answer");
   assert.ok(r3.reply.spoken && r3.reply.spoken.includes(picked.dishes[0]!.name), `spoken names the pick: ${r3.reply.spoken}`);

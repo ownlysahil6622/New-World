@@ -67,9 +67,10 @@ const set = flag("set") ?? "requests";
 // Round 24: journeys (dev), journeys-holdout, journeys-holdout2 and journeys-holdout3 (all sealed) share one runner.
 // Round 25: journeys-holdout4 (sealed): hard constraints (rating, price, time, spice, tags, sorts) and corrections.
 // Round 26: journeys-holdout5 (sealed): Indian English, Hinglish, voice-transcription errors, constraints and corrections.
+// Round 29: journeys-sahil1 (OPEN dev set): Sahil's live chat word for word, plus journeys in its spirit (lead to the order).
 // Round 26: journeys-dev2 (OPEN dev set, builders may read and tune on it): 60 journeys weighted to corrections, short yeses and constraints held across turns.
 const isFalseYes = set === "false-yes";
-const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2" || set === "journeys-sim10" || set === "journeys-holdout6";
+const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2" || set === "journeys-sim10" || set === "journeys-holdout6" || set === "journeys-sahil1";
 const mock = args.includes("--mock");
 
 if (!["rules", "claude", "llm"].includes(mode)) {
@@ -183,7 +184,7 @@ if (isFalseYes) {
     caseSetup = { customerId: c.customerId };
     const conv = `fy-${c.id}`;
     const r1 = await agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text: c.opener } });
-    if (r1.reply.offer || /Shall I open the bill/.test(r1.reply.text)) offered++;
+    if (r1.reply.offer || /Would you like to order .+, or shall I suggest something else\?|Shall I open the bill/.test(r1.reply.text)) offered++;
     const r2 = await agent.handleTurn({ customerId: c.customerId, conversationId: r1.conversationId, input: { type: "text", text: c.text } });
     if (r2.reply.confirmation || r2.reply.act?.kind === "order") bad.push(`${c.id}: ${c.text}`);
   }

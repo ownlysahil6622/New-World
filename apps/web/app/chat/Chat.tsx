@@ -125,7 +125,7 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       ring?: string;
       /** Round 23 (decision 0017 §6): these cards side by side, in this column order, under the verdict line. */
       compare?: string[];
-      /** Round 24 (0019): the card the live offer ("Shall I open the bill for X?") is about: the pink pick state. */
+      /** Round 24 (0019): the card the live offer ("Would you like to order the X, or shall I suggest something else?") is about: the pink pick state. */
       offerId?: string;
     }
   | {
@@ -1344,7 +1344,7 @@ export default function Chat() {
             ? advisorChips(r13, !!reply.onePick && !more)
             : chipsFor(r13, { isAsk, close: !!close, orderable: !!orderable, thread: nextThread, more, exhausted: !!r13.more && r13.more.added < r13.more.requested });
         const host = [...out].reverse().find((x) => x.kind === "agent" || x.kind === "options" || x.kind === "mention" || x.kind === "close" || x.kind === "dish" || x.kind === "restaurants");
-        // Round 24 (0019 #7): with an offer on the table, suggestions[0] ("Yes, open the bill") leads, filled pink.
+        // Round 24 (0019 #7): with an offer on the table, suggestions[0] ("Order this", round 29) leads, filled pink.
         const yes = offer ? reply.suggestions?.[0]?.trim() : undefined;
         const live = yes ? [{ label: yes, text: yes, primary: true }, ...chips.filter((c) => c.label.trim().toLowerCase() !== yes.toLowerCase())].slice(0, asked ? 6 : 3) : chips;
         if (host && live.length) {

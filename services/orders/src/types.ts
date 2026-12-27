@@ -689,6 +689,11 @@ export interface AgentReply {
    */
   offer?: { kind: "bill"; optionId: string; question: string };
   /**
+   * Round 29 (rule D, Carmack's review): the one card this reply offers as the closest there is, with its miss said
+   * in the text ("₹60 over your ₹500. Want it?"). A code flag, so checks never key on the wording.
+   */
+  closest?: string;
+  /**
    * Round 20: restaurants, when the customer asks for places ("nearest burger place", "a proper burger
    * place", "show me Smash & Bun"). Shown as restaurant cards, visibly different from dish cards.
    */

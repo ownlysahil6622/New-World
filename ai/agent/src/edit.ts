@@ -8,12 +8,12 @@
 // Free, deterministic, offline: the same in rules mode, the Claude hybrid and the browser build.
 import { isAffirm } from "./state.ts";
 import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
-import { effectiveDiet, rupees, formatEta, type GuardedTools } from "./guard.ts";
+import { effectiveDiet, rupees, formatEta, spendPaise, type GuardedTools } from "./guard.ts";
 import { canonicalise } from "./language/understand.ts";
 import { NONVEG_WORDS, SIDE_WORDS, SWEET_WORDS } from "./language/lexicon.ts";
-import { collectHits, headlineFor, parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { collectHits, headlineFor, parseRequest, priceAllIn, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
-import { breadQty as tableBreadQty } from "./portion.ts";
+import { BREADS_PER_PERSON, breadQty as tableBreadQty } from "./portion.ts";
 
 type Line = { dishId: string; qty: number };
 interface Shown {
@@ -176,7 +176,7 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
       if (card) {
         st.pending = pending;
         const name = mains[0]!.name.replace(/\s*\([^)]*\)/g, "");
-        const over = req.budgetPaise && card.bill.grandTotalPaise > req.budgetPaise ? `, ${rupees(card.bill.grandTotalPaise - req.budgetPaise)} over your ${rupees(req.budgetPaise)}` : "";
+        const over = req.budgetPaise && spendPaise(tools.state, card.bill) > req.budgetPaise ? `, ${rupees(spendPaise(tools.state, card.bill) - req.budgetPaise)} over your ${rupees(req.budgetPaise)}` : "";
         return { reply: { text: `The ${name} is already mild, so it stays. That's ${rupees(card.bill.grandTotalPaise)} all in${over}. Want it?`, suggestions: ["Yes", "Something else"] } };
       }
     }
@@ -305,9 +305,9 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
         return {
           ...first!,
           reply: {
-            text: `${heroName} has no ${kinds}, and I couldn't find a nearby kitchen with both. Shall I open the bill for the ${main.replace(/\s*\([^)]*\)/g, "")}?`,
+            text: `${heroName} has no ${kinds}, and I couldn't find a nearby kitchen with both. Would you like to order the ${main.replace(/\s*\([^)]*\)/g, "")}, or shall I suggest something else?`,
             ...(heroCard ? { options: [heroCard] } : {}),
-            suggestions: ["Yes, open the bill", "Something else"],
+            suggestions: ["Order this", "Something else"],
           },
         };
       }
@@ -371,16 +371,16 @@ function showEdited(
   const cards = edited.map((e) => quoteCard(tools, e.restaurantId, e.lines, people)).filter((c): c is OptionCard => !!c);
   if (!cards.length) return { reply: { text: "Sorry, I couldn't re-price that. Want me to look again?", suggestions: ["Something else"] } };
   const budget = req.budgetPaise;
-  const fits = budget ? cards.filter((c) => c.bill.grandTotalPaise <= budget) : cards;
+  const fits = budget ? cards.filter((c) => spendPaise(tools.state, c.bill) <= budget) : cards;
   for (const c of cards) if (!fits.includes(c)) tools.state.options.delete(c.optionId);
   if (!fits.length) {
     const c = [...cards].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;
     const q = tools.state.quotes.get(c.quoteId)!;
     tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people };
-    const over = Math.ceil((c.bill.grandTotalPaise - budget!) / 100) * 100;
+    const over = Math.ceil((spendPaise(tools.state, c.bill) - budget!) / 100) * 100;
     return {
       reply: {
-        text: `${note}That comes to ${rupees(c.bill.grandTotalPaise)} all in, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
+        text: `${note}That comes to ${priceAllIn(c.bill)}, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
         suggestions: ["Yes, show it", "No, keep it"],
       },
     };
@@ -428,6 +428,7 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
   const added: string[] = [];
   const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
   const missing: Array<{ rest: string; alt?: DishHit }> = [];
+  const already: string[] = [];
   for (const s of shown) {
     const { hit, alt } = findItem(edit.what, menu(s.quote.restaurantId));
     if (!hit) {
@@ -435,6 +436,20 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
       continue;
     }
     const lines = s.lines.map((l) => ({ ...l }));
+    // Round 29b: breads now come with the curry ("6 × Butter Naan" for 3). "Add naan" with no count, when a naan
+    // already covers the table, adds nothing: the card already has it (never 6 more on top).
+    const w = edit.what.toLowerCase().replace(/^(?:a|an|the|some|one|ek)\s+/, "").replace(/s$/, "");
+    if (hit.dish.course === "bread" && !edit.said) {
+      const covered = lines.find((l) => {
+        const d = ctx.tools.dish(l.dishId);
+        return d?.course === "bread" && (w === "bread" || d.name.toLowerCase().includes(w)) && l.qty >= tableBreadQty(d, Math.max(1, people));
+      });
+      if (covered) {
+        already.push(`${covered.qty} × ${ctx.tools.dish(covered.dishId)!.name}`);
+        edited.push({ restaurantId: s.quote.restaurantId, lines });
+        continue;
+      }
+    }
     const have = lines.find((l) => l.dishId === hit.dish.id);
     // Round 23 (0017 #2): a bread for a table with no count said is about 2 pieces a head ("add naan" for 3 is 6).
     const qty = hit.dish.course === "bread" && !edit.said && people >= 2 ? tableBreadQty(hit.dish, people) : edit.qty;
@@ -469,6 +484,10 @@ function addItem(ctx: PlanContext, shown: Shown[], menu: (rid: string) => DishHi
       },
     };
   }
+  if (already.length && !added.length) {
+    const say = () => `Already on it. Now ${already[0]}${people >= 2 ? ` for ${people}, about ${BREADS_PER_PERSON} a head` : ""}. Say a number for more.`;
+    return showEdited(ctx, edited, req, people, say, ["Cheaper", "Less spicy", "Something else"]);
+  }
   const names = [...new Set(added)];
   const addedQty = edited[0]?.lines.find((l) => ctx.tools.dish(l.dishId)?.name === names[0])?.qty ?? 1;
   if (names.length === 1 && addedQty > 1) names[0] = `${addedQty} × ${names[0]}`;
@@ -482,13 +501,17 @@ function article(what: string): string {
   return /s$/.test(w) || /^(?:dessert|bread|rice|raita)$/.test(w) ? w : /^[aeiou]/.test(w) ? `an ${w}` : `a ${w}`;
 }
 
+const COURSE_WORD: Record<string, string> = { bread: "bread", dessert: "dessert", sweet: "dessert", meetha: "dessert", drink: "drink", side: "side" };
+
 function removeItem(ctx: PlanContext, shown: Shown[], edit: { what: string }, req: ParsedRequest, people: number): EditResult | undefined {
   const w = edit.what.replace(/^(?:a|an|the|some)\s+/, "").replace(/s$/, "");
   const removed: string[] = [];
   const edited: Array<{ restaurantId: string; lines: Line[] }> = [];
   let changed = 0;
   for (const s of shown) {
-    const gone = s.quote.lines.filter((l) => l.name.toLowerCase().includes(w));
+    // Round 29: "remove the bread" (or "the sweet", "the drink") takes off that course, whatever the bread is called.
+    const course = COURSE_WORD[w];
+    const gone = s.quote.lines.filter((l) => l.name.toLowerCase().includes(w) || (!!course && ctx.tools.dishCourse(l.dishId) === course));
     if (!gone.length) {
       edited.push({ restaurantId: s.quote.restaurantId, lines: s.lines });
       continue;
@@ -648,7 +671,7 @@ function changeSpice(ctx: PlanContext, shown: Shown[], menu: (rid: string) => Di
     if (!card) continue;
     const f = cardFacts(tools, card);
     if (dir > 0 ? f.hottest <= hot && f.mildest <= mild : f.hottest >= hot) continue;
-    (budget && card.bill.grandTotalPaise > budget ? over : swapped).push(card);
+    (budget && spendPaise(tools.state, card.bill) > budget ? over : swapped).push(card);
   }
   // 2. Not enough: the same ask at other places, in the new spice window.
   let cards = swapped;
@@ -668,8 +691,8 @@ function changeSpice(ctx: PlanContext, shown: Shown[], menu: (rid: string) => Di
     const c = [...over].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0]!;
     const q = tools.state.quotes.get(c.quoteId)!;
     tools.state.pending = { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), people };
-    const gap = Math.ceil((c.bill.grandTotalPaise - budget!) / 100) * 100;
-    return { reply: { text: `${verb} comes to ${rupees(c.bill.grandTotalPaise)} all in, ${rupees(gap)} over your ${rupees(budget!)}. Want it anyway?`, suggestions: ["Yes, show it", "No, keep it"] }, signal };
+    const gap = Math.ceil((spendPaise(tools.state, c.bill) - budget!) / 100) * 100;
+    return { reply: { text: `${verb} comes to ${priceAllIn(c.bill)}, ${rupees(gap)} over your ${rupees(budget!)}. Want it anyway?`, suggestions: ["Yes, show it", "No, keep it"] }, signal };
   }
   if (!cards.length) {
     const main = shown[0]!.lines.map((l) => tools.dish(l.dishId)).find((d) => d && !SIDE.includes(d.course));
@@ -740,6 +763,9 @@ function makeCheaper(ctx: PlanContext, shown: Shown[], menu: (rid: string) => Di
   if (!ok.length) {
     tools.state.lastOptionIds = prevIds;
     tools.state.lastRequest = prevReq;
+    // Round 29 (Sahil, rule D): the cheapest stays on screen as a card, so a yes orders it.
+    const card = ((tools.state.lastCards ?? []) as OptionCard[]).filter((c) => prevIds.includes(c.optionId) && tools.state.options.has(c.optionId) && "bill" in c).sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0];
+    if (card) return { reply: { text: `That's already the cheapest way to get it near you, ${priceAllIn(card.bill)}. Want it?`, options: [card], pick: card.optionId, suggestions: ["Order this", "Something else", "Something light"] }, signal };
     return { reply: { text: `That's already the cheapest way to get it near you (${rupees(minWas)} all in).`, suggestions: ["Something else", "Something light"] }, signal };
   }
   tools.state.lastOptionIds = ok.map((o) => o.optionId);

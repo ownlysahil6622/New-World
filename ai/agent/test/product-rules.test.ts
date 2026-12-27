@@ -35,21 +35,24 @@ for (const mode of ["rules", "claude"] as const) {
     assert.match(b.reply.text, /dairy/);
   });
 
-  test(`${mode}: nothing fits -> why, plus the closest real option with its quoted total`, async () => {
+  // Round 29 (Sahil, rule D): the closest is one card on screen with one line ("Want it?"), never words alone; the
+  // budget is the food price, so the ask is ₹80 (2 × ₹70 idli fits ₹150 now).
+  test(`${mode}: nothing fits -> why, plus the closest real option as one card with its quoted total`, async () => {
     const { say, orders } = setup(mode);
-    const r = await say("cus_demo", "dinner for two under 150");
-    assert.equal(r.reply.options, undefined);
-    assert.match(r.reply.text, /Nothing fits .*under ₹150.*closest is .* ₹[\d,]+ all in/);
-    const [, closest] = moneyMentions(r.reply.text);
+    const r = await say("cus_demo", "dinner for two under 80");
+    assert.equal(r.reply.options?.length, 1, r.reply.text);
+    assert.match(r.reply.text, /(?:Nothing fits|No dish) .*under ₹80.*closest is .*₹[\d,]+ all in.* Want it\?$/i);
     const quoted = [...(orders as unknown as { _quotes: Map<string, { bill: { grandTotalPaise: number } }> })._quotes.values()].map((q) => q.bill.grandTotalPaise);
-    assert.ok(closest && quoted.includes(closest), "the closest total comes from a real quote");
-    assert.match(r.reply.suggestions?.[0] ?? "", /^Under ₹[\d,]+$/, "first chip is the change that works");
+    assert.ok(quoted.includes(r.reply.options![0]!.bill.grandTotalPaise), "the closest total comes from a real quote");
+    assert.deepEqual(r.reply.suggestions?.slice(0, 2), ["Order this", "Something else"]);
+    assert.ok(r.reply.suggestions?.some((c) => /^Under ₹[\d,]+$/.test(c)), "a chip is the change that works");
   });
 
   test(`${mode}: asked-for dish ruled out by an allergy -> says which allergy, offers the closest`, async () => {
     const { say } = setup(mode);
     const r = await say("cus_hsr", "prawns ghee roast for 2 pls");
-    assert.equal(r.reply.options, undefined);
+    // Round 29 (Sahil, rule D): the closest is one safe card.
+    assert.equal(r.reply.options?.length, 1, r.reply.text);
     assert.match(r.reply.text, /prawn dish .* shellfish/);
     assert.match(r.reply.text, /closest is/);
   });
@@ -57,8 +60,8 @@ for (const mode of ["rules", "claude"] as const) {
 
 test("the closest-alternative chip works: 'Under ₹X' refines the last request into real options", async () => {
   const { say } = setup("rules");
-  const r = await say("cus_demo", "dinner for two under 150");
-  const chip = r.reply.suggestions![0]!;
+  const r = await say("cus_demo", "dinner for two under 80");
+  const chip = r.reply.suggestions!.find((c) => /^Under ₹/.test(c))!;
   const next = await say("cus_demo", chip, r.conversationId);
   assert.ok(next.reply.options?.length, `${chip} gives options`);
 });

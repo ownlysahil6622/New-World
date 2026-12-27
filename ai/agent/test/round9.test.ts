@@ -354,7 +354,7 @@ test("took: shows once, on the first order turn; Edit -> Done re-runs with the f
   const e = await run(o, "new_any", [text("biryani for 2 under 600"), { type: "took", fields: { diet: "veg", budgetPaise: 90000, spice: 2, people: 3 } }]);
   assert.deepEqual(e.last.took?.fields, { diet: "veg", budgetPaise: 90000, spice: 2, people: 3 });
   for (const c of e.last.options ?? []) {
-    assert.ok(c.bill.grandTotalPaise <= 90000);
+    assert.ok(c.bill.itemTotalPaise <= 90000);
     for (const d of c.dishes) assert.equal(d.diet, "veg");
   }
   // A looser diet from the Edit sheet is ignored; the profile stays the floor.

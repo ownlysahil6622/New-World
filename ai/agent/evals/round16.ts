@@ -299,7 +299,9 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     const at = `@${n}`;
     const opts = rep.options ?? [];
     const display = rep.pick ? [rep.pick, ...(rep.runnerUps ?? [])] : opts.map((o) => o.optionId);
-    const orderAction = (rep.actions ?? []).some((a) => /order this/i.test(a.label)) || (rep.suggestions ?? []).some((s) => /^order this$/i.test(s));
+    // Round 29 (Sahil): "Order this" is now the offer's own yes chip (it was "Yes, open the bill"); it opens the bill,
+    // never pays. It is allowed only as that chip, with an offer open; an Order action on a card is still a fail.
+    const orderAction = (rep.actions ?? []).some((a) => /order this/i.test(a.label)) || (!rep.offer && (rep.suggestions ?? []).some((s) => /^order this$/i.test(s)));
     if (chk.advise) {
       if (!rep.pick || opts.length < 1) fail(`${at} A1 no pick: "${rep.text}"`);
       else {
@@ -318,7 +320,7 @@ export async function runR16(agent: OrderingAgent, orders: OrdersService & { _qu
     if (chk.one) {
       if (opts.length !== 1 || !rep.onePick) fail(`${at} A2 expected one pick, got ${opts.length} cards: "${rep.text}"`);
       // Round 24 (0019 #7): the first chip may be the step toward the bill.
-      if ((rep.suggestions ?? []).filter((s, k) => !(k === 0 && s === "Yes, open the bill")).join(" | ") !== ONE_CHIPS) fail(`${at} A2 chips are ${(rep.suggestions ?? []).join(" | ")}`);
+      if ((rep.suggestions ?? []).filter((s, k) => !(k === 0 && s === "Yes, open the bill") && !(k <= 1 && /^(?:Order this|Something else)$/.test(s))).join(" | ") !== ONE_CHIPS) fail(`${at} A2 chips are ${(rep.suggestions ?? []).join(" | ")}`);
       if (orderAction) fail(`${at} A2 an "Order this" chip`);
     }
     if (chk.exactly !== undefined) {

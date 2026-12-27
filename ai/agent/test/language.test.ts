@@ -182,7 +182,7 @@ test("groups: rules engine builds one cart that satisfies everyone", async () =>
   for (const o of opts) {
     const diets = o.dishes.map((d) => orders.getDish(d.dishId)!.diet);
     assert.ok(diets.includes("veg") && diets.includes("non_veg"), "both veg and non-veg on the card");
-    assert.ok(o.bill.grandTotalPaise <= 120000);
+    assert.ok(o.bill.itemTotalPaise <= 120000);
   }
 });
 
@@ -221,7 +221,7 @@ test("clarify: group with no head count -> asks how many, then keeps the rest of
   const opts = b.reply.options ?? [];
   assert.ok(opts.length >= 1, b.reply.text);
   for (const o of opts) {
-    assert.ok(o.bill.grandTotalPaise <= 150000, "budget kept");
+    assert.ok(o.bill.itemTotalPaise <= 150000, "budget kept");
     const serves = o.dishes.reduce((n, d) => n + (["bread", "drink", "side"].includes(orders.getDish(d.dishId)!.course) ? 0 : orders.getDish(d.dishId)!.serves * d.qty), 0);
     assert.ok(serves >= 4, "feeds four");
     assert.ok(o.dishes.every((d) => orders.getDish(d.dishId)!.diet === "veg"), "veg kept");

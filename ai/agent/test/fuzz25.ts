@@ -95,9 +95,14 @@ export async function fuzz25(catalogue: "fixture" | "seed", customers: string[],
           for (const l of q!.lines) assert.ok(isSafe(orders.getDish(l.dishId)!, customer, st), `unsafe ${l.name} at ${where}`);
           if (c.isUsual) continue;
           const main = orders.getDish(c.dishes[0]!.dishId);
-          const f: CardFacts = { rating: ratingOf(main, orders.getRestaurant(c.restaurant.id)?.restaurant), itemPaise: q!.lines.map((l) => l.unitPricePaise), totalPaise: c.bill.grandTotalPaise, minutes: c.eta.maxMinutes, spice: main?.spiceLevel, diets: c.dishes.map((d) => d.diet), names: [main?.name ?? c.headline, ...c.dishes.map((d) => d.name)], kind: main?.kind };
+          const f: CardFacts = { rating: ratingOf(main, orders.getRestaurant(c.restaurant.id)?.restaurant), itemPaise: q!.lines.map((l) => l.unitPricePaise), totalPaise: c.bill.grandTotalPaise, itemsTotalPaise: c.bill.itemTotalPaise, minutes: c.eta.maxMinutes, spice: main?.spiceLevel, diets: c.dishes.map((d) => d.diet), names: [main?.name ?? c.headline, ...c.dishes.map((d) => d.name)], kind: main?.kind };
           const keys = ["minRating", "exclude", "maxTotalPaise", "maxItemPaise", ...(NEAR_MISS.test(reply.text) ? [] : ["maxMinutes"])] as Array<keyof Ask>;
-          assert.deepEqual(breaks(ask, f, keys), [], `${c.headline} breaks ${JSON.stringify(ask)} at ${where}: "${reply.text}"`);
+          // Round 29 (Sahil, rule D): nothing fits, so the closest is shown as a card. It may miss a soft limit only when
+          // the line says it is the closest and names each miss plainly.
+          const closest = /\b(?:the closest is|this is the closest)\b[^?]*\bWant it\?/i.test(reply.text) && c.optionId === reply.pick;
+          const NAMED: Partial<Record<keyof Ask, RegExp>> = { minRating: /under your \d/, maxTotalPaise: /over your ₹/, maxItemPaise: /over your ₹/, maxMinutes: /later than you asked|relaxed the time limit/ };
+          const bad = breaks(ask, f, keys).filter((k) => !(closest && NAMED[k]?.test(reply.text)));
+          assert.deepEqual(bad, [], `${c.headline} breaks ${JSON.stringify(ask)} at ${where}: "${reply.text}"`);
         }
         if (reply.confirmation) {
           for (const l of reply.confirmation.lines) assert.ok(isSafe(orders.getDish(l.dishId)!, customer, st), `unsafe bill line at ${where}`);

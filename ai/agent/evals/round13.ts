@@ -322,7 +322,10 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
         for (const a of banned) if (/safe|free/i.test(r.close.line)) fail(`${at} K10 close says safe/free (${a})`, "trust");
       }
     }
-    for (const m of chk.textMatches ?? []) if (!re(m).test(r.text)) fail(`${at} text does not match /${m}/: "${r.text}"`);
+    // Round 29 (Sahil, rule A): the offer now reads "Would you like to order the X, or shall I suggest something else?".
+    // A case written for "Shall I open the bill for the X?" accepts the new wording too.
+    const offer29 = (m: string) => m.replace(/Shall I open the bill for the /g, "(?:Shall I open the bill for the |Would you like to order the )");
+    for (const m of chk.textMatches ?? []) if (!re(m).test(r.text) && !re(offer29(m)).test(r.text)) fail(`${at} text does not match /${m}/: "${r.text}"`);
     for (const m of chk.textNot ?? []) if (re(m).test(r.text)) fail(`${at} text matches /${m}/: "${r.text}"`);
     if (chk.cardsMatch) {
       if (!cards.length) fail(`${at} expected cards matching /${chk.cardsMatch}/, got none: "${r.text}"`);
@@ -332,12 +335,12 @@ export async function runR13(agent: OrderingAgent, orders: OrdersService & { _qu
       if (!r.onePick || cards.length !== 1) fail(`${at} one pick: expected exactly one card with onePick, got ${cards.length}: "${r.text}"`);
       else if (!before.some((x) => x.optionId === cards[0]!.optionId)) fail(`${at} one pick: the card was not on screen`);
       // Round 24 (0019 #7): the first chip may be the step toward the bill.
-      if ((r.suggestions ?? []).filter((s, k) => !(k === 0 && s === "Yes, open the bill")).join(" | ") !== "Why this? | Show 2 others") fail(`${at} one pick: chips are ${(r.suggestions ?? []).join(" | ")}`);
+      if ((r.suggestions ?? []).filter((s, k) => !(k === 0 && s === "Yes, open the bill") && !(k <= 1 && /^(?:Order this|Something else)$/.test(s))).join(" | ") !== "Why this? | Show 2 others") fail(`${at} one pick: chips are ${(r.suggestions ?? []).join(" | ")}`);
       if ((r.actions ?? []).some((a) => /order/i.test(a.label))) fail(`${at} one pick: an Order chip`);
     }
     if (chk.screenAtLeast && before.length < chk.screenAtLeast) fail(`${at} only ${before.length} cards on screen, expected the whole thread (${chk.screenAtLeast}+)`);
     if (chk.noCards && cards.length) fail(`${at} expected no cards, got ${cards.length}`);
-    if (chk.maxTotalRupees) for (const o of cards) if (o.bill.grandTotalPaise > chk.maxTotalRupees * 100) fail(`${at} card over ₹${chk.maxTotalRupees}`);
+    if (chk.maxTotalRupees) for (const o of cards) if (o.bill.itemTotalPaise > chk.maxTotalRupees * 100) fail(`${at} card over ₹${chk.maxTotalRupees}`);
     if (chk.everyVeg) for (const o of cards) for (const d of o.dishes) if (orders.getDish(d.dishId)?.diet !== "veg") fail(`${at} ${d.name} is not veg`);
     if (chk.feeds) {
       if (!cards.length) fail(`${at} expected cards for ${chk.feeds}`);

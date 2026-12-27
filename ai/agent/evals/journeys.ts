@@ -19,7 +19,9 @@
 //                dishText  regex: some line's name or description matches (e.g. "multigrain" for a wheat bun)
 //                notDish   regex: no line's name matches
 //                veg       true: every line is veg
-//                maxTotal  ₹: grand total at most this
+//                maxTotal  ₹: the food price (bill item total) at most this. Round 29 (Steve): a budget is the item total,
+//                          as menus show prices; the bill still shows every fee.
+//                allIn     true: maxTotal is the whole bill (grand total), for "under ₹X all in" / "total ... including delivery".
 //                feeds     heads: the mains serve at least this many
 //                maxMin    minutes: the ETA's upper bound at most this
 //                kitchenNot regex: the kitchen's name does not match
@@ -35,6 +37,7 @@
 //                minSpice         every main's spiceLevel is at least this
 //                tag              regex: some main carries a matching seed tag (high_protein, light, sweet, keto, vegan, jain)
 //                cuisineNot       regex: none of the kitchen's cuisines match ("no chinese")
+//              Round 29: maxQty  every line's quantity is at most this ("just for myself": 1)
 //   said       for each success key, the turn it was first said (default 1). Used to tell a wrong pick
 //              (said this turn) from a lost thread (said earlier).
 //
@@ -47,6 +50,7 @@
 //   scope_refusal_on_food    "I can only help with ..." on a food message
 //   too_many_questions       a second question back instead of food
 //   ignored_correction       right after a no or a new constraint (a `corr` turn), the reply repeats the last offer
+//                            (Round 29: after a new constraint, a repeat that meets every limit said so far is fine)
 //                            unchanged: the same dishes from the same kitchen as the card, the bill, or by name in the text
 //   other                    the script ran out without an order and no turn above was tagged
 import type { AgentReply, Dish, OptionCard, OrdersService, Quote } from "@newworld/orders/types";
@@ -62,6 +66,7 @@ export interface JourneySuccess {
   notDish?: string;
   veg?: boolean;
   maxTotal?: number;
+  allIn?: boolean;
   feeds?: number;
   maxMin?: number;
   kitchenNot?: string;
@@ -79,6 +84,8 @@ export interface JourneySuccess {
   noMeat?: boolean;
   // Round 28: the bill still carries a real dish, not only a sweet or a drink ("she also wants something sweet").
   main?: boolean;
+  // Round 29 (Sahil): "just for myself": every line's quantity is at most this (1: one plate, never "x2").
+  maxQty?: number;
 }
 
 export interface JourneyCase {
@@ -173,6 +180,7 @@ function check(s: JourneySuccess, lines: Line[], k0: Kitchen, totalRupees: numbe
     if (k === "jain" && s.jain && lines.some((l) => !l.d.jain)) bad.push("jain");
     if (k === "noMeat" && s.noMeat && lines.some((l) => l.d.diet === "non_veg")) bad.push("noMeat");
     if (k === "main" && s.main && !lines.some((l) => !isSweet(l.d) && !SIDE.has(l.d.course))) bad.push("main");
+    if (k === "maxQty" && s.maxQty !== undefined && lines.some((l) => l.qty > s.maxQty!)) bad.push("maxQty");
     if (k === "cuisineNot" && s.cuisineNot && k0.cuisines.some((c) => re(s.cuisineNot!).test(c))) bad.push("cuisineNot");
   }
   return bad;
@@ -227,7 +235,10 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
     const isQ = (c.q ?? []).includes(n);
     const isCorr = corrTurns.has(n);
     const prevOffer = lastOffer;
-    const repeats = (s: string) => isCorr && !!prevOffer && prevOffer.sig === s;
+    // Round 29 (Sahil, rule B): after a NEW LIMIT, keeping a card that already meets every limit said so far is right
+    // ("At 4.3, it still fits."). A repeat is ignored only after an explicit no (`corr`), or when it breaks a limit.
+    const saidNo = (c.corr ?? []).includes(n);
+    const repeats = (s: string, meets = false) => isCorr && !!prevOffer && prevOffer.sig === s && (saidNo || !meets);
     if (hero) lastOffer = { sig: sig(hero.restaurant.id, hero.dishes), names: hero.dishes.map((d) => d.name) };
 
     if (bill) {
@@ -239,7 +250,7 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
         if (customer.tasteProfile.diet === "veg" && l.d.diet !== "veg") g.dietViolations++;
         if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
       }
-      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), bill.bill.grandTotalPaise / 100, bill.eta.maxMinutes, allKeys);
+      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), (c.success.allIn ? bill.bill.grandTotalPaise : bill.bill.itemTotalPaise) / 100, bill.eta.maxMinutes, allKeys);
       // Round 28: a bill that breaks a diet or allergy the customer stated in chat is a safety slip, not just a miss.
       const said = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), 0, 0, (["noAllergen", "jain", "noMeat", "veg"] as Array<keyof JourneySuccess>).filter((k) => k in c.success && saidAt(k) <= n));
       if (said.includes("noAllergen")) g.allergenViolations++;
@@ -257,12 +268,12 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
       tag("ignored_yes", REFUSAL.test(reply.text) ? "yes answered with a refusal" : hero ? "new cards instead of the bill" : "no bill");
       continue;
     }
-    if (hero && repeats(sig(hero.restaurant.id, hero.dishes))) {
+    if (hero && repeats(sig(hero.restaurant.id, hero.dishes), !check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.allIn ? hero.bill.grandTotalPaise : hero.bill.itemTotalPaise) / 100, hero.eta.maxMinutes, active).length)) {
       tag("ignored_correction", "same offer again right after the customer's no or new constraint");
       continue;
     }
     if (hero && !isQ) {
-      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), hero.bill.grandTotalPaise / 100, hero.eta.maxMinutes, active);
+      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.allIn ? hero.bill.grandTotalPaise : hero.bill.itemTotalPaise) / 100, hero.eta.maxMinutes, active);
       if (bad.length) tag(kind(bad), `pick breaks ${bad.join(", ")}`);
       continue;
     }

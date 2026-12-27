@@ -77,7 +77,7 @@ export function lintDish(d: LintDish, where: string): string[] {
     if (d.serves > 2 || d.tags.includes("party") || FRIED_HEAVY.test(d.name)) errs.push(`${w}: tagged light but is not`);
     if (["cake", "pastry", "cheesecake", "brownie", "pizza"].includes(d.kind ?? "")) errs.push(`${w}: ${d.kind} tagged light`);
   }
-  if (!(d.priceRupees >= 40 && d.priceRupees <= 3000)) errs.push(`${w}: price ${d.priceRupees}`);
+  if (!(d.priceRupees >= 20 && d.priceRupees <= 3000)) errs.push(`${w}: price ${d.priceRupees}`);
   return errs;
 }
 

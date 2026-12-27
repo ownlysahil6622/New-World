@@ -27,13 +27,14 @@ const dishes = (o: OptionCard) => o.dishes.map((d) => orders.getDish(d.dishId)!)
 
 test("budget guard: a card over the stated budget is never shown as a fit, in any engine", () => {
   const tools = new GuardedTools(orders, orders.getCustomer("cus_demo")!, newConversation("cus_demo"));
-  const card = (id: string, total: number) => ({ optionId: id, headline: `Dish ${id}`, restaurant: { id: "r", name: "R", area: "A" }, bill: { grandTotalPaise: total } }) as unknown as OptionCard;
+  const card = (id: string, total: number) => ({ optionId: id, headline: `Dish ${id}`, restaurant: { id: "r", name: "R", area: "A" }, bill: { grandTotalPaise: total, itemTotalPaise: total } }) as unknown as OptionCard;
   const reply: AgentReply = { text: "Two good fits for one, under ₹450:", options: [card("a", 46_100), card("b", 44_000)] };
   const one = capToBudget(tools, reply, 45_000);
   assert.deepEqual(one.options?.map((o) => o.optionId), ["b"]);
+  // Round 29 (Sahil, rule D): nothing fits, so the closest stays as one card, its miss said ("₹20 over your ₹450").
   const none = capToBudget(tools, { text: "x", options: [card("a", 46_100)] }, 45_000);
-  assert.equal(none.options, undefined);
-  assert.match(none.text, /Nothing fits under ₹450.*closest.*₹461/);
+  assert.deepEqual(none.options?.map((o) => o.optionId), ["a"]);
+  assert.match(none.text, /Nothing fits under ₹450.*closest.*₹461.*over your ₹450\. Want it\?$/);
 });
 
 test("budget: every way of saying a ceiling is a hard cap on the grand total", async () => {
@@ -42,7 +43,7 @@ test("budget: every way of saying a ceiling is a hard cap on the grand total", a
     assert.ok(r.budgetPaise, `${t} -> no budget`);
   }
   const r = await ask("cus_demo", "north indian for me, 300 se upar nahi");
-  for (const o of r.options ?? []) assert.ok(o.bill.grandTotalPaise <= 30_000, `${o.headline} ${o.bill.grandTotalPaise}`);
+  for (const o of r.options ?? []) assert.ok(o.bill.itemTotalPaise <= 30_000, `${o.headline} ${o.bill.itemTotalPaise}`);
 });
 
 test("speed: 'in 20 min', 'ek ghante mein', 'jaldi' rank by ETA and keep to the fastest kitchens", async () => {

@@ -171,9 +171,9 @@ test("fix 8: acknowledgements read right (no 'Coffee idli', 'Penne pizzas', 'Pon
 
 test("fix 9: standing notes are said once per chat and kept short", async () => {
   const [a, b] = await chat("cus_demo2", "burger", "pizza");
-  assert.match(a.text, /every fee is included/);
+  assert.match(a.text, /all in\)/); // Round 29: the fee promise is folded into the price
   assert.doesNotMatch(a.text, /Prices are all in/);
-  assert.doesNotMatch(b.text, /every fee is included|Left out anything/);
+  assert.doesNotMatch(b.text, /every fee is included|all in\)|Left out anything/);
   assert.ok(a.text.split(/\s+/).length <= 45, `${a.text.split(/\s+/).length} words: ${a.text}`);
 });
 
@@ -358,10 +358,13 @@ test("A: a sweet asked after rajma keeps the rajma, and a yes ('haan sahi hai') 
 test("A: when the kitchen has no sweets, one plain line offers both from one kitchen, or keeps the first dish open", async () => {
   for (const [opener, say] of [["veg pizza", "kuch meetha bhi"], ["momos", "also a dessert"]] as const) {
     const [, b, c] = await chat("cus_demo", opener, say, "haan");
-    if (/has no sweets\. .+ has the .+\. Want both from there\?$/.test(b.text)) {
+    // Round 29: the recategorised menu gives some momo kitchens a sweet (Khapse): then it is simply added.
+    if (/^Added /.test(b.text)) {
+      assert.ok(lineNames(c).length >= 2, `${opener}: ${lineNames(c)}`);
+    } else if (/has no sweets\. .+ has the .+\. Want both from there\?$/.test(b.text)) {
       assert.ok(lineNames(c).length >= 2 && lineNames(c).some((n) => !isSide(n)), `${opener}: ${lineNames(c)}`);
     } else {
-      assert.match(b.text, /has no sweets, and I couldn't find a nearby kitchen with both\. Shall I open the bill for/, b.text);
+      assert.match(b.text, /has no sweets, and I couldn't find a nearby kitchen with both\. Would you like to order/, b.text);
       assert.ok(lineNames(c).length >= 1, `${opener}: the first dish stays on offer`);
     }
   }
@@ -374,8 +377,10 @@ test("live: the named dishes are never swapped for others to meet a budget; the 
     const [a] = await chat(cus, "paneer butter masala aur 2 naan, 2 log, 500 ke andar");
     const names = cardNames(a);
     assert.ok(names.length && (a.options ?? []).every((o: any) => o.dishes.some((d: any) => /paneer butter masala/i.test(d.name))), `${cus}: ${names}`);
-    assert.ok((a.options ?? []).every((o: any) => o.bill.grandTotalPaise <= 50000), "under budget");
-    assert.match(a.text, /for two is ₹[\d,]+ at the cheapest, ₹[\d,]+ over ₹500\. One masala with 2 naan to share is ₹[\d,]+\./);
+    assert.ok((a.options ?? []).every((o: any) => o.bill.itemTotalPaise <= 50000), "under budget");
+    // Round 29 (real prices, budget = food total): where the masala for two now fits under ₹500, it is simply offered.
+    if (/\bover ₹500\b/.test(a.text)) assert.match(a.text, /for two is ₹[\d,]+ at the cheapest, ₹[\d,]+ over ₹500\. One masala with 2 naan to share is ₹[\d,]+\./);
+    else assert.match(a.text, /for two\b|for 2\b/, a.text);
   }
 });
 
@@ -445,7 +450,7 @@ test("Carmack 3: a yes to 'Add X instead?' keeps the stated budget", async () =>
   const [, b, c, d] = await chat("cus_demo2", "paneer tikka under 400", "sath mein ek coke", "ok", "something else");
   if (/instead\?/.test(b.text)) {
     void c;
-    for (const o of d.options ?? []) assert.ok(o.bill.grandTotalPaise <= 40000, `${o.headline} ${o.bill.grandTotalPaise}`);
+    for (const o of d.options ?? []) assert.ok(o.bill.itemTotalPaise <= 40000, `${o.headline} ${o.bill.itemTotalPaise}`);
   }
 });
 

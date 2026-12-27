@@ -194,7 +194,7 @@ function positionTurn(ctx: PlanContext, raw: string, screen: OptionCard[]): Turn
     r20(tools.state).billOffer = { optionId: card.optionId, turn: talk(tools.state).turns ?? 0 };
     const why = card.reasons?.length ? card.reasons.slice(0, 2).map((r) => `${r.claim.toLowerCase()} (${r.evidence})`).join(", ") : `${rupees(card.bill.grandTotalPaise)} all in, up to ${card.eta.maxMinutes} min`;
     const vs = other && card.optionId !== hero.optionId ? ` I put the ${nameOf(tools, hero)} first: ${hero.reasons?.[0] ? `${hero.reasons[0].claim.toLowerCase()} (${hero.reasons[0].evidence})` : "it fit your ask best"}.` : "";
-    return { reply: { text: `No reason not to: the ${name} is ${why}.${vs} Shall I open the bill for it?`, highlight: card.optionId, suggestions: ["Yes, order it", "Show others"] } };
+    return { reply: { text: `No reason not to: the ${name} is ${why}.${vs} Would you like to order it, or shall I suggest something else?`, highlight: card.optionId, suggestions: ["Order this", "Something else"] } };
   }
   if (ask && other) return { reply: { text: contrast(tools, card, other, ask), highlight: card.optionId, suggestions: ["Order that one", "Why this?", "Show more"] } };
   // "what was that first spicy one again?", "tell me about the second one": that card, named. Anything else

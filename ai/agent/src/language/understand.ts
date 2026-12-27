@@ -300,7 +300,8 @@ function exactItems(words: string, lang: LanguageContext): Array<{ name: string;
       if (!/^\d{1,2}$/.test(toks[i]!) || used[i + 1]) continue;
       const j = toks[i + 1] === "x" ? i + 2 : i + 1;
       const w = toks[j];
-      if (!w || used[j] || !menuWords.has(w)) continue;
+      // Round 29: "ek plate", "2 portions" count servings of the dish named, never a dish called "Plate".
+      if (!w || used[j] || !menuWords.has(w) || /^(?:plates?|portions?|servings?|pieces?|pcs|nos)$/.test(w)) continue;
       used[j] = true;
       found.push({ name: w, qty: Number(toks[i]), at: j, partial: true });
     }
@@ -559,9 +560,15 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   // Round 22: a dish name is read from the words as typed too ("Kanda Bhaji Burger": canonicalising made it
   // "pyaaz bhaji burger", which no menu has).
   let exact = exactItems(words, lang);
-  if (!exact.length && lang.dishNames?.length) {
+  if (lang.dishNames?.length) {
     const typed = raw.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-    if (typed !== words) exact = exactItems(typed, lang);
+    // Round 29: the typed words win when they name more of a dish ("rajma chawal" is the Rajma Chawal on the menu;
+    // canonicalised, "rajma rice", it only matched a dish called "Rajma").
+    const covered = (xs: typeof exact) => xs.reduce((n, e) => n + (e.partial ? 0 : e.name.split(" ").length), 0);
+    if (typed !== words) {
+      const asTyped = exactItems(typed, lang);
+      if (!exact.length || covered(asTyped) > covered(exact)) exact = asTyped;
+    }
   }
   if (exact.length >= 2 || exact.some((e) => e.qty !== undefined)) out.exact = exact;
   else if (exact.length === 1 && exact[0]!.name.includes(" ") && !excluded.some((k) => exact[0]!.name.includes(k))) out.named = [exact[0]!.name];

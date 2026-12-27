@@ -700,7 +700,8 @@ export function threadReply(ctx: RouterCtx, raw: string, focus?: ChatFocus): Age
       return words.every((w) => hay.includes(` ${w}`));
     });
     if (focusCard && hits.includes(focusCard)) return closeOnCard(ctx, focusCard, "pronoun");
-    if (hits.length === 1) return closeOnCard(ctx, hits[0]!, "pronoun");
+    // Round 29: "the paneer one" picks that card by its word: it comes up again as the one card, so the pick is in view.
+    if (hits.length === 1) return showCard(closeOnCard(ctx, hits[0]!, "pronoun"), hits[0]!);
     if (hits.length > 1) {
       const few = hits.slice(0, 3);
       return {
@@ -726,6 +727,10 @@ export function threadReply(ctx: RouterCtx, raw: string, focus?: ChatFocus): Age
 // ---------------------------------------------------------------------------
 // Intents
 // ---------------------------------------------------------------------------
+
+function showCard(r: AgentReply | undefined, card: OptionCard): AgentReply | undefined {
+  return r && !r.options?.length ? { ...r, options: [card], pick: card.optionId, runnerUps: [] } : r;
+}
 
 function closeOnCard(ctx: PlanContext, card: OptionCard, why: FocusWhy, lead?: string): AgentReply | undefined {
   const d = mainDish(ctx.tools, card);

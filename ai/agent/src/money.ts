@@ -18,7 +18,7 @@ export function moneyAsk(raw: string): MoneyKind | undefined {
   if (/\bper (?:person|head|plate|pax)\b|\beach (?:person|of us)\b|\ba head\b|\bhar (?:ek|aadmi|banda)\b/.test(t)) return undefined;
   if (/\b(?:cash|cod|cash on delivery|pay on delivery|card|credit card|debit card|net ?banking|wallet)\b/.test(t) && /\b(?:pay|accept|take|can i|do you|is there|option|allowed|available|by|with|using)\b/.test(t)) return /\bcash|cod\b|on delivery/.test(t) ? "cash" : "methods";
   if (/\b(?:how can i pay|payment (?:options|methods|modes)|ways to pay|how do i pay|what payment)\b/.test(t)) return "methods";
-  if (/\b(?:is|will) (?:the |this |that |my )?(?:bill|total|price|amount) (?:final|fixed|the final|change|go up|all in)\b|\bany (?:hidden|extra) (?:charges?|fees?|costs?)\b|\bfinal (?:bill|amount|price|total)\b|\bwill (?:you|it) charge (?:more|extra)\b|\banything (?:else|extra) (?:to pay|added)\b/.test(t)) return "final";
+  if (/\b(?:is|will) (?:the |this |that |my )?(?:bill|total|price|amount) (?:final|fixed|the final|change|go up|all in)\b|\bany (?:hidden|extra) (?:charges?|fees?|costs?)\b|(?<!\d\s?)\bfinal (?:bill|amount|price|total)\b(?! (?:of |is |under |below |upto |up to )?(?:rs\.? ?|₹)?\d)|\bwill (?:you|it) charge (?:more|extra)\b|\banything (?:else|extra) (?:to pay|added)\b/.test(t)) return "final";
   const q = /\?/.test(raw) || /^ (?:how much|what|whats|what s|is there|are there|any|tell me|kitna|kitne)\b/.test(t);
   if (q && /\b(?:delivery (?:fee|charge|charges|cost)|fees?|charges?|packaging|packing|platform fee|tax|taxes|gst)\b/.test(t)) return "fee";
   if (q && /\b(?:total|grand total|bill|how much (?:is it|is this|will it be|in total|altogether|all in)|kitna hua|total kitna)\b/.test(t)) return "total";

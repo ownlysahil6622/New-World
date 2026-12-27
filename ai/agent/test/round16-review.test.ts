@@ -125,7 +125,8 @@ test("cheapest and budget asks are untouched by the trust swap", async () => {
   assert.equal(totals[0], Math.min(...totals), `the cheapest leads: ${totals}`);
   const under = await talk().say("burger under 250");
   assert.ok((under.options ?? []).length > 0);
-  for (const o of under.options ?? []) assert.ok(total(o) <= 25000, `${o.headline} ₹${total(o) / 100} is within the budget`);
+  // Round 29 (Steve): a budget is the food price (item total).
+  for (const o of under.options ?? []) assert.ok(o.bill.itemTotalPaise <= 25000, `${o.headline} ₹${o.bill.itemTotalPaise / 100} is within the budget`);
 });
 
 test("one pick after one pick says it is the same pick, and never repeats its sentence", async () => {

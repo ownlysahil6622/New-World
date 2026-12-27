@@ -12,7 +12,7 @@ export interface State24 {
   turn?: number;
   /** The clear pick on screen after the last reply: the hero, the single card, or the card the reply was about. */
   pick?: { optionId: string; name: string; turn: number };
-  /** The last offer we made in words ("Shall I open the bill for X?"). A yes next turn does it. */
+  /** The last offer we made in words ("Would you like to order the X, or shall I suggest something else?"). A yes next turn does it. */
   offer?: { kind: "bill"; optionId: string; turn: number };
   /** The last closing question said, so it is never said twice in a row for the same pick. */
   lastOffer?: { line: string; turn: number };
@@ -40,7 +40,7 @@ export function s24(state: ConversationState): State24 {
 const YES_WORDS = new Set(
   (
     // yes and agreement
-    "yes yess yesss yeah yea yeh yep yup ya yah haan haa han hanji ji ok okay okey okk okie k kk sure surely fine alright alrighty allright " +
+    "yes yess yesss yeah yea yeh yep yup ya yah ha haan haa han hanji ji ok okay okey okk okie k kk sure surely fine alright alrighty allright " +
     "cool great perfect good nice awesome lovely superb brilliant excellent fab fantastic amazing done deal right correct exactly absolutely definitely " +
     "totally course works work working sounds sound looks look seems seem better best tasty yummy " +
     // pointing at the pick
@@ -62,7 +62,7 @@ const YES_WORDS = new Set(
 );
 
 /** At least one of these must be in the line: a pure filler line ("hmm", "the") is not a yes. */
-const YES_CORE = /\b(?:yes+|yeah|yea|yeh|yep|yup|ya|yah|haan|haa|han|hanji|ji|ok|okay|okey|okk|okie|k|kk|sure|surely|fine|alright|alrighty|allright|cool|great|perfect|good|nice|awesome|lovely|done|deal|right|correct|exactly|absolutely|definitely|works?|sounds?|looks?|better|order|book|place|get|buy|take|grab|confirm|proceed|go ahead|le lo|lelo|karo|kar|kardo|dedo|mangwa\w*|mangao|bhej\w*|chalo|chalega|chalegi|sari|seri|houdu|sahi|badhiya|badiya|theek|thik|that|this|wala|wali|yehi|yahi|open (?:it|the bill|bill)|bill|send it|ship it|do it|go for it|go on|go with|thatll|will do)\b/;
+const YES_CORE = /\b(?:yes+|yeah|yea|yeh|yep|yup|ya|yah|ha|haan|haa|han|hanji|ji|ok|okay|okey|okk|okie|k|kk|sure|surely|fine|alright|alrighty|allright|cool|great|perfect|good|nice|awesome|lovely|done|deal|right|correct|exactly|absolutely|definitely|works?|sounds?|looks?|better|order|book|place|get|buy|take|grab|confirm|proceed|go ahead|le lo|lelo|karo|kar|kardo|dedo|mangwa\w*|mangao|bhej\w*|chalo|chalega|chalegi|sari|seri|houdu|sahi|badhiya|badiya|theek|thik|that|this|wala|wali|yehi|yahi|open (?:it|the bill|bill)|bill|send it|ship it|do it|go for it|go on|go with|thatll|will do)\b/;
 
 /** Never a yes: a no, a change, a question, or "more". */
 const NOT_YES = /\b(?:no|nah|nahi|nahin|nope|not|don t|dont|wait|cancel|stop|else|other|others|another|different|instead|change|more|less|but|cheaper|spicier|milder|why|what|which|how|kya|kaun|kitna|show|first|second|third|last)\b/;
@@ -81,6 +81,8 @@ export function isAffirm(raw: string): boolean {
   // "open" is only the step when it opens the bill or the pick ("is it open" is a question).
   if (/\bopen\b(?! (?:it|the bill|bill|that|this))/.test(t)) return false;
   if (!t || t.length > 80) return false;
+  // Laughter is not a yes: "ha ha", "hahaha", "haha ok" ("ha" alone, "ha bhai", "ha thik" are).
+  if (/\bha(?:[\s,.!-]+ha)+\b|\b(?:ha){2,}h?\b/i.test(raw) || /\b(?:ha){2,}h?\b/.test(t)) return false;
   if (NOT_YES.test(t) || !YES_CORE.test(t)) return false;
   return t.split(" ").every((w) => YES_WORDS.has(w));
 }
@@ -206,12 +208,19 @@ export function yesCard(tools: GuardedTools, current: () => OptionCard | undefin
 // After every reply: the pick, the closing offer, the forward chip (changes 1 and 7)
 // ---------------------------------------------------------------------------
 
-/** The bill offer, said once at the end of a reply with a clear pick. */
+/**
+ * The offer, said once at the end of a reply with a clear pick. Round 29 (Sahil): never pushy. It asks, and leaves
+ * the other way open ("Would you like to order the X, or shall I suggest something else?"). A yes still opens the bill.
+ */
 export function offerLine(name: string): string {
-  return `Shall I open the bill for ${/^(?:the|a|an) /i.test(name) ? name : `the ${name}`}?`;
+  return `Would you like to order ${/^(?:the|a|an) /i.test(name) ? name : `the ${name}`}, or shall I suggest something else?`;
 }
 
-export const FORWARD_CHIP = "Yes, open the bill";
+/** Round 29: the offer's two chips. "Order this" is the yes; "Something else" asks for another pick. */
+export const FORWARD_CHIP = "Order this";
+export const OTHER_CHIP = "Something else";
+/** Round 29: the old forward chip, still read as a yes (saved conversations, older apps). */
+const OLD_CHIP = /^(?:Yes, (?:open the bill|order it)|Order (?:this|it|that one)|Something else)$/i;
 
 export interface Close24 {
   /** The card that is the clear pick of this reply (hero, single card, or the card it was about). */
@@ -227,7 +236,7 @@ export interface Close24 {
 }
 
 /**
- * Round 24: end a reply that has a clear pick with one closing question ("Shall I open the bill for X?"),
+ * Round 24: end a reply that has a clear pick with one closing question ("Would you like to order the X, or shall I suggest something else?"),
  * record the offer so the yes does it, and lead the chips with the step toward the bill.
  * Not on a bill, a pay step, a question with options, a comparison, a "more" batch, or a reply already asking.
  */
@@ -252,17 +261,26 @@ export function closeReply(state: ConversationState, reply: AgentReply, close: C
   // A "more" batch: its lead card is the pick, and the offer stands on it (chip and field; the words stay the batch's).
   if (reply.more) {
     st.offer = { kind: "bill", optionId: card.optionId, turn };
-    const chips = [FORWARD_CHIP, ...(reply.suggestions ?? []).filter((x) => x !== FORWARD_CHIP)].slice(0, 4);
+    const chips = [FORWARD_CHIP, OTHER_CHIP, ...(reply.suggestions ?? []).filter((x) => !OLD_CHIP.test(x))].slice(0, 4);
     return { ...reply, suggestions: chips, offer: { kind: "bill", optionId: card.optionId, question: offerLine(name) } };
   }
+  // "… Want it? Left out anything with peanuts." ends on the question: the allergy line goes first.
+  const moved = /^(.*\bWant it\?)\s+((?:Left out anything with [^.]+\.\s*)+)$/s.exec(reply.text);
+  if (moved) reply = { ...reply, text: `${moved[1]!.replace(/\s*Want it\?$/, "")} ${moved[2]!.trim()} Want it?` };
   const asking = /\?\s*$/.test(reply.text);
+  // Round 29 (Sahil, rule D): "The closest is X … Want it?" is the offer itself: its chips lead, and a yes orders it.
+  if (asking && /\bWant it\?\s*$/.test(reply.text) && reply.pick === card.optionId) {
+    st.offer = { kind: "bill", optionId: card.optionId, turn };
+    const chips = [FORWARD_CHIP, OTHER_CHIP, ...(reply.suggestions ?? []).filter((s) => !OLD_CHIP.test(s))].slice(0, 4);
+    return { ...reply, suggestions: chips, offer: { kind: "bill", optionId: card.optionId, question: "Want it?" } };
+  }
   // A dish answer stays the answer (short, word for word); the pick still stands for the yes.
   if (asking || reply.answer || close.quiet) return reply;
   const line = offerLine(name);
   // "Tap to order, or say "order it"." says the same thing as the offer: the offer replaces it.
   reply = { ...reply, text: reply.text.replace(/\s*Tap (?:one |it )?to order(?:, or say "order it")?\.\s*$/, "").replace(/\s*Tap (?:one |it )?to order(?:, or say "order it")?\.(?=\s)/, "") };
   // Said once per pick: the same offer twice in a row is a repeated sentence (R5). The yes still works.
-  const chips = [FORWARD_CHIP, ...(reply.suggestions ?? []).filter((s) => !/^(?:Yes, (?:open the bill|order it)|Order (?:this|it|that one))$/i.test(s))].slice(0, 4);
+  const chips = [FORWARD_CHIP, OTHER_CHIP, ...(reply.suggestions ?? []).filter((s) => !OLD_CHIP.test(s))].slice(0, 4);
   st.offer = { kind: "bill", optionId: card.optionId, turn };
   if (st.lastOffer?.line === line && st.lastOffer.turn === turn - 1) {
     // Still on the table from last turn: not said again (R5), but the chip and the offer stand. The empty question
@@ -283,7 +301,11 @@ function spokenClose(spoken: string, name: string, line: string): string {
   const base = spoken.replace(CLOSERS, "");
   // Already asking something ("Same again?"): that question is the offer; never two questions.
   if (/\?\s*$/.test(base)) return base;
-  return `${base} ${name.length > 40 ? "Shall I open the bill for it?" : line}`;
+  // Spoken stays short (220 characters): the full question, then a shorter one, then the shortest.
+  for (const q of [name.length > 40 ? "" : line, "Would you like to order it, or shall I suggest something else?", "Would you like to order it?"]) {
+    if (q && `${base} ${q}`.length <= 220) return `${base} ${q}`;
+  }
+  return `${base} Want it?`;
 }
 
 /**
@@ -392,7 +414,7 @@ export function recoverReply(name: string, food: string | undefined, optionId: s
   const f = food && !/^(?:picks?|options?|food|it)$/i.test(food) ? food.replace(/ picks?$/, "") : "";
   const more = f ? `Show 3 more ${/s$/.test(f) ? f : `${f}s`}` : "Show 3 more";
   const the = /^(?:the|a|an) /i.test(name) ? name : `the ${name}`;
-  const line = `${f ? `Still on ${food}: shall I open the bill for ${the}` : `Let's stay with ${the}. Shall I open the bill for it`}, or ${more.charAt(0).toLowerCase()}${more.slice(1)}?`;
+  const line = `${f ? `Still on ${food}: would you like to order ${the}` : `Let's stay with ${the}. Would you like to order it`}, or shall I ${more.charAt(0).toLowerCase()}${more.slice(1)}?`;
   return { text: line, highlight: optionId, suggestions: [FORWARD_CHIP, more] };
 }
 

@@ -1,0 +1,1309 @@
+{
+ "version": 1,
+ "doc": "docs/design/0022-price-brackets.md",
+ "city": "Koramangala, Bengaluru",
+ "year": 2026,
+ "currency": "INR",
+ "basis": "Menu (item) price in whole rupees, before fees and GST, for one portion as sold (serves: 1) unless an overlay matches.",
+ "keys": "Category id = dish.kind in the seed and generated menu. Overlays match on course/serves and override the kind band.",
+ "aovTargetRupees": 200,
+ "bandShare": 0.7,
+ "rules": [
+  "70% of a category's single-serve dishes sit in [bandLow, bandHigh]; none below floor or above ceiling.",
+  "Apply modifiers in order: protein add, then size/serves mult, then premiumKitchen mult; clamp to [floor, ceiling] for serves 1.",
+  "Prices end in 9 at ₹49 and above (49, 79, 149, 199); below ₹49, whole tens are fine.",
+  "Within one kitchen: veg < egg < chicken < mutton/seafood for the same dish; for-two < 2x single.",
+  "Kind 'other' (11k dishes) must be re-tagged to a real kind before pricing; until then price mains like 'curry', sides like 'raita' at ₹40-89."
+ ],
+ "fees": {
+  "source": "services/orders/src/pricing.ts",
+  "deliveryUpTo3km": 25,
+  "perExtraKm": 8,
+  "platformFee": 0,
+  "gstFoodPct": 5,
+  "gstDeliveryPct": 18,
+  "packagingRecommended": {
+   "single-box items (burger, roll, dosa, sandwich, momos, drinks)": [
+    5,
+    10
+   ],
+   "curry, biryani, thali, noodles, fried rice": [
+    15,
+    20
+   ],
+   "family packs": [
+    25,
+    30
+   ]
+  },
+  "packagingRule": "Packaging never above 10% of the cheapest main on the menu; per-restaurant today (₹5-30, median ₹15).",
+  "example": {
+   "burger": 160,
+   "packaging": 10,
+   "delivery": 25,
+   "gstFood": 9,
+   "gstDelivery": 5,
+   "allIn": 209
+  }
+ },
+ "categories": {
+  "burger": {
+   "label": "Burgers",
+   "floor": 49,
+   "bandLow": 100,
+   "bandHigh": 220,
+   "ceiling": 500,
+   "bandShare": 0.7,
+   "modifiers": {
+    "aloo/veg patty": {
+     "add": 0
+    },
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 40
+    },
+    "mutton/lamb": {
+     "add": 130
+    },
+    "cheese or double patty": {
+     "add": 40
+    },
+    "premiumKitchen": {
+     "mult": 1.4
+    },
+    "meal (fries + drink)": {
+     "add": 80
+    }
+   },
+   "note": "Sahil's numbers. ₹49-99 = aloo tikki / mini; ₹100-220 = most; ₹250-500 = gourmet, double patty, lamb."
+  },
+  "pizza": {
+   "label": "Pizza (regular 7-8 inch, for one)",
+   "floor": 99,
+   "bandLow": 149,
+   "bandHigh": 349,
+   "ceiling": 699,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 40
+    },
+    "chicken": {
+     "add": 60
+    },
+    "cheese burst": {
+     "add": 70
+    },
+    "medium 10 inch (serves 2)": {
+     "mult": 1.8
+    },
+    "large 12 inch (serves 3)": {
+     "mult": 2.5
+    },
+    "premiumKitchen": {
+     "mult": 1.4
+    }
+   },
+   "note": "Medium/large go to for_two / family_pack bands."
+  },
+  "biryani": {
+   "label": "Biryani (single / half)",
+   "floor": 129,
+   "bandLow": 169,
+   "bandHigh": 329,
+   "ceiling": 499,
+   "bandShare": 0.7,
+   "modifiers": {
+    "veg": {
+     "add": 0
+    },
+    "egg": {
+     "add": 20
+    },
+    "chicken": {
+     "add": 70
+    },
+    "mutton": {
+     "add": 160
+    },
+    "prawn/fish": {
+     "add": 140
+    },
+    "full (serves 2)": {
+     "mult": 1.8
+    },
+    "handi (serves 3-4)": {
+     "mult": 3.2
+    },
+    "premiumKitchen": {
+     "mult": 1.3
+    }
+   },
+   "note": "Veg 149-219, chicken 199-299, mutton 299-399."
+  },
+  "thali": {
+   "label": "Thalis and meals",
+   "floor": 99,
+   "bandLow": 129,
+   "bandHigh": 259,
+   "ceiling": 449,
+   "bandShare": 0.7,
+   "modifiers": {
+    "non-veg thali": {
+     "add": 80
+    },
+    "premium/sadya": {
+     "mult": 1.4
+    }
+   },
+   "note": "Mini meals ₹99-149; full veg thali ₹179-259."
+  },
+  "dosa": {
+   "label": "Dosa",
+   "floor": 49,
+   "bandLow": 69,
+   "bandHigh": 149,
+   "ceiling": 249,
+   "bandShare": 0.7,
+   "modifiers": {
+    "ghee/benne": {
+     "add": 20
+    },
+    "paneer/cheese": {
+     "add": 40
+    },
+    "chicken/mutton keema": {
+     "add": 80
+    }
+   },
+   "note": "Plain ₹49-79, masala ₹79-119, specials ₹129-199."
+  },
+  "idli": {
+   "label": "Idli",
+   "floor": 39,
+   "bandLow": 49,
+   "bandHigh": 109,
+   "ceiling": 179,
+   "bandShare": 0.7,
+   "modifiers": {
+    "vada combo": {
+     "add": 30
+    },
+    "ghee/podi": {
+     "add": 20
+    }
+   },
+   "note": ""
+  },
+  "uttapam": {
+   "label": "Uttapam",
+   "floor": 69,
+   "bandLow": 79,
+   "bandHigh": 149,
+   "ceiling": 199,
+   "bandShare": 0.7,
+   "modifiers": {
+    "cheese": {
+     "add": 30
+    }
+   },
+   "note": ""
+  },
+  "vada": {
+   "label": "Vada",
+   "floor": 30,
+   "bandLow": 40,
+   "bandHigh": 89,
+   "ceiling": 149,
+   "bandShare": 0.7,
+   "modifiers": {
+    "non-veg (kombdi vade)": {
+     "add": 80
+    }
+   },
+   "note": ""
+  },
+  "momos": {
+   "label": "Momos (8 pcs)",
+   "floor": 59,
+   "bandLow": 89,
+   "bandHigh": 189,
+   "ceiling": 329,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 40
+    },
+    "pork": {
+     "add": 70
+    },
+    "fried/pan-fried": {
+     "add": 20
+    },
+    "12 pcs": {
+     "mult": 1.4
+    },
+    "premiumKitchen": {
+     "mult": 1.3
+    }
+   },
+   "note": ""
+  },
+  "roll": {
+   "label": "Rolls and kathi",
+   "floor": 59,
+   "bandLow": 89,
+   "bandHigh": 199,
+   "ceiling": 349,
+   "bandShare": 0.7,
+   "modifiers": {
+    "egg": {
+     "add": 20
+    },
+    "paneer": {
+     "add": 40
+    },
+    "chicken": {
+     "add": 50
+    },
+    "mutton": {
+     "add": 110
+    },
+    "double egg / double filling": {
+     "add": 40
+    }
+   },
+   "note": ""
+  },
+  "chinese_other": {
+   "label": "Chinese mains and starters (chilli, dragon, etc.)",
+   "floor": 119,
+   "bandLow": 159,
+   "bandHigh": 279,
+   "ceiling": 449,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 50
+    },
+    "prawn": {
+     "add": 120
+    }
+   },
+   "note": ""
+  },
+  "manchurian": {
+   "label": "Manchurian",
+   "floor": 109,
+   "bandLow": 139,
+   "bandHigh": 229,
+   "ceiling": 349,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 50
+    }
+   },
+   "note": ""
+  },
+  "noodles": {
+   "label": "Noodles",
+   "floor": 99,
+   "bandLow": 129,
+   "bandHigh": 229,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "egg": {
+     "add": 20
+    },
+    "chicken": {
+     "add": 50
+    },
+    "prawn": {
+     "add": 110
+    },
+    "serves 2": {
+     "mult": 1.8
+    }
+   },
+   "note": ""
+  },
+  "fried_rice": {
+   "label": "Fried rice",
+   "floor": 99,
+   "bandLow": 129,
+   "bandHigh": 229,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "egg": {
+     "add": 20
+    },
+    "chicken": {
+     "add": 50
+    },
+    "prawn": {
+     "add": 110
+    },
+    "serves 2": {
+     "mult": 1.8
+    }
+   },
+   "note": ""
+  },
+  "curry": {
+   "label": "North Indian curries (half / single portion)",
+   "floor": 119,
+   "bandLow": 159,
+   "bandHigh": 299,
+   "ceiling": 499,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 60
+    },
+    "mutton": {
+     "add": 150
+    },
+    "prawn/fish": {
+     "add": 140
+    },
+    "full (serves 2)": {
+     "mult": 1.7
+    },
+    "premiumKitchen": {
+     "mult": 1.3
+    }
+   },
+   "note": "Veg ₹149-219, paneer ₹189-259, chicken ₹219-299, mutton ₹329-449."
+  },
+  "dal": {
+   "label": "Dal",
+   "floor": 89,
+   "bandLow": 119,
+   "bandHigh": 199,
+   "ceiling": 299,
+   "bandShare": 0.7,
+   "modifiers": {
+    "dal makhani / premium": {
+     "add": 40
+    }
+   },
+   "note": ""
+  },
+  "rice": {
+   "label": "Rice dishes (jeera, curd rice, pongal, bisi bele bath)",
+   "floor": 49,
+   "bandLow": 79,
+   "bandHigh": 149,
+   "ceiling": 249,
+   "bandShare": 0.7,
+   "modifiers": {
+    "ghee": {
+     "add": 20
+    }
+   },
+   "note": ""
+  },
+  "bread": {
+   "label": "Breads",
+   "floor": 20,
+   "bandLow": 30,
+   "bandHigh": 79,
+   "ceiling": 179,
+   "bandShare": 0.7,
+   "modifiers": {
+    "butter": {
+     "add": 10
+    },
+    "garlic/cheese": {
+     "add": 30
+    },
+    "stuffed kulcha with chole": {
+     "add": 80
+    }
+   },
+   "note": "Roti ₹20-35, naan ₹40-79."
+  },
+  "kebab": {
+   "label": "Kebabs and tandoor starters (6 pcs)",
+   "floor": 129,
+   "bandLow": 179,
+   "bandHigh": 329,
+   "ceiling": 549,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 60
+    },
+    "mutton": {
+     "add": 150
+    },
+    "prawn/fish": {
+     "add": 150
+    },
+    "platter for 2": {
+     "mult": 1.9
+    }
+   },
+   "note": ""
+  },
+  "bowl": {
+   "label": "Rice and protein bowls",
+   "floor": 119,
+   "bandLow": 149,
+   "bandHigh": 249,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer/tofu": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 50
+    },
+    "prawn/fish": {
+     "add": 110
+    }
+   },
+   "note": ""
+  },
+  "pasta": {
+   "label": "Pasta",
+   "floor": 129,
+   "bandLow": 169,
+   "bandHigh": 279,
+   "ceiling": 449,
+   "bandShare": 0.7,
+   "modifiers": {
+    "chicken": {
+     "add": 50
+    },
+    "prawn": {
+     "add": 110
+    },
+    "premiumKitchen": {
+     "mult": 1.3
+    }
+   },
+   "note": ""
+  },
+  "sandwich": {
+   "label": "Sandwiches and toasts",
+   "floor": 59,
+   "bandLow": 99,
+   "bandHigh": 199,
+   "ceiling": 349,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 30
+    },
+    "chicken": {
+     "add": 50
+    },
+    "avocado/premium": {
+     "add": 80
+    }
+   },
+   "note": ""
+  },
+  "salad": {
+   "label": "Salads",
+   "floor": 99,
+   "bandLow": 149,
+   "bandHigh": 249,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "chicken/egg": {
+     "add": 50
+    },
+    "prawn/salmon": {
+     "add": 120
+    }
+   },
+   "note": ""
+  },
+  "soup": {
+   "label": "Soups",
+   "floor": 69,
+   "bandLow": 99,
+   "bandHigh": 179,
+   "ceiling": 299,
+   "bandShare": 0.7,
+   "modifiers": {
+    "chicken": {
+     "add": 30
+    },
+    "seafood": {
+     "add": 70
+    },
+    "serves 2": {
+     "mult": 1.7
+    }
+   },
+   "note": ""
+  },
+  "egg": {
+   "label": "Egg dishes",
+   "floor": 59,
+   "bandLow": 89,
+   "bandHigh": 179,
+   "ceiling": 279,
+   "bandShare": 0.7,
+   "modifiers": {
+    "eggs benedict / brunch": {
+     "add": 60
+    }
+   },
+   "note": ""
+  },
+  "snack": {
+   "label": "Snacks (dhokla, bonda, bajji)",
+   "floor": 30,
+   "bandLow": 49,
+   "bandHigh": 129,
+   "ceiling": 229,
+   "bandShare": 0.7,
+   "modifiers": {
+    "plate for 3": {
+     "mult": 2.0
+    }
+   },
+   "note": ""
+  },
+  "chaat": {
+   "label": "Chaat",
+   "floor": 30,
+   "bandLow": 49,
+   "bandHigh": 119,
+   "ceiling": 199,
+   "bandShare": 0.7,
+   "modifiers": {
+    "dahi / loaded": {
+     "add": 20
+    }
+   },
+   "note": ""
+  },
+  "fried_chicken": {
+   "label": "Fried chicken and wings",
+   "floor": 99,
+   "bandLow": 149,
+   "bandHigh": 279,
+   "ceiling": 499,
+   "bandShare": 0.7,
+   "modifiers": {
+    "8+ pcs / bucket": {
+     "mult": 2.2
+    }
+   },
+   "note": ""
+  },
+  "dry_fry": {
+   "label": "Ghee roasts and dry fries",
+   "floor": 129,
+   "bandLow": 179,
+   "bandHigh": 329,
+   "ceiling": 499,
+   "bandShare": 0.7,
+   "modifiers": {
+    "paneer": {
+     "add": 0
+    },
+    "chicken": {
+     "add": 60
+    },
+    "prawn/fish": {
+     "add": 140
+    }
+   },
+   "note": ""
+  },
+  "hot_dog": {
+   "label": "Hot dogs",
+   "floor": 69,
+   "bandLow": 99,
+   "bandHigh": 179,
+   "ceiling": 279,
+   "bandShare": 0.7,
+   "modifiers": {
+    "chicken": {
+     "add": 30
+    },
+    "cheese": {
+     "add": 30
+    }
+   },
+   "note": ""
+  },
+  "dumpling": {
+   "label": "Gyoza and dumplings (6 pcs)",
+   "floor": 119,
+   "bandLow": 149,
+   "bandHigh": 249,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "chicken": {
+     "add": 40
+    },
+    "prawn": {
+     "add": 90
+    }
+   },
+   "note": ""
+  },
+  "sushi": {
+   "label": "Sushi (one roll or 2 nigiri)",
+   "floor": 179,
+   "bandLow": 229,
+   "bandHigh": 449,
+   "ceiling": 899,
+   "bandShare": 0.7,
+   "modifiers": {
+    "salmon/tuna": {
+     "add": 100
+    },
+    "platter for 2": {
+     "mult": 2.5
+    }
+   },
+   "note": "Niche, premium; may sit above AOV."
+  },
+  "dessert_other": {
+   "label": "Indian sweets and other desserts",
+   "floor": 30,
+   "bandLow": 59,
+   "bandHigh": 159,
+   "ceiling": 299,
+   "bandShare": 0.7,
+   "modifiers": {
+    "box of 6+ / 500 g": {
+     "mult": 3.0
+    },
+    "dry fruit / kesar": {
+     "add": 40
+    }
+   },
+   "note": "Gulab jamun 2 pcs ₹49-79; phirni ₹79-119."
+  },
+  "pastry": {
+   "label": "Pastries",
+   "floor": 49,
+   "bandLow": 79,
+   "bandHigh": 149,
+   "ceiling": 199,
+   "bandShare": 0.7,
+   "modifiers": {},
+   "note": ""
+  },
+  "cake": {
+   "label": "Cake (slice or jar, for one)",
+   "floor": 79,
+   "bandLow": 119,
+   "bandHigh": 249,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "500 g": {
+     "band": [
+      449,
+      699
+     ]
+    },
+    "1 kg": {
+     "band": [
+      799,
+      1299
+     ],
+     "ceiling": 1799
+    },
+    "eggless": {
+     "add": 0
+    }
+   },
+   "note": "Whole cakes follow family_pack, not this band."
+  },
+  "brownie": {
+   "label": "Brownies",
+   "floor": 69,
+   "bandLow": 89,
+   "bandHigh": 179,
+   "ceiling": 299,
+   "bandShare": 0.7,
+   "modifiers": {
+    "sizzling / with ice cream": {
+     "add": 80
+    }
+   },
+   "note": ""
+  },
+  "cheesecake": {
+   "label": "Cheesecake (slice)",
+   "floor": 129,
+   "bandLow": 159,
+   "bandHigh": 279,
+   "ceiling": 399,
+   "bandShare": 0.7,
+   "modifiers": {
+    "whole (1 kg)": {
+     "band": [
+      999,
+      1499
+     ]
+    }
+   },
+   "note": ""
+  },
+  "ice_cream": {
+   "label": "Ice cream (scoop or cup)",
+   "floor": 49,
+   "bandLow": 69,
+   "bandHigh": 149,
+   "ceiling": 249,
+   "bandShare": 0.7,
+   "modifiers": {
+    "2 scoops": {
+     "mult": 1.7
+    },
+    "tub 500 ml": {
+     "band": [
+      249,
+      449
+     ]
+    },
+    "1 litre family": {
+     "band": [
+      449,
+      699
+     ]
+    }
+   },
+   "note": ""
+  },
+  "gelato": {
+   "label": "Gelato (single scoop)",
+   "floor": 79,
+   "bandLow": 99,
+   "bandHigh": 199,
+   "ceiling": 299,
+   "bandShare": 0.7,
+   "modifiers": {
+    "double scoop": {
+     "mult": 1.7
+    },
+    "tub 500 ml": {
+     "band": [
+      349,
+      549
+     ]
+    }
+   },
+   "note": ""
+  },
+  "sorbet": {
+   "label": "Sorbet",
+   "floor": 69,
+   "bandLow": 89,
+   "bandHigh": 169,
+   "ceiling": 249,
+   "bandShare": 0.7,
+   "modifiers": {
+    "tub 500 ml": {
+     "band": [
+      299,
+      449
+     ]
+    }
+   },
+   "note": ""
+  },
+  "kulfi": {
+   "label": "Kulfi",
+   "floor": 39,
+   "bandLow": 59,
+   "bandHigh": 129,
+   "ceiling": 199,
+   "bandShare": 0.7,
+   "modifiers": {
+    "falooda": {
+     "add": 50
+    }
+   },
+   "note": ""
+  },
+  "sundae": {
+   "label": "Sundaes",
+   "floor": 99,
+   "bandLow": 129,
+   "bandHigh": 249,
+   "ceiling": 349,
+   "bandShare": 0.7,
+   "modifiers": {
+    "serves 2": {
+     "mult": 1.8
+    }
+   },
+   "note": ""
+  },
+  "waffle": {
+   "label": "Waffles",
+   "floor": 69,
+   "bandLow": 99,
+   "bandHigh": 199,
+   "ceiling": 299,
+   "bandShare": 0.7,
+   "modifiers": {
+    "nutella / loaded": {
+     "add": 50
+    }
+   },
+   "note": ""
+  },
+  "drink": {
+   "label": "Beverages",
+   "floor": 20,
+   "bandLow": 39,
+   "bandHigh": 129,
+   "ceiling": 199,
+   "bandShare": 0.7,
+   "modifiers": {
+    "cold coffee / smoothie": {
+     "add": 50
+    },
+    "1 litre / flask for 3": {
+     "mult": 2.5
+    }
+   },
+   "note": "Chai/filter coffee ₹20-49; lassi, lime soda ₹49-99; cold coffee ₹99-179."
+  },
+  "shake": {
+   "label": "Shakes",
+   "floor": 79,
+   "bandLow": 109,
+   "bandHigh": 199,
+   "ceiling": 279,
+   "bandShare": 0.7,
+   "modifiers": {
+    "thick / premium (nutella, lotus)": {
+     "add": 40
+    }
+   },
+   "note": ""
+  }
+ },
+ "overlays": {
+  "combo_for_1": {
+   "match": {
+    "course": "combo",
+    "serves": 1
+   },
+   "label": "Combos and meals for one",
+   "floor": 99,
+   "bandLow": 149,
+   "bandHigh": 279,
+   "ceiling": 449,
+   "bandShare": 0.7,
+   "modifiers": {
+    "non-veg": {
+     "add": 60
+    },
+    "premiumKitchen": {
+     "mult": 1.3
+    }
+   },
+   "note": "Main + side + drink. Must cost less than the parts bought separately (~10-15% off)."
+  },
+  "for_two": {
+   "match": {
+    "servesMin": 2,
+    "servesMax": 2
+   },
+   "label": "Portions and boxes for two",
+   "floor": 199,
+   "bandLow": 279,
+   "bandHigh": 549,
+   "ceiling": 899,
+   "bandShare": 0.7,
+   "modifiers": {
+    "non-veg": {
+     "add": 100
+    },
+    "mutton/seafood": {
+     "add": 200
+    }
+   },
+   "note": "About 1.7-1.9x the single price, never 2x."
+  },
+  "family_pack": {
+   "match": {
+    "servesMin": 3
+   },
+   "label": "Family packs and party boxes (3-4)",
+   "floor": 399,
+   "bandLow": 549,
+   "bandHigh": 999,
+   "ceiling": 1799,
+   "bandShare": 0.7,
+   "modifiers": {
+    "non-veg": {
+     "add": 150
+    },
+    "mutton/seafood": {
+     "add": 300
+    },
+    "1 kg cake": {
+     "band": [
+      799,
+      1299
+     ]
+    }
+   },
+   "note": "About 2.5-3.2x the single price."
+  }
+ },
+ "current": {
+  "other": {
+   "n": 11449,
+   "min": 20,
+   "median": 220,
+   "p90": 390,
+   "max": 2400
+  },
+  "curry": {
+   "n": 9222,
+   "min": 100,
+   "median": 280,
+   "p90": 460,
+   "max": 1170
+  },
+  "bowl": {
+   "n": 8806,
+   "min": 120,
+   "median": 280,
+   "p90": 410,
+   "max": 1250
+  },
+  "dosa": {
+   "n": 8760,
+   "min": 50,
+   "median": 160,
+   "p90": 220,
+   "max": 360
+  },
+  "momos": {
+   "n": 8462,
+   "min": 90,
+   "median": 230,
+   "p90": 340,
+   "max": 1100
+  },
+  "drink": {
+   "n": 6767,
+   "min": 20,
+   "median": 110,
+   "p90": 220,
+   "max": 900
+  },
+  "noodles": {
+   "n": 5579,
+   "min": 110,
+   "median": 260,
+   "p90": 620,
+   "max": 1150
+  },
+  "roll": {
+   "n": 5087,
+   "min": 90,
+   "median": 210,
+   "p90": 310,
+   "max": 1300
+  },
+  "chinese_other": {
+   "n": 4283,
+   "min": 159,
+   "median": 250,
+   "p90": 350,
+   "max": 480
+  },
+  "biryani": {
+   "n": 3228,
+   "min": 110,
+   "median": 420,
+   "p90": 1400,
+   "max": 2130
+  },
+  "dessert_other": {
+   "n": 3216,
+   "min": 30,
+   "median": 180,
+   "p90": 420,
+   "max": 1580
+  },
+  "kebab": {
+   "n": 2778,
+   "min": 30,
+   "median": 360,
+   "p90": 630,
+   "max": 1400
+  },
+  "pizza": {
+   "n": 2733,
+   "min": 129,
+   "median": 450,
+   "p90": 720,
+   "max": 1400
+  },
+  "pasta": {
+   "n": 2423,
+   "min": 169,
+   "median": 320,
+   "p90": 410,
+   "max": 980
+  },
+  "burger": {
+   "n": 2249,
+   "min": 60,
+   "median": 250,
+   "p90": 360,
+   "max": 1400
+  },
+  "idli": {
+   "n": 2023,
+   "min": 60,
+   "median": 110,
+   "p90": 120,
+   "max": 220
+  },
+  "rice": {
+   "n": 2019,
+   "min": 60,
+   "median": 120,
+   "p90": 200,
+   "max": 440
+  },
+  "snack": {
+   "n": 1874,
+   "min": 30,
+   "median": 100,
+   "p90": 210,
+   "max": 430
+  },
+  "fried_rice": {
+   "n": 1848,
+   "min": 100,
+   "median": 250,
+   "p90": 550,
+   "max": 780
+  },
+  "uttapam": {
+   "n": 1670,
+   "min": 100,
+   "median": 130,
+   "p90": 160,
+   "max": 170
+  },
+  "chaat": {
+   "n": 1663,
+   "min": 50,
+   "median": 100,
+   "p90": 140,
+   "max": 520
+  },
+  "cake": {
+   "n": 1635,
+   "min": 40,
+   "median": 400,
+   "p90": 1060,
+   "max": 2200
+  },
+  "salad": {
+   "n": 1613,
+   "min": 125,
+   "median": 290,
+   "p90": 430,
+   "max": 660
+  },
+  "bread": {
+   "n": 1517,
+   "min": 40,
+   "median": 100,
+   "p90": 230,
+   "max": 1150
+  },
+  "waffle": {
+   "n": 1411,
+   "min": 30,
+   "median": 210,
+   "p90": 240,
+   "max": 1100
+  },
+  "ice_cream": {
+   "n": 1344,
+   "min": 70,
+   "median": 200,
+   "p90": 770,
+   "max": 1120
+  },
+  "shake": {
+   "n": 1204,
+   "min": 140,
+   "median": 200,
+   "p90": 280,
+   "max": 340
+  },
+  "soup": {
+   "n": 1197,
+   "min": 80,
+   "median": 210,
+   "p90": 370,
+   "max": 470
+  },
+  "sandwich": {
+   "n": 1086,
+   "min": 50,
+   "median": 220,
+   "p90": 280,
+   "max": 720
+  },
+  "thali": {
+   "n": 1017,
+   "min": 110,
+   "median": 320,
+   "p90": 400,
+   "max": 1400
+  },
+  "egg": {
+   "n": 603,
+   "min": 110,
+   "median": 210,
+   "p90": 270,
+   "max": 340
+  },
+  "pastry": {
+   "n": 588,
+   "min": 60,
+   "median": 140,
+   "p90": 160,
+   "max": 200
+  },
+  "dal": {
+   "n": 452,
+   "min": 80,
+   "median": 160,
+   "p90": 180,
+   "max": 270
+  },
+  "sorbet": {
+   "n": 396,
+   "min": 90,
+   "median": 190,
+   "p90": 430,
+   "max": 520
+  },
+  "fried_chicken": {
+   "n": 391,
+   "min": 159,
+   "median": 230,
+   "p90": 710,
+   "max": 750
+  },
+  "brownie": {
+   "n": 382,
+   "min": 110,
+   "median": 190,
+   "p90": 500,
+   "max": 500
+  },
+  "vada": {
+   "n": 216,
+   "min": 50,
+   "median": 60,
+   "p90": 80,
+   "max": 340
+  },
+  "kulfi": {
+   "n": 214,
+   "min": 70,
+   "median": 120,
+   "p90": 170,
+   "max": 1100
+  },
+  "cheesecake": {
+   "n": 195,
+   "min": 180,
+   "median": 260,
+   "p90": 1480,
+   "max": 1590
+  },
+  "sundae": {
+   "n": 167,
+   "min": 129,
+   "median": 240,
+   "p90": 370,
+   "max": 920
+  },
+  "sushi": {
+   "n": 166,
+   "min": 129,
+   "median": 310,
+   "p90": 470,
+   "max": 1450
+  },
+  "gelato": {
+   "n": 117,
+   "min": 110,
+   "median": 310,
+   "p90": 910,
+   "max": 1040
+  },
+  "dry_fry": {
+   "n": 67,
+   "min": 129,
+   "median": 300,
+   "p90": 420,
+   "max": 520
+  },
+  "hot_dog": {
+   "n": 40,
+   "min": 139,
+   "median": 170,
+   "p90": 200,
+   "max": 200
+  },
+  "manchurian": {
+   "n": 36,
+   "min": 149,
+   "median": 220,
+   "p90": 340,
+   "max": 380
+  },
+  "dumpling": {
+   "n": 10,
+   "min": 159,
+   "median": 219,
+   "p90": 280,
+   "max": 320
+  }
+ }
+}

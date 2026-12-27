@@ -150,23 +150,23 @@ describe("quote", () => {
       { dishId: "dsh_sh-chicken-65", qty: 1 },
     ]);
     const q = svc.quote(cart.id);
-    // 590 + 260 = ₹850 items, ₹25 packaging, 0 km -> ₹25 delivery.
-    // GST 5% of 875 = 43.75 -> ₹44; 18% of 25 = 4.50 -> ₹5. Total 850+25+25+0+49 = ₹949.
+    // Round 29b prices: 499 + 219 = ₹718 items, ₹25 packaging, 0 km -> ₹25 delivery.
+    // GST 5% of 743 = 37.15 -> ₹37; 18% of 25 = 4.50 -> ₹5. Total 718+25+25+0+42 = ₹810.
     assert.deepEqual(
       { ...q.bill, taxLines: q.bill.taxLines.map((t) => t.amountPaise) },
       {
-        itemTotalPaise: 85000,
+        itemTotalPaise: 71800,
         deliveryFeePaise: 2500,
         packagingFeePaise: 2500,
         platformFeePaise: 0,
-        taxesPaise: 4900,
-        taxLines: [4400, 500],
-        grandTotalPaise: 94900,
+        taxesPaise: 4200,
+        taxLines: [3700, 500],
+        grandTotalPaise: 81000,
       },
     );
     assert.deepEqual(q.eta, { minMinutes: 35, maxMinutes: 45 }); // 30 prep + 0 travel + 5
     assert.equal(Date.parse(q.expiresAt) - Date.parse(q.createdAt), 10 * MIN);
-    assert.equal(q.lines.find((l) => l.dishId === "dsh_sh-chicken-65")!.lineTotalPaise, 26000);
+    assert.equal(q.lines.find((l) => l.dishId === "dsh_sh-chicken-65")!.lineTotalPaise, 21900);
   });
 
   test("bill invariant holds for every in-range single-dish cart, at qty 1 and 3", () => {
@@ -414,7 +414,7 @@ describe("order lifecycle", () => {
     assert.equal(Date.parse(order.confirmBy) - T0, 10 * MIN);
     assert.equal(confirmation.orderId, order.id);
     assert.equal(confirmation.businessName, "New World Foods (placeholder)");
-    assert.equal(confirmation.bill.grandTotalPaise, 20300); // 155 + 10 + 25 + 8 (8.25) + 5 (4.50)
+    assert.equal(confirmation.bill.grandTotalPaise, 15500); // round 29b: 109 + 10 + 25 + 6 (5.95) + 5 (4.50)
     assert.equal(svc.getOrder(order.id, "cus_demo")!.status, "awaiting_confirmation");
   });
 

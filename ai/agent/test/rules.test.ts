@@ -46,7 +46,7 @@ test("dinner for two under ₹800, medium spicy: a ranked list of quoted options
     const q = orders._quotes.get(o.quoteId);
     assert.ok(q, "card comes from a stored quote");
     assert.deepEqual(o.bill, q.bill, "every rupee on the card is the quote's");
-    assert.ok(o.bill.grandTotalPaise <= 80000);
+    assert.ok(o.bill.itemTotalPaise <= 80000);
     const serves = o.dishes.reduce((n, d) => n + (orders.getDish(d.dishId)!.course === "bread" ? 0 : orders.getDish(d.dishId)!.serves * d.qty), 0);
     assert.ok(serves >= 2, "feeds two");
     for (const d of o.dishes) if (orders.getDish(d.dishId)!.course !== "bread") assert.ok(d.spiceLevel >= 1 && d.spiceLevel <= 3);
@@ -112,12 +112,13 @@ test("an allergy said in chat holds for the rest of the conversation", async () 
   for (const r of [a, b, c]) for (const id of allDishIds(r.reply)) assert.ok(!orders.getDish(id)!.allergens.includes("dairy"), id);
 });
 
-test("nothing fits: says so honestly, no cards", async () => {
+// Round 29 (Sahil, rule D): the closest is one card with one line, never words alone.
+test("nothing fits: says so honestly, and the closest is one card", async () => {
   const { agent } = setup();
   const res = await say(agent, "cus_demo", "dinner for 6 under 300");
-  assert.equal(res.reply.options, undefined);
-  assert.match(res.reply.text, /Nothing fits for 6, under ₹300/);
-  assert.match(res.reply.text, /closest is .* ₹[\d,]+ all in/, "says why and offers the nearest real option");
+  assert.equal(res.reply.options?.length, 1, res.reply.text);
+  assert.match(res.reply.text, /Nothing fits .*under ₹300/);
+  assert.match(res.reply.text, /closest is .*₹[\d,]+ all in/, "says why and offers the nearest real option");
 });
 
 test("parser: budget, people, spice, diet, usual, light", () => {
