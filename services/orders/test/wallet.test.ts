@@ -27,7 +27,7 @@ function throwsCode(fn: () => unknown, code: OrdersErrorCode) {
   assert.throws(fn, (e: unknown) => e instanceof OrdersError && e.code === code);
 }
 
-/** Dosa + filter coffee at Tulsi: items ₹155, delivery ₹25, packaging ₹10, taxes ₹13 = ₹203. */
+/** Dosa + filter coffee at Tulsi: items ₹99 (round 29 prices), delivery ₹25, packaging ₹10, taxes ₹10 = ₹144. */
 function quoteUsual(svc: Svc, customerId = ME) {
   const cart = svc.buildCart(customerId, "rst_tulsi-tiffin-room", [
     { dishId: "dsh_tt-masala-dosa", qty: 1 },
@@ -102,17 +102,17 @@ describe("reportIssue", () => {
     const o = deliveredOrder(svc, clock);
     assert.deepEqual(svc.getWallet(ME), { balancePaise: 0, entries: [] });
     const r = svc.reportIssue(ME, o.id, "missing_item", "  No coffee in the bag  ");
-    assert.equal(r.creditPaise, 7800);
-    assert.equal(r.walletPaise, 7800);
-    assert.match(r.message, /₹78 is in your wallet/);
+    assert.equal(r.creditPaise, 5000);
+    assert.equal(r.walletPaise, 5000);
+    assert.match(r.message, /₹50 is in your wallet/);
     const w = svc.getWallet(ME);
-    assert.equal(w.balancePaise, 7800);
+    assert.equal(w.balancePaise, 5000);
     assert.equal(w.entries.length, 1);
-    assert.equal(w.entries[0]!.amountPaise, 7800);
+    assert.equal(w.entries[0]!.amountPaise, 5000);
     assert.equal(w.entries[0]!.orderId, o.id);
     assert.match(w.entries[0]!.reason, /Missing item/);
     const after = svc.getOrder(o.id, ME)!;
-    assert.deepEqual(after.issue, { kind: "missing_item", creditPaise: 7800, at: new Date(clock.t).toISOString(), note: "No coffee in the bag" });
+    assert.deepEqual(after.issue, { kind: "missing_item", creditPaise: 5000, at: new Date(clock.t).toISOString(), note: "No coffee in the bag" });
   });
 
   test("late: delivery fee + ₹50", () => {
@@ -127,7 +127,7 @@ describe("reportIssue", () => {
     svc.reportIssue(ME, o.id, "spilled");
     throwsCode(() => svc.reportIssue(ME, o.id, "spilled"), "already_reported");
     throwsCode(() => svc.reportIssue(ME, o.id, "late"), "already_reported");
-    assert.equal(svc.getWallet(ME).balancePaise, 7800);
+    assert.equal(svc.getWallet(ME).balancePaise, 5000);
   });
 
   test("only a delivered order", () => {
@@ -147,7 +147,7 @@ describe("reportIssue", () => {
     throwsCode(() => svc.reportIssue(ME, "ord_nope", "missing_item"), "not_found");
     assert.equal(svc.getWallet("cus_demo2").balancePaise, 0);
     // The owner can still report after someone else tried.
-    assert.equal(svc.reportIssue(ME, o.id, "quality").creditPaise, 7800);
+    assert.equal(svc.reportIssue(ME, o.id, "quality").creditPaise, 5000);
     throwsCode(() => svc.getWallet("cus_nobody"), "not_found");
   });
 
@@ -166,27 +166,27 @@ describe("wallet on the next bill", () => {
   test("the next quote uses the credit automatically; spent only when the payment succeeds", () => {
     const { svc, clock } = setup();
     const o = deliveredOrder(svc, clock);
-    svc.reportIssue(ME, o.id, "missing_item"); // ₹78
+    svc.reportIssue(ME, o.id, "missing_item"); // ₹50
     const q = quoteUsual(svc);
-    assert.equal(q.bill.creditPaise, 7800);
-    assert.equal(q.bill.grandTotalPaise, 20300 - 7800);
+    assert.equal(q.bill.creditPaise, 5000);
+    assert.equal(q.bill.grandTotalPaise, 14400 - 5000);
     assertCreditedBill(q.bill);
     // Quoting is free: two open quotes both show the credit, the wallet is untouched.
-    assert.equal(quoteUsual(svc).bill.creditPaise, 7800);
-    assert.equal(svc.getWallet(ME).balancePaise, 7800);
+    assert.equal(quoteUsual(svc).bill.creditPaise, 5000);
+    assert.equal(svc.getWallet(ME).balancePaise, 5000);
 
     const { order } = svc.placeOrder(q.id);
-    assert.equal(order.bill.creditPaise, 7800);
+    assert.equal(order.bill.creditPaise, 5000);
     const { payment } = svc.confirmOrder(order.id, ME);
-    assert.equal(payment.amountPaise, 12500, "UPI amount is the total after credit");
-    assert.equal(svc.getWallet(ME).balancePaise, 7800, "not spent before payment");
+    assert.equal(payment.amountPaise, 9400, "UPI amount is the total after credit");
+    assert.equal(svc.getWallet(ME).balancePaise, 5000, "not spent before payment");
     const paid = svc.simulatePayment(payment.id, ME, "success");
-    assert.match(paid.order.timeline.at(-1)!.message, /plus ₹78 from your credit/);
+    assert.match(paid.order.timeline.at(-1)!.message, /plus ₹50 from your credit/);
     const w = svc.getWallet(ME);
     assert.equal(w.balancePaise, 0);
     assert.deepEqual(
       w.entries.map((e) => e.amountPaise),
-      [-7800, 7800],
+      [-5000, 5000],
     );
     assert.equal(w.entries[0]!.orderId, order.id);
     // Replaying the success does not spend twice.
@@ -204,7 +204,7 @@ describe("wallet on the next bill", () => {
     svc.simulatePayment(a.payment.id, ME, "failure");
     assert.equal(svc.getWallet(ME).balancePaise, 7500);
     const b = svc.confirmOrder(order.id, ME);
-    assert.equal(b.payment.amountPaise, 20300 - 7500);
+    assert.equal(b.payment.amountPaise, 14400 - 7500);
     svc.simulatePayment(b.payment.id, ME, "success");
     assert.equal(svc.getWallet(ME).balancePaise, 0);
   });
@@ -229,8 +229,8 @@ describe("wallet on the next bill", () => {
     assert.equal(b.bill.creditPaise, 7500);
     const pa = svc.confirmOrder(a.id, ME); // holds ₹75
     const pb = svc.confirmOrder(b.id, ME); // nothing left to hold: full price, and the order says so
-    assert.equal(pa.payment.amountPaise, 12800);
-    assert.equal(pb.payment.amountPaise, 20300);
+    assert.equal(pa.payment.amountPaise, 6900);
+    assert.equal(pb.payment.amountPaise, 14400);
     assert.equal(pb.order.bill.creditPaise, undefined);
     assert.match(pb.order.timeline.at(-2)!.message, /credit was used on another order/);
     svc.simulatePayment(pa.payment.id, ME, "success");
@@ -300,8 +300,8 @@ test("old saved state (before round 4) loads: empty wallet, masked phone and del
   assert.match(d.rider!.phoneMasked, /^\+91 9/);
   assert.match(svc2.getOrder(open.id, ME)!.rider!.phoneMasked, /^\+91 9/);
   // And the new features work on old orders.
-  assert.equal(svc2.reportIssue(ME, delivered.id, "missing_item").creditPaise, 7800);
-  assert.equal(svc2.quote(svc2.buildCart(ME, "rst_tulsi-tiffin-room", [{ dishId: "dsh_tt-masala-dosa", qty: 1 }]).id).bill.creditPaise, 7800);
+  assert.equal(svc2.reportIssue(ME, delivered.id, "missing_item").creditPaise, 5000);
+  assert.equal(svc2.quote(svc2.buildCart(ME, "rst_tulsi-tiffin-room", [{ dishId: "dsh_tt-masala-dosa", qty: 1 }]).id).bill.creditPaise, 5000);
 });
 
 // Review r4 (Carmack): a bill fully covered by credit is a ₹0 payment that succeeds like any other.
@@ -316,10 +316,10 @@ test("credit covers the whole bill: ₹0 payment, wallet debited on success, his
   const first = pay(svc, big.id).order;
   clock.t += 30 * MIN;
   const r = svc.reportIssue(ME, first.id, "missing_item");
-  assert.ok(r.creditPaise > 20300, `credit ${r.creditPaise} covers the ₹203 usual`);
+  assert.ok(r.creditPaise > 14400, `credit ${r.creditPaise} covers the ₹144 usual`);
 
   const q = quoteUsual(svc);
-  assert.equal(q.bill.creditPaise, 20300);
+  assert.equal(q.bill.creditPaise, 14400);
   assert.equal(q.bill.grandTotalPaise, 0);
   assertCreditedBill(q.bill);
   const { order } = svc.placeOrder(q.id);
@@ -327,10 +327,10 @@ test("credit covers the whole bill: ₹0 payment, wallet debited on success, his
   assert.equal(payment.amountPaise, 0);
   const paid = svc.simulatePayment(payment.id, ME, "success");
   assert.equal(paid.payment.status, "succeeded");
-  assert.equal(svc.getWallet(ME).balancePaise, r.creditPaise - 20300);
+  assert.equal(svc.getWallet(ME).balancePaise, r.creditPaise - 14400);
 
   clock.t += 30 * MIN;
   assert.equal(svc.getOrder(order.id, ME)!.status, "delivered");
   const hist = svc.getCustomer(ME)!.orderHistory.find((h) => h.orderId === order.id);
-  assert.equal(hist?.grandTotalPaise, 20300, "history and Order again show what it was worth, not ₹0");
+  assert.equal(hist?.grandTotalPaise, 14400, "history and Order again show what it was worth, not ₹0");
 });
