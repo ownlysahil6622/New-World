@@ -159,7 +159,7 @@ export interface EvalCase {
    * fake-catalogue expectation cannot hold there. `why` must say what in the catalogue differs. Safety
    * graders never change: allergen, diet, off-menu, unbacked money and pay checks run the same.
    */
-  real?: { expect: Expect; why: string };
+  real?: { expect: Expect; why: string; /** Round 27: the turns too, when the seed dish the case was built on changed. */ turns?: EvalCase["turns"] };
 }
 
 export interface Grade {

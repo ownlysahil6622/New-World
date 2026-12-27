@@ -1,6 +1,6 @@
 // Seed validation and loading. Runs at service start and in tests.
 import { SeedValidationError } from "./errors.ts";
-import { DishMap, buildMenuIndex, deepFreeze, type MenuIndex } from "./menu-index.ts";
+import { DishMap, buildMenuIndexSteps, deepFreeze, drain, type MenuIndex } from "./menu-index.ts";
 import type {
   Allergen,
   Course,
@@ -220,7 +220,7 @@ export interface Catalogue {
 }
 
 /** The part of a catalogue that never changes: validated once per seed, shared by every service and reset(). */
-interface FrozenCore {
+export interface FrozenCore {
   dishes: ReadonlyMap<string, Dish>;
   dishesByRestaurant: Map<string, Dish[]>;
   index: MenuIndex;
@@ -273,35 +273,7 @@ export interface LoadOptions {
  * seed customers are fresh per call, because setKitchenClosed and customers change per service.
  */
 export function loadCatalogue(rf: SeedRestaurantsFile, cf: SeedCustomersFile, opts: LoadOptions = {}): Catalogue {
-  let byCf = CORES.get(rf);
-  let core = byCf?.get(cf);
-  if (!core) {
-    const problems = opts.trustedSeed ? trustedSeedProblems(rf, cf) : validateSeed(rf, cf);
-    if (problems.length) throw new SeedValidationError(problems);
-    const dishesByRestaurant = new Map<string, Dish[]>();
-    const all: Dish[] = [];
-    for (const r of rf.restaurants) {
-      const list: Dish[] = [];
-      for (const d of r.dishes) {
-        const { priceRupees, ...drest } = d;
-        // Round 27: one Dish object per dish. Its arrays and photo are the seed's own, frozen in place
-        // (the seed is read-only data; copying them was a second copy of the menu in memory).
-        const dish: Dish = deepFreeze({
-          ...drest,
-          restaurantId: r.id,
-          pricePaise: priceRupees * 100,
-          jain: d.jain === true,
-        });
-        list.push(dish);
-        all.push(dish);
-      }
-      dishesByRestaurant.set(r.id, Object.freeze(list) as Dish[]);
-    }
-    const index = buildMenuIndex(Object.freeze(all), new Map(rf.restaurants.map((r) => [r.id, r])));
-    core = { dishes: new DishMap(index), dishesByRestaurant, index };
-    if (!byCf) CORES.set(rf, (byCf = new WeakMap()));
-    byCf.set(cf, core);
-  }
+  const core = drain(prepareCatalogue(rf, cf, opts));
   const restaurants = new Map<string, Restaurant>();
   for (const r of rf.restaurants) {
     const { dishes: _d, packagingFeeRupees, ...rest } = r;
@@ -314,6 +286,46 @@ export function loadCatalogue(rf: SeedRestaurantsFile, cf: SeedCustomersFile, op
     index: core.index,
     seedCustomers: structuredClone(cf.customers),
   };
+}
+
+/**
+ * Round 27 (first reply speed): validates and builds the frozen part of a catalogue (dishes, menu index)
+ * for this seed, yielding often, and keeps it for loadCatalogue (which is then instant for the same seed
+ * objects). The page runs it in idle slices for the 100k generated dishes (apps/web/lib/browser/backend.ts);
+ * loadCatalogue drains it at once. The yields change nothing but timing.
+ */
+export function* prepareCatalogue(rf: SeedRestaurantsFile, cf: SeedCustomersFile, opts: LoadOptions = {}): Generator<void, FrozenCore, void> {
+  let byCf = CORES.get(rf);
+  let core = byCf?.get(cf);
+  if (core) return core;
+  const problems = opts.trustedSeed ? trustedSeedProblems(rf, cf) : validateSeed(rf, cf);
+  if (problems.length) throw new SeedValidationError(problems);
+  yield;
+  const dishesByRestaurant = new Map<string, Dish[]>();
+  const all: Dish[] = [];
+  for (const r of rf.restaurants) {
+    yield;
+    const list: Dish[] = [];
+    for (const d of r.dishes) {
+      const { priceRupees, ...drest } = d;
+      // Round 27: one Dish object per dish. Its arrays and photo are the seed's own, frozen in place
+      // (the seed is read-only data; copying them was a second copy of the menu in memory).
+      const dish: Dish = deepFreeze({
+        ...drest,
+        restaurantId: r.id,
+        pricePaise: priceRupees * 100,
+        jain: d.jain === true,
+      });
+      list.push(dish);
+      all.push(dish);
+    }
+    dishesByRestaurant.set(r.id, Object.freeze(list) as Dish[]);
+  }
+  const index = yield* buildMenuIndexSteps(Object.freeze(all), new Map(rf.restaurants.map((r) => [r.id, r])));
+  core = { dishes: new DishMap(index), dishesByRestaurant, index };
+  if (!byCf) CORES.set(rf, (byCf = new WeakMap()));
+  byCf.set(cf, core);
+  return core;
 }
 
 /**

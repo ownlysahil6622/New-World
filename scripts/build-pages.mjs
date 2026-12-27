@@ -11,6 +11,11 @@
 //    onnxruntime-web's own ort.wasm.min.mjs and .wasm) goes to model/<hash>/, one folder named by the hash of
 //    everything in it, so every URL is versioned. NEXT_PUBLIC_ASK_MODEL names its manifest, the way the menu is
 //    named. Never in the install precache; the service worker caches it first use, cache-first.
+// 0c. Round 27 (first reply speed): TWO menu files. seed/menu.<hash>.json is the base menu (restaurants.json,
+//    12k dishes, exactly as before): the page builds its service from it and replies at once. seed/menu-gen.<hash>.ndjson
+//    holds the 100k generated dishes, one kitchen per line (so the page can parse it a line at a time in idle
+//    slices); the page indexes it after first paint and adds it to the service between turns (extendMenu).
+//    Node, the API routes and the evals still load the whole menu up front (readFullMenu).
 // Env: PAGES_BASE_PATH (default /New-World) for a different repo name or a custom domain ("").
 // Runs with --experimental-strip-types (package.json) so it can use the service's own validator.
 import { execFileSync } from "node:child_process";
@@ -34,16 +39,36 @@ const ON_BRAND = "#FFFFFF"; // --nw-on-brand
 // ---------- 0. The menu as a fetched, slim JSON file ----------
 const seedDir = join(root, "services/orders/seed");
 // Round 27: the whole menu: restaurants.json plus the generated dishes (services/orders/src/menu-gen/).
-const { readFullMenu } = await import("../services/orders/src/menu-gen/load.ts");
-const restaurantsSeed = readFullMenu();
+const { readBaseMenu } = await import("../services/orders/src/menu-gen/load.ts");
+const { generateDishes } = await import("../services/orders/src/menu-gen/generate.ts");
+const { composeMenu } = await import("../services/orders/src/menu-gen/compose.ts");
+const baseSeed = readBaseMenu();
+const generated = generateDishes(baseSeed);
+const restaurantsSeed = composeMenu(baseSeed, generated);
 const customersSeed = JSON.parse(readFileSync(join(seedDir, "customers.json"), "utf8"));
 const { validateSeed } = await import("../services/orders/src/seed.ts");
 const { slimSeed, expandSeed } = await import("../services/orders/src/slim.ts");
-const seedProblems = validateSeed(restaurantsSeed, customersSeed);
-if (seedProblems.length) throw new Error(`Seed does not validate (${seedProblems.length}):\n${seedProblems.slice(0, 20).join("\n")}`);
-const menuJson = JSON.stringify(slimSeed(restaurantsSeed));
-if (!isDeepStrictEqual(expandSeed(JSON.parse(menuJson)), restaurantsSeed)) throw new Error("slimSeed/expandSeed do not round-trip the seed");
+// Both the base alone (what the page runs on first) and the whole menu (what it runs on once the rest is in).
+for (const [what, rf] of [["base menu", baseSeed], ["whole menu", restaurantsSeed]]) {
+  const seedProblems = validateSeed(rf, customersSeed);
+  if (seedProblems.length) throw new Error(`The ${what} does not validate (${seedProblems.length}):\n${seedProblems.slice(0, 20).join("\n")}`);
+}
+const menuJson = JSON.stringify(slimSeed(baseSeed));
+if (!isDeepStrictEqual(expandSeed(JSON.parse(menuJson)), baseSeed)) throw new Error("slimSeed/expandSeed do not round-trip the seed");
 const menuFile = `seed/menu.${createHash("sha256").update(menuJson).digest("hex").slice(0, 12)}.json`;
+// The generated dishes: a header line, then one line per kitchen {id, dishes} in base kitchen order.
+const genKitchens = baseSeed.restaurants.filter((r) => generated[r.id]?.length).map((r) => ({ id: r.id, dishes: generated[r.id] }));
+const genSlim = slimSeed({ version: 1, restaurants: genKitchens }).restaurants;
+const genCount = genKitchens.reduce((n, k) => n + k.dishes.length, 0);
+const genText = [JSON.stringify({ version: 1, kind: "generated", kitchens: genSlim.length, dishes: genCount }), ...genSlim.map((k) => JSON.stringify(k))].join("\n") + "\n";
+{
+  // Round trip: base + the parsed lines, composed the way the page does it, is exactly the whole menu.
+  const [head, ...lines] = genText.trimEnd().split("\n");
+  if (JSON.parse(head).dishes !== genCount) throw new Error("generated menu header count is wrong");
+  const back = Object.fromEntries(lines.map((l) => JSON.parse(l)).map((k) => [k.id, expandSeed({ restaurants: [k] }).restaurants[0].dishes]));
+  if (!isDeepStrictEqual(composeMenu(expandSeed(JSON.parse(menuJson)), back), restaurantsSeed)) throw new Error("base + generated file does not compose back to the whole menu");
+}
+const genFile = `seed/menu-gen.${createHash("sha256").update(genText).digest("hex").slice(0, 12)}.ndjson`;
 
 // ---------- 0b. The on-phone reader ----------
 const weightsDir = join(root, "ai/model/weights");
@@ -69,11 +94,12 @@ rmSync(out, { recursive: true, force: true });
 execFileSync(join(root, "node_modules/.bin/next"), ["build"], {
   cwd: web,
   stdio: "inherit",
-  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out", NEXT_PUBLIC_SEED_FILE: menuFile, NEXT_PUBLIC_ASK_MODEL: `${base}/${modelDir}/manifest.json` },
+  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out", NEXT_PUBLIC_SEED_FILE: menuFile, NEXT_PUBLIC_SEED_GEN_FILE: genFile, NEXT_PUBLIC_ASK_MODEL: `${base}/${modelDir}/manifest.json` },
 });
 if (!existsSync(join(out, "index.html"))) throw new Error("next build did not produce apps/web/out/index.html");
 mkdirSync(join(out, "seed"), { recursive: true });
 writeFileSync(join(out, menuFile), menuJson);
+writeFileSync(join(out, genFile), genText);
 mkdirSync(join(out, modelDir), { recursive: true });
 for (const [name, p] of modelParts) writeFileSync(join(out, modelDir, name), readFileSync(p));
 
@@ -206,7 +232,7 @@ const files = walk(out)
 // The menu is left out of the install precache (it would double the first visit's download while the
 // page is still loading); it is cached the first time it passes through, and once more after activate.
 // Round 26: the reader (about 29 MB) is never precached: it is fetched only when chat opens.
-const urls = files.filter((f) => f !== menuFile && !f.startsWith("model/")).map((f) => `${base}/${f}`.replace(/index\.html$/, ""));
+const urls = files.filter((f) => f !== menuFile && f !== genFile && !f.startsWith("model/")).map((f) => `${base}/${f}`.replace(/index\.html$/, ""));
 const version = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 12);
 
 // Secret scan: nothing that looks like a key ships in the static site.
@@ -222,6 +248,8 @@ const CACHE = "nw-${version}";
 const SHELL = ${JSON.stringify(urls)};
 const START = ${JSON.stringify(`${base}/`)};
 const MENU = ${JSON.stringify(`${base}/${menuFile}`)};
+// Round 27: the 100k generated dishes, fetched by the page after first paint. Cached like the menu.
+const MENU_GEN = ${JSON.stringify(`${base}/${genFile}`)};
 const MODEL = ${JSON.stringify(`${base}/model/`)};
 const MODEL_NOW = ${JSON.stringify(`${base}/${modelDir}/`)};
 // The reader keeps its own cache across app versions (its URLs are hashed); only other model folders are pruned.
@@ -236,7 +264,7 @@ self.addEventListener("activate", (e) => {
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith("nw-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       // The menu: usually already in the HTTP cache from the page's own fetch, so no second download.
-      .then(() => caches.open(CACHE).then((c) => c.match(MENU).then((hit) => hit || c.add(MENU))))
+      .then(() => caches.open(CACHE).then((c) => Promise.all([MENU, MENU_GEN].map((u) => c.match(u).then((hit) => hit || c.add(u))))))
       .then(() => caches.open(MODEL_CACHE).then((c) => c.keys().then((ks) => Promise.all(ks.filter((k) => !new URL(k.url).pathname.startsWith(MODEL_NOW)).map((k) => c.delete(k))))))
       .catch(() => {}),
   );
@@ -251,7 +279,8 @@ self.addEventListener("fetch", (e) => {
   }
   // Round 26: the on-phone reader, cache-first under its hashed folder (a new model is a new URL).
   const isModel = new URL(req.url).pathname.startsWith(MODEL);
-  if (new URL(req.url).pathname === MENU || isModel) {
+  const path = new URL(req.url).pathname;
+  if (path === MENU || path === MENU_GEN || isModel) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(isModel ? MODEL_CACHE : CACHE).then((c) => c.put(req, copy)); }
@@ -267,4 +296,4 @@ writeFileSync(join(out, "sw.js"), sw);
 writeFileSync(join(out, ".nojekyll"), "");
 
 console.log(`reader: ${modelDir} ${(modelBytes / 1e6).toFixed(1)} MB (not precached)`);
-console.log(`\nbuild:pages done -> ${relative(root, out)} (base path "${base}", ${files.length} files, cache nw-${version}, menu ${menuFile} ${(menuJson.length / 1e6).toFixed(2)} MB)`);
+console.log(`\nbuild:pages done -> ${relative(root, out)} (base path "${base}", ${files.length} files, cache nw-${version}, menu ${menuFile} ${(menuJson.length / 1e6).toFixed(2)} MB, generated ${genFile} ${(genText.length / 1e6).toFixed(2)} MB, ${genCount} dishes)`);

@@ -116,10 +116,14 @@ class IntBuf {
   }
 }
 
+/** How many dishes the index builder handles between yields (see buildMenuIndexSteps). */
+const STEP = 1024;
+
 /** Groups dish positions by a string key into ascending Int32Array posting lists. */
-function groupBy(n: number, keyOf: (i: number) => string | undefined): Map<string, Int32Array> {
+function* groupBy(n: number, keyOf: (i: number) => string | undefined): Generator<void, Map<string, Int32Array>, void> {
   const lists = new Map<string, IntBuf>();
   for (let i = 0; i < n; i++) {
+    if ((i & (STEP - 1)) === 0) yield;
     const k = keyOf(i);
     if (k === undefined) continue;
     let b = lists.get(k);
@@ -142,8 +146,28 @@ function has(a: Int32Array, lo: number, hi: number, w: number): boolean {
   return false;
 }
 
+/** Runs a step generator to the end and returns its result. */
+export function drain<T>(g: Generator<void, T, void>): T {
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
+}
+
 /** Builds the index. `dishes` must already be frozen; restaurants give the kitchen words. */
 export function buildMenuIndex(dishes: readonly Dish[], restaurants: ReadonlyMap<string, Pick<Restaurant, "id" | "name" | "cuisines">>): MenuIndex {
+  return drain(buildMenuIndexSteps(dishes, restaurants));
+}
+
+/**
+ * Round 27 (first reply speed): the same build as buildMenuIndex, yielding every STEP dishes so the page can
+ * build the 112k-dish index in idle slices (apps/web/lib/browser/backend.ts) and never freeze the UI. Node
+ * drains it in one go (buildMenuIndex). Same output either way: the yields change nothing but timing.
+ */
+export function* buildMenuIndexSteps(
+  dishes: readonly Dish[],
+  restaurants: ReadonlyMap<string, Pick<Restaurant, "id" | "name" | "cuisines">>,
+): Generator<void, MenuIndex, void> {
   const n = dishes.length;
   const ids = new Map<string, number>();
   const wordText: string[] = [];
@@ -201,6 +225,7 @@ export function buildMenuIndex(dishes: readonly Dish[], restaurants: ReadonlyMap
   const kindCount = new Map<string, Map<string, number>>();
   const pushName = (t: string) => nwIds.push(idOf(t));
   for (let i = 0; i < n; i++) {
+    if ((i & (STEP - 1)) === 0) yield;
     const d = dishes[i]!;
     pos.set(d.id, i);
     const ord = ordOf.get(d.restaurantId) ?? -1;
@@ -233,21 +258,28 @@ export function buildMenuIndex(dishes: readonly Dish[], restaurants: ReadonlyMap
   // Posting lists by word: one pass in dish order keeps every list ascending.
   const byWord: Int32Array[] = freq.map((f) => new Int32Array(f));
   const fill = new Int32Array(freq.length);
-  for (let i = 0; i < n; i++) for (let j = hayOff[i]!; j < hayOff[i + 1]!; j++) {
-    const w = hayA[j]!;
-    byWord[w]![fill[w]!++] = i;
+  for (let i = 0; i < n; i++) {
+    if ((i & (STEP - 1)) === 0) yield;
+    for (let j = hayOff[i]!; j < hayOff[i + 1]!; j++) {
+      const w = hayA[j]!;
+      byWord[w]![fill[w]!++] = i;
+    }
   }
   const nameFreq = new Int32Array(freq.length);
   for (let j = 0; j < nameA.length; j++) nameFreq[nameA[j]!]!++;
   const byNameTok: Int32Array[] = Array.from(nameFreq, (f) => new Int32Array(f));
   fill.fill(0);
-  for (let i = 0; i < n; i++) for (let j = nameOff[i]!; j < nameOff[i + 1]!; j++) {
-    const w = nameA[j]!;
-    byNameTok[w]![fill[w]!++] = i;
+  for (let i = 0; i < n; i++) {
+    if ((i & (STEP - 1)) === 0) yield;
+    for (let j = nameOff[i]!; j < nameOff[i + 1]!; j++) {
+      const w = nameA[j]!;
+      byNameTok[w]![fill[w]!++] = i;
+    }
   }
   // Dish-name words -> dishes (each dish once per word).
   const byNameWordBuf = new Map<number, IntBuf>();
   for (let i = 0; i < n; i++) {
+    if ((i & (STEP - 1)) === 0) yield;
     const lo = nwOff[i]!, hi = nwOff[i + 1]!;
     for (let j = lo; j < hi; j++) {
       const w = nwA[j]!;
@@ -260,6 +292,11 @@ export function buildMenuIndex(dishes: readonly Dish[], restaurants: ReadonlyMap
     }
   }
   const byNameWord = new Map([...byNameWordBuf].map(([k, b]) => [k, b.done()] as [number, Int32Array]));
+  yield;
+  const byKind = yield* groupBy(n, (i) => dishes[i]!.kind || undefined);
+  const byCourse = yield* groupBy(n, (i) => dishes[i]!.course);
+  const byRestaurant = yield* groupBy(n, (i) => dishes[i]!.restaurantId);
+  yield;
   return {
     dishes,
     pos,
@@ -270,9 +307,9 @@ export function buildMenuIndex(dishes: readonly Dish[], restaurants: ReadonlyMap
     namePostings: (w) => (w >= 0 ? byNameTok[w]! : NONE),
     hay: (i, w) => has(hayA, hayOff[i]!, hayOff[i + 1]!, w),
     inName: (i, w) => has(nameA, nameOff[i]!, nameOff[i + 1]!, w),
-    byKind: groupBy(n, (i) => dishes[i]!.kind || undefined),
-    byCourse: groupBy(n, (i) => dishes[i]!.course),
-    byRestaurant: groupBy(n, (i) => dishes[i]!.restaurantId),
+    byKind,
+    byCourse,
+    byRestaurant,
     byNameWord,
     nameLength: (i) => nwOff[i + 1]! - nwOff[i]!,
     nameIs: (i, q) => {

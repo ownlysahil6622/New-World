@@ -20,7 +20,8 @@ const nextConfig: NextConfig = {
     // Only .tsx files become routes, so app/**/route.ts (the server API) is not part of the export.
     pageExtensions: ["tsx"],
     // NEXT_PUBLIC_SEED_FILE: the menu JSON scripts/build-pages.mjs writes (round 22: not bundled).
-    env: { NEXT_PUBLIC_BACKEND: "browser", NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_SEED_FILE: process.env.NEXT_PUBLIC_SEED_FILE ?? "" },
+    // NEXT_PUBLIC_SEED_GEN_FILE: round 27's 100k generated dishes, fetched after first paint (lib/browser/backend.ts).
+    env: { NEXT_PUBLIC_BACKEND: "browser", NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_SEED_FILE: process.env.NEXT_PUBLIC_SEED_FILE ?? "", NEXT_PUBLIC_SEED_GEN_FILE: process.env.NEXT_PUBLIC_SEED_GEN_FILE ?? "" },
     // The page runs the rules agent only: no Claude SDK in the bundle (and never a key).
     turbopack: { resolveAlias: { "@anthropic-ai/sdk": "./lib/browser/no-anthropic.ts" } },
   }),

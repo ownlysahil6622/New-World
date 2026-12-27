@@ -154,6 +154,16 @@ export interface OrdersServiceImpl extends OrdersService {
   /** Replaces the mutable state with one from exportState(). The catalogue stays from the seed. */
   importState(snapshot: OrdersStateSnapshot): void;
   /**
+   * Round 27 (first reply speed, browser only): swaps in a bigger menu in one step, keeping every customer,
+   * cart, order, wallet and kitchen state. `menu` must hold the same kitchens and every dish the service
+   * has now, unchanged (the page starts on the base menu and adds the generated dishes once they are
+   * indexed: see prepareCatalogue and apps/web/lib/browser/backend.ts). Call it between turns, never
+   * during one. Throws bad_request (and changes nothing) when the menu is not a superset.
+   */
+  extendMenu(menu: SeedRestaurantsFile): void;
+  /** Identity of the menu now in use, for per-menu caches (changes on extendMenu and reset). */
+  menuScope(): object;
+  /**
    * "Something wrong?" on a delivered order: instant wallet credit (rules in pricing.ts).
    * Only the order's own customer (else not_found), only once it is delivered (not_delivered),
    * only once per order (already_reported). Bad kind or note: bad_request.
@@ -443,12 +453,14 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
   const radiusKm = opts.serviceRadiusKm ?? SERVICE_RADIUS_KM;
   const iso = (ms: number) => new Date(ms).toISOString();
 
+  /** The menu the service runs on; extendMenu swaps it (and reset() keeps the bigger one). */
+  let seedMenu: SeedRestaurantsFile = opts.restaurants;
   let s: State = init();
   /** Opening hours of kitchens closed by setKitchenClosed, to reopen them. */
   const savedHours = new Map<string, { open: string; close: string }>();
 
   function init(): State {
-    const cat = loadCatalogue(opts.restaurants, opts.customers, { trustedSeed: opts.trustedSeed });
+    const cat = loadCatalogue(seedMenu, opts.customers, { trustedSeed: opts.trustedSeed });
     const customers = new Map<string, Customer>();
     for (const sc of cat.seedCustomers) {
       const history: OrderHistoryEntry[] = sc.pastOrders
@@ -1421,7 +1433,9 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
       mustConfirmAllergies(c);
       const r = mustRestaurant(cart.restaurantId);
       const qLines: QuoteLine[] = cart.lines.map((l) => {
-        const d = s.cat.dishes.get(l.dishId)!;
+        const d = s.cat.dishes.get(l.dishId);
+        // Round 27: a cart saved with a generated dish, quoted before the page has added those dishes again.
+        if (!d) throw new OrdersError("dish_unavailable", "That dish is still loading. Try again in a moment.");
         // Re-check at pricing time: availability or the profile may have changed since the cart.
         if (!d.available) throw new OrdersError("dish_unavailable", `${d.name} is not available right now.`);
         const conflict = profileConflict(d, c.tasteProfile);
@@ -1848,6 +1862,28 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     stats() {
       return { restaurants: s.cat.restaurants.size, dishes: s.cat.dishes.size };
+    },
+
+    extendMenu(menu) {
+      if (menu === seedMenu) return;
+      const kitchens = new Set(menu.restaurants.map((r) => r.id));
+      if (kitchens.size !== s.cat.restaurants.size || [...s.cat.restaurants.keys()].some((id) => !kitchens.has(id)))
+        throw new OrdersError("bad_request", "extendMenu: the new menu must have the same kitchens.");
+      const cat = loadCatalogue(menu, opts.customers, { trustedSeed: opts.trustedSeed });
+      for (const d of s.cat.dishes.values()) {
+        const n = cat.dishes.get(d.id);
+        if (!n || n.restaurantId !== d.restaurantId || n.pricePaise !== d.pricePaise || n.name !== d.name)
+          throw new OrdersError("bad_request", `extendMenu: dish ${d.id} is missing or changed in the new menu.`);
+      }
+      seedMenu = menu;
+      // Kitchens (hours closed by setKitchenClosed) and seed customers stay; dishes and the index are new.
+      s.cat = { ...cat, restaurants: s.cat.restaurants, seedCustomers: s.cat.seedCustomers };
+      fitEpoch++;
+      fitViews.clear();
+    },
+
+    menuScope() {
+      return s.cat.index;
     },
   };
   return service;

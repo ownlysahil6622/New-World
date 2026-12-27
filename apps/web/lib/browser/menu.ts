@@ -41,3 +41,20 @@ export function prefetchMenu(): void {
   if (typeof window === "undefined" || !process.env.NEXT_PUBLIC_SEED_FILE) return;
   fetchMenu().catch(() => {});
 }
+
+// ---------- Round 27: the 100k generated dishes, a second file fetched after first paint ----------
+
+/** The generated-dishes file (one kitchen per line), or undefined when the build has none. */
+export function generatedMenuUrl(): string | undefined {
+  const file = process.env.NEXT_PUBLIC_SEED_GEN_FILE;
+  return file ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/${file}` : undefined;
+}
+
+/** The generated-dishes file as text (parsed a line at a time by the caller, in idle slices). */
+export async function fetchGeneratedMenuText(): Promise<string> {
+  const url = generatedMenuUrl();
+  if (!url) throw new Error("no generated menu in this build");
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`generated menu ${r.status}`);
+  return r.text();
+}

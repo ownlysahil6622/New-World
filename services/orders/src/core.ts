@@ -26,7 +26,7 @@ export {
   type ServiceArea,
 } from "./service.ts";
 export { dishFitsProfile, reviewsForProfile, type ReviewProfile } from "./reviews.ts";
-export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, DISH_KINDS, DISH_SIZES, OFFER_WORDS, PIZZA_CRUSTS, dishSafetyProblems, lightTagProblems, loadCatalogue, validateSeed } from "./seed.ts";
+export { ALLERGENS, COURSES, DEFAULT_CUSTOMER_ID, DIETS, DISH_KINDS, DISH_SIZES, OFFER_WORDS, PIZZA_CRUSTS, dishSafetyProblems, lightTagProblems, loadCatalogue, prepareCatalogue, validateSeed } from "./seed.ts";
 export * from "./pricing.ts";
 export {
   GROUP_BREADS_PER_PERSON, GROUP_MANY_OF_ONE, GROUP_MAX, GROUP_MAX_DISH_QTY, GROUP_MAX_LINE_QTY, GROUP_MEAL_COURSES, GROUP_MIN, GROUP_SHARED_LABEL,

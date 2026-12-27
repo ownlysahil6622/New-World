@@ -244,7 +244,9 @@ export class GuardedTools {
 
   /** Round 15 review: identity of the menu behind these tools, for per-service caches (never the service itself). */
   cacheScope(): object {
-    return this.orders;
+    // Round 27: the page adds the generated dishes to the same service (extendMenu), so the menu's own identity.
+    const f = (this.orders as { menuScope?: () => object }).menuScope;
+    return typeof f === "function" ? f.call(this.orders) : this.orders;
   }
 
   /**
