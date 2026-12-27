@@ -7,7 +7,7 @@
 import { createOrdersServiceFrom, expandSeed, seedCustomers, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders/core";
 import type { SeedRestaurantsFile } from "@newworld/orders/types";
 import { fetchMenu } from "./menu";
-import { createAgent, AgentError, type OrderingAgent } from "@newworld/agent";
+import { createAgent, AgentError, loadAskModelFromUrl, type AskModel, type OrderingAgent } from "@newworld/agent";
 import type { ApiError, DoorAnswer, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
 import { createProfile, setupInfo, updateProfile } from "../profile";
@@ -32,6 +32,21 @@ let b: Backend | undefined;
 let menu: SeedRestaurantsFile | undefined;
 let loading: Promise<Backend> | undefined;
 
+// Round 26 (decision 0021): the on-phone reader. Loaded once per page load, when chat opens (composer focus or
+// the first /api/chat call), never awaited: until it is here, and if it never comes, every turn uses rules.
+// This whole file is already a lazy chunk (lib/api.ts imports it on the first call), and onnxruntime is never
+// bundled: the loader imports it at run time from the site's own model/<hash>/ folder (webpackIgnore).
+let reader: AskModel | undefined;
+let readerStarted = false;
+export function warmReader(): void {
+  const url = process.env.NEXT_PUBLIC_ASK_MODEL;
+  if (readerStarted || !url) return;
+  readerStarted = true;
+  loadAskModelFromUrl(url)
+    .then((m) => (reader = m))
+    .catch(() => {});
+}
+
 // ---------- Storage: JSON with Map and Set tagged ----------
 
 function replacer(_k: string, v: unknown): unknown {
@@ -50,7 +65,7 @@ function reviver(_k: string, v: unknown): unknown {
 
 function fresh(): Backend {
   const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers });
-  return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {} }) };
+  return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {}, askModel: () => reader }) };
 }
 
 /**
@@ -161,6 +176,7 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
   };
 
   if (p[0] === "chat" && method === "POST") {
+    warmReader();
     const conversationId = typeof body.conversationId === "string" ? body.conversationId : undefined;
     return agent.handleTurn({ customerId: cid(body.customerId), conversationId, input: parseChatInput(body.input) });
   }

@@ -175,6 +175,11 @@ export function turn22(ctx: PlanContext, raw: string): Turn22 | undefined {
       const answer = unmix(raw);
       return { rewrite: answer ? `${party.text}, ${answer}` : party.text };
     }
+    // Round 26: "yes" / "sure" / "either" to an either-or question: no preference, so no diet filter (the
+    // customer's own diet and allergens still hold through the guard). Never a reset to "what are you in the mood for".
+    if (t.split(" ").length <= 4 && /^(?:yes|yeah|yep|yup|ya|ok|okay|sure|haan|han|ha|hmm|fine|either|any|anything|dono|both is fine|whichever)\b/.test(t) && !/\b(?:no|not|nahi|veg)\b/.test(t)) {
+      return { rewrite: party.text };
+    }
   }
   const count = countReply(tools, raw);
   if (count) return { reply: count };

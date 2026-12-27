@@ -18,8 +18,12 @@ export interface State24 {
   lastOffer?: { line: string; turn: number };
   /** Round 25: everything the customer asked for (ask.ts), carried across turns. Search and every reply obey it. */
   ask?: Ask;
+  /** Round 26: this turn's message, for the checks that read its words (a quantity edit). */
+  said?: string;
+  /** Round 26: a spice limit was said as a number in this conversation; it then holds across turns. */
+  spiceNum?: boolean;
   /** Round 25: the one constraint that blocked the last search, and the closest value there is ("show the 3.9 one"). */
-  blocked?: { key: AskKey; value: number; turn: number };
+  blocked?: { key: AskKey; value: number; turn: number; closest?: { restaurantId: string; lines: Array<{ dishId: string; qty: number }> } };
 }
 
 export function s24(state: ConversationState): State24 {
@@ -74,6 +78,27 @@ export function isAffirm(raw: string): boolean {
   if (!t || t.length > 80) return false;
   if (NOT_YES.test(t) || !YES_CORE.test(t)) return false;
   return t.split(" ").every((w) => YES_WORDS.has(w));
+}
+
+/** Round 26: the rules' NOT_YES veto, for the on-phone reader's yes ("haan but cheaper" is never a yes). */
+export function vetoYes(raw: string): boolean {
+  const t = words20(raw);
+  // Review (Carmack): a place word ("yes the 2nd one", "haan dusra wala") is a pick, never the reader's yes to the hero.
+  return /\?/.test(raw) || NOT_YES.test(t) || NOT_LIKE.test(t) || ASKING.test(t) || PLACE.test(t);
+}
+
+const PLACE = /\b(?:1st|2nd|3rd|top|middle|bottom|pehla|pehli|pehle|dusra|dusri|doosra|doosri|teesra|teesri|tisra|aakhri|akhri|two|three|1|2|3)\b/;
+
+/** A question without its "?" ("do you think it's good", "is that fine"): never a yes from the reader. */
+const ASKING = /^(?:(?:ok|okay|so|and|hmm|but)\s+)*(?:is|are|was|were|do|does|did|should|shall|would|could|can|will|am|has|have) (?:it|this|that|these|those|they|i|we|you|u|there|the)\b|\b(?:you think|u think|think so|any good|worth it)\b|\b(?:just (?:one|1)|(?:give|show|get) me (?:one|1|a|an|any|some|more))\b|\b(?:hi|hello|hey|hii+|namaste|again|love|loved|like|liked|continue|lets continue)\b/;
+
+/** Round 26: dislike and refusal words the whitelist above never needed (the reader's yes is not a whitelist). */
+const NOT_LIKE = /\b(?:hate\w*|yuck|eww+|gross|bad|worse|worst|awful|terrible|disgusting|dislike\w*|nhi|nai|naa|nah+|mat|bekaar|bakwas|ugh|pass|scrap|drop|remove|later|tomorrow|maybe|thanks?|thank you|thx|ty|shukriya|hmm+|wait|hold|idk|dunno|unsure|not sure|confused|decide|deciding|thinking|think|sec|moment|minute|lot|too|much|expensive|costly|pricey|mehnga|mehenga|zyada|heavy|oily)\b/;
+
+/** Round 26: the same veto for a reader pick, without the place words themselves ("second", "last"). */
+const NOT_PICK = /\b(?:hate\w*|yuck|bad|worst|later|maybe|no|nah|nahi|nahin|nope|not|don t|dont|wait|cancel|stop|else|other|others|another|different|instead|change|more|less|but|cheaper|spicier|milder|why|what|which|how|kya|kaun|kitna|show|tell|details|about|compare|vs|versus|better|than|similar|or)\b/;
+export function vetoPick(raw: string): boolean {
+  return /\?/.test(raw) || NOT_PICK.test(words20(raw));
 }
 
 const ORDINAL: Record<string, number> = { first: 1, "1st": 1, top: 1, second: 2, "2nd": 2, middle: 2, third: 3, "3rd": 3, last: -1, bottom: -1 };

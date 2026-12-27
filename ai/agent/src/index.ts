@@ -35,7 +35,10 @@ import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
 import { parseAsk, saidConstraint } from "./ask.ts";
 import { finishAsk, obeyAsk } from "./obey.ts";
-import { closeReply, endTurn, headCountEdit, isAffirm, orderRef, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
+import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
+// Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
+export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
+import { closeReply, endTurn, headCountEdit, isAffirm, orderRef, vetoPick, vetoYes, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -93,6 +96,8 @@ export interface TurnLog {
   /** True when Claude was asked but rules answered (error, refusal fallback, loop cap). */
   fellBack: boolean;
   fallbackReason?: string;
+  /** Round 26: what the on-phone reader did this turn (absent when it was not asked). */
+  reader?: { ms?: number; status: "ok" | "slow" | "error" | "off"; intent?: string; added?: string[]; yes?: boolean; pick?: number; held?: string };
   latencyMs: number;
   usage: UsageTotals;
   costInr: number;
@@ -112,6 +117,13 @@ export interface CreateAgentOptions {
   maxConversations?: number;
   /** Round 9: the clock for the meal slot of "Something else" (first_picks). Default: the real time. */
   now?: () => Date;
+  /**
+   * Round 26 (decision 0021): the on-phone reader, once loaded (undefined until then, or when it failed to load).
+   * It only feeds understanding; rules answer every turn without it.
+   */
+  askModel?: () => AskModel | undefined;
+  /** Review (Carmack): the reader's time budget per turn (default 150 ms). Evals set it high so scores do not depend on machine load. */
+  readerBudgetMs?: number;
 }
 
 export class AgentError extends Error {
@@ -145,6 +157,27 @@ export interface OrderingAgent extends Agent {
   exportConversations(): ConversationState[];
   /** Replaces all conversations (browser-only build, after a reload). */
   importConversations(list: ConversationState[]): void;
+}
+
+/** Round 26: the reader's read within `ms`, else "slow"; a throw or a malformed read is "error". Never throws. */
+async function readerWithin(m: AskModel, text: string, ask: Parameters<AskModel["read"]>[1], screen: Parameters<AskModel["read"]>[2], ms = 150): Promise<ModelRead | "slow" | "error"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const slow = new Promise<"slow">((res) => {
+      timer = setTimeout(() => res("slow"), ms);
+    });
+    const r = await Promise.race([m.read(text, ask, screen), slow]);
+    if (r === "slow") return r;
+    // Review (Carmack): one-thread WASM runs on the caller's thread, so the timer above cannot fire while it
+    // computes (the browser's main thread). The reader's own clock is the real check: over budget is slow.
+    if (typeof r?.ms === "number" && r.ms > ms) return "slow";
+    if (!r || typeof r.intent !== "string" || !Number.isFinite(r.intentP) || !Array.isArray(r.spans) || !r.flags) return "error";
+    return r;
+  } catch {
+    return "error";
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}): OrderingAgent {
@@ -317,6 +350,28 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // Search obeys it (collectHits), and obeyAsk (checkReply) holds every reply to it before it goes out.
     const st25 = s24(state);
     const lastOffer25 = st25.offer && st25.offer.turn === (st25.turn ?? 0) - 1 ? st25.offer.optionId : undefined;
+    // Round 26 (decision 0021): the on-phone reader reads the message once, within 150 ms, before the rules parse it.
+    // Not loaded, slow, a throw or bad output: this turn is rules only. Three slow turns: off for this conversation.
+    const am26 = inp.type === "text" ? opts.askModel?.() : undefined;
+    const c26 = state as ConversationState & { s26?: { slow: number; off?: boolean } };
+    let read26: ModelRead | undefined;
+    let log26: TurnLog["reader"];
+    if (am26 && inp.type === "text") {
+      c26.s26 ??= { slow: 0 };
+      if (c26.s26.off) log26 = { status: "off" };
+      else {
+        const r = await readerWithin(am26, inp.text, isStartFresh(inp.text) ? undefined : st25.ask, { cards: screenBefore.length, offer: !!lastOffer25, bill: !!voice(state).bill }, opts.readerBudgetMs ?? 150);
+        if (r === "slow") {
+          c26.s26.slow++;
+          if (c26.s26.slow >= 3) c26.s26.off = true;
+          log26 = { status: "slow" };
+        } else if (r === "error") log26 = { status: "error" };
+        else {
+          read26 = r;
+          log26 = { status: "ok", ms: Math.round(r.ms), intent: r.intent };
+        }
+      }
+    }
     // Never a crash in front of a customer: a fault in the Ask logs and the turn goes on as before round 25.
     let parsed25: ReturnType<typeof parseAsk> | undefined;
     const text25 = inp.type === "text" ? inp.text : "";
@@ -325,8 +380,31 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } catch (e) {
       askFault("parseAsk", e);
     }
+    // Round 26: Sam's merge rule (merge.ts): rules win on what they found; the reader fills the rest above its threshold.
+    let added26 = 0;
+    if (parsed25 && read26 && am26) {
+      try {
+        const m = mergeRead(parsed25, isStartFresh(text25) ? {} : (st25.ask ?? {}), read26, am26.thresholds);
+        parsed25 = m.parsed;
+        added26 = m.added.length;
+        if (log26) log26.added = m.added.map((o) => `${o.op}:${o.key}`);
+      } catch (e) {
+        askFault("reader", e);
+      }
+    }
     if (parsed25) st25.ask = parsed25.ask;
-    const said25 = !!parsed25 && saidConstraint(parsed25);
+    st25.said = text25;
+    if (parsed25?.spiceNum) st25.spiceNum = true;
+    // A reader fill is a constraint the reply must act on, like one the rules read.
+    const said25 = !!parsed25 && (saidConstraint(parsed25) || added26 > 0);
+    // Round 26: the reader's intent, as a second opinion where the rules see no yes or pick. A yes needs all four
+    // (0021): a live offer, no "?", no veto from the rules' NOT_YES, and confidence of at least 0.9. Never with a
+    // constraint in the same message, and never when the reader itself reads a question.
+    const plain26 = !!read26 && !!am26 && !/\?/.test(text25) && !parsed25?.ops.length && !parsed25?.question && !modelQuestion(read26, am26.thresholds);
+    const yes26 = plain26 && read26!.intent === "yes" && read26!.intentP >= Math.max(0.9, readerBar(am26!.thresholds, "intent:yes")) && !!lastOffer25 && !vetoYes(text25);
+    if (log26 && read26?.intent === "yes" && read26.intentP >= 0.9 && !yes26) log26.held = !lastOffer25 ? "no_offer" : /\?/.test(text25) ? "question_mark" : vetoYes(text25) ? "veto" : parsed25?.ops.length ? "constraint" : read26.intentP < readerBar(am26!.thresholds, "intent:yes") ? "below_bar" : "other";
+    const PICKS26: Record<string, number> = { pick1: 1, pick2: 2, pick3: 3, picklast: -1 };
+    const pick26 = plain26 && PICKS26[read26!.intent] !== undefined && read26!.intentP >= Math.max(0.9, readerBar(am26!.thresholds, `intent:${read26!.intent}`)) && screenBefore.length > 0 && !vetoPick(text25) ? PICKS26[read26!.intent] : undefined;
     const ctx = { tools, packagingPaise, prepMinutes, clock: now };
     const rctx = {
       ...ctx,
@@ -666,13 +744,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const st = s24(state);
         const o20 = r20(state).offer;
         const pending20 = !!o20 && o20.turn === (talkState.turns ?? 0) - 1;
-        if (!vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && isAffirm(said)) {
+        if (!vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {
           // The pick on screen first; a card the customer has open (focus) wins over it.
           const card = yesCard(tools, () => (focusId ? currentCard(tools, focusId) : undefined));
-          if (card) yes24 = orderCard(card);
+          if (card) {
+            yes24 = orderCard(card);
+            if (log26 && !isAffirm(said)) log26.yes = true;
+          }
         }
         // Round 24 (Steve): "the first one is fine, order": that card's bill (the page as shown), with or without a pick.
-        const ref = !yes24 && !vs.bill ? orderRef(said) : undefined;
+        // Round 26: a confident reader pick ("dusra wala mangwa do") when the rules see none.
+        const refRules = !yes24 && !vs.bill ? orderRef(said) : undefined;
+        const ref = refRules ?? (!yes24 && !vs.bill && said === text25 ? pick26 : undefined);
+        if (ref && !refRules && log26) log26.pick = ref;
         if (ref) {
           const ids = pageIds(state);
           const id = ref === -1 ? ids.at(-1) : ids[ref - 1];
@@ -703,6 +787,24 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
               place24 = pr.order ? orderCard(lead) : { ...r, text: `At ${tools.restaurantName(rid)}: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}` };
               if (pr.order) yes24 = place24;
             }
+          }
+        }
+        // Round 26: "No X rated 4.4+ is open. Closest: Y at 4.2. Want it?" answered yes: Y's bill, the limit relaxed to Y's value.
+        const bl = st25.blocked;
+        if (!yes24 && !vs.bill && bl?.closest && bl.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {
+          try {
+            const q = tools.quote(tools.buildCart(bl.closest.restaurantId, bl.closest.lines).id);
+            const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, 1), "");
+            state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), card];
+            state.lastOptionIds = [card.optionId];
+            const r = orderCard(card);
+            if (r.confirmation) {
+              yes24 = r;
+              if (st25.ask) st25.ask = { ...st25.ask, [bl.key]: bl.value };
+              st25.blocked = undefined;
+            }
+          } catch {
+            // The card is gone or no longer allowed: the turn goes on as before.
           }
         }
         // Guillermo (round 24): a yes while a bill is open keeps that bill (shown again, same order). Never a new pick.
@@ -1443,6 +1545,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       ...(gateMs !== undefined ? { gateMs } : {}),
       fellBack,
       fallbackReason,
+      ...(log26 ? { reader: log26 } : {}),
       latencyMs: Math.round(performance.now() - started),
       usage,
       costInr: usage.costUsd * USD_TO_INR,

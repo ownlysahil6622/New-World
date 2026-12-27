@@ -1,0 +1,404 @@
+{
+ "model": "reader-45a71ad07d.onnx",
+ "outputs": {
+  "haan theek hai bhej do": {
+   "intent": "yes",
+   "spans": [],
+   "ops": []
+  },
+  "yes please": {
+   "intent": "yes",
+   "spans": [],
+   "ops": []
+  },
+  "ok go ahead": {
+   "intent": "yes",
+   "spans": [],
+   "ops": []
+  },
+  "chalo mangwa lo": {
+   "intent": "yes",
+   "spans": [],
+   "ops": []
+  },
+  "yup, place it": {
+   "intent": "yes",
+   "spans": [],
+   "ops": []
+  },
+  "is it spicy": {
+   "intent": "question",
+   "spans": [],
+   "ops": []
+  },
+  "kitna time lagega": {
+   "intent": "question",
+   "spans": [],
+   "ops": []
+  },
+  "yes but is it veg": {
+   "intent": "question",
+   "spans": [],
+   "ops": []
+  },
+  "haan but cheaper": {
+   "intent": "refine",
+   "spans": [],
+   "ops": []
+  },
+  "hmm maybe": {
+   "intent": "other",
+   "spans": [],
+   "ops": []
+  },
+  "ok thanks": {
+   "intent": "other",
+   "spans": [],
+   "ops": []
+  },
+  "hate it": {
+   "intent": "no",
+   "spans": [],
+   "ops": []
+  },
+  "no not this one": {
+   "intent": "no",
+   "spans": [],
+   "ops": []
+  },
+  "show me something else": {
+   "intent": "no",
+   "spans": [],
+   "ops": []
+  },
+  "the second one please": {
+   "intent": "pick2",
+   "spans": [],
+   "ops": []
+  },
+  "pehla wala le lo": {
+   "intent": "pick1",
+   "spans": [],
+   "ops": []
+  },
+  "last one chalega": {
+   "intent": "picklast",
+   "spans": [],
+   "ops": []
+  },
+  "veg burger rated 4 plus under 300": {
+   "intent": "new_search",
+   "spans": [
+    "diet:veg",
+    "dish:burger",
+    "rating:4",
+    "price_total:300"
+   ],
+   "ops": [
+    "add:diet=\"veg\"",
+    "add:dish=[\"burger\"]",
+    "add:minRating=4",
+    "add:maxTotalPaise=30000"
+   ]
+  },
+  "paneer wrap within 30 min": {
+   "intent": "new_search",
+   "spans": [
+    "dish:paneer wrap",
+    "minutes:30 min"
+   ],
+   "ops": [
+    "add:dish=[\"paneer\",\"wrap\"]",
+    "add:maxMinutes=30"
+   ]
+  },
+  "biryani for 4 people": {
+   "intent": "new_search",
+   "spans": [
+    "dish:biryani",
+    "people:4"
+   ],
+   "ops": [
+    "add:dish=[\"biryani\"]",
+    "add:people=4"
+   ]
+  },
+  "chicken momos no mushroom": {
+   "intent": "new_search",
+   "spans": [
+    "dish:chicken momos",
+    "exclude:mushroom"
+   ],
+   "ops": [
+    "add:dish=[\"chicken\",\"momo\"]",
+    "add:exclude=\"mushroom\""
+   ]
+  },
+  "something light and healthy": {
+   "intent": "refine",
+   "spans": [
+    "tag:light",
+    "tag:healthy"
+   ],
+   "ops": [
+    "add:tags=\"light\"",
+    "add:tags=\"healthy\""
+   ]
+  },
+  "cheapest pizza near me": {
+   "intent": "refine",
+   "spans": [
+    "sort:cheapest",
+    "sort:near"
+   ],
+   "ops": [
+    "add:sort=\"cheapest\"",
+    "add:sort=\"nearest\""
+   ]
+  },
+  "top rated dosa": {
+   "intent": "new_search",
+   "spans": [
+    "sort:top rated",
+    "dish:dosa"
+   ],
+   "ops": [
+    "add:sort=\"rating\"",
+    "add:dish=[\"dosa\"]"
+   ]
+  },
+  "spicy noodles under 250": {
+   "intent": "new_search",
+   "spans": [
+    "spice_min:spicy",
+    "dish:noodles",
+    "price_total:250"
+   ],
+   "ops": [
+    "add:spiceMin=3",
+    "add:dish=[\"noodle\"]",
+    "add:maxTotalPaise=25000"
+   ]
+  },
+  "not too spicy curry for 2": {
+   "intent": "new_search",
+   "spans": [
+    "spice_max:not too spicy",
+    "dish:curry",
+    "people:2"
+   ],
+   "ops": [
+    "add:spiceMax=2",
+    "add:dish=[\"curry\"]",
+    "add:people=2"
+   ]
+  },
+  "jain thali": {
+   "intent": "new_search",
+   "spans": [
+    "diet:jain",
+    "dish:thali"
+   ],
+   "ops": [
+    "add:jain=true",
+    "add:dish=[\"thali\"]"
+   ]
+  },
+  "vegan bowl under rs 400": {
+   "intent": "new_search",
+   "spans": [
+    "diet:vegan",
+    "dish:bowl",
+    "price_total:rs 400"
+   ],
+   "ops": [
+    "add:vegan=true",
+    "add:dish=[\"bowl\"]",
+    "add:maxTotalPaise=40000"
+   ]
+  },
+  "pure veg biryani 4.2+ rating": {
+   "intent": "new_search",
+   "spans": [
+    "diet:pure veg",
+    "dish:biryani",
+    "rating:4 . 2"
+   ],
+   "ops": [
+    "add:diet=\"veg\"",
+    "add:dish=[\"biryani\"]",
+    "add:minRating=4.2"
+   ]
+  },
+  "show 3 options of pasta": {
+   "intent": "new_search",
+   "spans": [
+    "count:3",
+    "dish:pasta"
+   ],
+   "ops": [
+    "add:count=3",
+    "add:dish=[\"pasta\"]"
+   ]
+  },
+  "large pizza for 6": {
+   "intent": "new_search",
+   "spans": [
+    "dish:large pizza",
+    "people:6"
+   ],
+   "ops": [
+    "add:dish=[\"pizza\"]",
+    "add:people=6"
+   ]
+  },
+  "any rating is fine": {
+   "intent": "refine",
+   "spans": [
+    "relax:rating"
+   ],
+   "ops": [
+    "relax:minRating=null"
+   ]
+  },
+  "forget the budget": {
+   "intent": "refine",
+   "spans": [
+    "relax:budget"
+   ],
+   "ops": [
+    "relax:maxTotalPaise=null",
+    "relax:maxItemPaise=null"
+   ]
+  },
+  "show the closest": {
+   "intent": "refine",
+   "spans": [],
+   "ops": []
+  },
+  "3.9 is fine": {
+   "intent": "refine",
+   "spans": [],
+   "ops": []
+  },
+  "no, I said 4+": {
+   "intent": "refine",
+   "spans": [
+    "rating:4"
+   ],
+   "ops": [
+    "add:minRating=4"
+   ]
+  },
+  "that's over budget, under 250 please": {
+   "intent": "refine",
+   "spans": [
+    "price_total:250"
+   ],
+   "ops": [
+    "add:maxTotalPaise=25000"
+   ]
+  },
+  "i want something sweet": {
+   "intent": "refine",
+   "spans": [
+    "tag:something sweet"
+   ],
+   "ops": [
+    "add:tags=\"sweet\""
+   ]
+  },
+  "high protein salad": {
+   "intent": "new_search",
+   "spans": [
+    "tag:high protein",
+    "dish:salad"
+   ],
+   "ops": [
+    "add:tags=\"high_protein\"",
+    "add:dish=[\"salad\"]"
+   ]
+  },
+  "kuch halka chahiye": {
+   "intent": "refine",
+   "spans": [
+    "tag:halka"
+   ],
+   "ops": [
+    "add:tags=\"light\""
+   ]
+  },
+  "teen sau ke andar kuch spicy": {
+   "intent": "refine",
+   "spans": [
+    "price_total:teen sau",
+    "spice_min:spicy"
+   ],
+   "ops": [
+    "add:maxTotalPaise=30000",
+    "add:spiceMin=3"
+   ]
+  },
+  "burgr with 4 star rating": {
+   "intent": "refine",
+   "spans": [
+    "rating:4"
+   ],
+   "ops": [
+    "add:minRating=4"
+   ]
+  },
+  "pannerr tikka roll": {
+   "intent": "new_search",
+   "spans": [
+    "dish:pannerr tikka roll"
+   ],
+   "ops": [
+    "add:dish=[\"roll\"]"
+   ]
+  },
+  "family size pizza under 1k": {
+   "intent": "new_search",
+   "spans": [
+    "size:family size",
+    "dish:pizza",
+    "price_total:1k"
+   ],
+   "ops": [
+    "add:size=\"large\"",
+    "add:dish=[\"pizza\"]",
+    "add:maxTotalPaise=100000"
+   ]
+  },
+  "what's in it": {
+   "intent": "question",
+   "spans": [],
+   "ops": []
+  },
+  "which one is cheaper": {
+   "intent": "question",
+   "spans": [],
+   "ops": []
+  },
+  "thanks": {
+   "intent": "other",
+   "spans": [],
+   "ops": []
+  },
+  "hello": {
+   "intent": "other",
+   "spans": [],
+   "ops": []
+  },
+  "cancel": {
+   "intent": "other",
+   "spans": [],
+   "ops": []
+  },
+  "order it": {
+   "intent": "yes",
+   "spans": [],
+   "ops": []
+  }
+ }
+}

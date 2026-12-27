@@ -30,6 +30,11 @@ export const BROWSER_BACKEND = process.env.NEXT_PUBLIC_BACKEND === "browser";
 // Round 22: start the menu download (a JSON file) while the page hydrates; the first /api call awaits it.
 if (BROWSER_BACKEND) prefetchMenu();
 
+/** Round 26: chat is opening (the composer got focus): start loading the on-phone reader. Never awaited. */
+export function warmReader(): void {
+  if (BROWSER_BACKEND) void import("./browser/backend").then((m) => m.warmReader()).catch(() => {});
+}
+
 async function callBrowser<T>(path: string, init?: RequestInit): Promise<T> {
   const { browserCall, BrowserApiError } = await import("./browser/backend");
   try {
