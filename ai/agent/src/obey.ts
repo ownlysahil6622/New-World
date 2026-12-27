@@ -105,7 +105,8 @@ export function finishAsk(ctx: PlanContext, reply: AgentReply, p: Parsed | undef
     st.blocked = { key: "maxTotalPaise", value: Math.max(...totals) * 100, turn: st.turn ?? 0 };
   }
   if (!p || !ask || !reply.options?.length || reply.confirmation) return reply;
-  const keys = keysFor(p, ctx, reply, s24(ctx.tools.state).said);
+  const literal = !!(ctx.tools.state as { exactNote28?: unknown }).exactNote28;
+  const keys = keysFor(p, ctx, reply, s24(ctx.tools.state).said).filter((k) => !(literal && k === "people"));
   const bad = new Set(reply.options.filter((c) => !(c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length)) && breaks(ask, cardFacts(ctx, c), keys).length).map((c) => c.optionId));
   if (bad.size) {
     reply = withoutCards(ctx, reply, bad);
@@ -262,7 +263,10 @@ export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { sai
   }
   st.blocked = undefined;
   const ask = st.ask ?? p.ask;
-  const keys = keysFor(p, ctx, undefined, o.text);
+  // Round 28 (Steve, live): the order as said ("one masala, 2 naan to share") under the budget, with a line saying the
+  // table's order is over: the head count is not a reason to swap the named dishes for others.
+  const literal = !!(ctx.tools.state as { exactNote28?: unknown }).exactNote28;
+  const keys = keysFor(p, ctx, undefined, o.text).filter((k) => !(literal && k === "people"));
   // "The usual" and past orders are the customer's own pick, by name: never second-guessed by an older filter.
   // Round 26: except Jain, which only tightens: a usual with onion is not an answer to "Jain food please".
   const usualOk = (c: OptionCard) => c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length);

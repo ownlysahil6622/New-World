@@ -61,6 +61,8 @@ export interface AdvisorState {
   lastSpoken?: string;
 }
 
+const orJoin = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : xs[0] ?? "");
+
 export function adv(state: GuardedTools["state"]): AdvisorState {
   const s = state as GuardedTools["state"] & { advisor?: AdvisorState };
   s.advisor ??= {};
@@ -286,7 +288,10 @@ export function clauseFor(tools: GuardedTools, card: OptionCard, r: Reason, v = 
 
 /** The hero's clauses, strongest first; `spoken` leaves out ₹ (voice never says a price). */
 function clausesOf(tools: GuardedTools, card: OptionCard, v: number, spoken = false): string[] {
-  return (card.reasons ?? [])
+  // Round 28 (fix 9): "the heat you like" is the profile talking, not news: any other reason leads before it.
+  const habit = (r: Reason) => (r.kind === "taste" && r.claim === "Your kind of heat" ? 1 : 0);
+  return [...(card.reasons ?? [])]
+    .sort((a, b) => habit(a) - habit(b))
     .filter((r) => r.kind !== "contrast" && !(spoken && r.kind === "value"))
     .map((r) => clauseFor(tools, card, r, v))
     .filter((x): x is string => !!x);
@@ -487,11 +492,13 @@ function keptLead(text: string): string {
   if (/^You don't have a usual with us yet\./.test(text)) return "You don't have a usual with us yet. ";
   if (/^Keeping it light on the wallet: [^.]*\./.test(text)) return `${/^Keeping it light on the wallet: [^.]*\./.exec(text)![0]} `;
   if (/^Sorry it's been rough\./.test(text)) return "Sorry it's been rough. ";
+  const blocked = /^(?:Every|The) [^.]+?, so (?:I left it out|here's a milder pick)\./.exec(text)?.[0];
+  if (blocked) return `${blocked} `;
   return "";
 }
 
 /** A list line we rewrite (it counts cards or names a "best"); other texts (answers, offers) are kept. */
-const LIST_TEXT = /^(?:You're set to [^.]*\.\s*)?(?:\d+ fit\b|Only one thing fits|Here's exactly what you asked for|Here are \d+|Found \d+|\d+ for |You don't have a usual with us yet\. Based on your taste|\d+ [a-z ]+ near you\. Best for you|Keeping it light on the wallet|Sorry it's been rough\. (?:\d+ fit|Something warm))/;
+const LIST_TEXT = /^(?:You're set to [^.]*\.\s*)?(?:(?:Every|The) [^.]+?, so (?:I left it out|here's a milder pick)\.\s*)?(?:\d+ fit\b|Only one thing fits|Here's exactly what you asked for|Here are \d+|Found \d+|\d+ for |You don't have a usual with us yet\. Based on your taste|\d+ [a-z ]+ near you\. Best for you|Keeping it light on the wallet|Sorry it's been rough\. (?:\d+ fit|Something warm))/;
 
 function plural(word: string): string {
   if (/s$/.test(word)) return word;
@@ -734,7 +741,8 @@ export function shapeList(ctx: PlanContext, reply: AgentReply, opts: ShapeOpts =
     }
     // The fee promise once per conversation (decision 0011 R6), as the first list always said it.
     const v = talk(st);
-    const fee = !v.feeSaid ? " Prices are all in: every fee is included." : "";
+    // Round 28 (fix 9): the standing notes are short and said once per chat.
+    const fee = !v.feeSaid ? " All in: every fee is included." : "";
     if (fee) v.feeSaid = true;
     // Round 20: a time limit, a floor, a sort or "something new" leads the line with what was asked.
     const l20 = leadFor(ctx, req, cards, { before: opts.before, head, asked, clause: clausesOf(tools, hero, turn).find((c) => !prevText.includes(c)) });
@@ -807,8 +815,12 @@ function summaryOf(ctx: PlanContext, cards: OptionCard[], said: string): string 
     why = lightLine(hero, cards.length);
   }
   // Round 24: "no fried" reads "not fried" ("These are not fried."), never "These are no fried."
-  const out = bits.join(", ").replace(/\bno fried\b/g, "not fried");
-  if (!out || out === "for one") return why;
+  // Round 28: "no cheese" reads "None has cheese." (or "It has no cheese."), never "These are no cheese."
+  const noBits = bits.filter((b) => /^no (?!spice\b)[a-z ]+$/.test(b) && b !== "no fried");
+  const has = noBits.length ? `${cards.length === 1 ? "It has" : "None has"} ${cards.length === 1 ? orJoin(noBits) : orJoin(noBits.map((b) => b.replace(/^no /, "")))}.` : "";
+  const out = bits.filter((b) => !noBits.includes(b)).join(", ").replace(/\bno fried\b/g, "not fried");
+  if (!out || out === "for one") return [has, why].filter(Boolean).join(" ");
+  if (has) return `${cards.length === 1 ? "It's" : "These are"} ${out.replace(/^for one, /, "")}. ${has}${why ? ` ${why}` : ""}`;
   return `${cards.length === 1 ? "It's" : "These are"} ${out.replace(/^for one, /, "")}.${why ? ` ${why}` : ""}`;
 }
 

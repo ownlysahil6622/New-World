@@ -77,7 +77,8 @@ export interface ConversationState {
    * An offer waiting for a yes (round 4): a cart over the stated budget that we named but did not
    * show as a card. "Yes" shows it (the customer has chosen to go over); anything else clears it.
    */
-  pending?: { restaurantId: string; lines: Array<{ dishId: string; qty: number }>; people: number; text?: string };
+  /** kind "alt": "Add X instead?" (Carmack, round 28): a yes adds it and keeps the budget; otherwise an over-budget offer. */
+  pending?: { restaurantId: string; lines: Array<{ dishId: string; qty: number }>; people: number; text?: string; kind?: "alt" };
   /** Round 9: "I took:" was already shown in this conversation (it shows once, on the first order turn). */
   tookShown?: boolean;
   /** Round 9: tweaks that just failed to change anything ("That's the cheapest that fits"); cleared by a new request. */

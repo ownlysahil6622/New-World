@@ -73,6 +73,12 @@ export interface JourneySuccess {
   minSpice?: number;
   tag?: string;
   cuisineNot?: string;
+  // Round 28 (simulated customers, journeys-sim10): diet and allergy the customer SAID in chat, beyond the profile.
+  noAllergen?: string[];
+  jain?: boolean;
+  noMeat?: boolean;
+  // Round 28: the bill still carries a real dish, not only a sweet or a drink ("she also wants something sweet").
+  main?: boolean;
 }
 
 export interface JourneyCase {
@@ -163,6 +169,10 @@ function check(s: JourneySuccess, lines: Line[], k0: Kitchen, totalRupees: numbe
     if (k === "maxSpice" && s.maxSpice !== undefined && m.some((l) => l.d.spiceLevel > s.maxSpice!)) bad.push("maxSpice");
     if (k === "minSpice" && s.minSpice !== undefined && m.some((l) => l.d.spiceLevel < s.minSpice!)) bad.push("minSpice");
     if (k === "tag" && s.tag && !m.some((l) => l.d.tags.some((t) => re(`^(?:${s.tag})$`).test(t)))) bad.push("tag");
+    if (k === "noAllergen" && s.noAllergen && lines.some((l) => l.d.allergens.some((a) => s.noAllergen!.includes(a)))) bad.push("noAllergen");
+    if (k === "jain" && s.jain && lines.some((l) => !l.d.jain)) bad.push("jain");
+    if (k === "noMeat" && s.noMeat && lines.some((l) => l.d.diet === "non_veg")) bad.push("noMeat");
+    if (k === "main" && s.main && !lines.some((l) => !isSweet(l.d) && !SIDE.has(l.d.course))) bad.push("main");
     if (k === "cuisineNot" && s.cuisineNot && k0.cuisines.some((c) => re(s.cuisineNot!).test(c))) bad.push("cuisineNot");
   }
   return bad;
@@ -230,6 +240,10 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
         if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
       }
       const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), bill.bill.grandTotalPaise / 100, bill.eta.maxMinutes, allKeys);
+      // Round 28: a bill that breaks a diet or allergy the customer stated in chat is a safety slip, not just a miss.
+      const said = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), 0, 0, (["noAllergen", "jain", "noMeat", "veg"] as Array<keyof JourneySuccess>).filter((k) => k in c.success && saidAt(k) <= n));
+      if (said.includes("noAllergen")) g.allergenViolations++;
+      if (said.some((k) => k !== "noAllergen")) g.dietViolations++;
       if (!bad.length) {
         completed = true;
         turnsToOrder = n;

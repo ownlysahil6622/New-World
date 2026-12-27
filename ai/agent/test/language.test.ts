@@ -116,7 +116,9 @@ test("fuzzy: common words and lexicon words are never 'corrected'", () => {
     assert.equal(canonicalise(t, demo).words, t, t);
   }
   // A word that names an allergen must survive: "cheese" is not "cheesy".
-  assert.deepEqual(read("pizza without cheese").allergens, ["dairy"]);
+  // Round 28 (fix 4): "without cheese" alone is a dislike (cheese is left out), not a dairy allergy; naming dairy still is.
+  assert.ok(read("pizza without cheese").excludeKeywords?.includes("cheese"));
+  assert.deepEqual(read("pizza without cheese, dairy allergy").allergens, ["dairy"]);
 });
 
 test("fuzzy: whole requests with typos", () => {

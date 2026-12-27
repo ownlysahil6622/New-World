@@ -55,12 +55,15 @@ export interface Merged {
   added: ModelOp[];
 }
 
-export function mergeRead(rules: Parsed, prev: Ask, r: ModelRead | undefined, th: Thresholds): Merged {
+export function mergeRead(rules: Parsed, prev: Ask, r: ModelRead | undefined, th: Thresholds, opts: { dishNamed?: boolean } = {}): Merged {
   if (!r) return { parsed: rules, added: [] };
   const correction = rules.correction || r.flags.correction >= bar(th, "flag:correction");
   const relaxBlocking = rules.relaxBlocking || (!rules.question && r.flags.relax_blocking >= bar(th, "flag:relax_blocking"));
   if (rules.question || modelQuestion(r, th)) return { parsed: { ...rules, correction, relaxBlocking: rules.relaxBlocking }, added: [] };
   const touched = new Set<AskKey>(rules.ops.map((o) => o.key));
+  // Round 28: a dish the rules read by its exact menu name ("dal makhani aur naan") is a value the rules found:
+  // the reader never swaps it for a word of its own ("dal" -> a moong dal kachori).
+  if (opts.dishNamed) touched.add("dish");
   // A diet the rules read in any form ("veg", "vegan", "jain") is the rules' diet.
   if (touched.has("diet") || touched.has("vegan") || touched.has("jain")) ["diet", "vegan", "jain"].forEach((k) => touched.add(k as AskKey));
   if (touched.has("maxTotalPaise") || touched.has("maxItemPaise") || touched.has("minTotalPaise")) ["maxTotalPaise", "maxItemPaise", "minTotalPaise"].forEach((k) => touched.add(k as AskKey));

@@ -2,6 +2,7 @@
 // A small thread state plus a follow-up router, in code, run before pick, edit and every engine
 // (rules and the Claude hybrid alike). Deterministic, ₹0, no model call. Every card still comes from
 // the planner and a quote, so every guard (diet, allergens, budget, quotes, Pay-only confirm) holds.
+import { isAffirm } from "./state.ts";
 import type { AgentReply, Allergen, ChatFocus, Dish, OptionCard, ReplyAction, ThreadAnchor } from "@newworld/orders/types";
 const ALLERGENS: readonly Allergen[] = ["peanut", "tree_nut", "dairy", "gluten", "egg", "soy", "sesame", "mustard", "fish", "shellfish"];
 import { bannedAllergens, formatEta, rupees, type GuardedTools } from "./guard.ts";
@@ -601,7 +602,7 @@ export function threadReply(ctx: RouterCtx, raw: string, focus?: ChatFocus): Age
 
   // 0. An offer waiting for its chip or a yes.
   if (th?.offers?.length) {
-    const hit = th.offers.find((o) => o.label === t) ?? (YES.test(t) ? th.offers[0] : undefined);
+    const hit = th.offers.find((o) => o.label === t) ?? (YES.test(t) || isAffirm(raw) ? th.offers[0] : undefined);
     if (hit) return takeOffer(ctx, th, hit);
   }
   // The unsure flow's answers.

@@ -12,6 +12,7 @@ import { budgetFrom, etaRange, rupees } from "../../lib/format";
 import { BillSheet, TrackingView, type CardQuote, type ConfirmState } from "./parts";
 import { cartLines, mergeLines } from "./mergelines";
 import { nameOf, promiseLine, type DismissVia } from "./results";
+import { promiseSaidIn } from "./promise";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
 import { hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
@@ -44,6 +45,7 @@ import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, gre
 import { DoorMoment, punctuality } from "./door";
 import { groupOf as cardGroupOf, mealOf, metric, partyLine, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
 import type { Allergen, Diet } from "@newworld/orders/types";
+import { TestCopy, useTestMode } from "./testmode";
 import { CloseWell, MentionCard, ReplyChips, ThreadAnchor, closeOf, facetLabel, plural, type Chip, type CloseView, type Reply13, type ThreadView } from "./thread";
 
 const POLL_MS = 3000;
@@ -251,6 +253,8 @@ function inputOf(c: Customer): ProfileInput {
 
 export default function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  /** Round 28: ?test=1 (kept for this tab) shows "Copy my chat" in the top bar. */
+  const testMode = useTestMode();
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [draft, setDraft] = useState("");
@@ -2873,7 +2877,9 @@ export default function Chat() {
     const heroGroup = hero ? cardGroupOf(hero) : undefined;
     // Round 19: every count on the answer covers what is on screen now, its "Show more" rows included.
     const under = batchCardsUnder(i);
-    const guarantee = heroGroup ? partyLine(heroGroup, mealOf(m.ask)) : promiseLine([...vis, ...under]);
+    const promised = heroGroup ? partyLine(heroGroup, mealOf(m.ask)) : promiseLine([...vis, ...under]);
+    // Round 28: don't repeat what the reply line already says ("These are veg." then "Both are veg. Checked.").
+    const guarantee = promised && !(!heroGroup && line && promiseSaidIn(line, promised)) ? promised : null;
     const askChips = isLive ? (m.askChips ?? (dismissStreak >= 2 ? DISMISS_ASK : undefined)) : undefined;
     return (
       <div className="adv">
@@ -2982,6 +2988,7 @@ export default function Chat() {
             (placeholder)
           </p>
         )}
+        {testMode && <TestCopy msgs={msgs} />}
         <button type="button" className="btn btn--sm top__you" onClick={openLearned} aria-label="You: your profile, orders and settings" aria-haspopup="dialog">
           You
         </button>

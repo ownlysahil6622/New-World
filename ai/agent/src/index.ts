@@ -1,11 +1,13 @@
 // @newworld/agent - the ordering agent. Owner: Liang.
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
+import { variantTurn } from "./r28.ts";
+import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
-import { capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
+import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
 import { INJECTION_LINES, META_LINE, REFUSAL_LINES, SMALLTALK_LINES, creativeLines, isInjection, rotate, scope } from "./scope.ts";
 import { foodChips, foodIntent, serviceIntent, isSafetyAsk, safetyReply, smallIntent, toneList, type Small } from "./converse.ts";
 import type { FuzzyMatcher } from "./language/fuzzy.ts";
@@ -27,7 +29,7 @@ import { mainOf, namesDish, rejectAsk, rejectRest, searchAsk, whyAsk } from "./c
 import { getThread, targetCard } from "./thread.ts";
 import { PIN_LINES, currentCard, detailsText, explainAsk, explainText, namedCard, onionRest, orderAsk, orderTarget, payIntent, pinSaid, refusesCurrent, screenCards, unsafeLine, voice, wantsOnion, detailsAsk } from "./voice.ts";
 import { cardKey } from "./dismiss.ts";
-import { dishKey } from "./answer.ts";
+import { COMPLAINT_RE, INSIST_RE, dishKey } from "./answer.ts";
 import { noteOffer, r20, turn20, type Turn20 } from "./r20.ts";
 import { askedForAvoided, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "./r22.ts";
 import { after23a, billName, isAddEdit, turn23a, type Turn23a } from "./r23a.ts";
@@ -38,7 +40,7 @@ import { finishAsk, obeyAsk } from "./obey.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
 export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
-import { closeReply, endTurn, headCountEdit, isAffirm, orderRef, vetoPick, vetoYes, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
+import { closeReply, endTurn, headCountEdit, isAffirm, orderNamed, variantAsk, orderRef, vetoPick, vetoYes, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -316,9 +318,21 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
   async function handleTurn(input: AgentTurnInput): Promise<ChatResponse> {
     const started = performance.now();
+    let phoneOnly = false;
+    // Round 28 (fix 11): a phone number is never a budget, a count or a rating: it is out of the words before any reader.
+    if (input.input.type === "text" && typeof input.input.text === "string") {
+      const masked = maskPhones(input.input.text);
+      // Carmack (round 28 blocker): a message that is only a number is never a yes (it used to become "ok").
+      if (masked !== input.input.text) {
+        phoneOnly = !masked.replace(/[^a-z\u0900-\u097f]/gi, "").length;
+        input = { ...input, input: { ...input.input, text: phoneOnly ? "my number" : masked.trim() } };
+      }
+    }
     const customer = orders.getCustomer(input.customerId);
     if (!customer) throw new AgentError("not_found", `customer ${input.customerId}`);
     const state = getState(customer.id, input.conversationId);
+    // Round 28: the "order as said, over budget for the table" mark lives one turn only.
+    (state as { exactNote28?: unknown }).exactNote28 = undefined;
     // Round 22 (Sahil's rule): the device's turned-down dishes, plus any turned down in words in this conversation.
     const conv22 = state as ConversationState & { rejected22?: string[] };
     const fromApp = input.input.type === "text" && Array.isArray(input.input.avoidDishIds) ? input.input.avoidDishIds.filter((x): x is string => typeof x === "string").slice(0, 500) : [];
@@ -384,7 +398,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let added26 = 0;
     if (parsed25 && read26 && am26) {
       try {
-        const m = mergeRead(parsed25, isStartFresh(text25) ? {} : (st25.ask ?? {}), read26, am26.thresholds);
+        const lang28 = languageContext(tools, now());
+        const read28 = parseRequest(text25, customer.tasteProfile.spiceLevel, lang28);
+        const m = mergeRead(parsed25, isStartFresh(text25) ? {} : (st25.ask ?? {}), read26, am26.thresholds, { dishNamed: !!(read28.named?.length || read28.exact?.length) });
         parsed25 = m.parsed;
         added26 = m.added.length;
         if (log26) log26.added = m.added.map((o) => `${o.op}:${o.key}`);
@@ -750,6 +766,39 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           if (card) {
             yes24 = orderCard(card);
             if (log26 && !isAffirm(said)) log26.yes = true;
+          }
+        }
+        // Round 28 (fix 5): "just order the biryani" with a chicken biryani as the pick: that pick's bill, never a new search.
+        if (!yes24 && !vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1) {
+          const named = orderNamed(said);
+          const card = named ? yesCard(tools, () => (focusId ? currentCard(tools, focusId) : undefined)) : undefined;
+          const dn = card ? (mainOf(tools, card)?.name ?? card.headline).toLowerCase() : "";
+          if (card && named && named.split(" ").every((w) => new RegExp(`\\b${w.replace(/s$/, "")}`).test(dn))) yes24 = orderCard(card);
+        }
+        // Carmack (round 28): only a phone number: not needed, and the offer stays open (never a yes).
+        if (phoneOnly && !yes24) {
+          const cards = (state as { lastCards?: OptionCard[] }).lastCards ?? [];
+          const card = st.pick && st.pick.turn === (st.turn ?? 0) - 1 && !vs.bill ? cards.find((c) => c.optionId === st.pick!.optionId) : undefined;
+          const name = card ? (mainOf(tools, card)?.name ?? card.headline) : undefined;
+          place24 = card
+            ? { text: `Got it. I don't need your number here; shall I open the bill for the ${name!.replace(/^the /i, "")}?`, options: [card], pick: card.optionId, suggestions: ["Yes, open the bill", "Something else"] }
+            : { text: "Got it. I don't need your number here. What would you like to eat?", suggestions: DEFAULT_SUGGESTIONS };
+        }
+        // Round 28 (C): "the plain one is fine", "half portion is enough", "bada wala": a variant of the dish on screen.
+        const va = !yes24 && !place24 && !vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 ? variantAsk(said) : undefined;
+        if (va) {
+          const v = variantTurn(ctx, st.pick!.optionId, va);
+          if (v) {
+            // Carmack (round 28): a yes goes straight to the bill only for the card the customer saw. A different
+            // size or kitchen is shown with its kitchen and price, and asked.
+            if (va.yes && v.card.optionId === st.pick!.optionId) {
+              const r = orderCard(v.card);
+              yes24 = v.note && r.confirmation ? { ...r, text: `${v.note} ${r.text}` } : r;
+            } else {
+              const name = (mainOf(tools, v.card)?.name ?? v.card.headline).replace(/^the /i, "");
+              const price = v.card.bill?.grandTotalPaise ? `, ${rupees(v.card.bill.grandTotalPaise)} all in` : "";
+              place24 = { text: `${v.note ? `${v.note} ` : ""}The ${name} from ${v.card.restaurant.name}${price}.`, options: [v.card], pick: v.card.optionId, suggestions: ["Yes, open the bill", "Something else"] };
+            }
           }
         }
         // Round 24 (Steve): "the first one is fine, order": that card's bill (the page as shown), with or without a pick.
@@ -1448,6 +1497,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
     // Round 19 (0008 #8): a dish refused by name while off screen: say so before the new pick.
     if (onionTurn && reply.options?.length) reply = { ...reply, text: `With onion, then: no Jain picks. ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure|[A-Z][a-z]+ it is)\.\s*/, "")}` };
+    // Round 28 (fix 10): a rude complaint with a correction gets one calm sorry, then the fix (never an argument).
+    if (input.input.type === "text" && COMPLAINT_RE.test(input.input.text.toLowerCase()) && INSIST_RE.test(input.input.text.toLowerCase()) && reply.options?.length && !/^Sorry/.test(reply.text)) {
+      reply = { ...reply, text: `Sorry about that. ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure)\.\s*/, "")}`, ...(reply.spoken ? { spoken: `Sorry about that. ${reply.spoken}` } : {}) };
+    }
+    // Round 28 (fix 5): a dish asked for by name that the allergy or diet rules out: say so before the new pick.
+    if (input.input.type === "text" && reply.options?.length && reply.pick && !reply.confirmation && !/so I left (?:it|them) out/.test(reply.text)) {
+      const line = exactOverLine(tools, reply) ?? blockedNameLine(tools, input.input.text.slice(0, 300), reply) ?? namedSpiceLine(tools, state.lastRequest as ParsedRequest | undefined, reply);
+      if (line) reply = { ...reply, text: `${line} ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure|No [^.]+, then|[A-Z][a-z]+, then)\.\s*/, "")}`, ...(reply.spoken ? { spoken: `${line} ${reply.spoken}` } : {}) };
+    }
     if (rejectCont && !refused) {
       const ack = `No ${rejectCont.said}, then.`;
       const trim = (s: string) => s.replace(/^(?:[A-Z][A-Za-z ]*, sure|Under ₹?[\d,]+(?: rupees)?, then)\.\s*/, "");

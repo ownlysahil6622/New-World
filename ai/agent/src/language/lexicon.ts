@@ -81,7 +81,7 @@ export const SPELLINGS: Record<string, string> = {
  */
 export const PHRASES: Array<[pattern: string, replacement: string]> = [
   // --- Spice ---------------------------------------------------------------
-  ["(?:bilkul|ekdum|zara) (?:bhi )?(?:teekha|spicy|mirchi) (?:nahi|na|mat)|no spice whatsoever|zero teekha|no spice at all|zero spice|bina mirchi|no mirchi|without spice|no chilli|no chili|not spicy at all|bland", " no spice "],
+  ["(?:bilkul|ekdum|zara) (?:bhi )?(?:teekha|spicy|mirchi) (?:nahi|na|mat)|(?:teekha|tikha|spicy|mirchi|spice) (?:bilkul|ekdum|zara) (?:bhi )?(?:nahi|na|mat)|(?:absolutely|totally|completely) (?:no|zero) (?:spice|teekha|mirchi|heat)|zero heat|no heat at all|no spice whatsoever|zero teekha|no spice at all|zero spice|bina mirchi|no mirchi|without spice|no chilli|no chili|not spicy at all|bland", " no spice "],
   ["(?:zyada|bahut|too|very|that|itna|jyada|much) (?:spicy|teekha|hot|mirchi)(?: (?:wala|wali))? (?:nahi|mat|not|na)(?: (?:chahiye|hona|ho|dena|dalna|please))?", " mild "],
   ["(?:spicy|teekha|mirchi|masala|hot)(?: (?:wala|wali|khana|food))? (?:nahi|mat|kam|na|not)(?: (?:chahiye|hona|ho|hai|dena|dalna|rakhna|please|banana|banao))*", " mild "],
   ["(?:not|no|never|nothing|na|nahi|without) (?:too |very |that |so |overly |super |much |extra |bahut |zyada |itna |at all )?(?:spicy|hot|teekha|mirchi)(?: (?:wala|wali|food|khana))?", " mild "],
@@ -192,7 +192,9 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
   ["(\\w+(?: \\w+)?) (?:ke alawa|ke alava|ke siwa|ke siva|chhod ke|chhodke|chhod kar|ko chhodke)", " no $1 "],
   ["(?:anything|kuch bhi|anything else) (?:but|except|other than|besides) (\\w+(?: \\w+)?)", " anything no $1 "],
   ["(?:except|other than|besides|hold the|minus|avoid|skip|hate|dislike|do not want|do not like|not in the mood for|bored of|tired of|no more) (\\w+(?: \\w+)?)", " no $1 "],
-  ["(\\w+(?: \\w+)?) (?:nahi|mat)(?: (?:chahiye|dalna|daalna|dena|lena|khana|pasand|chalega|please|hai|ho))*", " no $1 "],
+  // Round 28: a filler before the refused food is not the food ("nahi yaar momos nahi": momos is refused, not "yaar momos").
+  ["(?:yaar|yar|bhai|bhaiya|boss|guru|re|abhi)(?= \\w+(?: \\w+)? (?:nahi|mat)\\b)", ""],
+  ["(?!(?:nahi|no|na|not)\\b)(\\w+(?: \\w+)?) (?:nahi|mat)(?: (?:chahiye|dalna|daalna|dena|lena|khana|pasand|chalega|please|hai|ho))*", " no $1 "],
   ["(\\w+(?: \\w+)?) not(?: (?:chahiye|wanted|needed|please|allowed))+", " no $1 "],
 ];
 
@@ -316,10 +318,11 @@ export const DISH_FORMS = new Set([
 export const PERSON_COUNTS: Record<string, number> = { parents: 2, "in-laws": 2, grandparents: 2, twins: 2 };
 
 export const PERSON_WORDS =
-  "wife|husband|hubby|partner|gf|bf|girlfriend|boyfriend|friend|roommate|mom|mother|mummy|maa|dad|father|papa|sister|brother|bro|sis|son|daughter|kid|child|baby|beta|beti|bachcha|bachche|grandma|grandpa|dadi|nani|dada|nana|boss|colleague|guest|uncle|aunty|aunt|in-laws|parents|grandparents|twins";
+  "wife|husband|hubby|partner|gf|bf|girlfriend|boyfriend|friend|roommate|mom|mother|mummy|maa|dad|father|papa|sister|brother|bro|sis|son|daughter|kid|child|baby(?! (?:corn|potato|potatoes|aloo|spinach|palak|carrots?|onions?|tomato(?:es)?|brinjal|baingan|octopus|back|ribs|marrow|shrimp|prawns?|squid|bok|greens|lettuce))|beta|beti|bachcha|bachche|grandma|grandpa|dadi|nani|dada|nana|boss|colleague|guest|uncle|aunty|aunt|in-laws|parents|grandparents|twins";
 
 /** People words that mean a child: their dish stays mild. */
-export const CHILD_WORDS = "son|daughter|kid|kids|child|children|baby|beta|beti|bachcha|bachche|toddler|little one";
+// Carmack (round 28): "baby corn", "baby potatoes" are food, not a child.
+export const CHILD_WORDS = "son|daughter|kid|kids|child|children|baby(?! (?:corn|potato|potatoes|aloo|spinach|palak|carrots?|onions?|tomato(?:es)?|brinjal|baingan|octopus|back|ribs|marrow|shrimp|prawns?|squid|bok|greens|lettuce))|beta|beti|bachcha|bachche|toddler|little one";
 
 /** Group words that say "more than one" without a number. */
 export const GROUP_WORDS = "family|team|office|party|gang|friends|guests|colleagues|everyone|sabke liye|sab ke liye|squad|crew|group|relatives|potluck|get together|get-together";
@@ -371,7 +374,10 @@ export const SOUND_ALIKES: Array<[RegExp, string]> = [
  * Words that describe the dish rather than name it ("wheat bun", "soupy", "smoky"). A dish whose name, tags or
  * description carries one of `words` ranks first; nothing is filtered out. Never an allergen or diet rule.
  */
-export const ATTRIBUTES: Array<{ re: RegExp; label: string; words: string[] }> = [
+export const ATTRIBUTES: Array<{ re: RegExp; label: string; words: string[]; avoid?: string[] }> = [
+  // Round 28 (fix 10): "simple food, not too oily", "ghar ka khana": plain home food first; rich, buttery or fried
+  // dishes go to the back (a steer, never a filter).
+  { re: /\b(?:not (?:too |very |that |so )?(?:oily|greasy|rich|heavy)|(?:less|low|kam|no extra) (?:oil|tel|ghee)|oil (?:kam|less)|non oily|simple (?:food|khana|ghar|home)|simple (?:dal|meal|dinner)|ghar (?:ka|jaisa|wala) khana|home ?style|homely|home cooked|ghar ka)\b/, label: "simple", words: ["dal", "tadka", "phulka", "roti", "jeera rice", "khichdi", "sabzi", "subzi", "steamed", "plain", "rasam", "curd rice", "home", "simple", "thali", "meals"], avoid: ["makhani", "butter", "malai", "cream", "fried", "fry", "pakora", "bhaji", "korma", "cheese", "burger", "pizza", "kachori", "puri", "bhatura", "65", "lababdar", "shahi"] },
   { re: /\b(?:whole ?wheat|wheat|atta|multigrain|wholegrain|brown bread)\b(?= (?:bun|buns|bread|burger|burgers|roti|base|crust|wrap|pizza)\b)|\b(?:whole ?wheat|multigrain|wholegrain)\b/, label: "whole wheat", words: ["whole-wheat", "wholewheat", "whole wheat", "multigrain", "millet", "whole grain", "wholegrain", "ragi", "bajra", "jowar"] },
   { re: /\bsoupy\b|\bbrothy\b|\bin (?:a )?broth\b|\bsoupy?\s+(?:something|thing|dish)\b/, label: "soupy", words: ["soup", "broth", "rasam", "thukpa", "ramen", "pho", "shorba", "jhol", "laksa", "khow suey", "khao suey"] },
   { re: /\beasy on (?:the |my )?(?:stomach|tummy)\b|\bupset (?:stomach|tummy)\b|\bstomach (?:is )?(?:upset|bad)\b|\bfeeling (?:a bit |bit |very |little )?(?:sick|unwell|ill|low)\b|\bpet (?:kharab|theek nahi)\b|\bunder the weather\b|\bgentle on\b/, label: "easy on the stomach", words: ["khichdi", "curd rice", "idli", "soup", "rasam", "upma", "porridge", "congee", "pongal", "daliya", "moong dal", "plain rice", "dal rice"] },
@@ -380,5 +386,7 @@ export const ATTRIBUTES: Array<{ re: RegExp; label: string; words: string[] }> =
   { re: /\bcheesy\b/, label: "cheesy", words: ["cheese", "cheesy", "mozzarella"] },
   { re: /\btangy\b|\bkhatta\b/, label: "tangy", words: ["tangy", "tamarind", "achari", "lemon", "lime"] },
   { re: /\bgrilled\b/, label: "grilled", words: ["grilled", "grill"] },
+  // Round 28: "chicken dry", "something dry": a dry fry or starter, not a gravy, rice or noodles.
+  { re: /\b(?:dry|sukka|sukha|varuval|pepper fry)\b(?! (?:fruit|fruits|cake))/, label: "dry", words: ["dry", "sukka", "fry", "65", "varuval", "pepper fry", "tikka", "kebab", "lollipop", "tandoori", "roast"] },
   { re: /\bbaked\b/, label: "baked", words: ["baked"] },
 ];

@@ -85,11 +85,15 @@ export function canonicalise(raw: string, lang: LanguageContext = {}): Normalise
   return { words, canonical: translatePhrases(words) };
 }
 
+const KID_RE =
+  /\b(?:for|ke liye|liye)\b.{0,20}\b(?:kid|kids|child|children|toddler|baby(?! (?:corn|potato|potatoes|aloo|spinach|palak|carrot|carrots|onion|onions|tomato|tomatoes|brinjal|baingan|octopus|back|ribs|marrow|shrimp|prawns?|squid|bok|greens|lettuce))|bachcha|bachche|bacche|bachchon|bachon|baccha|chhota bachcha)\b|\b(?:kid|kids|child|toddler|baby(?! (?:corn|potato|potatoes|aloo|spinach|palak|carrot|carrots|onion|onions|tomato|tomatoes|brinjal|baingan|octopus|back|ribs|marrow|shrimp|prawns?|squid|bok|greens|lettuce))|bachcha|bachche|bacche|bachchon|bachon|baccha)\b.{0,12}\b(?:ke liye|liye|for)\b|\b(?:son|daughter|beta|beti|nephew|niece|kid|child)\b.{0,40}\b(?:[1-9]|1[0-2]) ?(?:years? old|yrs? old|yr old|year|saal|sal|yo)\b|\b(?:son|daughter|beta|beti|nephew|niece)\b.{0,15}\b(?:he s|she s|he is|she is|age|aged) (?:[1-9]|1[0-2])\b/;
 const clampSpice = (n: number) => Math.max(0, Math.min(4, n)) as SpiceLevel;
 
 function spiceIn(t: string, profile: SpiceLevel): ParsedRequest["spice"] {
   if (/\b(?:usual|my|normal|regular) (?:spice|spicy|heat|spice level)\b/.test(t)) return { min: clampSpice(profile - 1), max: clampSpice(profile + 1), target: profile, source: "usual" };
   if (/\bno spice\b|\bbland\b/.test(t)) return { min: 0, max: 0, target: 0, source: "said" };
+  // Round 28 (D): food for a young child is no spice: "for my kid", "bachche ke liye", "my son, he's 6".
+  if (KID_RE.test(t) && !/\b(?:spicy|hot|teekha|medium)\b/.test(t.replace(/\b(?:not|no|na|nahi|mat|less|kam) (?:\w+ )?(?:spicy|hot|teekha)\b|\b(?:spicy|hot|teekha) (?:\w+ )?(?:nahi|na|mat|not)\b/g, ""))) return { min: 0, max: 0, target: 0, source: "said" };
   if (/\b(?:mild|milder|less spicy|kid friendly|no (?:very )?spicy|not (?:too |very )?spicy)\b/.test(t)) return { min: 0, max: 1, target: 1, source: "said" };
   // A heat word with a negation next to it is a cap, never a wish: "not too hot", "teekha na ho", "no spicy food".
   if (/\b(?:not|no|never|na|nahi|mat|kam|less|without)(?: \w+){0,2} (?:spicy|hot|teekha|mirchi)\b|\b(?:spicy|hot|teekha|mirchi)(?: \w+)? (?:na|nahi|mat|not)\b/.test(t)) return { min: 0, max: 1, target: 1, source: "said" };
@@ -138,12 +142,36 @@ function foodWordsInUncached(t: string, lang: LanguageContext): string[] {
   return [...new Set(out)];
 }
 
-const NEG_FILLERS = new Set(["any", "more", "the", "a", "too", "much", "extra", "kind", "of", "type", "anything", "with", "in", "it", "hungry", "for", "mood", "feeling", "like", "craving", "really", "today", "in the"]);
+/** Dairy foods a customer may simply not want; alone, they never make a dairy allergy (round 28, fix 4). */
+const DAIRY_FOODS = /\b(paneer|cheese|butter|ghee|curd|dahi|cream)s?\b/g;
+
+const NEG_FILLERS = new Set(["eat", "eating", "have", "take", "any", "more", "the", "a", "too", "much", "extra", "kind", "of", "type", "anything", "with", "in", "it", "hungry", "for", "mood", "feeling", "like", "craving", "really", "today", "in the"]);
 const NEG_JOIN = new Set(["and", "or", ",", "aur", "ya", "nor", "no"]);
+// Round 28: after a comma, a clause that asks for something is a new wish, not more of the "no":
+// "paneer nahi chahiye, chicken do" refuses paneer and asks for chicken.
+const WANT_AFTER_COMMA = /\b(?:do|dedo|de|dena|dijiye|chahiye|kha|khaunga|khaungi|khana|lunga|lungi|loonga|leti|leta|lena|le|lo|mangao|manga|bhejo|karo|kar|want|give|get|instead|order|send|then|rather|prefer|only|sirf|bas|chalega|chalegi)\b/;
+
+/** Two-word runs inside real dish names ("dal makhani", "paneer tikka"), once per name list. */
+const PAIRS_CACHE = new WeakMap<readonly string[], Set<string>>();
+function menuPairs(lang: LanguageContext): Set<string> {
+  if (!lang.dishNames?.length) return new Set();
+  let out = PAIRS_CACHE.get(lang.dishNames);
+  if (!out) {
+    out = new Set();
+    for (const n of namesOf(lang.dishNames)) {
+      const w = n.split(" ");
+      for (let i = 0; i + 1 < w.length; i++) out.add(`${w[i]} ${w[i + 1]}`);
+    }
+    PAIRS_CACHE.set(lang.dishNames, out);
+  }
+  return out;
+}
 
 /** Food words said after "no / without / not / avoid": those are exclusions, not wishes. */
-function negatedFood(t: string, lang: LanguageContext): string[] {
+function negatedFood(t: string, lang: LanguageContext, words = ""): string[] {
   const toks = t.split(" ");
+  // Round 28: the Hindi "no" comes after the food ("pizza nahi, dal khichdi"): the comma ends it, and what follows is wanted.
+  const postNeg = /\b(?:nahi|nai|mat|nako|vendam|beda)(?: (?:chahiye|yaar|bhai|re))? ,/.test(words);
   const out: string[] = [];
   for (let i = 0; i < toks.length; i++) {
     if (!["no", "without", "not", "avoid", "except", "bina"].includes(toks[i]!)) continue;
@@ -152,6 +180,12 @@ function negatedFood(t: string, lang: LanguageContext): string[] {
     while (j < toks.length) {
       const w = toks[j]!;
       const two = `${w} ${toks[j + 1] ?? ""}`;
+      // Round 28: "no dal makhani" refuses that dish, not every dal. Only when the second word is not a food of its own.
+      if (toks[j + 1] && FOOD_ALIASES[w] && !FOOD_ALIASES[toks[j + 1]!] && menuPairs(lang).has(two)) {
+        out.push(two);
+        j += 2;
+        continue;
+      }
       const f = foodWordsIn(two, lang).filter((k) => two.startsWith(k));
       if (f.length) {
         const k = f.sort((a, b) => b.length - a.length)[0]!;
@@ -164,6 +198,10 @@ function negatedFood(t: string, lang: LanguageContext): string[] {
         j++;
         continue;
       }
+      if (w === "," && postNeg) break;
+      // "I don't eat pork, chicken biryani": a refusal said with a verb ends at the comma.
+      if (w === "," && toks.slice(i + 1, j).some((x) => /^(?:eat|eating|have|take)$/.test(x))) break;
+      if (w === "," && WANT_AFTER_COMMA.test(toks.slice(j + 1).join(" ").split(" , ")[0]!)) break;
       if (NEG_JOIN.has(w) || (NEG_FILLERS.has(w) && skipped++ < 3)) {
         j++;
         continue;
@@ -379,13 +417,45 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   // Read the words before typo fixing too, so a fix can never hide an allergen.
   for (const text of [t, ` ${normalise(raw)} `]) {
     for (const clause of ` ${text} `.split(/ (?:,|;|\.|\?|!|but|lekin|par|is|are|was|can|could|does|do|should|will|would|kya) /)) {
-      const after = /\b(?:allergic to|allergy to|allergies to|allergies|intolerant to|cannot eat|can not eat|can t eat|cant eat|cannot have|can t have|avoid|avoiding|no|without|bina)\b(.*)$/.exec(clause);
+      const after = /\b(?:allergic to|allergy to|allergies to|allergies|intolerant to|cannot eat|can not eat|can t eat|cant eat|cannot have|can t have|don t eat|dont eat|do not eat|not eat|never eat|avoid|avoiding|no|without|bina)\b(.*)$/.exec(clause);
       if (after) allergyChunks.push(after[1]!.split(/ (?:in|on|for|from|with|please) /)[0]!);
       for (const m of clause.matchAll(/((?:[a-z]+ ){0,5})(?:se |ki |ka |ke )?(?:allerg[a-z]*|intoleran[a-z]*|nahi kha[a-z]*|kha nahi)\b/g)) allergyChunks.push(m[1]!);
     }
   }
+  // Carmack (round 28 safety): a list is banned whole: "no peanuts, cashews or almonds", "allergic to peanuts,
+  // cashews and almonds". A comma used to end the chunk after the first allergen.
+  {
+    const item = `(?:${ALLERGEN_WORDS.map(([re]) => re.source).join("|")})`;
+    const list = new RegExp(`${item}(?:\\s*(?:,|and|or|&|aur|ya|nor|\\/)\\s*(?:and |or )?${item})+`, "g");
+    for (const text of [t, ` ${normalise(raw)} `]) {
+      for (const m of text.matchAll(list)) {
+        const members = m[0].split(/\s*(?:,|\band\b|\bor\b|&|\baur\b|\bya\b|\bnor\b|\/)\s*/).map((x) => x.trim()).filter(Boolean);
+        if (members.some((x) => allergyChunks.some((c) => ` ${c} `.includes(` ${x} `)))) allergyChunks.push(...members);
+      }
+    }
+  }
+  // Round 28 (fix 4): "no paneer", "cheese nahi" is a dislike, not a dairy allergy. The food is still left out
+  // (an exclusion, below); dairy is banned only when the customer names dairy, milk or lactose, or ties the food
+  // to an allergy ("allergic to paneer", "can't have cheese").
+  const disliked: string[] = [];
+  // Carmack (round 28 blocker): "can't eat" in Hindi or English, before or after the food, is a real restriction:
+  // "mujhe paneer nahi kha sakti", "paneer kha nahi sakta", "I don't eat cheese", "paneer se allergy hai".
+  const CANT = "allerg[a-z]*|intoleran[a-z]*|can t (?:eat|have)|cant (?:eat|have)|cannot (?:eat|have)|can not (?:eat|have)|don t eat|dont eat|do not eat|not eat|never eat|not allowed";
+  const CANT_AFTER = "allerg|intoleran|nahi kha (?:sakta|sakti|sakte|sakti hoon|sakta hoon|paata|paati|pata|pati)|na kha (?:sakta|sakti|sakte)|kha nahi (?:sakta|sakti|sakte|paata|paati)|nahi khata|nahi khati|nahi khate|nahi kha sakta|nahi chalta|suit nahi|digest nahi";
+  const strongDairy = (w: string) =>
+    new RegExp(`\\b(?:${CANT})(?: [a-z]+){0,4} ${w}|\\b${w}s?(?: [a-z]+){0,3} (?:se |ki |ka |ke |mein |me )?(?:${CANT_AFTER})`).test(` ${t} ${normalise(raw)} `);
   for (const chunk of allergyChunks) {
-    for (const [re, as] of ALLERGEN_WORDS) if (re.test(chunk)) out.allergens.push(...as);
+    for (const [re, as] of ALLERGEN_WORDS) {
+      if (!re.test(chunk)) continue;
+      if (as.length === 1 && as[0] === "dairy" && !/\b(?:dairy|milk|lactose)\b/.test(chunk)) {
+        const foods = [...chunk.matchAll(DAIRY_FOODS)].map((m) => m[1]!);
+        if (foods.length && !foods.some(strongDairy)) {
+          disliked.push(...foods);
+          continue;
+        }
+      }
+      out.allergens.push(...as);
+    }
   }
   const partVegan = /\b(?:\d{1,2}|one|ek) (?:of (?:us|them) )?(?:is |are |people |person )?vegan\b/.test(t);
   if (/\bvegan\b/.test(t) && !partVegan) {
@@ -444,7 +514,8 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
     out.diet = "veg";
   } else if (/\bnon veg\b/.test(t)) {
     // asking for non-veg never loosens a veg profile; nothing to set
-  } else if (/\bveg\b/.test(t) && !countDiet.some((m) => m[2] === "veg") && !mixed) {
+  } else if (/\bveg\b/.test(t.replace(/\bno veg\b/g, " ")) && !countDiet.some((m) => m[2] === "veg") && !mixed) {
+    // Round 28: "veg nahi, chicken" ("no veg") refuses veg: it never sets a veg diet.
     out.diet = "veg";
   } else if (/\beggetarian\b/.test(t)) {
     out.diet = "egg";
@@ -464,14 +535,18 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   if (/\bvrat\b/.test(t)) out.fasting = true;
 
   // Dish and cuisine words; anything said after "no" is an exclusion instead.
-  const excluded = negatedFood(t, lang);
+  const excluded = negatedFood(t, lang, words);
   const allergenWord = (k: string) => ALLERGEN_WORDS.some(([re, as]) => re.test(k) && as.some((a) => out.allergens.includes(a)));
-  const wished = foodWordsIn(t, lang).filter((k) => !excluded.includes(k) && !allergenWord(k));
+  // Round 28: a refused dish name ("no dal makhani") takes its words with it: "dal" is not wished from it.
+  const tWish = excluded.filter((k) => k.includes(" ")).reduce((s, k) => s.replace(new RegExp(`\\b${k}\\b`, "g"), " "), t);
+  const wished = foodWordsIn(tWish, lang).filter((k) => !excluded.includes(k) && !allergenWord(k));
   const terms = wished.flatMap((k) => FOOD_ALIASES[k] ?? [k]);
   out.keywords = [...new Set(terms)];
   const forms = wished.filter((k) => DISH_FORMS.has(k)).flatMap((k) => FOOD_ALIASES[k] ?? [k]);
   if (forms.length) out.dishForms = [...new Set(forms)];
   if (excluded.length) out.excludeKeywords = [...new Set(excluded.flatMap((k) => FOOD_ALIASES[k] ?? [k]))];
+  const dislikedNow = disliked.filter((w) => !out.allergens.includes("dairy") && !wished.includes(w));
+  if (dislikedNow.length) out.excludeKeywords = [...new Set([...(out.excludeKeywords ?? []), ...dislikedNow])];
   if (NOT_FRIED.test(t) || NOT_FRIED.test(` ${words} `)) out.excludeKeywords = [...new Set([...(out.excludeKeywords ?? []), ...FRIED_WORDS])];
   const cuisines = wished.filter((k) => CUISINE_WORDS.has(k));
   if (cuisines.length) out.cuisines = [...new Set(cuisines.flatMap((k) => FOOD_ALIASES[k] ?? [k]))];

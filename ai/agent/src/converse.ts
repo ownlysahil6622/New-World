@@ -3,6 +3,7 @@
 // food-world asks the engine used to miss (what is X, how do I make X, broke, bad day, from Thukpa Bar,
 // what do you have). All in code, ₹0, every mode. Every card still comes from the planner and a quote;
 // every order still opens the bill only (the Pay tap confirms).
+import { isAffirm } from "./state.ts";
 import type { AgentReply, Allergen, ChatInput, Dish, OptionCard } from "@newworld/orders/types";
 import { bannedAllergens, formatEta, rupees, type GuardedTools } from "./guard.ts";
 import { DEFAULT_SUGGESTIONS, collectHits, parseRequest, planCandidates, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
@@ -132,7 +133,7 @@ export function smallIntent(ctx: TalkCtx, raw: string): Small {
   const th = getThread(tools);
   const cards = onScreen(tools);
   // A pending offer reads its own yes (round 4 budget offer, round 13 thread offers).
-  if ((st.pending || th?.offers?.length) && YES.test(t)) return undefined;
+  if ((st.pending || th?.offers?.length) && (YES.test(t) || isAffirm(raw))) return undefined;
   if (st.pending && NO_ALONE.test(t)) {
     st.pending = undefined;
     return { reply: { text: "OK, I'll leave it.", suggestions: foodChips(ctx) } };

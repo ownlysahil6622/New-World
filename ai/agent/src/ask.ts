@@ -232,7 +232,7 @@ function readNumbers(tk: string[], all: string, prev: Ask = {}): NumRead[] {
 const WORDS: Array<{ key: AskKey; value: unknown; re: RegExp }> = [
   { key: "minRating", value: 4, re: /\b(?:well rated|highly rated|high rated|good rating|good ratings|rated well|rated highly|good reviews|well reviewed)\b/ },
   { key: "diet", value: "non_veg", re: /(?<!\b(?:no|not|without|nahi|bina|avoid|skip|skipping) )\bnon ?veg(?:etarian)?\b(?! (?:nahi|nahin|nai|mat|not|no|band|cancel|avoid|skip)\b)/ },
-  { key: "diet", value: "veg", re: /(?<!\bnon ?)(?<!\b(?:no|not|without) )\b(?:veg|vegetarian|veggie|shakahari)\b(?! ?(?:and|or|plus) non)/ },
+  { key: "diet", value: "veg", re: /(?<!\bnon ?)(?<!\b(?:no|not|without) )\b(?:veg|vegetarian|veggie|shakahari)\b(?! ?(?:and|or|plus) non)(?! (?:nahi|nahin|nai|mat|not)\b)/ },
   { key: "vegan", value: true, re: /\bvegan\b/ },
   { key: "jain", value: true, re: /\bjain\b/ },
   // Spice: ceilings first (they contain "spicy").
@@ -389,6 +389,9 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
   const ex = new Set(prev.exclude ?? []);
   for (const m of t.matchAll(/\b(?:no|not|without|except|skip|avoid|anything but|but not|nahi)\s+(?:the\s+|a\s+|any\s+)?([a-z]+(?: [a-z]+)?)/g)) {
     const two = m[1]!;
+    // Round 28: "veg nahi, chicken", "no, chicken please": a comma after the "no" ends it; the food after is wanted.
+    const lead = /^\S+/.exec(m[0])![0];
+    if (new RegExp(`\\b${lead}\\s*[,.;!]+\\s*(?:the\\s+|a\\s+|any\\s+)?${two.split(" ")[0]}`).test(raw.toLowerCase())) continue;
     const w = FOOD2.test(two) ? FOOD2.exec(two)![0] : FOOD.test(two.split(" ")[0]!) ? one(two.split(" ")[0]!) : undefined;
     // Round 26: "that's not mutton, I said mutton": the food is insisted on, not refused.
     // Review (Carmack): never "i dont want chicken" or "only egg free": those refuse it again.
@@ -497,7 +500,8 @@ export function breaks(ask: Ask, f: CardFacts, keys: AskKey[] = HARD): AskKey[] 
   const forms = formsOf(ask);
   if (on("dish") && forms.length) {
     const kind = (f.kind ?? "").replace(/_/g, " ");
-    const main = (f.names[0] ?? "").toLowerCase();
+    // Round 28: any line's name (an added sweet can be listed first: "Gulab Jamun + Paneer Butter Masala").
+    const main = f.names.join(" | ").toLowerCase();
     if (!forms.some((x) => (kind && (kind === x || kind.startsWith(x))) || new RegExp(`\\b${x}(?:e?s)?\\b`).test(main))) out.push("dish");
   }
   // Round 26: a protein asked ("fish curry", "chicken anything"): the main is made of it.

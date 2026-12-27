@@ -80,7 +80,7 @@ export function turn23b(ctx: Ctx23, said: string, raw: string, opts: { conf?: Co
   return undefined;
 }
 
-const FEE_LINE = / ?Prices are all in: every fee is included\./;
+const FEE_LINE = / ?(?:Prices are all in|All in): every fee is included\./;
 const LEFT_OUT = / ?Left out anything with [^.]*\./;
 const ALLERGEN_WORDS: Record<string, RegExp> = { peanut: /peanut/, tree_nut: /tree nut/, dairy: /dairy/, gluten: /gluten/, egg: /\begg/, soy: /\bsoy/, sesame: /sesame/, mustard: /mustard/, fish: /\bfish/, shellfish: /shellfish/ };
 

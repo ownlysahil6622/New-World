@@ -53,12 +53,16 @@ const YES_WORDS = new Set(
     // the step itself: "open the bill", "send it", "ship it", "that'll do", "go for it", "go on"
     "open bill send ship thatll itll ll d be on ahead " +
     // liking it: "love it, order", "I like that one, book it"
-    "love loved like liked it s its"
+    "love loved like liked it s its " +
+    // Round 28: Kannada and Hinglish yes ("sari", "seri", "chalega"), and the grudging filler before a yes ("ugh fine")
+    "sari seri sariya houdu chalega chalegi chalenge ugh uff whatever meh " +
+    // Round 28 (Steve): "haan sahi hai", "sahi hai", "badhiya" (Hinglish "that's right", "great")
+    "sahi badhiya badiya"
   ).split(/\s+/),
 );
 
 /** At least one of these must be in the line: a pure filler line ("hmm", "the") is not a yes. */
-const YES_CORE = /\b(?:yes+|yeah|yea|yeh|yep|yup|ya|yah|haan|haa|han|hanji|ji|ok|okay|okey|okk|okie|k|kk|sure|surely|fine|alright|alrighty|allright|cool|great|perfect|good|nice|awesome|lovely|done|deal|right|correct|exactly|absolutely|definitely|works?|sounds?|looks?|better|order|book|place|get|buy|take|grab|confirm|proceed|go ahead|le lo|lelo|karo|kar|kardo|dedo|mangwa\w*|mangao|bhej\w*|chalo|theek|thik|that|this|wala|wali|yehi|yahi|open (?:it|the bill|bill)|bill|send it|ship it|do it|go for it|go on|go with|thatll|will do)\b/;
+const YES_CORE = /\b(?:yes+|yeah|yea|yeh|yep|yup|ya|yah|haan|haa|han|hanji|ji|ok|okay|okey|okk|okie|k|kk|sure|surely|fine|alright|alrighty|allright|cool|great|perfect|good|nice|awesome|lovely|done|deal|right|correct|exactly|absolutely|definitely|works?|sounds?|looks?|better|order|book|place|get|buy|take|grab|confirm|proceed|go ahead|le lo|lelo|karo|kar|kardo|dedo|mangwa\w*|mangao|bhej\w*|chalo|chalega|chalegi|sari|seri|houdu|sahi|badhiya|badiya|theek|thik|that|this|wala|wali|yehi|yahi|open (?:it|the bill|bill)|bill|send it|ship it|do it|go for it|go on|go with|thatll|will do)\b/;
 
 /** Never a yes: a no, a change, a question, or "more". */
 const NOT_YES = /\b(?:no|nah|nahi|nahin|nope|not|don t|dont|wait|cancel|stop|else|other|others|another|different|instead|change|more|less|but|cheaper|spicier|milder|why|what|which|how|kya|kaun|kitna|show|first|second|third|last)\b/;
@@ -70,7 +74,8 @@ const NOT_YES = /\b(?:no|nah|nahi|nahin|nope|not|don t|dont|wait|cancel|stop|els
 export function isAffirm(raw: string): boolean {
   if (/\?/.test(raw)) return false;
   // "sure, why not": the question words are part of the yes.
-  const t = words20(raw).replace(/\bwhy not\b/g, "ok");
+  // Round 28: "koi bhi chalega", "anything is fine", "whatever you pick": go with the pick.
+  const t = words20(raw).replace(/\bwhy not\b/g, "ok").replace(/\b(?:koi bhi|kuch bhi|jo bhi|anything|any one|anyone|whatever you (?:pick|choose|say|think)) (?:chalega|chalegi|chal jayega|is fine|works|is ok|is okay|will do)\b/g, "ok");
   // A question without its "?": "is it good", "is this one fine", "should I order it", "does that work" ("do it" stays a yes).
   if (/^(?:is|are|was|were|does|did|should|shall|would|could|will|am|has) (?:it|this|that|these|those|they|i|we|there|the)\b/.test(t)) return false;
   // "open" is only the step when it opens the bill or the pick ("is it open" is a question).
@@ -80,13 +85,61 @@ export function isAffirm(raw: string): boolean {
   return t.split(" ").every((w) => YES_WORDS.has(w));
 }
 
+/**
+ * Round 28 (fix 5): "why is this so slow. just order the biryani": the last sentence orders a dish by its words.
+ * Returns those words ("biryani"); the caller opens the bill only when they name the pick on screen.
+ */
+export function orderNamed(raw: string): string | undefined {
+  if (/\?/.test(raw)) return undefined;
+  const last = raw.split(/[.!;]+/).map((x) => x.trim()).filter(Boolean).at(-1);
+  if (!last) return undefined;
+  const t = words20(last);
+  const m = /^(?:(?:ok|okay|just|please|pls|then|so|fine|ugh|bas|yaar|bhai)\s+)*(?:order|book|get me|get|mangwa\w*|mangao|bhejo|send)\s+(?:me\s+)?(?:the|that|this|my|a|an|one)?\s*([a-z][a-z ]*?)(?:\s+(?:please|pls|now|already|then|only|yaar|bhai|na))*$/.exec(t);
+  if (!m) return undefined;
+  const name = m[1]!.trim();
+  if (!name || name.split(" ").length > 4 || NOT_YES.test(name) || /^(?:it|this|that|one|food|something|anything)$/.test(name)) return undefined;
+  return name;
+}
+
+const VARIANT_KIND: Array<[RegExp, "plain" | "small" | "large"]> = [
+  [/^(?:plain|simple|regular|classic|normal|original|basic|sada|saada|sadha|standard)$/, "plain"],
+  [/^(?:small|smaller|half|chhota|chota|chhoti|choti|mini|quarter)$/, "small"],
+  [/^(?:bada|badi|bigger|big|large|full|jumbo|family)$/, "large"],
+];
+const VARIANT_FILLER = new Set(
+  ("the a an one wala wali wale vala version size portion plate is it s that thats this fine ok okay chalega chalegi theek thik hai h " +
+    "will do enough kaafi bas please pls yes yeah haan han ji just i ll im take have get give me order that one go with for works good karo kar do dedo de le lo").split(" "),
+);
+const VARIANT_YES = /\b(?:fine|ok|okay|chalega|chalegi|theek|thik|yes|yeah|haan|han|ji|will do|enough|kaafi|take|order|get|give|go with|works|good|le lo|dedo|de do|kar do)\b/;
+
+/**
+ * Round 28: "the plain one is fine", "half portion is enough", "bada wala": a variant of the dish on screen, never a
+ * new dish whose name has the word. Only the variant word and fillers ("but smaller" is never one).
+ */
+export function variantAsk(raw: string): { kind: "plain" | "small" | "large"; word: string; yes: boolean } | undefined {
+  if (/\?/.test(raw) || raw.length > 60) return undefined;
+  const t = words20(raw);
+  const toks = t.split(" ").filter(Boolean);
+  let hit: { kind: "plain" | "small" | "large"; word: string } | undefined;
+  for (const w of toks) {
+    const k = VARIANT_KIND.find(([re]) => re.test(w))?.[1];
+    if (k) {
+      if (hit && hit.kind !== k) return undefined;
+      hit = { kind: k, word: w };
+    } else if (!VARIANT_FILLER.has(w)) return undefined;
+  }
+  return hit ? { ...hit, yes: VARIANT_YES.test(t) } : undefined;
+}
+
 /** Round 26: the rules' NOT_YES veto, for the on-phone reader's yes ("haan but cheaper" is never a yes). */
 export function vetoYes(raw: string): boolean {
   const t = words20(raw);
   // Review (Carmack): a place word ("yes the 2nd one", "haan dusra wala") is a pick, never the reader's yes to the hero.
-  return /\?/.test(raw) || NOT_YES.test(t) || NOT_LIKE.test(t) || ASKING.test(t) || PLACE.test(t);
+  // Round 28: contact talk ("call me on ...", "my number is") is never a yes to the pick.
+  return /\?/.test(raw) || NOT_YES.test(t) || NOT_LIKE.test(t) || ASKING.test(t) || PLACE.test(t) || CONTACT.test(t);
 }
 
+const CONTACT = /\b(?:call|calling|phone|number|mobile|contact|whatsapp|message|msg|text me|sms|ring|address|email|mail)\b/;
 const PLACE = /\b(?:1st|2nd|3rd|top|middle|bottom|pehla|pehli|pehle|dusra|dusri|doosra|doosri|teesra|teesri|tisra|aakhri|akhri|two|three|1|2|3)\b/;
 
 /** A question without its "?" ("do you think it's good", "is that fine"): never a yes from the reader. */
@@ -112,7 +165,8 @@ export function orderRef(raw: string): number | undefined {
   const t = words20(raw);
   const m = /\b(first|1st|top|second|2nd|middle|third|3rd|last|bottom)(?: one| option| card| dish)?\b/.exec(t);
   if (!m) return undefined;
-  if (!/\b(?:order|book|place|get|take|go with|go for|open|send|confirm|fine|ok|okay|yes|sure|good|perfect|that|works|do it|mangwa\w*|le lo|kar do)\b/.test(t)) return undefined;
+  // Round 28: "whatever, just the top one" settles on it too.
+  if (!/\b(?:order|book|place|get|take|go with|go for|open|send|confirm|fine|ok|okay|yes|sure|good|perfect|that|works|do it|mangwa\w*|le lo|kar do|whatever|chalega|sari)\b/.test(t)) return undefined;
   const rest = t.replace(m[0], " ").replace(/\b(?:the|one|option|card|dish|is|looks|seems|sounds|then|please|with|for)\b/g, " ").split(/\s+/).filter(Boolean);
   if (rest.some((w) => !YES_WORDS.has(w)) || NOT_YES.test(rest.join(" "))) return undefined;
   return ORDINAL[m[1]!];
