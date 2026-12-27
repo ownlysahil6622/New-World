@@ -78,6 +78,8 @@ export interface MenuIndex {
   nameLength(i: number): number;
   /** tokens(dish.name) equals this word-id sequence exactly. */
   nameIs(i: number, ids: readonly number[]): boolean;
+  /** Round 27: tokens(dish.name) holds this word-id sequence, in order and side by side ("butter chicken"). */
+  nameHasRun(i: number, ids: readonly number[]): boolean;
   /** Kitchen ids in seed order, and each dish's kitchen as a position in that list. */
   readonly restIds: readonly string[];
   readonly restOrd: Int32Array;
@@ -278,6 +280,14 @@ export function buildMenuIndex(dishes: readonly Dish[], restaurants: ReadonlyMap
       if (nwOff[i + 1]! - lo !== q.length) return false;
       for (let j = 0; j < q.length; j++) if (nwA[lo + j] !== q[j]) return false;
       return true;
+    },
+    nameHasRun: (i, q) => {
+      const lo = nwOff[i]!, hi = nwOff[i + 1]! - q.length;
+      outer: for (let s = lo; s <= hi; s++) {
+        for (let j = 0; j < q.length; j++) if (nwA[s + j] !== q[j]) continue outer;
+        return true;
+      }
+      return false;
     },
     restIds,
     restOrd,

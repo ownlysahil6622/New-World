@@ -176,10 +176,23 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
       toppedUp.add(rid);
       const arr = menuCache.get(rid) ?? [];
       const have = new Set(arr.map((h) => h.dish.name));
-      for (const name of tools.menuNames([rid])) {
-        if (have.has(name)) continue;
-        for (const h of tools.searchMenu({ text: name, diet: req.diet, limit: 50 })) {
-          if (h.restaurant.id === rid && !arr.some((x) => x.dish.id === h.dish.id)) arr.push(h);
+      // Round 27 (112k dishes): the kitchen's whole safe menu in one call, added name by name in menu order,
+      // instead of one search per dish name (2,900 searches on one turn). Older services: by name, as before.
+      const whole = tools.safeKitchenMenu(rid, { diet: req.diet });
+      const ids = new Set(arr.map((h) => h.dish.id));
+      if (whole) {
+        const byName = new Map<string, DishHit[]>();
+        for (const h of whole) byName.set(h.dish.name, [...(byName.get(h.dish.name) ?? []), h]);
+        for (const name of tools.menuNames([rid])) {
+          if (have.has(name)) continue;
+          for (const h of byName.get(name) ?? []) if (!ids.has(h.dish.id)) (ids.add(h.dish.id), arr.push(h));
+        }
+      } else {
+        for (const name of tools.menuNames([rid])) {
+          if (have.has(name)) continue;
+          for (const h of tools.searchMenu({ text: name, diet: req.diet, limit: 50 })) {
+            if (h.restaurant.id === rid && !ids.has(h.dish.id)) (ids.add(h.dish.id), arr.push(h));
+          }
         }
       }
       menuCache.set(rid, arr);

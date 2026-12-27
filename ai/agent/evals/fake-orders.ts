@@ -418,6 +418,7 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       for (let k = 1; k < lists.length && cand.length; k++) cand = intersectSorted(cand, lists[k]!);
     }
     const n = cand ? cand.length : dishList.length;
+    const phrase = words.length >= 2 ? ` ${words.join(" ")} ` : undefined;
     for (let j = 0; j < n; j++) {
       const i = cand ? cand[j]! : j;
       if (!fit[i]) continue;
@@ -437,8 +438,13 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       const k = restOrd[i]!;
       const km = kmR[k]!;
       if (Number.isNaN(km)) continue;
-      const sc = score ? score[i]! : 0;
+      let sc = score ? score[i]! : 0;
       if (score && sc === 0) continue;
+      // Round 27: mirror of the real service's phrase bonus: the words side by side in the name rank above the same words apart.
+      if (phrase && sc >= words.length) {
+        const nm = ` ${d.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+        if (nm.includes(phrase)) sc += nm === phrase ? 2 : 1;
+      }
       fn(d, rs[k]!, Math.round(km * 10) / 10, sc);
     }
   }
@@ -479,6 +485,16 @@ export function createFakeOrdersService(opts: FakeOrdersOptions = {}): OrdersSer
       const out: DishHit[] = top.items.map(({ d, r, km }) => ({ dish: d, restaurant: { ...pickDisplay(r), cuisines: r.cuisines }, distanceKm: km }));
       Object.defineProperty(out, "total", { value: total, enumerable: false });
       return out as DishHit[] & { readonly total: number };
+    },
+
+    /** Round 27: mirror of the real kitchenMenu (searchMenu's filters, no text, one kitchen, menu order, no page). */
+    kitchenMenu(q: { customerId: string; restaurantId: string; diet?: Diet; excludeAllergens?: Allergen[]; openNow?: boolean; excludeDishIds?: string[] }): DishHit[] {
+      const out: DishHit[] = [];
+      const { restaurantId, ...rest } = q;
+      eachMatch(rest, (d, r, km) => {
+        if (r.id === restaurantId) out.push({ dish: d, restaurant: { ...pickDisplay(r), cuisines: r.cuisines }, distanceKm: km });
+      });
+      return out;
     },
 
     /** Round 22: mirror of the real countMenu (same filters as searchMenu, no page). */

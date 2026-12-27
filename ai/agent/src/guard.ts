@@ -282,6 +282,27 @@ export class GuardedTools {
     return courses.flatMap((course) => this.search({ ...q, courses: [course], limit: 50 }, markSeen));
   }
 
+  /**
+   * Round 27 (latency at 112k dishes): every dish of one kitchen this customer may eat, in menu order, from one
+   * kitchenMenu call (the same filters as searchMenu with no text; the safety filter below still runs). Undefined
+   * when the service has no kitchenMenu: the caller keeps the search-by-name way.
+   */
+  safeKitchenMenu(restaurantId: string, q: { diet?: Diet; excludeAllergens?: Allergen[] } = {}): DishHit[] | undefined {
+    const fn = (this.orders as { kitchenMenu?: (q: Record<string, unknown>) => DishHit[] }).kitchenMenu;
+    if (typeof fn !== "function") return undefined;
+    const f = this.finalQuery(q);
+    const hits = fn.call(this.orders, { customerId: f.customerId, restaurantId, diet: f.diet, excludeAllergens: f.excludeAllergens, ...(f.excludeDishIds ? { excludeDishIds: f.excludeDishIds } : {}) });
+    const km = kmMemo(this.orders, this.customer.id);
+    const safe: DishHit[] = [];
+    for (const h of hits) {
+      km.set(h.restaurant.id, h.distanceKm);
+      if (!isSafe(h.dish, this.customer, this.state) || this.avoided(h.dish.id)) continue;
+      this.state.seenDishIds.add(h.dish.id);
+      safe.push(h);
+    }
+    return safe;
+  }
+
   /** Round 22: a turned-down dish stays hidden unless asked for by name this turn. */
   avoided(dishId: string): boolean {
     return !!this.state.avoidDishIds?.has(dishId) && !this.state.avoidAllowed?.has(dishId);

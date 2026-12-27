@@ -46,16 +46,21 @@ test("find: sweets by name, tikka masala is a gravy, ordinary words never become
   assert.equal(parseRequest("paneer tikka masala", 2).gravy, true);
   const [gj] = await say("cus_demo2", "gulab jamun");
   assert.match(gj!.options?.[0]?.dishes[0]?.name ?? "", /gulab jamun/i);
-  const [, gravy] = await say("cus_demo2", "dal fry", "what is in the gravy?");
-  assert.doesNotMatch(gravy!.text, /biryani|My pick/i);
+  const [dal, gravy] = await say("cus_demo2", "dal fry", "what is in the gravy?");
+  // Round 27: about the dal, never a biryani pick. A kitchen's own name may say biryani ("Saffron Handi Biryani").
+  const kitchens = (dal!.options ?? []).map((o) => o.restaurant.name);
+  assert.doesNotMatch(kitchens.reduce((t, k) => t.split(k).join(""), gravy!.text), /biryani|My pick/i);
   const [ptm] = await say("cus_demo2", "paneer tikka masala");
   assert.doesNotMatch(mains(ptm!)[0]?.name ?? "", /chilli|biryani|pizza|roll/i);
 });
 
 test("state: position words are the cards on screen; refusals stick and come back in rejected", async () => {
-  const [burgers, cheaper] = await say("cus_demo2", "burger", "why is the third one cheaper?");
+  // Round 27: ask about a card that really is cheaper than the first (which one it is depends on the menu).
+  const [burgers] = await say("cus_demo2", "burger");
   assert.ok(burgers!.options && burgers!.options.length >= 3);
-  assert.match(cheaper!.text, /less than/);
+  const lowest = burgers!.options!.reduce((i, o, k, all) => (o.bill.grandTotalPaise < all[i]!.bill.grandTotalPaise ? k : i), 0);
+  const [, cheaper] = await say("cus_demo2", "burger", `why is the ${["first", "second", "third", "fourth", "fifth"][lowest]} one cheaper?`);
+  assert.match(cheaper!.text, new RegExp(`^The ${orders.getDish(burgers!.options![lowest]!.dishes[0]!.dishId)!.name} is .*less than`));
   const [b, no, again] = await say("cus_demo2", "burger", "I dont want the first one", "burger again");
   const first = b!.options![0]!.dishes[0]!.dishId;
   assert.ok(no!.rejected?.includes(first), "the turned-down dish comes back in reply.rejected");

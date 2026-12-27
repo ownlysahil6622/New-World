@@ -3,7 +3,8 @@
 // and per-turn agent latency (rules mode, real service and the eval fake).
 //
 //   node --expose-gc --experimental-strip-types --no-warnings services/orders/scripts/menu-gen/bench.ts
-//   ... --extra 100000      generated dishes to add (default 100000 -> ~112k in all; 0 = today's menu)
+//   (default) the real menu: restaurants.json + the 100,000 generated dishes (generate.ts)
+//   ... --extra N           instead: N synthetic copies (see below; 0 = restaurants.json alone)
 //   ... --turns 200         agent turns per service (journeys.jsonl then round22.jsonl, dev sets only)
 //   ... --no-fake / --no-agent / --json out.json
 //
@@ -14,6 +15,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { composeMenu } from "../../src/menu-gen/compose.ts";
+import { generateDishes } from "../../src/menu-gen/generate.ts";
 import { copyDishes } from "./synthetic.ts";
 import { readBaseMenu } from "../../src/menu-gen/load.ts";
 import { createOrdersServiceFrom, expandSeed, seedCustomers, slimSeed } from "../../src/core.ts";
@@ -25,7 +27,7 @@ const flag = (n: string) => {
   const i = args.indexOf(`--${n}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const EXTRA = Number(flag("extra") ?? 100_000);
+const EXTRA = flag("extra") === undefined ? undefined : Number(flag("extra"));
 const TURNS = Number(flag("turns") ?? 200);
 const NOW_MS = Date.parse("2026-12-23T19:30:00+05:30");
 const gc = (globalThis as { gc?: () => void }).gc;
@@ -39,7 +41,7 @@ const q = (xs: number[], p: number) => {
 
 const report: Record<string, unknown> = {};
 const base = readBaseMenu();
-const menu = composeMenu(base, copyDishes(base, EXTRA));
+const menu = EXTRA === undefined ? composeMenu(base, generateDishes(base)) : composeMenu(base, copyDishes(base, EXTRA));
 const dishCount = menu.restaurants.reduce((a, r) => a + r.dishes.length, 0);
 const slim = JSON.stringify(slimSeed(menu));
 report.menu = { kitchens: menu.restaurants.length, dishes: dishCount, slimMB: mb(slim.length), gzipMB: mb(gzipSync(slim).length) };

@@ -54,6 +54,7 @@ import type {
   IssueKind,
   LatLng,
   MenuCount,
+  KitchenMenuQuery,
   MenuCountQuery,
   MenuSearchQuery,
   MenuSearchResult,
@@ -121,6 +122,8 @@ export interface OrdersServiceImpl extends OrdersService {
   searchMenu(q: MenuSearchQuery): MenuSearchResult;
   /** Round 22: always present on the real service. See OrdersService.countMenu in types.ts. */
   countMenu(customerId: string, q?: MenuCountQuery): MenuCount;
+  /** Round 27: always present on the real service. See OrdersService.kitchenMenu in types.ts. */
+  kitchenMenu(q: KitchenMenuQuery): DishHit[];
   readonly trackingSpeed: number;
   /** Areas we deliver to (one per restaurant area), with a central point. For first-run setup. */
   listAreas(): ServiceArea[];
@@ -818,6 +821,8 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     }
   }
 
+  /** Round 27: see eachMatchScored. Worth about 16 km of distance (0.3 a km); +3 more when the name is exactly the words. */
+  const PHRASE_BONUS = 5;
   function eachMatchScored(m: PreparedMenu, words: Int32Array | undefined, taste: Int8Array | undefined, fn: (i: number, r: Restaurant, km: number, score: number) => void): void {
     const { ix, q, tp, tags, kinds, excludeIds, rAllow } = m;
     const { fit, km, rs } = m.view;
@@ -825,6 +830,9 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
     const courses = q.courses?.length ? q.courses : undefined;
     const { style, crust, size, jain, minSpice, maxSpice, maxPricePaise } = q;
     const n = m.cand ? m.cand.length : ix.dishes.length;
+    // Two or more query words, all known: a name holding them side by side gets PHRASE_BONUS (each is then a name word, 10).
+    const phrase = m.qIds.length >= 2 && m.qIds.every((w) => w >= 0) ? m.qIds : undefined;
+    const phraseMin = phrase ? 10 * new Set(phrase).size : 0;
     for (let j = 0; j < n; j++) {
       const i = m.cand ? m.cand[j]! : j;
       if (!fit[i]) continue;
@@ -848,6 +856,10 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         // Every word found scores 4 or 10, so 0 means no query word in this dish.
         score = words[i]!;
         if (score === 0) continue;
+        // Round 27: the words said side by side in the dish's name ("butter chicken") beat the same words apart
+        // ("Chicken Curry with 2 Butter Naan"): with 100,000 more dishes the apart ones filled every page.
+        // The whole name said ("Masala Dosa") beats it inside a longer name ("Benne Mushroom Masala Dosa").
+        if (phrase && score >= phraseMin && ix.nameHasRun(i, phrase)) score += ix.nameLength(i) === phrase.length ? PHRASE_BONUS + 3 : PHRASE_BONUS;
       }
       if (taste) score += taste[i]!;
       score -= Math.abs(d.spiceLevel - tp.spiceLevel);
@@ -1095,6 +1107,16 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
         kitchens.add(r.id);
       });
       return { dishes, kitchens: kitchens.size };
+    },
+
+    kitchenMenu(q: KitchenMenuQuery): DishHit[] {
+      if (!q || typeof q.customerId !== "string") throw new OrdersError("bad_request", "customerId is required.");
+      if (typeof q.restaurantId !== "string") throw new OrdersError("bad_request", "restaurantId is required.");
+      const m = prepareMenu(q.customerId, { diet: q.diet, excludeAllergens: q.excludeAllergens, openNow: q.openNow, excludeDishIds: q.excludeDishIds });
+      m.cand = m.ix.byRestaurant.get(q.restaurantId) ?? [];
+      const hits: DishHit[] = [];
+      eachMatch(m, (i, r, km) => hits.push({ dish: m.ix.dishes[i]!, restaurant: hitRestaurant(r), distanceKm: km }));
+      return hits;
     },
 
     lookupDish(q: DishLookupQuery): DishLookupHit[] {

@@ -1213,6 +1213,21 @@ export interface MenuSearchQuery {
  */
 export type MenuSearchResult = DishHit[] & { readonly total: number };
 
+/**
+ * Round 27: one kitchen's whole menu for this customer, in menu order, with the same filters as searchMenu
+ * with no text (profile diet / Jain / vegan / allergens, tightened by q.diet and q.excludeAllergens; available
+ * dishes only; open now and in range unless openNow: false). No paging: a kitchen has at most ~1,500 dishes.
+ * Replaces one searchMenu per dish name when the agent needs "everything this kitchen has that I may eat".
+ */
+export interface KitchenMenuQuery {
+  customerId: string;
+  restaurantId: string;
+  diet?: Diet;
+  excludeAllergens?: Allergen[];
+  openNow?: boolean;
+  excludeDishIds?: string[];
+}
+
 /** Round 22: countMenu's query: the searchMenu filters without paging. */
 export type MenuCountQuery = Omit<MenuSearchQuery, "customerId" | "limit" | "maxPerRestaurant">;
 
@@ -1316,6 +1331,11 @@ export interface OrdersService {
    * open now and in range unless openNow: false). Optional on the contract so the eval fake compiles.
    */
   countMenu?(customerId: string, q?: MenuCountQuery): MenuCount;
+  /**
+   * Round 27: see KitchenMenuQuery. Unknown kitchen: []. Throws bad_request / not_found (customer).
+   * Optional on the contract so older fakes compile; the real service always has it.
+   */
+  kitchenMenu?(q: KitchenMenuQuery): DishHit[];
 
   // Customer
   getCustomer(id: string): Customer | undefined;

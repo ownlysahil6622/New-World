@@ -673,8 +673,17 @@ export function collectHits(tools: GuardedTools, req: ParsedRequest): DishHit[] 
   // Round 15: a kitchen asked for by name: every dish on its menu that the customer may eat.
   const onlyR = new Set(req.onlyRestaurantIds ?? []);
   if (onlyR.size) {
-    for (const name of tools.menuNames(onlyR)) {
-      for (const h of tools.searchMenu({ ...base, text: name })) if (onlyR.has(h.restaurant.id)) seen.set(h.dish.id, h);
+    // Round 27 (112k dishes): each kitchen's whole safe menu in one call, added name by name, instead of one search
+    // per dish name (1,200 searches for "from Thukpa Bar"). Older services: by name, as before.
+    const whole = [...onlyR].map((rid) => tools.safeKitchenMenu(rid, { diet: req.diet, excludeAllergens: req.allergens }));
+    if (whole.every((w) => w)) {
+      const byName = new Map<string, DishHit[]>();
+      for (const h of whole.flat() as DishHit[]) byName.set(h.dish.name, [...(byName.get(h.dish.name) ?? []), h]);
+      for (const name of tools.menuNames(onlyR)) for (const h of byName.get(name) ?? []) seen.set(h.dish.id, h);
+    } else {
+      for (const name of tools.menuNames(onlyR)) {
+        for (const h of tools.searchMenu({ ...base, text: name })) if (onlyR.has(h.restaurant.id)) seen.set(h.dish.id, h);
+      }
     }
   }
   // Round 15: a cuisine asked for: its kitchens directly, so a niche cuisine is never crowded out.

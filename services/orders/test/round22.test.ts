@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   DISH_KINDS,
   dishSafetyProblems,
+  baseRestaurants,
   loadCatalogue,
   seedCustomers,
   seedRestaurants,
@@ -13,7 +14,8 @@ import {
 } from "../src/index.ts";
 import type { SeedDish, SeedRestaurantsFile } from "../src/types.ts";
 
-const seed = seedRestaurants as SeedRestaurantsFile;
+// Round 27: the round 22 facts are about restaurants.json; the generated 100,000 are checked in menu-gen.test.ts.
+const seed = baseRestaurants as SeedRestaurantsFile;
 const all = seed.restaurants.flatMap((r) => r.dishes.map((d) => ({ r, d })));
 const r22 = all.filter(({ d }) => /^dsh_[a-z0-9]+-r22-/.test(d.id));
 const NEW_KITCHENS = 19;

@@ -198,7 +198,8 @@ test("review: 'veg burger' in an already-veg thread is not news; '5 veg burgers'
   assert.doesNotMatch(again.text, /Veg it is/);
   assert.doesNotMatch(again.spoken ?? "", /Veg it is/);
   const five = await say("Okay, give me top 5 veg burgers");
-  assert.match(five.text, /^Here are 5 veg burgers\. /);
+  // Round 27: when the same pick leads again the line says so ("Same 5 as before."); veg is still not news.
+  assert.match(five.text, /^(?:Here are 5 veg burgers|Same 5 as before)\. /);
   assert.doesNotMatch(five.text, /These are veg/);
 });
 

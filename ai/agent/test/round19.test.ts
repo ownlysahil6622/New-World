@@ -257,11 +257,14 @@ test("review: after the onion line the hero always changes, and the ask on scree
 });
 
 test("review: milder at the customer's own heat explains the chip, never a false 'less heat' claim", async () => {
-  const { say } = await talk();
-  await say("can you help me with a veg burger");
+  const { say, orders } = await talk();
+  const card = await say("can you help me with a veg burger");
   const r = await say("What do you mean by milder?");
   assert.match(r.text, /^Milder means less heat\./);
-  assert.match(r.text, /is 2 of 4 \(medium\), the heat you usually have\. Tap Milder for picks below that\.$/);
+  // Round 27: which burger leads depends on the menu; the line must state its real heat either way.
+  const hero = orders.getDish(card.options![0]!.dishes[0]!.dishId)!;
+  if (hero.spiceLevel === 2) assert.match(r.text, /is 2 of 4 \(medium\), the heat you usually have\. Tap Milder for picks below that\.$/);
+  else assert.match(r.text, new RegExp(`is ${hero.spiceLevel} of 4 .*; you usually have 2 of 4 \\(medium\\)\\.`));
 });
 
 test("review: explaining and describing never open the gate: non-food 'dishes' get the food-only line", async () => {
