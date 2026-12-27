@@ -416,7 +416,7 @@ Mushroom|mushrooms||vg|n|0|60
 Aloo Gobi|potato and cauliflower||vg|n|0|20|w:gravy=dhaba/masala/kadhai/achari/jalfrezi/do-pyaza
 Mix Veg|mixed vegetables||vg|n|0|30|w:gravy=kadhai/jalfrezi/handi/kolhapuri/korma/makhani/dhaba/achari
 Malai Kofta|paneer-potato koftas||v|n|0|90|w:gravy=makhani/korma/palak/lababdar
-Soya Chaap|soya chaap||vg|n|0|60|w:gravy=makhani/masala/kadhai/tikka-masala/achari/lababdar
+Soya Chaap|soya chaap|GS|vg|n|0|60|w:gravy=makhani/masala/kadhai/tikka-masala/achari/lababdar
 Egg|boiled eggs|E|e|n|0|30|w:gravy=masala/dhaba/do-pyaza/kadhai/bhuna/makhani/curry
 Kadai Bhindi|okra||vg|n|0|30|w:gravy=masala/do-pyaza/achari/kadhai
 Chicken Keema|minced chicken||n|n|0|140|w:gravy=masala/kadhai/bhuna/dhaba|t:high_protein
@@ -582,7 +582,7 @@ Mutton|mutton||n|n|0|240|w:form=seekh-kebab/boti-kebab/galouti-kebab/shami-kebab
 Chicken Keema|minced chicken||n|n|0|160|w:form=seekh-kebab/shami-kebab|t:high_protein
 Paneer|paneer with onion and capsicum|D|v|n|0|110|w:form=tikka|t:high_protein
 Mushroom|button mushrooms||vg|n|0|80|w:form=tikka
-Soya Chaap|soya chaap|S|vg|n|0|70|w:form=tikka
+Soya Chaap|soya chaap|GS|vg|n|0|70|w:form=tikka
 Fish|basa fish cubes|F|n|n|0|200|w:form=tikka|t:high_protein
 Prawn|prawns|H|n|n|0|260|w:form=tikka|t:high_protein
 Broccoli|broccoli florets||vg|n|0|80|w:form=tikka
@@ -592,7 +592,7 @@ Rajma|rajma and spice||vg|n|0|50|w:form=galouti-kebab/shami-kebab|w:marinade=non
 Tangdi|chicken drumsticks on the bone||n|n|0|160|w:form=tikka|t:high_protein
 """),
         form=pool("""
-Tikka|skewered and charred in the tandoor||vg|n|0|0|portion:6_pieces
+Tikka|skewered and charred in the tandoor|D|v|n|0|0|portion:6_pieces
 Seekh Kebab|minced, skewered and grilled over coal||vg|n|1|0|w:marinade=none/malai/hariyali/achari/kalimirch|portion:4_seekhs
 Boti Kebab|chunks grilled on coal||vg|n|1|20|w:marinade=none/tandoori/kalimirch/peshawari|portion:6_pieces
 Galouti Kebab|soft melt-in-the-mouth Lucknowi patties on mini ulte tawa paratha|G|vg|n|1|40|w:marinade=none|portion:4_pieces
@@ -608,7 +608,7 @@ Burra|whole chops cooked slow in the tandoor||vg|n|2|80|w:marinade=none/peshawar
 Veg|paneer tikka, mushroom tikka, hara bhara kebab and malai broccoli|D|v|n|2|0
 Chicken|chicken tikka, malai tikka, seekh kebab and tangdi|D|n|n|2|250
 Mutton|seekh kebab, boti kebab and galouti||n|n|2|450
-Seafood|fish tikka and tandoori prawns|FH|n|n|2|500
+Seafood|fish tikka and tandoori prawns|DFH|n|n|2|500
 Mixed|chicken tikka, mutton seekh, fish tikka and paneer tikka|DF|n|n|2|420
 """),
         tandoori_style=pool(f"""

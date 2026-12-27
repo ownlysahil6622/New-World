@@ -5481,7 +5481,10 @@
       "id": "soya-chaap",
       "name": "Soya Chaap",
       "phrase": "soya chaap",
-      "allergens": [],
+      "allergens": [
+       "gluten",
+       "soy"
+      ],
       "diet": "vegan",
       "jain": false,
       "spice": 0,
@@ -5749,7 +5752,9 @@
       "id": "chicken-tikka",
       "name": "Chicken Tikka",
       "phrase": "charred chicken tikka",
-      "allergens": [],
+      "allergens": [
+       "dairy"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 0,
@@ -8029,6 +8034,7 @@
       "name": "Soya Chaap",
       "phrase": "soya chaap",
       "allergens": [
+       "gluten",
        "soy"
       ],
       "diet": "vegan",
@@ -8176,8 +8182,10 @@
       "id": "tikka",
       "name": "Tikka",
       "phrase": "skewered and charred in the tandoor",
-      "allergens": [],
-      "diet": "vegan",
+      "allergens": [
+       "dairy"
+      ],
+      "diet": "veg",
       "jain": false,
       "spice": 0,
       "price": 0,
@@ -8359,6 +8367,7 @@
       "name": "Seafood",
       "phrase": "fish tikka and tandoori prawns",
       "allergens": [
+       "dairy",
        "fish",
        "shellfish"
       ],
@@ -10190,8 +10199,10 @@
       "id": "tandoori",
       "name": "Tandoori",
       "phrase": "tandoori masala",
-      "allergens": [],
-      "diet": "vegan",
+      "allergens": [
+       "dairy"
+      ],
+      "diet": "veg",
       "jain": false,
       "spice": 2,
       "price": 0
@@ -10242,7 +10253,9 @@
       "id": "chicken-tikka",
       "name": "Chicken Tikka",
       "phrase": "chicken tikka",
-      "allergens": [],
+      "allergens": [
+       "dairy"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 1,
@@ -10316,7 +10329,8 @@
       "name": "Egg Chicken",
       "phrase": "egg layer and chicken tikka",
       "allergens": [
-       "egg"
+       "egg",
+       "dairy"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -10364,9 +10378,11 @@
       "name": "Soya Chaap",
       "phrase": "soya chaap tikka",
       "allergens": [
-       "soy"
+       "gluten",
+       "soy",
+       "dairy"
       ],
-      "diet": "vegan",
+      "diet": "veg",
       "jain": false,
       "spice": 1,
       "price": 40
@@ -10440,7 +10456,8 @@
       "name": "Fish Tikka",
       "phrase": "fish tikka",
       "allergens": [
-       "fish"
+       "fish",
+       "dairy"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -10643,6 +10660,7 @@
      "jain": false,
      "spiceLevel": 2,
      "allergens": [
+      "dairy",
       "egg",
       "gluten",
       "mustard"
@@ -10709,6 +10727,7 @@
      "jain": false,
      "spiceLevel": 3,
      "allergens": [
+      "dairy",
       "egg",
       "gluten",
       "soy"
@@ -14327,6 +14346,7 @@
       "name": "Soya Chaap",
       "phrase": "soya chaap",
       "allergens": [
+       "gluten",
        "soy"
       ],
       "diet": "vegan",
@@ -16100,7 +16120,8 @@
       "name": "Chicken Tikka",
       "phrase": "chicken tikka",
       "allergens": [
-       "gluten"
+       "gluten",
+       "dairy"
       ],
       "diet": "non_veg",
       "jain": false,
@@ -21108,7 +21129,9 @@
       "id": "chicken-tikka",
       "name": "Chicken Tikka",
       "phrase": "grilled chicken tikka",
-      "allergens": [],
+      "allergens": [
+       "dairy"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 1,
@@ -22071,7 +22094,9 @@
       "id": "chicken-tikka",
       "name": "Chicken Tikka",
       "phrase": "chicken tikka and onion",
-      "allergens": [],
+      "allergens": [
+       "dairy"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 2,
@@ -23075,7 +23100,9 @@
       "id": "chicken-tikka",
       "name": "Chicken Tikka",
       "phrase": "chicken tikka",
-      "allergens": [],
+      "allergens": [
+       "dairy"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 1,
@@ -24861,7 +24888,7 @@
      {
       "id": "caesar-salad",
       "name": "Caesar Salad",
-      "phrase": "romaine, parmesan, croutons and Caesar dressing",
+      "phrase": "romaine, parmesan, croutons and vegetarian Caesar dressing",
       "allergens": [
        "dairy",
        "gluten",
@@ -25231,7 +25258,9 @@
       "id": "chicken-tikka-puff",
       "name": "Chicken Tikka Puff",
       "phrase": "chicken tikka filling",
-      "allergens": [],
+      "allergens": [
+       "dairy"
+      ],
       "diet": "non_veg",
       "jain": false,
       "spice": 2,

@@ -14,7 +14,7 @@ def extend(FAM):
     # ---------------- Indo-Chinese: sizes for rice/noodles and gravies, more proteins and styles
     add("indo_chinese", "protein", """
 American Corn|sweet corn kernels||vg|n|0|10|w:sauce=salt-and-pepper-protein/chilli-protein/butter-garlic-protein/honey-chilli-protein|w:dry=dry
-Soya Chaap|soya chaap|S|vg|n|0|40
+Soya Chaap|soya chaap|GS|vg|n|0|40
 Mixed Veg|mixed vegetables||vg|n|0|0|w:sauce=hot-garlic-protein/black-pepper-protein/sweet-and-sour-protein/schezwan-protein/hunan-protein|w:dry=gravy
 """)
     add("indo_chinese", "carb_protein", """
@@ -40,7 +40,7 @@ Matar Paneer|paneer and green peas|D|v|n|0|80|w:gravy=base-masala/base-makhani/b
 Dum Aloo|baby potatoes||vg|n|0|10|w:gravy=base-masala/dhaba-base/base-korma/base-makhani/achari-base/base-kolhapuri
 Mushroom Matar|mushrooms and green peas||vg|n|0|40|w:gravy=base-masala/base-makhani/kadhai-base/methi-malai-base
 Veg Kofta|vegetable koftas||vg|n|0|40|w:gravy=base-makhani/base-korma/base-masala/palak-base
-Chicken Tikka|charred chicken tikka||n|n|0|150|w:gravy=base-butter-masala/base-masala/kadhai-base/base-lababdar/base-makhani/palak-base/methi-malai-base/achari-base/dhaba-base|t:high_protein
+Chicken Tikka|charred chicken tikka|D|n|n|0|150|w:gravy=base-butter-masala/base-masala/kadhai-base/base-lababdar/base-makhani/palak-base/methi-malai-base/achari-base/dhaba-base|t:high_protein
 """)
     add("north_indian", "gravy", """
 Shahi {base}|in a royal saffron-cashew gravy|DT|v|n|0|40|w:base=paneer/chicken/mutton/malai-kofta/veg-kofta
@@ -164,7 +164,7 @@ Masala Cheese Toast|cheese, onion and green chilli on toast|GD|v|n|2|-80
 
     # ---------------- Middle Eastern: manakish, more formats and mezze
     add("middle_eastern", "sh_protein", """
-Chicken Tikka|chicken tikka||n|n|1|20
+Chicken Tikka|chicken tikka|D|n|n|1|20
 Soya|spiced soya chunks|S|vg|n|0|-20
 """)
     add("middle_eastern", "sh_format", """
@@ -218,7 +218,7 @@ Kolhapuri|Kolhapuri masala mayo and onion|E|e|n|4|20
 """)
     add("burgers_fastfood", "patty", """
 Paneer Tikka|tandoor-style paneer tikka slab|D|v|n|1|60
-Chicken Tikka|grilled chicken tikka||n|n|1|80
+Chicken Tikka|grilled chicken tikka|D|n|n|1|80
 Black Bean|black bean and corn patty||vg|n|0|30
 """)
     add("burgers_fastfood", "fries", """
@@ -466,7 +466,7 @@ with Jeera Rice and Raita|with jeera rice and raita|D|v|n|0|40|course:rice
 with Laccha Onion and 2 Phulka|with two phulkas and onion|G|vg|n|0|10
 """)
     add("momos_himalayan", "filling", """
-Chicken Tikka|chicken tikka|G|n|n|2|70
+Chicken Tikka|chicken tikka|GD|n|n|2|70
 Paneer Tikka|paneer tikka|GD|v|n|2|50
 Cheese Corn Spinach|cheese, corn and spinach|GD|v|n|0|50
 Chilli Garlic Veg|vegetables with chilli and garlic|G|vg|n|2|10|x:style=chilli/chilli-garlic/schezwan

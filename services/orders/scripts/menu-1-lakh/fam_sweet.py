@@ -13,7 +13,7 @@ Chicken Puff|spiced chicken filling||n|n|1|25
 Paneer Puff|paneer masala filling|D|v|n|1|20
 Mushroom Puff|mushroom masala filling||vg|n|1|15
 Corn Cheese Puff|corn and cheese filling|D|v|y|0|20
-Chicken Tikka Puff|chicken tikka filling||n|n|2|35
+Chicken Tikka Puff|chicken tikka filling|D|n|n|2|35
 Paneer Tikka Puff|paneer tikka filling|D|v|n|2|30
 Jain Veg Puff|cabbage, capsicum and peas. No onion or potato||vg|y|1|0
 """),

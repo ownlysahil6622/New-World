@@ -51,26 +51,26 @@ Kolhapuri|Kolhapuri masala||vg|n|4|10
 Peri Peri|peri peri||vg|n|3|10
 Schezwan|schezwan sauce|SG|vg|n|3|10
 Achari|pickle spice and mustard oil|M|vg|n|2|10
-Tandoori|tandoori masala||vg|n|2|0
+Tandoori|tandoori masala|D|v|n|2|0
 Cheesy|cheese|D|v|y|0|40
 Makhani|makhani sauce|DT|v|n|1|20
 """),
         filling=pool("""
 Paneer Tikka|paneer tikka|D|v|n|1|50|t:high_protein
-Chicken Tikka|chicken tikka||n|n|1|80|t:high_protein
+Chicken Tikka|chicken tikka|D|n|n|1|80|t:high_protein
 Malai Chicken|malai chicken tikka|D|n|n|0|90|x:style=kolhapuri/peri-peri/schezwan|t:high_protein
 Mutton Seekh|mutton seekh kebab||n|n|1|130|t:high_protein
 Chicken Seekh|chicken seekh kebab||n|n|1|90|t:high_protein
 Egg|a double egg layer|E|e|n|0|20
-Egg Chicken|egg layer and chicken tikka|E|n|n|1|100|t:high_protein
+Egg Chicken|egg layer and chicken tikka|ED|n|n|1|100|t:high_protein
 Egg Paneer|egg layer and paneer tikka|ED|e|n|1|70
 Aloo|spiced potato||vg|n|1|0
 Mushroom|tawa mushroom masala||vg|n|1|30
-Soya Chaap|soya chaap tikka|S|vg|n|1|40
+Soya Chaap|soya chaap tikka|GSD|v|n|1|40
 Chilli Chicken|chilli chicken|SG|n|n|2|90|x:style=schezwan/makhani|t:high_protein
 Chilli Paneer|chilli paneer|SGD|v|n|2|60|x:style=schezwan/makhani
 Butter Chicken|butter chicken|DT|n|n|1|100|w:style=none/cheesy|t:high_protein
-Fish Tikka|fish tikka|F|n|n|1|130|x:style=schezwan/makhani|t:high_protein
+Fish Tikka|fish tikka|FD|n|n|1|130|x:style=schezwan/makhani|t:high_protein
 Veg Seekh|veg seekh kebab|D|v|n|1|30
 """),
         wrap=pool("""

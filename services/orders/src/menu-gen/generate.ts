@@ -23,7 +23,7 @@ import type { GeneratedDishes } from "./compose.ts";
 import { FRIED_HEAVY, lintDish, rupees } from "./lint.ts";
 
 /** Bump when the output changes on purpose (then rewrite manifest.json). */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 type PartDiet = "vegan" | "veg" | "egg" | "non_veg";
 interface Part {

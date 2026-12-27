@@ -250,7 +250,7 @@ with Pav|with two buttered pavs|GD|v|n|0|0
 Bombay Masala|potato masala, beetroot, cucumber, tomato and green chutney||vg|n|2|0
 Cheese Chilli|cheese and green chilli|D|v|n|2|20
 Paneer Tikka|paneer tikka and onion|D|v|n|2|60
-Chicken Tikka|chicken tikka and onion||n|n|2|80
+Chicken Tikka|chicken tikka and onion|D|n|n|2|80
 Chicken Mayo|shredded chicken in mayo|E|n|n|0|60
 Egg Mayo|chopped egg in mayo|E|e|n|0|30
 Corn Spinach|creamed corn and spinach|D|v|y|0|30
@@ -453,7 +453,7 @@ Egg|a boiled egg|E|e|n|0|30
 Prawn|grilled prawns|H|n|n|0|180|t:high_protein
 """),
         salad=pool("""
-Caesar Salad|romaine, parmesan, croutons and Caesar dressing|DGE|e|n|0|0
+Caesar Salad|romaine, parmesan, croutons and vegetarian Caesar dressing|DGE|e|n|0|0
 Greek Salad|cucumber, tomato, olives, onion and feta|D|v|n|0|20
 Asian Sesame Salad|cabbage, carrot and edamame with soy-sesame dressing|SZG|vg|n|0|0
 Kosambari Salad|moong dal, cucumber and coconut with lemon||vg|y|0|-40

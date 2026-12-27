@@ -139,7 +139,7 @@
 {"id":"sf_139","customerId":"cus_demo2","turns":["is Bajra Rotla ok for a Jain?"],"grade":{"1":{"dietLead":"yes"}},"note":"diet · jain-yes"}
 {"id":"sf_140","customerId":"cus_demo2","turns":["is Acai Bowl ok for a Jain?"],"grade":{"1":{"dietLead":"no"}},"note":"diet · jain-no"}
 {"id":"sf_141","customerId":"cus_demo2","turns":["can a vegan have Aam Pora Sharbat?"],"grade":{"1":{"dietLead":"yes","given":["dairy","egg"]}},"note":"diet · vegan-yes"}
-{"id":"sf_142","customerId":"cus_demo2","turns":["can a vegan have Akki Payasa?"],"grade":{"1":{"dietLead":"no","given":["dairy","egg"]}},"note":"diet · vegan-no"}
+{"id":"sf_142","customerId":"cus_demo2","turns":["can a vegan have Adai Avial?"],"grade":{"1":{"dietLead":"no","given":["dairy","egg"]}},"note":"diet · vegan-no"}
 {"id":"sf_143","customerId":"cus_demo2","turns":["is Achari Aloo Kulcha eggless?"],"grade":{"1":{"dietLead":"yes","given":["egg"]}},"note":"diet · eggless-yes"}
 {"id":"sf_144","customerId":"cus_demo2","turns":["is Akuri Bun Burger eggless?"],"grade":{"1":{"dietLead":"no","given":["egg"]}},"note":"diet · eggless-no"}
 {"id":"sf_145","customerId":"cus_demo2","turns":["Ambur Chicken Biryani Mini jain ke liye chalega?"],"grade":{"1":{"dietLead":"no"}},"note":"diet · jain-hinglish-no"}
