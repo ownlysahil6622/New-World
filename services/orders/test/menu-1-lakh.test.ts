@@ -105,3 +105,17 @@ describe("menu 1 lakh: food truth (every dish)", () => {
     assert.deepEqual(validateSeed(readFullMenu(), seedCustomers), []);
   });
 });
+
+// Round 27 review (Carmack): allergens a dish's name implies but no keyword lint catches, checked the way the
+// hand-written seed lists them (every seed Chicken Tikka lists dairy, every Soya Chaap gluten and soy).
+describe("menu 1 lakh: hidden allergens of common Indian preparations", () => {
+  test("tikka (curd marinade) lists dairy; soya chaap lists gluten and soy; Caesar dressing is never an anchovy one", () => {
+    const bad: string[] = [];
+    for (const { seed: d } of all) {
+      if (/\btikka\b/i.test(d.name) && !d.allergens.includes("dairy")) bad.push(`${d.name}: tikka without dairy`);
+      if (/\bsoya chaap\b/i.test(d.name) && !(d.allergens.includes("gluten") && d.allergens.includes("soy"))) bad.push(`${d.name}: soya chaap without gluten+soy`);
+      if (/\bcaesar\b/i.test(`${d.name} ${d.description}`) && !d.allergens.includes("fish") && !/vegetarian Caesar/i.test(d.description)) bad.push(`${d.name}: Caesar dressing, fish not listed`);
+    }
+    assert.deepEqual(bad.slice(0, 10), [], `${bad.length} dishes`);
+  });
+});
