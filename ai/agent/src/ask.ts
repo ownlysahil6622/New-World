@@ -236,8 +236,8 @@ const WORDS: Array<{ key: AskKey; value: unknown; re: RegExp }> = [
   { key: "vegan", value: true, re: /\bvegan\b/ },
   { key: "jain", value: true, re: /\bjain\b/ },
   // Spice: ceilings first (they contain "spicy").
-  { key: "spiceMax", value: 1, re: /\b(?:not spicy|no spice|non spicy|zero spice|not at all spicy|mild|bland|no chilli|kam teekha|bina mirch)\b/ },
-  { key: "spiceMax", value: 2, re: /\b(?:not too spicy|not very spicy|not so spicy|medium spic\w*|little spicy|bit spicy|thoda spicy)\b/ },
+  { key: "spiceMax", value: 1, re: /\b(?:(?:i |we )?(?:dont|don t|do not) (?:want|like|need) (?:it |anything |something )?(?:spicy|spice|hot|teekha)|less spic\w*|less spice|less hot|less teekha|(?<!(?:zyada|jyada|bahut|itna|too) )(?:spicy|teekha|tikha|hot|mirchi) (?:wala|wali|vala|one )?\s?(?:nahi|nahin|nai|mat)\b|not the (?:spicy|hot|teekha) one|kam spic\w*|nothing spicy|not spicy|no spice|non spicy|zero spice|not at all spicy|mild|bland|no chilli|kam teekha|bina mirch)\b/ },
+  { key: "spiceMax", value: 2, re: /\b(?:(?:dont|don t|do not) (?:want|like|need) (?:it |anything |something )?too (?:spicy|hot)|(?:zyada|jyada|bahut|itna|too) (?:teekha|tikha|spicy|mirchi|hot) (?:nahi|nahin|na|mat|nai)\w*|not too spicy|not very spicy|not so spicy|medium spic\w*|little spicy|bit spicy|thoda spicy)\b/ },
   { key: "spiceMin", value: 3, re: /\b(?:very spicy|extra spicy|really spicy|super spicy|fiery|spicy|teekha|tikha)\b/ },
   { key: "tags", value: "light", re: /\b(?:light|lighter|not heavy|halka)\b/ },
   { key: "tags", value: "healthy", re: /\b(?:healthy|healthier|nutritious)\b/ },
@@ -387,7 +387,19 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
 
   // Refusals: "no paneer", "not pizza", "without chicken", "except burgers", "anything but biryani".
   const ex = new Set(prev.exclude ?? []);
-  for (const m of t.matchAll(/\b(?:no|not|without|except|skip|avoid|anything but|but not|nahi)\s+(?:the\s+|a\s+|any\s+)?([a-z]+(?: [a-z]+)?)/g)) {
+  // Round 29: "I don't like salads", "I hate salads", "not a fan of momos" refuse the food too (never ask for it).
+  const REFUSE = /\b(?:no|not|without|except|skip|avoid|anything but|but not|nahi)\s+(?:the\s+|a\s+|any\s+)?([a-z]+(?: [a-z]+)?)/g;
+  const DISLIKE = /\b(?:(?:dont|don t|do not|never) (?:like|want|eat|fancy|need)|hate|not a fan of)\s+(?:the\s+|a\s+|any\s+)?([a-z]+(?: [a-z]+)?)/g;
+  // "salad nahi chahiye", "momos nahi", "biryani mat bhejo": the food before the no.
+  const POST = [...t.matchAll(/\b([a-z]+)\s+(?:wala\s+|wali\s+)?(?:nahi|nahin|nai|mat|hata\w*|hatao|nikal\w*|remove)\b(?!\s*,)/g), ...t.matchAll(/\b(?:remove|take out|drop|minus)\s+(?:the\s+|a\s+)?([a-z]+)/g)].map((m) => m[1]!).filter((w) => FOOD.test(w));
+  for (const w0 of POST) {
+    const w = one(w0);
+    if (!ex.has(w)) {
+      ex.add(w);
+      ops.push({ op: "add", key: "exclude", value: w });
+    }
+  }
+  for (const m of [...t.matchAll(REFUSE), ...t.matchAll(DISLIKE)]) {
     const two = m[1]!;
     // Round 28: "veg nahi, chicken", "no, chicken please": a comma after the "no" ends it; the food after is wanted.
     const lead = /^\S+/.exec(m[0])![0];
@@ -416,7 +428,10 @@ export function parseAsk(raw: string, prev: Ask = {}): Parsed {
       delete ask.diet;
       ops.push({ op: "remove", key: "diet" });
     }
-    if (JSON.stringify(fresh) !== JSON.stringify(prev.dish)) {
+    // Round 29 (Sahil): "the 272 burger is fine" after "paneer burger" keeps the paneer: saying part of the dish again
+    // never widens it. "Any burger", "some other burger" do.
+    const partOf = !!prev.dish?.length && fresh.length < prev.dish.length && fresh.every((f) => prev.dish!.includes(f)) && !fresh.some((f) => new RegExp(`\\b(?:any|other|another|different|whatever|koi bhi|kuch bhi|plain|simple|normal)\\s+(?:[a-z]+\\s+)?${f}`).test(t)) && !/\b(?:list|top \d+|\d+ (?:(?!and\b|or\b|to\b)[a-z]+ )?(?!less\b|plus\b|stars?\b|rs\b|rupees\b|mins?\b|minutes\b|hours?\b|kms?\b)[a-z]{2,}s|all|every)\b/.test(t);
+    if (!partOf && JSON.stringify(fresh) !== JSON.stringify(prev.dish)) {
       ask.dish = fresh;
       ops.push({ op: prev.dish ? "replace" : "add", key: "dish", value: fresh });
     }
@@ -450,6 +465,8 @@ export interface CardFacts {
   rating?: number;
   itemPaise: number[];
   totalPaise: number;
+  /** Round 29: the food price (item total). A budget is held to this, as menus show prices; the bill shows every fee. */
+  itemsTotalPaise?: number;
   minutes: number;
   spice?: SpiceLevel;
   diets: Diet[];
@@ -488,7 +505,7 @@ export function breaks(ask: Ask, f: CardFacts, keys: AskKey[] = HARD): AskKey[] 
   const on = (k: AskKey) => keys.includes(k);
   if (on("minRating") && ask.minRating !== undefined && !(f.rating !== undefined && f.rating >= ask.minRating)) out.push("minRating");
   if (on("maxItemPaise") && ask.maxItemPaise !== undefined && f.itemPaise.some((p) => p > ask.maxItemPaise!)) out.push("maxItemPaise");
-  if (on("maxTotalPaise") && ask.maxTotalPaise !== undefined && f.totalPaise > ask.maxTotalPaise) out.push("maxTotalPaise");
+  if (on("maxTotalPaise") && ask.maxTotalPaise !== undefined && (f.itemsTotalPaise ?? f.totalPaise) > ask.maxTotalPaise) out.push("maxTotalPaise");
   if (on("maxMinutes") && ask.maxMinutes !== undefined && f.minutes > ask.maxMinutes) out.push("maxMinutes");
   if (on("spiceMax") && ask.spiceMax !== undefined && f.spice !== undefined && f.spice > ask.spiceMax) out.push("spiceMax");
   if (on("spiceMin") && ask.spiceMin !== undefined && f.spice !== undefined && f.spice < ask.spiceMin) out.push("spiceMin");
@@ -564,7 +581,7 @@ export function sayConstraint(ask: Ask, key: AskKey): string {
   switch (key) {
     case "minRating": return ask.minRating !== undefined ? `rated ${ask.minRating} or more` : "";
     case "maxItemPaise": return ask.maxItemPaise !== undefined ? `under ${rs(ask.maxItemPaise)} a dish` : "";
-    case "maxTotalPaise": return ask.maxTotalPaise !== undefined ? `under ${rs(ask.maxTotalPaise)} all in` : "";
+    case "maxTotalPaise": return ask.maxTotalPaise !== undefined ? `under ${rs(ask.maxTotalPaise)}` : "";
     case "maxMinutes": return ask.maxMinutes !== undefined ? `within ${ask.maxMinutes} min` : "";
     case "spiceMax": return ask.spiceMax === undefined ? "" : ask.spiceMax <= 1 ? "mild" : "not too spicy";
     case "exclude": return ask.exclude?.length ? `without ${ask.exclude.join(" or ")}` : "";
@@ -585,7 +602,7 @@ export function sayWhat(ask: Ask): string {
 export function sayValue(key: AskKey, f: CardFacts): string {
   if (key === "minRating") return f.rating !== undefined ? `${f.rating}` : "no rating yet";
   if (key === "maxItemPaise") return f.itemPaise.length ? rs(Math.max(...f.itemPaise)) : "";
-  if (key === "maxTotalPaise") return `${rs(f.totalPaise)} all in`;
+  if (key === "maxTotalPaise") return f.itemsTotalPaise !== undefined && f.itemsTotalPaise !== f.totalPaise ? `${rs(f.itemsTotalPaise)} (${rs(f.totalPaise)} all in)` : `${rs(f.totalPaise)} all in`;
   if (key === "maxMinutes") return `${f.minutes} min`;
   if (key === "spiceMax") return f.spice !== undefined ? `${SPICE_WORDS[f.spice] ?? "spicier"} spice` : "";
   return "";

@@ -233,7 +233,7 @@ export const COMMON_WORDS = new Set(
   made order orders send bring deliver delivery food meal meals eat eating ate have has had can could will would should shall may
   might must do does did done go going come coming home office work today tonight now later soon time day night morning evening
   good great nice best better fine hot cold warm big small large little new old same other another else again back first second
-  last next please pls want also tell show find help hi hello hey thanks bye yaar bhai bhaiya didi ji haan han nahi kya kuch
+  last next please pls want also tell show find help hi hello hey thanks bye yaar bhai bhaiya didi ji haan han nahi kya kuch baat baatein cheez
   bhi hai hain tha thi aur ya ke ki ka ko se mein me par pe tak liye wala wali vale aaj kal abhi bas sirf bahut thoda zyada
   ek do teen char log logon hum mujhe mere mera meri apna apne tum aap unke uske chahiye chalega dena dedo bhej bhejo mangao
   karo kar raha rahi rahe hona ho hoga lagi laga lag kaisa kaise kaun kab kahan kyun wahi same usual rice nice name game

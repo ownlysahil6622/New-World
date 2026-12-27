@@ -186,13 +186,13 @@ export function matchFor(tools: GuardedTools, card: OptionCard, ctx: TrustContex
   // Budget (25): the stated cap first; otherwise the usual spend per person. Nothing known: full points.
   const total = card.bill.grandTotalPaise;
   if (ctx.budgetPaise) {
-    if (total <= ctx.budgetPaise) {
-      const diff = Math.floor((ctx.budgetPaise - total) / 100) * 100;
+    if (card.bill.itemTotalPaise <= ctx.budgetPaise) {
+      const diff = Math.floor((ctx.budgetPaise - card.bill.itemTotalPaise) / 100) * 100;
       checks.push({ kind: "budget", label: diff >= 100 ? `${rupees(diff)} under budget` : "Right at your budget", ok: true });
       pts.Budget = 25;
     } else {
       // Only reachable after the customer said yes to going over.
-      const over = Math.ceil((total - ctx.budgetPaise) / 100) * 100;
+      const over = Math.ceil((card.bill.itemTotalPaise - ctx.budgetPaise) / 100) * 100;
       checks.push({ kind: "budget", label: `${rupees(over)} over your budget`, ok: false });
       pts.Budget = 0;
     }

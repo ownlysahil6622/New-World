@@ -2,6 +2,7 @@
 // One entry point for the chat route: createAgent(orders).handleTurn(input).
 // See docs/decisions/0002-prototype-stack-and-contract.md ("The agent").
 import { variantTurn } from "./r28.ts";
+import { nameMisses29, post29, say29, turn29, foodIn, type Pre29 } from "./r29.ts";
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
@@ -40,7 +41,7 @@ import { finishAsk, obeyAsk } from "./obey.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
 export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
-import { closeReply, endTurn, headCountEdit, isAffirm, orderNamed, variantAsk, orderRef, vetoPick, vetoYes, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
+import { closeReply, offerLine, endTurn, headCountEdit, isAffirm, orderNamed, variantAsk, orderRef, vetoPick, vetoYes, placeRef, moreChip, pastLine, pastMention, payNextLine, recoverReply, s24, sameButN, saysPayToo, variantSwap, yesCard } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, hasOrdered, availableTweaks, firstPicksReply, firstPlate, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 
 /** Round 13: a question about a named card ("is the mutton one spicy?"), not a pick ("the mutton one"). */
@@ -408,6 +409,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         askFault("reader", e);
       }
     }
+    const askBefore29 = st25.ask;
     if (parsed25) st25.ask = parsed25.ask;
     st25.said = text25;
     if (parsed25?.spiceNum) st25.spiceNum = true;
@@ -483,6 +485,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     /** Round 23 A (0017 #1-3, #8, #9): positions, card questions, pairs, one of each, quantities, the safety net. */
     let t23: (Turn23a & { rewriteReq?: ParsedRequest }) | undefined;
     let own23 = false;
+    /** Round 29: the lead layer (r29.ts) made this reply: show it, the price as a yes, "just for me", a card question, the held ask. */
+    let own29 = false;
+    let p29: Pre29 | undefined;
     /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
     let turnedDown: string[] = [];
     let avoidNote: string | undefined;
@@ -599,7 +604,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const head = /delivery/i.test(said) ? `Delivery is ${rupees(b.deliveryFeePaise)}. ` : /tax|gst/i.test(said) ? `Taxes are ${rupees(b.taxesPaise)}. ` : "";
         return { text: `${head}Your bill: ${parts.join(", ")}; ${rupees(b.grandTotalPaise)} all in. Say "pay" when you're ready.`, suggestions: ["Pay now", "Make it 2"] };
       }
-      // Round 20: "Shall I open the bill for the X?" -> "yes" opens it.
+      // Round 20: the offer ("Would you like to order the X…?", round 29 wording) -> "yes" opens it.
       const bo = r20(state).billOffer;
       if (bo && bo.turn === (talkState.turns ?? 0) - 1 && isBareYes(said)) {
         const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === bo.optionId);
@@ -636,8 +641,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           r20(state).billOffer = { optionId: card.optionId, turn: talkState.turns ?? 0 };
           voiceRouted = true;
           // Round 24: the offer already on the table is never said twice in a row (R5).
-          const again = (talkState.lastText ?? "").endsWith(`Shall I open the bill for the ${name}?`);
-          return { text: `Great choice. Shall I open the bill for the ${name}${again ? " now" : ""}?`, highlight: card.optionId, suggestions: ["Yes, open the bill", "Show 2 others"] };
+          const again = (talkState.lastText ?? "").endsWith(offerLine(name));
+          return { text: again ? `Great choice. Would you like to order the ${name} now?` : `Great choice. ${offerLine(name)}`, highlight: card.optionId, suggestions: ["Order this", "Something else"] };
         }
       }
       // A PIN in chat is never read back, kept or sent on: the keypad is the only way in.
@@ -781,7 +786,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const card = st.pick && st.pick.turn === (st.turn ?? 0) - 1 && !vs.bill ? cards.find((c) => c.optionId === st.pick!.optionId) : undefined;
           const name = card ? (mainOf(tools, card)?.name ?? card.headline) : undefined;
           place24 = card
-            ? { text: `Got it. I don't need your number here; shall I open the bill for the ${name!.replace(/^the /i, "")}?`, options: [card], pick: card.optionId, suggestions: ["Yes, open the bill", "Something else"] }
+            ? { text: `Got it. I don't need your number here. ${offerLine(name!.replace(/^the /i, ""))}`, options: [card], pick: card.optionId, suggestions: ["Order this", "Something else"] }
             : { text: "Got it. I don't need your number here. What would you like to eat?", suggestions: DEFAULT_SUGGESTIONS };
         }
         // Round 28 (C): "the plain one is fine", "half portion is enough", "bada wala": a variant of the dish on screen.
@@ -797,7 +802,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             } else {
               const name = (mainOf(tools, v.card)?.name ?? v.card.headline).replace(/^the /i, "");
               const price = v.card.bill?.grandTotalPaise ? `, ${rupees(v.card.bill.grandTotalPaise)} all in` : "";
-              place24 = { text: `${v.note ? `${v.note} ` : ""}The ${name} from ${v.card.restaurant.name}${price}.`, options: [v.card], pick: v.card.optionId, suggestions: ["Yes, open the bill", "Something else"] };
+              place24 = { text: `${v.note ? `${v.note} ` : ""}The ${name} from ${v.card.restaurant.name}${price}.`, options: [v.card], pick: v.card.optionId, suggestions: ["Order this", "Something else"] };
             }
           }
         }
@@ -863,6 +868,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const the = bn ? (/^(?:the|a|an|\d)/i.test(bn) ? ` for ${bn}` : ` for the ${bn}`) : "";
           const line = `Your bill${the} is open: tap Pay with UPI, then type your PIN. Nothing is charged until you do.`;
           yes24 = { text: talkState.lastText === line ? `Still open, ready when you are: tap Pay with UPI and type your PIN.` : line, ...(vs.bill.conf ? { confirmation: vs.bill.conf } : {}), suggestions: ["Pay now", "Change it"] };
+        }
+        // Round 29 (Sahil): "show me", "the 272 burger is fine", "just for myself", "does it have paneer? is it 4+?".
+        if (!yes24 && !place24 && !vs.bill && !phoneOnly) {
+          try {
+            p29 = turn29(ctx, said, { question: !!parsed25?.question, askBefore: askBefore29 });
+            if (p29?.order) {
+              yes24 = orderCard(p29.order);
+              p29 = undefined;
+            }
+          } catch (e) {
+            askFault("turn29", e);
+            p29 = undefined;
+          }
         }
         // Round 24 (0019 #6): "the burger I had last time": that past order's dish, quoted now; none: say so, then search.
         const pm = yes24 ? undefined : pastMention(said);
@@ -1028,6 +1046,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (p29) {
+        pre = p29.reply;
+        scopeSeen = "food";
+        own29 = advisorRouted = true;
       } else if (tb?.reply) {
         pre = tb.reply;
         scopeSeen = "food";
@@ -1349,7 +1371,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
     // Round 25: the invariant. Every card meets every hard constraint in the Ask, and a message that carried one
     // gets a reply that acts on it. Otherwise search again under the Ask, or say honestly what blocks and offer to relax it.
-    if (parsed25 && allergiesConfirmed(customer) && !reply.confirmation && !reply.act) {
+    if (parsed25 && allergiesConfirmed(customer) && !reply.confirmation && !reply.act && !own29) {
       const before = reply;
       const snap = { lastOptionIds: [...state.lastOptionIds], options: new Map(state.options), lastRequest: state.lastRequest, ask: st25.ask, blocked: st25.blocked };
       let obeyed = reply;
@@ -1364,6 +1386,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (obeyed !== reply) {
         reply = obeyed;
         keepScreen = false;
+      }
+    }
+    // Round 29 (Sahil): lead to the order. The dish ask and every limit hold (C), what was met is said back (B), and
+    // "nothing fits" always comes with the closest card (D). Never on a routed answer, a refusal or an open bill.
+    if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !own29 && !refused && !keepScreen && !vs.bill && !t20 && !tb?.reply && !t22?.reply && !t23?.reply && !voiceRouted && !answered && !routed) {
+      try {
+        const r = post29(ctx, reply, { said: text25, saidConstraint: said25, question: !!parsed25.question, foodSaid: foodIn(text25), keys: parsed25.ops.map((x) => x.key) });
+        if (r !== reply) {
+          reply = r;
+          own29 = true;
+        }
+      } catch (e) {
+        askFault("post29", e);
       }
     }
     // Trust markers (decision 0004) on every card any path returns (edits, usuals, taps, the
@@ -1393,7 +1428,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // reasons from data on every card, the line names the pick and its top reason. Group cards keep their own
     // flow and get reasons only. "More" batches get reasons against the hero on screen.
     if (reply.options?.length && allergiesConfirmed(customer)) {
-      const listLike = !t20?.own && !own23 && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
+      const listLike = !t20?.own && !own23 && !own29 && !slotReply && !keepScreen && !reply.confirmation && !reply.more && !reply.close && !reply.answer && !reply.onePick && !reply.replaces && inp.type !== "remove_dish";
       if (listLike && reply.options.some((o) => o.group)) {
         reasonsOnly(ctx, reply.options);
         adv(state).list = false;
@@ -1431,7 +1466,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
 
     // Round 15 (decision 0011 §5): boilerplate once, rotating openers, one friend reason for the hero.
-    if (reply.options?.length && !slotReply && !keepScreen && !own23 && !reply.confirmation && !reply.pick) reply = toneList(tools, reply, now());
+    if (reply.options?.length && !slotReply && !keepScreen && !own23 && !own29 && !reply.confirmation && !reply.pick) reply = toneList(tools, reply, now());
     // Round 22: the size a cake or pizza was planned at, said back (the quote shows the count; this says why).
     if (reply.options?.length && !slotReply && !keepScreen && !reply.confirmation && !reply.more) {
       const sz = sizeLine(tools, state.lastRequest as ParsedRequest | undefined, reply.options[0]);
@@ -1445,7 +1480,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if ((state.lastRequest as ParsedRequest | undefined)?.dessertLater && reply.options?.length && !reply.more && inp.type === "text") reply = { ...reply, text: `${reply.text} Say "dessert" when you're ready for one.` };
     // Round 23 A: the safety net (no unrelated pick, no dead end, no "Still on…" on a real turn), then what was said first.
     if (allergiesConfirmed(customer) && inp.type === "text" && input.input.type === "text") {
-      reply = after23a(ctx, reply, { raw: (inp as { text: string }).text, screen: screenBefore, textTurn: true, routed: !!(routed || advisorRouted || voiceRouted || t20 || t22?.reply || t23?.reply || t23?.rewriteReq || answered || keepScreen) });
+      reply = after23a(ctx, reply, { raw: (inp as { text: string }).text, screen: screenBefore, textTurn: true, routed: !!(own29 || routed || advisorRouted || voiceRouted || t20 || t22?.reply || t23?.reply || t23?.rewriteReq || answered || keepScreen) });
     }
     if (t23?.prefix && (reply.options?.length || reply.text)) reply = { ...reply, text: `${t23.prefix} ${reply.text}`, ...(reply.spoken ? { spoken: `${t23.prefix} ${reply.spoken}` } : {}) };
     if (reply.act?.kind === "order") {
@@ -1469,12 +1504,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (!routed && !advisorRouted) syncThread(ctx, inp.type, reply, requestBefore);
       const th = state.thread as Thread | undefined;
       if (th && /^I can help you order food/.test(reply.text)) reply = threadFallback(ctx) ?? reply;
-      if (th && !routed && !advisorRouted && !own23 && !slotReply && reply.options?.length) {
+      if (th && !routed && !advisorRouted && !own23 && !own29 && !slotReply && reply.options?.length && !/\bWant it\?\s*$/.test(reply.text)) {
         const chips = threadChips(ctx, reply.options);
         if (chips.length) reply = { ...reply, suggestions: chips };
       }
       // Round 16: an answer's chips are Why this? · Show more · one refine; one pick: Why this? · Show 2 others.
-      if (reply.pick && !slotReply && !keepScreen && !t20?.own && reply.options?.length) {
+      // Round 29: a closest card ("… Want it?") keeps its own chips (the change that works, "Under ₹300").
+      if (reply.pick && !slotReply && !keepScreen && !t20?.own && reply.options?.length && !/\bWant it\?\s*$/.test(reply.text)) {
         reply = { ...reply, suggestions: advisorChips(ctx, reply) };
         adv(state).chips = reply.suggestions;
       }
@@ -1562,7 +1598,23 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         vs.bill = { optionId: oid, turn: talkState.turns ?? 0, conf: opened.confirmation };
       }
     }
+    // Round 29 (Sahil, rule B): the pick meets the whole ask, so every part of it is said back in one line.
+    if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !own29 && !refused && !keepScreen && !vs.bill && !t20 && !tb?.reply && !t22?.reply && !t23?.reply && !voiceRouted && !answered && !routed && !payToo) {
+      try {
+        reply = say29(ctx, reply, { saidConstraint: said25, foodSaid: foodIn(text25), keys: parsed25.ops.map((x) => x.key) });
+      } catch (e) {
+        askFault("say29", e);
+      }
+    }
+    // Round 29 (rule D): a closest card names every limit it misses.
     if (parsed25 && allergiesConfirmed(customer)) {
+      try {
+        reply = nameMisses29(ctx, reply);
+      } catch (e) {
+        askFault("nameMisses29", e);
+      }
+    }
+    if (parsed25 && allergiesConfirmed(customer) && !own29) {
       try {
         reply = finishAsk(ctx, reply, parsed25);
       } catch (e) {

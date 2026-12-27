@@ -887,7 +887,7 @@ export function cardForHit(ctx: PlanContext, h: ReturnType<GuardedTools["searchM
     const qty = defaultQty(tools, h.dish);
     const q = tools.quote(tools.buildCart(h.restaurant.id, [{ dishId: h.dish.id, qty }]).id);
     const last = tools.state.lastRequest as ParsedRequest | undefined;
-    if (last?.budgetPaise && q.bill.grandTotalPaise > last.budgetPaise) return undefined;
+    if (last?.budgetPaise && q.bill.itemTotalPaise > last.budgetPaise) return undefined;
     const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, last?.people ?? 1), "");
     annotateWhy(tools, [card], { budgetPaise: last?.budgetPaise, spice: last?.spice, people: last?.people ?? 1 });
     return card;

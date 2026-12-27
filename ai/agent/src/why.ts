@@ -76,7 +76,7 @@ export function cardSummary(tools: GuardedTools, cards: OptionCard[], ask: Summa
   const facts = cards.map((c) => cardFacts(tools, c));
   const bits: string[] = [];
   if (facts.every((f) => f.feeds >= ask.people)) bits.push(peopleWords(ask.people));
-  if (ask.budgetPaise && cards.every((c) => c.bill.grandTotalPaise <= ask.budgetPaise!)) bits.push(`under ${rupees(ask.budgetPaise)}`);
+  if (ask.budgetPaise && cards.every((c) => c.bill.itemTotalPaise <= ask.budgetPaise!)) bits.push(`under ${rupees(ask.budgetPaise)}`);
   const dishes = cards.flatMap((c) => c.dishes);
   if (ask.jain && facts.every((f) => f.mains.every((m) => m.jain))) bits.push("Jain");
   else if (ask.vegan && dishes.every((d) => d.diet === "veg" && !d.allergens.includes("dairy") && !d.allergens.includes("egg"))) bits.push("vegan");
@@ -138,8 +138,8 @@ export function annotateWhy(tools: GuardedTools, cards: OptionCard[], ctx: WhyCo
     const others = cards.filter((c) => c !== card);
     if (card.isUsual || usualKey.has(key(card.dishes))) facts.push("Your usual");
     else if (usualRests.has(card.restaurant.id)) facts.push("Your usual place");
-    if (ctx.budgetPaise && card.bill.grandTotalPaise <= ctx.budgetPaise) {
-      const diff = ctx.budgetPaise - card.bill.grandTotalPaise;
+    if (ctx.budgetPaise && card.bill.itemTotalPaise <= ctx.budgetPaise) {
+      const diff = ctx.budgetPaise - card.bill.itemTotalPaise;
       facts.push(diff >= 100 ? `${rupees(Math.floor(diff / 100) * 100)} under your budget` : "Right at your budget");
     }
     const sameSpice = f.hottest === f.mildest;

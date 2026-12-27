@@ -6,7 +6,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { HARD, breaks, saidConstraint, checkReply, metLine, ratingOf, sayConstraint, sayValue, sayWhat, type Ask, type AskKey, type CardFacts, type Parsed } from "./ask.ts";
 import { mainOf } from "./convo.ts";
-import { effectiveDiet } from "./guard.ts";
+import { effectiveDiet, rupees as money } from "./guard.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 
@@ -19,6 +19,7 @@ export function cardFacts(ctx: PlanContext, c: OptionCard): CardFacts {
     rating: ratingOf(main, tools.restaurant(c.restaurant.id)),
     itemPaise: q ? q.lines.map((l) => l.unitPricePaise) : [],
     totalPaise: c.bill.grandTotalPaise,
+    itemsTotalPaise: c.bill.itemTotalPaise,
     minutes: c.eta.maxMinutes,
     spice: main?.spiceLevel,
     diets: c.dishes.map((d) => d.diet),
@@ -98,8 +99,8 @@ export function finishAsk(ctx: PlanContext, reply: AgentReply, p: Parsed | undef
   // The rules engine's over-budget offer ("Nothing fits under ₹650 …; the closest is X, ₹690 all in. Want that
   // instead?"): a yes next turn relaxes the cap to that total.
   // Its other forms: "That comes to ₹791 all in, ₹91 over your ₹700. Want it anyway?", "…the closest is X, ₹746
-  // all in, ₹96 over. Want it, or a cheaper pick?". The offered total is the largest "₹N all in" in the line.
-  const totals = /\bover\b/.test(reply.text) && /\b(?:closest|over your|Want (?:it|that))\b/.test(reply.text) ? [...reply.text.matchAll(/₹([\d,]+) all in/g)].map((m) => Number(m[1]!.replace(/,/g, ""))) : [];
+  // all in, ₹96 over. Want it, or a cheaper pick?". The offered total is the largest "₹N all in" in the line; round 29: the food price in "₹N (₹M all in)".
+  const totals = /\bover\b/.test(reply.text) && /\b(?:closest|over your|Want (?:it|that))\b/.test(reply.text) ? [...reply.text.matchAll(/₹([\d,]+)(?= \(₹[\d,]+ all in\))|₹([\d,]+) all in(?!\))/g)].map((m) => Number((m[1] ?? m[2])!.replace(/,/g, ""))) : [];
   if (totals.length && ask?.maxTotalPaise !== undefined && !reply.options?.length) {
     const st = s24(ctx.tools.state);
     st.blocked = { key: "maxTotalPaise", value: Math.max(...totals) * 100, turn: st.turn ?? 0 };
@@ -107,7 +108,7 @@ export function finishAsk(ctx: PlanContext, reply: AgentReply, p: Parsed | undef
   if (!p || !ask || !reply.options?.length || reply.confirmation) return reply;
   const literal = !!(ctx.tools.state as { exactNote28?: unknown }).exactNote28;
   const keys = keysFor(p, ctx, reply, s24(ctx.tools.state).said).filter((k) => !(literal && k === "people"));
-  const bad = new Set(reply.options.filter((c) => !(c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length)) && breaks(ask, cardFacts(ctx, c), keys).length).map((c) => c.optionId));
+  const bad = new Set(reply.options.filter((c) => !(c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length)) && !closestSaid(ctx, ask, reply, c) && breaks(ask, cardFacts(ctx, c), keys).length).map((c) => c.optionId));
   if (bad.size) {
     reply = withoutCards(ctx, reply, bad);
     if (!reply.options?.length) return blocked(ctx, ask, "", keys);
@@ -194,6 +195,14 @@ function search(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): { rep
   }
 }
 
+/**
+ * Round 29 (Sahil, rule D): the one card a reply itself calls the closest ("…; the closest is X, ₹Y over. Want it?")
+ * stands, as long as it keeps the diet, Jain and every refusal: its miss is already said plainly.
+ */
+function closestSaid(ctx: PlanContext, ask: Ask, reply: AgentReply, c: OptionCard): boolean {
+  return reply.options?.length === 1 && /\b(?:the closest is|this is the closest)\b[^?]*Want it\?/i.test(reply.text) && !breaks(ask, cardFacts(ctx, c), ["diet", "jain", "exclude"]).length;
+}
+
 /** Nothing meets the Ask: find the one constraint that blocks and the closest card without it. */
 function blocked(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): AgentReply {
   // A refusal ("no paneer") is never relaxed: offering the refused food back is the repeat a "no" forbids.
@@ -212,29 +221,42 @@ function blocked(ctx: PlanContext, ask: Ask, text: string, keys: AskKey[]): Agen
       else loose.minRating = floor;
       const { reply } = search(ctx, loose, text, floor === undefined ? keys.filter((k) => k !== key) : keys);
       cards = reply.options ?? [];
-      for (const c of cards) ctx.tools.state.options.delete(c.optionId);
       if (cards.length) break;
     }
     if (!cards.length) continue;
     const facts = cards.map((c) => ({ c, f: cardFacts(ctx, c) }));
-    const score = (f: CardFacts) => (key === "minRating" ? -(f.rating ?? 0) : key === "maxMinutes" ? f.minutes : key === "maxItemPaise" ? Math.max(...f.itemPaise) : key === "spiceMax" ? (f.spice ?? 9) : f.totalPaise);
+    const score = (f: CardFacts) => (key === "minRating" ? -(f.rating ?? 0) : key === "maxMinutes" ? f.minutes : key === "maxItemPaise" ? Math.max(...f.itemPaise) : key === "spiceMax" ? (f.spice ?? 9) : (f.itemsTotalPaise ?? f.totalPaise));
     facts.sort((a, b) => score(a.f) - score(b.f));
     const best = facts[0]!;
+    // Round 29 (Sahil, rule D): the closest stays on screen as a card; the others go.
+    for (const c of cards) if (c !== best.c) ctx.tools.state.options.delete(c.optionId);
     // Nothing to name: a card with no rating (or no spice level) is not "the closest".
-    if ((key === "minRating" && best.f.rating === undefined) || (key === "spiceMax" && best.f.spice === undefined)) continue;
+    if ((key === "minRating" && best.f.rating === undefined) || (key === "spiceMax" && best.f.spice === undefined)) {
+      ctx.tools.state.options.delete(best.c.optionId);
+      continue;
+    }
     const name = mainOf(ctx.tools, best.c)?.name ?? best.c.headline;
     const value = sayValue(key, best.f);
     const st = s24(ctx.tools.state);
-    const num = key === "minRating" ? best.f.rating : key === "maxMinutes" ? best.f.minutes : key === "maxItemPaise" ? Math.max(...best.f.itemPaise) : key === "spiceMax" ? best.f.spice : best.f.totalPaise;
+    const num = key === "minRating" ? best.f.rating : key === "maxMinutes" ? best.f.minutes : key === "maxItemPaise" ? Math.max(...best.f.itemPaise) : key === "spiceMax" ? best.f.spice : (best.f.itemsTotalPaise ?? best.f.totalPaise);
     const q = ctx.tools.state.quotes.get(best.c.quoteId);
     // Round 26: the closest card itself, so a yes to "Want it?" opens its bill instead of searching again.
     const near = q ? { restaurantId: q.restaurantId, lines: q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })) } : undefined;
     if (num !== undefined && Number.isFinite(num)) st.blocked = { key, value: num, turn: st.turn ?? 0, ...(near ? { closest: near } : {}) };
     const what = sayWhat(ask);
-    const closest = value ? `Closest: the ${name} from ${best.c.restaurant.name}${key === "minRating" ? ` at ${value} (sample data)` : `, ${value}`}.` : "";
-    const chip = key === "minRating" ? `Show the ${value} one` : key === "maxMinutes" ? `${value} is fine` : key === "spiceMax" ? `${value[0]!.toUpperCase()}${value.slice(1)} is fine` : `Show the ${value.replace(" all in", "")} one`;
+    // The miss named plainly, in the words the fuzz and the eval read ("under your 4.9", "over your ₹150").
+    // Every limit the closest misses is named, not only the one that blocked.
+    const missWord = (k: AskKey): string => {
+      const limit = (ask as Record<string, number | undefined>)[k];
+      return k === "minRating" ? `under your ${limit}` : k === "maxMinutes" ? "later than you asked" : k === "maxItemPaise" ? `over your ${money(limit!)} a dish` : k === "maxTotalPaise" ? `over your ${money(limit!)}` : "hotter than you asked";
+    };
+    const missed = [key, ...breaks(ask, best.f, ["minRating", "maxMinutes", "maxItemPaise", "maxTotalPaise", "spiceMax"]).filter((k) => k !== key)];
+    const miss = missed.map(missWord).join(", ");
+    const closest = value ? `The closest is the ${name} from ${best.c.restaurant.name}${key === "minRating" ? `, rated ${value} (sample data)` : `, ${value}`}, ${miss}.` : "";
+    const chip = key === "minRating" ? `Show the ${value} one` : key === "maxMinutes" ? `${value} is fine` : key === "spiceMax" ? `${value[0]!.toUpperCase()}${value.slice(1)} is fine` : `Under ${money(Math.ceil((num ?? 0) / 5000) * 5000)}`;
     const asked = key === "spiceMax" ? `${sayConstraint(ask, key)} ${what}` : `${what} ${sayConstraint(ask, key)}`;
-    return { text: `No ${asked} is open right now. ${closest} Want it?`.replace(/\s+/g, " ").trim(), suggestions: [chip, "Something else"] };
+    ctx.tools.state.lastOptionIds = [best.c.optionId];
+    return { text: `No ${asked} is open right now. ${closest} Want it?`.replace(/\s+/g, " ").trim(), options: [best.c], pick: best.c.optionId, suggestions: ["Order this", "Something else", chip] };
   }
   const all = keys.map((k) => sayConstraint(ask, k)).filter(Boolean);
   return { text: all.length ? `Nothing open right now meets all of that: ${all.join(", ")}. Want me to drop one?` : "Nothing open right now fits that. Want something else?", suggestions: ["Something else"] };
@@ -270,6 +292,9 @@ export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { sai
   // "The usual" and past orders are the customer's own pick, by name: never second-guessed by an older filter.
   // Round 26: except Jain, which only tightens: a usual with onion is not an answer to "Jain food please".
   const usualOk = (c: OptionCard) => c.isUsual && !(ask.jain && breaks(ask, cardFacts(ctx, c), ["jain"]).length);
+  // Round 29 (Sahil, rule D): one card the reply itself calls the closest ("…; the closest is X, ₹Y over. Want it?")
+  // stands, as long as it keeps the diet, Jain and every refusal: the miss is already said plainly.
+  if (reply.options?.length === 1 && closestSaid(ctx, ask, reply, reply.options[0]!)) return reply;
   const chk = checkReply(ask, reply, (c) => (usualOk(c) ? undefined : cardFacts(ctx, c)), { said: o.said, lastText: o.lastText, lastOfferId: o.lastOfferId, keys, emptyIgnores: p.ops.some((x) => x.key === "minRating" || x.op === "relax") || p.relaxBlocking });
   if (chk.ok) return reply;
   const gone = new Set(chk.dropped.map((d) => d.optionId));

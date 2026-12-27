@@ -265,10 +265,11 @@ test("the rating carries to a new food; relaxing it lets lower ratings back", as
 
 test("nothing fits: one honest line names what blocks and the closest; the chip relaxes it", async () => {
   const { say, orders } = await talk("cus_demo2");
-  const r = await say("veg burger rated 4.9 or more");
-  assert.ok(!r.options?.length, r.text);
-  assert.match(r.text, /^No veg burger rated 4\.9 or more is open right now\. Closest: the .+ at 4\.\d \(sample data\)\./);
-  const chip = r.suggestions![0]!;
+  // Round 29 (Sahil, rule D): the closest is one card, its miss said plainly; a 4.9 that does exist leads instead.
+  const r = await say("veg burger rated 5 or more");
+  assert.equal(r.options?.length, 1, r.text);
+  assert.match(r.text, /^No veg burger (?:near you is )?rated 5 or more.* The closest is the .+, rated 4\.\d \(sample data\), under your 5\. Want it\?$/);
+  const chip = r.suggestions!.find((c) => /^Show the/.test(c))!;
   assert.match(chip, /^Show the 4\.\d one$/);
   const r2 = await say(chip);
   assert.ok(r2.options?.length, r2.text);

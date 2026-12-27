@@ -93,7 +93,7 @@ test("0006 conversation 1: burger -> a pick and 2 others with reasons; 'Hey, whi
   assert.equal(r2.options![0]!.optionId, r1.pick, "the pick from the screen");
   assert.doesNotMatch(r2.text, /Tell me what you feel like/);
   // Round 24 (0019 #7): the first chip is the step toward the bill.
-  assert.deepEqual(r2.suggestions, ["Yes, open the bill", "Why this?", "Show 2 others"]);
+  assert.deepEqual(r2.suggestions, ["Order this", "Something else", "Why this?", "Show 2 others"]);
   assert.ok(!(r2.actions ?? []).some((a) => /order this/i.test(a.label)), "Order is on the card, not a chip");
 });
 

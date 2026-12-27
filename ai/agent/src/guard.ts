@@ -740,7 +740,8 @@ export function allowedAmounts(quotes: Quote[], userText = ""): Set<number> {
   said.forEach((p) => ok.add(p));
   // Differences of real figures, in whole rupees: "₹58 under your budget", "₹42 over",
   // "₹40 cheaper" (between two quoted totals). Derived from quotes and the customer's numbers only.
-  const totals = quotes.map((q) => q.bill.grandTotalPaise);
+  // Round 29: a budget is the food price, so "₹45 over" can be an item total against the customer's number.
+  const totals = quotes.flatMap((q) => [q.bill.grandTotalPaise, q.bill.itemTotalPaise]);
   const gap = (a: number, b: number) => {
     const d = Math.abs(a - b);
     ok.add(Math.floor(d / 100) * 100);

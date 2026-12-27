@@ -242,7 +242,7 @@ test("groups: one restaurant, a cart for 4, who each dish is for, every veg-dine
   for (const o of reply.options!) {
     assert.ok(o.group, `${o.restaurant.name} has no group`);
     assert.equal(o.group.size, 4);
-    assert.ok(o.bill.grandTotalPaise <= 120000);
+    assert.ok(o.bill.itemTotalPaise <= 120000);
     assert.deepEqual(groupProblems(orders, o.group, o.dishes), []);
     const veg = o.group.diners.find((d) => d.diet === "veg")!;
     assert.equal(veg.label, "1 veg");

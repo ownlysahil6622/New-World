@@ -160,7 +160,7 @@ export function compareReply(ctx: Ctx23, ask: CompareAsk): Turn23 | undefined {
       remember(tools, [c]);
       const lead = `${why ? `${cap1(why)}, so ` : `I can't find ${missing} near you, so `}only the ${have.name} fits`;
       // Round 27: a pick is always said aloud too (no rupee sign in speech).
-      return { reply: { text: `${lead}: ${rupees(c.bill.grandTotalPaise)} all in, ${c.eta.minMinutes}–${c.eta.maxMinutes} min.`, spoken: `${lead}. Shall I open the bill for the ${have.name.replace(/ \([^)]*\)/g, "")}?`, options: [c], pick: c.optionId, runnerUps: [], suggestions: ["Order it", "Show others"] }, own: true };
+      return { reply: { text: `${lead}: ${rupees(c.bill.grandTotalPaise)} all in, ${c.eta.minMinutes}–${c.eta.maxMinutes} min.`, spoken: `${lead}. Would you like to order the ${have.name.replace(/ \([^)]*\)/g, "")}, or shall I suggest something else?`, options: [c], pick: c.optionId, runnerUps: [], suggestions: ["Order it", "Show others"] }, own: true };
     }
     const ca = cardOfDish(tools, da);
     const cb = cardOfDish(tools, db);

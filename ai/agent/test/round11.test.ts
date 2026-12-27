@@ -134,7 +134,7 @@ test("Not this: one fresh card in the same slot, never a repeat, and the reason 
     const card = r.options![0]!;
     assert.equal(state().lastOptionIds[slot], card.optionId, "same slot");
     assert.ok(!seen.has(card.dishes[0]!.name.toLowerCase()), `no repeat: ${card.dishes[0]!.name}`);
-    assert.ok(card.bill.grandTotalPaise <= 30000, "budget still holds");
+    assert.ok(card.bill.itemTotalPaise <= 30000, "budget still holds");
     assert.ok(card.match, "trust markers on the replacement");
     seen.add(card.dishes[0]!.name.toLowerCase());
     assert.equal(!!r.actions?.some((a) => a.label === "Too spicy"), i >= 2, `reason row at dismissal ${i}`);
@@ -265,7 +265,7 @@ test("review: 'a cheaper pick' with cards on screen keeps the budget and goes ch
   const top = Math.max(first.options![0]!.bill.grandTotalPaise, first.options![1]?.bill.grandTotalPaise ?? 0);
   const r = await say("cus_demo2", "a cheaper pick");
   for (const o of r.options ?? []) {
-    assert.ok(o.bill.grandTotalPaise <= 90000, `${o.headline} over the budget`);
+    assert.ok(o.bill.itemTotalPaise <= 90000, `${o.headline} over the budget`);
     assert.ok(o.bill.grandTotalPaise < top, `${o.headline} is not cheaper than the top cards it edits`);
   }
 });

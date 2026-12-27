@@ -182,7 +182,7 @@ test("offers: we have none; the honest line, then best value (the cheapest under
   assert.match(r.text, /^We don't have offers right now\. Here are the best value picks\./);
   const r2 = await say("My budget is under 300, which has the best discount?");
   assert.match(r2.text, /^We don't have offers right now/);
-  for (const o of r2.options!) assert.ok(o.bill.grandTotalPaise <= 30_000);
+  for (const o of r2.options!) assert.ok(o.bill.itemTotalPaise <= 30_000);
 });
 
 test("quantity: '4 non-veg burgers for us' is 4 on one bill; 'make it 4' sets it; a veg profile is told plainly", async () => {
@@ -226,7 +226,7 @@ test("Sahil's live test: liking the pick offers the bill, 'we can go to order' o
   assert.ok(n.options?.length, n.text);
   assert.ok(n.options!.every((o) => !/tikki chole/i.test(main(o).name)));
   const love = await say("Oh, I love it. Let's continue.");
-  assert.match(love.text, /^Great choice\. Shall I open the bill for the /);
+  assert.match(love.text, /^Great choice\. Would you like to order the /);
   assert.equal(love.act, undefined);
   const o = await say("No, I like Bun Tikki burger. We can go to order.");
   assert.equal(o.act?.kind, "order");

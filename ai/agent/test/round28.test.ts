@@ -361,7 +361,7 @@ test("A: when the kitchen has no sweets, one plain line offers both from one kit
     if (/has no sweets\. .+ has the .+\. Want both from there\?$/.test(b.text)) {
       assert.ok(lineNames(c).length >= 2 && lineNames(c).some((n) => !isSide(n)), `${opener}: ${lineNames(c)}`);
     } else {
-      assert.match(b.text, /has no sweets, and I couldn't find a nearby kitchen with both\. Shall I open the bill for/, b.text);
+      assert.match(b.text, /has no sweets, and I couldn't find a nearby kitchen with both\. Would you like to order/, b.text);
       assert.ok(lineNames(c).length >= 1, `${opener}: the first dish stays on offer`);
     }
   }
@@ -374,7 +374,7 @@ test("live: the named dishes are never swapped for others to meet a budget; the 
     const [a] = await chat(cus, "paneer butter masala aur 2 naan, 2 log, 500 ke andar");
     const names = cardNames(a);
     assert.ok(names.length && (a.options ?? []).every((o: any) => o.dishes.some((d: any) => /paneer butter masala/i.test(d.name))), `${cus}: ${names}`);
-    assert.ok((a.options ?? []).every((o: any) => o.bill.grandTotalPaise <= 50000), "under budget");
+    assert.ok((a.options ?? []).every((o: any) => o.bill.itemTotalPaise <= 50000), "under budget");
     assert.match(a.text, /for two is ₹[\d,]+ at the cheapest, ₹[\d,]+ over ₹500\. One masala with 2 naan to share is ₹[\d,]+\./);
   }
 });
@@ -445,7 +445,7 @@ test("Carmack 3: a yes to 'Add X instead?' keeps the stated budget", async () =>
   const [, b, c, d] = await chat("cus_demo2", "paneer tikka under 400", "sath mein ek coke", "ok", "something else");
   if (/instead\?/.test(b.text)) {
     void c;
-    for (const o of d.options ?? []) assert.ok(o.bill.grandTotalPaise <= 40000, `${o.headline} ${o.bill.grandTotalPaise}`);
+    for (const o of d.options ?? []) assert.ok(o.bill.itemTotalPaise <= 40000, `${o.headline} ${o.bill.itemTotalPaise}`);
   }
 });
 

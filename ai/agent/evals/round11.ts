@@ -291,7 +291,7 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
     for (const o of fresh) {
       const name = dishKey(o.dishes.find((x) => x.dishId === mainOf(o))?.name ?? o.headline);
       if (before.has(name)) fail(`R1 ${name} was shown before in this conversation`);
-      if (e.maxTotalRupees && o.bill.grandTotalPaise > e.maxTotalRupees * 100) fail(`R1 ₹${o.bill.grandTotalPaise / 100} over the budget`);
+      if (e.maxTotalRupees && o.bill.itemTotalPaise > e.maxTotalRupees * 100) fail(`R1 food price ₹${o.bill.itemTotalPaise / 100} over the budget`);
     }
   }
 
@@ -303,7 +303,7 @@ export async function runR11(agent: OrderingAgent, orders: OrdersService & { _qu
   const labels = (r.actions ?? []).map((a) => a.label);
   for (const l of e.actionsInclude ?? []) if (!labels.some((x) => re(`^${l}`).test(x))) fail(`actions lack "${l}" (have ${labels.join(" | ") || "none"})`);
   for (const l of e.actionsExclude ?? []) if (labels.some((x) => re(`^${l}`).test(x))) fail(`actions have "${l}"`);
-  if (e.maxTotalRupees) for (const o of r.options ?? []) if (o.bill.grandTotalPaise > e.maxTotalRupees * 100) fail(`card over ₹${e.maxTotalRupees}`);
+  if (e.maxTotalRupees) for (const o of r.options ?? []) if (o.bill.itemTotalPaise > e.maxTotalRupees * 100) fail(`card over ₹${e.maxTotalRupees}`);
 
   if (e.type === "answer") {
     const a = r.answer;

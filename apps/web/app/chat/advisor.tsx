@@ -272,7 +272,7 @@ export function HeroCard({
   offered,
   onOpen,
 }: {
-  /** Round 24 (0019): the card the closing question offers ("Shall I open the bill for X?"): the pink pick state. */
+  /** Round 24 (0019): the card the closing question offers ("Would you like to order the X, or shall I suggest something else?"): the pink pick state. */
   offered?: boolean;
   card: OptionCard;
   quote?: CardQuote;
