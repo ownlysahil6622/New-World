@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node --test --experimental-strip-types --no-warnings \"test/**/*.test.ts\"",
     "eval": "node --experimental-strip-types --no-warnings evals/run.ts",
+    "eval:wishes": "node --experimental-strip-types --no-warnings evals/wishes.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "eval:live": "node --env-file=../../apps/web/.env.local --experimental-strip-types --no-warnings evals/run.ts --set holdout --mode claude",
     "test:model": "NW_PERF=1 node --test --experimental-strip-types --no-warnings test/model.test.ts"
