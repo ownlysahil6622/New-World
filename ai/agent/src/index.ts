@@ -8,7 +8,7 @@ import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
-import { base30, noteBase, sayNo, type BaseNote } from "./r30base.ts";
+import { base30, basePicks, billBreaks, changeOffer, noteBase, noWords as noWordsOf, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
@@ -800,6 +800,41 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             }
           } catch (e) {
             askFault("which30", e);
+          }
+        }
+        // Review (Carmack, round 30): a new "no rice" while the bill is open for a rice dish: say so and offer to change
+        // it (never "pay" for it). "Yes" next turn looks again without it; anything else goes on as before.
+        if (!yes24 && vs.bill && inp.type === "text") {
+          try {
+            const bc = vs.bill.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
+            const ids = [...(vs.bill.conf?.lines ?? []).map((l) => l.dishId), ...(bc?.dishes ?? []).map((d) => d.dishId)];
+            const dishes = ids.map((id) => tools.dish(id)).filter((d): d is NonNullable<typeof d> => !!d);
+            const hit = base30Note?.changed && base30Note.read.not.length ? billBreaks(state, dishes) : undefined;
+            const t0 = changeOffer(state);
+            if (hit) {
+              const base = hit.base === "vegetable" ? "vegetables" : hit.base;
+              const text = `Your ${hit.name} has ${base}. Want something without ${base} instead?`;
+              yes24 = { text, spoken: text, suggestions: [`Yes, without ${base}`, "Keep it"] };
+              changeOffer(state, st.turn ?? 0);
+            } else if (t0 !== undefined && t0 === (st.turn ?? 0) - 1 && (isAffirm(said) || /\b(?:yes|change|without|instead|something else)\b/i.test(said)) && !/\bkeep\b/i.test(said)) {
+              changeOffer(state, -10);
+              const billed = new Set(dishes.map((d) => d.id));
+              vs.bill = undefined;
+              const lr = (state.lastRequest as ParsedRequest | undefined) ?? { kind: "order", keywords: [], allergens: [] };
+              const ex = [...new Set([...(lr.excludeDishIds ?? []), ...billed])];
+              let r = replyForRequest(ctx, { ...lr, kind: "order", excludeDishIds: ex } as ParsedRequest);
+              // The dish itself cannot be had without it ("veg biryani" without rice): the same ask with the dish let go, said.
+              const food = lr.dishForms?.[0] ?? lr.kindAsk?.label ?? lr.keywords?.[0];
+              if (!r.options?.length && food) {
+                // With no budget, time or head count to keep: three named picks without it (a clear pick, so "order it" works).
+                const free = !lr.budgetPaise && !lr.maxEtaMin && !(lr.people && lr.people > 1) && !lr.spice;
+                const r2 = (free ? basePicks(ctx, lr.meal) : undefined) ?? replyForRequest(ctx, { ...lr, kind: "order", keywords: [], dishForms: undefined, kindAsk: undefined, named: undefined, exact: undefined, excludeDishIds: ex } as ParsedRequest);
+                if (r2.options?.length) r = { ...r2, text: `No ${food} without ${(state.notMadeFrom ?? []).join(" or ")} right now. ${r2.text}` };
+              }
+              yes24 = r.options?.length ? sayNo(state, r, false) : { text: `Nothing fits that with ${noWordsOf(state)} right now. Want me to look for something else?`, suggestions: ["Something else"] };
+            }
+          } catch (e) {
+            askFault("billBase", e);
           }
         }
         if (!yes24 && !vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {

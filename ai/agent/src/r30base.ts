@@ -22,7 +22,8 @@ import { headlineFor, parseRequest, type ParsedRequest, type PlanContext } from 
 import { s24 } from "./state.ts";
 import { isStartFresh } from "./thread.ts";
 import type { ConversationState } from "./guard.ts";
-export { madeFromHit } from "./made.ts";
+import { madeFromHit } from "./made.ts";
+export { madeFromHit };
 
 type Meal = "breakfast" | "lunch" | "dinner" | "snack";
 
@@ -69,7 +70,11 @@ const baseOf = (w: string): MadeFrom | undefined => BASES.find(([, re]) => re.te
 const NEG_BEFORE = /^(?:no|not|without|except|avoid|avoiding|skip|bina|binaa|nor|neither|zero|minus|non|dont|cant|never|free)$/;
 const NEG_AFTER = /^(?:nahi|nahin|nai|mat|na|nako|free|nahi chahiye)$/;
 /** Words that may sit between a "no" and the bases it covers ("not made of flour or rice", "not having wheat"). */
-const FILLER = /^(?:or|and|aur|ya|nor|made|make|of|from|with|having|have|has|had|contain|contains|containing|any|a|an|the|is|it|its|which|that|based|using|use|uses|wala|wali|wale|items?|stuff|things?|food|foods|dishes|dish|something|anything|kind|type|plain|white|brown|want|like|eat|need|in|at|all|too|much|also|even|either|please|pls|i|me|my|want|wanted|ka|ki|ke|se|mein|me|walla|cooked|base|flour|atta)$/;
+const FILLER = /^(?:or|and|aur|ya|nor|made|make|of|from|with|having|have|has|had|contain|contains|containing|any|a|an|the|is|it|its|which|that|based|using|use|uses|wala|wali|wale|items?|stuff|things?|food|foods|dishes|dish|something|anything|kind|type|plain|white|brown|want|like|eat|need|in|at|all|also|even|either|please|pls|i|me|my|us|want|wanted|give|gives|giving|serve|send|bring|show|get|ka|ki|ke|se|mein|me|walla|cooked|base|flour|atta)$/;
+/** Quantity words: "much", "too much", "less", "little", "extra", "more", "lots", "kam", "zyada". */
+const QTY = /^(?:much|too|less|lesser|little|extra|more|lot|lots|fewer|kam|zyada|jyada|thoda|thodi|bahut|heavy|light)$/;
+/** A no word: within 3 before a base, nothing lifts it ("please dont give me roti"). */
+const NEG_NEAR = /^(?:no|not|dont|cant|never|without|bina|nahi|nahin|mat|na|avoid|skip|except)$/;
 const FINE_AFTER = /^(?:fine|ok|okay|chalega|chalegi|works|allowed)$/;
 const WANT_BEFORE = /^(?:want|need|with|some|chahiye|give|having|have|prefer|love|like)$/;
 
@@ -106,8 +111,12 @@ export function readBase(raw: string): BaseRead {
     for (let j = i - 1; j >= Math.max(0, i - 30); j--) {
       const w = tk[j]!;
       // A comma inside a list of bases ("without wheat, rice, millet or corn") keeps the list going.
-      if (w === "|" && !(j > 0 && baseOf(tk[j - 1]!))) break;
+      if (w === "|" && !(j > 0 && baseOf(tk[j - 1]!) && (baseOf(tk[j + 1] ?? "") || /^(?:or|and|aur|ya|nor)$/.test(tk[j + 1] ?? "")))) break;
       if (w === "|") continue;
+      // A quantity is not a no ("not too much rice", "without much rice", "less rice"): no hard filter.
+      if (QTY.test(w)) return false;
+      // "free" is a no only as "free of / free from" ("free rice?" is a gift).
+      if (w === "free" && !/^(?:of|from)$/.test(tk[j + 1] ?? "")) break;
       if (NEG_BEFORE.test(w)) {
         // "no, I want rice" ended at the comma above; "not only rice" / "not just" is not a no.
         return !/^(?:only|just|sirf)$/.test(tk[j + 1] ?? "");
@@ -132,6 +141,10 @@ export function readBase(raw: string): BaseRead {
       not.add(b);
       return;
     }
+    // A quantity right before ("less rice", "not much rice", "extra rice"): neither a no nor a lift.
+    if (tk.slice(Math.max(0, i - 2), i).some((x) => QTY.test(x))) return;
+    // A no near it that did not make a hard filter (a quantity between, a question): never a lift either.
+    if (tk.slice(Math.max(0, i - 3), i).some((x) => NEG_NEAR.test(x))) return;
     const after = tk.slice(i + 1, i + 4);
     const before = tk.slice(Math.max(0, i - 3), i);
     if (after.some((x) => FINE_AFTER.test(x)) || before.join(" ").match(/\b(?:can have|can eat|ok with|okay with|fine with)\b/)) lift.add(b);
@@ -203,7 +216,7 @@ export function noteBase(state: ConversationState, raw: string): BaseNote {
 // The reply
 // ---------------------------------------------------------------------------
 
-const SOMETHING_ELSE = /\b(?:something|anything|kuch) (?:else|aur)|\b(?:other|more|different) (?:options?|ones?|dishes|picks|things?)\b|\bshow (?:me )?more\b|\bkuch aur\b|\baur dikhao\b|^(?:no+|nah|nope)[ ,.!]*(?:something|anything) else\b|^(?:no+|nah|nope|not these|none of these)[ .!]*$/i;
+const SOMETHING_ELSE = /\b(?:something|anything|kuch) (?:else|aur)|\b(?:other|more|different) (?:options?|ones?|dishes|picks|things?)\b|\bshow (?:me )?(?:\d+ |two |three |some )?(?:more|others?)\b|^(?:\d+|two|three) (?:more|others?)\b|\bmore options\b|\bkuch aur\b|\baur dikhao\b|^(?:no+|nah|nope)[ ,.!]*(?:something|anything) else\b|^(?:no+|nah|nope|not these|none of these)[ .!]*$/i;
 
 export interface PreBase {
   reply: AgentReply;
@@ -255,7 +268,8 @@ function veg(ctx: PlanContext): boolean {
 function pool(ctx: PlanContext, meal: Meal | undefined): DishHit[] {
   const { tools } = ctx;
   const s = sb(tools.state);
-  const base: Record<string, unknown> = { openNow: true, limit: 50, ...(veg(ctx) ? { diet: "veg" } : {}) };
+  // Review (Carmack): a few per kitchen, so the three picks come from different kitchens.
+  const base: Record<string, unknown> = { openNow: true, limit: 50, maxPerRestaurant: 3, ...(veg(ctx) ? { diet: "veg" } : {}) };
   const qs: Array<Record<string, unknown>> = [{}];
   if (meal === "breakfast") qs.push({ tags: ["breakfast"] }, { tags: ["breakfast"], minRatingCount: 1 });
   if (s.fibre || s.healthy || s.want?.length) qs.push({ tags: ["high_fibre"] });
@@ -390,4 +404,29 @@ export function sayNo(state: ConversationState, reply: AgentReply, changed: bool
   const text = m ? `${m[1]} ${line} ${reply.text.slice(m[0].length)}` : `${line} ${reply.text}`;
   const spoken = reply.spoken ? (m && reply.spoken.startsWith(m[1]!) ? `${m[1]} ${line} ${reply.spoken.slice(m[1]!.length).trimStart()}` : `${line} ${reply.spoken}`) : undefined;
   return { ...reply, text, ...(spoken ? { spoken } : {}) };
+}
+
+/**
+ * Review (Carmack): a new "no rice" while a bill is open for a dish made with rice: say so and offer to change it,
+ * never invite "pay" for it. Returns the dish and base, or undefined when the bill keeps the no.
+ */
+export function billBreaks(state: ConversationState, dishes: Array<{ name: string; description?: string; madeFrom?: MadeFrom[]; allergens: string[] }>): { name: string; base: MadeFrom } | undefined {
+  for (const d of dishes) {
+    const b = madeFromHit(d, state.notMadeFrom);
+    if (b) return { name: d.name.replace(/\s*\([^)]*\)\s*$/, ""), base: b };
+  }
+  return undefined;
+}
+
+/** The change offer is waiting for its answer (set by index.ts). */
+export function changeOffer(state: ConversationState, turn?: number): number | undefined {
+  const s = sb(state) as SB & { change?: number };
+  if (turn !== undefined) s.change = turn;
+  return s.change;
+}
+
+/** Three picks under the no list for this meal (diet and allergens by the guard), or undefined when none. */
+export function basePicks(ctx: PlanContext, meal?: "breakfast" | "lunch" | "dinner" | "snack" | "dessert"): AgentReply | undefined {
+  const r = picks(ctx, meal && meal !== "dessert" ? meal : undefined, []);
+  return r?.options?.length ? r : undefined;
 }

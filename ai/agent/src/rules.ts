@@ -2640,9 +2640,12 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
     }
   }
   if (closed) return { text: `${why} Nothing else that suits you is open right now.`, suggestions: ["Try something else", "The usual"] };
+  // Review (Carmack, round 30): "a bigger budget" only when a budget was given; a base said no to gets its own chip.
+  const noBases = tools.state.notMadeFrom ?? [];
+  const fine = noBases.map((b) => `${b[0]!.toUpperCase()}${b.slice(1)} is fine`);
   return {
-    text: `${why}, and nothing close either. Try a different dish or a bigger budget.`,
-    suggestions: ["Something light", "The usual", "Dinner for two under ₹800"],
+    text: `${why}, and nothing close either. Try a different dish${req.budgetPaise ? " or a bigger budget" : ""}.`,
+    suggestions: [...fine, "Something light", "The usual", ...(fine.length ? [] : ["Dinner for two under ₹800"])].slice(0, 3),
   };
 }
 

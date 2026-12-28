@@ -10,13 +10,35 @@ const NAME_BASE: Partial<Record<MadeFrom, RegExp>> = {
   corn: /\b(?:corn|makki|bhutta|nachos|tacos?)\b/i,
 };
 
-/** The first base of the "no" list this dish is made from, else undefined. */
-export function madeFromHit(d: { name: string; madeFrom?: MadeFrom[]; allergens: string[] }, no: readonly string[] | undefined): MadeFrom | undefined {
+/**
+ * Review (Carmack, round 30): belt and braces over madeFrom, for rice. A dish whose name or description says rice
+ * (rice, dosa, idli, appam, biryani, pulao, "rice batter", "with rice", "over rice" ...) counts as rice, unless its
+ * name says the grain is another one ("Millet Chicken Biryani", "Foxtail Millet Dosa") and madeFrom agrees.
+ */
+const RICE_WORDS = /\b(?:rice|chawal|biryani|biriyani|pulao|pulav|pilaf|khichdi|khichuri|pongal|dosas?|dosai|idli|idly|idlis|appams?|puttu|idiyappam|uttapam|uthappam|paniyaram|paddu|punugulu|pathrode|poha|pohe|aval|kozhukattai|paper roast|risotto|sushi|bisi ?bele|congee|kanji)\b/i;
+const RICE_DESC = /\b(?:rice|rice batter|dosa batter|idli batter|chawal|basmati|sona masoori|jeera samba|seeraga samba|ponni|matta)\b/i;
+const OTHER_GRAIN = /\b(?:millets?|ragi|nachni|jowar|bajra|foxtail|kodo|barnyard|little millet|samai|saame|sama|korra|navane|varagu|quinoa|oats?|sabudana|sago|kuttu|buckwheat|rajgira|amaranth|cauliflower rice)\b/i;
+
+function riceLike(d: { name: string; description?: string; madeFrom?: MadeFrom[] }): boolean {
+  if (d.madeFrom?.includes("rice")) return true;
+  const otherGrain = OTHER_GRAIN.test(d.name) && !!d.madeFrom?.length && !d.madeFrom.includes("rice");
+  if (RICE_WORDS.test(d.name) && !otherGrain) return true;
+  const desc = (d.description ?? "").replace(/\b(?:not|no|without|never) (?:\w+ ){0,2}rice\b/gi, " ");
+  // "served with rice", "over steamed rice", "rice batter": rice is on the plate, whatever the name says.
+  if (/\b(?:with|over|and|on|plus|of|in|from|made from|made with|served with)\b(?: \w+){0,3} (?:rice|chawal)\b|\brice (?:batter|flour|noodles?|paper|vermicelli|cakes?)\b/i.test(desc)) return !(otherGrain && /\b(?:millet|ragi|jowar|quinoa) rice\b/i.test(desc));
+  if (!otherGrain && RICE_DESC.test(desc) && !d.madeFrom?.length) return true;
+  return false;
+}
+
+/** The first base of the "no" list this dish is made from, else undefined. Conservative: a "no" always holds. */
+export function madeFromHit(d: { name: string; description?: string; madeFrom?: MadeFrom[]; allergens: string[] }, no: readonly string[] | undefined): MadeFrom | undefined {
   if (!no?.length) return undefined;
-  if (d.madeFrom?.length) return d.madeFrom.find((m) => no.includes(m));
   for (const b of no as MadeFrom[]) {
+    if (d.madeFrom?.includes(b)) return b;
+    // Review (Carmack): wheat is also anything that declares gluten (soy sauce, a noodle soup, toast on the side).
     if (b === "wheat" && d.allergens.includes("gluten")) return b;
-    if (NAME_BASE[b]?.test(d.name)) return b;
+    if (b === "rice" && riceLike(d)) return b;
+    if (!d.madeFrom?.length && NAME_BASE[b]?.test(d.name)) return b;
   }
   return undefined;
 }

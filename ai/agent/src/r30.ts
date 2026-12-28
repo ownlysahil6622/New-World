@@ -423,7 +423,7 @@ function threeNamed(ctx: PlanContext, reply: AgentReply, modelWords: boolean): A
 // Review (Carmack): "The X, or the Y?" answered
 // ---------------------------------------------------------------------------
 
-const PICK_FILLER = /^(?:the|a|an|one|that|this|wala|wali|vala|please|pls|ok|okay|yes|yeah|haan|ha|order|it|i|ll|will|take|want|have|get|go|with|give|me|de|do|dedo|karo|kar|mangwa|chahiye|bhai|sure)$/;
+const PICK_FILLER = /^(?:first|second|last|1st|2nd|pehla|pehli|doosra|doosri|dusra|dusri|top|wala|wali|the|a|an|one|that|this|wala|wali|vala|please|pls|ok|okay|yes|yeah|haan|ha|order|it|i|ll|will|take|want|have|get|go|with|give|me|de|do|dedo|karo|kar|mangwa|chahiye|bhai|sure)$/;
 
 /**
  * Right after "The X, or the Y?": a dish named ("the mini one", a chip "Mini Veg Biryani") or the first / second
@@ -444,8 +444,12 @@ export function which30(ctx: PlanContext, said: string, ref?: number): { order?:
   const own = (i: 0 | 1) => names[i].filter((x) => !names[1 - i]!.includes(x));
   const hit = ([0, 1] as const).filter((i) => own(i).some((x) => t.includes(x)));
   const cheaper = /\b(?:cheaper|cheapest|sasta|sasti|in budget|within budget|under budget|the other one)\b/.test(words(said));
+  // Review (Carmack): a bare place ("the second one", "second", "pehla", "doosra wala", "last") picks it.
+  const tw = words(said);
+  const place = /\b(?:first|1st|pehla|pehli|pahla|top)\b/.test(tw) ? 1 : /\b(?:second|2nd|doosra|doosri|dusra|dusri|last|aakhri|akhri|other)\b/.test(tw) ? 2 : undefined;
   let pick: OptionCard | undefined;
   if (hit.length === 1) pick = pair[hit[0]!];
+  else if (!hit.length && place !== undefined && ref === undefined) pick = place === 1 ? pair[0] : pair[1];
   else if (!hit.length && ref !== undefined && (ref === 1 || ref === 2 || ref === -1)) pick = ref === 1 ? pair[0] : pair[1];
   else if (!hit.length && cheaper) pick = pair[1];
   if (pick) {

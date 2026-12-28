@@ -307,3 +307,86 @@ test("p3: a pizza after 'no wheat' explains the real reason (made with wheat), n
   for (const c of allCards(r)) assert.ok(!dishOf(E, c).madeFrom.includes("wheat"));
   if (!r[1].options?.length) assert.match(r[1].text, /made with wheat/);
 });
+
+// --- Carmack's final review (round 30) ---------------------------------------------------------------------------------
+import { madeFromHit } from "../src/made.ts";
+const noWheatRice = (o: { orders: any }, c: any) => {
+  for (const x of c.dishes) {
+    const d = o.orders.getDish(x.dishId);
+    assert.ok(!madeFromHit(d, ["wheat", "rice"]), `${d.name}: ${d.madeFrom} ${d.allergens}`);
+    assert.ok(!d.allergens.includes("gluten") && !d.madeFrom.includes("wheat") && !d.madeFrom.includes("rice"), d.name);
+  }
+};
+
+test("review B1: wheat is also anything that declares gluten (dinner and the 09:00 breakfast probes)", async () => {
+  const d = await E.chat("cus_demo2", "something for dinner", "no wheat or rice", "something else");
+  for (const r of d.slice(1)) for (const c of r.options ?? []) noWheatRice(E, c);
+  assert.ok(!allCards(d.slice(1)).some((c: any) => /talumein/i.test(dishOf(E, c).name)));
+  const b = await M.chat("cus_demo2", "Hi, suggest me good thing for breakfast", "no wheat or rice", "something else");
+  for (const r of b.slice(1)) for (const c of r.options ?? []) noWheatRice(M, c);
+  assert.ok(!allCards(b.slice(1)).some((c: any) => /yolk & toast|masala omelette/i.test(dishOf(M, c).name)));
+  assert.equal(madeFromHit({ name: "Veg Talumein Soup", madeFrom: ["vegetable"], allergens: ["gluten", "soy"] } as any, ["wheat"]), "wheat");
+});
+
+test("review B2: rice by name or description, unless the name says another grain", () => {
+  const hit = (name: string, description = "", madeFrom: string[] = ["lentil"]) => madeFromHit({ name, description, madeFrom, allergens: [] } as any, ["rice"]);
+  for (const n of ["Paper Roast", "Punugulu", "Pathrode", "Ghee Podi Idli", "Veg Pulao Bowl", "Appam with Stew", "Kuzhi Paniyaram"]) assert.equal(hit(n), "rice", n);
+  assert.equal(hit("Rajma Curry", "Rajma served with steamed rice"), "rice");
+  assert.equal(hit("Thai Green Curry Bowl", "green curry over jasmine rice"), "rice");
+  assert.equal(hit("Millet Chicken Biryani", "foxtail millet biryani", ["millet", "chicken"]), undefined);
+  assert.equal(hit("Onion Foxtail Millet Dosa", "", ["millet", "lentil", "vegetable"]), undefined);
+  assert.equal(hit("Masala Khandvi", "gram flour rolls"), undefined);
+});
+
+test("review B3: 'please dont give me roti' is a no, never a lift; 'give rice' after it lifts only rice", () => {
+  assert.deepEqual(readBase("please dont give me roti").not, ["wheat"]);
+  assert.deepEqual(readBase("please dont give me roti").lift, []);
+  const r = readBase("dont give me roti, give rice");
+  assert.deepEqual(r.not, ["wheat"]);
+  assert.deepEqual(r.lift, ["rice"]);
+});
+
+test("review SF1: quantities are not a hard no ('not too much rice', 'without much rice', 'free rice?')", () => {
+  for (const t of ["not too much rice", "biryani without much rice", "I do not eat much rice", "free rice?", "less rice please", "extra rice"]) {
+    assert.deepEqual(readBase(t).not, [], t);
+    assert.deepEqual(readBase(t).lift, [], t);
+  }
+  assert.deepEqual(readBase("free from wheat").not, ["wheat"]);
+});
+
+test("review SF2-SF4: three kitchens; 'show 2 others' and '2 more' give new picks; 'second' / 'pehla' pick in the pair", async () => {
+  const r = await M.chat("cus_demo2", "veg", "breakfast without wheat or rice", "show 2 others", "2 more");
+  for (const i of [1, 2, 3]) {
+    assert.equal(new Set(r[i].options.map((c: any) => c.restaurant.id)).size, r[i].options.length, r[i].text);
+    assert.match(r[i].text, /no wheat or rice/);
+  }
+  const ids = (x: any) => x.options.map((c: any) => c.dishes[0].dishId);
+  assert.ok(ids(r[2]).every((id: string) => !ids(r[1]).includes(id)));
+  assert.ok(ids(r[3]).every((id: string) => !ids(r[2]).includes(id)));
+  for (const [said, want] of [["second", 1], ["the second one", 1], ["pehla wala", 0]] as const) {
+    const p = await M.chat("cus_demo2", "I want a veg paneer biryani under 200", said);
+    assert.equal(p[1].act?.kind, "order", `${said}: ${p[1].text}`);
+    assert.equal(p[1].act.optionId, p[0].options[want].optionId, said);
+  }
+});
+
+test("review SF5: a new 'no rice' with a rice dish's bill open: said, a change offered, never 'pay'; yes looks again", async () => {
+  const L = at(new Date("2026-12-28T13:00:00+05:30"));
+  const r = await L.chat("cus_demo2", "veg biryani", "order it", "no rice", "yes", "ok order it");
+  assert.equal(r[1].act?.kind, "order");
+  assert.match(r[2].text, /^Your .+ has rice\. Want something without rice instead\?$/);
+  assert.ok(!r[2].suggestions.some((s: string) => /pay/i.test(s)));
+  assert.ok(r[3].options.length, r[3].text);
+  for (const c of r[3].options) assert.ok(!madeFromHit(dishOf(L, c), ["rice"]));
+  assert.equal(r[4].act?.kind, "order");
+  for (const l of r[4].confirmation.lines) assert.ok(!madeFromHit(L.orders.getDish(l.dishId), ["rice"]));
+});
+
+test("review SF6: nothing fits under a no: a 'Wheat is fine' chip, no 'bigger budget' without a budget", async () => {
+  const r = await E.chat("cus_demo2", "no wheat", "pizza");
+  if (!r[1].options?.length) {
+    assert.ok(r[1].suggestions.includes("Wheat is fine"), JSON.stringify(r[1].suggestions));
+    assert.doesNotMatch(r[1].text, /bigger budget/);
+  }
+  for (const c of allCards(r)) assert.ok(!madeFromHit(dishOf(E, c), ["wheat"]));
+});
