@@ -274,6 +274,11 @@ export function closeReply(state: ConversationState, reply: AgentReply, close: C
     const chips = [FORWARD_CHIP, OTHER_CHIP, ...(reply.suggestions ?? []).filter((s) => !OLD_CHIP.test(s))].slice(0, 4);
     return { ...reply, suggestions: chips, offer: { kind: "bill", optionId: card.optionId, question: "Want it?" } };
   }
+  // Round 30: a reply that asks its own offer ("Top pick: X … Want one of these, or something else?"): the offer is its pick.
+  if (asking && reply.offer?.kind === "bill" && reply.offer.optionId === card.optionId) {
+    st.offer = { kind: "bill", optionId: card.optionId, turn };
+    return reply;
+  }
   // A dish answer stays the answer (short, word for word); the pick still stands for the yes.
   if (asking || reply.answer || close.quiet) return reply;
   const line = offerLine(name);

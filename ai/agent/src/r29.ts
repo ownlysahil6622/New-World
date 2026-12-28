@@ -23,13 +23,13 @@ import { annotateTrust, refreshReasons } from "./trust.ts";
 import { words20 } from "./ask20.ts";
 import { ALL_IN_WORDS, spendPaise } from "./guard.ts";
 
-const rs = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
-const priceOf = (c: OptionCard) => (c.bill.itemTotalPaise === c.bill.grandTotalPaise ? `${rs(c.bill.grandTotalPaise)} all in` : `${rs(c.bill.itemTotalPaise)} (${rs(c.bill.grandTotalPaise)} all in)`);
+export const rs = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+export const priceOf = (c: OptionCard) => (c.bill.itemTotalPaise === c.bill.grandTotalPaise ? `${rs(c.bill.grandTotalPaise)} all in` : `${rs(c.bill.itemTotalPaise)} (${rs(c.bill.grandTotalPaise)} all in)`);
 
 /** The constraints a lead card is held to. */
 const LEAD_KEYS: AskKey[] = ["dish", "diet", "exclude", "jain", "minRating", "maxTotalPaise", "maxItemPaise", "spiceMax", "spiceMin", "maxMinutes", "people"];
 /** The ones that may be relaxed for "the closest": never the dish, the diet, a refusal or Jain. */
-const SOFT: AskKey[] = ["minRating", "maxTotalPaise", "maxItemPaise", "spiceMax", "spiceMin", "maxMinutes"];
+export const SOFT: AskKey[] = ["minRating", "maxTotalPaise", "maxItemPaise", "spiceMax", "spiceMin", "maxMinutes"];
 
 /** Round 29 state, plain JSON. */
 interface S29 {
@@ -99,7 +99,7 @@ export function misses(ctx: PlanContext, ask: Ask, c: OptionCard): AskKey[] {
 const spiceWord = (n: number) => (n <= 0 ? "not spicy" : SPICE_WORDS[n] ?? "spicy");
 
 /** The ingredient words of the ask that are not the dish form ("paneer" in a paneer burger). */
-function ingredients(ask: Ask): string[] {
+export function ingredients(ask: Ask): string[] {
   const forms = formsOf(ask);
   return (ask.dish ?? []).filter((d) => !forms.includes(d));
 }
@@ -137,7 +137,7 @@ export function factLine(ctx: PlanContext, ask: Ask, c: OptionCard): string {
   return bits.join(", ");
 }
 
-const nameOf = (ctx: PlanContext, c: OptionCard) => (mainOf(ctx.tools, c)?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
+export const nameOf = (ctx: PlanContext, c: OptionCard) => (mainOf(ctx.tools, c)?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
 
 /** "Chilli Paneer Burger from Benne Crust Iyengar Bakery: paneer, veg, under ₹200 at ₹156 (₹199 all in), rated 4.2 (sample data), mild." */
 export function sayBack(ctx: PlanContext, ask: Ask, c: OptionCard): string {
@@ -152,7 +152,7 @@ function nothingLine(ask: Ask, keys: AskKey[]): string {
 }
 
 /** "paneer burger", "under ₹200, rated 4+ and mild": the whole ask, for the "nothing fits" line. */
-function askWords(ask: Ask, keys: AskKey[]): { what: string; list: string } {
+export function askWords(ask: Ask, keys: AskKey[]): { what: string; list: string } {
   const what = [...(ask.diet === "veg" && !ask.jain && !(ask.dish ?? []).some((d) => /paneer|mushroom|tofu/.test(d)) ? ["veg"] : []), ...ingredients(ask), ...formsOf(ask)].join(" ") || "dish";
   const parts: string[] = [];
   for (const k of keys) {

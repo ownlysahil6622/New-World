@@ -7,6 +7,7 @@ import { nameMisses29, post29, say29, showAgain, turn29, foodIn, type Pre29 } fr
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
+import { followUp30, kindsReply, noteNamed, post30, vagueMeal, type Pre30 } from "./r30.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
@@ -496,6 +497,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     /** Round 29: the lead layer (r29.ts) made this reply: show it, the price as a yes, "just for me", a card question, the held ask. */
     let own29 = false;
     let p29: Pre29 | undefined;
+    /** Round 30: a follow-up about a dish named in this chat, or the kinds of food for a vague ask (r30.ts). */
+    let p30: Pre30 | undefined;
     /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
     let turnedDown: string[] = [];
     let avoidNote: string | undefined;
@@ -896,8 +899,21 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             };
           }
         }
-        // Round 29 (Sahil): "show me", "the 272 burger is fine", "just for myself", "does it have paneer? is it 4+?".
+        // Round 30: details or "is it for one or two?" about a dish this chat named; a vague ask gets the kinds of food.
         if (!yes24 && !place24 && !vs.bill && !phoneOnly) {
+          try {
+            p30 = followUp30(ctx, said, focusId);
+            if (!p30 && !isInjection(said)) {
+              const meal = vagueMeal(ctx, said, now());
+              if (meal) p30 = kindsReply(ctx, said, meal);
+            }
+          } catch (e) {
+            askFault("pre30", e);
+            p30 = undefined;
+          }
+        }
+        // Round 29 (Sahil): "show me", "the 272 burger is fine", "just for myself", "does it have paneer? is it 4+?".
+        if (!yes24 && !place24 && !vs.bill && !phoneOnly && !p30) {
           try {
             p29 = turn29(ctx, said, { question: !!parsed25?.question, askBefore: askBefore29 });
             if (p29?.order) {
@@ -1073,6 +1089,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (p30) {
+        pre = p30.reply;
+        scopeSeen = "food";
+        own29 = advisorRouted = true;
+        if (p30.about) {
+          vs.about = p30.about;
+          state.lastAsked = { dishId: p30.about.dishId, restaurantId: tools.dish(p30.about.dishId)?.restaurantId ?? "" };
+          keepAsked = true;
+        }
       } else if (p29) {
         pre = p29.reply;
         scopeSeen = "food";
@@ -1674,6 +1699,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         askFault("finishAsk", e);
       }
     }
+    // Round 30: an honest closest with the in-budget option, no silent drop, "closest" only when missing, three named.
+    if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !vs.bill && !p30 && !refused && !payToo) {
+      try {
+        reply = post30(ctx, reply, { said: text25, askBefore: askBefore29, foodSaid: foodIn(text25), textTurn: true, modelWords: writer === "model" || engine === "llm" });
+        if (reply.text === talkState.lastText && !/^Same as I said/.test(reply.text)) reply = { ...reply, text: `Same as I said: ${reply.text.charAt(0).toLowerCase()}${reply.text.slice(1)}` };
+      } catch (e) {
+        askFault("post30", e);
+      }
+    }
     // Round 24 (0019 #1, #7): a clear pick ends with one closing question, and the first chip moves toward the bill.
     if (allergiesConfirmed(customer)) reply = closeReply(state, reply, { ...closeFor(tools, reply, keepScreen || !!reply.answer), quiet: keepScreen && !reply.pick, modelWords: writer === "model" || engine === "llm" });
     if (allergiesConfirmed(customer)) noteOffer(state, reply);
@@ -1682,6 +1716,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const th = state.thread as Thread | undefined;
       const label = moreChip(th?.food ? th.topic : undefined);
       if (label !== "Show 3 more") reply = { ...reply, suggestions: reply.suggestions.map((s) => (s === "Show 3 more" ? label : s)) };
+    }
+    try {
+      noteNamed(ctx, reply, [vs.about?.dishId]);
+    } catch (e) {
+      askFault("noteNamed", e);
     }
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;

@@ -107,10 +107,26 @@ function appOf(tail: string): UpiApp | null | undefined {
 }
 
 /**
+ * Round 30: pay said the way voice transcribes it, only ever read while the bill is open: "Pay.", "Pay. Pay.",
+ * "pay pay", "ok pay", "haan pay karo", "pay kar do", "payment karo", "pay now please". Only pay words and fillers:
+ * "pay later", "don't pay", "can I pay by card?" or anything else is not this.
+ */
+export function sayPay(raw: string): boolean {
+  const t = words(raw.slice(0, 120));
+  if (!t || /\?/.test(raw)) return false;
+  const rest = t
+    .split(" ")
+    .filter((w) => !/^(?:ok|okay|okk|yes|yeah|yep|haan|han|ha|ji|sure|alright|now|abhi|please|pls|plz|chalo|theek|thik|hai|acha|achha|accha|go|ahead|just|then|so|kar|karo|kardo|karna|kariye|karein|karen|kijiye|dijiye|do|de|dena|it|bhai|yaar)$/.test(w));
+  return rest.length > 0 && rest.length <= 4 && rest.every((w) => /^(?:pay|payment)$/.test(w));
+}
+
+/**
  * "pay", "pay now", "pay with UPI", "pay with app B", "select payment option as A", "use C", "option B".
  * Bare app words ("A", "app B", "use C") count only while a bill is open.
  */
 export function payIntent(raw: string, billOpen: boolean): { app?: UpiApp } | undefined {
+  // Round 30 (Sahil, by voice): with the bill open, "Pay. Pay.", "pay pay", "haan pay karo", "payment kar do" pay.
+  if (billOpen && sayPay(raw)) return {};
   // Round 20: "No, let's pay", "okay let's pay", "yes pay": the leading word is not a refusal.
   const t = core(core(raw).replace(/^(?:no|nope|nahi|na)\s+/, "")).replace(/^(?:i want to|i d like to|id like to|i would like to|lets|let s|let me|we can|can we|can i|i ll|i will)\s+/, "").replace(/^(?:go (?:to|and) |now )/, "");
   const m = /^(?:pay|make (?:the )?payment|do (?:the )?payment|complete (?:the )?payment|proceed to (?:pay|payment|checkout)|go to (?:payment|checkout)|checkout|check out|pay the bill|pay for (?:it|this|that))(?: (?:it|now|for it|for this|the bill|bill))?(?: (?:with|using|via|through|by|on|in) (.+))?$/.exec(t);
