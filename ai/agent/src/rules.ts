@@ -22,6 +22,7 @@ import { priceAsk, sortAsk, timeLimit, type SortKey } from "./ask20.ts";
 import { askOf, ratingOf, type Ask } from "./ask.ts";
 import { DESSERT_KINDS, cakeFeeds, kindMatches, kindOf, kindQuery, qtyFor, readKinds, sizeOf, weightOf, type KindAsk } from "./kinds.ts";
 import { CHINESE_KINDS } from "./kinds.ts";
+import { overlay as wishOverlay, wishesOf } from "./wishes.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -130,6 +131,8 @@ export interface ParsedRequest {
   dessertLater?: boolean;
   /** Round 24 (0019 #5): words that describe the dish ("wheat bun", "soupy"): dishes carrying them rank first. */
   attrs?: Array<{ label: string; words: string[]; avoid?: string[] }>;
+  /** Round 34: built from the wish list itself (wishgate.ts): the list is not laid over it again. */
+  fromWishes?: boolean;
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -2036,6 +2039,8 @@ export function clarifyReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
  * (request from Haiku's intent), so both paths get the same hard rules and the same carts.
  */
 export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
+  // Round 34 (decision 0031): every search obeys the whole wish list (wishes.ts), whatever an earlier layer kept.
+  parsed = wishOverlay(wishesOf(ctx.tools.state), parsed, s24(ctx.tools.state).turn ?? 0, (words) => parseRequest(words, ctx.tools.customer.tasteProfile.spiceLevel));
   const budget = parsed.kind === "order" || parsed.kind === "usual" ? parsed.budgetPaise : undefined;
   ctx.tools.state.pending = undefined;
   let reply = capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), budget);

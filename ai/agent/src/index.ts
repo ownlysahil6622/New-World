@@ -9,7 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
 import { post31, pre31, type Pre31 } from "./r31talk.ts";
-import { post32, pre32 } from "./r32.ts";
+import { post32, pre32, s32, whatElse } from "./r32.ts";
 import { base30, basePicks, billBreaks, changeOffer, noteBase, noWords as noWordsOf, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
@@ -43,6 +43,8 @@ import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
 import { parseAsk, saidConstraint } from "./ask.ts";
 import { finishAsk, obeyAsk } from "./obey.ts";
+import { mergeTurn, wishesOf, type WishOp } from "./wishes.ts";
+import { gate as wishGate, moreAsk, type GateOptions } from "./wishgate.ts";
 import { final31, money31 } from "./r31money.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
@@ -433,6 +435,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         base30Note = noteBase(state, text25);
       } catch (e) {
         askFault("noteBase", e);
+      }
+    }
+    // Round 34 (decision 0031): one wish list. This message adds, changes or removes wishes; the rest stay. Written
+    // back to the Ask, the "no" bases, the diet and the allergens, and laid over every search (rules.ts).
+    let wishOps34: WishOp[] = [];
+    const shown34 = [...(s32(state).shown ?? [])];
+    if (inp.type === "text") {
+      try {
+        const req34 = parseRequest(text25, customer.tasteProfile.spiceLevel, languageContext(tools, now()));
+        wishOps34 = mergeTurn(state, { text: text25, req: req34, parsed: parsed25, bases: state.notMadeFrom, basesChanged: !!base30Note?.changed, names: [...((state.lastCards ?? []) as OptionCard[]).flatMap((c) => c.dishes.map((d) => d.name)), ...(s32(state).shownNames ?? []), ...(languageContext(tools, now()).dishNames ?? [])], fresh: isStartFresh(text25), askBefore: askBefore29, blocked: st25.blocked && st25.blocked.turn >= (st25.turn ?? 0) - 1 ? st25.blocked : undefined });
+      } catch (e) {
+        askFault("wishes", e);
       }
     }
     if (parsed25?.spiceNum) st25.spiceNum = true;
@@ -1701,6 +1715,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
 
+    /** Round 34: what the final gate needs this turn (wishgate.ts). */
+    const gate34 = (): GateOptions => ({
+      turn: s24(state).turn ?? 0,
+      changed: wishOps34.length > 0,
+      changedKeys: [...new Set(wishOps34.map((o) => o.key))],
+      more: inp.type === "text" && (moreAsk(text25) || whatElse(text25)),
+      said: text25,
+      shown: shown34,
+      close: (r) => closeReply(state, r, { ...closeFor(tools, r, false), modelWords: writer === "model" || engine === "llm" }),
+      resize: /\b(?:make it \d+|\d+ (?:plates?|portions?|servings?))\b/i.test(text25),
+    });
     // Round 19 (0008 #8): a dish refused by name while off screen: say so before the new pick.
     if (onionTurn && reply.options?.length) reply = { ...reply, text: `With onion, then: no Jain picks. ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure|[A-Z][a-z]+ it is)\.\s*/, "")}` };
     // Round 28 (fix 10): a rude complaint with a correction gets one calm sorry, then the fix (never an argument).
@@ -1757,6 +1782,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     // Round 24 (0019 #9): the whole order in one sentence. The bill opens for the clear pick, then the UPI sheet
     // (act.pay); it stops at the PIN, which only the customer types.
+    // Round 34: the pick is held to every wish first (the gate), so "…and pay by UPI" never opens a bill that breaks one.
+    if (payToo && allergiesConfirmed(customer) && !reply.ask && !reply.confirmation && inp.type === "text") {
+      try {
+        reply = wishGate(ctx, reply, wishesOf(state), gate34()).reply;
+      } catch (e) {
+        askFault("wishGate", e);
+      }
+    }
     if (payToo && allergiesConfirmed(customer) && !reply.ask) {
       const pickCard = reply.confirmation ? undefined : closeFor(tools, reply, false).card;
       const opened = reply.confirmation ? reply : pickCard ? orderCard(pickCard) : undefined;
@@ -1816,6 +1849,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         reply = money31(ctx, reply, { said: text25, textTurn: inp.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
       } catch (e) {
         askFault("money31", e);
+      }
+    }
+    // Round 34 (decision 0031): the one final gate, after every layer that builds a card. Each card fits every wish or
+    // goes; the gap is refilled from the list; "nothing fits" is checked, then the one blocking wish is named.
+    if (allergiesConfirmed(customer) && inp.type === "text") {
+      try {
+        reply = wishGate(ctx, reply, wishesOf(state), gate34()).reply;
+      } catch (e) {
+        askFault("wishGate", e);
       }
     }
     if (allergiesConfirmed(customer)) noteOffer(state, reply);

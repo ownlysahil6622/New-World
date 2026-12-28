@@ -72,7 +72,9 @@ test("dal makhani, each line separately: confirm, or one question about the two 
 
 test("'which do you suggest?': one of the shown, reasons from data, 'Shall I get that one?', then yes, yes, place it", async () => {
   const { out } = await L.chat("cus_demo2", "dal makhani with rice", "Which one do you suggest and why?", "Yes", "Yes, yes, place it.");
-  assert.match(out[1].text, /^The Dal Makhani Rice Box\. It's cheaper at ₹\d+, rated .*, and you wanted rice\. Shall I get that one\?$/);
+  // Round 34 (Part 1.4): the Dal Makhani with naan has no rice, so it is no longer shown next to "with rice"; both cards
+  // left have rice, so "you wanted rice" no longer sets one apart. The reason is still from data (price, rating).
+  assert.match(out[1].text, /^The Dal Makhani Rice Box\. It's cheaper at ₹\d+,? (?:and )?rated .*\. Shall I get that one\?$/);
   assert.doesNotMatch(out[1].text, /heat you like|than you like/);
   assert.ok(out[2].confirm && /Dal Makhani Rice Box, ₹\d+ in total, to your home in Koramangala/.test(out[2].text), out[2].text);
   assert.ok(out[3].confirmation && out[3].act?.kind === "order", out[3].text);
