@@ -267,7 +267,7 @@ export function TrustSheet({
                     <path d="M8.5 12l2.5 2.5 4.5-5" />
                   </svg>
                   <b className="num">{rupees(total)} is the whole bill.</b>
-                  <span>All-in. The bill matches this to the rupee.</span>
+                  <span>In total. The bill matches this to the rupee.</span>
                 </div>
                 <div>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

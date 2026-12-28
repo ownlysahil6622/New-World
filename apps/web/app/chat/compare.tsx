@@ -68,7 +68,7 @@ export function CompareView({
           {facts.map((f) => (
             <td key={f.optionId} className="cmp__price num" data-best={cell(f.optionId, win.price)}>
               {quotes?.[f.optionId]?.state === "loading" ? "…" : rupees(f.totalPaise)}
-              <span className="cmp__unit"> all-in</span>
+              <span className="cmp__unit"> in total</span>
             </td>
           ))}
         </tr>
@@ -122,7 +122,7 @@ export function CompareView({
                     className={isPrimary ? "adv-order cmp__order" : "adv-order adv-order--small cmp__order"}
                     disabled={busy || !!chosenId || q?.state === "loading" || q?.state === "error"}
                     onClick={() => onOrder(c)}
-                    aria-label={`Order ${nameOf(c)} from ${c.restaurant.name}, ${rupees(totalOf(c, q))} all-in. You'll see the bill before paying.`}
+                    aria-label={`Order ${nameOf(c)} from ${c.restaurant.name}, ${rupees(totalOf(c, q))} in total. You'll see the bill before paying.`}
                   >
                     {chosenId === c.optionId ? "Bill…" : "Order"}
                   </button>

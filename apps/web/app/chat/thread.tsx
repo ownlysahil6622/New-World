@@ -14,6 +14,7 @@ import { BlockedNote, allergyLineOf, etaOf, nameOf, totalOf } from "./results";
 import { cardDiet, foodLine, CLAUSE_MAX, ROW_LINE_MAX } from "./foodline";
 import { DishTile, FoodIcon, familyFor } from "./foodtile";
 import { categoryOf, tileIcon } from "./swatch.ts";
+import { oneTotal } from "./round31";
 
 // ---------- The thread as the UI keeps it ----------
 
@@ -166,7 +167,7 @@ export function MentionCard({
         className="mention__open"
         onClick={onOpen}
         aria-haspopup="dialog"
-        aria-label={`${name} from ${card.restaurant.name}.${allergy ? ` ${allergy}.` : ""}${food ? ` ${food}.` : ""} ${rupees(total)} all-in, ${eta.minMinutes} to ${eta.maxMinutes} minutes. Opens details and checks.`}
+        aria-label={`${name} from ${card.restaurant.name}.${allergy ? ` ${allergy}.` : ""}${food ? ` ${food}.` : ""} ${rupees(total)} in total, ${eta.minMinutes} to ${eta.maxMinutes} minutes. Opens details and checks.`}
       >
         <span className="res-row__art">{first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
         <span className="res-row__mid">
@@ -178,7 +179,7 @@ export function MentionCard({
           <span className="fact-line fact-line--row num">
             <b>{rupees(total)}</b>
             <span>
-              {" "}all-in · <span className="res-nowrap">{etaRange(eta)}</span>
+              {" "}in total · <span className="res-nowrap">{etaRange(eta)}</span>
             </span>
           </span>
         </span>
@@ -236,12 +237,12 @@ export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisab
   if (!hasParts)
     return (
       <div className="close" aria-label="Your order">
-        <p className="close__line">{close.line}</p>
+        <p className="close__line">{oneTotal(close.line)}</p>
       </div>
     );
   const moved = close.movedToPaise !== undefined && close.movedToPaise !== close.totalPaise;
   return (
-    <div className="close" data-compact={compact || undefined} data-blocked={blocked ? blocked.kind : undefined} role="group" aria-label={`Your order: ${close.name ?? "this"} times ${close.qty}, ${rupees(close.totalPaise!)} all-in`}>
+    <div className="close" data-compact={compact || undefined} data-blocked={blocked ? blocked.kind : undefined} role="group" aria-label={`Your order: ${close.name ?? "this"} times ${close.qty}, ${rupees(close.totalPaise!)} in total`}>
       {!compact && (
         <p className="close__name">
           {close.diet && <DietMark diet={close.diet} />}
@@ -265,7 +266,7 @@ export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisab
           </b>
         )}
         {/* The bill's own time words (the same quote's ETA), so the two never disagree. */}
-        <span className="close__eta"> all-in{close.eta ? ` · ${etaRange(close.eta)}` : ""}</span>
+        <span className="close__eta"> in total{close.eta ? ` · ${etaRange(close.eta)}` : ""}</span>
       </p>
       {checks.length > 0 && (
         <p className="close__checks">
@@ -283,7 +284,7 @@ export function CloseWell({ close, avoid, dietWord, compact, onOrder, orderDisab
           className="adv-order close__order"
           disabled={orderDisabled}
           onClick={onOrder}
-          aria-label={`Order ${close.name ?? "this"}, ${rupees(close.totalPaise!)} all-in. You'll see the bill before paying.`}
+          aria-label={`Order ${close.name ?? "this"}, ${rupees(close.totalPaise!)} in total. You'll see the bill before paying.`}
         >
           Order
         </button>
