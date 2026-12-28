@@ -12,6 +12,7 @@ import { primeSpeech, speak, type Lang } from "./voice";
 import { ClearMyData, UsageSection } from "./feedback";
 import { noteLine, type TasteNote } from "./round8";
 import type { TurnedDown } from "./turneddown";
+import { VERSION_LABEL } from "../version";
 
 const SPICE: Array<[SpiceLevel, string]> = [
   [1, "Mild"],
@@ -477,6 +478,7 @@ export function LearnedSheet({
           <button type="button" className="btn--text learned__forget" onClick={onStartOver}>
             Start over
           </button>
+          <p className="t-caption ink3 version">{VERSION_LABEL}</p>
         </footer>
       </div>
     </Sheet>

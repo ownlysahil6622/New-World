@@ -89,12 +89,18 @@ const modelBytes = modelParts.reduce((n, [, p]) => n + statSync(p).size, 0);
 // Decision 0021's ship bar: the whole reader download is 30 MB or less.
 if (modelBytes > 30e6) throw new Error(`The on-phone reader is ${(modelBytes / 1e6).toFixed(1)} MB; the bar is 30 MB.`);
 
+// Round 34: the build id shown under the version label (apps/web/app/version.ts): git short sha of HEAD.
+let buildId = process.env.NEXT_PUBLIC_BUILD_ID || "dev";
+if (!process.env.NEXT_PUBLIC_BUILD_ID) {
+  try { buildId = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim() || "dev"; } catch { buildId = "dev"; }
+}
+
 // ---------- 1. Static export (build folder is the output, so a running dev server's .next is untouched) ----------
 rmSync(out, { recursive: true, force: true });
 execFileSync(join(root, "node_modules/.bin/next"), ["build"], {
   cwd: web,
   stdio: "inherit",
-  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out", NEXT_PUBLIC_SEED_FILE: menuFile, NEXT_PUBLIC_SEED_GEN_FILE: genFile, NEXT_PUBLIC_ASK_MODEL: `${base}/${modelDir}/manifest.json` },
+  env: { ...process.env, STATIC_EXPORT: "1", PAGES_BASE_PATH: base, NEXT_DIST_DIR: "out", NEXT_PUBLIC_SEED_FILE: menuFile, NEXT_PUBLIC_SEED_GEN_FILE: genFile, NEXT_PUBLIC_ASK_MODEL: `${base}/${modelDir}/manifest.json`, NEXT_PUBLIC_BUILD_ID: buildId },
 });
 if (!existsSync(join(out, "index.html"))) throw new Error("next build did not produce apps/web/out/index.html");
 mkdirSync(join(out, "seed"), { recursive: true });
@@ -295,5 +301,6 @@ self.addEventListener("fetch", (e) => {
 writeFileSync(join(out, "sw.js"), sw);
 writeFileSync(join(out, ".nojekyll"), "");
 
+console.log(`build id: ${buildId}`);
 console.log(`reader: ${modelDir} ${(modelBytes / 1e6).toFixed(1)} MB (not precached)`);
 console.log(`\nbuild:pages done -> ${relative(root, out)} (base path "${base}", ${files.length} files, cache nw-${version}, menu ${menuFile} ${(menuJson.length / 1e6).toFixed(2)} MB, generated ${genFile} ${(genText.length / 1e6).toFixed(2)} MB, ${genCount} dishes)`);

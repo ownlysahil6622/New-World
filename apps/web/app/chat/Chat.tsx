@@ -42,6 +42,7 @@ import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { RestaurantList } from "./restaurants";
 import { SheetVoice } from "./sheetvoice";
+import { VERSION_LABEL } from "../version";
 import { addTurnedDown, avoidIds, cardAvoided, keepCards, keepRestaurants, readTurnedDown, removeTurnedDown, turnedDownKey, turnedDownOf, withoutTurnedDown, type TurnedDown } from "./turneddown";
 import { categoryOf } from "./swatch.ts";
 import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, moodsFor, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
@@ -3149,6 +3150,8 @@ export default function Chat() {
                   </button>
                 </p>
               )}
+              {/* Round 34: which build this is, for the founder's phone tests. Plain text: never focusable. */}
+              <p className="t-caption ink3 version">{VERSION_LABEL}</p>
             </MoodStart>
           </div>
         )}
