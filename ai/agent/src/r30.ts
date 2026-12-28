@@ -15,9 +15,10 @@
 import type { AgentReply, Dish, DishHit, OptionCard } from "@newworld/orders/types";
 import { spokenOf } from "./common23.ts";
 import { formsOf, parseAsk, type Ask } from "./ask.ts";
-import { mainOf } from "./convo.ts";
+import { mainOf, namesDishExactly } from "./convo.ts";
 import { headlineFor, parseRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
+import { isAllIn } from "./guard.ts";
 import { askWords, find29, ingredients, misses, nameOf, priceOf, rs, SOFT } from "./r29.ts";
 import { currentCard, detailsAsk, detailsText } from "./voice.ts";
 import { ist } from "./nudge.ts";
@@ -35,6 +36,11 @@ function s30(ctx: PlanContext): S30 {
   const s = ctx.tools.state as { s30?: S30 };
   s.s30 ??= {};
   return s.s30;
+}
+
+/** Round 31: two cards asked as an either-or (rating or price), so a bare yes asks which one (which30). */
+export function setWhich30(ctx: PlanContext, cards: [OptionCard, OptionCard]): void {
+  s30(ctx).which = { cards, turn: s24(ctx.tools.state).turn ?? 0 };
 }
 
 const words = (raw: string) =>
@@ -312,9 +318,10 @@ function closestAlt(ctx: PlanContext, reply: AgentReply, before?: Ask): AgentRep
     return reply;
   }
   const cap = ask.maxTotalPaise ?? ask.maxItemPaise;
-  const within = cap !== undefined ? `under ${rs(cap)}${tools.state.budgetAllIn ? " all in" : ""}` : "within all you asked";
+  const within = cap !== undefined ? `under ${rs(cap)}${isAllIn(tools.state) ? " in total" : ""}` : "within all you asked";
   // Review (Carmack): the food price said as such, the bill beside it (decision 0025).
-  const altPrice = alt.card.bill.itemTotalPaise === alt.card.bill.grandTotalPaise ? `${rs(alt.card.bill.grandTotalPaise)} all in` : `${rs(alt.card.bill.itemTotalPaise)} before fees (${rs(alt.card.bill.grandTotalPaise)} all in)`;
+  // Round 31 (decision 0028): the total only; a food-only budget still shows the food price beside it.
+  const altPrice = isAllIn(tools.state) || alt.card.bill.itemTotalPaise === alt.card.bill.grandTotalPaise ? `${rs(alt.card.bill.grandTotalPaise)} in total` : `${rs(alt.card.bill.itemTotalPaise)} for the food, ${rs(alt.card.bill.grandTotalPaise)} in total`;
   const altLine = `Or, ${within}: the ${nameOf(ctx, alt.card)} from ${alt.card.restaurant.name}, ${altPrice}, without ${and(ing)}.`;
   const st = tools.state;
   st.lastCards = [...((st.lastCards ?? []) as OptionCard[]).filter((x) => x.optionId !== alt.card.optionId), alt.card];
@@ -412,7 +419,7 @@ function threeNamed(ctx: PlanContext, reply: AgentReply, modelWords: boolean): A
   if (/^(?:Same as I said: )?No [a-z]/.test(reply.text)) return reply;
   const head = HEAD.exec(reply.text)?.[1]?.replace(/^Same as I said: /, "") ?? "";
   const allergy = /(Left out anything with [^.]+\.)/.exec(reply.text)?.[1];
-  const line = `Top pick: ${nameOf(ctx, lead)}, ${rs(lead.bill.itemTotalPaise)}. Also ${and(others.map((c) => nameOf(ctx, c)))}.`;
+  const line = `Top pick: ${nameOf(ctx, lead)}, ${rs(lead.bill.grandTotalPaise)} in total. Also ${and(others.map((c) => nameOf(ctx, c)))}.`;
   const q = "Want one of these, or something else?";
   const text = [head.trim(), line, allergy, q].filter(Boolean).join(" ");
   const spoken = spokenOf([head.trim(), line, q].filter(Boolean).join(" "));
@@ -449,6 +456,13 @@ export function which30(ctx: PlanContext, said: string, ref?: number): { order?:
   const place = /\b(?:first|1st|pehla|pehli|pahla|top)\b/.test(tw) ? 1 : /\b(?:second|2nd|doosra|doosri|dusra|dusri|last|aakhri|akhri|other)\b/.test(tw) ? 2 : undefined;
   let pick: OptionCard | undefined;
   if (hit.length === 1) pick = pair[hit[0]!];
+  // Integration (round 31, Steve): a dish named in full that is not that card ("order the mini veg biryani" when the
+  // pair is Paneer Biryani / Veg Biryani Half) is that dish, found by name elsewhere; not a loose match on "veg".
+  if (pick) {
+    const named = t.filter((x) => !PICK_FILLER.test(x) && !/^(?:would|like|to|wanna|want|need|can|could|you|let|s|lets|just|now|instead|actually)$/.test(x)).join(" ");
+    if (named.split(" ").length >= 2 && !namesDishExactly(named, nameOf(ctx, pick)) && tools.lookupDish(named, { openNow: true, limit: 5 }).some((h) => namesDishExactly(named, h.dish.name))) return undefined;
+  }
+  if (pick) { /* chosen */ }
   else if (!hit.length && place !== undefined && ref === undefined) pick = place === 1 ? pair[0] : pair[1];
   else if (!hit.length && ref !== undefined && (ref === 1 || ref === 2 || ref === -1)) pick = ref === 1 ? pair[0] : pair[1];
   else if (!hit.length && cheaper) pick = pair[1];

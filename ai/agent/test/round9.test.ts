@@ -3,7 +3,10 @@ import { isLight } from "../src/light.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, ChatInput, Dish, OptionCard, Tweak } from "@newworld/orders/types";
-import { createAgent, ALLERGY_QUESTION, FIRST_ONTIME_MIN, TWEAKS } from "../src/index.ts";
+import { createAgent as createAgent0, ALLERGY_QUESTION, FIRST_ONTIME_MIN, TWEAKS } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { firstPlate, tookFromRequest, tookLine } from "../src/first.ts";
 import { readyReorder } from "../src/ready.ts";
 import { parseRequest } from "../src/rules.ts";
@@ -184,7 +187,7 @@ test("a paid order that is not delivered yet ends the first-timer state (no firs
 
 test("spice words: 'I took' and the reply say the asked spice the same way", async () => {
   const o = service();
-  const { last } = await run(o, "new_any", [text("veg biryani for 2 under 600, not too spicy")]);
+  const { last } = await run(o, "new_any", [text("veg biryani for 2 under 700, not too spicy")]);
   assert.equal(last.took?.fields.spice, 1);
   assert.match(last.took!.text, /· mild ·/);
   // When the cards are hotter than asked, the reply says so in the same word: "(nothing mild fits)".

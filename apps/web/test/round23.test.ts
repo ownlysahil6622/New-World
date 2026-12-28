@@ -132,7 +132,7 @@ test("Chat wiring: chips and Show more hide in the pay moment; codes are humaniz
   assert.match(chat, /chips\.length > 0 && !busy && !payMoment/);
   assert.match(chat, /answerHere && !payMoment \? moreButton/);
   assert.match(chat, /reply\.act\?\.kind !== "pay"/);
-  assert.match(chat, /text: humanize\(x\.text\)/);
+  assert.match(chat, /text: (?:oneTotal\()?humanize\(x\.text\)/);
   assert.match(chat, /async function choose\([^)]*\) \{\n\s+if \(refuseBlocked\(/);
   assert.match(chat, /blocked: blockOf\(c\.dishes, rules\)/);
   assert.match(chat, /canOrder=\{[^}]*!blockOf\(card\.dishes, rules\)\}/);

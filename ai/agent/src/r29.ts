@@ -16,12 +16,12 @@ import type { AgentReply, Dish, DishHit, OptionCard } from "@newworld/orders/typ
 import { spokenOf } from "./common23.ts";
 import { breaks, formsOf, parseAsk, ratingOf, tokens, type Ask, type AskKey, type CardFacts } from "./ask.ts";
 import { mainOf } from "./convo.ts";
-import { headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
+import { estimateTotal, headlineFor, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { SPICE_WORDS } from "./why.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { words20 } from "./ask20.ts";
-import { ALL_IN_WORDS, spendPaise } from "./guard.ts";
+import { ALL_IN_WORDS, isAllIn, spendPaise } from "./guard.ts";
 
 export const rs = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 export const priceOf = (c: OptionCard) => (c.bill.itemTotalPaise === c.bill.grandTotalPaise ? `${rs(c.bill.grandTotalPaise)} all in` : `${rs(c.bill.itemTotalPaise)} (${rs(c.bill.grandTotalPaise)} all in)`);
@@ -117,10 +117,15 @@ export function factLine(ctx: PlanContext, ask: Ask, c: OptionCard): string {
   if (ask.maxTotalPaise !== undefined) {
     const over = (f.itemsTotalPaise ?? f.totalPaise) - ask.maxTotalPaise;
     // An all-in budget is said as one ("under ₹150 all in at ₹142 all in"); a food budget shows both prices.
-    const allIn = !!ctx.tools.state.budgetAllIn;
-    const price = allIn ? `${rs(c.bill.grandTotalPaise)} all in` : priceOf(c);
-    const cap = `${rs(ask.maxTotalPaise)}${allIn ? " all in" : ""}`;
-    bits.push(bad.has("maxTotalPaise") ? `${price}, ${rs(Math.ceil(over / 100) * 100)} over your ${cap}` : `under ${cap} at ${price}`);
+    const allIn = isAllIn(ctx.tools.state);
+    // Round 31 (decision 0028): "under ₹200 in total at ₹192", "₹215 in total, ₹15 over your ₹200"; a food budget
+    // ("food price") still shows both prices.
+    const cap = rs(ask.maxTotalPaise);
+    const gap = rs(Math.ceil(over / 100) * 100);
+    const total = rs(c.bill.grandTotalPaise);
+    const food = rs(c.bill.itemTotalPaise);
+    if (allIn) bits.push(bad.has("maxTotalPaise") ? `${total} in total, ${gap} over your ${cap}` : `under ${cap} in total at ${total}`);
+    else bits.push(bad.has("maxTotalPaise") ? `${food} for the food, ${gap} over your ${cap}, ${total} in total` : `under ${cap} for the food (${food}), ${total} in total`);
   }
   if (ask.maxItemPaise !== undefined) {
     const price = ask.maxTotalPaise === undefined ? `${priceOf(c)}, ` : "";
@@ -229,7 +234,10 @@ export function find29(ctx: PlanContext, ask: Ask, skip: Set<string> = new Set()
     .filter((h) => !rejected.has(h.dish.name.toLowerCase()) && h.dish.available !== false && !(kind && h.dish.kind && h.dish.kind !== kind))
     .map((h) => {
       const qty = qtyFor(h.dish);
-      const f: CardFacts = { rating: ratingOf(h.dish, h.restaurant), itemPaise: [h.dish.pricePaise], totalPaise: h.dish.pricePaise * qty, itemsTotalPaise: h.dish.pricePaise * qty, minutes: 0, spice: h.dish.spiceLevel, diets: [h.dish.diet], names: [h.dish.name], kind: h.dish.kind, feeds: qty * Math.max(1, h.dish.serves ?? 1), jain: [h.dish.jain === true || h.dish.tags.includes("jain") || /\bjain\b/i.test(h.dish.name)] };
+      // Round 31 (decision 0028): an all-in budget is checked on the estimated whole bill (the quote is the final check).
+      const food = h.dish.pricePaise * qty;
+      const est = isAllIn(tools.state) ? estimateTotal(food, ctx.packagingPaise(h.restaurant.id), h.distanceKm) : food;
+      const f: CardFacts = { rating: ratingOf(h.dish, h.restaurant), itemPaise: [h.dish.pricePaise], totalPaise: est, itemsTotalPaise: est, minutes: 0, spice: h.dish.spiceLevel, diets: [h.dish.diet], names: [h.dish.name], kind: h.dish.kind, feeds: qty * Math.max(1, h.dish.serves ?? 1), jain: [h.dish.jain === true || h.dish.tags.includes("jain") || /\bjain\b/i.test(h.dish.name)] };
       const keys = LEAD_KEYS.filter((k) => k !== "maxMinutes" && (k !== "people" || (ask.people ?? 1) > 1));
       const miss = breaks(ask, f, keys);
       // How far off, in one number: ₹ over, rating points under (x ₹50), spice steps off (x ₹40).
@@ -393,7 +401,7 @@ export function turn29(ctx: PlanContext, said: string, o: { question: boolean; a
           if (!ok) fails = true;
           ans.push(f.rating === undefined ? "it has no rating yet" : `rated ${f.rating} (sample data), so ${ok ? "yes" : "no"}, ${ok ? "" : "not "}${v}${Number.isInteger(v) ? "+" : " or more"}`);
         } else if (k === "maxTotalPaise" || k === "maxItemPaise") {
-          const allIn = k === "maxTotalPaise" && (!!ctx.tools.state.budgetAllIn || ALL_IN_WORDS.test(said));
+          const allIn = k === "maxTotalPaise" && (isAllIn(ctx.tools.state) || ALL_IN_WORDS.test(said));
           const ok = (allIn ? card.bill.grandTotalPaise : c0Total(card, k)) <= (v as number);
           if (!ok) fails = true;
           ans.push(`${allIn ? `${rs(card.bill.grandTotalPaise)} all in` : priceOf(card)}, so ${ok ? "yes" : "no"}, ${ok ? "under" : "over"} ${rs(v as number)}${allIn ? " all in" : ""}`);
@@ -633,7 +641,7 @@ export function nameMisses29(ctx: PlanContext, reply: AgentReply): AgentReply {
   const NAMED: Partial<Record<AskKey, RegExp>> = { minRating: /under your \d/, maxTotalPaise: /over your ₹/, maxItemPaise: /over your ₹[\d,]+ a dish/, maxMinutes: /later than you asked|relaxed the time/, spiceMax: /hotter than/, spiceMin: /milder than/ };
   const say: Partial<Record<AskKey, () => string>> = {
     minRating: () => `rated ${f.rating ?? "?"} (sample data), under your ${ask.minRating}`,
-    maxTotalPaise: () => `${rs(spendPaise(ctx.tools.state, c.bill) - ask.maxTotalPaise!)} over your ${rs(ask.maxTotalPaise!)}${ctx.tools.state.budgetAllIn ? " all in" : ""}`,
+    maxTotalPaise: () => `${rs(spendPaise(ctx.tools.state, c.bill) - ask.maxTotalPaise!)} over your ${rs(ask.maxTotalPaise!)}${isAllIn(ctx.tools.state) ? " in total" : ""}`,
     maxItemPaise: () => `over your ${rs(ask.maxItemPaise!)} a dish`,
     maxMinutes: () => `${f.minutes} min, later than you asked`,
     spiceMax: () => `${spiceWord(f.spice ?? 0)}, hotter than you asked`,

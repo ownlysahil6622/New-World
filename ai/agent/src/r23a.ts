@@ -464,6 +464,12 @@ const FRIED = ["fried", "fry", "pakora", "bhaji", "65", "crispy", "tempura", "fr
 function feelTurn(ctx: PlanContext, raw: string, screen: OptionCard[]): Turn23a | undefined {
   const { tools } = ctx;
   const t = ` ${words(raw)} `;
+  // Integration (round 31): "last time it was cold, get me biryani": one apology for the past order, then this order.
+  const pastAdj = /\b(?:last time|last order|yesterday|pichhli baar|pichli baar)\b/.test(t) ? t.match(/\b(cold|thanda|late|salty|bland|soggy|stale|oily)\b/)?.[1] : undefined;
+  if (pastAdj) {
+    const food = raw.split(/[,.;!]|\b(?:so|but|now|and|anyway)\b/i).map((p) => p.trim()).find((p) => /\b(?:get|give|want|order|send|need|bring|mangwa\w*|chahiye|de do|dedo)\b/i.test(p) && parseRequest(p, tools.customer.tasteProfile.spiceLevel).keywords.length);
+    if (food) return { rewrite: food, prefix: `Sorry it came ${pastAdj === "thanda" ? "cold" : pastAdj} last time.` };
+  }
   if (/\?|\b(?:is it|will it|is this|isnt it|not too|something|want|show|give|instead)\b/.test(raw.toLowerCase()) || t.split(" ").length > 12) return undefined;
   const hit = FEEL.find(([re]) => re.test(t));
   if (!hit) return undefined;

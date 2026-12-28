@@ -9,7 +9,7 @@
 import type { AgentReply, Dish, OptionCard } from "@newworld/orders/types";
 import { bannedAllergens, effectiveDiet, isSafe, rupees, stop, type GuardedTools } from "./guard.ts";
 import { ALLERGEN_WORD, SPICE_WORD, dishKey } from "./answer.ts";
-import { composeWhy, mainOf, markersFor, namesDish } from "./convo.ts";
+import { composeWhy, mainOf, markersFor, namesDish, namesDishExactly } from "./convo.ts";
 import { pageIds, talk } from "./page.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
 import { alliumRefused } from "./ask.ts";
@@ -339,8 +339,15 @@ export function currentCard(tools: GuardedTools, focusId?: string): OptionCard |
 export function namedCard(tools: GuardedTools, said: string, prefer?: OptionCard): OptionCard | undefined {
   const name = said.replace(/^(?:the|this|that|a|an)\s+/, "").replace(/\s+(?:one|wala|wali)$/, "").trim();
   if (!name) return undefined;
+  // Laughter is never a dish ("haha" is not the Hara Bhara Kebab).
+  if (/\b(?:(?:ha){2,}h?|he(?:he)+|lol+|lmao)\b/i.test(name)) return undefined;
   const cards = screenCards(tools);
-  const hits = cards.filter((c) => namesDish(name, mainOf(tools, c)?.name ?? c.headline) || namesDish(name, `${mainOf(tools, c)?.name ?? c.headline} ${c.restaurant.name}`));
+  let hits = cards.filter((c) => namesDish(name, mainOf(tools, c)?.name ?? c.headline) || namesDish(name, `${mainOf(tools, c)?.name ?? c.headline} ${c.restaurant.name}`));
+  // Integration (round 31, Steve): the dish named wins over a loose match. "The mini veg biryani" is not the Veg
+  // Biryani Half on screen when a Mini Veg Biryani exists: no card here, so the caller finds the dish by name.
+  const exact = hits.filter((c) => namesDishExactly(name, mainOf(tools, c)?.name ?? c.headline) || namesDishExactly(name, `${mainOf(tools, c)?.name ?? c.headline} ${c.restaurant.name}`));
+  if (exact.length) hits = exact;
+  else if (hits.length && tools.lookupDish(name, { openNow: true, limit: 5 }).some((h) => namesDishExactly(name, h.dish.name))) return undefined;
   if (prefer && hits.includes(prefer)) return prefer;
   return hits.length === 1 ? hits[0] : hits.length > 1 && DISH_FORMS.has(name) && prefer ? undefined : hits[0];
 }

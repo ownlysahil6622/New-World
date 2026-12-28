@@ -4,7 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { FORWARD_CHIP, OTHER_CHIP, closeReply, headCountEdit, isAffirm, moreChip, offerLine, orderRef, pastMention, placeRef, recoverReply, s24, sameButN, saysPayToo, variantSwap } from "../src/state.ts";
 import { newConversation } from "../src/guard.ts";
 import { parseRequest } from "../src/rules.ts";
@@ -117,7 +120,8 @@ test("#1 rival: 'wheat bun burger' searches, finds a whole-grain burger, and 'ye
   const r1 = await say("wheat bun burger");
   const d = orders.getDish(r1.options!.find((o) => o.optionId === r1.pick)!.dishes[0]!.dishId)!;
   assert.match(`${d.name} ${d.description}`, /wheat|multigrain|millet|whole ?grain/i);
-  assert.match(r1.text, /Would you like to order the .+, or shall I suggest something else\?$/);
+  // Round 31 (spec §6): the fixed round 29 offer is now a natural closing question, in turn.
+  assert.match(r1.text, /(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
   assert.equal(r1.suggestions?.[0], FORWARD_CHIP);
   const r2 = await say("yeah sure");
   assert.ok(r2.confirmation && r2.act?.kind === "order", r2.text);
@@ -149,8 +153,14 @@ test("#1 a yes never pays, and a yes with a bill open never reopens it", async (
   await say("masala dosa");
   const r = await say("yes");
   assert.equal(r.act?.kind, "order");
+  // Round 31 (decision 0028, spec §3.6): the bill comes with "Pay by UPI, like last time?"; the yes to that question
+  // sends the UPI request (the PIN is still typed by the customer). Any other yes never pays.
+  assert.match(r.text, /UPI/);
   const again = await say("yes");
-  assert.ok(!again.act || again.act.kind !== "pay", "a yes is never pay");
+  assert.equal(again.act?.kind, "pay");
+  assert.match(again.text, /PIN/);
+  const third = await say("yes");
+  assert.ok(!third.act, "a yes after that never pays or reopens");
 });
 
 test("#2 'same but 2' is two of the pick; 'no not masala, plain' is a plain dosa", async () => {
@@ -382,7 +392,10 @@ test("Guillermo: a second yes while a bill is open keeps that bill, never a new 
   await say("burger");
   const o = await say("Yes, open the bill");
   const name = billNames(orders, o);
-  for (const t of ["Yes, open the bill", "yes", "ok send it"]) {
+  // Round 31 (decision 0028): the first yes answers "Pay by UPI, like last time?" and sends the UPI request.
+  const p = await say("Yes, open the bill");
+  assert.equal(p.act?.kind, "pay", p.text);
+  for (const t of ["yes", "ok send it"]) {
     const r = await say(t);
     assert.ok(!r.options?.length, `${t}: no new cards (${r.text})`);
     assert.match(r.text, /bill.* is open|Still open/i, t);
@@ -485,9 +498,12 @@ test("review: an allergen said with 'from there' holds on the bill it opens", as
 test("review: an offer already said last turn is not shown or spoken again (empty question)", async () => {
   const { say } = await talk("cus_demo2");
   const r1 = await say("I want a burger");
-  assert.match(r1.offer?.question ?? "", /^Would you like to order/);
+  // Round 31 (spec §6): the offer's question is a natural closing question.
+  assert.match(r1.offer?.question ?? "", /^(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
   const r2 = await say("why this one");
   assert.equal(r2.offer?.optionId, r1.offer?.optionId);
-  assert.equal(r2.offer?.question, "");
+  // Round 31 (spec §6): the same question is never said twice in a row; at the order moment a different one may be.
+  assert.ok(r2.offer?.question === "" || r2.offer?.question === "Shall I send it home?", r2.offer?.question);
+  assert.notEqual(r2.offer?.question, r1.offer?.question);
   assert.doesNotMatch(`${r2.text} ${r2.spoken ?? ""}`, /Would you like to order/);
 });

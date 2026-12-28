@@ -121,7 +121,7 @@ export function TookSheet({
         </div>
       </fieldset>
       <fieldset className="setup__q">
-        <legend className="t-headline">Budget, all in</legend>
+        <legend className="t-headline">Budget, in total</legend>
         <div className="opts">
           {budgets.map((b) => (
             <label key={b} className="choice">

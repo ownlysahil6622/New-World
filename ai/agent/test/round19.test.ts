@@ -3,7 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, ChatFocus, Dish, OptionCard, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { detailsAsk, explainAsk, orderAsk, payIntent, pinSaid, refusesCurrent, wantsOnion } from "../src/voice.ts";
 import { rejectAsk, rejectRest } from "../src/convo.ts";
 
@@ -96,9 +99,9 @@ test("0008 #1 #3: details describe the pick on screen and keep the list; the bud
   assert.equal(d.options, undefined, "the list stays");
   assert.match(d.text, new RegExp(pick.name));
   assert.match(d.text, /\d of 4/);
-  assert.match(d.text, /all in/);
+  assert.match(d.text, /in total/); // round 31 (decision 0028): the total, said once
   const again = await say("Can you recommend me biryani under 200?");
-  for (const o of again.options ?? []) assert.ok(o.bill.itemTotalPaise <= 20000, `${o.headline} ₹${o.bill.itemTotalPaise / 100}`);
+  for (const o of again.options ?? []) assert.ok(o.bill.grandTotalPaise <= 20000, `${o.headline} ₹${o.bill.grandTotalPaise / 100} in total`);
 });
 
 test("0008 #2 #4, decision 0014: a named dish described, the order opens its bill, pay with A, a spoken PIN is refused", async () => {
@@ -112,8 +115,8 @@ test("0008 #2 #4, decision 0014: a named dish described, the order opens its bil
   const o = await say("Okay, can you help me place the order?");
   assert.equal(o.act?.kind, "order");
   assert.ok(o.confirmation, "the bill opens");
-  assert.match(o.text, /^Opening the bill for the Chickpea Kurma Biryani\./);
-  assert.ok(!/₹/.test(o.text), "the web adds the total");
+  // Round 31 (decision 0028): confirmed in one sentence first (dish, quantity, total, address), then the bill.
+  assert.match((o as any).confirmed31?.text ?? "", /^One Chickpea Kurma Biryani, ₹[\d,]+ in total, to your home in /);
   assert.ok(!/mood/.test(o.text));
   const p = await say("Select payment option as A");
   assert.deepEqual(p.act, { kind: "pay", app: "A" });
@@ -225,7 +228,7 @@ test("review: a named dish described while NOT on screen is what 'place the orde
   assert.ok(d.actions?.some((a) => a.open?.dishId), "a See it action opens the dish");
   const o = await say("Okay, can you help me place the order?");
   assert.equal(o.act?.kind, "order");
-  assert.match(o.text, /^Opening the bill for the Chickpea Kurma Biryani\./);
+  assert.match((o as any).confirmed31?.text ?? "", /^One Chickpea Kurma Biryani, ₹[\d,]+ in total/); // round 31: confirm first
   assert.ok(o.confirmation?.lines.some((l) => /chickpea kurma biryani/i.test(l.name)));
 });
 
@@ -234,7 +237,7 @@ test("review: 'the cheapest burger' leads with the cheapest, its ₹ from the ca
   await say("can you help me with a veg burger");
   const r = await say("Can you tell me the cheapest burger that you have?");
   const hero = r.options!.find((o) => o.optionId === r.pick) ?? r.options![0]!;
-  assert.match(r.text, /^The cheapest burger near you is the .+, ₹[\d,]+ all in\./);
+  assert.match(r.text, /^The cheapest burger near you is the .+, ₹[\d,]+ in total\./); // round 31: the total only
   assert.ok(r.text.includes(`₹${hero.bill.grandTotalPaise / 100}`) || r.text.includes(`₹${(hero.bill.grandTotalPaise / 100).toLocaleString("en-IN")}`), r.text);
   assert.ok(!/^Yes, \d+/.test(r.text));
   for (const o of r.options!) assert.ok(o.bill.grandTotalPaise >= hero.bill.grandTotalPaise);

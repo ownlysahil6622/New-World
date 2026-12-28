@@ -81,8 +81,8 @@ export interface ConversationState {
   /** Rules-mode memory for follow-ups like "less spicy". */
   lastRequest?: unknown;
   /**
-   * Round 29 (Carmack): the customer's budget is the whole bill ("under 150 all in", "total under 150 including
-   * delivery"). Otherwise a budget is the food price (decision 0025).
+   * Round 31 (decision 0028): a budget is the whole bill by default (undefined or true). false: the customer said
+   * "food price" / "item price", so it is checked against the food (item) total.
    */
   budgetAllIn?: boolean;
   /**
@@ -832,7 +832,12 @@ export const ALL_IN_WORDS = /\ball[- ]?in\b|\ball[- ]?inclusive\b|\binclusive\b|
 /** "food price", "item price", "just the food": the budget is the food price again (round 29, Carmack). */
 export const FOOD_PRICE_WORDS = /\b(?:food|item|items|menu|dish) (?:price|prices|cost|total|only)\b|\bjust (?:the )?food\b|\bonly (?:the )?food\b|\bwithout (?:delivery|fees|the fees|taxes)\b|\bexcluding (?:delivery|fees|taxes)\b|\bbefore (?:delivery|fees|taxes)\b/i;
 
-/** The bill amount a budget is checked against: the grand total for an all-in budget, else the food (item) total. */
+/** Round 31 (decision 0028): the budget is the whole bill unless the customer said "food price". */
+export function isAllIn(state: Pick<ConversationState, "budgetAllIn"> | undefined): boolean {
+  return state?.budgetAllIn !== false;
+}
+
+/** The bill amount a budget is checked against: the grand total (decision 0028), or the food total after "food price". */
 export function spendPaise(state: Pick<ConversationState, "budgetAllIn"> | undefined, b: { itemTotalPaise: number; grandTotalPaise: number }): number {
-  return state?.budgetAllIn ? b.grandTotalPaise : b.itemTotalPaise;
+  return isAllIn(state) ? b.grandTotalPaise : b.itemTotalPaise;
 }

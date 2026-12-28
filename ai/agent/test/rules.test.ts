@@ -1,7 +1,10 @@
 // Golden flows and hard rules in rules mode. No key, no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { parseRequest } from "../src/rules.ts";
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
 import type { AgentReply, OrdersService } from "@newworld/orders/types";
@@ -118,7 +121,7 @@ test("nothing fits: says so honestly, and the closest is one card", async () => 
   const res = await say(agent, "cus_demo", "dinner for 6 under 300");
   assert.equal(res.reply.options?.length, 1, res.reply.text);
   assert.match(res.reply.text, /Nothing fits .*under ₹300/);
-  assert.match(res.reply.text, /closest is .*₹[\d,]+ all in/, "says why and offers the nearest real option");
+  assert.match(res.reply.text, /closest is .*₹[\d,]+ in total/, "says why and offers the nearest real option"); // round 31: totals
 });
 
 test("parser: budget, people, spice, diet, usual, light", () => {

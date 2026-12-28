@@ -3,7 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { capSpoken, plainError } from "../src/r23b.ts";
 import { reorderAsk } from "../src/reorder.ts";
 import { compareAsk } from "../src/compare.ts";
@@ -70,7 +73,8 @@ test("§4 order that again: that order, fresh quote, bill open", async () => {
   const r = await say("order that again");
   assert.equal(r.act?.kind, "order");
   assert.ok(r.confirmation);
-  assert.match(r.text, /today's prices/);
+  // Round 31 (decision 0028): the reorder is confirmed in one sentence with today's total, then the bill opens.
+  assert.match((r as any).confirmed31?.text ?? "", /, ₹[\d,]+ in total, to your home in /);
 });
 
 test("§4 same as last time but for 4: servings from serves, shown first", async () => {
@@ -128,7 +132,8 @@ test("§7 pay: app preselected, one recap line, no browse chips, spoken short", 
   const r = await say("pay with app B");
   assert.equal(r.act?.kind, "pay");
   assert.equal((r.act as { app?: string }).app, "B");
-  assert.match(r.text, /all in/);
+  // Round 31 (decision 0028, spec §3.7): after the pay request, what happens next and when, from the bill.
+  assert.match(r.text, /^I've sent the request to UPI app B\b.*about \d+ minutes/);
   assert.ok(!(r.suggestions ?? []).some((s) => /show|milder|why this/i.test(s)));
   assert.ok((r.spoken ?? "").split(/\s+/).length <= 18);
   const g = await (await talk("cus_demo2")).say("pay with gpay");
@@ -138,9 +143,9 @@ test("§7 pay: app preselected, one recap line, no browse chips, spoken short", 
 test("§7 cash: UPI only; boilerplate once per conversation", async () => {
   const { say } = await talk("cus_demo2");
   const a = await say("biryani");
-  assert.match(a.text, /all in\)/); // Round 29: the fee promise is folded into the price
+  assert.match(a.text, /₹[\d,]+ in total/); // Round 31 (decision 0028): the total only, once
   const b = await say("pizza");
-  assert.doesNotMatch(b.text, /every fee is included|all in\)/);
+  assert.doesNotMatch(b.text, /every fee is included|all in/);
   const c = await say("can I pay cash on delivery?");
   assert.match(c.text, /UPI only/);
 });

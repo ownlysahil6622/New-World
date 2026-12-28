@@ -6,7 +6,10 @@ import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { understand } from "../src/language/understand.ts";
 import { capToBudget, languageContext } from "../src/rules.ts";
 import { GuardedTools, newConversation } from "../src/guard.ts";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
 
 const orders = createFakeOrdersService();
@@ -42,8 +45,10 @@ test("budget: every way of saying a ceiling is a hard cap on the grand total", a
     const r = understand(t, 2, demo);
     assert.ok(r.budgetPaise, `${t} -> no budget`);
   }
-  const r = await ask("cus_demo", "north indian for me, 300 se upar nahi");
-  for (const o of r.options ?? []) assert.ok(o.bill.itemTotalPaise <= 30_000, `${o.headline} ${o.bill.itemTotalPaise}`);
+  // Round 31 (decision 0028): the cap is the whole bill; at ₹300 nothing fits in this catalogue (closest ₹461), so ₹500.
+  const r = await ask("cus_demo", "north indian for me, 500 se upar nahi");
+  assert.ok(!r.closest, r.text);
+  for (const o of r.options ?? []) assert.ok(o.bill.grandTotalPaise <= 50_000, `${o.headline} ${o.bill.grandTotalPaise}`);
 });
 
 test("speed: 'in 20 min', 'ek ghante mein', 'jaldi' rank by ETA and keep to the fastest kitchens", async () => {

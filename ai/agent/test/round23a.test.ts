@@ -3,7 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { breadQty, maxServings, splitLines, tableFills, tooManyOfOne } from "../src/portion.ts";
 import { parseRequest } from "../src/rules.ts";
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
@@ -74,7 +77,7 @@ test("state: ask when unsure; never an unrelated confident pick", async () => {
   assert.ok(!m!.options?.length);
   assert.match(m!.text, /\?/);
   const [, pp] = await say("cus_demo2", "dinner for 4 under 1500, two of us are veg", "what does that come to per person?");
-  assert.match(pp!.text, /all in for 4/);
+  assert.match(pp!.text, /in total for 4/); // round 31 (decision 0028): "in total"
   assert.doesNotMatch(pp!.text, /My pick/);
 });
 

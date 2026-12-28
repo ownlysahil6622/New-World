@@ -3,7 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, Dish, OptionCard, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { ackFor, composeWhy, rejectAsk, searchAsk, whyAsk, type Marker } from "../src/convo.ts";
 import { parseRequest } from "../src/rules.ts";
 
@@ -135,8 +138,9 @@ test("0007 biryani: the budget is acknowledged, and 'why this dish' answers why 
   const { say, main } = await talk();
   await say("Okay, let's restart. Help me get a biryani.");
   const b = await say("My budget is under 200.");
-  assert.match(b.text, /^Under ₹200, then\. /);
-  assert.ok(b.options!.every((o) => o.bill.itemTotalPaise <= 20000));
+  // Round 31 (decision 0028): the budget is said back as a total ("under ₹200 in total") and holds on the whole bill.
+  assert.match(b.text, /\bunder ₹200 in total\b/i);
+  assert.ok(b.options!.every((o) => o.bill.grandTotalPaise <= 20000));
   const hero = main(b.options![0]!);
   const w = await say("Why are you recommending me this dish?");
   assert.doesNotMatch(w.text, /^Still on/);
@@ -207,7 +211,7 @@ test("review: a budget is spoken '200 rupees', and a second refusal says 'alread
   const { say, main } = await talk();
   await say("Help me get a biryani");
   const b = await say("My budget is under 200");
-  assert.match(b.spoken ?? "", /^Under 200 rupees, then\. /);
+  assert.match(b.spoken ?? "", /\bunder two hundred in total\b/i); // round 31: prices said as words, the total
   await say("I would like to have a burger today");
   await say("I don't want Kanda Bhaji burger. Can you recommend me more?");
   const no2 = await say("I don't want Kanda Bhaji burger. Recommend me other.");

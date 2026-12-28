@@ -4,7 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, ChatBillContext, Dish, OptionCard, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { chainIn, goAhead, historyAsk, isMoreSame, isOfferAsk, isOpenStart, isOrderWhy, isPlaceAsk, isUnfinished, likesPick, othersYes, priceAsk, sortAsk, timeLimit } from "../src/ask20.ts";
 import { payIntent } from "../src/voice.ts";
 import { rejectAsk } from "../src/convo.ts";
@@ -153,12 +156,17 @@ test("more of the same, a counted list with ratings, and yes to 'the other 4'", 
   assert.match(y.text, /^The other 4: .*rated \d\.\d/);
 });
 
-test("open start: category chips with counts; a chip gives the normal answer", async () => {
+// Round 31 (decision 0028 #4): with nothing known, the open start is the either-or ("Something light, or properly
+// filling?"), not the category chips; two questions at most, then a pick. A food said goes straight to it.
+test("open start: the either-or, two questions at most, then a pick; a food said gives the normal answer", async () => {
   const { say, main } = await talk();
-  const r = await say("What should I eat today?");
-  assert.ok(r.ask && r.ask.options.length >= 4 && r.ask.options.length <= 6);
-  for (const o of r.ask!.options) assert.match(o.label, /^\S.* · \d+$/);
-  const b = await say(r.ask!.options.find((o) => o.text === "burger")?.text ?? "burger");
+  const v = await say("What should I eat today?");
+  assert.match(v.text, /^Something light, or properly filling\?$/);
+  const w = await say("filling");
+  assert.match(w.text, /Rice, or something with bread\?$/);
+  const x = await say("rice");
+  assert.ok(x.options?.length && x.pick, x.text);
+  const b = await say("burger");
   assert.match(main(b.options![0]!).name, /burger/i);
 });
 
@@ -226,13 +234,14 @@ test("Sahil's live test: liking the pick offers the bill, 'we can go to order' o
   assert.ok(n.options?.length, n.text);
   assert.ok(n.options!.every((o) => !/tikki chole/i.test(main(o).name)));
   const love = await say("Oh, I love it. Let's continue.");
-  assert.match(love.text, /^Great choice\. Would you like to order the /);
+  // Round 31 (spec §6): a natural closing question that still names the dish.
+  assert.match(love.text, /^Great choice\. Shall I get the /);
   assert.equal(love.act, undefined);
   const o = await say("No, I like Bun Tikki burger. We can go to order.");
   assert.equal(o.act?.kind, "order");
   assert.match(orders.getDish(o.confirmation!.lines[0]!.dishId)!.name, /Bun Tikki/);
   const d = await say("how much is delivery?");
-  assert.match(d.text, /^Delivery is ₹\d+\. Your bill: .* ₹\d+ all in/);
+  assert.match(d.text, /^Delivery is ₹\d+\. Your bill: .* ₹\d+ in total/); // round 31: the total only
   for (const t of ["Okay, let's pay", "No, let's pay"]) {
     const p = await say(t);
     assert.equal(p.act?.kind, "pay", `${t}: ${p.text}`);
