@@ -15,10 +15,10 @@ import { nameOf, promiseLine, type DismissVia } from "./results";
 import { promiseSaidIn } from "./promise";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
-import { hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
+import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
 import { otherPicksLabel, showMoreLabel } from "./counts";
 import { GREETING_ASK, greeting, greetingHello } from "./greeting";
-import { orderThisTarget, shownCount, voicedLine } from "./threecards";
+import { shownCount, tappedTarget, voicedLine } from "./threecards";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -1950,27 +1950,26 @@ export default function Chat() {
       return void send({ type: "tweak", tweak: c.tweak }, c.label);
     }
     if (c.action) return runReplyAction(c.action, c.label);
-    // Round 30: "Order this" orders the top pick (or the card tapped since the answer came), here and now.
+    // Round 30: "Order this" after a card was tapped orders that card, here and now (else the agent's offer).
     if (orderThisChip(c)) return;
     // Round 20: a category chip ("Burgers · 90") echoes its name, not the count.
     void send({ type: "text", text: c.text ?? c.label }, categoryOf(c.label).name);
   }
   /**
-   * Round 30: an "Order this" chip under an answer orders its top pick (or the card tapped since), exactly as that
-   * card's Order tap does. Anything since the list (a dish answer, a close, a pointed card) leaves it to the agent.
+   * Round 30 (review): an "Order this" chip after the customer tapped a card of this answer orders that card,
+   * exactly as its Order tap. Nothing tapped, or anything since the list (a dish answer, a close, a pointed card,
+   * a bill): the agent decides from its offer.
    */
   function orderThisChip(c: Chip): boolean {
     const t = (c.text ?? c.label).toLowerCase().replace(/[.!?।,]/g, "").replace(/\s+/g, " ").trim();
-    if (!ORDER_THIS.test(t) || !live || explore || busy) return false;
+    if (!ORDER_THIS.test(t) || !live || explore || busy || !tappedRef.current) return false;
     const list = msgsRef.current;
     const at = list.findIndex((m) => m.id === live.id);
     if (at < 0 || list.slice(at + 1).some((m) => m.kind === "dish" || m.kind === "close" || m.kind === "mention" || m.kind === "confirm")) return false;
     const lists = liveLists();
     if (lists.some((m) => m.chosenId)) return false;
-    const offered = list.find((m): m is OptionsMsg => m.kind === "options" && !!m.offerId);
-    if (offered && !lists.some((m) => m.id === offered.id)) return false;
     const open = lists.flatMap((m) => visibleCards(m).filter((x) => x.optionId !== m.soldOutId).map((x) => ({ m, c: x })));
-    const id = orderThisTarget(open.map(({ c: x }) => x.optionId), tappedRef.current ?? undefined, offered?.offerId);
+    const id = tappedTarget(open.map(({ c: x }) => x.optionId), tappedRef.current);
     const hit = open.find(({ c: x }) => x.optionId === id);
     if (!hit) return false;
     setTrust(null);
@@ -2575,10 +2574,14 @@ export default function Chat() {
       const orderThis = ORDER_THIS.test(bare);
       // Round 19: a dish answer, close or mention since the list is what "this" means: the agent decides (its act).
       const focusSince = list.slice(cardAt + 1).some((m) => m.kind === "dish" || m.kind === "close" || m.kind === "mention");
-      if ((yes && (sheetCard || open.length === 1)) || (orderThis && (sheetCard || (open[0] && !focusSince)))) {
-        // Round 30: the top pick, unless another card of this answer was tapped since it arrived.
-        const pickId = orderThisTarget(open.map(({ c }) => c.optionId), tappedRef.current ?? undefined, lastCard.offerId);
-        const hit = sheetCard ?? open.find(({ c }) => c.optionId === pickId) ?? open[0]!;
+      // Round 30 (review): a bare yes / "order this" / "haan" orders on the screen only the card the customer is
+      // on (its sheet open, or tapped since the answer came), exactly as its Order tap. Otherwise the agent
+      // decides from its own offer, so "yes" and the "Order this" chip always open the same dish, and with no
+      // offer ("this or that?") a yes is never guessed onto a card.
+      const tappedId = focusSince ? undefined : tappedTarget(open.map(({ c }) => c.optionId), tappedRef.current);
+      const tappedHit = tappedId ? open.find(({ c }) => c.optionId === tappedId) : undefined;
+      if ((yes || orderThis) && (sheetCard || tappedHit)) {
+        const hit = (sheetCard ?? tappedHit)!;
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
         setTrust(null);
@@ -2600,7 +2603,9 @@ export default function Chat() {
         voice.clear();
         return openTrust(named[0]!.m.id, named[0]!.c);
       }
-      if (yes) {
+      // Round 30 (review): with an offer on the table a yes is the agent's (it orders what it offered); with none
+      // ("this or that?") it is never guessed onto a card.
+      if (yes && !lists.some((m) => m.offerId)) {
         push({ kind: "you", text: t, state: "sent" }, { kind: "agent", text: "Which one? Say “the first one”, or tap Order on it." });
         voice.clear();
         return;
@@ -2627,7 +2632,7 @@ export default function Chat() {
     if (r.offline) return setPending({ text: r.text, why: "offline", tries: 0 });
     // Round 30 (Sahil): a short "Pay." often comes back with low confidence. With a bill open it is never asked
     // back ("Did you say…?"): it only opens the UPI sheet, and the PIN is still typed.
-    if (payIntent(r.text) && actContext().bill) return handleWords(r.text, true);
+    if (barePay(r.text) && actContext().bill) return handleWords(r.text, true);
     if (r.confidence !== undefined && r.confidence < LOW_CONFIDENCE) {
       lowTries.current += 1;
       return setPending({ text: r.text, why: "low", tries: lowTries.current });

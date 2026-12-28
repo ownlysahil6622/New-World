@@ -39,11 +39,10 @@ export function voicedLine(spoken: string | undefined, line: string, otherNames:
 }
 
 /**
- * "Order this" (chip, typed or said) orders the top pick, unless the customer tapped another card of this
- * answer since it arrived (opened its details or made it the main pick): then that card.
+ * Round 30 (review): "Order this", "yes" or "haan" means the card the customer tapped since this answer arrived
+ * (opened its details or made it the main pick), ordered on the screen exactly as its Order tap. Nothing tapped:
+ * undefined, and the agent decides from its own offer (or asks, when it made none).
  */
-export function orderThisTarget(cardIds: readonly string[], tapped?: string, offered?: string): string | undefined {
-  if (tapped && cardIds.includes(tapped)) return tapped;
-  if (offered && cardIds.includes(offered)) return offered;
-  return cardIds[0];
+export function tappedTarget(cardIds: readonly string[], tapped?: string | null): string | undefined {
+  return tapped && cardIds.includes(tapped) ? tapped : undefined;
 }
