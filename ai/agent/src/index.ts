@@ -9,6 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
 import { post31, pre31, type Pre31 } from "./r31talk.ts";
+import { post32, pre32 } from "./r32.ts";
 import { base30, basePicks, billBreaks, changeOffer, noteBase, noWords as noWordsOf, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
@@ -784,7 +785,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // Round 31 (B): the spec's situations and the vague ask, before anything reads the words as a yes or a search.
       if (!isInjection(said)) {
         try {
-          p31 = pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
+          // Round 32 (decision 0029): stages, shown-dishes memory, thinking and "is it spicy?" (r32.ts), first.
+          const billCard = vs.bill?.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
+          p31 = (phoneOnly ? undefined : pre32(ctx, said, { billOpen: !!vs.bill, billCard, focusId, now: now() })) ?? pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
           if (p31?.rewrite) {
             raw = said = p31.rewrite;
             inp = { ...inp, text: raw };
@@ -1820,6 +1823,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         reply = post31(ctx, reply, { said: text25, modelWords: writer === "model" || engine === "llm" });
       } catch (e) {
         askFault("post31", e);
+      }
+      try {
+        reply = post32(ctx, reply, { said: text25 });
+      } catch (e) {
+        askFault("post32", e);
       }
     }
     // Round 24 (0019 #10): the "Show 3 more" chip names the food the thread is on.

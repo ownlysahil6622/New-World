@@ -21,6 +21,7 @@ import { base30, basePicks, readBase, type BaseNote } from "./r30base.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 import { currentCard, refusesCurrent } from "./voice.ts";
+import { word } from "./r32words.ts";
 
 // ---------------------------------------------------------------------------
 // State (plain JSON, saved with the conversation)
@@ -38,7 +39,7 @@ export interface S31 {
   /** "What do you feel like: hot, cold, crunchy or cheesy?" was asked on this turn. */
   feelTurn?: number;
   /** The vague-ask questions: which step was asked, on which turn, and the answers so far. */
-  vague?: { step: 1 | 2; turn: number; light?: boolean; veg?: boolean; meal?: string };
+  vague?: { step: 1 | 2; turn: number; light?: boolean; veg?: boolean; meal?: string; cheap?: boolean };
   /** Reply language: Hinglish once the customer writes it; back to English when they do. */
   lang?: "en" | "hi";
   /** In a hurry: the turn it was said (fewer turns from then on). */
@@ -174,13 +175,17 @@ export function feelSearch(raw: string): string | undefined {
 
 /** The vague start: nothing known yet ("I'm hungry but I don't know what to eat", "kuch accha sa khana hai"). */
 export function vagueStart(raw: string): boolean {
-  const t = words20(raw);
+  let t = words20(raw);
   if (t.split(" ").length > 16) return false;
+  // Round 32 (live bug 3): "zyada mehenga nahi", "not too expensive", "sasta sa" are a soft limit, still vague.
+  const t0 = t;
+  t = t.replace(/\b(?:(?:zyada|jyada|bahut|too|very|that) )?(?:mehenga|mehnga|mahanga|expensive|costly|pricey)(?: (?:nahi|nahin|na ho|mat|not))?\b|\b(?:not|nothing) (?:too |very |that )?(?:expensive|costly|pricey)\b|\bsasta(?: sa)?\b|\b(?:bhai|yaar|bro|boss|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (t !== t0 && !t) return false;
   const vague = /\b(?:hungry|bhook|bhukh|starving|don ?t know what to (?:eat|order|have|get)|dont know what to (?:eat|order|have|get)|no idea what to (?:eat|order)|can ?t decide|cant decide|what should i (?:eat|order|have|get)|kuch (?:accha|achha|acha|badhiya|tasty|mast)(?: sa| si)? (?:khana|khilao|batao|chahiye|order)|kuch khana (?:hai|chahiye)|kya (?:khau|khaun|khaye|khayen|order karu|order karun)|suggest (?:me )?something|surprise me with something|feed me)\b/.test(t);
   if (!vague) return false;
   // A meal named keeps round 30's kinds of food; a mood, a limit or a food word is specific enough for picks.
   if (/\b(?:breakfast|lunch|dinner|brunch|snack|snacks|nashta|nasta|supper|dessert|else|other|another|same|usual|again|light\w*|halka|quick|fast|comfort|sweet|spic\w*|mild|healthy|filling|cheap\w*|under|below|budget|rated|veg|vegan|jain|non veg|nonveg|protein|without|except|no|not|nahi)\b|\d/.test(t.replace(/\b(?:don ?t|dont|do not|no idea|can ?t|cant)\b/g, " "))) return false;
-  const r = parseRequest(raw, "medium" as never);
+  const r = parseRequest(t, "medium" as never);
   return !(r.keywords.length || r.dishForms?.length || r.kindAsk || r.named?.length || r.exact?.length || r.people || r.budgetPaise);
 }
 
@@ -634,16 +639,19 @@ function vagueTurn(ctx: PlanContext, said: string): Pre31 | undefined {
     const weight = v.light === true ? "something light" : v.light === false ? "something filling" : "something";
     const base = rb === "rice" ? " with rice" : rb === "bread" ? (v.light ? " with roti" : " with naan") : "";
     const diet = veg === true ? "veg " : veg === false ? "non veg " : "";
-    return { rewrite: `${diet}${weight}${base}`.trim() };
+    return { rewrite: `${v.cheap ? "cheap " : ""}${diet}${weight}${base}`.trim() };
   }
   if (!vagueStart(said)) return undefined;
   // First question: light or filling; in Hinglish with no diet known, veg or non-veg (spec example 19).
+  // Round 32: "zyada mehenga nahi" is kept as a soft limit for the pick (the cheaper ones first).
+  const cheap = /\b(?:mehenga|mehnga|mahanga|expensive|costly|pricey|sasta)\b/.test(words20(said));
   if (hi && !vegKnown()) {
-    s.vague = { step: 1, turn };
+    s.vague = { step: 1, turn, ...(cheap ? { cheap } : {}) };
     return { reply: say(ctx, "Bilkul. Veg or non-veg?", "Bilkul. Veg ya non-veg?", { ask: { question: "Veg ya non-veg?", options: [{ label: "Veg", text: "veg" }, { label: "Non-veg", text: "non veg" }] }, suggestions: ["Veg", "Non-veg"] }) };
   }
-  s.vague = { step: 1, turn };
-  return { reply: say(ctx, "Something light, or properly filling?", "Bilkul. Kuch halka, ya pet bhar ke?", { ask: { question: "Something light, or properly filling?", options: [{ label: hi ? "Halka" : "Light", text: "light" }, { label: hi ? "Pet bhar ke" : "Filling", text: "filling" }] }, suggestions: hi ? ["Halka", "Pet bhar ke"] : ["Light", "Filling"] }) };
+  s.vague = { step: 1, turn, ...(cheap ? { cheap } : {}) };
+  const q1 = word(state, "lightOrFull", hi);
+  return { reply: { text: q1, spoken: spokenOf(q1), ask: { question: q1, options: [{ label: hi ? "Halka" : "Light", text: "light" }, { label: hi ? "Pet bhar ke" : "Filling", text: "filling" }] }, suggestions: hi ? ["Halka", "Pet bhar ke"] : ["Light", "Filling"] } };
 }
 
 // ---------------------------------------------------------------------------
@@ -834,3 +842,7 @@ export function post31(ctx: PlanContext, reply: AgentReply, o: Post31Opts): Agen
   if (text === reply.text && spoken === reply.spoken && offer === reply.offer) return reply;
   return { ...reply, text, ...(spoken !== undefined ? { spoken } : {}), ...(offer ? { offer } : {}) };
 }
+
+/** Round 32 (r32.ts) reads the dish on screen and describes it the same way. */
+export const describe31 = describe;
+export const pickCard31 = pickCard;
