@@ -45,6 +45,8 @@ export interface S31 {
   hurry?: number;
   /** Ordering for someone else: who, and whether their address and phone were given. */
   recipient?: { who: string; asked: number; got?: boolean; meal?: string; name?: string };
+  /** "I can only deliver to your saved address for now. Shall I still order?" asked: the turn, and the food said. */
+  onlyHome?: { turn: number; food?: string };
   /** The recipient form goes with this turn's reply (needs: "recipient"). */
   formTurn?: number;
   /** Upset: the turn we apologised (once). */
@@ -273,10 +275,8 @@ export function pre31(ctx: PlanContext, said: string, o: Pre31Opts): Pre31 | und
   // The web's recipient form was filled: "I've added Asha's address and phone." (the details stay on the phone).
   const added = recipientAdded(said);
   if (added) {
-    (state as ConversationState & { deliverTo?: "someone_else"; recipientName?: string }).deliverTo = "someone_else";
-    if (added.name) (state as ConversationState & { recipientName?: string }).recipientName = added.name;
-    s.recipient = { ...(s.recipient ?? { who: "them", asked: turn }), ...(added.name ? { name: added.name } : {}) };
-    return recipientGot(ctx, s);
+    // Delivery elsewhere is cut this round: the saved address only.
+    return { reply: say(ctx, "I can only deliver to your saved address for now.", "Abhi main sirf aapke saved address pe hi deliver kar sakta hoon.", { suggestions: ["Something light", "Biryani", "Thali"] }) };
   }
   if (o.billOpen || o.phoneOnly) return undefined;
 
@@ -325,21 +325,31 @@ export function pre31(ctx: PlanContext, said: string, o: Pre31Opts): Pre31 | und
     if (/\b(?:hot|something|food|now|eat|garam|haan|yes)\b/.test(t) && !parseRequest(said, tools.customer.tasteProfile.spiceLevel).keywords.length) return { rewrite: "comfort food" };
   }
 
-  // Ordering for someone else: their address and phone, never the customer's own.
+  // Ordering for someone else: cut this round (Steve, integration). Said honestly; the order goes on to the saved
+  // address only after a yes. Nothing confirms "to their address" and the recipient form never opens.
+  if (s.onlyHome && s.onlyHome.turn === turn - 1) {
+    const prev = s.onlyHome;
+    s.onlyHome = undefined;
+    if (isAffirm(said)) {
+      if (prev.food) return { rewrite: prev.food };
+      return { reply: say(ctx, "Great. What would you like?", "Badhiya. Kya mangwayein?", { suggestions: ["Something light", "Biryani", "Thali"] }) };
+    }
+  }
   const who = someoneElse(said);
   if (who) {
-    (state as ConversationState & { deliverTo?: "someone_else" }).deliverTo = "someone_else";
+    const st0 = state as ConversationState & { deliverTo?: unknown; recipientName?: string };
+    st0.deliverTo = undefined;
+    st0.recipientName = undefined;
+    s.recipient = undefined;
+    s.formTurn = undefined;
     const req = parseRequest(said, tools.customer.tasteProfile.spiceLevel);
-    s.recipient = { who, asked: turn, ...(req.meal ? { meal: req.meal } : {}) };
-    // Food, diet or limits said too ("order for my mom, she is veg, no dairy"): the search goes on, and the form opens
-    // with it (post31 adds needs: "recipient"), so nothing they said is lost.
     const a = parseAsk(said, {}).ask;
-    if (req.keywords.length || req.dishForms?.length || req.diet || req.allergens.length || req.budgetPaise || req.light || req.spice || a.diet || a.dish?.length || /\b(?:veg|vegetarian|jain|vegan|allerg\w*|no |without|mild|spicy|light|under)\b/.test(t)) {
-      s.formTurn = turn;
-      return undefined;
-    }
-    const yours = who === "them" ? "their" : `your ${who}'s`;
-    return { reply: say(ctx, `Lovely. Can you add ${yours} address and phone number in the form?`, `Zaroor. ${who === "them" ? "Unka" : `Aapke ${who} ka`} address aur phone number form mein daal denge?`, { needs: "recipient", suggestions: ["Something light", "Biryani", "Thali"] }) };
+    const hasFood = !!(req.keywords.length || req.dishForms?.length || a.dish?.length || req.diet || req.budgetPaise || req.light || req.spice);
+    const food = hasFood ? said.replace(/\b(?:send|deliver|order|get|bhej\w*|mangwa\w*)?\s*(?:it\s+)?(?:for|to)\s+(?:my|our)\s+[a-z]+(?:'s)?(?:\s+(?:place|house|home|address|ghar))?/gi, " ").replace(/\b(?:mere|meri|mera)\s+[a-z]+\s+(?:ke liye|ko)\b/gi, " ").replace(/\s{2,}/g, " ").trim() : undefined;
+    s.onlyHome = { turn, ...(food ? { food } : {}) };
+    const addr = tools.customer.address;
+    const where = addr?.label ? `${/^(?:home|office|work)$/i.test(addr.label) ? `your ${addr.label.toLowerCase()}` : addr.label}${addr.area ? ` in ${addr.area}` : ""}` : "your saved address";
+    return { reply: say(ctx, `I can only deliver to your saved address for now. Shall I still order, to ${where}?`, `Abhi main sirf aapke saved address pe hi deliver kar sakta hoon. Phir bhi wahin mangwa doon?`, { suggestions: ["Yes", "No"] }) };
   }
 
   // In a hurry with nothing else said: fewer turns ("Quick one, then. Veg or non-veg?").

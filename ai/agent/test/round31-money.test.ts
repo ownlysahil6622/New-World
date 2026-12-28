@@ -191,7 +191,14 @@ test("nothing fits both: one of each side, in totals, and 'Which matters more, r
   assert.equal(r.options?.length, 2);
   const cheap = r.options[1];
   assert.ok(cheap.bill.grandTotalPaise <= 13000);
-  const c = await say("price");
+  // Integration (Carmack): "price" shows that one and asks; only a yes orders it. A question is answered first.
+  const qa = await say("is the cheaper one spicy?");
+  assert.match(qa.text, /Which matters more, rating or price\?$/);
+  assert.equal(qa.confirmation, undefined);
+  const p = await say("price");
+  assert.equal(p.pick, cheap.optionId, p.text);
+  assert.equal(p.confirm, undefined);
+  const c = await say("yes");
   assert.equal(c.confirm?.optionId, cheap.optionId, c.text);
 });
 

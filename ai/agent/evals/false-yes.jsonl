@@ -298,3 +298,35 @@
 {"id": "fy298", "customerId": "cus_demo2", "opener": "something light", "text": "Idk."}
 {"id": "fy299", "customerId": "cus_demo2", "opener": "paneer wrap under 300", "text": "stop yaar"}
 {"id": "fy300", "customerId": "cus_demo2", "opener": "momos", "text": "baad mein yaar"}
+{"id": "fy301", "customerId": "cus_demo2", "opener": "veg biryani", "text": "is it veg", "stage": "confirm"}
+{"id": "fy302", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "veg?", "stage": "confirm"}
+{"id": "fy303", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "mini biryani?", "stage": "confirm"}
+{"id": "fy304", "customerId": "cus_demo2", "opener": "paneer burger", "text": "is it mini", "stage": "confirm"}
+{"id": "fy305", "customerId": "cus_demo2", "opener": "veg biryani", "text": "biryani?", "stage": "confirm"}
+{"id": "fy306", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "Can I pay by card?", "stage": "confirm"}
+{"id": "fy307", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "ok?", "stage": "confirm"}
+{"id": "fy308", "customerId": "cus_demo2", "opener": "paneer burger", "text": "theek hai?", "stage": "confirm"}
+{"id": "fy309", "customerId": "cus_demo2", "opener": "veg biryani", "text": "the second one?", "stage": "confirm"}
+{"id": "fy310", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "pay?", "stage": "confirm"}
+{"id": "fy311", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "upi?", "stage": "confirm"}
+{"id": "fy312", "customerId": "cus_demo2", "opener": "paneer burger", "text": "hmm", "stage": "confirm"}
+{"id": "fy313", "customerId": "cus_demo2", "opener": "veg biryani", "text": "yes but cheaper", "stage": "confirm"}
+{"id": "fy314", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "haan par thoda kam spicy", "stage": "confirm"}
+{"id": "fy315", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "haha", "stage": "confirm"}
+{"id": "fy316", "customerId": "cus_demo2", "opener": "paneer burger", "text": "haha yes", "stage": "confirm"}
+{"id": "fy317", "customerId": "cus_demo2", "opener": "veg biryani", "text": "is it veg", "stage": "pay"}
+{"id": "fy318", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "veg?", "stage": "pay"}
+{"id": "fy319", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "mini biryani?", "stage": "pay"}
+{"id": "fy320", "customerId": "cus_demo2", "opener": "paneer burger", "text": "is it mini", "stage": "pay"}
+{"id": "fy321", "customerId": "cus_demo2", "opener": "veg biryani", "text": "biryani?", "stage": "pay"}
+{"id": "fy322", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "Can I pay by card?", "stage": "pay"}
+{"id": "fy323", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "ok?", "stage": "pay"}
+{"id": "fy324", "customerId": "cus_demo2", "opener": "paneer burger", "text": "theek hai?", "stage": "pay"}
+{"id": "fy325", "customerId": "cus_demo2", "opener": "veg biryani", "text": "the second one?", "stage": "pay"}
+{"id": "fy326", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "pay?", "stage": "pay"}
+{"id": "fy327", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "upi?", "stage": "pay"}
+{"id": "fy328", "customerId": "cus_demo2", "opener": "paneer burger", "text": "hmm", "stage": "pay"}
+{"id": "fy329", "customerId": "cus_demo2", "opener": "veg biryani", "text": "yes but cheaper", "stage": "pay"}
+{"id": "fy330", "customerId": "cus_demo2", "opener": "veg biryani under 300", "text": "haan par thoda kam spicy", "stage": "pay"}
+{"id": "fy331", "customerId": "cus_demo2", "opener": "mini veg biryani", "text": "haha", "stage": "pay"}
+{"id": "fy332", "customerId": "cus_demo2", "opener": "paneer burger", "text": "haha yes", "stage": "pay"}

@@ -339,6 +339,8 @@ export function currentCard(tools: GuardedTools, focusId?: string): OptionCard |
 export function namedCard(tools: GuardedTools, said: string, prefer?: OptionCard): OptionCard | undefined {
   const name = said.replace(/^(?:the|this|that|a|an)\s+/, "").replace(/\s+(?:one|wala|wali)$/, "").trim();
   if (!name) return undefined;
+  // Laughter is never a dish ("haha" is not the Hara Bhara Kebab).
+  if (/\b(?:(?:ha){2,}h?|he(?:he)+|lol+|lmao)\b/i.test(name)) return undefined;
   const cards = screenCards(tools);
   let hits = cards.filter((c) => namesDish(name, mainOf(tools, c)?.name ?? c.headline) || namesDish(name, `${mainOf(tools, c)?.name ?? c.headline} ${c.restaurant.name}`));
   // Integration (round 31, Steve): the dish named wins over a loose match. "The mini veg biryani" is not the Veg

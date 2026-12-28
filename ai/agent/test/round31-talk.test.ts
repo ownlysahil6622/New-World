@@ -167,18 +167,16 @@ test("example 11: allergy and a named dish: what the menu does and doesn't confi
   assert.match(b[1].text, /Please check with the restaurant before you order\.$/);
 });
 
-test("example 14: for someone else: the recipient form, never the customer's address; the web's line goes on", async () => {
-  const { out, state } = await E.chat("cus_demo2", "send lunch to my dad", "I've added their address and phone.", "veg thali");
-  assert.equal(out[0].needs, "recipient");
-  assert.match(out[0].text, /your dad's address and phone number/);
-  assert.doesNotMatch(out[0].text, /Koramangala|Demo address/);
-  assert.equal(state.deliverTo, "someone_else");
-  assert.match(out[1].text, /not your address/);
-  assert.ok(out[2].options?.length, out[2].text);
-  // Food said with it: the search goes on and the form opens with the cards.
-  const { out: f, state: s2 } = await E.chat("cus_demo2", "order a veg thali for my mom");
-  assert.ok(f[0].options?.length && f[0].needs === "recipient", f[0].text);
-  assert.equal(s2.deliverTo, "someone_else");
+test("example 14: for someone else: cut this round (Steve): the saved address only, said honestly; a yes goes on", async () => {
+  const { out, state } = await E.chat("cus_demo2", "send lunch to my dad", "yes");
+  assert.equal(out[0].needs, undefined);
+  assert.match(out[0].text, /^I can only deliver to your saved address for now\./);
+  assert.equal(state.deliverTo, undefined);
+  assert.ok(!/their address|dad's address/.test(out[1].text), out[1].text);
+  // Food said with it: after the yes, that food is searched (to the saved address).
+  const { out: f } = await E.chat("cus_demo2", "order a veg thali for my mom", "yes");
+  assert.equal(f[0].needs, undefined);
+  assert.ok(f[1].options?.length && f[1].options.some((o: any) => /thali/i.test(o.dishes.map((d: any) => d.name).join(" "))), f[1].text);
 });
 
 test("example 15: the menu lacks the detail: never a guess", async () => {

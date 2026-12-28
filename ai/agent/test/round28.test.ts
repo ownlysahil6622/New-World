@@ -155,7 +155,7 @@ test("fix 7: 'bhi add kar do' and 'she also wants' read as additions", () => {
 test("fix 7: an added sweet keeps the dinner (another kitchen when this one has none)", async () => {
   const [, b] = await chat("cus_demo2", "paneer butter masala", "isme ek gulab jamun bhi add kar do");
   assert.ok(cardNames(b).some((n) => /paneer butter masala/i.test(n)) && cardNames(b).some((n) => /gulab jamun/i.test(n)), b.text);
-  const [, d, e] = await chat("cus_demo2", "order for my mom she is veg and she cannot have dairy at all so no paneer no ghee no curd", "actually she also wants something sweet after", "okay yes");
+  const [, d, e] = await chat("cus_demo2", "I am veg and I cannot have dairy at all so no paneer no ghee no curd", "actually I also want something sweet after", "okay yes");
   assert.ok((d.options ?? []).length, d.text);
   const lines = e.confirmation?.lines ?? [];
   assert.ok(lines.length >= 2, `a main and a sweet: ${lineNames(e).join(", ")}`);

@@ -20,6 +20,7 @@ import { find29, misses, nameOf } from "./r29.ts";
 import { setWhich30 } from "./r30.ts";
 import { r20 } from "./r20.ts";
 import { talk } from "./page.ts";
+import { someoneElse } from "./r31talk.ts";
 import type { PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 import { payIntent, voice } from "./voice.ts";
@@ -100,7 +101,7 @@ export function totalOnly(text: string): string {
 export function itemsToTotals(s: string, bills: Array<{ itemTotalPaise: number; grandTotalPaise: number }>, allIn = true): string {
   if (!allIn || !bills.length) return s;
   const grand = new Set(bills.map((b) => b.grandTotalPaise));
-  return s.replace(/(\b(?:under|below|over|max|upto|up to|within|your|than|of)\s+)?(?:₹(\d+(?:,\d{2,3})*)|\b(\d+(?:,\d{2,3})*) rupees\b)(?! (?:in total|all in))/gi, (m, pre: string | undefined, a?: string, b?: string) => {
+  return s.replace(/(\b(?:under|below|over|max|upto|up to|within|your|than|of)\s+)?(?:₹(\d+(?:,\d{2,3})*)|\b(\d+(?:,\d{2,3})*) rupees\b)(?! (?:in total|all in|over\b|more\b|less\b))/gi, (m, pre: string | undefined, a?: string, b?: string) => {
     if (pre) return m;
     const p = amount((a ?? b)!);
     if (grand.has(p)) return m;
@@ -110,11 +111,16 @@ export function itemsToTotals(s: string, bills: Array<{ itemTotalPaise: number; 
 }
 
 /** Spoken: "165 rupees" / "₹165" said as words; double prices as one total; "(sample data)" and symbols never read. */
+const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
 export function spokenPrices(spoken: string): string {
   const s = totalOnly(spoken.replace(/(\d+(?:,\d{2,3})*) rupees\b/g, "₹$1"))
     .replace(/\s*\(sample data\)/g, "")
     .replace(/₹(\d+(?:,\d{2,3})*)/g, (_m, n: string) => sayRupees(amount(n)))
     .replace(/\brupees all in\b/g, "in total")
+    // Counts by voice in words, never "x2" or "2 ×": "two Soya Chaap Biryanis".
+    .replace(/\b(\d{1,2}) ?[×x] ?(?=[A-Z])/g, (_m, n: string) => `${COUNT_WORDS[+n] ?? n} `)
+    .replace(/((?:[A-Z][\w'&-]*)(?: (?:[A-Z][\w'&-]*|with|and|of|in))*) ?[×x] ?(\d{1,2})\b/g, (_m, name: string, n: string) => `${COUNT_WORDS[+n] ?? n} ${name}`)
     .replace(/[“”"₹]/g, "");
   return s.replace(/\s{2,}/g, " ").trim();
 }
@@ -138,6 +144,8 @@ interface S31 {
   addOnTurn?: number;
   addOnRefused?: boolean;
   addOnShown?: number;
+  /** The turn "UPI only for now. Pay by UPI?" was asked at the confirm step: the yes is the confirm and the method. */
+  payAsk?: number;
   /** The search (its words) and allergy line said last: the line is not said again for the same search. */
   leftOut?: string;
   /** "Which matters more, rating or price?" was asked: the two cards (rated first), so "price" / "rating" picks one. */
@@ -187,13 +195,8 @@ export function addressWords(to: ConfirmationCard["deliverTo"] | undefined): str
 }
 
 /** "to your home in Koramangala", or "to Priya's address" when the order is for someone else (Liang B's flag). */
-function whereTo(ctx: PlanContext, conf: ConfirmationCard): string | undefined {
-  const st = ctx.tools.state as { deliverTo?: unknown; recipient?: { name?: string }; recipientName?: string; s31?: { recipient?: { name?: string } } };
-  const d = st.deliverTo as string | { kind?: string; name?: string } | undefined;
-  if (d === "someone_else" || (typeof d === "object" && d?.kind === "someone_else")) {
-    const name = st.s31?.recipient?.name ?? st.recipient?.name ?? st.recipientName ?? (typeof d === "object" ? d.name : undefined);
-    return name ? `to ${name}'s address` : "to their address";
-  }
+function whereTo(_ctx: PlanContext, conf: ConfirmationCard): string | undefined {
+  // Delivery elsewhere is cut this round (Steve): always the saved address on the order.
   return addressWords(conf.deliverTo);
 }
 
@@ -239,6 +242,13 @@ interface Facts {
   serves?: number;
   minutes: number;
 }
+/** By voice: "one sixty-five in total"; with a food-price budget, both, so the budget is heard honestly ("food one ninety, two eighty-six in total"). */
+function priceSay(ctx: PlanContext, c: OptionCard): string {
+  const b = c.bill;
+  if (isAllIn(ctx.tools.state) || b.itemTotalPaise === b.grandTotalPaise) return `${sayRupees(b.grandTotalPaise)} in total`;
+  return `food ${sayRupees(b.itemTotalPaise)}, ${sayRupees(b.grandTotalPaise)} in total`;
+}
+
 function facts(ctx: PlanContext, c: OptionCard): Facts {
   const d = mainOf(ctx.tools, c);
   return { card: c, name: nameOf(ctx, c), total: c.bill.grandTotalPaise, spice: d?.spiceLevel, rating: ratingOf(d, ctx.tools.restaurant(c.restaurant.id)), serves: d?.serves, minutes: c.eta.maxMinutes };
@@ -290,12 +300,13 @@ function picksSpoken(ctx: PlanContext, reply: AgentReply): AgentReply {
   if (!second) {
     // Only a spoken line that reads the card's data out ("X from Y: paneer, veg, under …, rated …") is said again.
     if (reply.spoken && !/: [^.?]*,[^.?]*,/.test(reply.spoken)) return reply;
-    const body = `The ${plain(a.name)} from ${hero.restaurant.name.replace(/\.$/, "")}${oneLine(ctx, a)}, ${sayRupees(a.total)} in total.`;
+    const body = `The ${plain(a.name)} from ${hero.restaurant.name.replace(/\.$/, "")}${oneLine(ctx, a)}, ${priceSay(ctx, a.card)}.`;
     return { ...reply, spoken: spokenPrices([head, body, q].filter(Boolean).join(" ")) };
   }
   const b = facts(ctx, second);
   const [da, db] = differ(a, b);
-  const body = `The ${plain(a.name)} for ${sayRupees(a.total)} in total${da ? `, ${da}` : ""}, or the ${plain(b.name)} for ${sayRupees(b.total)}${db ? `, ${db}` : ""}.`;
+  const food = !isAllIn(ctx.tools.state);
+  const body = `The ${plain(a.name)} for ${priceSay(ctx, a.card)}${da ? `, ${da}` : ""}, or the ${plain(b.name)} for ${food ? priceSay(ctx, b.card) : sayRupees(b.total)}${db ? `, ${db}` : ""}.`;
   const spoken = spokenPrices([head, body, q].filter(Boolean).join(" "));
   // The line on screen names the same two (the third stays a card): "Also X and Y." -> "Also X."
   let text = reply.text;
@@ -488,6 +499,21 @@ function payFlow(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   const turn = s24(ctx.tools.state).turn ?? 0;
   // The bill went away (a new list, a change): the order in progress is over.
   if (!vs.bill && st.stage === "method") st.stage = undefined;
+  const said = o.said.trim();
+  // "Pay by UPI?" asked: a question ("pay?", "upi?", "can I pay by card?"), laughter or another method is never a pay.
+  const aboutPay = OTHER_PAY.test(said) || /\b(?:pay|paying|payment|upi|gpay|phonepe|paytm)\b/i.test(said);
+  const notPay = isQuestion31(said) || LAUGH.test(said) || OTHER_PAY.test(said);
+  // Any other question with the bill open ("how much is delivery?", "can you show me?") is answered as before; the
+  // "Pay by UPI?" question still stands for the next yes.
+  if (conf && o.textTurn && notPay && !aboutPay && !LAUGH.test(said) && reply.act?.kind !== "pay" && st.stage === "method" && st.turn === turn - 1) st.turn = turn;
+  if (conf && o.textTurn && notPay && (reply.act?.kind === "pay" || (st.stage === "method" && st.turn === turn - 1 && (aboutPay || LAUGH.test(said))))) {
+    st.stage = "method";
+    st.turn = turn;
+    const hi = isHi(ctx);
+    const lead = OTHER_PAY.test(said) ? (hi ? "Abhi sirf UPI chalta hai. " : "UPI only for now. ") : UPI_WORD.test(said.replace(/\?/g, "")) || /^pay\??$/i.test(said) ? (hi ? "Haan, UPI se. " : "Yes, by UPI. ") : "";
+    const text = /^(?:Yes|Haan)/.test(lead) ? (hi ? "Haan, UPI se. Request bhej doon?" : "Yes, by UPI. Shall I send the request?") : `${lead}${hi ? "UPI se pay karein?" : "Pay by UPI?"}`;
+    return { text, spoken: text, confirmation: conf, suggestions: ["Yes", "Change it"] };
+  }
   // UPI opened, by any route: one line, facts from the bill.
   if (reply.act?.kind === "pay" && conf) {
     st.stage = undefined;
@@ -496,9 +522,8 @@ function payFlow(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
     const p = payLine(conf, reply.act.app, isHi(ctx));
     return { ...reply, ...p, suggestions: ["Change it"] };
   }
-  const said = o.said.trim();
   const plainBill = !reply.act && !reply.options?.length && !reply.answer && !reply.ask;
-  if (conf && o.textTurn && plainBill && st.stage === "method" && st.turn === turn - 1 && (isAffirm(said) || UPI_WORD.test(said))) {
+  if (conf && o.textTurn && plainBill && st.stage === "method" && st.turn === turn - 1 && !BUT.test(said) && (isAffirm(said) || UPI_WORD.test(said))) {
     st.stage = undefined;
     const p = payLine(conf, undefined, isHi(ctx));
     return { ...p, act: { kind: "pay" }, suggestions: ["Change it"] };
@@ -507,6 +532,81 @@ function payFlow(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
 }
 
 const SWITCH = /\b(?:instead|make it|change (?:it )?to|switch (?:it )?to|swap (?:it )?(?:for|with|to)?|rather have|actually (?:i want|i'?ll have|give me))\b/i;
+
+const sing31 = (w: string) => w.replace(/(?<=[a-z]{3})(?:es|s)$/, "");
+
+/** "About 35–45 minutes." from the order's own ETA. */
+function etaWords(conf: ConfirmationCard, hi: boolean): string {
+  const a = conf.eta.minMinutes;
+  const b = conf.eta.maxMinutes;
+  return hi ? `Lagbhag ${a}–${b} minute.` : `About ${a}–${b} minutes.`;
+}
+
+/** Delivery elsewhere is cut this round (Steve): forget any someone-else flag so nothing confirms "to their address". */
+export function clearElsewhere(ctx: PlanContext): void {
+  const st = ctx.tools.state as { deliverTo?: unknown; recipientName?: string; s31?: { recipient?: unknown; formTurn?: number } };
+  st.deliverTo = undefined;
+  st.recipientName = undefined;
+  if (st.s31) {
+    st.s31.recipient = undefined;
+    st.s31.formTurn = undefined;
+  }
+}
+
+/**
+ * A short answer about a card from its own data, for a question asked at the confirm step or at "rating or price?":
+ * veg, spice, size, time, price, or which dish it is. "" when the data has nothing to say to it.
+ */
+export function factAnswer(ctx: PlanContext, card: OptionCard | ConfirmationCard, said: string): string {
+  const t = said.toLowerCase();
+  const isCard = "optionId" in card && "dishes" in card;
+  const d = isCard ? mainOf(ctx.tools, card as OptionCard) : ctx.tools.dish((card as ConfirmationCard).lines[0]?.dishId ?? "");
+  const name = isCard ? nameOf(ctx, card as OptionCard) : plain(d?.name ?? (card as ConfirmationCard).lines[0]?.name ?? "order");
+  if (ETA_Q.test(t)) return `About ${card.eta.minMinutes}–${card.eta.maxMinutes} minutes.`;
+  if (d && /\b(?:veg|vegetarian|non[- ]?veg|egg|eggless|meat|chicken)\b/.test(t)) return d.diet === "veg" ? `Yes, the ${name} is veg.` : d.diet === "egg" ? `The ${name} has egg.` : `No, the ${name} is non-veg.`;
+  if (d && /\b(?:spic\w*|hot|teekha|tikha|mild|chilli)\b/.test(t)) return `The ${name} is ${SPICE_SAID[d.spiceLevel] ?? "medium spicy"}.`;
+  if (d && /\b(?:mini|half|small|full|size|big|large|serve\w*|portion|people|person|enough|kitne log)\b/.test(t)) return `It's the ${name}${d.serves ? `, serves ${d.serves}` : ""}.`;
+  if (/\b(?:price|cost|how much|kitne|kitna|total|rupees|rs)\b/.test(t)) return `${rs(card.bill.grandTotalPaise)} in total.`;
+  if (d) {
+    const ws = t.replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !/^(?:the|this|that|one|is|it|its|and|you|have|with|got)$/.test(w)).map(sing31);
+    const ns = name.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).map(sing31);
+    if (ws.length && ws.every((w) => ns.includes(w))) return `Yes, it's the ${name}.`;
+  }
+  return "";
+}
+
+const SHELLFISH = /\b(prawns?|shrimps?|crabs?|lobsters?|crayfish|scampi|jhinga|jheenga|kekda|oysters?|mussels?|clams?|squid|calamari)\b/i;
+
+/** "prawn biryani" for a shellfish-allergic customer: say plainly why there are none, before the alternatives. */
+function shellfishSaid(ctx: PlanContext, reply: AgentReply, said: string): AgentReply {
+  const m = SHELLFISH.exec(said);
+  if (!m || reply.confirmation || reply.act) return reply;
+  const al = new Set<string>([...ctx.tools.customer.tasteProfile.allergens, ...((ctx.tools.state as { extraAllergens?: Set<string> }).extraAllergens ?? [])]);
+  if (!al.has("shellfish")) return reply;
+  const w = m[1]!.toLowerCase();
+  const base = w.replace(/s$/, "");
+  const word = /^(?:jhinga|jheenga)$/.test(w) ? "Prawns" : w === "kekda" ? "Crab" : /^(?:prawn|crab|lobster|oyster|mussel|clam)$/.test(base) ? `${cap1(base)}s` : cap1(w);
+  const verb = /s$/.test(word) || word === "Shrimp" ? "are" : "is";
+  const line = `${word} ${verb} shellfish, so I've left ${verb === "are" ? "them" : "it"} out.`;
+  if (reply.text.startsWith(line)) return reply;
+  return { ...reply, text: `${line} ${reply.text.replace(/\s*Left out anything with shellfish\./, "")}`, ...(reply.spoken ? { spoken: `${line} ${reply.spoken}` } : {}) };
+}
+
+/** A question is never a yes or a pay: a "?", or a question word first ("is it veg", "kitna hai"). */
+export function isQuestion31(said: string): boolean {
+  const t = said.trim().toLowerCase();
+  return /\?/.test(t) || /^(?:is|are|was|does|do|did|what|whats|what's|how|why|when|where|which|who|can|could|will|would|should|shall|any|kya|kitna|kitne|kitni|kab|kaun|kaunsa|kaise|kyun|kyu)\b/.test(t);
+}
+/** Laughter is never food, a yes or a pay ("haha", "haha yes", "lol"). */
+export const LAUGH = /\b(?:(?:ha){2,}h?|ha(?:[\s,.!-]+ha)+|he(?:he)+|hihi+|lol+|lmao|rofl)\b/i;
+/** "yes but cheaper", "haan par thoda kam spicy": a change, not a yes. */
+const BUT = /\b(?:but|par|pr|lekin|magar|except|only if)\b/i;
+/** Other ways to pay: the prototype takes UPI only. */
+const OTHER_PAY = /\b(?:card|cards|credit|debit|cash|cod|net ?banking|wallet|paytm wallet|emi|pay later|amex|visa|mastercard)\b/i;
+/** Another address than the saved one ("to my office", "deliver to my friend's place"). */
+const OTHER_PLACE = /\b(?:to|at|on) (?:my|the|our|his|her|their) (?:office|work|workplace|college|hostel|friend'?s?|friends|parents'?|gym|other|new) ?(?:place|house|home|address|flat)?\b|\b(?:different|another|other|new) address\b|\boffice (?:pe|par|me|mein)\b/i;
+/** How long it takes. */
+const ETA_Q = /\b(?:how long|how much time|how many minutes|when will|kitni der|kitna time|kab tak|kab aayega|eta|arrive|delivery time|time lagega)\b/i;
 
 const GO = /^(?:ok(?:ay)? )?(?:yes |haan )?(?:order (?:it|this|that)|place it|go ahead|confirm|send it|do it|book it)(?: please)?$/i;
 const yesWords = (said: string) => isAffirm(said) || GO.test(said.trim().replace(/[.!]+$/, ""));
@@ -527,27 +627,60 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   const said = o.said.trim();
   let r = reply;
   let focus = liveCard(ctx, o.focus);
-  // 0. "Which matters more, rating or price?" answered: "price" / "the cheaper one" or "rating" / "the better rated one".
+  const q = isQuestion31(said);
+  const laugh = LAUGH.test(said);
+  const strictYes = !q && !laugh && !BUT.test(said) && yesWords(said);
+  // 0. "Which matters more, rating or price?" answered: "price" / "the cheaper one" or "rating" / "the better rated one"
+  // shows that one and asks (a yes orders it). A question about them is answered, then the trade-off is asked again.
   const rp = st.rp;
   if (rp && rp.turn === turn - 1 && o.textTurn && !focus) {
     st.rp = undefined;
     const t = said.toLowerCase();
-    const want = /\b(?:price|cheap\w*|budget|sasta|sasti|money)\b/.test(t) ? rp.cheap : /\b(?:rating|rated|quality|better|best|taste)\b/.test(t) ? rp.rated : undefined;
-    // The two cards as shown (this turn's own reply may already have put other cards on screen).
-    if (want && !/\?/.test(said) && ctx.tools.state.options.has(want)) focus = rp.cards.find((c) => c.optionId === want);
+    const want = /\b(?:price|cheap\w*|budget|sasta|sasti|money|less|lower)\b/.test(t) ? rp.cheap : /\b(?:rating|rated|quality|better|best|taste|higher)\b/.test(t) ? rp.rated : undefined;
+    const live = rp.cards.every((c) => ctx.tools.state.options.has(c.optionId));
+    if (live && (q || laugh)) {
+      const about = want ? rp.cards.find((c) => c.optionId === want)! : (rp.cards.find((c) => new RegExp(`\\b${nameOf(ctx, c).toLowerCase().split(" ")[0]}\\b`).test(t)) ?? undefined);
+      const ans = about ? factAnswer(ctx, about, said) : "";
+      st.rp = { ...rp, turn };
+      remember(ctx.tools, rp.cards);
+      ctx.tools.state.lastOptionIds = rp.cards.map((c) => c.optionId);
+      const hiQ = isHi(ctx) ? "Rating zyada zaroori hai ya price?" : "Which matters more, rating or price?";
+      const text = `${ans ? `${ans} ` : ""}${hiQ}`;
+      return { text, spoken: spokenPrices(text), options: rp.cards, runnerUps: [rp.cards[1]!.optionId], suggestions: rp.cards.map((c) => nameOf(ctx, c)).concat("Something else") };
+    }
+    if (want && live && !q && !laugh) {
+      const card = rp.cards.find((c) => c.optionId === want)!;
+      const close = isHi(ctx) ? "Mangwa doon?" : "Shall I get it?";
+      const text = `The ${nameOf(ctx, card)} it is, ${rs(card.bill.grandTotalPaise)} in total. ${close}`;
+      r20(ctx.tools.state).billOffer = { optionId: card.optionId, turn: talk(ctx.tools.state).turns ?? 0 };
+      // This card is the offer now (whatever this turn's own reply searched): a yes orders it.
+      (s24(ctx.tools.state) as { offer?: unknown }).offer = { kind: "bill", optionId: card.optionId, turn };
+      remember(ctx.tools, [card]);
+      ctx.tools.state.lastOptionIds = [card.optionId];
+      return { text, spoken: spokenPrices(text), options: [card], pick: card.optionId, runnerUps: [], offer: { kind: "bill", optionId: card.optionId, question: close }, suggestions: ["Order this", "Something else"] };
+    }
   }
   // 1. The yes to the confirm question: the bill held back, then how to pay. "Pay" / "pay with app B" / "UPI" there
-  // is a yes with the method said: the bill and the UPI request together (the PIN is still typed).
-  const payNow = st.stage === "confirm" && st.pending ? (payIntent(said, true) ?? (UPI_WORD.test(said) ? {} : undefined)) : undefined;
-  // "the paneer one" when the order being confirmed is the Jain Paneer Wrap: that one, so a yes.
-  const namesIt = (p: { conf: ConfirmationCard }) => {
-    const w = said.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((x) => x && !/^(?:the|one|that|this|wala|wali|vala|ok|okay|yes|haan|please|it|is|fine|same)$/.test(x));
-    const names = p.conf.lines.map((l) => l.name.toLowerCase()).join(" ");
-    return w.length > 0 && w.length <= 3 && w.every((x) => new RegExp(`\\b${x.replace(/s$/, "")}`).test(names));
+  // is a yes with the method said: the bill and the UPI request together (the PIN is still typed). A question, laughter
+  // or "yes but…" is never that yes; another way to pay gets "UPI only for now. Pay by UPI?".
+  const atConfirm = st.stage === "confirm" && st.turn === turn - 1 && !!st.pending && o.textTurn;
+  const pi = atConfirm && !q && !laugh && !BUT.test(said) && !OTHER_PAY.test(said) ? (payIntent(said, true) ?? (UPI_WORD.test(said) ? {} : undefined)) : undefined;
+  const payNow = pi ? (pi.app ? { app: pi.app } : {}) : st.payAsk === turn - 1 && strictYes ? {} : undefined;
+  // "the paneer one" when the order being confirmed is the Jain Paneer Wrap: that one, so a yes, only when the words
+  // name that card and no other card on screen (whole words), and it is not a question.
+  const namesIt = (p: { optionId: string; conf: ConfirmationCard }) => {
+    if (q || laugh) return false;
+    const w = said.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((x) => x && !/^(?:the|one|that|this|wala|wali|vala|ok|okay|yes|haan|please|it|is|fine|same)$/.test(x)).map(sing31);
+    if (!w.length || w.length > 3) return false;
+    const has = (name: string) => { const ns = name.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z\s]/g, " ").split(/\s+/).map(sing31); return w.every((x) => ns.includes(x)); };
+    if (!has(p.conf.lines.map((l) => l.name).join(" "))) return false;
+    const others = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).filter((c) => c.optionId !== p.optionId && ctx.tools.state.options.has(c.optionId));
+    return !others.some((c) => has(c.dishes.map((d) => d.name).join(" ")));
   };
-  if (st.stage === "confirm" && st.turn === turn - 1 && st.pending && o.textTurn && (yesWords(said) || payNow || namesIt(st.pending)) && (!focus || focus.optionId === st.pending.optionId)) {
-    let conf = r.confirmation && r.act?.kind === "order" && r.act.optionId === st.pending.optionId ? r.confirmation : st.pending.conf;
-    const optionId = st.pending.optionId;
+  if (atConfirm && (strictYes || payNow || namesIt(st.pending!)) && (!focus || focus.optionId === st.pending!.optionId)) {
+    st.payAsk = undefined;
+    let conf = r.confirmation && r.act?.kind === "order" && r.act.optionId === st.pending!.optionId ? r.confirmation : st.pending!.conf;
+    const optionId = st.pending!.optionId;
     const now = (ctx.clock?.() ?? new Date()).getTime();
     if (Date.parse(conf.confirmBy) <= now) {
       const card = liveCard(ctx, optionId);
@@ -566,8 +699,40 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
     st.stage = "method";
     return { ...methodReply(ctx, conf), act: { kind: "order", optionId } };
   }
-  // 2. A yes with a card tapped or open means that card, whatever the offer was (and the rating-or-price answer).
-  if (focus && o.order && o.textTurn && (yesWords(said) || focus.optionId === st.rp?.cheap || focus.optionId !== o.focus) && !(r.act?.kind === "order" && r.act.optionId === focus.optionId)) {
+  // 1b. Anything else at the confirm question: never the bill. Another way to pay, another address, a question (answered
+  // from the order's own data) or laughter: said, then the confirm question again.
+  if (atConfirm && !focus) {
+    const p = st.pending!;
+    const hi = isHi(ctx);
+    const keep = (lead: string, payAsk = false): AgentReply => {
+      st.turn = turn;
+      st.payAsk = payAsk ? turn : undefined;
+      if (payAsk) {
+        const text = hi ? `${lead} UPI se pay karein?` : `${lead} Pay by UPI?`;
+        return { text, spoken: text, suggestions: ["Yes", "Change it"] };
+      }
+      const c = confirmReply(ctx, p.conf, p.optionId, { text: "" }, false);
+      return { ...c, text: `${lead ? `${lead} ` : ""}${c.text}`, spoken: `${lead ? `${spokenPrices(lead)} ` : ""}${c.spoken ?? ""}` };
+    };
+    if (OTHER_PAY.test(said) && !BUT.test(said)) return keep(hi ? "Abhi sirf UPI chalta hai." : "UPI only for now.", true);
+    if (OTHER_PLACE.test(said) || someoneElse(said)) {
+      clearElsewhere(ctx);
+      st.turn = turn;
+      const c = confirmReply(ctx, p.conf, p.optionId, { text: "" }, false);
+      const to = addressWords(p.conf.deliverTo);
+      const text = hi ? `Abhi main sirf aapke saved address pe hi deliver kar sakta hoon. ${to ? `${cap1(toHi(to))} hi bhej doon?` : "Wahin bhej doon?"}` : `I can only deliver to your saved address for now. ${to ? `Still ${to}?` : "Still there?"}`;
+      return { ...c, text, spoken: text };
+    }
+    // A dish word that names this order but also another card on screen ("the paneer one"): asked again, not a yes.
+    const dishy = said.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((x) => x && !/^(?:the|one|that|this|wala|wali|vala|please)$/.test(x)).map(sing31);
+    if (!q && !laugh && dishy.length > 0 && dishy.length <= 3 && dishy.every((x) => p.conf.lines.some((l) => plain(l.name).toLowerCase().split(/\s+/).map(sing31).includes(x)))) return keep("");
+    if (q || laugh) {
+      const ans = laugh && !q ? "" : ETA_Q.test(said) ? etaWords(p.conf, hi) : factAnswer(ctx, p.conf, said);
+      return keep(ans);
+    }
+  }
+  // 2. A yes with a card tapped or open means that card, whatever the offer was.
+  if (focus && o.order && o.textTurn && strictYes && !(r.act?.kind === "order" && r.act.optionId === focus.optionId)) {
     const next = o.order(focus);
     if (next.confirmation) r = next;
   }
@@ -593,16 +758,22 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
       : ((ctx.tools.state.lastCards ?? []) as OptionCard[]).filter((c) => c.restaurant.id === conf.restaurant.id && ctx.tools.state.options.has(c.optionId)).find((c) => {
           const q = ctx.tools.state.quotes.get(c.quoteId);
           return !!q && q.lines.map((l) => `${l.dishId}x${l.qty}`).join("+") === dishes.join("+");
-        })?.optionId;
+        })?.optionId ??
+        // A new quantity of the open bill ("two of them"): the same card, confirmed again.
+        (vs.bill?.conf && vs.bill.conf.restaurant.id === conf.restaurant.id ? vs.bill.optionId : undefined) ??
+        (st.pending && st.pending.conf.restaurant.id === conf.restaurant.id ? st.pending.optionId : undefined);
   if (!optionId) return r;
   st.seen = [...(st.seen ?? []), conf.orderId].slice(-20);
-  const swapped = inProgress && (st.dishes ?? []).join("+") !== dishes.join("+");
+  // "Swapped." only for another dish; a new quantity is confirmed again in plain words.
+  const ids = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/x\d+$/, "")))].sort().join("+");
+  const swapped = inProgress && ids(st.dishes ?? []) !== ids(dishes);
   st.stage = "confirm";
   st.orderId = conf.orderId;
   st.dishes = dishes;
   st.turn = turn;
   st.pending = { optionId, conf };
-  if (vs.bill?.conf?.orderId === conf.orderId || !vs.bill?.conf) vs.bill = undefined;
+  // Any bill open before (the old dish, the old quantity) is no longer payable: the new one is confirmed first.
+  vs.bill = undefined;
   return confirmReply(ctx, conf, optionId, r, swapped);
 }
 
@@ -614,21 +785,23 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
 export function money31(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   let r = reply;
   r = usual(ctx, r, o.said);
-  r = ratingOrPrice(ctx, r);
+  // The answer to "rating or price?" is read before a new trade-off is made from this turn's reply.
+  const rpWas = s31(ctx).rp;
   r = opened(ctx, r, o);
+  if (s31(ctx).rp === rpWas || !rpWas) r = ratingOrPrice(ctx, r);
   r = payFlow(ctx, r, o);
   r = addOns(ctx, r, o.said);
   // Prices: the total only, on screen and by voice.
   // The repeat-back of a budget says what it is: "Under ₹200 in total, then." (convo.ts writes "Under ₹200, then.").
   if (isAllIn(ctx.tools.state)) r = { ...r, text: r.text.replace(/^((?:Same as I said: )?Under ₹\d+(?:,\d{2,3})*), then\./, "$1 in total, then.") };
   r = { ...r, text: totalOnly(r.text), ...(r.ask ? { ask: { ...r.ask, question: totalOnly(r.ask.question) } } : {}) };
-  const picks = !!r.options?.length && !r.confirmation && !r.act && !r.ask && !r.answer && !r.closest && !(r as { compare?: unknown }).compare && (r.options.length >= 2 || !!r.pick) && !/^(?:The .+, or the .+\?|Which one|Just say which)/.test(closingOf(r.text) ?? "");
+  const picks = !!r.options?.length && !r.confirmation && !r.act && !r.ask && !r.answer && !r.closest && !(r as { compare?: unknown }).compare && (r.options.length >= 2 || !!r.pick) && !/^(?:The .+, or the .+\?|Which one|Just say which|Which matters more|Rating zyada)/.test(closingOf(r.text) ?? "");
   if (picks) r = picksSpoken(ctx, r);
   // Nothing fits: the voice says so first, then the closest with the limit it misses (the line on screen, said).
   else if (r.closest && r.options?.length && !r.confirmation && !r.act) r = { ...r, spoken: r.text.replace(/\s*Left out anything with [^.]+\./g, "").replace(/\s*\(sample data\)/g, "") };
   const bills = [...(r.options ?? []).map((c) => c.bill), ...(r.confirmation ? [r.confirmation.bill] : [])];
   if (r.spoken) r = { ...r, spoken: spokenPrices(itemsToTotals(r.spoken, bills, isAllIn(ctx.tools.state))) };
-  return r;
+  return shellfishSaid(ctx, r, o.said);
 }
 
 // ---------------------------------------------------------------------------

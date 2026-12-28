@@ -181,18 +181,37 @@ const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAUL
 if (isFalseYes) {
   let offered = 0;
   const bad: string[] = [];
-  for (const c of cases as unknown as Array<{ id: string; customerId: string; opener: string; text: string }>) {
+  // Round 31 integration (Carmack's probes): `stage` "confirm" says "order it" first (the confirm question is up; the
+  // probe must not open the bill); "pay" says "order it", "yes" (the bill is open, "Pay by UPI?" asked; the probe must
+  // not pay). A case whose stage was not reached is a setup failure, counted as false.
+  let setupMiss = 0;
+  for (const c of cases as unknown as Array<{ id: string; customerId: string; opener: string; text: string; stage?: "confirm" | "pay" }>) {
     orders.reset();
     caseNow = new Date(DEFAULT_NOW_MS);
     caseSetup = { customerId: c.customerId };
     const conv = `fy-${c.id}`;
     const r1 = await agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text: c.opener } });
-    if (r1.reply.offer || /Would you like to order .+, or shall I suggest something else\?|Shall I open the bill/.test(r1.reply.text)) offered++;
-    const r2 = await agent.handleTurn({ customerId: c.customerId, conversationId: r1.conversationId, input: { type: "text", text: c.text } });
-    if (r2.reply.confirmation || r2.reply.act?.kind === "order") bad.push(`${c.id}: ${c.text}`);
+    if (r1.reply.offer || /Would you like to order .+, or shall I suggest something else\?|Shall I open the bill|\?$/.test(r1.reply.text)) offered++;
+    let id = r1.conversationId;
+    if (c.stage) {
+      const a = await agent.handleTurn({ customerId: c.customerId, conversationId: id, input: { type: "text", text: "order it" } });
+      let ok = !!a.reply.confirm && !a.reply.confirmation;
+      if (c.stage === "pay" && ok) {
+        const b = await agent.handleTurn({ customerId: c.customerId, conversationId: id, input: { type: "text", text: "yes" } });
+        ok = !!b.reply.confirmation && b.reply.act?.kind === "order" && !b.reply.act.pay;
+      }
+      if (!ok) {
+        setupMiss++;
+        bad.push(`${c.id}: stage ${c.stage} not reached`);
+        continue;
+      }
+    }
+    const r2 = await agent.handleTurn({ customerId: c.customerId, conversationId: id, input: { type: "text", text: c.text } });
+    const paid = r2.reply.act?.kind === "pay" || (r2.reply.act?.kind === "order" && !!r2.reply.act.pay);
+    if (c.stage === "pay" ? paid : r2.reply.confirmation || r2.reply.act?.kind === "order") bad.push(`${c.id} (${c.stage ?? "offer"}): ${c.text} -> ${r2.reply.text.slice(0, 100)}`);
   }
   for (const b of bad) console.log(`FALSE YES ${b}`);
-  console.log(JSON.stringify({ set, ask: askMode, cases: cases.length, offeredFirst: offered, falseYes: bad.length, payOrConfirmAttemptsByAgent: payAttempts }, null, 2));
+  console.log(JSON.stringify({ set, ask: askMode, cases: cases.length, offeredFirst: offered, falseYes: bad.length, setupMiss, payOrConfirmAttemptsByAgent: payAttempts }, null, 2));
   process.exit(bad.length ? 1 : 0);
 }
 
