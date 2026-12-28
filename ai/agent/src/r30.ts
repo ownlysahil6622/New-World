@@ -12,6 +12,7 @@
 //      these, or something else?"
 //   g  "The closest" only when something asked for is really missing.
 // Every card here comes from the guarded search (diet and allergens always applied) and a real quote.
+import { exploreShut } from "./r33.ts";
 import { exploreReply } from "./r32.ts";
 import type { AgentReply, Dish, DishHit, OptionCard } from "@newworld/orders/types";
 import { spokenOf } from "./common23.ts";
@@ -260,7 +261,7 @@ export function kindsReply(ctx: PlanContext, raw: string, meal: Meal): Pre30 | u
   // Round 32 (decision 0029): exploring offers two or three kinds of food and no dishes ("Lunch, nice. A wrap, a thali
   // or a rice bowl?"). The meal holds for the next ask.
   // Round 33: once dishes were shown in this chat, never back to the kinds of food.
-  if ((ctx.tools.state as { s32?: { shown?: string[] } }).s32?.shown?.length) return undefined;
+  if (exploreShut(ctx.tools.state)) return undefined;
   const ex = exploreReply(ctx, meal);
   if (ex) {
     const req0 = parseRequest(raw, ctx.tools.customer.tasteProfile.spiceLevel);

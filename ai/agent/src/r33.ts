@@ -21,6 +21,8 @@ import type { ParsedRequest, PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 
 interface S33 {
+  /** This turn's line is a new open ask ("I'd like something for lunch, can you recommend something?"). */
+  fresh?: boolean;
   /** The dishes shown in this chat (whole cards: dish, kitchen, price), newest last, capped. */
   recent?: OptionCard[];
   /** "The X for ₹A, or the Y for ₹B?" asked on this turn, about these cards. */
@@ -279,3 +281,13 @@ export function pre33(ctx: PlanContext, said: string, o: { billOpen: boolean; fo
 }
 
 export { hiOf as hi33 };
+
+/** A new open ask names a meal or hunger, or starts over: the food types come back even after dishes were shown. */
+export function freshAsk(raw: string): boolean {
+  return /\b(?:breakfast|brunch|lunch|dinner|supper|snack|snacks|nashta|khana|hungry|bhook|bhukh|start over|start again|start fresh|new order|something (?:else|different|new)|kuch aur|kuch alag)\b/.test(words20(raw));
+}
+/** Exploring is shut once dishes were shown, unless this line is a new open ask (decision 0030, fix 1). */
+export function exploreShut(state: ConversationState): boolean {
+  const shown = (state as { s32?: { shown?: string[] } }).s32?.shown?.length;
+  return !!shown && !s33(state).fresh;
+}

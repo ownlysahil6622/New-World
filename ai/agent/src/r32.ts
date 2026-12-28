@@ -20,7 +20,7 @@ import { isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { word } from "./r32words.ts";
-import { noteShown33, pre33 } from "./r33.ts";
+import { exploreShut, freshAsk, noteShown33, pre33, s33 } from "./r33.ts";
 
 // ---------------------------------------------------------------------------
 // State (plain JSON, saved with the conversation)
@@ -174,8 +174,8 @@ const list3 = (xs: string[], or: string) => (xs.length <= 1 ? (xs[0] ?? "") : `$
 export function exploreReply(ctx: PlanContext, meal: string, opts: { fresh?: boolean } = {}): AgentReply | undefined {
   const state = ctx.tools.state;
   const s = s32(state);
-  // Round 33: once dishes were shown, never back to exploring (unless they start over: a new chat).
-  if (s.shown?.length) return undefined;
+  // Round 33: once dishes were shown, never back to exploring, unless the line is a new open ask ("…for lunch?").
+  if (exploreShut(state)) return undefined;
   const hi = hiOf(state);
   const before = s.explore && s.explore.meal === meal ? s.explore.offered : [];
   const kinds = (BY_MEAL[meal] ?? BY_MEAL.lunch!).filter((k) => !before.includes(k.chip));
@@ -234,6 +234,7 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   const turn = turnOf(state);
   const lang = langOf(said);
   if (lang) s31(state).lang = lang;
+  s33(state).fresh = freshAsk(said);
   const hi = hiOf(state);
   const pick = o.billOpen ? (o.billCard ?? pickCard31(ctx, o.focusId)) : pickCard31(ctx, o.focusId);
 
