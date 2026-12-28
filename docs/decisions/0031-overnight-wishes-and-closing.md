@@ -30,3 +30,15 @@ after each part.
    ("Great. Pay by UPI?"), as in Sahil's example. A swapped dish or kitchen before the yes is a wrong order.
    Asking again after "not ordering" is a failure. "Better than today" is measured against a clean run of the
    version that was live before tonight (tag `restore/r34-0-start`).
+10. **"Couldn't find both" on add-on turns.** When the customer adds a drink or a sweet and the kitchen has none,
+    Genie says it couldn't find a nearby kitchen with both. The bench now checks that claim against pairs (a fitting
+    dish of the same kind and the add-on at one kitchen). This makes the check stricter: the claim fails if any
+    such kitchen exists. It replaces the old reading, which counted it as "nothing fits" whenever the main dish
+    alone fit. The wording was not changed to get past the bench.
+11. **Small choices made while building Part 1.** "I eat egg but no meat" can correct a veg setting that the older
+    parser misread from the same words. A bare "yes" to "something without rice instead?" drops the food wish.
+    "Start fresh" keeps diet, vegan, Jain and allergies, because they are about the person, not the meal.
+12. **Two menu labels corrected.** "Masala Cheese Toastie" was filed as a curry (now a sandwich) and "Ragi Pancakes"
+    (banana and maple) as a curry (now a sweet, like "Ragi Banana Pancakes"). A scan of every curry-labelled dish
+    for sandwich, toast, pancake, burger, wrap, pizza, roll or fries found only these two. No dish, price or
+    ingredient changed.

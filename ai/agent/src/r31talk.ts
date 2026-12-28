@@ -77,7 +77,7 @@ const turnOf = (state: ConversationState) => s24(state).turn ?? 0;
 // ---------------------------------------------------------------------------
 
 /** Hindi words in Latin script that English never uses ("do", "to", "me" are left out: they are English too). */
-const HI = /\b(?:hai|hain|kuch|kuchh|khana|khaana|khane|chahiye|chaiye|accha|achha|acha|bhai|bhaiya|yaar|kya|kyaa|nahi|nahin|haan|karo|kardo|kar|dena|dedo|dikhao|mangwa\w*|mangao|bhook|bhukh|lagi|wala|wali|wale|theek|thik|bilkul|aur|mujhe|mera|mere|meri|abhi|jaldi|halka|halki|bhar|chawal|roti|sabzi|batao|bataiye|chalega|chalo|kaisa|kaise|kitna|kitne|zyada|thoda|thodi|bahut|lekin|par|sa|si|se|ke|ka|ki|mein|hum|aap|tum|ji|ghar|bhej\w*|soch\w*|ruko|rukiye|minute|baad|rehne|chhodo)\b/g;
+const HI = /\b(?:hai|hain|kuch|kuchh|khana|khaana|khane|chahiye|chaiye|accha|achha|acha|bhai|bhaiya|yaar|kya|kyaa|nahi|nahin|haan|karo|kardo|kar|dena|dedo|dikhao|mangwa\w*|mangao|lunga|lungi|lenge|bhook|bhukh|lagi|wala|wali|wale|theek|thik|bilkul|aur|mujhe|mera|mere|meri|abhi|jaldi|halka|halki|bhar|chawal|roti|sabzi|batao|bataiye|chalega|chalo|kaisa|kaise|kitna|kitne|zyada|thoda|thodi|bahut|lekin|par|sa|si|se|ke|ka|ki|mein|hum|aap|tum|ji|ghar|bhej\w*|soch\w*|ruko|rukiye|minute|baad|rehne|chhodo)\b/g;
 const HI_STRONG = /\b(?:hai|kuch|kuchh|khana|chahiye|accha|achha|nahi|nahin|haan|karo|kardo|dikhao|mangwa\w*|bhook|bhukh|bilkul|mujhe|abhi|jaldi|halka|batao|chalega|kaisa|theek|thik|bhaiya|yaar|chawal|rehne|chhodo|ruko|soch\w*)\b/;
 
 /** "hi" when the message is Hinglish (two Hindi words, one of them a clear one), "en" for a plain English line, undefined when unsure. */
@@ -787,6 +787,8 @@ export function post31(ctx: PlanContext, reply: AgentReply, o: Post31Opts): Agen
     const named = /order (?:the )?(.+?)(?:,| now\?|\?)/.exec(old[0])?.[1];
     const rest = text.slice(0, old.index).trimEnd();
     if (named && named !== "it" && !rest.toLowerCase().includes(named.toLowerCase().replace(/^the /, "")) && !hinglish(state)) close = `Shall I get the ${named.replace(/^the /i, "")}?`;
+    // The old offer asked to order: its closer still asks to order, never "Want to hear more?".
+    else if (named && MORE.has(close)) close = hinglish(state) ? "Mangwa doon?" : "Shall I get it?";
     text = `${rest} ${close}`;
     if (spoken) spoken = OLD_OFFER.test(spoken) ? `${spoken.replace(OLD_OFFER, "").trimEnd()} ${close}` : spoken;
     if (offer?.question && OLD_OFFER.test(` ${offer.question}`)) offer = { ...offer, question: close };

@@ -57,7 +57,9 @@ const YES_WORDS = new Set(
     // Round 28: Kannada and Hinglish yes ("sari", "seri", "chalega"), and the grudging filler before a yes ("ugh fine")
     "sari seri sariya houdu chalega chalegi chalenge ugh uff whatever meh " +
     // Round 28 (Steve): "haan sahi hai", "sahi hai", "badhiya" (Hinglish "that's right", "great")
-    "sahi badhiya badiya"
+    "sahi badhiya badiya " +
+    // Overnight (Liang): Hinglish "achha haan" ("alright, yes"): "achha" is filler before a yes, never a yes alone
+    "achha accha acha acchha achchha"
   ).split(/\s+/),
 );
 

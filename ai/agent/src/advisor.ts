@@ -591,10 +591,15 @@ function spreadTop(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest 
   if (cards.length <= 1 || req?.onlyRestaurantIds?.length || req?.sortBy || req?.cheapest || cards.some((c) => c.group)) return cards;
   const name = (c: OptionCard) => (mainDish(tools, c)?.name ?? c.headline).toLowerCase().replace(/\([^)]*\)/g, "").replace(/\b(?:small|large|regular|medium|half|full|mini)\b/g, "").replace(/\s+/g, " ").trim();
   const kind = (c: OptionCard) => (req?.kindAsk?.mixed ? (kindOf(mainDish(tools, c) ?? { name: c.headline }) ?? "") : "");
+  // A dish asked for by name ("paneer butter masala"): the other cards are that dish from other kitchens while there
+  // are any; a different dish ("Jain Paneer Chaman") never stands in just to vary the names.
+  const named = ((req as { named?: string[] } | undefined)?.named ?? []).map((x) => x.toLowerCase());
+  const isNamed = (c: OptionCard) => named.some((x) => name(c).includes(x));
+  const heroNamed = named.length > 0 && isNamed(cards[0]!);
   const out: OptionCard[] = [cards[0]!];
   const rest = cards.slice(1);
   while (out.length < Math.min(n, cards.length) && rest.length) {
-    const score = (c: OptionCard) => (out.some((o) => o.restaurant.id === c.restaurant.id) ? 4 : 0) + (out.some((o) => name(o) === name(c)) ? 2 : 0) + (kind(c) && out.some((o) => kind(o) === kind(c)) ? 1 : 0);
+    const score = (c: OptionCard) => (heroNamed && !isNamed(c) ? 8 : 0) + (out.some((o) => o.restaurant.id === c.restaurant.id) ? 4 : 0) + (out.some((o) => name(o) === name(c)) ? 2 : 0) + (kind(c) && out.some((o) => kind(o) === kind(c)) ? 1 : 0);
     let bi = 0;
     for (let i = 1; i < rest.length; i++) if (score(rest[i]!) < score(rest[bi]!)) bi = i;
     out.push(rest.splice(bi, 1)[0]!);
@@ -607,7 +612,7 @@ function spreadTop(tools: GuardedTools, cards: OptionCard[], req: ParsedRequest 
     const head = out.slice(0, out.length - 1);
     if (spread(out) < 1.3) {
       const alt = rest
-        .filter((c) => !head.some((o) => o.restaurant.id === c.restaurant.id || name(o) === name(c)))
+        .filter((c) => !head.some((o) => o.restaurant.id === c.restaurant.id || name(o) === name(c)) && (!heroNamed || isNamed(c)))
         .map((c) => ({ c, s: spread([...head, c]) }))
         .filter((x) => x.s >= 1.3)
         .sort((a, b) => cards.indexOf(a.c) - cards.indexOf(b.c))[0];

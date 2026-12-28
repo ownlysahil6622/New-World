@@ -17,7 +17,7 @@ import { INGREDIENT_WORDS } from "./language/ingredients.ts";
 export type Meal = NonNullable<ParsedRequest["meal"]>;
 
 /** How a wanted or avoided word is checked on a dish. */
-export type WantVia = "name" | "line" | "madeFrom";
+export type WantVia = "name" | "line" | "madeFrom" | "dish";
 export type AvoidVia = "name" | "madeFrom" | "desc";
 
 export interface Wishes {
@@ -91,9 +91,11 @@ export function hasWishes(w: Wishes | undefined): boolean {
 // Cuisine families: what a cuisine word covers in the menu data (restaurant.cuisines, lowercase)
 // ---------------------------------------------------------------------------
 
-const SOUTH = ["south indian", "karnataka", "kerala", "tamil", "chettinad", "udupi", "mangalorean", "andhra", "dosa", "tiffin", "military hotel", "davangere", "iyengar bakery", "coastal"];
-const NORTH = ["north indian", "punjabi", "mughlai", "amritsari", "awadhi", "lucknowi", "kashmiri", "parathas"];
-const REGIONAL = ["gujarati", "maharashtrian", "hyderabadi", "bengali", "rajasthani", "bihari", "kolkata", "konkani", "goan", "indori", "malvani", "ambur", "odia", "parsi", "irani", "naga", "assamese", "northeast", "mumbai", "biryani", "thali", "indian sweets", "mithai", "chaat", "homestyle", "meals"];
+// Round 34: "South Indian" and "North Indian" are the kitchens tagged with the region's own cuisines; a coastal,
+// Mangalorean or Kashmiri kitchen is "Indian", not "South" or "North Indian" (the data does not say which).
+const SOUTH = ["south indian", "karnataka", "kerala", "tamil", "chettinad", "udupi", "andhra", "dosa", "tiffin"];
+const NORTH = ["north indian", "punjabi", "mughlai", "amritsari", "awadhi", "lucknowi"];
+const REGIONAL = ["mangalorean", "military hotel", "davangere", "iyengar bakery", "coastal", "kashmiri", "parathas", "gujarati", "maharashtrian", "hyderabadi", "bengali", "rajasthani", "bihari", "kolkata", "konkani", "goan", "indori", "malvani", "ambur", "odia", "parsi", "irani", "naga", "assamese", "northeast", "mumbai", "biryani", "thali", "indian sweets", "mithai", "chaat", "homestyle", "meals", "jain", "kebabs", "street food", "street-food", "millet"];
 
 /** Decision 0031 #5: "indian" is the regional Indian cuisines in the data; "chinese" includes Indo-Chinese. */
 export const CUISINE_FAMILY: Record<string, string[]> = {
@@ -102,7 +104,14 @@ export const CUISINE_FAMILY: Record<string, string[]> = {
   "north indian": NORTH,
   chinese: ["chinese", "indo-chinese"],
   "indo chinese": ["indo-chinese", "chinese"],
-  italian: ["italian"],
+  italian: ["italian", "pizza", "pasta"],
+  american: ["american", "burgers", "fast-food"],
+  continental: ["continental"],
+  hyderabadi: ["hyderabadi"],
+  japanese: ["japanese", "sushi", "ramen"],
+  lebanese: ["lebanese", "middle eastern", "middle-eastern", "shawarma", "arabian"],
+  tibetan: ["tibetan", "himalayan", "nepali"],
+  bengali: ["bengali", "kolkata"],
   "pan asian": ["pan-asian", "asian"],
   asian: ["asian", "pan-asian"],
   "middle eastern": ["middle eastern", "middle-eastern", "lebanese", "arabian"],
@@ -149,18 +158,21 @@ export function sayCuisine(f: string): string {
 
 /** Hinglish and common spellings to the word the menu uses. */
 const SYN: Record<string, string> = {
-  pyaz: "onion", pyaaz: "onion", piyaz: "onion", kanda: "onion", onions: "onion",
+  pyaz: "onion", piyaz: "onion", kanda: "onion", onions: "onion",
   lehsun: "garlic", lahsun: "garlic", lasun: "garlic", lasan: "garlic", lehsan: "garlic",
   chawal: "rice", chaawal: "rice", bhaat: "rice",
   baingan: "brinjal", bainghan: "brinjal", eggplant: "brinjal", aubergine: "brinjal", shimla: "capsicum", bhindi: "okra", matar: "peas", palak: "spinach",
   aloo: "potato", alu: "potato", batata: "potato", potatoes: "potato",
-  anda: "egg", ande: "egg", anday: "egg", eggs: "egg",
+  anda: "egg", anday: "egg", eggs: "egg",
   makhan: "butter", dahi: "curd", panir: "paneer", paner: "paneer", panner: "paneer",
   mashroom: "mushroom", mushrum: "mushroom", mushroms: "mushroom", mushrooms: "mushroom", khumb: "mushroom",
   gobhi: "gobi", tamatar: "tomato", tomatoes: "tomato", tamater: "tomato",
   chapati: "roti", chapathi: "roti", phulka: "roti", rotis: "roti", chapatis: "roti",
   murgh: "chicken", murga: "chicken", murgi: "chicken", gosht: "mutton", machli: "fish", machhi: "fish", jhinga: "prawn", prawns: "prawn", shrimps: "shrimp",
   maida: "wheat", atta: "wheat", corns: "corn", makki: "corn", bhutta: "corn",
+  piza: "pizza", burgr: "burger", dossa: "dosa", noodels: "noodles", pastaa: "pasta", salaad: "salad", sandwitch: "sandwich", kabab: "kebab", kababs: "kebab",
+  idly: "idli", uthappam: "uttapam", waffel: "waffle", browny: "brownie", milkshake: "shake", icecream: "ice cream", thalis: "thali", cakes: "cake",
+  pyaaz: "onion", ande: "egg",
   noodle: "noodles", momo: "momos", biriyani: "biryani", biryanis: "biryani", pizzas: "pizza", burgers: "burger", sandwiches: "sandwich", rolls: "roll", wraps: "wrap",
   salads: "salad", soups: "soup", dosas: "dosa", idlis: "idli", parathas: "paratha", naans: "naan", kebabs: "kebab", curries: "curry", cheeses: "cheese",
 };
@@ -168,7 +180,7 @@ const SYN: Record<string, string> = {
 /** Bases the guard checks by madeFrom (r30base, made.ts). */
 const BASES = new Set(["rice", "wheat", "potato", "corn"]);
 /** Breads and rice dishes by their grain, for refusals the base reader (r30base.ts) already turned into a grain. */
-const GRAIN_OF: Record<string, string> = { roti: "wheat", chapati: "wheat", naan: "wheat", paratha: "wheat", bread: "wheat", kulcha: "wheat", puri: "wheat", phulka: "wheat", rice: "rice", chawal: "rice", pulao: "rice" };
+const GRAIN_OF: Record<string, string> = { flour: "wheat", maida: "wheat", atta: "wheat", roti: "wheat", chapati: "wheat", naan: "wheat", paratha: "wheat", bread: "wheat", kulcha: "wheat", puri: "wheat", phulka: "wheat", rice: "rice", chawal: "rice", pulao: "rice" };
 /** Ingredients the menu declares as an allergen class: when the dish has no such class, it has none of them. */
 export const ALLERGEN_OF: Record<string, Allergen> = {
   cheese: "dairy", paneer: "dairy", butter: "dairy", ghee: "dairy", cream: "dairy", curd: "dairy", yogurt: "dairy", yoghurt: "dairy", milk: "dairy", malai: "dairy", khoya: "dairy", mawa: "dairy",
@@ -222,7 +234,7 @@ export interface NoRead {
 }
 
 const LEAD_NO = "no|without|not|avoid|except|skip|minus|hold the|nothing with|anything but|but not|no more|zero|bina|bagair|bager|dont want|dont like|dont eat|dont need|do not want|do not like|do not eat|i hate|hate|not a fan of|never eat|i avoid|bored of|bored with|tired of|sick of|fed up of|fed up with|enough of|had enough of|other than|instead of|not in the mood for|not feeling|koi bhi nahi|koi";
-const TAIL_NO = "nahi|nahin|nai|mat|nako|vendam|beda|hatao|hata do|free|ke bina|ke baghair|bilkul nahi|se bore|se bor|se pak gaya|bahut kha liya|is not what i want|isnt what i want|is not what im looking for|is not for me|isnt for me|is a no|not today|aaj nahi";
+const TAIL_NO = "pasand nahi|pasand nahin|nahi pasand|accha nahi lagta|nahi chahiye|nahi|nahin|nai|mat|nako|vendam|beda|hatao|hata do|free|ke bina|ke baghair|bilkul nahi|se bore|se bor|se pak gaya|bahut kha liya|is not what i want|isnt what i want|is not what im looking for|is not for me|isnt for me|is a no|not today|aaj nahi";
 const FILL = "(?:the |a |an |any |some |more |extra |kind of |type of |too much |of |with |in it |in |wala |wali |vala )*";
 
 /** Each phrase a refusal covers: "no X", "X nahi", "koi X nahi", "bina X ke", "X mat dena". Up to three foods joined by and/or/aur/comma. */
@@ -238,14 +250,14 @@ function refusedSpans(t: string): Array<{ text: string; tail: boolean }> {
     out.push({ text: m[1]!, tail: false });
   }
   // "X nahi", "X mat dena", "X ke bina", "X free", "X hatao".
-  for (const m of t.matchAll(new RegExp(`((?:[a-z-]+ ){1,2})(?:wala |wali |vala |bhi |to )?(?:${TAIL_NO})(?= |$)`, "g"))) out.push({ text: m[1]!.trim().replace(/(?: (?:chahiye|chaiye|chahie|dena|daalna|dalna|bhejna|bilkul|bhi|to|toh|wala|wali|vala))+$/, ""), tail: true });
+  for (const m of t.matchAll(new RegExp(`((?:[a-z-]+ ){1,2})(?:wala |wali |vala |bhi |to )?(?:${TAIL_NO})(?= |$)`, "g"))) out.push({ text: m[1]!.trim().replace(/(?: (?:chahiye|chaiye|chahie|dena|daalna|dalna|bhejna|bilkul|bhi|to|toh|wala|wali|vala|pasand))+$/, ""), tail: true });
   return out;
 }
 
 /** Food words and cuisines said no to in this message. A dish refused by its name ("not the Kanda Bhaji burger") is a
  *  dish, not its ingredients: spans inside a name in `names` (the dishes on screen) are left to the dish refusal. */
 export function readNo(raw: string, names: string[] = []): NoRead {
-  let t = wordsOf(raw);
+  let t = dedupe(wordsOf(raw));
   let named: string[] | undefined;
   // "not too spicy", "not more than 300", "no problem", "not that one": no food in them.
   t = t.replace(/ (?:not|no) (?:too|very|so|more than|less than|above|below|over|under|that|this|the same|bad|sure|yet|now|today)\b/g, " ");
@@ -337,13 +349,172 @@ export interface ReadInput {
   names?: string[];
 }
 
-const ORDERISH = /\b(?:order|i ?ll take|ill have|get me|get one|get it|get that|book|place it|place the|confirm|add to (?:cart|bill)|buy)\b/;
+export const ORDERISH = /\b(?:order|i ?ll take|ill have|get me (?:the|that|this|it|one|both|first|second)|get one|get it|get that|get the|book|place it|place the|confirm|add to (?:cart|bill)|buy|le lunga|le lungi|lelo|le lo|mangwa)\b/;
 const ONION = /\b(?:onions?|pyaa?z|piyaz|kanda)\b/;
 const GARLIC = /\b(?:garlic|lehsun|lahsun|lasun|lasan|lehsan)\b/;
 
+// ---------------------------------------------------------------------------
+// Direct readers (round 34): the plain ways customers say a budget, a head count, a spice level, an allergy, a diet,
+// a food type and an ingredient they want, in English and Hinglish. They win over the older readers when they match.
+// ---------------------------------------------------------------------------
+
+const NUM_WORD: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, che: 6, chhe: 6 };
+const numOf = (x: string) => (/^\d+$/.test(x) ? Number(x) : NUM_WORD[x]);
+
+/** "we are we are 3" -> "we are 3": a word or two said twice in a row, once. */
+export function dedupe(t: string): string {
+  return t.replace(/\b([a-z0-9]+(?: [a-z0-9]+)?)(?: \1\b)+/g, "$1");
+}
+
+/** A budget in words ("nothing over 600", "350 works too", "I can do 350", "300 tak chalega"), in paise; "relax" for "any budget". */
+export function readBudget(raw: string): number | "relax" | undefined {
+  const t = dedupe(wordsOf(raw.replace(/₹\s*/g, " rs ")));
+  if (/\b(?:any budget|no budget|budget (?:is )?(?:no|not an?) (?:issue|problem|bar)|price (?:doesnt|does not) matter|budget ki (?:chinta|tension) nahi)\b/.test(t)) return "relax";
+  // A number is a price, never minutes, people, stars or a size ("within 30 minutes", "for 20 people").
+  const N = "(\\d{2,5})(?!\\d)(?! ?(?:min|mins|minutes?|hrs?|hours?|people|persons?|log|logon|stars?|km|kms|pcs|pieces|g|gm|grams?|kg|ml|inch|inches|plates?|portions?|of us|%))";
+  const forms = [
+    `\\b(?:under|below|within|less than|upto|up to|max|maximum|not more than|no more than|nothing over|nothing above|not over|keep it under|keep it below)(?: rs| rupees?)? ${N}\\b`,
+    `\\bbudget(?: is| of| hai| ka| around| about)? (?:rs )?${N}\\b`,
+    `\\b${N}(?: rs| rupees?| rupaye| rupay| inr)? (?:works|is fine|is ok|is okay|ok|okay|chalega|chalegi|chal jayega|tak|ke andar|ke under|se kam|se neeche|max|budget|kar do budget|is my budget|hai budget|theek hai|is good|is alright)\\b`,
+    `\\b(?:i can do|i can spend|i can pay|can go up to|make it|make the budget|budget kar do|raise it to|increase (?:it|the budget) to)(?: rs| rupees?)? ${N}\\b(?! (?:people|log|logon|of us|pcs|pieces|plates?|portions?))`,
+    `\\b${N} (?:rupees?|rupaye|rupay|rs)\\b`,
+    `\\brs ${N}\\b`,
+  ];
+  let v: number | undefined;
+  for (const f of forms) {
+    const m = new RegExp(f).exec(t);
+    if (m) {
+      // "More than 250", "above 300", "at least 400": a floor, read by the parser (never a cap).
+      if (new RegExp(`\\b(?:more than|above|over|at least|atleast|minimum|min|se zyada|se upar|se jyada)(?: rs| rupees?)? ${m[1]}\\b|\\b${m[1]}(?: rs| rupees?)? (?:se zyada|se upar|se jyada|or more|plus|and above)\\b`).test(t) && !/\b(?:not more than|no more than|nothing over|nothing above|not over)\b/.test(t)) return undefined;
+      v = Number(m[1]);
+      break;
+    }
+  }
+  if (v === undefined || v < 30 || v > 20000) return undefined;
+  return v * 100;
+}
+
+/** A head count ("we are 3", "it's for 2 of us", "4 log hain", "3 logon ke liye", "for 4 people"). */
+export function readPeople(raw: string): number | undefined {
+  const t = dedupe(wordsOf(raw));
+  const W = "(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|panch)";
+  const forms = [`\\bwe are ${W}\\b`, `\\bwere ${W}\\b`, `\\b(?:for|its for) ${W} (?:of us|people|persons?|log|logon|pax|adults|friends)\\b`, `\\b${W} (?:of us|people|persons?|log|logon|jan|jane|pax)\\b`, `\\bparty of ${W}\\b`, `\\bfor ${W}\\b(?= *$)`, `\\bjust (?:me|for me|myself)\\b`, `\\bsirf (?:mere|main) (?:liye)?\\b`];
+  for (const f of forms) {
+    const m = new RegExp(f).exec(t);
+    if (!m) continue;
+    if (!m[1]) return 1;
+    const n = numOf(m[1]);
+    if (n && n >= 1 && n <= 30) return n;
+  }
+  return undefined;
+}
+
+/** A spice level said ("bilkul teekha nahi" = none, "halka masala" = mild, "medium teekha" = medium, "ekdum teekha" = hot). */
+export function readSpice(raw: string): { min?: number; max?: number } | "relax" | undefined {
+  const t = dedupe(wordsOf(raw));
+  const S = "(?:spicy|spice|spiced|teekha|tikha|teekhi|masala|mirchi|mirch|chilli|chili|hot)";
+  if (new RegExp(`\\b(?:any spice|spice (?:doesnt|does not) matter|koi bhi spice)\\b`).test(t)) return "relax";
+  if (new RegExp(`\\b(?:zero|no|without|bina) ${S}|\\bbilkul(?: bhi)? ${S} nahi|\\b${S} bilkul(?: bhi)? nahi|\\bnot ${S} at all|\\b${S}[- ]free\\b|\\bno chilli at all\\b`).test(t)) return { max: 0 };
+  // "Not too spicy", "zyada teekha nahi": anything but hot (medium is fine). "The spicy one, no": milder than that.
+  if (new RegExp(`\\b(?:not too|not very|not so|na zyada|zyada|jyada|itna) ${S} (?:nahi|nahin|mat)\\b|\\bnot too ${S}|\\bnot very ${S}|\\bnot that ${S}`).test(t)) return { max: 2 };
+  if (new RegExp(`\\b${S} (?:wala|wali|vala|waala|one) (?:nahi|nahin|mat|not)\\b|\\bnot the ${S} one\\b`).test(t)) return { max: 1 };
+  if (new RegExp(`\\bmedium(?: ${S})?\\b|\\bnormal ${S}|\\bthoda ${S}\\b(?! nahi)`).test(t) && !/\bmedium (?:size|sized|pizza|portion)\b/.test(t)) return { min: 2, max: 2 };
+  if (new RegExp(`\\b(?:halka|halki|halke|kam|less|low|mild|light|not too|not very|not so|na zyada) ${S}|\\bmild\\b|\\bnot ${S}|\\bnon[- ]?${S}|\\b${S} (?:nahi|nahin|mat|kam)\\b|\\bless ${S}|\\bkeep it mild\\b`).test(t)) return { max: 1 };
+  if (new RegExp(`\\b(?:extra|very|really|full|ekdum|bahut|zyada|more|super|proper|make it) ${S}|\\b${S} (?:chahiye|wala|wali|please|food)\\b|\\b(?:i want it|i like it) (?:really |very )?${S}|^ *${S} *$|\\bspicy\\b`).test(t)) return { min: 3 };
+  return undefined;
+}
+
+const ALLERGY_WORDS: Array<[RegExp, Allergen]> = [
+  [/\b(?:dairy|milk|lactose|doodh)\b/, "dairy"], [/\b(?:peanuts?|moongphali|mungfali|moongfali|groundnuts?)\b/, "peanut"], [/\b(?:gluten|gehun)\b/, "gluten"],
+  [/\b(?:soy|soya)\b/, "soy"], [/\b(?:eggs?|anda|ande|anday)\b/, "egg"], [/\b(?:sesame|til)\b/, "sesame"], [/\b(?:tree nuts?|nuts|kaju|badam|cashews?|almonds?|walnuts?|pistachios?)\b/, "tree_nut"],
+  [/\b(?:shellfish|prawns?|shrimps?|crabs?|jhinga)\b/, "shellfish"], [/\b(?:mustard|sarson)\b/, "mustard"], [/\b(?:fish|machli)\b/, "fish"],
+];
+/** Allergies said ("moongphali se allergy hai", "no eggs, I have an allergy"). Only with an allergy word. */
+export function readAllergies(raw: string): Allergen[] {
+  const t = dedupe(wordsOf(raw));
+  if (!/\ballerg/.test(t)) return [];
+  // Only words next to the allergy word ("sesame se allergy", "allergic to nuts and eggs") or refused ("no eggs, I
+  // have an allergy"): a dish named in the same message ("is Soya Chaap safe for a sesame allergy?") is not one.
+  const ws = t.trim().split(/\s+/);
+  const near = ws.map((w, i) => ws.slice(Math.max(0, i - 4), i).some((x) => /^allerg/.test(x)) || ws.slice(i + 1, i + 4).some((x) => /^allerg/.test(x)) || /^(?:no|without|bina|zero)$/.test(ws[i - 1] ?? ""));
+  const words = ws.filter((_, i) => near[i]).join(" ");
+  const out: Allergen[] = [];
+  for (const [re, a] of ALLERGY_WORDS) if (re.test(` ${words} `) && !(a === "tree_nut" && /\bpeanuts?\b/.test(t) && !/\btree nuts?\b|\bkaju|\bbadam|\bcashew|\balmond/.test(t))) out.push(a);
+  return out;
+}
+
+/** A diet said ("egg is fine but no meat" = egg, "non-veg kar do" = non-veg, "sirf veg" = veg). */
+export function readDiet(raw: string): "veg" | "egg" | "non_veg" | undefined {
+  const t = dedupe(wordsOf(raw));
+  if (/\beggetarian\b|\b(?:egg|eggs|anda|ande)(?: is| are| bhi)? (?:fine|ok|okay|chalega|chalta|theek|thik)\b|\bi (?:do )?eat eggs?\b/.test(t) && /\b(?:no|nahi|but no|par) meat\b|\bmeat nahi\b|\beggetarian\b/.test(t)) return "egg";
+  if (/\bnon[- ]?veg\b/.test(t) && !/\b(?:no|not|nahi|without) non[- ]?veg\b|\bnon[- ]?veg (?:nahi|mat|not)\b/.test(t)) return "non_veg";
+  if (/\b(?:vegetarian|veg only|only veg|sirf veg|veg hi|make it veg|pure veg|shakahari|main veg|i am veg|im veg|veg chahiye|veg please)\b|^ *veg *$/.test(t)) return "veg";
+  return undefined;
+}
+
+/** Food types said, as the list keeps them ("ice cream", "kebab"); each maps to a dish kind in the data (kindOfWord). */
+const FOOD_TYPES: Array<[RegExp, string]> = ([
+  ["fried rice|fryd rice", "fried rice"], ["fried chicken|fried chiken", "fried chicken"], ["ice ?creams?", "ice cream"], ["hot ?dogs?", "hot dog"], ["milk ?shakes?|shakes?", "shake"],
+  ["biri?yanis?", "biryani"], ["pizz?as?|piza", "pizza"], ["burgr?e?r?s?", "burger"], ["doss?as?", "dosa"], ["momos?", "momos"], ["noodl?e?l?s?|noodels", "noodles"], ["pastaa?", "pasta"],
+  ["rolls?|kathi rolls?|frankies?", "roll"], ["sala+ds?", "salad"], ["thalis?", "thali"], ["curry|curries", "curry"], ["sandwi?t?ch(?:es)?", "sandwich"], ["cakes?", "cake"],
+  ["kab?bab?s?|kebabs?|kababs?", "kebab"], ["idl[iy]s?", "idli"], ["soups?", "soup"], ["chaat|chat", "chaat"], ["uttapam|uthappam|uttappam", "uttapam"], ["waff?el?s?", "waffle"],
+  ["bowls?", "bowl"], ["brown(?:ie|y)s?", "brownie"], ["pastr(?:y|ies)", "pastry"], ["sushi", "sushi"], ["kulfis?", "kulfi"], ["vadas?|wadas?", "vada"],
+  ["manchurian", "manchurian"], ["sundaes?", "sundae"], ["gelato", "gelato"], ["sorbets?", "sorbet"], ["cheesecakes?", "cheesecake"], ["dumplings?", "dumpling"],
+] as Array<[string, string]>).map(([w, f]) => [new RegExp(`\\b(?:${w})\\b`), f]);
+
+/** The dish kind (data) a food word names, if any. */
+export function kindOfWord(word: string): string | undefined {
+  const w = word.toLowerCase().trim();
+  const map: Record<string, string> = { "fried rice": "fried_rice", "fried chicken": "fried_chicken", "ice cream": "ice_cream", "hot dog": "hot_dog" };
+  if (map[w]) return map[w];
+  const known = new Set(["pizza", "momos", "dumpling", "dosa", "uttapam", "idli", "vada", "noodles", "manchurian", "soup", "cake", "pastry", "cheesecake", "brownie", "waffle", "kulfi", "sundae", "sorbet", "gelato", "shake", "salad", "bowl", "burger", "biryani", "curry", "dal", "kebab", "roll", "sandwich", "pasta", "thali", "chaat", "sushi"]);
+  return known.has(w) ? w : undefined;
+}
+
+export function readFoodTypes(raw: string): string[] {
+  let t = dedupe(wordsOf(raw));
+  // "chat" is chaat only when asked as food ("kuch chat dikhao", "chat please"), never "let's chat".
+  if (/\bchat\b/.test(t) && !/\b(?:kuch|some|chat (?:please|chahiye|dikhao|mil)|show me chat|i want chat|craving chat|get me some chat)\b/.test(t)) t = t.replace(/\bchat\b/g, " ");
+  const out: string[] = [];
+  for (const [re, f] of FOOD_TYPES) if (re.test(t)) { out.push(f); t = t.replace(new RegExp(re.source, "g"), " "); }
+  return out;
+}
+
+/** Ingredients the customer wants on the plate ("with mushroom", "anda wala", "paneer ke saath", "I want onion in it"). */
+const WANT_INGS = /\b(paneer|chicken|mushrooms?|eggs?|anda|ande|potato(?:es)?|aloo|onions?|pyaa?z|mutton|fish|prawns?|corn|garlic|cheese|tofu|rice|chawal|roti|chapati)\b/;
+export function readWants(raw: string, compound?: string[]): string[] {
+  const t = dedupe(wordsOf(raw));
+  const out: string[] = [];
+  const ING = WANT_INGS.source.slice(2, -2);
+  const forms: string[] = [`\\b(?:with|along with|plus|i want|i need|having|has|containing) (?:some |a |an |extra )?${ING}(?: in it| inside)?\\b`, `\\b${ING} (?:wala|wali|vala|wale|ke saath|ke sath|ke saat|bhi daalna|daal ke|in it)\\b`, `\\bsomething with (?:some )?${ING}\\b`, `\\b${ING} (?:with|and|aur|n|ke saath|ke sath|plus) (?:some |a |an |extra )?${ING}\\b(?! (?:nahi|nahin|mat|not|no|bilkul nahi|pasand nahi))`];
+  // "paneer biryani", "chicken roll", "egg curry": the ingredient said before a food type is wanted in it.
+  const TYPES = FOOD_TYPES.map(([re]) => re.source.replace(/^\\b\(\?:|\)\\b$/g, "")).join("|");
+  forms.push(`\\b${ING} (?:${TYPES})\\b(?! (?:nahi|nahin|mat|not|pasand nahi))`);
+  for (const [i, f] of forms.entries()) for (const m of t.matchAll(new RegExp(f, "g"))) {
+    const w = foodOf(m[1]!);
+    if (w && i === forms.length - 1 && compound && !out.includes(w)) compound.push(w);
+    if (w && !out.includes(w) && !new RegExp(`\\b(?:no|without|bina|not) ${m[1]}\\b|\\b${m[1]} (?:nahi|mat)\\b`).test(t)) out.push(w);
+  }
+  return out;
+}
+
+function withoutNames(text: string, names: readonly string[] | undefined): string {
+  let t = text;
+  for (const n of [...new Set(names ?? [])].sort((a, b) => b.length - a.length)) {
+    const base = n.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+    if (base.split(/\s+/).length < 2) continue;
+    const re = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\b(?:\\s*\\([^)]*\\))?`, "ig");
+    t = t.replace(re, " ");
+  }
+  return t;
+}
+
 /** The ops one message makes on the list. */
 export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
-  const { text, req, parsed } = input;
+  const { req, parsed } = input;
+  // "Jain Mexican Thin Crust Pizza le lunga": a dish on screen named to order it is not a new wish (its name
+  // says Mexican, Jain, pizza). The name leaves the words before they are read.
+  const text = ORDERISH.test(wordsOf(input.text)) ? withoutNames(input.text, input.names) : input.text;
   const ops: WishOp[] = [];
   const put = (op: WishOp) => ops.push(op);
   if (input.fresh) return [{ op: "replace", key: "kinds", value: undefined }, ...(["cuisines", "noCuisines", "budget", "spice", "minRating", "people", "maxMinutes", "light", "want", "avoid", "meal"] as WishKey[]).map((key) => ({ op: "remove" as const, key }))];
@@ -361,7 +532,9 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
 
   // Budget: "under 300 is fine" changes only the budget; "any budget" removes it.
   const max = has("maxTotalPaise");
-  if (max?.op === "relax") put({ op: "remove", key: "budget" });
+  const said = readBudget(text);
+  if (said === "relax" || (max?.op === "relax" && said === undefined)) { if (prev.budget) put({ op: "remove", key: "budget" }); }
+  else if (typeof said === "number" && !side) put({ op: prev.budget ? "replace" : "add", key: "budget", value: { ...prev.budget, maxPaise: said } });
   else if (max && typeof max.value === "number") put({ op: prev.budget ? "replace" : "add", key: "budget", value: { ...prev.budget, maxPaise: max.value } });
   else if (!question && req?.budgetPaise && !pOps.length && req.kind === "order") put({ op: prev.budget ? "replace" : "add", key: "budget", value: { ...prev.budget, maxPaise: req.budgetPaise } });
   const min = has("minTotalPaise");
@@ -370,14 +543,16 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   // Diet: tightens; lifted only in plain words (a non-veg food asked, "non veg", "not veg").
   const onlyOnion = !/\bjain\b|\bsatvik|\bsaatvik|\bsattvic/.test(t) && (ONION.test(t) !== GARLIC.test(t)) && !(prev.jain);
   const diet = has("diet");
-  if (diet?.op === "remove") put({ op: "remove", key: "diet" });
+  const saidDiet = readDiet(text);
+  if (saidDiet) { if (saidDiet !== prev.diet) put({ op: prev.diet ? "replace" : "add", key: "diet", value: saidDiet }); }
+  else if (diet?.op === "remove") put({ op: "remove", key: "diet" });
   else if (diet && diet.value) put({ op: prev.diet ? "replace" : "add", key: "diet", value: diet.value });
   else if (req?.diet && req.diet !== prev.diet && !(onlyOnion && req.jain) && !question) {
     // The language layer's "egg" or "veg" ("eggetarian", "shakahari"); never looser than what is held.
     const rank: Record<string, number> = { veg: 0, egg: 1, non_veg: 2 };
     if (!prev.diet || rank[req.diet]! < rank[prev.diet]!) put({ op: prev.diet ? "replace" : "add", key: "diet", value: req.diet });
   }
-  if (has("vegan") || (req?.vegan && !prev.vegan)) put({ op: "add", key: "vegan", value: true });
+  if ((has("vegan") || req?.vegan || /\bvegan\b/.test(t)) && !prev.vegan && !/\b(?:not|no|nahi) vegan\b|\bvegan nahi\b/.test(t)) put({ op: "add", key: "vegan", value: true });
   // "Jain" said: the Ask parser's reading (it knows "add onions, Jain burger has none" is not a Jain ask). Otherwise
   // the language layer's ("no onion no garlic", "satvik").
   const jain = /\bjain\b/.test(t) ? has("jain")?.value === true : !!req?.jain;
@@ -386,16 +561,23 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   if (prev.jain && /\b(?:not|no|nahi) jain\b|\bjain (?:nahi|not needed)\b/.test(t)) put({ op: "remove", key: "jain" });
 
   // Allergies (the language layer reads them; they never come off here).
-  const al = (req?.allergens ?? []).filter((a) => !prev.allergens.includes(a));
+  const al = [...new Set([...(req?.allergens ?? []), ...readAllergies(text)])].filter((a) => !prev.allergens.includes(a));
   if (al.length) put({ op: "add", key: "allergens", value: al });
 
   // Spice, rating, time, people.
-  for (const k of ["spiceMax", "spiceMin"] as const) {
+  // "Is the cheaper one spicy?", "teekha hai kya?": a question about a dish, not a wish.
+  const askAbout = /\b(?:is (?:it|the|that|this)|are (?:they|these|those)|hai kya|kitna|how (?:spicy|hot))\b/.test(t) && (question || /\?\s*$/.test(text) || /\bkya\b/.test(t));
+  const saidSpice = askAbout ? undefined : readSpice(text);
+  // "halka masala", "kam teekha": a spice level, never "light".
+  const spiceWord = !!saidSpice && /\b(?:halka|halki|halke|light|kam|less|low) (?:masala|teekha|tikha|spicy|spice|mirchi|mirch)\b/.test(t);
+  if (saidSpice === "relax") { if (prev.spice) put({ op: "remove", key: "spice" }); }
+  else if (saidSpice) { if (JSON.stringify(saidSpice) !== JSON.stringify(prev.spice)) put({ op: prev.spice ? "replace" : "add", key: "spice", value: saidSpice }); }
+  else for (const k of ["spiceMax", "spiceMin"] as const) {
     const o = has(k);
     if (o?.op === "relax") put({ op: "remove", key: "spice" });
     else if (o && typeof o.value === "number") put({ op: prev.spice ? "replace" : "add", key: "spice", value: k === "spiceMax" ? { max: o.value } : { min: o.value } });
   }
-  if (!has("spiceMax") && !has("spiceMin") && req?.spice?.source === "said" && !question) {
+  if (!saidSpice && !has("spiceMax") && !has("spiceMin") && req?.spice?.source === "said" && !question) {
     const s = req.spice.max <= 2 && req.spice.min === 0 ? { max: req.spice.max } : req.spice.min >= 3 ? { min: req.spice.min } : undefined;
     if (s && JSON.stringify(s) !== JSON.stringify(prev.spice)) put({ op: prev.spice ? "replace" : "add", key: "spice", value: s });
   }
@@ -407,12 +589,15 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   else if (mins && typeof mins.value === "number") put({ op: prev.maxMinutes ? "replace" : "add", key: "maxMinutes", value: mins.value });
   else if (req?.maxEtaMin && req.maxEtaMin !== prev.maxMinutes && !question) put({ op: prev.maxMinutes ? "replace" : "add", key: "maxMinutes", value: req.maxEtaMin });
   const ppl = has("people");
-  if (ppl && typeof ppl.value === "number") put({ op: prev.people ? "replace" : "add", key: "people", value: ppl.value });
+  const saidPeople = readPeople(text);
+  if (saidPeople !== undefined) { if (saidPeople !== (prev.people ?? 1)) put({ op: prev.people ? "replace" : "add", key: "people", value: saidPeople }); }
+  // "3 of those", "make it 2", "2 plates": how many to order, not the head count.
+  else if (ppl && typeof ppl.value === "number" && !/\b(?:\d+|one|two|three|four|five|ek|do|teen|char) (?:of (?:those|these|them|it|that)|plates?|pieces?|portions?|more)\b|\bmake it \d+\b|\b(?:quantity|qty)\b/.test(t)) put({ op: prev.people ? "replace" : "add", key: "people", value: ppl.value });
 
   // Light: a hard filter (decision 0031 #4). "Not light", "something heavy", "filling" take it off.
   const lightOff = /\b(?:not light|no need (?:for )?light|light nahi|heavy|filling|pet bhar|hearty|full meal)\b/.test(t) && !/\bnot (?:too )?heavy\b/.test(t);
   if (lightOff && prev.light) put({ op: "remove", key: "light" });
-  else if (!prev.light && !lightOff && !question && (req?.light || pOps.some((o) => o.key === "tags" && o.value === "light") || /\b(?:not (?:too |very |that )?heavy|nothing heavy|halka|halki|light sa|light wala)\b/.test(t))) put({ op: "add", key: "light", value: true });
+  else if (!prev.light && !lightOff && !question && !spiceWord && ((req?.light && !(saidSpice && /\b(?:halka|halki|light|kam|less) (?:masala|teekha|tikha|spicy|spice|mirchi|mirch)\b/.test(t))) || pOps.some((o) => o.key === "tags" && o.value === "light") || /\b(?:not (?:too |very |that )?heavy|nothing heavy|halka|halki|light sa|light wala)\b(?! (?:masala|teekha|tikha|spicy|spice|mirchi|mirch))/.test(t))) put({ op: "add", key: "light", value: true });
 
   if (req?.meal && req.meal !== prev.meal && !question) put({ op: prev.meal ? "replace" : "add", key: "meal", value: req.meal });
 
@@ -450,7 +635,7 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   }
 
   // "Actually no, something lighter", "something else", "kuch aur": the food goes, the rest stays.
-  const dropFood = /^ *(?:(?:actually|hmm+|umm*|wait|arre|ok|okay|no+|nah|nope|nahi|na|instead|rather)[ ,.!]+)+(?:i want |give me |make it |lets do |rather |show me )?(?:something|kuch|anything)\b|\b(?:something (?:else|different)|kuch (?:aur|alag|dusra)|anything else but)\b/.test(t);
+  const dropFood = /^ *(?:(?:hmm+|umm*|uh|wait|arre|ok|okay)[ ,.!]+)*(?:(?:actually|no+|nah|nope|nahi|na|instead|rather)[ ,.!]+)+(?:i want |give me |make it |lets do |rather |show me )?(?:something|kuch|anything)\b|\b(?:something (?:else|different)|kuch (?:alag|dusra)|anything else but)\b|^ *(?:i want |give me |show me |get me )?(?:something|anything) (?:which|that) (?:is |isnt |is not |has no )?(?:not |no )/.test(t) && !/\b(?:dikhao|show|more|options?)\b/.test(t);
   if (dropFood && (prev.kinds?.length || prev.want.length) && !foodWords(text, req, no).kinds.length) {
     put({ op: "remove", key: "kinds" });
     put({ op: "remove", key: "want" });
@@ -458,15 +643,42 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   // Food: a new dish replaces the food and the "with" wishes, and keeps everything else. Never on an order or a question.
   // A sweet, a drink or a side added to the dish on offer ("ek dessert bhi", "also a drink") is not a new food.
   const addOn = /\b(?:bhi|also|too|as well|add|plus|saath me|ke saath|along with)\b/.test(t) && (req?.meal === "dessert" || !!req?.drinkAsk || req?.needTags?.includes("sweet") || /\b(?:dessert|sweet|meetha|mithai|drink|side)\b/.test(t));
-  if (!question && !addOn && !ORDERISH.test(t) && !req?.exact?.length) {
+  // Food types said in plain words ("get me some noodles", "kebab mil jayega?"), even as a question; ingredients wanted
+  // ("with mushroom", "anda wala") are wants and never replace the food.
+  const types = addOn ? [] : readFoodTypes(text).filter((f) => !noFoods.includes(f) && !no.foods.includes(f));
+  const compound: string[] = [];
+  const wantsSaid = readWants(text, compound).filter((x) => !noFoods.includes(x));
+  const wantAdd = wantsSaid.filter((x) => !prev.want.some((y) => y.word === x)).map((word) => ({ word, via: (compound.includes(word) ? "dish" : "name") as WantVia }));
+  // "Not chicken, mutton": the one wanted thing is swapped for the other (never an avoid; that is "no chicken").
+  const swap = /\bnot (?:the )?([a-z]+)(?: one| wala| wali| vala)?[ ,]+(?:but |make it |i want |instead )?([a-z]+)\b/.exec(t);
+  const sx = swap ? foodOf(swap[1]!) ?? swap[1]! : undefined;
+  const sy = swap ? foodOf(swap[2]!) ?? swap[2]! : undefined;
+  if (sx && sy && prev.want.some((x) => x.word === sx) && WANT_INGS.test(` ${swap![2]} `)) {
+    put({ op: "replace", key: "want", value: [...prev.want.filter((x) => x.word !== sx), { word: sy, via: prev.want.find((x) => x.word === sx)!.via }] });
+  } else if (types.length && !ORDERISH.test(t)) {
+    if (JSON.stringify(types) !== JSON.stringify(prev.kinds)) put({ op: prev.kinds ? "replace" : "add", key: "kinds", value: types });
+    // The food said again without the ingredient that came with the dish name ("paneer burger", then "5 burgers"):
+    // that ingredient went with the dish words. One said on its own ("with paneer") stays.
+    const kept = prev.want.filter((x) => x.via !== "dish" || compound.includes(x.word));
+    if (wantAdd.length || kept.length !== prev.want.length) put({ op: "replace", key: "want", value: [...kept, ...wantAdd] });
+    for (const k of types) if (prev.avoid.some((a) => a.word === k) && !noFoods.includes(k)) put({ op: "remove", key: "avoid", value: k });
+  } else if (wantAdd.length && !ORDERISH.test(t)) {
+    put({ op: "replace", key: "want", value: [...prev.want, ...wantAdd] });
+    for (const x of wantAdd) if (prev.avoid.some((a) => a.word === x.word)) put({ op: "remove", key: "avoid", value: x.word });
+  } else if (!question && !addOn && !ORDERISH.test(t) && !req?.exact?.length) {
     const words = foodWords(text, req, no);
+    // An ingredient is a want, never the food ("paneer" after "biryani" keeps the biryani).
+    const ing = (k: string) => WANT_INGS.test(` ${k} `) || ["egg", "onion", "potato", "mushroom"].includes(k);
+    for (const k of words.kinds.filter(ing)) if (!words.want.some((x) => x.word === k)) words.want.push({ word: k, via: "name" });
+    words.kinds = words.kinds.filter((k) => !ing(k));
+    if (!words.kinds.length && words.want.length && prev.kinds?.length) words.kinds = [...prev.kinds];
     const known = new Set([...(prev.kinds ?? []), ...prev.want.map((x) => x.word)]);
     if (words.kinds.length && !(words.kinds.every((k) => known.has(k)) && words.want.every((k) => known.has(k.word)))) {
       put({ op: prev.kinds ? "replace" : "add", key: "kinds", value: words.kinds });
       put({ op: "replace", key: "want", value: words.want });
       // A dish asked for now that was refused by name before: the latest words win (never an ingredient, base or allergy).
       for (const k of words.kinds) if (prev.avoid.some((a) => a.word === k && a.via === "name") && !noFoods.includes(k)) put({ op: "remove", key: "avoid", value: k });
-    } else if (words.want.length && !words.kinds.length && prev.kinds?.length) {
+    } else if (words.want.length && !words.kinds.length) {
       const add = words.want.filter((x) => !known.has(x.word));
       if (add.length) put({ op: "replace", key: "want", value: [...prev.want, ...add] });
     }
@@ -494,6 +706,10 @@ export function foodWords(text: string, req: ParsedRequest | undefined, no: NoRe
     const k = foodOf(k0) ?? (k0.includes(" ") ? k0 : undefined);
     // "daal do", "dal dena": the Hindi verb "put in", not the lentil.
     if (k === "dal" && /\b(?:daal|dal|daalo|dalo)\s+(?:do|dena|dijiye|dijie|de|dein|dena)\b/.test(t) && !/\b(?:daal|dal)\b(?!\s+(?:do|dena|dijiye|dijie|de|dein))/.test(t)) continue;
+    // "batata hoon", "bata dunga": the Hindi verb "tell", not potato.
+    if (k === "potato" && /\bbatata\s+(?:hoon|hun|hu|hai|he|dunga|dungi|denge|raha|rahi|rhe|deta|deti|do|na)\b/.test(t) && !/\b(?:aloo|alu|potato(?:es)?)\b/.test(t)) continue;
+    // "I eat egg but no meat", "egg is fine": the diet, not a food wanted.
+    if (k === "egg" && readDiet(text) === "egg") continue;
     if (!k || refused.has(k) || kinds.includes(k) || want.some((x) => x.word === k)) continue;
     // "paneer with roti", "dal aur chawal", "biryani with raita": a side said after "with" is on the card too.
     const withIt = new RegExp(`\\b(?:with|along with|plus|saath|ke saath|and|aur|n)\\s+(?:some |a |an |\\d+ )?${k.split(" ")[0]}`).test(t);
@@ -600,7 +816,9 @@ export function overlay(w: Wishes | undefined, req: ParsedRequest, turn: number,
   if (!w || req.kind !== "order" || req.exact?.length || (req as { fromWishes?: boolean }).fromWishes) return req;
   const out: ParsedRequest = { ...req };
   const onion = w.onionTurn === turn;
-  if (w.diet === "veg" || w.diet === "egg") out.diet = out.diet && DIET_RANK[out.diet]! < DIET_RANK[w.diet]! ? out.diet : w.diet;
+  // "I eat egg but no meat" said just now: egg, even if the older parser read "no meat" as veg.
+  if (w.diet === "egg" && dietJustSaid(w)) out.diet = "egg";
+  else if (w.diet === "veg" || w.diet === "egg") out.diet = out.diet && DIET_RANK[out.diet]! < DIET_RANK[w.diet]! ? out.diet : w.diet;
   else if (onion && out.diet === "veg" && !w.diet) delete out.diet;
   if (w.vegan) out.vegan = true;
   if (w.jain) out.jain = true;
@@ -624,7 +842,7 @@ export function overlay(w: Wishes | undefined, req: ParsedRequest, turn: number,
   if (w.light) {
     out.light = true;
     delete out.heavy;
-  } else if (gone(w, "light", false)) delete out.light;
+  } else if (gone(w, "light", false) || w.changed.spice === turn) delete out.light; // "halka masala" is a spice level, not light.
   if (w.maxMinutes) out.maxEtaMin = out.maxEtaMin ? Math.min(out.maxEtaMin, w.maxMinutes) : w.maxMinutes;
   else if (gone(w, "maxMinutes", false)) delete out.maxEtaMin;
   // The meal and the head count steer a search built from the list (wishgate.ts), never another layer's own search
@@ -677,7 +895,6 @@ export function toAsk(w: Wishes, ask: Ask = {}): Ask {
   const out: Ask = { ...ask };
   const put = <K extends keyof Ask>(k: K, v: Ask[K] | undefined, wish: WishKey) => {
     if (v !== undefined && !(Array.isArray(v) && !v.length)) out[k] = v;
-    else if (w.changed[wish] !== undefined) delete out[k];
   };
   if (w.diet) out.diet = w.diet;
   else if (w.changed.diet !== undefined) delete out.diet;
@@ -693,10 +910,11 @@ export function toAsk(w: Wishes, ask: Ask = {}): Ask {
   put("spiceMax", w.spice?.max, "spice");
   put("spiceMin", w.spice?.min, "spice");
   if (w.light) out.tags = [...new Set([...(ask.tags ?? []), "light"])];
-  else if (w.changed.light !== undefined && out.tags) out.tags = out.tags.filter((x) => x !== "light");
+  else if (out.tags) out.tags = out.tags.filter((x) => x !== "light");
   if (out.tags && !out.tags.length) delete out.tags;
-  if (w.changed.kinds !== undefined) {
-    const dish = (w.kinds ?? []).filter((k) => !k.includes(" ") || k === "fried rice" || k === "ice cream");
+  if (w.changed.kinds !== undefined || w.changed.want !== undefined) {
+    // The food and what is wanted in it ("paneer biryani": biryani with paneer) are the dish words the older layers read.
+    const dish = [...(w.kinds ?? []), ...(w.kinds?.length ? w.want.filter((x) => x.via === "name" || x.via === "dish").map((x) => x.word) : [])].filter((k) => !k.includes(" ") || k === "fried rice" || k === "ice cream");
     if (dish.length) out.dish = dish;
     else delete out.dish;
   }
@@ -760,6 +978,12 @@ interface WishState {
   extraAllergens?: Set<Allergen>;
 }
 
+/** The diet was the newest change on the list (said this turn, in plain words: "egg is fine but no meat"). */
+function dietJustSaid(w: Wishes): boolean {
+  const d = w.changed.diet;
+  return d !== undefined && Object.values(w.changed).every((t) => (t ?? -1) <= d);
+}
+
 /** The list written back where the older layers and the guard read wishes. Diet and allergens only tighten here. */
 export function writeBack(state: object, w: Wishes): void {
   const s = state as WishState;
@@ -767,7 +991,8 @@ export function writeBack(state: object, w: Wishes): void {
   s.s24.ask = toAsk(w, s.s24.ask);
   const bases = basesOf(w);
   s.notMadeFrom = bases.length ? bases : undefined;
-  if (w.diet === "veg" || w.diet === "egg") {
+  if (w.diet === "egg" && dietJustSaid(w) && s.dietOverride === "veg") s.dietOverride = "egg";
+  else if (w.diet === "veg" || w.diet === "egg") {
     if (!s.dietOverride || DIET_RANK[w.diet]! < DIET_RANK[s.dietOverride]!) s.dietOverride = w.diet;
   } else if (!w.diet && w.changed.diet !== undefined && s.dietOverride) s.dietOverride = undefined;
   for (const a of w.allergens) s.extraAllergens?.add(a);

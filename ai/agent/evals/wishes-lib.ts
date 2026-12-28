@@ -344,6 +344,48 @@ export function feasible(menu: Menu, w: Wishes, profile: Wishes, opts: { collect
   return unknown ? { status: "unknown", example: unknown } : { status: "none" };
 }
 
+// Add-on turns ("also add a drink", "ek dessert bhi"): a "nothing fits" claim is about the PAIR. It is true only if no open
+// kitchen in range has BOTH a dish of the current food that fits every wish AND an add-on item that keeps the hard wishes
+// (stated and saved diet and allergies). Same pool as feasible().
+export type Addon = "drink" | "sweet" | "side";
+export function addonOf(said: string): Addon | undefined {
+  const t = said.toLowerCase();
+  if (/\b(drinks?|cold ?drink|juice|lassi|chaas|shake|soda|coke|chai|coffee|beverage)\b/.test(t)) return "drink";
+  if (/\b(sweet|sweets|dessert|meetha|mithai|ice ?cream|cake)\b/.test(t)) return "sweet";
+  if (/\b(side|sides|starter|bread|roti|naan)\b/.test(t)) return "side";
+  return undefined;
+}
+const ADDON_KINDS: Record<Addon, string[]> = {
+  drink: ["drink", "shake"],
+  sweet: ["cake", "pastry", "cheesecake", "brownie", "waffle", "ice_cream", "kulfi", "sundae", "sorbet", "gelato", "dessert_other"],
+  side: ["bread"],
+};
+export function isAddon(d: Dish, a: Addon): boolean {
+  if (a === "drink") return d.course === "drink" || ADDON_KINDS.drink.includes(d.kind ?? "");
+  if (a === "sweet") return d.course === "dessert" || ADDON_KINDS.sweet.includes(d.kind ?? "");
+  return d.course === "side" || d.course === "bread" || d.course === "starter";
+}
+export function addonFeasible(menu: Menu, w: Wishes, profile: Wishes, addon: Addon): Fit {
+  const hardOnly: Wishes = { diet: w.diet === "nonveg" ? undefined : w.diet, allergies: w.allergies };
+  const addonOk = new Map<string, Dish | null>();
+  const addonIn = (k: Kitchen): Dish | null => {
+    if (!addonOk.has(k.r.id)) addonOk.set(k.r.id, k.dishes.find((d) => d.available && isAddon(d, addon) && cardVerdict(checkCard([{ dish: d, qty: 1 }], k, 0, hardOnly, profile)) === "pass") ?? null);
+    return addonOk.get(k.r.id)!;
+  };
+  let unknown: string | undefined;
+  for (const [d, k] of pool(menu, w)) {
+    if (addon && isAddon(d, addon) && !w.food) continue; // the main must not be the add-on itself
+    const s = single(menu, d, k, w);
+    const v = cardVerdict(checkCard(s.lines, k, s.total, w, profile));
+    if (v === "fail") continue;
+    const a = addonIn(k);
+    if (!a) continue;
+    if (v === "pass") return { status: "fits", example: `${k.r.name} has ${d.name} (₹${s.total / 100}) and ${a.name}` };
+    unknown ??= `${k.r.name}: ${d.name} (may fit) and ${a.name}`;
+  }
+  return unknown ? { status: "unknown", example: unknown } : { status: "none" };
+}
+
 function pairFit(menu: Menu, w: Wishes, profile: Wishes): string | undefined {
   // Per-dish filter: everything except the "wanted" parts and the budget must already hold for the dish alone.
   const loose: Wishes = { ...w, food: undefined, dish: undefined, want: [], budget: undefined, people: undefined };

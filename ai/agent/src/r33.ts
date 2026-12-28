@@ -19,6 +19,8 @@ import { r20 } from "./r20.ts";
 import { pickCard31, s31, type Pre31 } from "./r31talk.ts";
 import type { ParsedRequest, PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
+import { checkCard } from "./wishgate.ts";
+import type { Wishes } from "./wishes.ts";
 
 interface S33 {
   /** This turn's line is a new open ask ("I'd like something for lunch, can you recommend something?"). */
@@ -93,11 +95,15 @@ const dishName = (ctx: PlanContext, c: OptionCard) => shortName(mainOf(ctx.tools
 
 const BUY = /^(?:(?:ok|okay|yes|yeah|yep|haan|han|ji|so|then|just|no|nah|nahi|fine|alright|right|hmm|um|uh|accha|achha|please)\s+)*(?:(?:can|could) (?:i|you) (?:get|have|order)|(?:ill|id) (?:take|have|get|order|go with|go for)|(?:i (?:ll|will|d|would like to|want to|wanna)) (?:take|have|get|order|go with|go for)|i ll take|order|get|give me|book|take|go with|go for|let s (?:get|go with|order)|lets (?:get|go with|order)|place (?:an order for|the order for|order for)|send me)(?:\s+(.*))?$/;
 
+/** Hinglish puts the verb last: "<dish> le lunga", "<dish> mangwa do", "<dish> order kar do". Strong order verbs only
+ * ("chahiye" is a wish, not an order). What comes before is matched against the dishes shown, as for "order <dish>". */
+const BUY_LAST = /^(?:(?:ok|okay|yes|haan|han|ji|accha|achha|theek hai|thik hai|chalo|to|toh|main|mai|hum|mujhe)\s+)*(?:(?:the|that|this|ye|yeh|wo|woh|wala|wali)\s+)?(.+?)\s+(?:wala|wali|vala)?\s*(?:le (?:lunga|lungi|lenge|lo|leta hoon|leti hoon|loon|lu)|lelo|lunga|lungi|mangwa (?:do|dijiye|dena|lo|lunga|lungi)|mangwao|mangao|mangwado|order (?:karo|kar do|kardo|kar dijiye|karna|kar dena)|book (?:karo|kar do|kardo))$/;
+
 /** "Order the chicken Manchurian combo", "no, get one", "I'll take that one": what is wanted (words), or undefined. */
 export function buyWords(raw: string): string | undefined {
   if (/\?\s*$/.test(raw)) return undefined;
   const t = words20(raw).replace(/\b(?:please|pls|plz|now|for me|right now|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
-  const m = BUY.exec(t);
+  const m = BUY.exec(t) ?? BUY_LAST.exec(t);
   if (!m) return undefined;
   return (m[1] ?? "").replace(/\b(?:it|me)\b/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -129,7 +135,10 @@ function byName(ctx: PlanContext, words: string, cards: OptionCard[]): OptionCar
   const ws = words.replace(/\b(?:the|a|an|one|that|this|combo|meal|from|at)\b/g, " ").split(/\s+/).filter((w) => w.length > 1).map(norm);
   if (!ws.length) return [];
   const scored = cards.map((c) => {
-    const ns = nameWords(dishName(ctx, c) + " " + c.restaurant.name);
+    // The size in brackets ("Medium, 10 inch") is part of the name they read off the card.
+    const full = mainOf(ctx.tools, c)?.name ?? c.headline;
+    const size = (/\(([^)]*)\)\s*$/.exec(full)?.[1] ?? "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 1).map(norm);
+    const ns = [...nameWords(dishName(ctx, c) + " " + c.restaurant.name), ...size];
     const hit = ws.filter((w) => ns.includes(w)).length;
     return { c, hit, extra: nameWords(dishName(ctx, c)).length - hit };
   });
@@ -270,8 +279,12 @@ export function pre33(ctx: PlanContext, said: string, o: { billOpen: boolean; fo
   }
   // A position ("the first one"): the reader's own path (orderRef) handles it.
   if (/\b(?:first|second|third|last|1st|2nd|3rd)\b/.test(want)) return undefined;
-  // A dish named: one shown in this chat, else it is something new (the normal search).
-  const hits = byName(ctx, want, all);
+  // A dish named: one shown in this chat, else it is something new (the normal search). Only cards that still keep
+  // every hard wish (diet, Jain, allergies, a "no X", a cuisine said no to), and the cards just shown first.
+  const w = (state as { s24?: { wishes?: Wishes } }).s24?.wishes;
+  const keeps = (c: OptionCard) => !w || !checkCard(ctx, w, c).fails.some((k) => ["diet", "vegan", "jain", "allergens", "noCuisines"].includes(k) || k.startsWith("avoid:"));
+  const onNow = byName(ctx, want, now.filter(keeps));
+  const hits = onNow.length ? onNow : byName(ctx, want, all.filter(keeps));
   if (hits.length === 1) {
     const card = revive(ctx, hits[0]!);
     if (card) return { order: card };

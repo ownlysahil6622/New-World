@@ -34,7 +34,8 @@ test("merge: each message changes only what it says; the rest of the list stays"
   // Decision 0031: "Chinese" includes Indo-Chinese.
   assert.deepEqual(w[5]!.noCuisines?.slice().sort(), ["chinese", "indo chinese"]);
   assert.deepEqual(w[6]!.cuisines, ["indian"]);
-  assert.ok(w[7]!.kinds?.includes("paneer") && w[7]!.want.some((x) => x.word === "roti"), JSON.stringify(w[7]));
+  // Paneer and roti are both wanted (the wish bench reads "paneer with roti" as want paneer + want roti).
+  assert.ok(w[7]!.want.some((x) => x.word === "paneer") && w[7]!.want.some((x) => x.word === "roti"), JSON.stringify(w[7]));
   // "Under 300 is fine" changes only the budget.
   const last = w[8]!;
   assert.equal(last.budget?.maxPaise, 30000);

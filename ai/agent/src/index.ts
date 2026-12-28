@@ -43,7 +43,7 @@ import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
 import { parseAsk, saidConstraint } from "./ask.ts";
 import { finishAsk, obeyAsk } from "./obey.ts";
-import { mergeTurn, wishesOf, type WishOp } from "./wishes.ts";
+import { emptyWishes, mergeTurn, wishesOf, type WishOp } from "./wishes.ts";
 import { gate as wishGate, moreAsk, type GateOptions } from "./wishgate.ts";
 import { final31, money31 } from "./r31money.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
@@ -444,7 +444,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (inp.type === "text") {
       try {
         const req34 = parseRequest(text25, customer.tasteProfile.spiceLevel, languageContext(tools, now()));
-        wishOps34 = mergeTurn(state, { text: text25, req: req34, parsed: parsed25, bases: state.notMadeFrom, basesChanged: !!base30Note?.changed, names: [...((state.lastCards ?? []) as OptionCard[]).flatMap((c) => c.dishes.map((d) => d.name)), ...(s32(state).shownNames ?? []), ...(languageContext(tools, now()).dishNames ?? [])], fresh: isStartFresh(text25), askBefore: askBefore29, blocked: st25.blocked && st25.blocked.turn >= (st25.turn ?? 0) - 1 ? st25.blocked : undefined });
+        wishOps34 = mergeTurn(state, { text: text25, req: req34, parsed: parsed25, bases: state.notMadeFrom, basesChanged: !!base30Note?.changed, names: [...((state.lastCards ?? []) as OptionCard[]).flatMap((c) => c.dishes.map((d) => d.name)), ...(s32(state).shownNames ?? [])], fresh: isStartFresh(text25), askBefore: askBefore29, blocked: st25.blocked && st25.blocked.turn >= (st25.turn ?? 0) - 1 ? st25.blocked : undefined });
       } catch (e) {
         askFault("wishes", e);
       }
@@ -1322,6 +1322,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } else if (inp.type === "start_fresh" || (inp.type === "text" && isStartFresh(inp.text))) {
       // Round 13: ✕ "Start fresh" (or typed). The thread and the last request end here; the next turn starts clean.
       reply = startFresh(tools);
+      // Round 34: the wish list starts clean too; diet, vegan, Jain and allergies stay (never relaxed silently).
+      if (inp.type === "start_fresh") {
+        const w0 = wishesOf(state);
+        (state as { s24?: { wishes?: unknown } }).s24!.wishes = { ...emptyWishes(), allergens: w0.allergens, ...(w0.diet ? { diet: w0.diet } : {}), ...(w0.vegan ? { vegan: true } : {}), ...(w0.jain ? { jain: true } : {}) };
+      }
     } else if (inp.type === "tweak") {
       if (!TWEAKS.includes(inp.tweak)) throw new AgentError("bad_request", "unknown tweak");
       const r = tweakReply(ctx, inp.tweak, state.lastCards as OptionCard[] | undefined);
@@ -1724,7 +1729,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       said: text25,
       shown: shown34,
       close: (r) => closeReply(state, r, { ...closeFor(tools, r, false), modelWords: writer === "model" || engine === "llm" }),
-      resize: /\b(?:make it \d+|\d+ (?:plates?|portions?|servings?))\b/i.test(text25),
+      resize: /\b(?:make it \d+|\d+ (?:plates?|portions?|servings?|of (?:those|these|them|it|that))|(?:one|two|three|four|five|ek|do|teen|char) of (?:those|these|them|it|that)|quantity|qty)\b/i.test(text25),
     });
     // Round 19 (0008 #8): a dish refused by name while off screen: say so before the new pick.
     if (onionTurn && reply.options?.length) reply = { ...reply, text: `With onion, then: no Jain picks. ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure|[A-Z][a-z]+ it is)\.\s*/, "")}` };

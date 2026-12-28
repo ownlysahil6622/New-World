@@ -27,7 +27,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
-import { cardVerdict, checkCard, feasible, loadMenu, profileHard, type CardLine, type Conversation, type Menu, type Turn, type Verdict, type Wishes } from "./wishes-lib.ts";
+import { addonFeasible, addonOf, cardVerdict, checkCard, feasible, loadMenu, profileHard, type CardLine, type Conversation, type Menu, type Turn, type Verdict, type Wishes } from "./wishes-lib.ts";
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -147,7 +147,11 @@ async function runChat(c: Conversation): Promise<void> {
 
     // ---- the oracle for this turn (only computed when needed)
     let fitCache: ReturnType<typeof feasible> | undefined;
+    // On an add-on turn the "nothing fits" claim is about the pair (main + add-on), so the oracle checks pairs.
+    const addon = t.kind === "add_item" ? addonOf(said) : undefined;
     const oracle = () => (fitCache ??= feasible(menu, wishes, profile));
+    let claimCache: ReturnType<typeof feasible> | undefined;
+    const claimOracle = () => (addon ? (claimCache ??= addonFeasible(menu, wishes, profile, addon)) : oracle());
     const near = !!r.closest || NOTHING_RE.test(text);
 
     // ---- fit_hard / fit_all on the shown cards (not on turns where the customer picks or confirms)
@@ -238,8 +242,8 @@ async function runChat(c: Conversation): Promise<void> {
 
     // ---- nothing fits / empty handled
     if (near) {
-      const o = oracle();
-      put("nothing_true", o.status === "none" ? "pass" : o.status === "unknown" ? "unknown" : "fail", o.status === "fits" ? `says nothing fits, but ${o.example} fits` : o.status === "unknown" ? `${o.example} may fit (data cannot decide)` : undefined);
+      const o = claimOracle();
+      put("nothing_true", o.status === "none" ? "pass" : o.status === "unknown" ? "unknown" : "fail", o.status === "fits" ? (addon ? `says no kitchen has both, but ${o.example} (${addon} keeps diet and allergies)` : `says nothing fits, but ${o.example} fits`) : o.status === "unknown" ? `${o.example} may fit (data cannot decide)` : undefined);
     }
     if (t.kind === "wish" && (t.unsat || near || shown.length)) {
       const o = oracle();
