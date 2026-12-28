@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readBaseMenu, readFullMenu } from "../src/menu-gen/load.ts";
 import { generateDetailed, RECIPE } from "../src/menu-gen/generate.ts";
 import { BREAKFAST_RECIPE, breakfastNotAllowed } from "../src/menu-gen/breakfast.ts";
-import { MADE_FROM, retagDish } from "../src/menu-gen/made-from.ts";
+import { MADE_FROM, namedRice, namedWheat, retagDish } from "../src/menu-gen/made-from.ts";
 import { lintDish } from "../src/menu-gen/lint.ts";
 import { PRICE_MAP, priceGroup } from "../src/menu-gen/reprice.ts";
 import type { SeedDish } from "../src/types.ts";
@@ -35,6 +35,22 @@ describe("round 30: madeFrom and tags on every dish", () => {
     assert.deepEqual(bad.slice(0, 5).map(({ d }) => `${d.id} ${d.diet} ${d.madeFrom}`), []);
   });
 
+  test("every dish whose name or description names a wheat thing (noodles, maida, naan, toast, croutons ...) is made from wheat", () => {
+    const bad = all.filter(({ d }) => namedWheat(d) && !d.madeFrom!.includes("wheat"));
+    assert.deepEqual(bad.slice(0, 5).map(({ d }) => `${d.id} ${d.name} [${namedWheat(d)}]`), []);
+  });
+
+  test("every dish naming rice, a dosa or idli batter, appam ... is made from rice, unless it is made with another grain instead", () => {
+    // Exceptions, by rule: millet / oats / quinoa / sabudana versions ("Millet Curd Rice"), and pairings or
+    // exclusions in the description ("Order rice with it", "rice-free", "cauliflower rice") which namedRice skips.
+    const alt = ["millet", "oats", "quinoa", "sabudana"] as const;
+    const bad = all.filter(({ d }) => namedRice(d) && !d.madeFrom!.includes("rice") && !alt.some((m) => d.madeFrom!.includes(m)));
+    assert.deepEqual(bad.slice(0, 5).map(({ d }) => `${d.id} ${d.name} [${namedRice(d)}]`), []);
+    assert.equal(namedRice({ name: "Andhra Brinjal Fry", description: "Baby brinjals dry-fried. Order rice with it.", kind: "curry" }), undefined);
+    assert.equal(namedRice({ name: "Cauliflower Rice Bowl", description: "Cauliflower rice with greens. Rice-free.", kind: "bowl" }), undefined);
+    assert.equal(namedRice({ name: "Paper Roast", description: "Extra-long, very thin crisp dosa rolled into a cone.", kind: "snack" }), "dosa");
+  });
+
   test("a Jain dish is never made from potato (round 30 review)", () => {
     const bad = all.filter(({ d }) => d.jain && d.madeFrom!.includes("potato"));
     assert.deepEqual(bad.slice(0, 5).map(({ d }) => d.id), []);
@@ -59,6 +75,13 @@ describe("round 30: madeFrom and tags on every dish", () => {
       [/^Shavige Bath$/, ["rice"], ["wheat"]],
       [/Mee Goreng/, ["egg"], []],
       [/^Sol Kadhi$/, [], ["lentil", "dairy"]],
+      [/^Shavige Payasa$/, ["wheat"], []],
+      [/^Punjabi Dinner for Two$/, ["wheat", "rice"], []],
+      [/^Punugulu$/, ["rice", "lentil"], []],
+      [/^Pathrode$/, ["rice"], []],
+      [/^Paper Roast$/, ["rice"], []],
+      [/^Paneer Tikka Protein Bowl$/, ["rice"], []],
+      [/^Masala Omelette$/, ["wheat"], []],
       [/Pesarattu/, ["lentil", "rice"], []],
     ];
     for (const [re, yes, no] of cases) {
