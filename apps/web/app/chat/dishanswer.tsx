@@ -99,7 +99,7 @@ export function DishAnswerCard({
                 className="adv-order"
                 disabled={orderDisabled}
                 onClick={onOrder}
-                aria-label={`Order ${info.name} from ${info.restaurantName}, ${rupees(quote.bill.grandTotalPaise)} all-in. You'll see the bill before paying.`}
+                aria-label={`Order ${info.name} from ${info.restaurantName}, ${rupees(quote.bill.grandTotalPaise)} in total. You'll see the bill before paying.`}
               >
                 Order
               </button>

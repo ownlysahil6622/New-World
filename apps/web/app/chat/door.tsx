@@ -218,7 +218,7 @@ export function DoorMoment({
                 track({ type: "tap", name: "door_order_again" });
                 onOrderAgain();
               }}
-              aria-label={typeof again === "number" ? `Order again, ${rupees(again)} all-in. You'll see the bill before paying.` : "Order again"}
+              aria-label={typeof again === "number" ? `Order again, ${rupees(again)} in total. You'll see the bill before paying.` : "Order again"}
             >
               {again === "loading" ? (
                 <>

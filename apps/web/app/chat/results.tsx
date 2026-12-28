@@ -117,14 +117,14 @@ export function BlockedNote({ block, className = "" }: { block: { kind: "allergy
   );
 }
 
-/** "₹356 all-in · 32–42 min · ★ 4.5": the price leads, in ink; the rest is quiet. */
+/** "₹356 in total · 32–42 min · ★ 4.5": the price leads, in ink; the rest is quiet. */
 export function FactLine({ total, loading, eta, rating, forN, allIn = true, size = "card" }: { total: number; loading?: boolean; eta: { minMinutes: number; maxMinutes: number }; rating?: number; forN?: number; allIn?: boolean; size?: "card" | "row" }) {
   return (
     <span className={`fact-line fact-line--${size} num`}>
       <b>{loading ? "…" : rupees(total)}</b>
       <span>
         {forN ? ` for ${forN}` : ""}
-        {allIn ? " all-in" : ""} · <span className="res-nowrap">{etaRange(eta)}</span>
+        {allIn ? " in total" : ""} · <span className="res-nowrap">{etaRange(eta)}</span>
         {rating !== undefined && (
           <>
             {" · "}

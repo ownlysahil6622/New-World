@@ -18,7 +18,9 @@ import { inDisplayOrder, isOwnAnswer } from "./display";
 import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
 import { otherPicksLabel, showMoreLabel } from "./counts";
 import { GREETING_ASK, greeting, greetingHello } from "./greeting";
-import { shownCount, tappedTarget, voicedLine } from "./threecards";
+import { shownCount, tappedTarget } from "./threecards";
+import { RECIPIENT_KEY, asksRecipient, budgetTotal, isConfirmAsk, oneTotal, recipientSummary, recipientTurn, speechOf, spokenFirst, waitsForCustomer, type Recipient, type Reply31 } from "./round31";
+import { RecipientForm } from "./recipient";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -174,6 +176,12 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       /** Round 20 (research 0009 item 4): restaurants the customer asked for ("nearest burger place"). */
       kind: "restaurants";
       cards: RestaurantCard[];
+    }
+  | {
+      /** Round 31 (spec §5): the agent asked for someone else's address and phone. The details live on this phone only. */
+      kind: "recipient";
+      /** Set once saved: "Asha · Indiranagar, Bengaluru · phone ending 3210". */
+      saved?: string;
     }
   | {
       kind: "tracking";
@@ -429,7 +437,8 @@ export default function Chat() {
   const quietSince = useRef(0);
   const sayRef = useRef<(text: string) => void>(() => {});
   sayRef.current = (text: string) => {
-    const t = text.trim();
+    // Round 31 (spec §6): never "₹", symbols or lists out loud; prices as words ("one sixty-five in total").
+    const t = speechOf(text.trim());
     if (!t) return;
     setSayingLine(t);
     sayingAt.current = Date.now();
@@ -565,7 +574,7 @@ export default function Chat() {
   const push = useCallback((...m: NewMsg[]) => {
     // Ids made outside the updater: React may run an updater twice in development.
     // Round 23: service codes never reach the screen ("contains tree_nut" → "contains tree nuts").
-    const items = m.map((x) => ({ id: mid(), at: nowIso(), ...(x.kind === "agent" || x.kind === "allergy" ? { ...x, text: humanize(x.text) } : x) }) as Msg);
+    const items = m.map((x) => ({ id: mid(), at: nowIso(), ...(x.kind === "agent" || x.kind === "allergy" ? { ...x, text: oneTotal(humanize(x.text)) } : x) }) as Msg);
     setMsgs((prev) => [...prev, ...items]);
   }, []);
   const patch = useCallback(<K extends Msg["kind"]>(id: string, kind: K, f: (m: Extract<Msg, { kind: K }>) => Partial<Extract<Msg, { kind: K }>>) => {
@@ -934,6 +943,7 @@ export default function Chat() {
     try {
       localStorage.removeItem(UI_KEY);
       localStorage.removeItem(CART_KEY);
+      localStorage.removeItem(RECIPIENT_KEY);
     } catch {
       /* ignore */
     }
@@ -1171,6 +1181,9 @@ export default function Chat() {
       const out: NewMsg[] = [];
       // Round 24: a pending "then pay" belongs only to the bill its order act opens.
       const payThen = reply.confirmation ? (reply.act?.kind === "order" && reply.act.pay ? reply.act.pay : payNext.current) : null;
+      // Round 31: the reply is the confirm question ("One Mini Veg Biryani, two thirteen in total, to your home?").
+      const r31 = reply as Reply31;
+      const confirmAsk = isConfirmAsk(r31);
       payNext.current = null;
       // Round 24 (0019 #1): the one closing question, about a card the customer can see.
       const offer = reply.offer?.kind === "bill" && !reply.confirmation && reply.act?.kind !== "pay" ? reply.offer : undefined;
@@ -1330,17 +1343,21 @@ export default function Chat() {
         if (payThen && total > 0) setTimeout(() => payWhenShown(confirmId, payThen.app), 0);
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           // Round 19: opened by words ("help me place this order"): the total, then what's next in the agent's words.
-          const say = total === 0 ? "Your credit covers it. Say place the order, or tap it." : next ? `${rupees(total)} total, all in. ${next}` : `${rupees(total)} total, all in. Say pay, or tap Pay.`;
+          const say = total === 0 ? "Your credit covers it. Say place the order, or tap it." : next ? `${rupees(total)} in total. ${next}` : `${rupees(total)} in total. Say pay, or tap Pay.`;
           sayRef.current(`${reply.confirmation.restaurant.name.replace(/\.$/, "")}. ${say}`);
         }
+      } else if (confirmAsk) {
+        // Round 31 (spec §3.5): after a yes the agent asks one confirm sentence. Follow it: no bill until the reply
+        // that carries it. Said in the agent's words (spoken first).
+        if (spokeToUs) sayRef.current(spokenFirst(reply.spoken, lineText || words));
       } else if (reply.act && actRef.current(reply, spokeToUs)) {
         // Round 19: the act took over the voice line (said when the bill opens, or replaced by the re-price line).
       } else if (spokeToUs && (reply.spoken || lineText)) {
         // Round 16 §7: the agent's own voice reply (≤ 2 sentences: the pick, one reason, a question). Never a count.
         // Round 30: a line that names the other picks ("Also Y and Z.") is said whole, all three names.
-        const others = reply.options?.length && !more ? reply.options.slice(1, shownNow).map(nameOf) : [];
-        const say = voicedLine(reply.spoken, `${dietNote && words !== said ? dietNote : ""}${lineText}`, others);
-        sayRef.current(offer ? offerOnce(say, offer.question) : say);
+        // Round 31 (0028 #2): the agent's `spoken` line wins when present (it names two at most; the screen keeps three).
+        const say = spokenFirst(reply.spoken, `${dietNote && words !== said ? dietNote : ""}${lineText}`);
+        sayRef.current(offer ? offerOnce(say, speechOf(offer.question)) : say);
       }
       compareNext.current = undefined;
       expectTotal.current = undefined;
@@ -1367,7 +1384,16 @@ export default function Chat() {
           if (offer?.question && !hasSentence(lineText, offer.question)) host.offerQ = offer.question;
         }
       }
+      // Round 31 (spec §5): ordering for someone else: their address and phone in a small form, kept on this phone.
+      const askRecipient = asksRecipient(r31);
+      if (askRecipient) out.push({ kind: "recipient" });
       push(...out);
+      // Round 31: "Take your time" (spec §5) waits for the customer; a form to fill waits for their thumbs. The line
+      // still finishes; the mic opens again only on a tap.
+      if (convoLive.current.convo && !convoLive.current.paused) {
+        if (askRecipient) pauseConvo("Fill in their details, then tap the orb to talk", true);
+        else if (waitsForCustomer(r31)) pauseConvo("Take your time. Tap the orb when you're ready", true);
+      }
       // Round 24: the offered card wears the pick state (the newest answer holding it); every other answer drops it.
       setMsgs((prev) => {
         const at = offer ? prev.reduce((hit, m, idx) => (m.kind === "options" && m.cards.some((c) => c.optionId === offer.optionId) ? idx : hit), -1) : -1;
@@ -1389,7 +1415,7 @@ export default function Chat() {
       // The close wins the primary: its ₹ is the quote the bill will use (Steve's call 5).
       if (close && closeId) {
         setFocus({ kind: "close", msgId: closeId });
-        if (!pointed) setLiveSaid(`Your order: ${rupees(close.totalPaise!)} all-in.`);
+        if (!pointed) setLiveSaid(`Your order: ${rupees(close.totalPaise!)} in total.`);
       } else if (pointed) {
         setFocus({ kind: "card", msgId: pointed.msgId, optionId: pointed.card.optionId });
       } else if (reply.options?.length && optsId && !more) {
@@ -1399,7 +1425,7 @@ export default function Chat() {
         setFocus({ kind: "none" });
       }
     },
-    [customer, push],
+    [customer, push, pauseConvo],
   );
 
   const send = useCallback(
@@ -1514,6 +1540,28 @@ export default function Chat() {
     const t = text.trim();
     if (t) void send({ type: "text", text: t }, t);
   }, [send]);
+
+  // ---------- Round 31: ordering for someone else (spec §5) ----------
+  /** Their details from an earlier order on this phone, to start the form from. */
+  function savedRecipient(): Recipient | null {
+    try {
+      const r = JSON.parse(localStorage.getItem(RECIPIENT_KEY) ?? "null") as Recipient | null;
+      return r && typeof r.address === "string" && typeof r.phone === "string" ? r : null;
+    } catch {
+      return null;
+    }
+  }
+  /** Saved on this phone only. The agent hears that the details were added, never the address or the number. */
+  function saveRecipient(msgId: string, r: Recipient) {
+    try {
+      localStorage.setItem(RECIPIENT_KEY, JSON.stringify(r));
+    } catch {
+      /* private mode: kept for this turn only */
+    }
+    track({ type: "tap", name: "recipient_saved" });
+    patch(msgId, "recipient", () => ({ saved: recipientSummary(r) }));
+    sendText(recipientTurn(r));
+  }
 
   const retry = useCallback(() => {
     const f = lastFailed.current;
@@ -1973,7 +2021,8 @@ export default function Chat() {
     const hit = open.find(({ c: x }) => x.optionId === id);
     if (!hit) return false;
     setTrust(null);
-    void choose(hit.m.id, hit.c);
+    // Round 31: the chip says what a yes says, so it goes where a yes goes: the agent confirms first.
+    yesToAgent(c.text ?? c.label, hit.c.optionId, false);
     return true;
   }
   /** "Order · ₹X" on the close: the same dish and quantity; the bill must say the close's number. Never pays. */
@@ -2580,12 +2629,14 @@ export default function Chat() {
       // offer ("this or that?") a yes is never guessed onto a card.
       const tappedId = focusSince ? undefined : tappedTarget(open.map(({ c }) => c.optionId), tappedRef.current);
       const tappedHit = tappedId ? open.find(({ c }) => c.optionId === tappedId) : undefined;
+      // Round 31 (spec §3.5): a yes is the agent's to answer: it confirms dish, total and address in one sentence
+      // first, and the bill opens on the reply that carries it. The card the customer is on goes with it (focus).
+      // Only a tap on a card's Order opens its bill directly.
       if ((yes || orderThis) && (sheetCard || tappedHit)) {
         const hit = (sheetCard ?? tappedHit)!;
-        push({ kind: "you", text: t, state: "sent" });
         voice.clear();
         setTrust(null);
-        return void choose(hit.m.id, hit.c, viaVoice);
+        return yesToAgent(t, hit.c.optionId, viaVoice);
       }
       // Round 23: "compare the first two" or "not the first one" is never a pick (it used to open the bill).
       const n = notAPick(t) ? undefined : ordinal(t);
@@ -2614,6 +2665,12 @@ export default function Chat() {
     if (viaVoice) setVoiceTurn(true);
     byVoiceNext.current = viaVoice;
     sendText(t);
+  }
+  /** Round 31: a yes (or "order this") about one card goes to the agent with that card as the focus. */
+  function yesToAgent(t: string, optionId: string, viaVoice: boolean) {
+    if (viaVoice) setVoiceTurn(true);
+    byVoiceNext.current = viaVoice;
+    void send({ type: "text", text: t, focus: { optionId } }, t);
   }
 
   onVoiceResultRef.current = (r: VoiceResult) => {
@@ -3090,6 +3147,8 @@ export default function Chat() {
             <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind} data-past={i < pastIdx || undefined}>
               {answerHere ? (
                 renderAnswer(m as OptionsMsg, i)
+              ) : m.kind === "recipient" ? (
+                <RecipientForm saved={m.saved} busy={busy} initial={savedRecipient()} onSave={(r) => saveRecipient(m.id, r)} />
               ) : m.kind === "restaurants" ? (
                 <>
                   <RestaurantList
@@ -3099,7 +3158,7 @@ export default function Chat() {
                     onDish={(c, dishId) => openExplore({ tab: "browse", restaurantId: c.restaurantId, dishId, fit: c.topDishes.map((d) => d.dishId) }, "restaurant_card_dish")}
                   />
                   {/* Review r20: these are menu prices, never all-in totals; the bill has every fee. */}
-                  <p className="t-caption ink3 res-sample">Menu prices; the all-in total is on the bill.{m.cards.some((c) => c.rating !== undefined) ? " Ratings are sample data." : ""}</p>
+                  <p className="t-caption ink3 res-sample">Menu prices; the full total is on the bill.{m.cards.some((c) => c.rating !== undefined) ? " Ratings are sample data." : ""}</p>
                 </>
               ) : (
                 <MessageBody
@@ -3499,7 +3558,8 @@ function threadFrom(r: Reply13, cur: ThreadView | null, list?: AgentReply): Thre
   if (r.thread === null) return null;
   const t = r.thread;
   if (t) {
-    const facets = t.facets.map(facetLabel).filter(Boolean);
+    // Round 31 (0028 #1): a budget is the full amount payable: "under ₹200 total".
+    const facets = t.facets.map(facetLabel).filter(Boolean).map(budgetTotal);
     const dish = t.dishWord;
     // The same dish word is the same thread (a refine narrows it); a new one is a new thread.
     const same = !!cur && (cur.dish ?? "") === (dish ?? "");
@@ -3507,7 +3567,7 @@ function threadFrom(r: Reply13, cur: ThreadView | null, list?: AgentReply): Thre
   }
   if (!list) return cur;
   // An older agent: a new list is a new thread; "I took" (first-timers) gives the facets when it is there.
-  const took = list.took?.text.split(/\s*·\s*/).filter(Boolean) ?? [];
+  const took = list.took?.text.split(/\s*·\s*/).filter(Boolean).map(budgetTotal) ?? [];
   return { id: `t${Date.now().toString(36)}${++threadSeq}`, facets: took, noun: "" };
 }
 
