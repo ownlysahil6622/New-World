@@ -28,6 +28,8 @@ interface S30 {
   named?: string[];
   /** The turn a kinds-of-food reply went out (the next open ask gets dishes). */
   kindsTurn?: number;
+  /** Review (Carmack): two cards asked as "The X, or the Y?" (no offer): a bare yes asks which one. */
+  which?: { cards: [OptionCard, OptionCard]; turn: number; asked?: number };
 }
 function s30(ctx: PlanContext): S30 {
   const s = ctx.tools.state as { s30?: S30 };
@@ -142,10 +144,16 @@ export function followUp30(ctx: PlanContext, said: string, focusId?: string): Pr
     if (!d) return undefined;
   }
   card ??= cardFor(ctx, d);
+  // Review (Carmack): "mini veg biryani with paneer": a food word the dish lacks is said, never passed over.
+  const dn = d;
+  const lacks = (parseAsk(said, {}).ask.dish ?? []).filter((w) => !nameWords(dn.name).map(sing).includes(sing(w)) && !new RegExp(`\\b${w}(?:e?s)?\\b`, "i").test(`${dn.name} ${dn.description ?? ""}`));
+  const lackLine = lacks.length ? `It has no ${and(lacks)}.` : "";
   const head = serve ? servingLine(d) : "";
   const det1 = det ? detailsText(tools, d, card) : undefined;
-  const text = [head, det1?.text].filter(Boolean).join(" ");
-  const spoken = [head, det1?.spoken].filter(Boolean).join(" ");
+  // The "no paneer" line goes after the dish's own words, before any closing question.
+  const withLack = (x?: string) => (x && lackLine ? (/\?\s*$/.test(x) ? x.replace(/([^.?!]*\?)\s*$/, `${lackLine} $1`) : `${x} ${lackLine}`) : x);
+  const text = [head, withLack(det1?.text) ?? lackLine].filter(Boolean).join(" ");
+  const spoken = [head, withLack(det1?.spoken) ?? lackLine].filter(Boolean).join(" ");
   const reply: AgentReply = card ? { text, spoken: spokenOf(spoken), options: [card], pick: card.optionId, suggestions: ["Order this", "Something else"] } : { text, spoken: spokenOf(spoken), suggestions: ["Something else"] };
   return { reply, about: { optionId: card?.optionId, dishId: d.id } };
 }
@@ -237,7 +245,8 @@ function openDishes(ctx: PlanContext, meal: Meal): DishHit[] {
   return out;
 }
 
-const and = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")}${xs.length > 2 && xs.some((x) => / and /.test(x)) ? "," : ""} and ${xs.at(-1)}`);
+// Review (Carmack): when a name has its own "and" ("Fruit and Curd Bowl"), the last join takes a comma ("X, and Y").
+const and = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")}${xs.some((x) => / and /i.test(x)) ? "," : ""} and ${xs.at(-1)}`);
 
 /** e: "For breakfast there's dosa, idli and vada, poha and upma, parathas and omelettes. What sounds good?" + chips. */
 export function kindsReply(ctx: PlanContext, raw: string, meal: Meal): Pre30 | undefined {
@@ -304,17 +313,25 @@ function closestAlt(ctx: PlanContext, reply: AgentReply, before?: Ask): AgentRep
   }
   const cap = ask.maxTotalPaise ?? ask.maxItemPaise;
   const within = cap !== undefined ? `under ${rs(cap)}${tools.state.budgetAllIn ? " all in" : ""}` : "within all you asked";
-  const altLine = `Or, ${within}: the ${nameOf(ctx, alt.card)} from ${alt.card.restaurant.name} at ${priceOf(alt.card)}, without ${and(ing)}.`;
+  // Review (Carmack): the food price said as such, the bill beside it (decision 0025).
+  const altPrice = alt.card.bill.itemTotalPaise === alt.card.bill.grandTotalPaise ? `${rs(alt.card.bill.grandTotalPaise)} all in` : `${rs(alt.card.bill.itemTotalPaise)} before fees (${rs(alt.card.bill.grandTotalPaise)} all in)`;
+  const altLine = `Or, ${within}: the ${nameOf(ctx, alt.card)} from ${alt.card.restaurant.name}, ${altPrice}, without ${and(ing)}.`;
   const st = tools.state;
   st.lastCards = [...((st.lastCards ?? []) as OptionCard[]).filter((x) => x.optionId !== alt.card.optionId), alt.card];
   st.lastOptionIds = [c.optionId, alt.card.optionId];
   // Say what is missing: "No paneer biryani under ₹200 near you right now; the closest is …".
   const what = askWords(ask, []).what;
   reply = { ...reply, text: reply.text.replace(/^((?:Same as I said: )?)[Nn]othing fits (?=under|below|within|rated|at)/, `$1No ${what} `) };
-  const text = /\s*Want it\?\s*$/.test(reply.text) ? reply.text.replace(/\s*Want it\?\s*$/, ` ${altLine} Want one of these?`) : `${reply.text} ${altLine}`;
-  const spoken = reply.spoken ? `${reply.spoken.replace(/\s*Want it\?\s*$/, "")} ${spokenOf(altLine.replace(/ \(₹[\d,]+ all in\)/g, ""))} Want one of these?` : undefined;
-  const q = "Want one of these?";
-  return { ...reply, text, ...(spoken ? { spoken } : {}), options: [c, alt.card], pick: c.optionId, runnerUps: [alt.card.optionId], offer: { kind: "bill", optionId: c.optionId, question: q }, suggestions: ["Order this", "Something else", ...(reply.suggestions ?? []).filter((s) => !/^(?:Order this|Something else)$/.test(s))].slice(0, 4) };
+  // Review (Carmack, blocker): the closest is over the budget, so a bare yes must not open it. The question names
+  // both, there is no offer, and a yes gets "Which one?" (which30); each chip is a dish name and orders that dish.
+  const nA = nameOf(ctx, c);
+  const nB = nameOf(ctx, alt.card);
+  const q = `The ${nA}, or the ${nB}?`;
+  const text = `${reply.text.replace(/\s*Want it\?\s*$/, "")} ${altLine} ${q}`;
+  const spoken = reply.spoken ? `${reply.spoken.replace(/\s*Want it\?\s*$/, "")} ${spokenOf(altLine.replace(/ \(₹[\d,]+ all in\)/g, ""))} ${q}` : undefined;
+  s30(ctx).which = { cards: [c, alt.card], turn: s24(tools.state).turn ?? 0 };
+  const { offer: _o, pick: _p, ...rest } = reply;
+  return { ...rest, text, ...(spoken ? { spoken } : {}), options: [c, alt.card], runnerUps: [alt.card.optionId], suggestions: [nA, nB, "Something else"] };
 }
 
 /** b: the ask before this turn named an ingredient the lead card lacks, and the customer never let it go: say so. */
@@ -400,4 +417,46 @@ function threeNamed(ctx: PlanContext, reply: AgentReply, modelWords: boolean): A
   const text = [head.trim(), line, allergy, q].filter(Boolean).join(" ");
   const spoken = spokenOf([head.trim(), line, q].filter(Boolean).join(" "));
   return { ...reply, options: [lead, ...others], pick: lead.optionId, runnerUps: others.map((c) => c.optionId), text, spoken, offer: { kind: "bill", optionId: lead.optionId, question: q }, suggestions: ["Order this", "Something else", ...(reply.suggestions ?? []).filter((s) => !/^(?:Order this|Something else)$/.test(s))].slice(0, 4) };
+}
+
+// ---------------------------------------------------------------------------
+// Review (Carmack): "The X, or the Y?" answered
+// ---------------------------------------------------------------------------
+
+const PICK_FILLER = /^(?:the|a|an|one|that|this|wala|wali|vala|please|pls|ok|okay|yes|yeah|haan|ha|order|it|i|ll|will|take|want|have|get|go|with|give|me|de|do|dedo|karo|kar|mangwa|chahiye|bhai|sure)$/;
+
+/**
+ * Right after "The X, or the Y?": a dish named ("the mini one", a chip "Mini Veg Biryani") or the first / second
+ * orders that card; a bare yes asks "Which one?" again. Undefined: the turn goes on as before.
+ */
+export function which30(ctx: PlanContext, said: string, ref?: number): { order?: OptionCard; reply?: AgentReply } | undefined {
+  const { tools } = ctx;
+  const st = s30(ctx);
+  const w = st.which;
+  const turn = s24(tools.state).turn ?? 0;
+  if (!w || w.turn < turn - 1) return undefined;
+  // A question ("do you have something under 200?", "details of the mini one?") is not a choice.
+  if (/\?/.test(said) || /^(?:do|does|is|are|can|could|what|whats|how|which|why|tell|details?|give)\b/.test(words(said))) return undefined;
+  const pair = w.cards;
+  if (!pair.every((c) => tools.state.options.has(c.optionId))) return undefined;
+  const names = pair.map((c) => nameWords(nameOf(ctx, c)).map(sing)) as [string[], string[]];
+  const t = words(said).split(" ").map(sing);
+  const own = (i: 0 | 1) => names[i].filter((x) => !names[1 - i]!.includes(x));
+  const hit = ([0, 1] as const).filter((i) => own(i).some((x) => t.includes(x)));
+  const cheaper = /\b(?:cheaper|cheapest|sasta|sasti|in budget|within budget|under budget|the other one)\b/.test(words(said));
+  let pick: OptionCard | undefined;
+  if (hit.length === 1) pick = pair[hit[0]!];
+  else if (!hit.length && ref !== undefined && (ref === 1 || ref === 2 || ref === -1)) pick = ref === 1 ? pair[0] : pair[1];
+  else if (!hit.length && cheaper) pick = pair[1];
+  if (pick) {
+    st.which = undefined;
+    return { order: pick };
+  }
+  // A bare yes ("yes", "haan", "ok order it"): which one? Anything else goes on as before.
+  const rest = t.filter((x) => !PICK_FILLER.test(x) && !/^(?:yup|yep|sure|fine|done|ji|chalo|theek|thik|hai|now|kardo|krdo)$/.test(x));
+  if (hit.length > 1 || rest.length) return undefined;
+  const asked = (w.asked ?? 0) + 1;
+  st.which = { cards: pair, turn, asked };
+  const q = `${asked % 2 === 0 ? "Just say which" : "Which one"}: the ${nameOf(ctx, pair[0])}, or the ${nameOf(ctx, pair[1])}?`;
+  return { reply: { text: q, spoken: spokenOf(q), options: pair, runnerUps: [pair[1].optionId], suggestions: [nameOf(ctx, pair[0]), nameOf(ctx, pair[1])] } };
 }

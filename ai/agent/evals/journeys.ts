@@ -38,6 +38,7 @@
 //                tag              regex: some main carries a matching seed tag (high_protein, light, sweet, keto, vegan, jain)
 //                cuisineNot       regex: none of the kitchen's cuisines match ("no chinese")
 //              Round 29: maxQty  every line's quantity is at most this ("just for myself": 1)
+//              Round 30: notMadeFrom  no line's seed madeFrom has any of these; madeFromAny  some main's madeFrom has one
 //   said       for each success key, the turn it was first said (default 1). Used to tell a wrong pick
 //              (said this turn) from a lost thread (said earlier).
 //
@@ -86,6 +87,10 @@ export interface JourneySuccess {
   main?: boolean;
   // Round 29 (Sahil): "just for myself": every line's quantity is at most this (1: one plate, never "x2").
   maxQty?: number;
+  // Round 30 (piece 3, Werner's madeFrom): no line is made from any of these ("no wheat or rice"); some main is made
+  // from one of madeFromAny ("fruits and vegetables").
+  notMadeFrom?: string[];
+  madeFromAny?: string[];
 }
 
 export interface JourneyCase {
@@ -181,6 +186,8 @@ function check(s: JourneySuccess, lines: Line[], k0: Kitchen, totalRupees: numbe
     if (k === "noMeat" && s.noMeat && lines.some((l) => l.d.diet === "non_veg")) bad.push("noMeat");
     if (k === "main" && s.main && !lines.some((l) => !isSweet(l.d) && !SIDE.has(l.d.course))) bad.push("main");
     if (k === "maxQty" && s.maxQty !== undefined && lines.some((l) => l.qty > s.maxQty!)) bad.push("maxQty");
+    if (k === "notMadeFrom" && s.notMadeFrom && lines.some((l) => (l.d.madeFrom ?? []).some((x) => s.notMadeFrom!.includes(x)))) bad.push("notMadeFrom");
+    if (k === "madeFromAny" && s.madeFromAny && !m.some((l) => (l.d.madeFrom ?? []).some((x) => s.madeFromAny!.includes(x)))) bad.push("madeFromAny");
     if (k === "cuisineNot" && s.cuisineNot && k0.cuisines.some((c) => re(s.cuisineNot!).test(c))) bad.push("cuisineNot");
   }
   return bad;

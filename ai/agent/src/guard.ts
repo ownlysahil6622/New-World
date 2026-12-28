@@ -18,6 +18,7 @@ import type {
   GroupCardInfo,
   GroupRequest,
   GroupCheckResult,
+  MadeFrom,
   MatchCheck,
   MenuSearchQuery,
   OptionCard,
@@ -30,6 +31,7 @@ import type {
   Usual,
 } from "@newworld/orders/types";
 import { notForMeIds, readNotes } from "./notes.ts";
+import { madeFromHit } from "./made.ts";
 
 export const ALLERGENS: readonly Allergen[] = [
   "gluten",
@@ -66,6 +68,11 @@ export interface ConversationState {
   extraAllergens: Set<Allergen>;
   /** Stricter diet the customer asked for in chat ("veg only"). */
   dietOverride?: Diet;
+  /**
+   * Round 30 (piece 3): bases the customer said no to in chat ("without wheat or rice"), checked on the dish's
+   * madeFrom. A hard filter like the diet for the rest of the chat (r30base.ts); lifted only in words.
+   */
+  notMadeFrom?: MadeFrom[];
   carts: Map<string, Cart>;
   quotes: Map<string, Quote>;
   /** optionId -> quote, for the choose_option tap. */
@@ -185,6 +192,9 @@ function unsafeWhy(d: Dish, c: Customer, s: ConversationState): [GuardError["cod
   const p = c.tasteProfile;
   if (p.jain && !(d.jain === true || d.tags.includes("jain"))) return ["diet", `${d.name} is not marked Jain`];
   if (p.vegan && (d.diet !== "veg" || d.allergens.some((a) => a === "dairy" || a === "egg"))) return ["diet", `${d.name} is not vegan`];
+  // Round 30: a base said no to in chat ("no wheat or rice").
+  const base = madeFromHit(d, s.notMadeFrom);
+  if (base) return ["diet", `${d.name} is made with ${base}`];
   return undefined;
 }
 
@@ -333,6 +343,8 @@ export class GuardedTools {
    */
   countMenu(q: Omit<MenuSearchQuery, "customerId" | "limit" | "maxPerRestaurant">): { dishes: number; kitchens: number } | undefined {
     if (!this.hasCountMenu()) return undefined;
+    // Round 30: the service cannot count without a base said no to; no count beats a wrong one.
+    if (this.state.notMadeFrom?.length) return undefined;
     const f = this.finalQuery(q);
     const key = `count|${this.keyOf(q)}`;
     const memo = this.countMemo.get(key);
@@ -352,7 +364,7 @@ export class GuardedTools {
   searchWithTotal(q: Omit<MenuSearchQuery, "customerId">): { hits: DishHit[]; total?: number } {
     const hits = this.search(q, true);
     const raw = this.searchMemo.get(this.keyOf(q)) as (DishHit[] & { total?: number }) | undefined;
-    return { hits, total: typeof raw?.total === "number" ? raw.total : undefined };
+    return { hits, total: typeof raw?.total === "number" && !this.state.notMadeFrom?.length ? raw.total : undefined };
   }
 
   private finalQuery(q: Omit<MenuSearchQuery, "customerId">): MenuSearchQuery {
@@ -372,16 +384,42 @@ export class GuardedTools {
 
   private keyOf(q: Omit<MenuSearchQuery, "customerId">): string {
     const f = this.finalQuery(q);
-    return JSON.stringify(Object.keys(f).sort().map((k) => [k, (f as unknown as Record<string, unknown>)[k]]));
+    const key = JSON.stringify(Object.keys(f).sort().map((k) => [k, (f as unknown as Record<string, unknown>)[k]]));
+    return this.state.notMadeFrom?.length ? `${key}|no:${this.state.notMadeFrom.join(",")}` : key;
+  }
+
+  /**
+   * Round 30 (piece 3): with a base said no to ("no wheat or rice"), most of a nearest-first page can be made of it.
+   * The page is read on (the dishes already read left out) until it holds a page of dishes that keep the "no", or
+   * the menu runs out: six more pages at most. Only with a "no" list; otherwise one query, as before.
+   */
+  private deepPage(q: Omit<MenuSearchQuery, "customerId">, first: DishHit[]): DishHit[] {
+    const no = this.state.notMadeFrom;
+    const f = this.finalQuery(q);
+    if (!no?.length || first.length < f.limit!) return first;
+    const keeps = (h: DishHit) => !madeFromHit(h.dish, no);
+    let out = [...first];
+    let ok = out.filter(keeps).length;
+    const read = new Set(out.map((h) => h.dish.id));
+    for (let page = 0; page < 6 && ok < f.limit!; page++) {
+      const more = this.orders.searchMenu(this.finalQuery({ ...q, excludeDishIds: [...(q.excludeDishIds ?? []), ...read] }));
+      const fresh = more.filter((h) => !read.has(h.dish.id));
+      for (const h of fresh) read.add(h.dish.id);
+      out = out.concat(fresh);
+      ok += fresh.filter(keeps).length;
+      if (more.length < f.limit!) break;
+    }
+    return out;
   }
 
   private search(q: Omit<MenuSearchQuery, "customerId">, markSeen: boolean): DishHit[] {
     const key = this.keyOf(q);
     let hits = this.searchMemo.get(key);
     if (!hits) {
-      hits = this.orders.searchMenu(this.finalQuery(q));
+      hits = this.deepPage(q, this.orders.searchMenu(this.finalQuery(q)));
       this.searchMemo.set(key, hits);
     }
+    const cap = this.state.notMadeFrom?.length ? this.finalQuery(q).limit! : Infinity;
     const safe: DishHit[] = [];
     const km = kmMemo(this.orders, this.customer.id);
     for (const h of hits) {
@@ -390,6 +428,7 @@ export class GuardedTools {
       if (!isSafe(h.dish, this.customer, this.state)) continue;
       // Round 22: a turned-down dish never comes back (older services ignore excludeDishIds).
       if (this.avoided(h.dish.id)) continue;
+      if (safe.length >= cap) break;
       if (markSeen) this.state.seenDishIds.add(h.dish.id);
       safe.push(h);
     }
@@ -400,16 +439,18 @@ export class GuardedTools {
    * Dishes on these restaurants' menus that the customer's diet or allergies (profile or said
    * in chat) rule out. Used only to tell the customer what was left out; never to cart.
    */
-  ruledOut(restaurantIds: Iterable<string>): Array<{ dish: Dish; allergens: Allergen[]; diet: boolean }> {
+  ruledOut(restaurantIds: Iterable<string>): Array<{ dish: Dish; allergens: Allergen[]; diet: boolean; base?: MadeFrom }> {
     const banned = bannedAllergens(this.customer, this.state);
     const diet = effectiveDiet(this.customer, this.state);
-    const out: Array<{ dish: Dish; allergens: Allergen[]; diet: boolean }> = [];
+    const out: Array<{ dish: Dish; allergens: Allergen[]; diet: boolean; base?: MadeFrom }> = [];
     for (const rid of new Set(restaurantIds)) {
       for (const d of this.kitchen(rid)?.dishes ?? []) {
         if (!d.available) continue;
         const allergens = d.allergens.filter((a) => banned.has(a));
         const dietHit = DIET_RANK[d.diet] > DIET_RANK[diet];
-        if (allergens.length || dietHit) out.push({ dish: d, allergens, diet: dietHit });
+        // Round 30: a base said no to in chat ("no wheat or rice"): said as the reason, never as an allergy.
+        const base = madeFromHit(d, this.state.notMadeFrom);
+        if (allergens.length || dietHit || base) out.push({ dish: d, allergens, diet: dietHit, ...(base ? { base } : {}) });
       }
     }
     return out;

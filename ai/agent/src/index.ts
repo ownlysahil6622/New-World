@@ -7,7 +7,8 @@ import { nameMisses29, post29, say29, showAgain, turn29, foodIn, type Pre29 } fr
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
-import { followUp30, kindsReply, noteNamed, post30, vagueMeal, type Pre30 } from "./r30.ts";
+import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
+import { base30, noteBase, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
@@ -421,6 +422,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } else if (parsed25 && !parsed25.ask.maxTotalPaise) state.budgetAllIn = undefined;
     if (parsed25) st25.ask = parsed25.ask;
     st25.said = text25;
+    // Round 30 (piece 3): a base said no to ("without wheat or rice") holds from this turn on, before any search.
+    let base30Note: BaseNote | undefined;
+    if (inp.type === "text") {
+      try {
+        base30Note = noteBase(state, text25);
+      } catch (e) {
+        askFault("noteBase", e);
+      }
+    }
     if (parsed25?.spiceNum) st25.spiceNum = true;
     // A reader fill is a constraint the reply must act on, like one the rules read.
     const said25 = !!parsed25 && (saidConstraint(parsed25) || added26 > 0);
@@ -499,6 +509,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let p29: Pre29 | undefined;
     /** Round 30: a follow-up about a dish named in this chat, or the kinds of food for a vague ask (r30.ts). */
     let p30: Pre30 | undefined;
+    /** Review (Carmack, round 30): "Which one: the X, or the Y?" went out this turn (its words stand). */
+    let whichAsked = false;
     /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
     let turnedDown: string[] = [];
     let avoidNote: string | undefined;
@@ -776,7 +788,21 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const st = s24(state);
         const o20 = r20(state).offer;
         const pending20 = !!o20 && o20.turn === (talkState.turns ?? 0) - 1;
-        if (!vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {
+        // Review (Carmack, round 30): right after "The X, or the Y?" (an over-budget closest and an in-budget one), a
+        // dish named or a position orders that one; a bare yes asks which one. Never the over-budget one by default.
+        if (!vs.bill && inp.type === "text") {
+          try {
+            const w = which30(ctx, said, orderRef(said));
+            if (w?.order) yes24 = orderCard(w.order);
+            else if (w?.reply) {
+              yes24 = w.reply;
+              whichAsked = true;
+            }
+          } catch (e) {
+            askFault("which30", e);
+          }
+        }
+        if (!yes24 && !vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {
           // The pick on screen first; a card the customer has open (focus) wins over it.
           const card = yesCard(tools, () => (focusId ? currentCard(tools, focusId) : undefined));
           if (card) {
@@ -903,6 +929,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         if (!yes24 && !place24 && !vs.bill && !phoneOnly) {
           try {
             p30 = followUp30(ctx, said, focusId);
+            if (!p30 && base30Note && !isInjection(said)) p30 = base30(ctx, said, base30Note);
             if (!p30 && !isInjection(said)) {
               const meal = vagueMeal(ctx, said, now());
               if (meal) p30 = kindsReply(ctx, said, meal);
@@ -1081,6 +1108,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         pre = yes24;
         scopeSeen = "food";
         voiceRouted = keepScreen = advisorRouted = true;
+        if (whichAsked) own29 = true;
       } else if (place24) {
         pre = place24;
         scopeSeen = "food";
@@ -1706,6 +1734,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         if (reply.text === talkState.lastText && !/^Same as I said/.test(reply.text)) reply = { ...reply, text: `Same as I said: ${reply.text.charAt(0).toLowerCase()}${reply.text.slice(1)}` };
       } catch (e) {
         askFault("post30", e);
+      }
+    }
+    // Round 30 (piece 3): the "no wheat or rice" list is said back on every other reply with cards.
+    if (inp.type === "text" && !p30 && !vs.bill && state.notMadeFrom?.length) {
+      try {
+        reply = sayNo(state, reply, !!base30Note?.changed);
+      } catch (e) {
+        askFault("sayNo", e);
       }
     }
     // Round 24 (0019 #1, #7): a clear pick ends with one closing question, and the first chip moves toward the bill.

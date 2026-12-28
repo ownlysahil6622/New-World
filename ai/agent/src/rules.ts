@@ -807,7 +807,7 @@ function dishText(h: DishHit): string {
  */
 export function askTags(ask: Ask | undefined): string[] {
   if (!ask) return [];
-  const t = (ask.tags ?? []).filter((x) => ["light", "high_protein", "keto", "sweet"].includes(x));
+  const t = (ask.tags ?? []).filter((x) => ["light", "high_protein", "high_fibre", "keto", "sweet"].includes(x));
   if (ask.vegan) t.push("vegan");
   return [...new Set(t)];
 }
@@ -2534,7 +2534,11 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       const blocked = tools.ruledOut(plan.restaurantIds).filter((r) => `${r.dish.name} ${r.dish.tags.join(" ")}`.toLowerCase().includes(what));
       if (blocked.length) {
         const allergens = [...new Set(blocked.flatMap((r) => r.allergens))].map((a) => ALLERGEN_SAY[a]);
-        const reason = allergens.length ? `has ${orList(allergens)}` : "isn't veg";
+        // Round 30: a base said no to ("no wheat or rice") is the reason when it is one: "is made with wheat".
+        const bases = [...new Set(blocked.map((r) => r.base).filter((b): b is NonNullable<typeof b> => !!b))];
+        // Every one ruled out by the base alone: that is the reason, not an allergy some of them also have.
+        const onlyBase = bases.length > 0 && blocked.every((r) => r.base);
+        const reason = onlyBase ? `is made with ${orList(bases)}, which you asked to skip` : [allergens.length ? `has ${orList(allergens)}` : "", bases.length ? `is made with ${orList(bases)}, which you asked to skip` : "", !bases.length && !allergens.length ? "isn't veg" : ""].filter(Boolean).join(" or ");
         why = `Every ${what} dish near you ${reason}, so I left them out`;
       } else {
         why = `I couldn't find ${what} near you`;

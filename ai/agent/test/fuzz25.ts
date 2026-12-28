@@ -100,7 +100,8 @@ export async function fuzz25(catalogue: "fixture" | "seed", customers: string[],
           // Round 29 (Sahil, rule D): nothing fits, so the closest is shown as a card. It may miss a soft limit only when
           // the line says it is the closest and names each miss plainly.
           // Round 30: the code's closest flag too (the closest offer may end "Want one of these?" with an in-budget option).
-          const closest = (/\b(?:the closest is|this is the closest)\b[^?]*\bWant it\?/i.test(reply.text) || reply.closest === c.optionId) && c.optionId === reply.pick;
+          const closest = (/\b(?:the closest is|this is the closest)\b[^?]*\bWant it\?/i.test(reply.text) || reply.closest === c.optionId) && (c.optionId === reply.pick || reply.closest === c.optionId);
+          // Review (Carmack, round 30): that closest card carries no offer and is not the pick ("The X, or the Y?").
           const NAMED: Partial<Record<keyof Ask, RegExp>> = { minRating: /under your \d/, maxTotalPaise: /over your ₹/, maxItemPaise: /over your ₹/, maxMinutes: /later than you asked|relaxed the time limit/ };
           const bad = breaks(ask, f, keys).filter((k) => !(closest && NAMED[k]?.test(reply.text)));
           assert.deepEqual(bad, [], `${c.headline} breaks ${JSON.stringify(ask)} at ${where}: "${reply.text}"`);

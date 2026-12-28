@@ -13,6 +13,7 @@ import { composeWhy, mainOf, markersFor, namesDish } from "./convo.ts";
 import { pageIds, talk } from "./page.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
 import { alliumRefused } from "./ask.ts";
+import { madeFromHit } from "./made.ts";
 
 // ---------------------------------------------------------------------------
 // Conversation memory (plain JSON)
@@ -127,8 +128,13 @@ export function sayPay(raw: string): boolean {
 export function payIntent(raw: string, billOpen: boolean): { app?: UpiApp } | undefined {
   // Round 30 (Sahil, by voice): with the bill open, "Pay. Pay.", "pay pay", "haan pay karo", "payment kar do" pay.
   if (billOpen && sayPay(raw)) return {};
-  // Round 20: "No, let's pay", "okay let's pay", "yes pay": the leading word is not a refusal.
-  const t = core(core(raw).replace(/^(?:no|nope|nahi|na)\s+/, "")).replace(/^(?:i want to|i d like to|id like to|i would like to|lets|let s|let me|we can|can we|can i|i ll|i will)\s+/, "").replace(/^(?:go (?:to|and) |now )/, "");
+  // Round 30 review (Carmack): "pay?" asks, it does not pay ("can I pay by card?" still asks to pay).
+  if (/\?/.test(raw) && !/^\s*(?:(?:no|nope|nahi|na)\W+)?(?:ok\W+|okay\W+)?(?:can|could|shall|may) (?:i|we)\b/i.test(raw)) return undefined;
+  // Round 20: "No, let's pay", "okay let's pay", "yes pay": the leading word is not a refusal. Round 30 review: only
+  // when the "no" is set apart ("no, pay") or another ask follows it ("no let's pay"); "no pay" alone never pays.
+  const lead = raw.replace(/^\s*(?:no|nope|nahi|na)\s*[,.!;:-]+\s*/i, "").replace(/^\s*(?:no|nope|nahi|na)\s+(?=(?:let'?s|lets|ok|okay|just|i want|i'd like|id like|i would like|go)\b)/i, "");
+  if (/^\s*(?:no|nope|nahi|na)\b/i.test(lead)) return undefined;
+  const t = core(core(lead)).replace(/^(?:i want to|i d like to|id like to|i would like to|lets|let s|let me|we can|can we|can i|i ll|i will)\s+/, "").replace(/^(?:go (?:to|and) |now )/, "");
   const m = /^(?:pay|make (?:the )?payment|do (?:the )?payment|complete (?:the )?payment|proceed to (?:pay|payment|checkout)|go to (?:payment|checkout)|checkout|check out|pay the bill|pay for (?:it|this|that))(?: (?:it|now|for it|for this|the bill|bill))?(?: (?:with|using|via|through|by|on|in) (.+))?$/.exec(t);
   if (m) {
     const app = m[1] ? appOf(m[1]) : null;
@@ -450,6 +456,9 @@ export function unsafeLine(tools: GuardedTools, d: Dish, conflict?: string): str
   if (!why && hit.length) why = `it has ${andList(hit.map((a) => ALLERGEN_WORD[a]))}, which you avoid`;
   if (!why && tools.customer.tasteProfile.jain) why = "it isn't marked Jain";
   if (!why && tools.customer.tasteProfile.vegan) why = "it isn't vegan";
+  // Round 30: a base said no to in chat ("no wheat or rice").
+  const base = !why ? madeFromHit(d, tools.state.notMadeFrom) : undefined;
+  if (base) why = `it's made with ${base}, and you asked for no ${tools.state.notMadeFrom!.join(" or ")}`;
   return `I wouldn't pick the ${d.name} for you: ${(why ?? "it doesn't fit what you can eat").replace(/\.$/, "")}.`;
 }
 

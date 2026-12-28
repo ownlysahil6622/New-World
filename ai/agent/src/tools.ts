@@ -135,6 +135,8 @@ function viewHit(h: DishHit) {
     course: d.course,
     allergens: d.allergens,
     tags: d.tags,
+    // Round 30 (Werner): what the dish is made from (wheat, rice, millet, fruit ...), for "no wheat or rice".
+    madeFrom: d.madeFrom,
     description: d.description,
   };
 }

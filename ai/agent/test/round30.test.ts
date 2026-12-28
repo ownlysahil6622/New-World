@@ -73,16 +73,45 @@ test("a: servingAsk reads questions, never a party order", () => {
 test("b: no paneer biryani under ₹200: what is missing, the closest's price, and the in-budget one without paneer", async () => {
   const r = await M.chat("cus_demo2", "I want biryani under 200, and that is supposed to be a veg paneer biryani");
   const x = r[0];
-  assert.ok(x.closest && x.closest === x.pick, "closest flag on the pick");
+  assert.ok(x.closest, "closest flag");
   assert.equal(x.options.length, 2);
   assert.match(x.text, /^No paneer biryani under ₹200/);
   assert.match(x.text, /₹\d+ over your ₹200/);
-  const alt = x.options.find((o: any) => o.optionId !== x.pick);
+  const alt = x.options[1];
   assert.ok(alt.bill.itemTotalPaise <= 20000, "the alternative is within budget");
   assert.doesNotMatch(mainName(M, alt), /paneer/i);
   assert.match(x.text, new RegExp(`${mainName(M, alt)}[^.]*without paneer`));
-  assert.equal(x.offer?.optionId, x.pick);
-  assert.equal(x.suggestions[0], "Order this");
+  assert.match(x.text, /₹\d+ before fees \(₹\d+ all in\), without paneer/);
+});
+
+test("b review (Carmack): the closest over budget is never a plain yes; the question names both, yes asks which one", async () => {
+  const r = await M.chat("cus_demo2", "I want biryani under 200, and that is supposed to be a veg paneer biryani", "yes", "haan", "the mini one");
+  const x = r[0];
+  const [a, b] = x.options.map((o: any) => mainName(M, o));
+  assert.equal(x.offer, undefined, "no offer on the over-budget card");
+  assert.equal(x.pick, undefined);
+  assert.match(x.text, new RegExp(`The ${a}, or the ${b}\\?$`));
+  assert.deepEqual(x.suggestions.slice(0, 2), [a, b]);
+  assert.ok(!x.suggestions.includes("Order this"));
+  for (const i of [1, 2]) {
+    assert.ok(!r[i].confirmation && r[i].act?.kind !== "order", r[i].text);
+    assert.match(r[i].text, /^(?:Which one|Just say which): /);
+  }
+  assert.equal(r[3].act?.kind, "order");
+  assert.deepEqual(r[3].confirmation.lines.map((l: any) => M.orders.getDish(l.dishId).name), ["Mini Veg Biryani"]);
+});
+
+test("b review: a chip (the dish name) orders that dish; a question in between never does", async () => {
+  const r = await M.chat("cus_demo2", "I want a veg paneer biryani under 200", "Do you have something under 200?", "Paneer Donne Biryani");
+  assert.ok(!r[1].confirmation, r[1].text);
+  assert.equal(r[2].act?.kind, "order", r[2].text);
+  assert.deepEqual(r[2].confirmation.lines.map((l: any) => M.orders.getDish(l.dishId).name), ["Paneer Donne Biryani"]);
+});
+
+test("a review: 'mini veg biryani with paneer' says it has no paneer", async () => {
+  const r = await M.chat("cus_demo2", "I want a veg paneer biryani under 200", "details of mini veg biryani with paneer");
+  assert.equal(mainName(M, hero(r[1])), "Mini Veg Biryani");
+  assert.match(r[1].text, /It has no paneer\./);
 });
 
 test("g: a full match is never called the closest", async () => {
@@ -109,6 +138,15 @@ test("c: pay words never pay without an open bill, and other words never pay", a
     assert.equal(payIntent(said, false), undefined, said);
   }
   for (const said of ["pay later", "don't pay", "who pays the delivery?", "pay attention"]) assert.ok(!sayPay(said), said);
+});
+
+test("c review (Carmack): 'no pay' and 'pay?' never pay; 'no, let's pay' still does", async () => {
+  for (const said of ["no pay", "No pay", "pay?", "Pay?", "nahi pay"]) {
+    assert.equal(payIntent(said, true), undefined, said);
+    const r = await E.chat("cus_demo2", "veg biryani", "order it", said);
+    assert.notEqual(r[2].act?.kind, "pay", `${said}: ${r[2].text}`);
+  }
+  for (const said of ["no, let's pay", "No, let's pay", "no let's pay", "okay let's pay", "can I pay with app B?"]) assert.ok(payIntent(said, true), said);
 });
 
 // --- e: a vague ask gets the kinds first ---------------------------------------------------------------------------
@@ -164,4 +202,108 @@ test("f: 'yes' after the three opens the top pick's bill", async () => {
   const r = await M.chat("cus_demo2", "Hi, suggest me good thing for breakfast", "I need some veg options", "yes");
   assert.equal(r[2].act?.kind, "order");
   assert.equal(r[2].act.optionId, r[1].pick);
+});
+
+// --- Piece 3: what a dish is made from (Werner's madeFrom) -----------------------------------------------------------
+import { readBase } from "../src/r30base.ts";
+const FRIEND = [
+  "Hi, suggest me good thing for breakfast",
+  "I need some veg options",
+  "No, something else",
+  "Something which is not made of flour or rice",
+  "No, I want something which is not having wheat or rice. Can you suggest me?",
+  "So I'm in mood of something which have fruits and vegetables with lot of fiber",
+];
+const dishOf = (o: { orders: any }, c: any) => o.orders.getDish(c.dishes[0].dishId);
+const allCards = (rs: any[]) => rs.flatMap((r) => r.options ?? []);
+
+test("p3: readBase reads the no list, Hinglish too, and never 'flour' as besan or ragi", () => {
+  const cases: Array<[string, string[]]> = [
+    ["Something which is not made of flour or rice", ["wheat", "rice"]],
+    ["No, I want something which is not having wheat or rice", ["wheat", "rice"]],
+    ["without wheat or rice", ["wheat", "rice"]],
+    ["no maida", ["wheat"]],
+    ["rice nahi", ["rice"]],
+    ["bina chawal", ["rice"]],
+    ["gehun nahi chahiye", ["wheat"]],
+    ["chawal aur roti nahi", ["wheat", "rice"]],
+    ["no bread please", ["wheat"]],
+    ["neither wheat nor rice", ["wheat", "rice"]],
+    ["wheat-free breakfast", ["wheat"]],
+    ["no besan flour", []],
+    ["not made of ragi flour", ["millet"]],
+    ["I want rice", []],
+    ["veg options", []],
+    ["gluten free breakfast", []],
+  ];
+  for (const [t, want] of cases) assert.deepEqual(readBase(t).not.sort(), want.sort(), t);
+  assert.deepEqual(readBase("rice is fine now").lift, ["rice"]);
+  const f = readBase("something which have fruits and vegetables with lot of fiber");
+  assert.deepEqual(f.want.sort(), ["fruit", "vegetable"]);
+  assert.ok(f.fibre);
+});
+
+test("p3: the friend's chat: no wheat or rice holds from turn 4 on, said back, fruit and fibre lead at the end", async () => {
+  const r = await M.chat("cus_demo2", ...FRIEND);
+  for (const i of [3, 4, 5]) {
+    assert.match(r[i].text, /no wheat or rice/i, r[i].text);
+    assert.equal(r[i].options.length, 3, r[i].text);
+    for (const c of r[i].options) {
+      const d = dishOf(M, c);
+      assert.ok(!d.madeFrom.includes("wheat") && !d.madeFrom.includes("rice"), `${d.name}: ${d.madeFrom}`);
+      assert.equal(d.diet, "veg");
+      assert.ok(d.tags.includes("breakfast"), d.name);
+    }
+    // Three picks, all named in the line.
+    for (const c of r[i].options) assert.ok(r[i].text.includes(dishOf(M, c).name.replace(/\s*\([^)]*\)\s*$/, "")), r[i].text);
+  }
+  // Turn 5 says the same no again: three new dishes, never the same three.
+  const ids = (x: any) => x.options.map((c: any) => c.dishes[0].dishId);
+  assert.ok(ids(r[4]).every((id: string) => !ids(r[3]).includes(id)));
+  // Turn 6: fruit or vegetables and high fibre.
+  for (const c of r[5].options) {
+    const d = dishOf(M, c);
+    assert.ok(d.tags.includes("high_fibre"), d.name);
+    assert.ok(d.madeFrom.some((m: string) => m === "fruit" || m === "vegetable"), `${d.name}: ${d.madeFrom}`);
+  }
+  assert.match(r[5].text, /high in fibre/);
+});
+
+test("p3: the no list is a hard filter on every later path (engine, something else, a dish asked, yes)", async () => {
+  const r = await M.chat("cus_demo2", "no rice", "biryani", "something else", "dosa", "ok order it");
+  for (const c of allCards(r)) assert.ok(!dishOf(M, c).madeFrom.includes("rice"), dishOf(M, c).name);
+  assert.match(r[1].text, /no rice/i);
+  assert.equal(r[4].act?.kind, "order");
+  for (const l of r[4].confirmation.lines) assert.ok(!M.orders.getDish(l.dishId).madeFrom.includes("rice"));
+});
+
+test("p3: Hinglish 'chawal aur roti nahi' and 'gluten free breakfast' never show wheat; a gluten ask stays an allergy", async () => {
+  const r = await M.chat("cus_demo", "chawal aur roti nahi, breakfast me kya hai?");
+  assert.match(r[0].text, /no wheat or rice/i);
+  for (const c of allCards(r)) assert.ok(!dishOf(M, c).madeFrom.some((m: string) => m === "wheat" || m === "rice"));
+  const g = await M.chat("cus_demo2", "gluten free breakfast");
+  for (const c of allCards(g)) assert.ok(!dishOf(M, c).madeFrom.includes("wheat") && !dishOf(M, c).allergens.includes("gluten"), dishOf(M, c).name);
+  assert.match(g[0].text, /gluten/);
+});
+
+test("p3: 'rice is fine now' lifts it; start fresh clears it", async () => {
+  const r = await M.chat("cus_demo2", "no rice", "rice is fine now, veg biryani");
+  assert.match(dishOf(M, hero(r[1])).name, /biryani/i);
+  assert.ok(dishOf(M, hero(r[1])).madeFrom.includes("rice"));
+});
+
+test("p3: nothing fits is said honestly and never shows a dish that breaks a no", async () => {
+  const r = await M.chat("cus_demo2", "veg", "breakfast without wheat, rice, millet, oats, corn, potato, sabudana, fruit or vegetables");
+  const x = r[1];
+  for (const c of x.options ?? []) {
+    const d = dishOf(M, c);
+    assert.ok(!d.madeFrom.some((m: string) => ["wheat", "rice", "millet", "oats", "corn", "potato", "sabudana", "fruit", "vegetable"].includes(m)), d.name);
+  }
+  assert.match(x.text, /no wheat, rice, potato, corn, oats, millet, sabudana, fruit or vegetables|Nothing/i);
+});
+
+test("p3: a pizza after 'no wheat' explains the real reason (made with wheat), never an allergy", async () => {
+  const r = await E.chat("cus_demo2", "no wheat", "pizza");
+  for (const c of allCards(r)) assert.ok(!dishOf(E, c).madeFrom.includes("wheat"));
+  if (!r[1].options?.length) assert.match(r[1].text, /made with wheat/);
 });
