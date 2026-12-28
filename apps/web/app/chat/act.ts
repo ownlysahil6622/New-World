@@ -57,12 +57,20 @@ export function planAct(act: Act, ctx: { cards: ActCard[]; bill?: ActBill | null
  * ignored. Returns null for anything else (a question about the bill goes to the agent).
  */
 export function payIntent(text: string): { app?: UpiApp } | null {
+  // Round 30 (review): a question ("pay?", "no, pay?") is asked about paying, never an ask to pay.
+  if (/\?\s*$/.test(text)) return null;
   // Round 30 (Sahil): said three times, a phone hands over "Pay. Pay. Pay." as one turn: one ask, said again.
-  let s = saidOnce(text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!?।,]/g, " ").replace(/\s+/g, " ").trim());
+  let s = saidOnce(norm(text));
   // Fillers before the ask and after it: "no, let's pay", "okay so let's pay now please".
   const lead = /^(?:ok(?:ay)?|okey|alright|all right|right|yes|yeah|yep|yup|no|nope|nah|so|then|now|well|haan|ha|ji|theek hai|thik hai|accha|achha|cool|great|fine|perfect|sure) /;
-  for (let i = 0; i < 4 && lead.test(s); i++) s = s.replace(lead, "");
+  let refused = false;
+  for (let i = 0; i < 4 && lead.test(s); i++) {
+    if (/^(?:no|nope|nah) /.test(s)) refused = true;
+    s = s.replace(lead, "");
+  }
   s = s.replace(/ (?:please|pls|now|then|ji|na|yaar)$/, "").replace(/ (?:please|pls)$/, "").trim();
+  // Round 30 (review): "no pay" alone may be "don't pay"; "no, let's pay" is still a pay.
+  if (refused && /^(?:pay|pay it|pay now)$/.test(s)) return null;
   const app = s.match(/^(?:(?:let'?s |i'?ll |i will |i want to |i'?d like to )?(?:pay|go)(?: it)?(?: now)? )?(?:with |using |via |through |on |by )?(?:upi )?(?:app|application) ([abc])$/)
     ?? s.match(/^(?:use|choose|pick|select|open) (?:upi )?(?:app )?([abc])$/);
   if (app) return { app: app[1]!.toUpperCase() as UpiApp };
@@ -70,6 +78,19 @@ export function payIntent(text: string): { app?: UpiApp } | null {
     /^(?:let'?s |lets |i'?ll |i will |i want to |i wanna |i'?d like to |let me |can i |go ahead and |please )?(?:pay|pay now|pay it|pay for it|pay the bill|do the payment|make (?:the )?payment|pay(?: with| using| via| by| through)? upi|proceed|proceed to (?:pay|payment|checkout)|check ?out|go to (?:pay|payment|checkout)|place (?:the |my )?order|confirm and pay|complete (?:the )?(?:order|payment))$/;
   if (pay.test(s) || /^(?:take me to|go to|open) (?:the )?(?:payment|payments|upi|checkout)(?: page| screen)?$/.test(s) || /^(?:pay karo|pay kar do|payment karo|paise de do)$/.test(s)) return {};
   return null;
+}
+
+const norm = (text: string) => text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!?।,]/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * Round 30 (review): the bare pay words a phone may hear with low confidence and still be trusted (a bill open):
+ * "pay", "pay now", "ok pay", "haan pay", "pay karo", "pay kar do", said once or again. Never after a "no", never a
+ * question, never an app letter, "proceed", "checkout" or "place the order": those keep "Did you say…?".
+ */
+export function barePay(text: string): boolean {
+  if (/\?\s*$/.test(text)) return false;
+  const s = saidOnce(norm(text)).replace(/^(?:ok|okay|haan|ha|ji|yes|yeah) /, "");
+  return /^(?:pay|pay now|pay karo|pay kar do)$/.test(s);
 }
 
 /**

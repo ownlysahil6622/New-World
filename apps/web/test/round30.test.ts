@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { greeting, greetingHello } from "../app/chat/greeting.ts";
-import { keepQuestion, orderThisTarget, shownCount, voicedLine } from "../app/chat/threecards.ts";
-import { payIntent, saidOnce } from "../app/chat/act.ts";
+import { keepQuestion, shownCount, tappedTarget, voicedLine } from "../app/chat/threecards.ts";
+import { barePay, payIntent, saidOnce } from "../app/chat/act.ts";
 
 const at = (h: number, m = 0) => new Date(2026, 11, 28, h, m);
 
@@ -43,14 +43,12 @@ test("the voice says all three names when the line names the other two", () => {
   assert.equal(voicedLine("Try the Masala Dosa.", "Try the Masala Dosa. It's crisp.", ["Poha"]), "Try the Masala Dosa.");
 });
 
-test("'Order this' means the top pick unless another card was tapped", () => {
+test("'Order this' / yes go to the tapped card on screen; nothing tapped is the agent's call", () => {
   const ids = ["hero", "b", "c"];
-  assert.equal(orderThisTarget(ids), "hero");
-  assert.equal(orderThisTarget(ids, "c"), "c");
-  assert.equal(orderThisTarget(ids, "gone"), "hero");
-  assert.equal(orderThisTarget(ids, undefined, "b"), "b");
-  assert.equal(orderThisTarget(ids, "c", "b"), "c");
-  assert.equal(orderThisTarget([], "c"), undefined);
+  assert.equal(tappedTarget(ids, "c"), "c");
+  assert.equal(tappedTarget(ids), undefined);
+  assert.equal(tappedTarget(ids, null), undefined);
+  assert.equal(tappedTarget(ids, "gone"), undefined);
 });
 
 test("'Pay.' said by voice, once or again in the same turn, is a pay", () => {
@@ -62,4 +60,18 @@ test("'Pay.' said by voice, once or again in the same turn, is a pay", () => {
   assert.equal(saidOnce("pay pay pay"), "pay");
   assert.equal(saidOnce("pay less pay"), "pay less pay");
   assert.equal(payIntent("pay pay for biryani"), null);
+});
+
+test("a question or a 'no' before a bare pay is not a pay; 'no, let's pay' is", () => {
+  assert.equal(payIntent("no pay"), null);
+  assert.equal(payIntent("No, pay?"), null);
+  assert.equal(payIntent("pay?"), null);
+  assert.equal(payIntent("nope pay"), null);
+  assert.deepEqual(payIntent("No, let's pay"), {});
+  assert.deepEqual(payIntent("okay pay"), {});
+});
+
+test("only bare pay words skip the low-confidence check", () => {
+  for (const t of ["Pay.", "Pay. Pay. Pay.", "pay now", "Ok pay", "haan pay", "pay karo", "pay kar do"]) assert.equal(barePay(t), true, t);
+  for (const t of ["no pay", "No, pay", "nah pay", "pay?", "use B", "app C", "proceed", "checkout", "place the order", "pay with app A"]) assert.equal(barePay(t), false, t);
 });
