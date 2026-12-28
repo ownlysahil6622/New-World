@@ -36,3 +36,10 @@ not the fix itself:
 - The safety and false-yes sets still run on every assistant change. They are fast, and
   they protect what matters most.
 - Older design docs that name Sam as the owner of copy or behaviour now mean Liang.
+
+## Update, 2026-12-28
+
+Sahil decided that the full suite runs only when he asks for it, including on big or
+risky changes. Each change runs only the tests it touches, plus safety and false-yes for
+any assistant change. When a change touches prices, the bill, payment, allergies or
+privacy, Steve flags it so Sahil can ask for the full run.
