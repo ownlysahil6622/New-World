@@ -390,3 +390,25 @@ test("review SF6: nothing fits under a no: a 'Wheat is fine' chip, no 'bigger bu
   }
   for (const c of allCards(r)) assert.ok(!madeFromHit(dishOf(E, c), ["wheat"]));
 });
+
+test("final: base-filter picks are real meals (no sides, extras, chutneys, drinks or desserts) for the meal asked", async () => {
+  const D = at(new Date("2026-12-28T20:00:00+05:30"));
+  const r = await D.chat("cus_demo", "something for dinner", "no wheat or rice", "something else");
+  for (const x of r.slice(1)) {
+    assert.equal(x.options.length, 3, x.text);
+    for (const c of x.options) {
+      const d = dishOf(D, c);
+      assert.ok(["main", "combo", "starter"].includes(d.course), `${d.name}: ${d.course}`);
+      assert.doesNotMatch(d.name, /^(?:extra|add[- ]?on)\b|chutney|raita|papad|pickle/i);
+    }
+    assert.ok(x.options.some((c: any) => ["main", "combo"].includes(dishOf(D, c).course)), x.text);
+  }
+});
+
+test("final: the spoken line of a base-filter reply names all three picks", async () => {
+  const D = at(new Date("2026-12-28T20:00:00+05:30"));
+  const r = await D.chat("cus_demo", "something for dinner", "no wheat or rice");
+  const x = r[1];
+  for (const c of x.options) assert.ok(x.spoken.includes(dishOf(D, c).name.replace(/\s*\([^)]*\)\s*$/, "")), `${x.spoken}`);
+  assert.doesNotMatch(x.spoken, /₹/);
+});

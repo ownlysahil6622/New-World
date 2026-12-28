@@ -289,7 +289,11 @@ function pool(ctx: PlanContext, meal: Meal | undefined): DishHit[] {
   return [...seen.values()];
 }
 
-const MEAL_COURSES = new Set(["main", "combo", "starter", "side", "rice", "bread"]);
+const MEAL_COURSES = new Set(["main", "combo", "starter"]);
+/** Never a pick on its own (Steve, round 30): extras, add-ons and condiments. */
+const NOT_A_MEAL = /^(?:extra|add[- ]?on|addon|side of)\b|\b(?:chutneys?|raita|papad|pickle|achaar|achar|dips?|sauces?|salan only|gravy only|add[- ]?ons?|extras?)\b/i;
+/** A breakfast drink or side that is a breakfast itself (ragi malt, a smoothie, a fruit bowl) when fruit, fibre or healthy was asked. */
+const BREAKFAST_DRINK = /\b(?:malt|ambli|ambali|kanji|smoothie|shake|lassi|bowl|porridge|oats|granola|muesli|fruit)\b/i;
 
 function score(ctx: PlanContext, h: DishHit, meal: Meal | undefined): number {
   const s = sb(ctx.tools.state);
@@ -302,6 +306,8 @@ function score(ctx: PlanContext, h: DishHit, meal: Meal | undefined): number {
   if (s.healthy && (d.tags.includes("high_fibre") || d.tags.includes("light"))) n += 1.5;
   if (s.protein && d.tags.includes("high_protein")) n += 3;
   if (meal === "breakfast" && d.tags.includes("breakfast")) n += 3;
+  // Lunch and dinner lead with a main or a combo; a starter only fills in.
+  if (meal !== "breakfast" && (d.course === "main" || d.course === "combo")) n += 3;
   n += ((d.rating ?? h.restaurant.rating ?? 4) - 4) * 1.5;
   if ((d.ratingCount ?? 0) >= 20) n += 0.5;
   n -= Math.min(h.distanceKm, 8) * 0.08;
@@ -321,7 +327,15 @@ function picks(ctx: PlanContext, meal: Meal | undefined, skip: string[]): AgentR
   const s = sb(state);
   const no = state.notMadeFrom ?? [];
   const v = veg(ctx);
-  const all = pool(ctx, meal).filter((h) => !skip.includes(h.dish.id) && MEAL_COURSES.has(h.dish.course) || (!skip.includes(h.dish.id) && h.dish.course === "drink" && !!s.want?.includes("fruit") && (h.dish.madeFrom ?? []).includes("fruit") && /smoothie|bowl/i.test(h.dish.name)));
+  // Real meals for the meal asked: no sides, add-ons, condiments, drinks or desserts, except a breakfast drink or bowl
+  // (ragi malt, a smoothie) when fruit, fibre or healthy was asked for breakfast.
+  const healthyAsk = !!s.fibre || !!s.healthy || !!s.want?.includes("fruit");
+  const all = pool(ctx, meal).filter((h) => {
+    const d = h.dish;
+    if (skip.includes(d.id) || NOT_A_MEAL.test(d.name)) return false;
+    if (MEAL_COURSES.has(d.course)) return true;
+    return meal === "breakfast" && healthyAsk && (d.course === "drink" || d.course === "side") && d.tags.includes("breakfast") && BREAKFAST_DRINK.test(d.name);
+  });
   const forMeal = meal === "breakfast" ? all.filter((h) => h.dish.tags.includes("breakfast")) : all;
   const mealMissing = meal === "breakfast" && !forMeal.length;
   const ranked = (mealMissing ? all : forMeal).map((h) => ({ h, n: score(ctx, h, meal) })).sort((a, b) => b.n - a.n);
@@ -381,10 +395,12 @@ function picks(ctx: PlanContext, meal: Meal | undefined, skip: string[]): AgentR
   const line = cards.length === 1 ? `Try the ${nameOf(lead)}, ${rs(lead.bill.itemTotalPaise)}.` : `Top pick: ${nameOf(lead)}, ${rs(lead.bill.itemTotalPaise)}. Also ${andList(cards.slice(1).map(nameOf))}.`;
   const q = cards.length === 1 ? "Want it?" : "Want one of these, or something else?";
   const text = [...head, line, q].join(" ");
+  // Spoken: all three names in one sentence (the spoken cap keeps the sentence with the top pick whole), no prices.
+  const spokenLine = cards.length === 1 ? `Try the ${nameOf(lead)}. Want it?` : `Top pick: ${nameOf(lead)}, also ${andList(cards.slice(1).map(nameOf))}. Want one of these?`;
   state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), ...cards];
   state.lastOptionIds = cards.map((c) => c.optionId);
   s.shown = [...(s.shown ?? []), ...chosen.map((h) => h.dish.id)].slice(-60);
-  return { text, spoken: spokenOf(text), options: cards, pick: lead.optionId, runnerUps: cards.slice(1).map((c) => c.optionId), offer: { kind: "bill", optionId: lead.optionId, question: q }, suggestions: ["Order this", "Something else"] };
+  return { text, spoken: spokenOf(spokenLine), options: cards, pick: lead.optionId, runnerUps: cards.slice(1).map((c) => c.optionId), offer: { kind: "bill", optionId: lead.optionId, question: q }, suggestions: ["Order this", "Something else"] };
 }
 
 const cap = (x: string) => (x ? `${x[0]!.toUpperCase()}${x.slice(1)}` : x);
