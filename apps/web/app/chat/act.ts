@@ -57,7 +57,8 @@ export function planAct(act: Act, ctx: { cards: ActCard[]; bill?: ActBill | null
  * ignored. Returns null for anything else (a question about the bill goes to the agent).
  */
 export function payIntent(text: string): { app?: UpiApp } | null {
-  let s = text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!?।,]/g, " ").replace(/\s+/g, " ").trim();
+  // Round 30 (Sahil): said three times, a phone hands over "Pay. Pay. Pay." as one turn: one ask, said again.
+  let s = saidOnce(text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!?।,]/g, " ").replace(/\s+/g, " ").trim());
   // Fillers before the ask and after it: "no, let's pay", "okay so let's pay now please".
   const lead = /^(?:ok(?:ay)?|okey|alright|all right|right|yes|yeah|yep|yup|no|nope|nah|so|then|now|well|haan|ha|ji|theek hai|thik hai|accha|achha|cool|great|fine|perfect|sure) /;
   for (let i = 0; i < 4 && lead.test(s); i++) s = s.replace(lead, "");
@@ -69,6 +70,19 @@ export function payIntent(text: string): { app?: UpiApp } | null {
     /^(?:let'?s |lets |i'?ll |i will |i want to |i wanna |i'?d like to |let me |can i |go ahead and |please )?(?:pay|pay now|pay it|pay for it|pay the bill|do the payment|make (?:the )?payment|pay(?: with| using| via| by| through)? upi|proceed|proceed to (?:pay|payment|checkout)|check ?out|go to (?:pay|payment|checkout)|place (?:the |my )?order|confirm and pay|complete (?:the )?(?:order|payment))$/;
   if (pay.test(s) || /^(?:take me to|go to|open) (?:the )?(?:payment|payments|upi|checkout)(?: page| screen)?$/.test(s) || /^(?:pay karo|pay kar do|payment karo|paise de do)$/.test(s)) return {};
   return null;
+}
+
+/**
+ * "pay pay pay" -> "pay", "pay now pay now" -> "pay now": the same words said again in one turn (phones join
+ * utterances). Anything that is not an exact repeat is returned as it is.
+ */
+export function saidOnce(s: string): string {
+  const w = s.split(" ").filter(Boolean);
+  for (let k = 1; k <= w.length / 2; k++) {
+    if (w.length % k) continue;
+    if (w.every((x, i) => x === w[i % k])) return w.slice(0, k).join(" ");
+  }
+  return s;
 }
 
 /**
