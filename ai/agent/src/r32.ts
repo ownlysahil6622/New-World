@@ -197,7 +197,8 @@ export function exploreReply(ctx: PlanContext, meal: string, opts: { fresh?: boo
   const text = `${lead}${q}`;
   state.lastOptionIds = [];
   const options = open.map((k) => ({ label: k.chip, text: k.search }));
-  return say(text, { ask: { question: q, options }, suggestions: options.map((o) => o.label) });
+  // The screen shows the ask's question: the whole line, so "Okay, something different, then." is seen too.
+  return say(text, { ask: { question: text, options }, suggestions: options.map((o) => o.label) });
 }
 
 /** The answer to the exploring question: the kind named, or "the second one". */
