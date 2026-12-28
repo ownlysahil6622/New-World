@@ -1542,6 +1542,23 @@ export default function Chat() {
   }, [send]);
 
   // ---------- Round 31: ordering for someone else (spec §5) ----------
+  /** Steve (round 31): the bill says "Delivering to {name}'s address" while a recipient is saved for this order. */
+  const [recipientOn, setRecipientOn] = useState<{ name?: string } | null>(null);
+  useEffect(() => {
+    const r = savedRecipient();
+    if (r) setRecipientOn({ name: r.name });
+    // read once on open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** After the order is paid, or on Start fresh: their details leave this phone. */
+  function clearRecipient() {
+    try {
+      localStorage.removeItem(RECIPIENT_KEY);
+    } catch {
+      /* ignore */
+    }
+    setRecipientOn(null);
+  }
   /** Their details from an earlier order on this phone, to start the form from. */
   function savedRecipient(): Recipient | null {
     try {
@@ -1559,6 +1576,7 @@ export default function Chat() {
       /* private mode: kept for this turn only */
     }
     track({ type: "tap", name: "recipient_saved" });
+    setRecipientOn({ name: r.name });
     patch(msgId, "recipient", () => ({ saved: recipientSummary(r) }));
     sendText(recipientTurn(r));
   }
@@ -2053,6 +2071,7 @@ export default function Chat() {
   /** ✕ on the anchor: the thread ends here; older turns dim; Undo within 5 s brings it all back. */
   function startFresh() {
     track({ type: "tap", name: "thread_start_fresh" });
+    clearRecipient();
     setSheet(null);
     const id = mid();
     setFresh({ key: Date.now(), thread, focus, pastBefore, msgId: id });
@@ -2384,6 +2403,7 @@ export default function Chat() {
         });
         if (cm?.source === "explore") setCart(null);
         patch(msgId, "confirm", () => ({ state: "paid", payment: res.payment }));
+        clearRecipient();
         tracked.current.set(res.order.id, { group: -1, delivered: false });
         applyOrder(res.order);
         setActiveOrders((a) => (a.includes(res.order.id) ? a : [...a, res.order.id]));
@@ -2640,11 +2660,11 @@ export default function Chat() {
       }
       // Round 23: "compare the first two" or "not the first one" is never a pick (it used to open the bill).
       const n = notAPick(t) ? undefined : ordinal(t);
+      // Round 31 (Steve): "the second one" is a yes about that card: the agent confirms first, then the bill.
       if (n && shown[n - 1] && shown[n - 1]!.c.optionId !== shown[n - 1]!.m.soldOutId) {
         const hit = shown[n - 1]!;
-        push({ kind: "you", text: t, state: "sent" });
         voice.clear();
-        return void choose(hit.m.id, hit.c, viaVoice);
+        return yesToAgent(t, hit.c.optionId, viaVoice);
       }
       // By name only when it clearly means one card on screen and is not a fresh request
       // ("the cauliflower one" opens its details; "korean food" or "paneer under 300" asks again).
@@ -3373,6 +3393,7 @@ export default function Chat() {
       {bill && (
         <BillSheet
           card={bill.card}
+          recipient={recipientOn}
           state={bill.state}
           previousTotalPaise={bill.previousTotalPaise}
           comparePaise={bill.comparePaise}

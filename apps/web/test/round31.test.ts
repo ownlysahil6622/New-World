@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   asksRecipient,
+  billDeliverTo,
   budgetTotal,
   checkRecipient,
   isConfirmAsk,
@@ -142,4 +143,22 @@ test("'take your time' waits for the customer", () => {
   assert.equal(waitsForCustomer({ text: "Take your time." }), true);
   assert.equal(waitsForCustomer({ text: "No rush.", wait: true }), true);
   assert.equal(waitsForCustomer({ text: "Something light, or properly filling?" }), false);
+});
+
+test("Steve: 'the second one' goes to the agent like a yes, with that card as focus", () => {
+  const src = readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
+  const at = src.indexOf("const n = notAPick(t) ? undefined : ordinal(t);");
+  assert.ok(at > 0);
+  const block = src.slice(at, at + 600);
+  assert.match(block, /return yesToAgent\(t, hit\.c\.optionId, viaVoice\);/);
+  assert.doesNotMatch(block, /choose\(/, "never opens the bill itself");
+});
+
+test("Steve: the bill says where a saved recipient's order goes, never the address itself", () => {
+  assert.equal(billDeliverTo(null, "Koramangala"), "to Koramangala");
+  assert.equal(billDeliverTo({ name: "Test Person" }, "Koramangala"), "Delivering to Test Person's address · saved on this phone");
+  assert.equal(billDeliverTo({}, "Koramangala"), "Delivering to their address · saved on this phone");
+  const src = readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
+  assert.match(src, /state: "paid", payment: res\.payment \}\)\);\s*clearRecipient\(\);/, "cleared after the order");
+  assert.match(src, /name: "thread_start_fresh" \}\);\s*clearRecipient\(\);/, "cleared on Start fresh");
 });

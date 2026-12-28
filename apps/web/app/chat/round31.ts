@@ -169,6 +169,15 @@ export function recipientTurn(r: Recipient): string {
   return r.name ? `I've added ${r.name}'s address and phone.` : "I've added their address and phone.";
 }
 
+/**
+ * Where the bill says it goes (Steve, round 31): a recipient saved for this order wins over the customer's own area.
+ * The address itself is never shown or sent: only that it is saved on this phone.
+ */
+export function billDeliverTo(recipient: Pick<Recipient, "name"> | null | undefined, area: string): string {
+  if (!recipient) return `to ${area}`;
+  return `Delivering to ${recipient.name ? `${recipient.name}'s` : "their"} address · saved on this phone`;
+}
+
 /** The line the bubble shows after saving: the area and the last digits, never the whole number. */
 export function recipientSummary(r: Recipient): string {
   const area = r.address.split(",").map((x) => x.trim()).filter(Boolean).slice(-2).join(", ");
