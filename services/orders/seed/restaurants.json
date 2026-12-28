@@ -512,8 +512,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -1649,8 +1648,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -1686,8 +1684,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -1695,8 +1692,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -1722,8 +1718,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -1801,8 +1796,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -3275,8 +3269,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -3379,8 +3372,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -3587,8 +3579,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -3695,8 +3686,7 @@
           "style": "ragi",
           "tags": [
             "high_protein",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -3757,8 +3747,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -3793,8 +3782,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -3828,8 +3816,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -3953,8 +3940,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -3986,8 +3972,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4019,8 +4004,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4054,8 +4038,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4088,8 +4071,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4122,8 +4104,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4156,8 +4137,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4190,8 +4170,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -4224,8 +4203,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -6327,8 +6305,7 @@
           "kind": "dal",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -6894,8 +6871,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -14938,7 +14914,7 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "dairy"
+            "other"
           ],
           "serves": 1,
           "course": "drink",
@@ -28263,8 +28239,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 1,
           "course": "dessert",
@@ -28295,8 +28270,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 2,
           "course": "dessert",
@@ -32463,8 +32437,7 @@
             "dairy"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -38114,8 +38087,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -38215,8 +38187,7 @@
           "tags": [
             "comfort",
             "light",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -38416,8 +38387,7 @@
           "kind": "bread",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -38778,7 +38748,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "wheat"
+            "dairy"
           ],
           "serves": 1,
           "course": "dessert",
@@ -39053,8 +39023,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -39357,8 +39326,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -39460,8 +39428,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -39564,8 +39531,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -39669,8 +39635,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -39770,8 +39735,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -40069,8 +40033,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -40470,8 +40433,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -40573,8 +40535,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -40675,8 +40636,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -41017,8 +40977,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -42135,8 +42094,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -42171,8 +42129,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -42206,8 +42163,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -42435,8 +42391,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -42472,8 +42427,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -42481,8 +42435,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -42508,8 +42461,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -43118,8 +43070,7 @@
             "gluten"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -43153,8 +43104,7 @@
             "dairy"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -43187,8 +43137,7 @@
             "dairy"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -43957,8 +43906,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -44523,8 +44471,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -44826,8 +44773,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -45289,8 +45235,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -45394,8 +45339,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -46221,7 +46165,8 @@
             "mustard"
           ],
           "madeFrom": [
-            "vegetable"
+            "rice",
+            "lentil"
           ],
           "serves": 1,
           "course": "starter",
@@ -46249,7 +46194,8 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "other"
+            "rice",
+            "lentil"
           ],
           "serves": 1,
           "course": "dessert",
@@ -46807,8 +46753,7 @@
           "course": "rice",
           "kind": "biryani",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -52054,9 +51999,7 @@
           "spiceLevel": 1,
           "allergens": [],
           "madeFrom": [
-            "lentil",
-            "fruit",
-            "dairy"
+            "fruit"
           ],
           "serves": 1,
           "course": "drink",
@@ -56282,8 +56225,7 @@
           "course": "combo",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -57689,8 +57631,7 @@
           "spiceLevel": 1,
           "allergens": [],
           "madeFrom": [
-            "lentil",
-            "dairy"
+            "lentil"
           ],
           "serves": 1,
           "course": "starter",
@@ -57921,8 +57862,7 @@
             "peanut"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "starter",
@@ -60025,8 +59965,7 @@
           "kind": "dal",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -60211,8 +60150,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -60242,8 +60180,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -60753,8 +60690,7 @@
           "course": "rice",
           "kind": "biryani",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -60786,8 +60722,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -64257,8 +64192,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 1,
           "course": "dessert",
@@ -64289,8 +64223,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 2,
           "course": "dessert",
@@ -65081,14 +65014,13 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "millet"
+            "rice"
           ],
           "serves": 1,
           "course": "bread",
           "kind": "bread",
           "tags": [
-            "light",
-            "high_fibre"
+            "light"
           ],
           "photo": {
             "placeholder": true,
@@ -65166,8 +65098,7 @@
           "spiceLevel": 1,
           "allergens": [],
           "madeFrom": [
-            "lentil",
-            "dairy"
+            "fruit"
           ],
           "serves": 1,
           "course": "drink",
@@ -88053,7 +87984,6 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "potato",
             "vegetable"
           ],
           "serves": 1,
@@ -88919,7 +88849,6 @@
           ],
           "madeFrom": [
             "wheat",
-            "potato",
             "vegetable"
           ],
           "serves": 1,
@@ -90251,8 +90180,7 @@
           "course": "main",
           "kind": "roll",
           "tags": [
-            "light",
-            "high_fibre"
+            "light"
           ],
           "photo": {
             "placeholder": true,
@@ -117857,8 +117785,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -121102,8 +121029,7 @@
           "kind": "bread",
           "tags": [
             "light",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -121132,8 +121058,7 @@
           "course": "rice",
           "kind": "rice",
           "tags": [
-            "light",
-            "high_fibre"
+            "light"
           ],
           "photo": {
             "placeholder": true,
@@ -121231,8 +121156,7 @@
           "course": "rice",
           "kind": "biryani",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -121607,8 +121531,7 @@
           "course": "combo",
           "kind": "thali",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -121707,8 +121630,7 @@
           "style": "millet",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -121990,8 +121912,7 @@
           "kind": "dosa",
           "style": "pesarattu",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -122017,8 +121938,7 @@
           "madeFrom": [
             "wheat",
             "rice",
-            "oats",
-            "potato"
+            "oats"
           ],
           "serves": 1,
           "course": "main",
@@ -122054,8 +121974,7 @@
           "madeFrom": [
             "wheat",
             "rice",
-            "oats",
-            "potato"
+            "oats"
           ],
           "serves": 1,
           "course": "main",
@@ -122219,8 +122138,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122254,8 +122172,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122286,8 +122203,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122322,8 +122238,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122331,8 +122246,7 @@
           "style": "pesarattu",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -122355,8 +122269,7 @@
           "allergens": [],
           "madeFrom": [
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122391,8 +122304,7 @@
           ],
           "madeFrom": [
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122400,8 +122312,7 @@
           "style": "millet",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -122468,8 +122379,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -122536,8 +122446,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -122605,8 +122514,7 @@
           "style": "millet",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -122630,8 +122538,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122667,8 +122574,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -122676,8 +122582,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -122746,8 +122651,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -122816,7 +122720,6 @@
           "style": "pesarattu",
           "tags": [
             "high_protein",
-            "high_fibre",
             "breakfast"
           ],
           "photo": {
@@ -122884,8 +122787,7 @@
           "kind": "dosa",
           "style": "pesarattu",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -122950,8 +122852,7 @@
           "kind": "dosa",
           "style": "pesarattu",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -123222,8 +123123,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -123292,8 +123192,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -123327,8 +123226,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -123361,8 +123259,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -125691,8 +125588,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -125989,8 +125885,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -126050,8 +125945,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -126086,8 +125980,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -126095,8 +125988,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -126120,8 +126012,7 @@
           "madeFrom": [
             "rice",
             "millet",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -126505,8 +126396,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -126907,8 +126797,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -127272,8 +127161,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -127307,8 +127195,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -127341,8 +127228,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -128020,8 +127906,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -128425,8 +128310,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -148629,8 +148513,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 1,
           "course": "dessert",
@@ -148661,8 +148544,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 2,
           "course": "dessert",
@@ -149435,7 +149317,8 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "other"
+            "rice",
+            "lentil"
           ],
           "serves": 1,
           "course": "dessert",
@@ -149465,7 +149348,8 @@
             "mustard"
           ],
           "madeFrom": [
-            "vegetable"
+            "rice",
+            "lentil"
           ],
           "serves": 1,
           "course": "starter",
@@ -149780,8 +149664,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "fruit",
-            "dairy"
+            "fruit"
           ],
           "serves": 1,
           "course": "dessert",
@@ -152856,8 +152739,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 1,
           "course": "dessert",
@@ -155499,8 +155381,7 @@
           "kind": "dal",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -155749,8 +155630,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -156679,8 +156559,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -156711,8 +156590,7 @@
           "course": "rice",
           "kind": "biryani",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -156867,8 +156745,7 @@
           "course": "combo",
           "kind": "biryani",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -174351,7 +174228,7 @@
           "spiceLevel": 1,
           "allergens": [],
           "madeFrom": [
-            "other"
+            "fruit"
           ],
           "serves": 1,
           "course": "drink",
@@ -175356,7 +175233,7 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "dairy"
+            "other"
           ],
           "serves": 1,
           "course": "drink",
@@ -188884,8 +188761,7 @@
           "kind": "kebab",
           "tags": [
             "high_protein",
-            "light",
-            "high_fibre"
+            "light"
           ],
           "photo": {
             "placeholder": true,
@@ -189185,8 +189061,7 @@
           "course": "main",
           "kind": "roll",
           "tags": [
-            "light",
-            "high_fibre"
+            "light"
           ],
           "photo": {
             "placeholder": true,
@@ -196226,8 +196101,7 @@
             "dairy"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -199012,8 +198886,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -199045,8 +198918,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -200949,8 +200821,7 @@
           "kind": "dosa",
           "style": "pesarattu",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -201729,8 +201600,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -201765,8 +201635,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -201774,8 +201643,7 @@
           "style": "pesarattu",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -201800,8 +201668,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -201880,8 +201747,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -201982,8 +201848,7 @@
           "kind": "dosa",
           "style": "pesarattu",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -202490,7 +202355,6 @@
           "style": "pesarattu",
           "tags": [
             "high_protein",
-            "high_fibre",
             "breakfast"
           ],
           "photo": {
@@ -202961,8 +202825,7 @@
           "style": "pesarattu",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -203066,8 +202929,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -203171,8 +203033,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -203779,8 +203640,7 @@
           "style": "ragi",
           "tags": [
             "high_protein",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -203839,8 +203699,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -203872,8 +203731,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -203905,8 +203763,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -203940,8 +203797,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -203974,8 +203830,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204008,8 +203863,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204042,8 +203896,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204076,8 +203929,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204110,8 +203962,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204142,8 +203993,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204177,8 +204027,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204211,8 +204060,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -204289,8 +204137,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -204350,8 +204197,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -204386,8 +204232,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -204421,8 +204266,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -204498,8 +204342,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -205032,8 +204875,7 @@
           "course": "main",
           "kind": "dal",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -214546,8 +214388,7 @@
           "kind": "soup",
           "tags": [
             "high_protein",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -214579,8 +214420,7 @@
           "kind": "soup",
           "tags": [
             "comfort",
-            "light",
-            "high_fibre"
+            "light"
           ],
           "photo": {
             "placeholder": true,
@@ -215542,8 +215382,7 @@
           "kind": "biryani",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -220588,8 +220427,7 @@
             "gluten"
           ],
           "madeFrom": [
-            "oats",
-            "dairy"
+            "oats"
           ],
           "serves": 1,
           "course": "drink",
@@ -224925,7 +224763,8 @@
             "mustard"
           ],
           "madeFrom": [
-            "vegetable"
+            "rice",
+            "lentil"
           ],
           "serves": 1,
           "course": "starter",
@@ -225292,8 +225131,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -225497,8 +225335,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -225859,8 +225696,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -225892,8 +225728,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -225925,8 +225760,7 @@
           "allergens": [],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -225960,8 +225794,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -225994,8 +225827,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -226028,8 +225860,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -226062,8 +225893,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -226096,8 +225926,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -226130,8 +225959,7 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "potato"
+            "lentil"
           ],
           "serves": 1,
           "course": "main",
@@ -226163,8 +225991,7 @@
             "gluten"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -226198,8 +226025,7 @@
             "dairy"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -226232,8 +226058,7 @@
             "dairy"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -226409,8 +226234,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -227271,8 +227095,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -227375,9 +227198,7 @@
           "course": "main",
           "kind": "dosa",
           "style": "ragi",
-          "tags": [
-            "high_fibre"
-          ],
+          "tags": [],
           "photo": {
             "placeholder": true,
             "alt": "Ghee Roast Mushroom Masala Ragi Dosa"
@@ -227731,8 +227552,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -227767,8 +227587,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -227802,8 +227621,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -227881,8 +227699,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -228186,8 +228003,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -228729,8 +228545,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -231728,8 +231543,7 @@
           "course": "rice",
           "kind": "biryani",
           "tags": [
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -233190,8 +233004,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 1,
           "course": "dessert",
@@ -233222,8 +233035,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 2,
           "course": "dessert",
@@ -236664,8 +236476,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -236767,8 +236578,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -238320,8 +238130,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -238356,8 +238165,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -238391,8 +238199,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -238469,8 +238276,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -238676,8 +238482,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -238780,8 +238585,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -239218,8 +239022,7 @@
           "style": "ragi",
           "tags": [
             "breakfast",
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -239466,8 +239269,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -239658,8 +239460,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -240192,7 +239993,7 @@
             "mustard"
           ],
           "madeFrom": [
-            "wheat"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -241244,9 +241045,7 @@
           "course": "main",
           "kind": "dosa",
           "style": "millet",
-          "tags": [
-            "high_fibre"
-          ],
+          "tags": [],
           "photo": {
             "placeholder": true,
             "alt": "Ghee Roast Mushroom Masala Foxtail Millet Dosa"
@@ -241737,9 +241536,7 @@
           "course": "main",
           "kind": "dosa",
           "style": "ragi",
-          "tags": [
-            "high_fibre"
-          ],
+          "tags": [],
           "photo": {
             "placeholder": true,
             "alt": "Ghee Roast Mushroom Masala Ragi Dosa"
@@ -242328,8 +242125,7 @@
           "style": "millet",
           "tags": [
             "high_protein",
-            "jain",
-            "high_fibre"
+            "jain"
           ],
           "photo": {
             "placeholder": true,
@@ -242776,8 +242572,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -242812,8 +242607,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -242847,8 +242641,7 @@
           ],
           "madeFrom": [
             "wheat",
-            "rice",
-            "potato"
+            "rice"
           ],
           "serves": 1,
           "course": "main",
@@ -243321,9 +243114,7 @@
           "course": "main",
           "kind": "dosa",
           "style": "ragi",
-          "tags": [
-            "high_fibre"
-          ],
+          "tags": [],
           "photo": {
             "placeholder": true,
             "alt": "Ghee Roast Jini Ragi Dosa"
@@ -243532,8 +243323,7 @@
           "kind": "dosa",
           "style": "ragi",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -245138,8 +244928,7 @@
           "kind": "dosa",
           "style": "millet",
           "tags": [
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,
@@ -247186,8 +246975,7 @@
             "gluten"
           ],
           "madeFrom": [
-            "wheat",
-            "potato"
+            "wheat"
           ],
           "serves": 1,
           "course": "main",
@@ -247902,8 +247690,7 @@
           "course": "main",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -249000,8 +248787,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -249033,8 +248819,7 @@
           "course": "combo",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -249132,8 +248917,7 @@
           "kind": "dal",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -249162,8 +248946,7 @@
           "course": "main",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -249413,8 +249196,7 @@
           "course": "main",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -249746,8 +249528,7 @@
           "kind": "thali",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -251100,7 +250881,6 @@
             "peanut"
           ],
           "madeFrom": [
-            "potato",
             "sabudana",
             "nuts"
           ],
@@ -254329,16 +254109,13 @@
           ],
           "madeFrom": [
             "rice",
-            "lentil",
-            "vegetable",
-            "dairy"
+            "fruit",
+            "vegetable"
           ],
           "serves": 1,
           "course": "combo",
           "kind": "thali",
-          "tags": [
-            "high_fibre"
-          ],
+          "tags": [],
           "photo": {
             "placeholder": true,
             "alt": "Misal and Sol Kadhi"
@@ -254511,8 +254288,7 @@
           "spiceLevel": 1,
           "allergens": [],
           "madeFrom": [
-            "lentil",
-            "dairy"
+            "fruit"
           ],
           "serves": 1,
           "course": "drink",
@@ -259665,8 +259441,7 @@
             "sesame"
           ],
           "madeFrom": [
-            "vegetable",
-            "dairy"
+            "vegetable"
           ],
           "serves": 1,
           "course": "starter",
@@ -265245,7 +265020,7 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "dairy"
+            "other"
           ],
           "serves": 1,
           "course": "drink",
@@ -269949,7 +269724,6 @@
             "gluten"
           ],
           "madeFrom": [
-            "dairy",
             "other"
           ],
           "serves": 1,
@@ -270833,7 +270607,7 @@
           "spiceLevel": 0,
           "allergens": [],
           "madeFrom": [
-            "dairy"
+            "other"
           ],
           "serves": 1,
           "course": "drink",
@@ -275118,6 +274892,7 @@
           ],
           "madeFrom": [
             "wheat",
+            "egg",
             "other"
           ],
           "serves": 1,
@@ -275186,6 +274961,7 @@
           ],
           "madeFrom": [
             "wheat",
+            "egg",
             "chicken"
           ],
           "serves": 1,
@@ -275221,6 +274997,7 @@
           ],
           "madeFrom": [
             "wheat",
+            "egg",
             "seafood"
           ],
           "serves": 1,
@@ -297643,8 +297420,7 @@
           "course": "combo",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -297673,8 +297449,7 @@
           "course": "combo",
           "kind": "thali",
           "tags": [
-            "comfort",
-            "high_fibre"
+            "comfort"
           ],
           "photo": {
             "placeholder": true,
@@ -297707,8 +297482,7 @@
           "kind": "dal",
           "tags": [
             "comfort",
-            "dinner",
-            "high_fibre"
+            "dinner"
           ],
           "photo": {
             "placeholder": true,
@@ -313429,8 +313203,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 1,
           "course": "dessert",
@@ -313461,8 +313234,7 @@
             "tree_nut"
           ],
           "madeFrom": [
-            "rice",
-            "dairy"
+            "rice"
           ],
           "serves": 2,
           "course": "dessert",
@@ -315830,8 +315602,7 @@
           "kind": "thali",
           "tags": [
             "light",
-            "high_protein",
-            "high_fibre"
+            "high_protein"
           ],
           "photo": {
             "placeholder": true,
@@ -315864,8 +315635,7 @@
           "kind": "bowl",
           "tags": [
             "light",
-            "breakfast",
-            "high_fibre"
+            "breakfast"
           ],
           "photo": {
             "placeholder": true,

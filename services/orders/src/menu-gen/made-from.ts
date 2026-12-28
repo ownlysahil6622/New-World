@@ -23,7 +23,7 @@ export const MADE_FROM: readonly MadeFrom[] = [
 ];
 const GRAINS: ReadonlySet<MadeFrom> = new Set(["wheat", "rice", "millet", "oats", "corn", "quinoa", "sabudana"]);
 
-type D = Pick<SeedDish, "name" | "description" | "kind" | "course" | "tags" | "diet" | "allergens" | "serves"> & { crust?: string };
+type D = Pick<SeedDish, "name" | "description" | "kind" | "course" | "tags" | "diet" | "allergens" | "serves"> & { crust?: string; jain?: boolean };
 
 const w = (s: string) => new RegExp(`\\b(?:${s})\\b`, "i");
 const all = (re: RegExp, s: string) => (s.match(new RegExp(re.source, "gi")) ?? []).map((x) => x.toLowerCase());
@@ -45,7 +45,7 @@ const RICE = w(
     "kori rotti|kadubu|mohinga|nippattu|kodubale|thattai|khichu|dhuska|pitha|pithe|chakuli|pakhala|sel roti|handvo|murukku|chakli|dal bhat|kanji|sevai|idiyappam",
 );
 /** In a millet or quinoa dish these words are the style, not the grain ("Little Millet Pudina Rice", "Millet Pongal"). */
-const RICE_STYLE = /^(rice|pongal|khichdi|khichri|kichdi|khichuri|bisi ?bele|chitranna|puliyogare|pulao|pulav|biryani|kanji|pulihora|daddojanam|mosaranna)$/;
+const RICE_STYLE = /^(puttu|sevai|idiyappam|kozhukattai|rice|pongal|khichdi|khichri|kichdi|khichuri|bisi ?bele|chitranna|puliyogare|pulao|pulav|biryani|kanji|pulihora|daddojanam|mosaranna)$/;
 const WHEAT = w(
   "naans?|nan|kulchas?|kulche|parathas?|parotta|porotta|parottas?|kothu|kottu|phulkas?|puris?|pooris?|poori|bhature|bhatura|bhaturas?|" +
     "bhatoora|luchis?|kachoris?|samosas?|mathri|khakhra|thepla|theplas|litti|baati|bati|rumali|lachha|laccha|frankie|kathi|shawarma|" +
@@ -172,7 +172,8 @@ export function madeFromOf(d: D): MadeFrom[] {
   const isDrink = d.course === "drink" || kind === "drink" || kind === "shake";
 
   // 1. Exact grains named.
-  if (has(MILLET)) add("millet");
+  // A named flour wins over the millet "bhakri" word: Rice Bhakri / Tandalachi Bhakri is rice (round 30 review).
+  if (has(MILLET, n.replace(/\b(rice|akki|tandalachi|tandul|chawal) (bhakri|bhakris|rotti|roti)\b/gi, " "))) add("millet");
   if (has(OATS)) add("oats");
   if (has(QUINOA)) add("quinoa");
   if (has(SABUDANA)) add("sabudana");
@@ -181,7 +182,7 @@ export function madeFromOf(d: D): MadeFrom[] {
   const exactFlour = EXACT_FLOUR.test(n);
 
   // 2. Named dishes, honestly.
-  const dosaWord = /\b(dosas?|dose|idlis?|idly|uttapams?|uthappam|adai)\b/i;
+  const dosaWord = /\b(dosas?|dose|idlis?|idly|uttapams?|uthappam|adai|paniyarams?|paniyaram|kuzhi paniyaram|paddu|guliyappa|ponganalu)\b/i;
   const isDosaFamily = ["dosa", "idli", "uttapam"].includes(kind) || dosaWord.test(n);
   if (isDosaFamily) {
     if (/\b(rava|sooji|suji|semolina)\b/i.test(n)) {
@@ -221,7 +222,8 @@ export function madeFromOf(d: D): MadeFrom[] {
   if (/\b(patra|patrode|alu vadi)\b/i.test(n)) add("lentil", "vegetable");
   if (out.has("sabudana") && /\b(vada|wada|tikki|khichdi|khichri)\b/i.test(n)) add("potato", "nuts");
   if (/\b(kheer|payasam|phirni|firni|pradhaman|palada)\b/i.test(n)) {
-    add("dairy");
+    // Pradhaman is cooked in coconut milk and jaggery, not milk.
+    if (!/\bpradhaman\b/i.test(n)) add("dairy");
     if (/\b(semiya|seviyan|vermicelli|shavige|sevaiyan)\b/i.test(n)) add("wheat");
     else if (/\b(makhana)\b/i.test(n)) add("other");
     else if (/\b(moong|parippu|chana|dal)\b/i.test(n)) add("lentil");
@@ -240,11 +242,15 @@ export function madeFromOf(d: D): MadeFrom[] {
     if (!altGrain) add("rice");
   }
   if (/\bbath\b/i.test(n) && !/\b(rava|khara|kesari|semiya|shavige|chow chow)\b/i.test(n) && !altGrain && (kind === "rice" || /\b(vangi|bisi|puliyogare|chitranna|tomato|methi|lemon|pudina|coconut|menthya)\b/i.test(n))) add("rice");
+  // Shavige (Karnataka) is rice vermicelli, unless the name says wheat or it is a payasam (decided above).
+  if (/\bshavige\b/i.test(n) && !/\b(wheat|godhi|payasa|payasam|kheer)\b/i.test(n)) add("rice");
   if (/\b(khara bath|kesari bath|chow chow bath|kesari|sheera|shira)\b/i.test(n) && !altGrain) add("wheat");
 
   // 3. Rice and wheat words (exact flours beat the generic words).
   for (const r of all(RICE, n)) {
-    if (altGrain && RICE_STYLE.test(r)) continue; // "Foxtail Millet Curd Rice" is millet
+    if (altGrain && RICE_STYLE.test(r)) continue; // "Foxtail Millet Curd Rice" is millet, "Ragi Puttu" is millet
+    // "Wheat Puttu", "Godhuma Sevai": the named flour, not rice.
+    if (/^(puttu|sevai|idiyappam|kozhukattai)$/.test(r) && /\b(wheat|godhuma|gothambu|atta)\b/i.test(n)) continue;
     if (out.has("sabudana") && /^(khichdi|khichri|kheer)$/.test(r)) continue;
     add("rice");
   }
@@ -303,7 +309,7 @@ export function madeFromOf(d: D): MadeFrom[] {
   // 6. Pulses, potato, vegetables, paneer, dairy, egg, meat, fish, nuts, fruit, other.
   const lentilText = n.replace(NOT_LENTIL, " ");
   for (const x of all(LENTIL, lentilText)) {
-    if (/^(idlis?|idly|dosas?|dose|uttapams?|uthappam|adai)$/.test(x)) continue; // decided in step 2
+    if (/^(idlis?|idly|dosas?|dose|uttapams?|uthappam|adai|paniyarams?|paddu|guliyappa|ponganalu)$/.test(x)) continue; // decided in step 2
     if (/^(dhokla)$/.test(x)) continue; // decided in step 2
     if (/^(khichdi|khichri|kichdi|khichuri)$/.test(x) && out.has("sabudana")) continue;
     add("lentil");
@@ -343,6 +349,8 @@ export function madeFromOf(d: D): MadeFrom[] {
       else if (has(MUTTON_SOFT)) add("mutton");
     }
   }
+  // Mee goreng and egg noodles: the noodles are egg noodles.
+  if (d.diet !== "veg" && /\b(mee goreng|egg noodles?|egg hakka)\b/i.test(n)) add("egg");
   if (d.diet === "egg" && !out.has("egg") && EGG.test(d.description.replace(/\beggless\b|\beggplant\b/gi, " ")) && (kind === "egg" || /\begg\b/i.test(n))) add("egg");
   for (const x of all(VEG, n)) {
     if (x === "garden" && !/\bsalad\b/i.test(n)) continue;
@@ -388,10 +396,21 @@ export function madeFromOf(d: D): MadeFrom[] {
 
   // 7. Gluten on the menu that nothing above explains, and no soy sauce to explain it: a flour coat, bread or
   //    vermicelli the name leaves out. The description says whether it is oats or barley instead.
-  if (allergens.includes("gluten") && !out.has("wheat") && !out.has("oats") && !allergens.includes("soy") && !glutenFree) {
+  if (allergens.includes("gluten") && !out.has("wheat") && !out.has("oats") && !allergens.includes("soy") && !glutenFree && !/\bshavige\b/i.test(n)) {
     const src = glutenSource(d.description);
     if (src) add(src);
   }
+
+  // 7b. Round 30 review (Carmack). A Jain dish has no potato (it is made without root vegetables). Dairy only where
+  //     the dish declares the dairy allergen and is not vegan: Sol Kadhi, Ada Pradhaman (coconut milk), black teas.
+  if (d.jain) out.delete("potato");
+  // Sol kadhi / kokum kadhi: kokum and coconut milk, no gram flour or curd.
+  if (/\b(sol ?kadhi|kokum kadhi)\b/i.test(n)) {
+    out.delete("lentil");
+    out.delete("dairy");
+    add("fruit");
+  }
+  if (out.has("dairy") && (!allergens.includes("dairy") || tags.includes("vegan"))) out.delete("dairy");
 
   // 8. Never empty.
   if (out.size === 0) {
@@ -406,7 +425,10 @@ export function madeFromOf(d: D): MadeFrom[] {
 const DESSERT_KINDS = new Set(["cake", "pastry", "cheesecake", "brownie", "waffle", "ice_cream", "kulfi", "sundae", "sorbet", "gelato", "dessert_other"]);
 const FRIED = /\bfried\b|\bfry\b|crispy|\bcrisp\b|tempura|pakoda|pakora|bhaji|bajji|bhajiya|\bvadas?\b|vadai|\bwada\b|bonda|samosa|kachori|\bpuris?\b|poori|bhature|bhatura|chips|fries|\b65\b|manchurian|cutlet|tikki|kurkure|loaded|cheese burst|nachos|wedges|nuggets|mathri|\bsev\b|chakli|murukku|mixture|jalebi|fafda|chivda|chiwda|khasta|luchi|burger|pizza|cheesy|\bcheese\b|mayo|creamy|butter/i;
 const SWEET_WORDS = /\b(chocolate|choco|cookie|cookies|oreo|brownie|caramel|butterscotch|nutella|ice cream|kulfi|falooda|kheer|halwa|payasam|cake|pastry|jalebi|gulab jamun|ladoo|laddoo|barfi|burfi|mithai|shake|milkshake|thick shake|sundae|mousse|pudding|candy|cotton candy|bubblegum|tutti frutti|frappe|custard)\b/i;
-const WHOLE_PULSE = /\b(sprouts?|sprouted|rajma|chole|chhole|chholey|chana|channa|chickpeas?|kala chana|lobia|black[- ]eyed|usal|misal|sundal|ghugni|pesarattu|whole moong|green moong|matki|moth|kulith|huruli|horse gram|kollu|avarekalu|dal makhani|maa ki dal|masoor|hummus|kalu|rajma chawal)\b/i;
+const WHOLE_PULSE = /\b(sprouts?|sprouted|rajma|chole|chhole|chholey|chana|channa|chickpeas?|kala chana|lobia|black[- ]eyed|usal|misal|sundal|ghugni|pesarattu|whole moong|green moong|matki|moth|kulith|huruli|horse gram|kollu|avarekalu|masoor|hummus|kalu|rajma chawal)\b/i;
+/** Rich or heavy dishes: never a health claim, whatever they are made from (round 30 review). */
+const RICH = /\b(biryani|biriyani|makhani|makhanwala|maa ki dal|butter|malai|cream|creamy|korma|qorma|shahi|kofta|navratan|cheese|cheesy|ghee|pulao|pulav|fried rice|tikka masala|lababdar|handi|mughlai|nawabi|pasanda|khurchan|lazeez|rich|loaded|kachori|halwa)\b/i;
+const NOT_FIBRE_KINDS = new Set(["biryani", "fried_rice", "pizza", "pasta", "burger", "sandwich", "roll", "thali", "momos", "noodles", "manchurian", "fried_chicken", "kebab"]);
 const NOT_WHOLE_PULSE = /\b(chana dal|chana jor|chana chor|besan|chole bhature|chole kulche|chole bhatura|chole puri|chole samosa|chole tikki|kabuli pulao|chana kulcha|samosa chole|chana dal halwa|chana dal vada|misal pav|usal pav|chana garam)\b/i;
 const NOT_BREAKFAST = /\b(biryani|pizza|burger|meals|thali|combo box|party|family|platter|kebab|tikka masala|butter chicken|chicken|mutton|prawns?|fish|crab|squid|beer|chocolate|cookie|brownie|ice cream|sundae|cake|pastry|kulfi|falooda|mojito|cocktail|loaded|cheese burst|manchurian|schezwan|noodles|fried rice|shawarma|tandoori|whisky|tiramisu|nutella)\b/i;
 
@@ -418,6 +440,7 @@ export function isHighFibre(d: D, mf: readonly MadeFrom[]): boolean {
   if (FRIED.test(n) || /\b(juice|juices|sherbet|sharbat|soda|lassi|chaas|buttermilk|tea|coffee|chai|kaapi|milk|cooler|mojito)\b/i.test(n)) return false;
   if ((d.course === "drink" || kind === "drink") && !/\b(smoothie|malt|ambli|ambali|kanji|porridge)\b/i.test(n)) return false;
   if (d.serves > 2 || (d.tags ?? []).includes("party")) return false;
+  if (RICH.test(n) || NOT_FIBRE_KINDS.has(kind) || d.course === "combo") return false;
   const has = (x: MadeFrom) => mf.includes(x);
   if (/\b(fruit bowl|fruit salad|fruit chaat|fruit platter|cut fruits?|seasonal fruits?|papaya bowl|guava chaat)\b/i.test(n)) return true;
   if (/\b(smoothie)\b/i.test(n) && /\b(oats|ragi|millet)\b/i.test(n)) return true;

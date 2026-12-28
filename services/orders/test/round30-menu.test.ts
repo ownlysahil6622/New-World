@@ -35,6 +35,40 @@ describe("round 30: madeFrom and tags on every dish", () => {
     assert.deepEqual(bad.slice(0, 5).map(({ d }) => `${d.id} ${d.diet} ${d.madeFrom}`), []);
   });
 
+  test("a Jain dish is never made from potato (round 30 review)", () => {
+    const bad = all.filter(({ d }) => d.jain && d.madeFrom!.includes("potato"));
+    assert.deepEqual(bad.slice(0, 5).map(({ d }) => d.id), []);
+  });
+
+  test("dairy in madeFrom only on a dish that declares the dairy allergen and is not vegan", () => {
+    const bad = all.filter(({ d }) => d.madeFrom!.includes("dairy") && (!d.allergens.includes("dairy") || d.tags.includes("vegan")));
+    assert.deepEqual(bad.slice(0, 5).map(({ d }) => d.id), []);
+  });
+
+  test("high_fibre is never on a biryani, a rich gravy or a fast-food kind", () => {
+    const rich = /\b(biryani|biriyani|makhani|butter|malai|cream|korma|shahi|kofta|cheese|pulao|fried rice)\b/i;
+    const bad = all.filter(({ d }) => d.tags.includes("high_fibre") && (rich.test(d.name) || ["biryani", "fried_rice", "pizza", "burger"].includes(d.kind ?? "")));
+    assert.deepEqual(bad.slice(0, 5).map(({ d }) => `${d.id} ${d.name}`), []);
+  });
+
+  test("review cases: paniyaram, rice bhakri, shavige bath, mee goreng, sol kadhi, pesarattu", () => {
+    const first = (re: RegExp) => all.find(({ d }) => re.test(d.name))?.d;
+    const cases: Array<[RegExp, string[], string[]]> = [
+      [/^Kuzhi Paniyaram$/, ["rice", "lentil"], []],
+      [/^Rice Bhakri/, ["rice"], ["millet", "wheat"]],
+      [/^Shavige Bath$/, ["rice"], ["wheat"]],
+      [/Mee Goreng/, ["egg"], []],
+      [/^Sol Kadhi$/, [], ["lentil", "dairy"]],
+      [/Pesarattu/, ["lentil", "rice"], []],
+    ];
+    for (const [re, yes, no] of cases) {
+      const d = first(re);
+      assert.ok(d, String(re));
+      for (const m of yes) assert.ok(d!.madeFrom!.includes(m as never), `${d!.name} should have ${m}: ${d!.madeFrom}`);
+      for (const m of no) assert.ok(!d!.madeFrom!.includes(m as never), `${d!.name} should not have ${m}: ${d!.madeFrom}`);
+    }
+  });
+
   test("the base file is in step with the rules (retag-base.ts was run, and a second run changes nothing)", () => {
     const bad = readBaseMenu().restaurants.flatMap((r) => r.dishes).filter((d) => JSON.stringify(retagDish(d)) !== JSON.stringify(d));
     assert.deepEqual(bad.slice(0, 5).map((d) => d.id), []);
