@@ -18,6 +18,10 @@
 //    and every price moves through the fixed per-category map in seed/recipes/price-map.json. The recipe prices
 //    above stay as they were (they rank the dishes); `raw` in GeneratedDetail keeps them.
 //
+// 5. Round 30: every generated dish gets `madeFrom` and the honest breakfast / high_fibre tags, and a wheat
+//    dish declares gluten (made-from.ts). Then ~180 Indian breakfast dishes (breakfast.ts,
+//    seed/recipes/breakfast-r30.json) are appended to the kitchens that cook them.
+//
 // Pure and deterministic: no Math.random, no clock. ./manifest.json pins the output.
 import { createHash } from "node:crypto";
 import recipeJson from "../../seed/recipes/menu-1-lakh.json" with { type: "json" };
@@ -25,9 +29,11 @@ import type { Allergen, SeedDish, SeedRestaurantsFile } from "../types.ts";
 import type { GeneratedDishes } from "./compose.ts";
 import { FRIED_HEAVY, lintDish, rupees } from "./lint.ts";
 import { repriceKitchen } from "./reprice.ts";
+import { baseName as breakfastBaseName, breakfastDishes } from "./breakfast.ts";
+import { retagDish } from "./made-from.ts";
 
 /** Bump when the output changes on purpose (then rewrite manifest.json). */
-export const GENERATOR_VERSION = 5;
+export const GENERATOR_VERSION = 6;
 
 type PartDiet = "vegan" | "veg" | "egg" | "non_veg";
 interface Part {
@@ -503,8 +509,13 @@ export interface GeneratedDetail {
   capacity: number;
   /** How many dishes it got: plan.newDishes, unless the 65% rule moved some (see generateDetailed). */
   target: number;
-  /** seed: as served (round 29 prices and kind); raw: as built, at the recipe's own (round 27) price and kind. */
+  /**
+   * seed: as served (round 29 prices and kind, round 30 madeFrom, tags and gluten); raw: as built, at the
+   * recipe's own (round 27) price and kind, without the round-30 additions.
+   */
   dishes: Array<{ seed: SeedDish; built: Built; raw: SeedDish }>;
+  /** Round 30: the breakfast dishes appended after the round-27 ones (breakfast.ts). */
+  breakfast: SeedDish[];
 }
 
 let MEMO: { base: SeedRestaurantsFile; out: GeneratedDishes; detail: Map<string, GeneratedDetail> } | undefined;
@@ -546,11 +557,19 @@ export function generateDetailed(base: SeedRestaurantsFile): Map<string, Generat
     const picked = pickForKitchen({ ...p, newDishes: target }, c);
     const raws = picked.map((built) => toSeed(built, r.id, prefixes.get(r.id)!));
     // Round 29: José's price brackets and real kinds for "other" (reprice.ts); the base menu is the context
-    // that keeps a generated combo under its parts.
-    const seeds = repriceKitchen(raws, undefined, r.dishes);
+    // that keeps a generated combo under its parts. Round 30: madeFrom, breakfast / high_fibre, gluten.
+    const seeds = repriceKitchen(raws, undefined, r.dishes).map((s) => retagDish(s));
     const dishes = picked.map((built, i) => ({ seed: seeds[i]!, built, raw: raws[i]! }));
     out[r.id] = dishes.map((x) => x.seed);
-    detail.set(r.id, { plan: p, capacity: cap, target, dishes });
+    detail.set(r.id, { plan: p, capacity: cap, target, dishes, breakfast: [] });
+  }
+  // Round 30: breakfast dishes, after each kitchen's round-27 dishes, never a name the kitchen already has.
+  const names = new Map(base.restaurants.map((r) => [r.id, new Set([...r.dishes, ...(out[r.id] ?? [])].map((d) => breakfastBaseName(d.name)))]));
+  for (const [rid, list] of breakfastDishes(plans, names, prefixes)) {
+    out[rid] = [...(out[rid] ?? []), ...list];
+    const d = detail.get(rid);
+    if (d) d.breakfast = list;
+    else throw new Error(`breakfast dishes for ${rid}, a kitchen the generator does not plan`);
   }
   MEMO = { base, out, detail };
   return detail;

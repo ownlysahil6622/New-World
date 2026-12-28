@@ -1,6 +1,7 @@
 // Seed validation and loading. Runs at service start and in tests.
 import { SeedValidationError } from "./errors.ts";
 import { DishMap, buildMenuIndexSteps, deepFreeze, drain, type MenuIndex } from "./menu-index.ts";
+import { MADE_FROM } from "./menu-gen/made-from.ts";
 import type {
   Allergen,
   Course,
@@ -170,6 +171,17 @@ export function validateSeed(rf: SeedRestaurantsFile, cf: SeedCustomersFile): st
       if (d.size !== undefined && !DISH_SIZES.includes(d.size)) p.push(`${dat}: unknown size "${d.size}"`);
       if (d.style !== undefined && !(typeof d.style === "string" && /^[a-z_]+$/.test(d.style))) p.push(`${dat}: style must be a lowercase word`);
       if (d.weightG !== undefined && !isPosInt(d.weightG)) p.push(`${dat}: weightG must be a positive whole number`);
+      // Round 30: madeFrom is optional in the type, but when present it is a non-empty list from the closed
+      // vocabulary, and a dish made from wheat declares gluten.
+      if (d.madeFrom !== undefined) {
+        if (!Array.isArray(d.madeFrom) || d.madeFrom.length === 0) p.push(`${dat}: madeFrom must be a non-empty list`);
+        else {
+          const bad = d.madeFrom.filter((m) => !MADE_FROM.includes(m));
+          if (bad.length) p.push(`${dat}: unknown madeFrom ${bad.join(", ")}`);
+          if (new Set(d.madeFrom).size !== d.madeFrom.length) p.push(`${dat}: madeFrom repeats a value`);
+          if (d.madeFrom.includes("wheat") && Array.isArray(d.allergens) && !d.allergens.includes("gluten")) p.push(`${dat}: made from wheat but does not declare gluten`);
+        }
+      }
       p.push(...dishSafetyProblems(d));
       checkDishTrust(dat, d as unknown as Record<string, unknown>, p);
     }

@@ -1,0 +1,409 @@
+{
+  "version": 1,
+  "doc": "Round 30 (Werner, with José's food sense): Indian breakfast dishes where the menu was thin. Read by services/orders/src/menu-gen/breakfast.ts.",
+  "rules": [
+    "Each dish names one recipe family (seed/recipes/menu-1-lakh.json); every kitchen it goes to must cook that family and sell its diet.",
+    "A kitchen with no Jain share does not label Jain: the dish goes there with jain false and no jain tag.",
+    "A dish whose name is already on a kitchen's menu (any case) is skipped there.",
+    "Prices are menu prices for one portion, inside José's bracket for the kind (docs/design/0022-price-brackets.md), ending in 9.",
+    "madeFrom uses the closed vocabulary in services/orders/src/menu-gen/made-from.ts. Oats carry the gluten allergen (oats are rarely kept apart from wheat)."
+  ],
+  "dishes": [
+    {
+      "family": "south_tiffin", "name": "Rava Upma", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["gluten", "dairy", "tree_nut", "mustard"], "madeFrom": ["wheat", "vegetable", "nuts"], "tags": ["breakfast", "light"], "priceRupees": 59,
+      "description": "Semolina roasted in ghee, cooked soft with onion, green chilli, mustard and curry leaves, a few cashews on top. Coconut chutney on the side.",
+      "kitchens": ["rst_kambli-udupi-upahara", "rst_vinayaka-darshini", "rst_udupi-krishna-tiffins"]
+    },
+    {
+      "family": "south_tiffin", "name": "Tomato Rava Bath", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 2,
+      "allergens": ["gluten", "dairy", "mustard"], "madeFrom": ["wheat", "vegetable"], "tags": ["breakfast"], "priceRupees": 69,
+      "description": "Bengaluru darshini-style rava bath with tomato, onion, peas and bath powder, finished with ghee. Soft, a little tangy and warm with spice.",
+      "kitchens": ["rst_tulsi-tiffin-room", "rst_kambli-udupi-upahara", "rst_filter-kaapi-bar"]
+    },
+    {
+      "family": "south_tiffin", "name": "Avalakki Upma", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "vegetable", "nuts"], "tags": ["breakfast", "light", "vegan"], "priceRupees": 49,
+      "description": "Thick beaten rice tempered with mustard, curry leaves, onion, green chilli and peanuts, with grated coconut and lemon.",
+      "kitchens": ["rst_kambli-udupi-upahara", "rst_udupi-krishna-tiffins", "rst_mangalore-tiffin-room"]
+    },
+    {
+      "family": "south_tiffin", "name": "Foxtail Millet Upma", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["millet", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 79,
+      "description": "Foxtail millet cooked soft with beans, carrot and peas, tempered with mustard and curry leaves. Coconut chutney on the side.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_ragi-mudde-mane", "rst_mudde-oota-mane"]
+    },
+    {
+      "family": "south_tiffin", "name": "Little Millet Upma", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["millet", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 79,
+      "description": "Little millet (saame) with onion, green chilli, curry leaves and a mustard tempering, grainy and light. Coconut chutney on the side.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_benne-dose-darshini", "rst_vinayaka-darshini"]
+    },
+    {
+      "family": "south_tiffin", "name": "Jowar Upma", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["millet", "vegetable"], "tags": ["breakfast", "high_fibre", "vegan"], "priceRupees": 79,
+      "description": "Broken jowar cooked with onion, carrot, peas and curry leaves, tempered with mustard. Nutty and filling. Coconut chutney on the side.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_ragi-mudde-mane"]
+    },
+    {
+      "family": "south_tiffin", "name": "Masala Oats Upma", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["gluten", "mustard"], "madeFrom": ["oats", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 79,
+      "description": "Rolled oats cooked like upma with onion, carrot, beans, green chilli and curry leaves, tempered with mustard. Lemon on the side.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_dosa-camp"]
+    },
+    {
+      "family": "south_tiffin", "name": "Ragi Malt", "kind": "drink", "course": "drink", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": ["dairy"], "madeFrom": ["millet", "dairy"], "tags": ["breakfast", "light", "high_fibre", "jain"], "priceRupees": 59,
+      "description": "Warm finger-millet drink cooked with milk, jaggery and cardamom. Thick enough to sip slowly.",
+      "kitchens": ["rst_kambli-udupi-upahara", "rst_vinayaka-darshini", "rst_udupi-krishna-tiffins"]
+    },
+    {
+      "family": "south_tiffin", "name": "Salted Ragi Ganji", "kind": "drink", "course": "drink", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["dairy"], "madeFrom": ["millet", "dairy"], "tags": ["breakfast", "light", "high_fibre"], "priceRupees": 49,
+      "description": "Savoury ragi porridge thinned with buttermilk, with shallots, green chilli and salt. Cooling and filling.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_ragi-mudde-mane", "rst_mudde-oota-mane"]
+    },
+    {
+      "family": "south_tiffin", "name": "Chana Sundal", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["lentil"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 59,
+      "description": "White chickpeas tossed with mustard, curry leaves, dry red chilli and fresh coconut. Warm, simple and filling. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_tulsi-tiffin-room", "rst_filter-kaapi-bar", "rst_vinayaka-darshini"]
+    },
+    {
+      "family": "south_tiffin", "name": "Green Moong Sundal", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["lentil"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 59,
+      "description": "Whole green moong cooked just tender, tempered with mustard and curry leaves, with grated coconut and lemon. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_kambli-udupi-upahara", "rst_benne-dose-darshini", "rst_udupi-krishna-tiffins"]
+    },
+    {
+      "family": "south_tiffin", "name": "Kondakadalai Sundal", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 2,
+      "allergens": ["mustard"], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "high_fibre", "vegan"], "priceRupees": 69,
+      "description": "Black chickpeas tossed with onion, green chilli, curry leaves, mustard and fresh coconut. A Tamil tiffin-time plate.",
+      "kitchens": ["rst_madurai-mess", "rst_karaikudi-chettinad-kitchen"]
+    },
+    {
+      "family": "south_tiffin", "name": "Aval Nanachathu", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": [], "madeFrom": ["rice", "fruit"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 59,
+      "description": "Kerala-style soaked beaten rice with grated coconut, jaggery and small ripe banana. Lightly sweet, eaten with a spoon.",
+      "kitchens": ["rst_chaya-kada", "rst_thattukada-koramangala"]
+    },
+    {
+      "family": "south_tiffin", "name": "Cherupayar Puzhukku", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "high_fibre", "vegan"], "priceRupees": 79,
+      "description": "Kerala breakfast of whole green gram cooked with coconut, shallots and curry leaves, finished with coconut oil. Thick and mild.",
+      "kitchens": ["rst_chaya-kada", "rst_thattukada-koramangala"]
+    },
+    {
+      "family": "north_indian", "name": "Moong Dal Chilla", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "high_protein", "vegan"], "priceRupees": 89,
+      "description": "Two thin pancakes of soaked yellow moong ground with green chilli and coriander, onion on top. Green chutney on the side.",
+      "kitchens": ["rst_thali-in-a-box", "rst_rajma-chawal-house", "rst_chole-kulche-corner"]
+    },
+    {
+      "family": "north_indian", "name": "Besan Chilla", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "high_protein", "vegan"], "priceRupees": 79,
+      "description": "Two gram flour pancakes with onion, tomato, green chilli and coriander, cooked thin on the tawa. Green chutney on the side.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_paratha-tadka-junction", "rst_amritsari-kulcha-hut"]
+    },
+    {
+      "family": "north_indian", "name": "Paneer Besan Chilla", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["dairy"], "madeFrom": ["lentil", "vegetable", "paneer"], "tags": ["breakfast", "high_protein"], "priceRupees": 109,
+      "description": "Two gram flour chillas with onion and green chilli, filled with grated paneer and coriander. Green chutney on the side.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_paratha-tadka-junction", "rst_amritsari-kulcha-hut"]
+    },
+    {
+      "family": "north_indian", "name": "Paneer Stuffed Moong Dal Cheela", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["dairy"], "madeFrom": ["lentil", "vegetable", "paneer"], "tags": ["breakfast", "high_protein"], "priceRupees": 129,
+      "description": "Two moong dal cheelas folded over spiced paneer, capsicum and coriander. Soft inside, crisp at the edge. Green chutney on the side.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_paratha-tadka-junction", "rst_sarson-dhaba"]
+    },
+    {
+      "family": "north_indian", "name": "Palak Moong Chilla", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "high_protein", "vegan"], "priceRupees": 99,
+      "description": "Moong dal batter blended with spinach, ginger and green chilli, two chillas off the tawa. Mint chutney on the side.",
+      "kitchens": ["rst_paratha-tadka-junction", "rst_amritsari-kulcha-hut"]
+    },
+    {
+      "family": "north_indian", "name": "Oats Besan Chilla", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["gluten"], "madeFrom": ["oats", "lentil", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 99,
+      "description": "Gram flour and rolled oats with onion, tomato and coriander, two chillas cooked thin. Green chutney on the side.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_thali-in-a-box"]
+    },
+    {
+      "family": "north_indian", "name": "Dhaba Paneer Bhurji", "kind": "curry", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 2,
+      "allergens": ["dairy"], "madeFrom": ["paneer", "vegetable"], "tags": ["breakfast", "high_protein"], "priceRupees": 179,
+      "description": "Fresh paneer crumbled into onion, tomato, green chilli and coriander, cooked dry on the tawa with a little butter.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_paratha-tadka-junction", "rst_amritsari-kulcha-hut"]
+    },
+    {
+      "family": "north_indian", "name": "Jain Paneer Bhurji", "kind": "curry", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["dairy"], "madeFrom": ["paneer", "vegetable"], "tags": ["breakfast", "high_protein", "jain"], "priceRupees": 179,
+      "description": "Paneer crumbled with tomato, capsicum, green chilli and coriander, cooked in ghee. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_thali-in-a-box", "rst_tawa-tales-paratha"]
+    },
+    {
+      "family": "north_indian", "name": "Matar Paneer Bhurji", "kind": "curry", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 2,
+      "allergens": ["dairy"], "madeFrom": ["paneer", "vegetable"], "tags": ["breakfast", "high_protein"], "priceRupees": 189,
+      "description": "Crumbled paneer and winter green peas with onion, tomato, ginger and garam masala, cooked dry. Fresh coriander on top.",
+      "kitchens": ["rst_amritsari-kulcha-hut", "rst_punjab-di-tandoor"]
+    },
+    {
+      "family": "west", "name": "Jain Moong Dal Cheela", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil"], "tags": ["breakfast", "light", "high_protein", "vegan", "jain"], "priceRupees": 89,
+      "description": "Yellow moong batter with green chilli, coriander and cumin, two thin cheelas. Green chutney on the side. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_saatvik-thali", "rst_shree-jain-bhojanalay", "rst_farsan-pet"]
+    },
+    {
+      "family": "west", "name": "Besan Tomato Chilla", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 79,
+      "description": "Gram flour chillas with tomato, green chilli, ajwain and coriander. Two to a plate with green chutney. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_saatvik-thali", "rst_shree-jain-bhojanalay", "rst_farsan-pet"]
+    },
+    {
+      "family": "west", "name": "Kanda Batata Poha", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "potato", "vegetable", "nuts"], "tags": ["breakfast", "light", "vegan"], "priceRupees": 59,
+      "description": "Flattened rice with onion, soft potato cubes, peanuts, mustard and turmeric. Lemon and fresh coriander on top.",
+      "kitchens": ["rst_maharashtrian-misal-bhakri", "rst_misal-katta", "rst_mumbai-vada-pav-co"]
+    },
+    {
+      "family": "west", "name": "Matar Poha", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "vegetable", "nuts"], "tags": ["breakfast", "light", "vegan"], "priceRupees": 59,
+      "description": "Poha with sweet winter peas, onion, peanuts, mustard and curry leaves, a squeeze of lemon on top.",
+      "kitchens": ["rst_indori-poha-stop", "rst_gujarati-farsan-ghar", "rst_saatvik-thali"]
+    },
+    {
+      "family": "west", "name": "Dadpe Poha", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "vegetable", "nuts"], "tags": ["breakfast", "light", "vegan"], "priceRupees": 59,
+      "description": "Maharashtrian no-cook poha: thin poha pressed with fresh coconut, onion, green chilli and lemon, with a peanut and mustard tempering.",
+      "kitchens": ["rst_maharashtrian-misal-bhakri", "rst_misal-katta"]
+    },
+    {
+      "family": "west", "name": "Sprouts Poha", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "lentil", "vegetable", "nuts"], "tags": ["breakfast", "high_fibre", "vegan"], "priceRupees": 69,
+      "description": "Poha tossed with steamed moong sprouts, onion, peanuts, mustard and turmeric. Lemon and coriander on top.",
+      "kitchens": ["rst_indori-poha-stop", "rst_misal-katta"]
+    },
+    {
+      "family": "west", "name": "Lemon Poha (Jain)", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "nuts"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 59,
+      "description": "Poha with peanuts, mustard, curry leaves, green chilli and plenty of lemon. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_shree-jain-bhojanalay", "rst_farsan-pet"]
+    },
+    {
+      "family": "street", "name": "Indori Poha with Sev", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut", "mustard"], "madeFrom": ["rice", "lentil", "vegetable", "nuts"], "tags": ["breakfast"], "priceRupees": 59,
+      "description": "Steamed poha with fennel, onion and peanuts, topped with besan sev, pomegranate and jeeravan masala the Indori way.",
+      "kitchens": ["rst_chatpati-chowk", "rst_chatpata-gali", "rst_chai-bun-tapri"]
+    },
+    {
+      "family": "west", "name": "Nylon Khaman", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["mustard", "sesame"], "madeFrom": ["lentil"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 69,
+      "description": "Very soft, spongy gram flour khaman with a mustard, sesame and green chilli tempering. Sweet-sour and light. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_gujarati-farsan-ghar", "rst_farsan-pet", "rst_saatvik-thali"]
+    },
+    {
+      "family": "west", "name": "Moong Dal Dhokla", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["lentil"], "tags": ["breakfast", "light", "high_protein", "vegan", "jain"], "priceRupees": 79,
+      "description": "Steamed dhokla of yellow moong dal with green chilli and a mustard tempering. Soft and high in protein. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_gujarati-farsan-ghar", "rst_farsan-pet", "rst_saatvik-thali"]
+    },
+    {
+      "family": "west", "name": "Chutney Layer Dhokla", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["mustard", "sesame"], "madeFrom": ["rice", "lentil"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 79,
+      "description": "Two layers of white rice and urad dhokla, green chutney spread between them, sesame and mustard on top. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_gujarati-farsan-ghar", "rst_farsan-pet"]
+    },
+    {
+      "family": "west", "name": "Palak Dhokla", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 79,
+      "description": "Gram flour dhokla with fresh spinach steamed in, tempered with mustard and green chilli. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_gujarati-farsan-ghar", "rst_saatvik-thali"]
+    },
+    {
+      "family": "north_indian", "name": "Sabudana Khichdi", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["peanut"], "madeFrom": ["sabudana", "potato", "nuts"], "tags": ["breakfast", "light", "vegan"], "priceRupees": 89,
+      "description": "Soaked sago pearls tossed with roasted peanuts, potato, cumin and green chilli, lemon on top.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_paratha-tadka-junction", "rst_amritsari-kulcha-hut", "rst_rajma-chawal-house"]
+    },
+    {
+      "family": "north_indian", "name": "Jain Sabudana Khichdi", "kind": "snack", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": ["peanut"], "madeFrom": ["sabudana", "nuts"], "tags": ["breakfast", "light", "vegan", "jain"], "priceRupees": 79,
+      "description": "Sago pearls with roasted peanuts, cumin, green chilli and lemon, no potato. Jain: no onion, garlic or root vegetables.",
+      "kitchens": ["rst_tawa-tales-paratha", "rst_paratha-tadka-junction", "rst_thali-in-a-box"]
+    },
+    {
+      "family": "street", "name": "Sabudana Vada", "kind": "snack", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["dairy", "peanut"], "madeFrom": ["sabudana", "potato", "nuts"], "tags": ["breakfast"], "priceRupees": 89,
+      "description": "Three crisp patties of sago, potato and crushed peanuts with green chilli, fried golden. Sweet curd and green chutney on the side.",
+      "kitchens": ["rst_chatpati-chowk", "rst_chatpata-gali", "rst_chai-bun-tapri", "rst_mumbai-vada-pav-co"]
+    },
+    {
+      "family": "street", "name": "Sprouts Chaat", "kind": "chaat", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "high_protein", "vegan"], "priceRupees": 69,
+      "description": "Steamed moong sprouts with onion, tomato, cucumber, green chilli, lemon and chaat masala. Crunchy and fresh.",
+      "kitchens": ["rst_chatpati-chowk", "rst_chai-bun-tapri", "rst_chatpata-gali", "rst_mumbai-vada-pav-co"]
+    },
+    {
+      "family": "street", "name": "Kala Chana Chaat", "kind": "chaat", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 2,
+      "allergens": [], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "high_protein", "vegan"], "priceRupees": 69,
+      "description": "Boiled black chana with onion, tomato, green chilli, lemon and roasted cumin, tossed to order.",
+      "kitchens": ["rst_chatpati-chowk", "rst_chatpata-gali", "rst_chole-kulche-corner"]
+    },
+    {
+      "family": "bowls_salads", "name": "Moong Sprouts Salad", "kind": "salad", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["lentil", "fruit", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "high_protein", "vegan"], "priceRupees": 129,
+      "description": "Steamed moong sprouts, cucumber, tomato, onion, pomegranate and coriander with lemon and black pepper.",
+      "kitchens": ["rst_fresh-field-bowls", "rst_green-grain-bowls", "rst_protein-bowl-lab"]
+    },
+    {
+      "family": "bowls_salads", "name": "Moong Kosambari", "kind": "salad", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["mustard"], "madeFrom": ["lentil", "vegetable"], "tags": ["breakfast", "light", "vegan"], "priceRupees": 99,
+      "description": "Karnataka salad of soaked moong dal, cucumber, carrot and fresh coconut with lemon, green chilli and a mustard tempering.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_ragi-mudde-mane", "rst_fresh-field-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Seasonal Fruit Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": [], "madeFrom": ["fruit"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 139,
+      "description": "A bowl of cut fruit, usually papaya, melon, pineapple, banana and pomegranate. Lime on the side, nothing added.",
+      "kitchens": ["rst_fresh-field-bowls", "rst_green-grain-bowls", "rst_field-and-fork"]
+    },
+    {
+      "family": "bowls_salads", "name": "Papaya and Pomegranate Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": [], "madeFrom": ["fruit"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 129,
+      "description": "Ripe papaya cubes with pomegranate, a squeeze of lime and a few mint leaves. Soft, sweet and easy in the morning.",
+      "kitchens": ["rst_fruit-bowl-and-smoothie", "rst_fresh-field-bowls", "rst_green-grain-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Guava and Apple Fruit Chaat", "kind": "chaat", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 1,
+      "allergens": [], "madeFrom": ["fruit"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 99,
+      "description": "Winter guava and apple with orange segments, tossed with chaat masala, black salt, lime and mint. Tangy and crunchy.",
+      "kitchens": ["rst_fruit-bowl-and-smoothie", "rst_fresh-field-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Fruit Salad with Mint and Lime", "kind": "salad", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": [], "madeFrom": ["fruit"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 119,
+      "description": "Chopped apple, orange, grapes, banana and pomegranate with torn mint and lime juice. Nothing else added.",
+      "kitchens": ["rst_fruit-bowl-and-smoothie", "rst_green-grain-bowls", "rst_protein-bowl-lab"]
+    },
+    {
+      "family": "bowls_salads", "name": "Fruit and Curd Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": ["dairy"], "madeFrom": ["fruit", "dairy"], "tags": ["breakfast", "light", "high_fibre", "jain"], "priceRupees": 139,
+      "description": "Thick set curd under a layer of cut seasonal fruit and pomegranate, with a few pumpkin seeds on top.",
+      "kitchens": ["rst_fruit-bowl-and-smoothie", "rst_fresh-field-bowls", "rst_siridhanya-millet-kitchen"]
+    },
+    {
+      "family": "bowls_salads", "name": "Granola Yogurt Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "dairy", "tree_nut"], "madeFrom": ["oats", "fruit", "dairy", "nuts"], "tags": ["breakfast", "high_fibre"], "priceRupees": 179,
+      "description": "Thick yogurt topped with oat and almond granola, banana, seasonal fruit and a drizzle of honey.",
+      "kitchens": ["rst_fruit-bowl-and-smoothie", "rst_fresh-field-bowls", "rst_protein-bowl-lab"]
+    },
+    {
+      "family": "bowls_salads", "name": "Ragi Granola Curd Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "dairy", "tree_nut"], "madeFrom": ["millet", "oats", "fruit", "dairy", "nuts"], "tags": ["breakfast", "high_fibre"], "priceRupees": 179,
+      "description": "Set curd with crunchy ragi and oat granola, chopped dates, banana and almonds. Sweetened with jaggery, not sugar.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_ragi-mudde-mane"]
+    },
+    {
+      "family": "bowls_salads", "name": "Banana Walnut Oats Porridge", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "dairy", "tree_nut"], "madeFrom": ["oats", "fruit", "dairy", "nuts"], "tags": ["breakfast", "light", "high_fibre"], "priceRupees": 149,
+      "description": "Rolled oats cooked in milk, topped with sliced banana, walnuts, a pinch of cinnamon and a little honey.",
+      "kitchens": ["rst_fresh-field-bowls", "rst_green-grain-bowls", "rst_protein-bowl-lab"]
+    },
+    {
+      "family": "bowls_salads", "name": "Ragi Porridge with Jaggery", "kind": "bowl", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": ["dairy", "tree_nut"], "madeFrom": ["millet", "fruit", "dairy", "nuts"], "tags": ["breakfast", "light", "high_fibre", "jain"], "priceRupees": 119,
+      "description": "Warm finger-millet porridge with milk, jaggery and cardamom, topped with banana and a few almonds.",
+      "kitchens": ["rst_siridhanya-millet-kitchen", "rst_ragi-mudde-mane", "rst_fruit-bowl-and-smoothie"]
+    },
+    {
+      "family": "bowls_salads", "name": "Savoury Masala Oats Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["gluten", "mustard"], "madeFrom": ["oats", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 129,
+      "description": "Oats cooked with onion, tomato, carrot, peas and a mustard and curry leaf tempering. Savoury, soft and warm.",
+      "kitchens": ["rst_green-grain-bowls", "rst_protein-bowl-lab", "rst_field-and-fork"]
+    },
+    {
+      "family": "bowls_salads", "name": "Overnight Oats with Apple and Cinnamon", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "dairy", "tree_nut"], "madeFrom": ["oats", "fruit", "dairy", "nuts"], "tags": ["breakfast", "light", "high_fibre"], "priceRupees": 159,
+      "description": "Oats soaked overnight in milk and curd with grated apple, cinnamon, chia and chopped almonds. Served cold.",
+      "kitchens": ["rst_fresh-field-bowls", "rst_protein-bowl-lab", "rst_green-grain-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Banana Berry Smoothie Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "dairy", "tree_nut"], "madeFrom": ["oats", "fruit", "dairy", "nuts"], "tags": ["breakfast", "light", "high_fibre"], "priceRupees": 199,
+      "description": "Banana and mixed berries blended thick with curd, topped with granola, sliced banana, almonds and pumpkin seeds.",
+      "kitchens": ["rst_fruit-bowl-and-smoothie", "rst_fresh-field-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Vegan Oat Berry Smoothie Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "tree_nut"], "madeFrom": ["oats", "fruit", "nuts"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 219,
+      "description": "Banana and berries blended with oat milk and rolled oats, topped with sliced fruit, almonds and seeds. Dairy-free.",
+      "kitchens": ["rst_leafy-vegan-kitchen", "rst_green-grain-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Boiled Egg and Sprouts Bowl", "kind": "bowl", "course": "main", "diet": "egg", "jain": false, "spiceLevel": 1,
+      "allergens": ["egg"], "madeFrom": ["lentil", "vegetable", "egg"], "tags": ["breakfast", "high_fibre", "high_protein"], "priceRupees": 159,
+      "description": "Two boiled eggs over steamed moong sprouts, cucumber, tomato and onion with lemon, pepper and chaat masala.",
+      "kitchens": ["rst_protein-bowl-lab", "rst_fresh-field-bowls", "rst_green-grain-bowls"]
+    },
+    {
+      "family": "bowls_salads", "name": "Paneer Bhurji Millet Bowl", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["dairy"], "madeFrom": ["millet", "vegetable", "paneer"], "tags": ["breakfast", "high_fibre", "high_protein"], "priceRupees": 189,
+      "description": "Paneer bhurji with onion and tomato over warm foxtail millet, with sauteed spinach and a lemon wedge.",
+      "kitchens": ["rst_protein-bowl-lab", "rst_siridhanya-millet-kitchen", "rst_green-grain-bowls"]
+    },
+    {
+      "family": "cafe", "name": "Egg Bhurji with Sauteed Greens", "kind": "egg", "course": "main", "diet": "egg", "jain": false, "spiceLevel": 2,
+      "allergens": ["egg"], "madeFrom": ["vegetable", "egg"], "tags": ["breakfast", "high_protein"], "priceRupees": 139,
+      "description": "Three-egg bhurji with onion, tomato and green chilli, next to garlicky sauteed spinach.",
+      "kitchens": ["rst_yolk-and-toast", "rst_morning-ledger-cafe", "rst_daybreak-kitchen"]
+    },
+    {
+      "family": "cafe", "name": "Masala Egg Bhurji", "kind": "egg", "course": "main", "diet": "egg", "jain": false, "spiceLevel": 2,
+      "allergens": ["egg"], "madeFrom": ["vegetable", "egg"], "tags": ["breakfast", "high_protein"], "priceRupees": 99,
+      "description": "Two eggs scrambled on the tawa with onion, tomato, green chilli and a pinch of garam masala. Served on its own, coriander on top.",
+      "kitchens": ["rst_anda-bhurji-cart", "rst_yolk-and-toast", "rst_iris-irani-cafe"]
+    },
+    {
+      "family": "street", "name": "Egg Bhurji Bowl", "kind": "egg", "course": "main", "diet": "egg", "jain": false, "spiceLevel": 2,
+      "allergens": ["egg"], "madeFrom": ["vegetable", "egg"], "tags": ["breakfast", "high_protein"], "priceRupees": 89,
+      "description": "Two-egg bhurji with onion, green chilli and coriander, cooked soft on the tawa. Just the bhurji, nothing on the side.",
+      "kitchens": ["rst_indori-poha-stop", "rst_misal-katta", "rst_maharashtrian-misal-bhakri"]
+    },
+    {
+      "family": "cafe", "name": "Spinach Egg White Bhurji", "kind": "egg", "course": "main", "diet": "egg", "jain": false, "spiceLevel": 1,
+      "allergens": ["egg"], "madeFrom": ["vegetable", "egg"], "tags": ["breakfast", "light", "high_protein"], "priceRupees": 129,
+      "description": "Four egg whites scrambled with spinach, onion, tomato and black pepper. Light and high in protein.",
+      "kitchens": ["rst_yolk-and-toast", "rst_morning-ledger-cafe"]
+    },
+    {
+      "family": "cafe", "name": "Seasonal Fruit Plate", "kind": "bowl", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": [], "madeFrom": ["fruit"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 129,
+      "description": "Sliced papaya, melon, pineapple and orange with pomegranate. Lime on the side, nothing added.",
+      "kitchens": ["rst_yolk-and-toast", "rst_morning-ledger-cafe", "rst_stack-and-toast"]
+    },
+    {
+      "family": "cafe", "name": "Masala Oats", "kind": "bowl", "course": "main", "diet": "veg", "jain": false, "spiceLevel": 1,
+      "allergens": ["gluten", "mustard"], "madeFrom": ["oats", "vegetable"], "tags": ["breakfast", "light", "high_fibre", "vegan"], "priceRupees": 119,
+      "description": "Oats cooked with onion, tomato, peas and carrot, tempered with mustard and curry leaves. A warm, savoury bowl.",
+      "kitchens": ["rst_morning-ledger-cafe", "rst_yolk-and-toast"]
+    },
+    {
+      "family": "drinks", "name": "Banana Oats Smoothie", "kind": "drink", "course": "drink", "diet": "veg", "jain": false, "spiceLevel": 0,
+      "allergens": ["gluten", "dairy"], "madeFrom": ["oats", "fruit", "dairy"], "tags": ["breakfast", "high_fibre"], "priceRupees": 119,
+      "description": "Banana blended with rolled oats, curd and a little honey. Thick and filling.",
+      "kitchens": ["rst_press-and-pour", "rst_squeeze-and-stir"]
+    },
+    {
+      "family": "drinks", "name": "Ragi Banana Smoothie", "kind": "drink", "course": "drink", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": ["dairy"], "madeFrom": ["millet", "fruit", "dairy"], "tags": ["breakfast", "high_fibre", "jain"], "priceRupees": 109,
+      "description": "Roasted ragi flour blended with banana, milk, jaggery and cardamom. Malty and filling.",
+      "kitchens": ["rst_press-and-pour", "rst_squeeze-and-stir", "rst_filter-kaapi-bar"]
+    },
+    {
+      "family": "drinks", "name": "Seasonal Fruit Cup", "kind": "bowl", "course": "main", "diet": "veg", "jain": true, "spiceLevel": 0,
+      "allergens": [], "madeFrom": ["fruit"], "tags": ["breakfast", "light", "high_fibre", "vegan", "jain"], "priceRupees": 119,
+      "description": "A cup of cut papaya, melon, pineapple and pomegranate with lime. Nothing added.",
+      "kitchens": ["rst_press-and-pour", "rst_squeeze-and-stir", "rst_iris-irani-cafe"]
+    }
+  ]
+}
