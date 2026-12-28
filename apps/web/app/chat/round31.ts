@@ -204,6 +204,8 @@ export function billAsksPayMethod(list: readonly Line31[], billId: string): bool
  */
 export function answersPayMethod(text: string): boolean {
   if (/\?\s*$/.test(text)) return false;
-  const s = text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!,।]/g, " ").replace(/\s+/g, " ").trim();
+  // Round 33: "Yes. Yes. Yes, UPI." is one yes (repeats, or a second speaker echoing it).
+  const s = text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!,।]/g, " ").replace(/\s+/g, " ").trim()
+    .replace(/^((?:yes|yeah|yep|yup|ya|haan|ha|han|ji|ok|okay|sure)(?: (?:yes|yeah|yep|yup|ya|haan|ha|han|ji|ok|okay|sure))+)(?= |$)/, (m) => m.split(" ")[0]!);
   return /^(?:(?:yes|yeah|yep|yup|ya|haan|ha|han|ji|haan ji|ok|okay|sure|alright|theek hai|thik hai|correct|right)(?: (?:please|ji))?(?: (?:upi|by upi|with upi|upi please|upi is fine|upi only))?|(?:by |with |use )?upi(?: please| is fine| only)?|go ahead|do it|send it)$/.test(s);
 }

@@ -1,0 +1,281 @@
+// Round 33 (Sahil's brief after a lost customer, decision 0030). Owner: Steve. In code, ₹0, every mode.
+// Called from pre32 (before routing): words about the dishes already shown never start a new search.
+//   - "Order / get / I'll take" + a dish shown in this chat: that dish, straight to the confirm sentence (index.ts
+//     turns `order` into the bill-less confirm, decision 0028). Shown means on screen or earlier in the chat.
+//   - "that one", "get one", "the two": the dish on screen, or one question about the dishes shown.
+//   - "Which do you suggest (and why)?", "between the two?": one of the dishes shown, with one or two reasons from real
+//     data (price, rating, what they asked for, the spice they asked for), then "Shall I get that one?".
+//   - The answer to "The X for ₹A, or the Y for ₹B?" orders the one named.
+// Also: a yes at the confirm step said with repeats or background words ("Yes. Yes. Yes, place it.") is one yes.
+import type { AgentReply, OptionCard } from "@newworld/orders/types";
+import type { ConversationState } from "./guard.ts";
+import { adv } from "./advisor.ts";
+import { ratingOf } from "./ask.ts";
+import { words20 } from "./ask20.ts";
+import { spokenOf } from "./common23.ts";
+import { mainOf } from "./convo.ts";
+import { talk } from "./page.ts";
+import { r20 } from "./r20.ts";
+import { pickCard31, s31, type Pre31 } from "./r31talk.ts";
+import type { ParsedRequest, PlanContext } from "./rules.ts";
+import { isAffirm, s24 } from "./state.ts";
+
+interface S33 {
+  /** The dishes shown in this chat (whole cards: dish, kitchen, price), newest last, capped. */
+  recent?: OptionCard[];
+  /** "The X for ₹A, or the Y for ₹B?" asked on this turn, about these cards. */
+  which?: { ids: string[]; turn: number };
+}
+export function s33(state: ConversationState): S33 {
+  const s = state as ConversationState & { s33?: S33 };
+  s.s33 ??= {};
+  return s.s33;
+}
+
+const turnOf = (state: ConversationState) => s24(state).turn ?? 0;
+const hiOf = (state: ConversationState) => s31(state).lang === "hi";
+const rs = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+const shortName = (n: string) => n.replace(/\s*\([^)]*\)\s*$/, "");
+const sing = (w: string) => w.replace(/(?:es|s)$/, "");
+/** Spelling the way people type it: "makhni" is "makhani", "manchurian" "manchuria". */
+const norm = (w: string) => sing(w.toLowerCase()).replace(/kh?ani$/, "khn").replace(/khni$/, "khn").replace(/ee/g, "i").replace(/aa/g, "a");
+const nameWords = (n: string) => shortName(n).toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(?:with|and|the|of|in|a|an)$/.test(w)).map(norm);
+
+function live(state: ConversationState, c: OptionCard): boolean {
+  return state.options.has(c.optionId);
+}
+/** The cards on screen now (in their order). */
+function screen(state: ConversationState): OptionCard[] {
+  const cards = (state.lastCards ?? []) as OptionCard[];
+  return (state.lastOptionIds ?? []).map((id) => cards.find((c) => c.optionId === id)).filter((c): c is OptionCard => !!c && live(state, c));
+}
+const keyOf = (c: OptionCard) => `${c.restaurant.id}|${c.dishes.map((d) => `${d.dishId}x${d.qty}`).join("+")}`;
+/** Every dish shown in this chat, newest first (the screen first): live cards, then the remembered ones. */
+function shown(state: ConversationState): OptionCard[] {
+  const now = screen(state);
+  const seen = new Set(now.map(keyOf));
+  const out = [...now];
+  const older = [...[...((state.lastCards ?? []) as OptionCard[])].filter((c) => live(state, c)), ...(s33(state).recent ?? [])].reverse();
+  for (const c of older) if (!seen.has(keyOf(c))) {
+    seen.add(keyOf(c));
+    out.push(c);
+  }
+  return out;
+}
+
+/** Remembers the cards shown this turn (post32 calls it). */
+export function noteShown33(state: ConversationState, cards: OptionCard[]): void {
+  const s = s33(state);
+  const keep = (s.recent ?? []).filter((c) => !cards.some((x) => keyOf(x) === keyOf(c)));
+  s.recent = [...keep, ...cards].slice(-12);
+}
+
+/** A remembered card that left the screen memory: the same dishes from the same kitchen, quoted again (fresh price). */
+function revive(ctx: PlanContext, c: OptionCard): OptionCard | undefined {
+  const { tools } = ctx;
+  if (live(tools.state, c)) return c;
+  try {
+    const q = tools.quote(tools.buildCart(c.restaurant.id, c.dishes.map((d) => ({ dishId: d.dishId, qty: d.qty }))).id);
+    const card = tools.hydrateOption(q.id, c.headline, "");
+    tools.state.lastCards = [...((tools.state.lastCards ?? []) as OptionCard[]), card];
+    return card;
+  } catch {
+    return undefined;
+  }
+}
+const dishName = (ctx: PlanContext, c: OptionCard) => shortName(mainOf(ctx.tools, c)?.name ?? c.headline);
+
+// ---------------------------------------------------------------------------
+// Reading the words (pure)
+// ---------------------------------------------------------------------------
+
+const BUY = /^(?:(?:ok|okay|yes|yeah|yep|haan|han|ji|so|then|just|no|nah|nahi|fine|alright|right|hmm|um|uh|accha|achha|please)\s+)*(?:(?:can|could) (?:i|you) (?:get|have|order)|(?:ill|id) (?:take|have|get|order|go with|go for)|(?:i (?:ll|will|d|would like to|want to|wanna)) (?:take|have|get|order|go with|go for)|i ll take|order|get|give me|book|take|go with|go for|let s (?:get|go with|order)|lets (?:get|go with|order)|place (?:an order for|the order for|order for)|send me)(?:\s+(.*))?$/;
+
+/** "Order the chicken Manchurian combo", "no, get one", "I'll take that one": what is wanted (words), or undefined. */
+export function buyWords(raw: string): string | undefined {
+  if (/\?\s*$/.test(raw)) return undefined;
+  const t = words20(raw).replace(/\b(?:please|pls|plz|now|for me|right now|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  const m = BUY.exec(t);
+  if (!m) return undefined;
+  return (m[1] ?? "").replace(/\b(?:it|me)\b/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** "which one do you suggest and why?", "between the two?", "what would you pick?": one of the dishes shown. */
+export function suggestAsk(raw: string): boolean {
+  const t = words20(raw);
+  return /\b(?:which (?:one |of (?:them|these|those|the two) )?(?:do|would|should|will) (?:you|i) (?:suggest|recommend|pick|choose|go (?:for|with)|get|take|order)|which (?:one )?(?:is |s )?(?:better|best|good|nicer|tastier)|what (?:do|would) you (?:suggest|recommend|pick|choose)|your (?:pick|suggestion|recommendation|choice)|you (?:pick|choose|decide)|between (?:the (?:two|2)|them|these|those|these (?:two|2)|those (?:two|2)|both)|which of (?:the|these|those) (?:two|three|2|3)|(?:kaunsa|konsa|kaun sa|kon sa) (?:better|accha|acha|lu|lun|loon|lena chahiye|best))\b/.test(t) && !/\b(?:restaurant|place|kitchen|address|payment|upi)\b/.test(t);
+}
+
+/** "Yes. Yes. Yes, place it.", "yes yes place it, one sec mom": one clear yes at the confirm step, never a no. */
+export function oneYes(raw: string): boolean {
+  if (/\?/.test(raw)) return false;
+  const t = words20(raw);
+  if (/\b(?:no|not|nahi|nahin|don t|dont|cancel|change|wait|ruko|stop|but|par|lekin|instead|other|different|else|later|hold)\b/.test(t)) return false;
+  const parts = raw.split(/[.!,;]+|\s+-\s+/).map((x) => x.trim()).filter(Boolean);
+  if (!parts.length || !isAffirm(parts[0]!)) return false;
+  // Every part is a yes, or the yes is said with "place it / order it" (the rest is background, not food).
+  const go = /\b(?:place it|place the order|order it|confirm|book it|send it|go ahead|do it|kar do|kardo|mangwa do)\b/.test(t);
+  return parts.every((p) => isAffirm(p)) || (go && parts.length <= 4);
+}
+
+// ---------------------------------------------------------------------------
+// The dishes shown, by name
+// ---------------------------------------------------------------------------
+
+/** The cards whose dish the words name best ("dal makhani rice box"), best first; ties all returned. */
+function byName(ctx: PlanContext, words: string, cards: OptionCard[]): OptionCard[] {
+  const ws = words.replace(/\b(?:the|a|an|one|that|this|combo|meal|from|at)\b/g, " ").split(/\s+/).filter((w) => w.length > 1).map(norm);
+  if (!ws.length) return [];
+  const scored = cards.map((c) => {
+    const ns = nameWords(dishName(ctx, c) + " " + c.restaurant.name);
+    const hit = ws.filter((w) => ns.includes(w)).length;
+    return { c, hit, extra: nameWords(dishName(ctx, c)).length - hit };
+  });
+  // Most of what they said must be in the name (a new dish name is a new search, not one of these).
+  const ok = scored.filter((x) => x.hit >= 1 && x.hit === ws.length);
+  if (!ok.length) return [];
+  const best = Math.max(...ok.map((x) => x.hit));
+  const top = ok.filter((x) => x.hit === best);
+  const tight = Math.min(...top.map((x) => x.extra));
+  const out: OptionCard[] = [];
+  for (const x of top.filter((y) => y.extra === tight)) if (!out.some((o) => dishName(ctx, o) === dishName(ctx, x.c) && o.restaurant.id === x.c.restaurant.id)) out.push(x.c);
+  return out;
+}
+
+/** "The rice box for ₹223, or the dal makhani for ₹396?" about two of the dishes shown. */
+function whichOf(ctx: PlanContext, cards: OptionCard[]): AgentReply {
+  const state = ctx.tools.state;
+  const two = cards.slice(0, 2);
+  const hi = hiOf(state);
+  const names = two.map((c) => dishName(ctx, c));
+  // Two dishes with the same name: the kitchen tells them apart.
+  const label = (c: OptionCard, i: number) => (names[0] === names[1] ? `the one from ${c.restaurant.name}` : `the ${names[i]}`);
+  const q = hi ? `${label(two[0]!, 0).replace(/^the /, "")} ${rs(two[0]!.bill.grandTotalPaise)} wala, ya ${label(two[1]!, 1).replace(/^the /, "")} ${rs(two[1]!.bill.grandTotalPaise)} wala?` : `${label(two[0]!, 0)} for ${rs(two[0]!.bill.grandTotalPaise)}, or ${label(two[1]!, 1)} for ${rs(two[1]!.bill.grandTotalPaise)}?`;
+  const text = q.charAt(0).toUpperCase() + q.slice(1);
+  s33(state).which = { ids: two.map((c) => c.optionId), turn: turnOf(state) };
+  return { text, spoken: spokenOf(text), suggestions: names[0] === names[1] ? two.map((c) => c.restaurant.name) : names };
+}
+
+/** One of the dishes shown, with one or two reasons from real data, then "Shall I get that one?". */
+function suggestOne(ctx: PlanContext, cards: OptionCard[]): AgentReply | undefined {
+  const { tools } = ctx;
+  const state = tools.state;
+  const hi = hiOf(state);
+  const lr = state.lastRequest as ParsedRequest | undefined;
+  const asked = [...(lr?.keywords ?? []), ...(lr?.dishForms ?? []), ...((s24(state).ask?.dish as string[] | undefined) ?? [])].map((w) => w.toLowerCase().replace(/_/g, " "));
+  const spiceAsked = !!lr?.spice;
+  const facts = cards.slice(0, 3).map((c) => {
+    const d = mainOf(tools, c);
+    const text = `${d?.name ?? ""} ${d?.description ?? ""}`.toLowerCase();
+    return { c, d, text, rating: ratingOf(d, tools.restaurant(c.restaurant.id)), total: c.bill.grandTotalPaise, fit: undefined as string | undefined };
+  });
+  // What they asked for that sets a dish apart ("you wanted rice": the rice box has rice, the other doesn't).
+  for (const f of facts) f.fit = asked.find((w) => w.length > 2 && new RegExp(`\\b${w}`).test(f.text) && facts.some((o) => o !== f && !new RegExp(`\\b${w}`).test(o.text)));
+  // Never a pick that breaks a limit they set (a "closest" card on screen is said with its miss, not suggested).
+  const ask = s24(state).ask as { minRating?: number; maxTotalPaise?: number } | undefined;
+  const inLimits = facts.filter((f) => (!ask?.minRating || (f.rating ?? 0) >= ask.minRating) && (!ask?.maxTotalPaise || f.total <= ask.maxTotalPaise));
+  if (!inLimits.length) return undefined;
+  facts.splice(0, facts.length, ...inLimits);
+  const score = (f: (typeof facts)[number]) => (f.fit ? 2 : 0) + (f.rating ?? 0) - f.total / 100000;
+  const best = [...facts].sort((a, b) => score(b) - score(a))[0]!;
+  const others = facts.filter((f) => f !== best);
+  const cheaper = others.every((o) => best.total < o.total);
+  const higher = best.rating !== undefined && others.every((o) => o.rating === undefined || best.rating! > o.rating);
+  const bits: string[] = [];
+  if (cheaper) bits.push(hi ? `sasta hai, ${rs(best.total)}` : `cheaper at ${rs(best.total)}`);
+  else bits.push(hi ? `total ${rs(best.total)}` : `${rs(best.total)} in total`);
+  if (best.rating !== undefined && (higher || bits.length < 2)) bits.push(hi ? `rating ${best.rating}` : higher && others.length ? `rated higher at ${best.rating}` : `rated ${best.rating}`);
+  if (best.fit) bits.push(hi ? `aapne ${best.fit} bola tha` : `you wanted ${best.fit}`);
+  else if (spiceAsked && best.d) bits.push(hi ? "aapki maangi teekhapan" : "it's the heat you asked for");
+  const live0 = revive(ctx, best.c);
+  if (live0) best.c = live0;
+  const name = dishName(ctx, best.c);
+  const why = bits.length > 2 ? `${bits.slice(0, -1).join(", ")}, and ${bits.at(-1)}` : bits.join(hi ? ", " : " and ");
+  const q = hi ? "Yahi mangwa doon?" : "Shall I get that one?";
+  const text = hi ? `${name}. ${why.charAt(0).toUpperCase()}${why.slice(1)}. ${q}` : `The ${name}. It's ${why}. ${q}`;
+  // A one pick from the cards on screen, as the advisor's own (round 16): "Show 2 others" brings the rest back.
+  const a = adv(state);
+  a.others = cards.filter((c) => c.optionId !== best.c.optionId);
+  a.list = true;
+  a.onePickId = best.c.optionId;
+  state.lastOptionIds = [best.c.optionId];
+  // This card is the offer: a yes orders it (the confirm sentence first).
+  r20(state).billOffer = { optionId: best.c.optionId, turn: talk(state).turns ?? 0 };
+  (s24(state) as { offer?: unknown }).offer = { kind: "bill", optionId: best.c.optionId, turn: turnOf(state) };
+  return { text, spoken: spokenOf(text), options: [best.c], pick: best.c.optionId, onePick: true, runnerUps: [], offer: { kind: "bill", optionId: best.c.optionId, question: q }, suggestions: ["Order this", "Something else", "Why this?", "Show 2 others"] } as AgentReply;
+}
+
+// ---------------------------------------------------------------------------
+// Before routing (from pre32)
+// ---------------------------------------------------------------------------
+
+export function pre33(ctx: PlanContext, said: string, o: { billOpen: boolean; focusId?: string }): (Pre31 & { order?: OptionCard }) | undefined {
+  const state = ctx.tools.state;
+  const s = s33(state);
+  const turn = turnOf(state);
+  if (o.billOpen) return undefined;
+  // The confirm question is open: its yes, its swap and its questions are the money step's (r31money.ts).
+  const m31 = (state as { m31?: { stage?: string; turn?: number } }).m31;
+  if (m31?.stage === "confirm" && m31.turn === turn - 1) return undefined;
+  const all = shown(state);
+  if (!all.length) return undefined;
+  const now = screen(state);
+  const t = words20(said);
+
+  // The answer to "The X for ₹A, or the Y for ₹B?".
+  if (s.which && s.which.turn === turn - 1) {
+    const cards = s.which.ids.map((id) => all.find((c) => c.optionId === id)).filter((c): c is OptionCard => !!c);
+    s.which = undefined;
+    const pos = /\b(?:first|1st|pehla|pehli|former)\b/.test(t) ? 0 : /\b(?:second|2nd|doosra|dusra|doosri|dusri|latter|other)\b/.test(t) ? 1 : -1;
+    const hit = pos >= 0 ? [cards[pos]!].filter(Boolean) : byName(ctx, t.replace(/^(?:the|that|yes|ok|okay|haan)\s+/, ""), cards);
+    const cheap = /\b(?:cheaper|cheap|sasta|sasti|less)\b/.test(t) ? [...cards].sort((a, b) => a.bill.grandTotalPaise - b.bill.grandTotalPaise)[0] : undefined;
+    const pick = cheap ?? (hit.length === 1 ? hit[0] : undefined);
+    if (pick && !/\?/.test(said)) {
+      const card = revive(ctx, pick);
+      if (card) return { order: card };
+    }
+  }
+
+  // "Which one do you suggest and why?", "Between the two?": one of the dishes shown, never a new search.
+  if (suggestAsk(said)) {
+    const from = now.length >= 2 ? now : all.slice(0, 2);
+    const r = from.length ? suggestOne(ctx, from) : undefined;
+    // The screen stays (the pick is one of the cards on it); its chips stand as made.
+    if (r) return { reply: r, keep: true };
+  }
+
+  // "Order / get / I'll take" + what.
+  const want = buyWords(said);
+  if (want === undefined) return undefined;
+  // "order", "order it", "get that", "go with this burger": the pick on screen (the one offered), as before.
+  if (!want || /^(?:this|that|these|those)\b/.test(want)) return undefined;
+  // "that one", "this one", "it", "the same": the dish on screen they mean (the pick or the one tapped).
+  if (!want || /^(?:that|this|the same|same|that one|this one|the one|it|that dish|this dish|ye|yeh|wo|woh)(?: one)?$/.test(want)) {
+    const pick = pickCard31(ctx, o.focusId);
+    if (!want && now.length >= 2 && !o.focusId) return { reply: whichOf(ctx, now) };
+    if (pick) return { order: pick };
+    if (now.length === 1) return { order: now[0]! };
+    return now.length >= 2 ? { reply: whichOf(ctx, now) } : undefined;
+  }
+  // "get one", "one please", "the two", "both": one question about the dishes on screen (or just the one).
+  if (/^(?:one|any one|anyone|any|one of them|one of these|the two|both|both of them|the two of them|either|either one|ek|koi ek)$/.test(want)) {
+    const from = now.length ? now : all.slice(0, 2);
+    if (from.length === 1) {
+      const card = revive(ctx, from[0]!);
+      if (card) return { order: card };
+    }
+    return { reply: whichOf(ctx, from) };
+  }
+  // A position ("the first one"): the reader's own path (orderRef) handles it.
+  if (/\b(?:first|second|third|last|1st|2nd|3rd)\b/.test(want)) return undefined;
+  // A dish named: one shown in this chat, else it is something new (the normal search).
+  const hits = byName(ctx, want, all);
+  if (hits.length === 1) {
+    const card = revive(ctx, hits[0]!);
+    if (card) return { order: card };
+  }
+  if (hits.length >= 2) return { reply: whichOf(ctx, hits) };
+  return undefined;
+}
+
+export { hiOf as hi33 };

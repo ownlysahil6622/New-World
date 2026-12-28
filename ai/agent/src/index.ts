@@ -807,11 +807,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (payToo && vs.bill) vs.bill = undefined;
       if (!p31?.reply) {
         const st = s24(state);
+        // Round 33 (decision 0030): a dish shown in this chat, ordered by name or pointed at: its confirm sentence.
+        if (p31?.order) yes24 = orderCard(p31.order);
         const o20 = r20(state).offer;
         const pending20 = !!o20 && o20.turn === (talkState.turns ?? 0) - 1;
         // Review (Carmack, round 30): right after "The X, or the Y?" (an over-budget closest and an in-budget one), a
         // dish named or a position orders that one; a bare yes asks which one. Never the over-budget one by default.
-        if (!vs.bill && inp.type === "text") {
+        if (!yes24 && !vs.bill && inp.type === "text") {
           try {
             const w = which30(ctx, said, orderRef(said));
             if (w?.order) yes24 = orderCard(w.order);
