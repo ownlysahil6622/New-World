@@ -42,7 +42,7 @@ import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
 import { parseAsk, saidConstraint } from "./ask.ts";
 import { finishAsk, obeyAsk } from "./obey.ts";
-import { money31 } from "./r31money.ts";
+import { final31, money31 } from "./r31money.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
 export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
@@ -1832,6 +1832,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       noteNamed(ctx, reply, [vs.about?.dishId]);
     } catch (e) {
       askFault("noteNamed", e);
+    }
+    // Round 31 integration (Liang A): one total on every reply, the allergy line once per search (r31money.ts).
+    try {
+      reply = final31(state, reply);
+    } catch (e) {
+      askFault("final31", e);
     }
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;

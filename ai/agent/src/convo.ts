@@ -208,6 +208,13 @@ function tokens(s: string): string[] {
   return words(s).split(" ").filter((w) => w && !FILLER.has(w)).map((w) => w.replace(/(?<=[a-z]{3})(?:es|s)$/, ""));
 }
 
+/** Integration (round 31): every word said is in the dish's name as typed ("mini" is not "half"). */
+export function namesDishExactly(said: string, dishName: string): boolean {
+  const a = tokens(said);
+  const b = new Set(tokens(dishName));
+  return a.length > 0 && a.every((w) => b.has(w));
+}
+
 /** True when every word said is in the dish's name (as typed, or both normalised: "kanda" reads "pyaaz"). */
 export function namesDish(said: string, dishName: string): boolean {
   const a = tokens(said);

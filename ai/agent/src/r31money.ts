@@ -138,6 +138,8 @@ interface S31 {
   addOnTurn?: number;
   addOnRefused?: boolean;
   addOnShown?: number;
+  /** The search (its words) and allergy line said last: the line is not said again for the same search. */
+  leftOut?: string;
   /** "Which matters more, rating or price?" was asked: the two cards (rated first), so "price" / "rating" picks one. */
   rp?: { rated: string; cheap: string; turn: number; cards: OptionCard[] };
 }
@@ -205,7 +207,12 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
   const over = cap ? spendPaise(ctx.tools.state, conf.bill) - cap : 0;
   const food = isAllIn(ctx.tools.state) ? "" : " for the food";
   const overSay = (f: (p: number) => string) => (over >= 100 ? `, ${f(over)} over your ${f(cap!)}${food}` : "");
+  const hi = isHi(ctx);
   const say = (p: string, f: (p: number) => string) => {
+    if (hi) {
+      const head = `${orderWordsHi(conf.lines)}, ${p} total${over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : ""}`;
+      return to ? (swapped ? `Badal diya. ${head}, ${toHi(to)}. Theek hai?` : `${head}, ${toHi(to)}. Bhej doon?`) : `${swapped ? "Badal diya. " : ""}${head}. Kahan bhejna hai?`;
+    }
     const head = `${what}, ${p} in total${overSay(f)}`;
     return to ? (swapped ? `${lead}${head}, ${to}. Good to go?` : `${head}, ${to}?`) : `${lead}${head}. Where should it go?`;
   };
@@ -428,8 +435,38 @@ function addOns(ctx: PlanContext, reply: AgentReply, said: string): AgentReply {
 
 const UPI_WORD = /^\s*(?:(?:by|via|with|using|through|on) )?upi(?: (?:please|pls|hi|only|se|karo|kar do))?\s*[.!]*\s*$/i;
 
-function payLine(conf: ConfirmationCard, app?: string): { text: string; spoken: string } {
+/** The customer writes Hinglish (Liang B's state.s31.lang): the money lines answer in Hinglish too. */
+function isHi(ctx: PlanContext): boolean {
+  return (ctx.tools.state as { s31?: { lang?: string } }).s31?.lang === "hi";
+}
+const QTY_HI = ["", "Ek", "Do", "Teen", "Chaar", "Paanch", "Chhe", "Saat", "Aath", "Nau", "Das"];
+function orderWordsHi(lines: Array<{ name: string; qty: number }>): string {
+  if (lines.length > 3) return `Aapki ${lines.reduce((n, l) => n + l.qty, 0)} dishes`;
+  const parts = lines.map((l, i) => `${i ? (QTY_HI[l.qty] ?? String(l.qty)).toLowerCase() : (QTY_HI[l.qty] ?? String(l.qty))} ${plain(l.name)}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} aur ${parts.at(-1)}` : (parts[0] ?? "Aapka order");
+}
+/** "to your home in Koramangala" -> "aapke Koramangala wale ghar pe"; "to Priya's address" -> "Priya ke address pe". */
+function toHi(to: string): string {
+  const own = /^to your (\w+)(?: in (.+))?$/.exec(to);
+  if (own) {
+    const place = own[1] === "home" ? "ghar" : own[1] === "office" || own[1] === "work" ? "office" : own[1]!;
+    return `aapke ${own[2] ? `${own[2]} wale ` : ""}${place} pe`;
+  }
+  const their = /^to (.+)'s address$/.exec(to);
+  if (their) return `${their[1]} ke address pe`;
+  if (to === "to their address") return "unke address pe";
+  return `${to.replace(/^to /, "")} pe`;
+}
+
+function payLine(conf: ConfirmationCard, app?: string, hi = false): { text: string; spoken: string } {
   const mins = conf.eta.maxMinutes;
+  if (hi) {
+    const via = app ? `UPI app ${app} pe` : "UPI pe";
+    return {
+      text: `Maine ${via} request bhej di hai${app ? "" : ": apna app chuniye"}. PIN daal ke approve kijiye; uske baad lagbhag ${mins} minute mein pahunch jayega. PIN daalne tak koi paisa nahi katega.`,
+      spoken: `${via} request bhej di. PIN se approve kijiye; lagbhag ${mins} minute mein pahunch jayega.`,
+    };
+  }
   const to = app ? `UPI app ${app}` : "UPI";
   return {
     text: `I've sent the request to ${to}: ${app ? "" : "pick your app and "}approve it with your PIN. Once you do, it should be with you in about ${mins} minutes. Nothing is charged until you type your PIN.`,
@@ -440,7 +477,7 @@ function payLine(conf: ConfirmationCard, app?: string): { text: string; spoken: 
 function methodReply(ctx: PlanContext, conf: ConfirmationCard): AgentReply {
   const past = ctx.tools.customer.orderHistory.length > 0;
   // The prototype takes UPI only, so every past order was paid by UPI (a fact of the data, not a guess).
-  const text = past ? "Pay by UPI, like last time?" : "We take UPI for now. Shall I send the request to your UPI app?";
+  const text = isHi(ctx) ? (past ? "UPI se pay karein, pichhli baar ki tarah?" : "UPI se pay karein?") : past ? "Pay by UPI, like last time?" : "Pay by UPI?";
   return { text, spoken: text, confirmation: conf, suggestions: ["Yes", "Change it"] };
 }
 
@@ -456,14 +493,14 @@ function payFlow(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
     st.stage = undefined;
     st.addOnRefused = undefined;
     st.addOnShown = 0;
-    const p = payLine(conf, reply.act.app);
+    const p = payLine(conf, reply.act.app, isHi(ctx));
     return { ...reply, ...p, suggestions: ["Change it"] };
   }
   const said = o.said.trim();
   const plainBill = !reply.act && !reply.options?.length && !reply.answer && !reply.ask;
   if (conf && o.textTurn && plainBill && st.stage === "method" && st.turn === turn - 1 && (isAffirm(said) || UPI_WORD.test(said))) {
     st.stage = undefined;
-    const p = payLine(conf);
+    const p = payLine(conf, undefined, isHi(ctx));
     return { ...p, act: { kind: "pay" }, suggestions: ["Change it"] };
   }
   return reply;
@@ -524,7 +561,7 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
     vs.bill = { optionId, turn, conf };
     if (payNow) {
       st.stage = undefined;
-      return { ...payLine(conf, payNow.app), confirmation: conf, act: { kind: "order", optionId, pay: payNow.app ? { app: payNow.app } : {} }, suggestions: ["Change it"] };
+      return { ...payLine(conf, payNow.app, isHi(ctx)), confirmation: conf, act: { kind: "order", optionId, pay: payNow.app ? { app: payNow.app } : {} }, suggestions: ["Change it"] };
     }
     st.stage = "method";
     return { ...methodReply(ctx, conf), act: { kind: "order", optionId } };
@@ -592,4 +629,33 @@ export function money31(ctx: PlanContext, reply: AgentReply, o: Money31): AgentR
   const bills = [...(r.options ?? []).map((c) => c.bill), ...(r.confirmation ? [r.confirmation.bill] : [])];
   if (r.spoken) r = { ...r, spoken: spokenPrices(itemsToTotals(r.spoken, bills, isAllIn(ctx.tools.state))) };
   return r;
+}
+
+// ---------------------------------------------------------------------------
+// The last pass on every reply (integration): one total, and the allergy line once per search
+// ---------------------------------------------------------------------------
+
+const LEFT_OUT_LINE = /\s*Left out anything with [^.]+\./;
+
+/**
+ * Runs on every reply just before it goes out (index.ts), after every shaper: any "₹119 (₹165 all in)" or "₹165 all
+ * in" left by an older path becomes "₹165 in total"; the voice says prices in words. "Left out anything with X." is
+ * said on the first reply of a search (and again when the search or the allergy changes), not on every turn.
+ */
+export function final31(state: object, reply: AgentReply): AgentReply {
+  let text = totalOnly(reply.text).replace(/\bor less all in\b/g, "or less in total");
+  let spoken = reply.spoken !== undefined ? spokenPrices(totalOnly(reply.spoken)) : undefined;
+  const st = ((state as { m31?: S31 }).m31 ??= {});
+  const line = LEFT_OUT_LINE.exec(text)?.[0].trim();
+  if (line) {
+    const req = (state as { lastRequest?: { keywords?: string[]; dishForms?: string[] } }).lastRequest;
+    const key = `${[...(req?.keywords ?? []), ...(req?.dishForms ?? [])].sort().join(",")}|${line}`;
+    if (st.leftOut === key && !reply.confirmation) {
+      text = text.replace(LEFT_OUT_LINE, "").trim();
+      if (spoken) spoken = spoken.replace(LEFT_OUT_LINE, "").trim();
+    } else st.leftOut = key;
+  }
+  const ask = reply.ask && reply.ask.question ? { ...reply.ask, question: totalOnly(reply.ask.question) } : reply.ask;
+  if (text === reply.text && spoken === reply.spoken && ask === reply.ask) return reply;
+  return { ...reply, text, ...(spoken !== undefined ? { spoken } : {}), ...(ask ? { ask } : {}) };
 }

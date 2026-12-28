@@ -15,7 +15,7 @@
 import type { AgentReply, Dish, DishHit, OptionCard } from "@newworld/orders/types";
 import { spokenOf } from "./common23.ts";
 import { formsOf, parseAsk, type Ask } from "./ask.ts";
-import { mainOf } from "./convo.ts";
+import { mainOf, namesDishExactly } from "./convo.ts";
 import { headlineFor, parseRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { isAllIn } from "./guard.ts";
@@ -456,6 +456,13 @@ export function which30(ctx: PlanContext, said: string, ref?: number): { order?:
   const place = /\b(?:first|1st|pehla|pehli|pahla|top)\b/.test(tw) ? 1 : /\b(?:second|2nd|doosra|doosri|dusra|dusri|last|aakhri|akhri|other)\b/.test(tw) ? 2 : undefined;
   let pick: OptionCard | undefined;
   if (hit.length === 1) pick = pair[hit[0]!];
+  // Integration (round 31, Steve): a dish named in full that is not that card ("order the mini veg biryani" when the
+  // pair is Paneer Biryani / Veg Biryani Half) is that dish, found by name elsewhere; not a loose match on "veg".
+  if (pick) {
+    const named = t.filter((x) => !PICK_FILLER.test(x) && !/^(?:would|like|to|wanna|want|need|can|could|you|let|s|lets|just|now|instead|actually)$/.test(x)).join(" ");
+    if (named.split(" ").length >= 2 && !namesDishExactly(named, nameOf(ctx, pick)) && tools.lookupDish(named, { openNow: true, limit: 5 }).some((h) => namesDishExactly(named, h.dish.name))) return undefined;
+  }
+  if (pick) { /* chosen */ }
   else if (!hit.length && place !== undefined && ref === undefined) pick = place === 1 ? pair[0] : pair[1];
   else if (!hit.length && ref !== undefined && (ref === 1 || ref === 2 || ref === -1)) pick = ref === 1 ? pair[0] : pair[1];
   else if (!hit.length && cheaper) pick = pair[1];

@@ -648,6 +648,8 @@ const HOME_HI = "Ghar bhej doon?";
 const MORE = new Set(["Want to hear more?", "Aur bataun?"]);
 /** Round 29's fixed offer and its short forms, anywhere they end a reply. */
 const OLD_OFFER = /\s*(?:Would you like to order (?:it|the [^?]+?|[^?]+?)(?: now)?(?:, or shall I suggest something else)?\?)\s*$/;
+/** Round 30's closer for a choice of cards (integration: rotated with the others). */
+const R30_CLOSE = /\s*Want one of these, or something else\?\s*$/;
 /** Closing questions that may be rotated when said twice in a row. */
 const ROTATABLE = /^(?:Want it\?|Want one of these\??|Want one of these, or something else\?|Does that sound good\?|Want to hear more\?|Shall I get it\?|How does that sound\?|Shall I send it home\?|Would that be okay\?|Kaisa laga\?|Aur bataun\?|Mangwa doon\?|Chalega\?|Ghar bhej doon\?)$/;
 
@@ -738,7 +740,8 @@ export function post31(ctx: PlanContext, reply: AgentReply, o: Post31Opts): Agen
   const s = s31(state);
   const turn = turnOf(state);
   if (s.formTurn === turn && !reply.needs) reply = { ...reply, needs: "recipient" };
-  if (reply.confirmation || reply.act) {
+  // Integration (Liang A): the confirm sentence ("One X, ₹N in total, to your home in Y?") and the bill stand as said.
+  if (reply.confirmation || reply.act || reply.confirm) {
     s.close = undefined;
     return reply;
   }
@@ -764,6 +767,12 @@ export function post31(ctx: PlanContext, reply: AgentReply, o: Post31Opts): Agen
     text = `${rest} ${close}`;
     if (spoken) spoken = OLD_OFFER.test(spoken) ? `${spoken.replace(OLD_OFFER, "").trimEnd()} ${close}` : spoken;
     if (offer?.question && OLD_OFFER.test(` ${offer.question}`)) offer = { ...offer, question: close };
+  } else if (!o.modelWords && R30_CLOSE.test(text) && (reply.options?.length ?? 0) > 1) {
+    // Integration: round 30's "Want one of these, or something else?" takes its turn with the other closers.
+    close = nextClose(state, orderMoment);
+    text = `${text.replace(R30_CLOSE, "").trimEnd()} ${close}`;
+    if (spoken && R30_CLOSE.test(spoken)) spoken = `${spoken.replace(R30_CLOSE, "").trimEnd()} ${close}`;
+    if (offer?.question && R30_CLOSE.test(` ${offer.question}`)) offer = { ...offer, question: close };
   } else if (o.modelWords && offer?.question && OLD_OFFER.test(` ${offer.question}`)) {
     offer = { ...offer, question: nextClose(state, orderMoment) };
   }

@@ -194,7 +194,7 @@ test("f: 'I need some veg options' after the kinds: three cards, the line and th
     assert.equal(x.pick, x.options[0].optionId);
     assert.deepEqual(x.runnerUps, x.options.slice(1).map((o: any) => o.optionId));
     // Round 31 (decision 0028): three cards, two named (the top pick and one other), the total only.
-    assert.match(x.text, /Top pick: .+, ₹\d+ in total\. Also [^.]+\./);
+    assert.match(x.text, /Top pick: .+, ₹\d+ in total(?:\. Also|; also) [^.]+\./);
     // Round 31 (spec §6): never the same closing question twice in a row, so the closer may be rotated.
     assert.match(x.text, /(?:Want one of these, or something else|Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
     const names = x.options.map((c: any) => mainName(M, c).replace(/\s*\([^)]*\)\s*$/, ""));

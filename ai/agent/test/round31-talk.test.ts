@@ -3,7 +3,10 @@
 // filters held), never exact prices. Money words and the confirm sentence are Liang A's and are not asserted here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent, SYSTEM_PROMPT, WRITER_SYSTEM_PROMPT } from "../src/index.ts";
+import { createAgent as createAgent0, SYSTEM_PROMPT, WRITER_SYSTEM_PROMPT } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Integration (Liang A): the yes gets the confirm sentence first (decision 0028); these tests keep testing the bill.
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { PROMPT_VOICE_RULES } from "../src/prompt-rules.ts";
 import { feelSearch, inHurry, isNotNow, isThinking, langOf, partOfSpeech, recipientAdded, rejects, sentencesOf, someoneElse, trim31, upset, vagueStart } from "../src/r31talk.ts";
 import { withSetup } from "../evals/overlay.ts";
