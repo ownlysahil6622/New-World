@@ -20,6 +20,7 @@ import { isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { word } from "./r32words.ts";
+import { noteShown33, pre33 } from "./r33.ts";
 
 // ---------------------------------------------------------------------------
 // State (plain JSON, saved with the conversation)
@@ -91,7 +92,7 @@ export function describeAsk(raw: string): { it: true } | { name: string } | unde
 /** "what else can I try?", "show me other options", "aur kya hai": new options, not a no to the dish on screen. */
 export function whatElse(raw: string): boolean {
   const t = words20(raw).replace(/\b(?:please|pls|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
-  return /^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:what else(?: (?:can|could|should) i (?:try|have|get|eat|order)| is there| do you have| have you got| you got| is good| can you suggest| would you suggest)?|what other options(?: do i have| are there)?|any other (?:options|ideas|dishes)|other options|show (?:me )?(?:other|different) (?:options|ones|dishes)|show (?:me )?others|what are my other options|(?:aur|or) kya (?:hai|milega|try karu|try karun|le sakte hain|options hain)|aur kya kya hai|aur options)$/.test(t);
+  return /^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:what else(?: (?:can|could|should) i (?:try|have|get|eat|order)| is there| do you have| have you got| you got| is good| can you suggest| would you suggest)?|what other options(?: do i have| are there)?|what are (?:the |my |your )?other options|what are (?:the |my )?options|something more|anything more|any more|any other (?:options|ideas|dishes)|other options|show (?:me )?(?:other|different) (?:options|ones|dishes)|show (?:me )?others|what are my other options|(?:aur|or) kya (?:hai|milega|try karu|try karun|le sakte hain|options hain)|aur kya kya hai|aur options)$/.test(t);
 }
 
 /** The dish in a person's words, from the menu only: what it is, its heat, who it serves. */
@@ -173,6 +174,8 @@ const list3 = (xs: string[], or: string) => (xs.length <= 1 ? (xs[0] ?? "") : `$
 export function exploreReply(ctx: PlanContext, meal: string, opts: { fresh?: boolean } = {}): AgentReply | undefined {
   const state = ctx.tools.state;
   const s = s32(state);
+  // Round 33: once dishes were shown, never back to exploring (unless they start over: a new chat).
+  if (s.shown?.length) return undefined;
   const hi = hiOf(state);
   const before = s.explore && s.explore.meal === meal ? s.explore.offered : [];
   const kinds = (BY_MEAL[meal] ?? BY_MEAL.lunch!).filter((k) => !before.includes(k.chip));
@@ -285,6 +288,9 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
       return { rewrite: da.name };
     }
   }
+  // Round 33: buying, choosing and asking about the dishes already shown (r33.ts). Never a new search for those.
+  const p33 = pre33(ctx, said, { billOpen: o.billOpen, focusId: o.focusId });
+  if (p33) return p33;
   if (o.billOpen) return undefined;
 
   // Exploring: the answer to "A wrap, a thali or a rice bowl?".
@@ -393,6 +399,9 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
   // One plain suggestion: its lead line takes the rotating wordings ("[Dish] could work. It's ₹207 in total, rated 4.3.").
   r = suggestLead(ctx, r);
 
+  // Round 33: a taste is said only when the customer said it in this chat (their profile's spice may be a default).
+  r = noUnsaidTaste(ctx, r);
+
   // Waiting: nothing to tap that moves the order on.
   if (r.wait) r = { ...r, suggestions: [] };
 
@@ -405,6 +414,7 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
       names.add(shortName(mainOf(ctx.tools, c)?.name ?? c.headline));
     }
     s.shown = [...shown].slice(-200);
+    noteShown33(state, r.options.slice(0, 3));
     s.shownNames = [...names].slice(-100);
     s.explore = undefined;
   }
@@ -442,4 +452,20 @@ function suggestLead(ctx: PlanContext, r: AgentReply): AgentReply {
   const text = `${line} ${rest}`.trim();
   const spoken = r.spoken ? spokenOf(text) : undefined;
   return { ...r, text, ...(spoken ? { spoken } : {}) };
+}
+
+/** "the heat you like", "a bit milder than you like", "spicier than you usually have": only after they said a spice. */
+const TASTE_CLAUSE = /,?\s*(?:(?:right )?at the heat you like|the heat you like|(?:a bit )?(?:milder|spicier) than you (?:like|usually have)|It's the heat you like\.?|It's (?:a bit )?(?:milder|spicier) than you (?:like|usually have)\.?)/gi;
+const TASTE_CLAIMS = /^(?:Your kind of heat|A bit milder|A bit spicier|Milder than usual|Spicier than usual)$/;
+function noUnsaidTaste(ctx: PlanContext, r: AgentReply): AgentReply {
+  const lr = ctx.tools.state.lastRequest as ParsedRequest | undefined;
+  const said = !!lr?.spice || !!(s24(ctx.tools.state).ask as { spice?: unknown } | undefined)?.spice;
+  if (said) return r;
+  const clean = (x: string) => x.replace(TASTE_CLAUSE, "").replace(/\s+([,.?])/g, "$1").replace(/\s{2,}/g, " ").replace(/^\s*\.\s*/, "").trim();
+  const text = clean(r.text);
+  // On the cards, the heat is said as a plain fact, not as their taste.
+  const options = r.options?.map((c) => (c.reasons?.some((x) => TASTE_CLAIMS.test(x.claim)) ? { ...c, reasons: c.reasons.map((x) => (TASTE_CLAIMS.test(x.claim) ? { ...x, claim: "Spice level" } : x)) } : c));
+  const changed = text !== r.text || options?.some((c, i) => c !== r.options![i]);
+  if (!changed) return r;
+  return { ...r, text, ...(r.spoken ? { spoken: clean(r.spoken) } : {}), ...(options ? { options } : {}) };
 }

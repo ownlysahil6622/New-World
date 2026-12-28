@@ -25,6 +25,7 @@ import type { PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 import { payIntent, voice } from "./voice.ts";
 import { word } from "./r32words.ts";
+import { oneYes } from "./r33.ts";
 
 // ---------------------------------------------------------------------------
 // Prices said naturally
@@ -494,7 +495,8 @@ function payLine(conf: ConfirmationCard, app?: string, hi = false): { text: stri
 function methodReply(ctx: PlanContext, conf: ConfirmationCard): AgentReply {
   const past = ctx.tools.customer.orderHistory.length > 0;
   // The prototype takes UPI only, so every past order was paid by UPI (a fact of the data, not a guess).
-  const text = isHi(ctx) ? (past ? "UPI se pay karein, pichhli baar ki tarah?" : "UPI se pay karein?") : past ? "Pay by UPI, like last time?" : "Pay by UPI?";
+  // Round 33: "Great." first, so the yes is heard (Sahil: "Great. How would you like to pay?"; UPI only for now).
+  const text = isHi(ctx) ? (past ? "Badhiya. UPI se pay karein, pichhli baar ki tarah?" : "Badhiya. UPI se pay karein?") : past ? "Great. Pay by UPI, like last time?" : "Great. Pay by UPI?";
   return { text, spoken: text, confirmation: conf, suggestions: ["Yes", "Change it"] };
 }
 
@@ -635,7 +637,8 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   let focus = liveCard(ctx, o.focus);
   const q = isQuestion31(said);
   const laugh = LAUGH.test(said);
-  const strictYes = !q && !laugh && !BUT.test(said) && yesWords(said);
+  // Round 33: "Yes. Yes. Yes, place it." (repeats, or a few background words after "place it") is one clear yes.
+  const strictYes = (!q && !laugh && !BUT.test(said) && yesWords(said)) || (!laugh && st.stage === "confirm" && oneYes(said));
   // 0. "Which matters more, rating or price?" answered: "price" / "the cheaper one" or "rating" / "the better rated one"
   // shows that one and asks (a yes orders it). A question about them is answered, then the trade-off is asked again.
   const rp = st.rp;

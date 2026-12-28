@@ -225,6 +225,8 @@ export interface Pre31 {
   turnedDown?: string[];
   /** The screen stays as it was (no new cards). */
   keep?: boolean;
+  /** Round 33: this card, straight to the confirm sentence (a dish shown in this chat, named or pointed at). */
+  order?: OptionCard;
 }
 
 export interface Pre31Opts {
@@ -642,6 +644,8 @@ function vagueTurn(ctx: PlanContext, said: string): Pre31 | undefined {
     return { rewrite: `${v.cheap ? "cheap " : ""}${diet}${weight}${base}`.trim() };
   }
   if (!vagueStart(said)) return undefined;
+  // Round 33: once dishes were shown in this chat, a vague line is not a new start (never back to exploring).
+  if ((state as { s32?: { shown?: string[] } }).s32?.shown?.length) return undefined;
   // First question: light or filling; in Hinglish with no diet known, veg or non-veg (spec example 19).
   // Round 32: "zyada mehenga nahi" is kept as a soft limit for the pick (the cheaper ones first).
   const cheap = /\b(?:mehenga|mehnga|mahanga|expensive|costly|pricey|sasta)\b/.test(words20(said));
