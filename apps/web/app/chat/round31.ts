@@ -10,12 +10,11 @@ import type { AgentReply } from "@newworld/orders/types";
  * - `confirm`: this reply is the one-sentence confirm question after a yes ("One Mini Veg Biryani, two thirteen in
  *   total, to your home in Koramangala?"). No bill yet: the bill opens on the reply that carries `confirmation`
  *   (or `act: order`) after the customer says yes to this.
- * - `needs: "recipient"`: the agent asked for another person's address and phone. The screen shows a small form.
+ * - `needs: "recipient"` is no longer read: delivery to someone else is cut this round (Steve, round 31 review).
  * - `wait: true`: the agent said "take your time". The mic does not open again until the customer taps.
  */
 export type Reply31 = AgentReply & {
   confirm?: { optionId: string; qty?: number; totalPaise?: number; to?: string };
-  needs?: "recipient";
   wait?: boolean;
 };
 
@@ -30,14 +29,6 @@ export function isConfirmAsk(r: Reply31): boolean {
   if (r.confirmation) return false;
   if (r.confirm) return true;
   return r.act?.kind === "order" && (endsWithQuestion(r.spoken) || endsWithQuestion(r.text));
-}
-
-/** The agent asked for someone else's delivery details. */
-export function asksRecipient(r: Reply31): boolean {
-  if (r.needs === "recipient") return true;
-  if (r.options?.length || r.confirmation) return false;
-  const t = `${r.text} ${r.spoken ?? ""}`;
-  return /\baddress\b/i.test(t) && /\bphone\b/i.test(t) && /\b(their|his|her|that person'?s|the person'?s|whose)\b/i.test(t);
 }
 
 /** The agent said "take your time": wait for the customer, never open the mic on its own. */
@@ -114,12 +105,33 @@ export function priceWords(n: number): string {
 
 const num = (s: string) => Number(s.replace(/,/g, ""));
 
+const COUNT_WORD = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|a|an|the)$/i;
+
+/**
+ * Counts the way a person says them (round 31 review: the voice read "x2" as "x two"): "Egg Biryani x2" ->
+ * "two Egg Biryani", "2 × Veg Dum Biryani" -> "two Veg Dum Biryani", "Biryani ×2 + Naan x4" -> "two Biryani and four
+ * Naan". A count with no name before it still never says "x": "make it x2" -> "make it two".
+ */
+export function countsSaid(text: string): string {
+  const n = (d: string) => (Number(d) < 100 ? under100(Number(d)) : d);
+  let s = text.replace(/\b(\d{1,2})\s*[×xX]\s+(?=[A-Za-z])/g, (_m, d: string) => `${n(d)} `);
+  // A capitalised dish name right before the count: the count moves in front of it.
+  s = s.replace(/((?:[A-Z][\w'’-]*)(?:\s+[A-Z][\w'’-]*)*)\s*(?:\s[xX]|×)\s?(\d{1,2})\b/g, (_m, name: string, d: string) => {
+    const w = name.split(/\s+/);
+    const lead = w[0] && COUNT_WORD.test(w[0]) && w.length > 1 ? `${w.shift()} ` : "";
+    const said = `${lead}${n(d)} ${w.join(" ")}`.replace(/^(?:one|a|an) (?=[a-z]+(?:-[a-z]+)? [A-Z])/i, "");
+    return /^[A-Z]/.test(lead) ? said.charAt(0).toUpperCase() + said.slice(1) : said;
+  });
+  s = s.replace(/(?:\s[xX]|×)\s?(\d{1,2})\b/g, (_m, d: string) => ` ${n(d)}`);
+  return s.replace(/\s+\+\s+/g, " and ");
+}
+
 /**
  * What the voice actually says for a line: one total, prices in words, no "₹", no "·" or bullets, no "★".
  * "₹119 (₹165 all in) · 30 min" -> "one sixty-five in total, 30 min".
  */
 export function speechOf(text: string): string {
-  let s = oneTotal(text);
+  let s = countsSaid(oneTotal(text));
   s = s.replace(/₹\s?([\d,]+)(?:\.\d+)?/g, (_m, d: string) => priceWords(num(d)));
   s = s.replace(/\b([\d,]+) rupees\b/gi, (_m, d: string) => priceWords(num(d)));
   s = s.replace(/★\s?(\d(?:\.\d)?)/g, "rated $1");
@@ -137,49 +149,61 @@ export function spokenFirst(spoken: string | undefined, line: string): string {
   return speechOf(spoken?.trim() ? spoken : line);
 }
 
-// ---------- Ordering for someone else (spec §5) ----------
+// ---------- Delivery to someone else: cut this round (Steve, round 31 review) ----------
 
-export interface Recipient {
-  name?: string;
-  address: string;
-  phone: string;
-}
-
-/** Device-only storage key. Never sent anywhere: the agent hears only that the details were added. */
+/**
+ * The key the round 31 recipient form used. Delivery to someone else is cut: the form is gone, and anything an earlier
+ * build saved under this key is wiped on load (it used to survive reloads).
+ */
 export const RECIPIENT_KEY = "nw.recipient.v1";
 
-/** Indian mobile, with or without +91 / 0, spaces or dashes. Returns the 10 digits, or null. */
-export function phoneDigits(raw: string): string | null {
-  const d = raw.replace(/[\s()-]/g, "").replace(/^(?:\+?91|0)(?=\d{10}$)/, "");
-  return /^[6-9]\d{9}$/.test(d) ? d : null;
+// ---------- Round 31 review (Carmack): the bill on screen is the bill being talked about ----------
+
+/** The shape of a transcript line these checks need (Chat.tsx's Msg narrows to it). */
+export interface Line31 {
+  id: string;
+  kind: string;
+  /** Agent lines from a reply carry its reply id; lines the screen adds itself (re-price, PIN refusal) do not. */
+  rid?: string;
+  text?: string;
 }
 
-/** The form's check: an address of a few words and a valid phone. Name is optional. */
-export function checkRecipient(r: { name?: string; address: string; phone: string }): { ok: true; value: Recipient } | { ok: false; field: "address" | "phone"; message: string } {
-  const address = r.address.trim().replace(/\s+/g, " ");
-  if (address.length < 8) return { ok: false, field: "address", message: "Add the full address: house, street and area." };
-  const phone = phoneDigits(r.phone);
-  if (!phone) return { ok: false, field: "phone", message: "Add a 10-digit mobile number." };
-  const name = r.name?.trim().replace(/\s+/g, " ").slice(0, 60) || undefined;
-  return { ok: true, value: { ...(name ? { name } : {}), address: address.slice(0, 200), phone } };
+/** Kinds that are an agent answer on screen: anything after the bill means the agent has moved on from it. */
+const ANSWER_KINDS = new Set(["options", "dish", "close", "mention", "restaurants", "confirm"]);
+
+/**
+ * True when the bill is still the agent's latest word: nothing the agent said or showed came after it. Only then is a
+ * spoken "pay" handled on the phone (it opens UPI for that bill). Otherwise ("Swapped… Good to go?", an answer to a
+ * question) "pay" goes to the agent, which knows what is open.
+ */
+export function billIsLatest(list: readonly Line31[], billId: string): boolean {
+  const at = list.findIndex((m) => m.id === billId);
+  if (at < 0) return false;
+  return !list.slice(at + 1).some((m) => (m.kind === "agent" && !!m.rid) || ANSWER_KINDS.has(m.kind));
 }
 
-/** What the customer's turn says to the agent once the form is saved: no address, no phone, only the fact. */
-export function recipientTurn(r: Recipient): string {
-  return r.name ? `I've added ${r.name}'s address and phone.` : "I've added their address and phone.";
+/** The agent's "how to pay" question that comes with the bill: "Pay by UPI?", "Pay by UPI, like last time?", Hindi too. */
+export function asksPayMethod(text: string | undefined): boolean {
+  return !!text && /\?\s*$/.test(text.trim()) && /\b(?:pay(?:ing)? (?:by|with|via) upi|upi se pay)\b/i.test(text);
 }
 
 /**
- * Where the bill says it goes (Steve, round 31): a recipient saved for this order wins over the customer's own area.
- * The address itself is never shown or sent: only that it is saved on this phone.
+ * The line the agent sent with this bill (the reply's own line, right above the card), when it asked how to pay and
+ * nothing the agent said came after the bill.
  */
-export function billDeliverTo(recipient: Pick<Recipient, "name"> | null | undefined, area: string): string {
-  if (!recipient) return `to ${area}`;
-  return `Delivering to ${recipient.name ? `${recipient.name}'s` : "their"} address · saved on this phone`;
+export function billAsksPayMethod(list: readonly Line31[], billId: string): boolean {
+  const at = list.findIndex((m) => m.id === billId);
+  if (at < 1 || !billIsLatest(list, billId)) return false;
+  const line = list[at - 1]!;
+  return line.kind === "agent" && !!line.rid && asksPayMethod(line.text);
 }
 
-/** The line the bubble shows after saving: the area and the last digits, never the whole number. */
-export function recipientSummary(r: Recipient): string {
-  const area = r.address.split(",").map((x) => x.trim()).filter(Boolean).slice(-2).join(", ");
-  return `${r.name ? `${r.name} · ` : ""}${area} · phone ending ${r.phone.slice(-4)}`;
+/**
+ * A bare answer to "Pay by UPI?": yes, haan, "UPI", "yes UPI", "ok". It goes to the agent, which sends the UPI request
+ * (the PIN is still typed). Anything longer, or a question, is left to the usual handling.
+ */
+export function answersPayMethod(text: string): boolean {
+  if (/\?\s*$/.test(text)) return false;
+  const s = text.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.!,।]/g, " ").replace(/\s+/g, " ").trim();
+  return /^(?:(?:yes|yeah|yep|yup|ya|haan|ha|han|ji|haan ji|ok|okay|sure|alright|theek hai|thik hai|correct|right)(?: (?:please|ji))?(?: (?:upi|by upi|with upi|upi please|upi is fine|upi only))?|(?:by |with |use )?upi(?: please| is fine| only)?|go ahead|do it|send it)$/.test(s);
 }

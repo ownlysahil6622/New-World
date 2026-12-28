@@ -1,19 +1,19 @@
 // Round 31 (decision 0028, spec docs/design/0031-voice-agent-spec.md): one total, budgets as totals, speech without
-// symbols, the confirm step after a yes, someone else's details, "take your time". Fixture replies only.
+// symbols, the confirm step after a yes, "take your time"; review fixes (a swapped bill, "Pay by UPI?", no recipient). Fixture replies only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  asksRecipient,
-  billDeliverTo,
+  RECIPIENT_KEY,
+  answersPayMethod,
+  asksPayMethod,
+  billAsksPayMethod,
+  billIsLatest,
   budgetTotal,
-  checkRecipient,
+  countsSaid,
   isConfirmAsk,
   oneTotal,
-  phoneDigits,
   priceWords,
-  recipientSummary,
-  recipientTurn,
   speechOf,
   spokenFirst,
   waitsForCustomer,
@@ -105,38 +105,7 @@ test("Chat: a yes about a tapped card goes to the agent with that card as focus;
   const src = readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
   assert.match(src, /return yesToAgent\(t, hit\.c\.optionId, viaVoice\);/);
   assert.match(src, /send\(\{ type: "text", text: t, focus: \{ optionId \} \}, t\)/);
-  assert.match(src, /\} else if \(confirmAsk\) \{[\s\S]{0,400}\} else if \(reply\.act && actRef\.current/, "a confirm question is checked before the act");
-});
-
-// ---------- Someone else (spec §5) ----------
-
-test("the agent asking for someone else's address and phone shows the form", () => {
-  assert.equal(asksRecipient({ text: "Sure. What's their address and phone number?", needs: "recipient" }), true);
-  assert.equal(asksRecipient({ text: "Happy to send it to them. What's their address and phone number?" }), true);
-  assert.equal(asksRecipient({ text: "Delivering to your home in Koramangala. Does that sound good?" }), false);
-  assert.equal(asksRecipient({ text: "What's your phone?" }), false);
-});
-
-test("their details: address and a 10-digit mobile; name optional; nothing sensitive goes to the agent", () => {
-  // Fake test data only.
-  assert.equal(phoneDigits("+91 98765 43210"), "9876543210");
-  assert.equal(phoneDigits("098765-43210"), "9876543210");
-  assert.equal(phoneDigits("12345"), null);
-  assert.equal(phoneDigits("1234567890"), null, "Indian mobiles start 6-9");
-  const bad = checkRecipient({ address: "MG Rd", phone: "9876543210" });
-  assert.equal(bad.ok, false);
-  assert.equal(!bad.ok && bad.field, "address");
-  const badPhone = checkRecipient({ address: "12 Test Lane, Indiranagar, Bengaluru", phone: "123" });
-  assert.equal(!badPhone.ok && badPhone.field, "phone");
-  const ok = checkRecipient({ name: "  Test   Person ", address: "12 Test Lane, Indiranagar, Bengaluru", phone: "98765 43210" });
-  assert.ok(ok.ok);
-  if (!ok.ok) return;
-  assert.deepEqual(ok.value, { name: "Test Person", address: "12 Test Lane, Indiranagar, Bengaluru", phone: "9876543210" });
-  const said = recipientTurn(ok.value);
-  assert.equal(said, "I've added Test Person's address and phone.");
-  assert.doesNotMatch(said, /Test Lane|Indiranagar|9876|3210/, "never the address or the number");
-  assert.equal(recipientTurn({ address: "12 Test Lane, Indiranagar", phone: "9876543210" }), "I've added their address and phone.");
-  assert.equal(recipientSummary(ok.value), "Test Person · Indiranagar, Bengaluru · phone ending 3210");
+  assert.match(src, /\} else if \(confirmAsk\) \{[\s\S]{0,800}\} else if \(reply\.act && actRef\.current/, "a confirm question is checked before the act");
 });
 
 test("'take your time' waits for the customer", () => {
@@ -154,11 +123,88 @@ test("Steve: 'the second one' goes to the agent like a yes, with that card as fo
   assert.doesNotMatch(block, /choose\(/, "never opens the bill itself");
 });
 
-test("Steve: the bill says where a saved recipient's order goes, never the address itself", () => {
-  assert.equal(billDeliverTo(null, "Koramangala"), "to Koramangala");
-  assert.equal(billDeliverTo({ name: "Test Person" }, "Koramangala"), "Delivering to Test Person's address · saved on this phone");
-  assert.equal(billDeliverTo({}, "Koramangala"), "Delivering to their address · saved on this phone");
-  const src = readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
-  assert.match(src, /state: "paid", payment: res\.payment \}\)\);\s*clearRecipient\(\);/, "cleared after the order");
-  assert.match(src, /name: "thread_start_fresh" \}\);\s*clearRecipient\(\);/, "cleared on Start fresh");
+// ---------- Round 31 review (Carmack) ----------
+
+const chatSrc = () => readFileSync(new URL("../app/chat/Chat.tsx", import.meta.url), "utf8");
+
+// Bill A open with "Pay by UPI?", then "make it the egg biryani instead" -> "Swapped… Good to go?" (a confirm ask).
+const billA = [
+  { id: "m1", kind: "you", text: "yes" },
+  { id: "m2", kind: "agent", rid: "r1", text: "Pay by UPI?" },
+  { id: "m3", kind: "confirm" },
+];
+const swapped = [
+  ...billA,
+  { id: "m4", kind: "you", text: "make it the egg biryani instead" },
+  { id: "m5", kind: "agent", rid: "r2", text: "Swapped. One Egg Biryani Box, ₹234 in total, to your home. Good to go?" },
+];
+
+test("review 1: 'pay' is handled on the phone only while the bill is the agent's latest word", () => {
+  assert.equal(billIsLatest(billA, "m3"), true);
+  assert.equal(billIsLatest([...billA, { id: "m4", kind: "you", text: "pay" }], "m3"), true, "the customer's own words don't count");
+  assert.equal(billIsLatest([...billA, { id: "m4", kind: "agent", text: "Prices can change, so I've priced your bill again." }], "m3"), true, "a line the screen adds itself doesn't count");
+  assert.equal(billIsLatest(swapped, "m3"), false, "after the swap's confirm ask, 'pay' goes to the agent");
+  assert.equal(billIsLatest([...billA, { id: "m4", kind: "agent", rid: "r2", text: "About 30 minutes." }], "m3"), false, "an answer since: the agent's");
+  assert.equal(billIsLatest([...billA, { id: "m4", kind: "options" }], "m3"), false);
+  assert.equal(billIsLatest(billA, "nope"), false);
+});
+
+test("review 1: a confirm ask replaces every unpaid bill: folded for good, never paid, never re-opened", () => {
+  const swap: Reply31 = { text: "Swapped. One Egg Biryani Box, ₹234 in total. Good to go?", confirm: { optionId: "opt_egg", qty: 1, totalPaise: 23400 } };
+  assert.equal(isConfirmAsk(swap), true);
+  const src = chatSrc();
+  assert.match(src, /\} else if \(confirmAsk\) \{[\s\S]{0,600}replaceBills\(\);/, "the confirm ask folds the bills");
+  assert.match(src, /m\.kind === "confirm" && m\.state !== "paid" && !m\.replaced \? \{ \.\.\.m, replaced: true, dismissed: true/);
+  assert.match(src, /if \(m\.kind === "confirm"\) \{\s*\/\/[^\n]*\n\s*if \(m\.replaced\) continue;/, "actContext never sees a replaced bill (local 'pay', the act, the agent's bill context)");
+  assert.match(src, /if \(!m \|\| m\.replaced\) return;\s*track\(\{ type: "tap", name: via === "words"/, "pay() refuses a replaced bill (the old Pay button, Try again)");
+  assert.match(src, /if \(!m \|\| m\.replaced\) return;\s*track\(\{ type: "tap", name: "bill_reopen"/, "and never re-opens it");
+  assert.match(src, /const billLatest = !!billNow && billIsLatest\(list, billNow\.id\);\s*if \(paying && billLatest\)/, "spoken 'pay' is local only while the bill is latest");
+  assert.match(src, /barePay\(r\.text\) && b && billIsLatest\(msgsRef\.current, b\.id\)/);
+  // With no live bill, a pay act from the agent plans nothing: no old bill is ever paid.
+  assert.deepEqual(planAct({ kind: "pay" }, { cards: [], bill: null, now: 0 }), { do: "nothing", why: "no_bill" });
+});
+
+test("review 2: a bare yes after 'Pay by UPI?' answers the agent (it sends the UPI request)", () => {
+  assert.equal(asksPayMethod("Pay by UPI?"), true);
+  assert.equal(asksPayMethod("Pay by UPI, like last time?"), true);
+  assert.equal(asksPayMethod("UPI se pay karein?"), true);
+  assert.equal(asksPayMethod("Good to go?"), false);
+  assert.equal(asksPayMethod("I've sent the request to UPI."), false);
+  assert.equal(billAsksPayMethod(billA, "m3"), true);
+  assert.equal(billAsksPayMethod(swapped, "m3"), false, "only while the bill is latest");
+  assert.equal(billAsksPayMethod([{ id: "a", kind: "agent", rid: "r", text: "Mini Veg Biryani. ₹213 in total." }, { id: "b", kind: "confirm" }], "b"), false);
+  for (const t of ["yes", "Yes.", "haan", "Haan ji", "UPI", "yes, UPI", "ok", "okay please", "by UPI", "go ahead"]) assert.equal(answersPayMethod(t), true, t);
+  for (const t of ["pay", "UPI?", "yes but less spicy", "make it the egg biryani instead", "no"]) assert.equal(answersPayMethod(t), false, t);
+  const src = chatSrc();
+  const at = src.indexOf("answersPayMethod(t) && billAsksPayMethod(list, lastCard.id)");
+  const pulse = src.indexOf("pulse: (c.pulse ?? 0) + 1");
+  assert.ok(at > 0 && pulse > at, "read before the local 'pulse Pay' step");
+  assert.match(src.slice(at, at + 300), /return void sendText\(t\);/);
+});
+
+test("review 3: delivery to someone else is cut: no form, no 'Delivering to …'s address', saved details wiped", () => {
+  assert.equal(RECIPIENT_KEY, "nw.recipient.v1");
+  const src = chatSrc();
+  assert.doesNotMatch(src, /RecipientForm|asksRecipient|saveRecipient|recipientOn/);
+  assert.match(src, /localStorage\.removeItem\(RECIPIENT_KEY\)/, "wiped on open");
+  assert.match(src, /saved\.msgs\.filter\(\(m\) => m\.kind !== "recipient"\)/, "an old form never comes back from a saved transcript");
+  const parts = readFileSync(new URL("../app/chat/parts.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(parts, /Delivering to|billDeliverTo|recipient/);
+  assert.match(parts, /bill__to">to \{card\.deliverTo\.area\}/);
+  const r31 = readFileSync(new URL("../app/chat/round31.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(r31, /Delivering to/);
+});
+
+test("review 4: the voice never reads 'x2': it says 'two'", () => {
+  assert.equal(countsSaid("Egg Biryani Box x2"), "two Egg Biryani Box");
+  assert.equal(countsSaid("Fish Tikka Biryani x2 + Kathal Dum Biryani x2 for 4"), "two Fish Tikka Biryani and two Kathal Dum Biryani for 4");
+  assert.equal(countsSaid("2 × Veg Dum Biryani + 4 × Butter Naan"), "two Veg Dum Biryani and four Butter Naan");
+  assert.equal(countsSaid("Swapped. One Egg Biryani Box x2."), "Swapped. Two Egg Biryani Box.");
+  assert.equal(countsSaid("make it x3"), "make it three");
+  assert.equal(countsSaid("Biryani ×2"), "two Biryani");
+  assert.equal(countsSaid("a box of 4, extra spicy"), "a box of 4, extra spicy", "nothing else changes");
+  for (const s of ["Paneer Tikka x2, ₹480 in total.", "Masala Dosa X2", "2x Masala Dosa", "Dosa ×3 + Idli x2"]) {
+    const out = speechOf(s);
+    assert.doesNotMatch(out, /\d\s*[x×]|[x×]\s?\d/i, out);
+  }
 });

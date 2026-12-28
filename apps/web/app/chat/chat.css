@@ -1430,9 +1430,3 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .testcopy__toast { padding: 12px 16px; }
 .testcopy__text { display: block; width: 100%; min-height: 40vh; margin-top: 12px; padding: 12px; font: 0.75rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; color: var(--nw-ink); user-select: text; -webkit-user-select: text; resize: none; }
 /* Round 31: someone else's delivery details, inline under the agent's line. Kept on this phone only. */
-.rcpt { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 16px; border-radius: var(--nw-r-md); background: var(--nw-bg-2); box-shadow: inset 0 0 0 1px var(--nw-line); }
-.rcpt__f { display: flex; flex-direction: column; gap: 6px; }
-.rcpt__f .well { font-size: 1rem; min-height: 48px; padding: 12px 14px; }
-.rcpt__err { color: var(--nw-allergy-ink); }
-.rcpt .btn--primary { width: 100%; }
-.rcpt--saved { padding: 10px 14px; flex-direction: row; }
