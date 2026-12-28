@@ -56,6 +56,15 @@ export type DishKind =
 export type DishStyle = string;
 export type PizzaCrust = "regular" | "thin" | "cheese_burst" | "pan" | "wood_fired" | "whole_wheat" | "gluten_free";
 export type DishSize = "regular" | "medium" | "large";
+/**
+ * Round 30 (additive): what a dish is made from, its main base, grain and ingredients (closed list).
+ * lentil = all pulses (dal, moong, chana, besan, urad, rajma); millet = ragi, jowar, bajra and the small millets;
+ * rice includes poha (flattened rice); wheat includes rava, maida and atta. Derived by
+ * services/orders/src/menu-gen/made-from.ts; "breakfast without wheat or rice" filters on it.
+ */
+export type MadeFrom =
+  | "wheat" | "rice" | "millet" | "oats" | "lentil" | "corn" | "potato" | "quinoa" | "sabudana"
+  | "fruit" | "vegetable" | "paneer" | "dairy" | "egg" | "chicken" | "mutton" | "fish" | "seafood" | "nuts" | "other";
 
 /** Round 22 (additive): optional fields on a dish. */
 export interface DishVariantFields {
@@ -66,6 +75,11 @@ export interface DishVariantFields {
   size?: DishSize;
   /** Cakes and cheesecakes: weight in grams (500, 1000 ...). `serves` stays the source of truth for people. */
   weightG?: number;
+  /**
+   * Round 30: main base, grain and ingredients, in MadeFrom order, never empty. Every dish in the seed and
+   * the generated menu has it (optional in the type so older seeds still load). A wheat dish declares gluten.
+   */
+  madeFrom?: MadeFrom[];
 }
 
 export type ISODateTime = string; // e.g. "2026-12-23T19:30:00.000Z"

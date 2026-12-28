@@ -7,6 +7,9 @@
 //   - a bigger portion (more people) of the same dish always costs more
 //   - a combo costs less than its parts bought separately in the same kitchen (where every part is on the menu)
 //   - singles inside [floor, ceiling]; prices end in 9 from ₹49 up
+// Round 30: the additive round-30 changes (madeFrom, the breakfast / high_fibre tags, gluten on wheat dishes)
+// are not price changes and are set aside before rule 1; the round-30 breakfast dishes are checked as new
+// dishes (no before), so only the bracket rules apply to them.
 // Exit 1 when a rule breaks.
 import { execFileSync } from "node:child_process";
 import type { SeedDish, SeedRestaurantsFile } from "../../src/types.ts";
@@ -31,13 +34,23 @@ for (let i = 0; i < base.restaurants.length; i++) {
   if (r.id !== o.id || r.dishes.length !== o.dishes.length) throw new Error(`kitchen ${r.id} changed shape`);
   const k: K = { rid: r.id, baseCount: r.dishes.length, dishes: r.dishes.map((d, j) => ({ before: o.dishes[j]!, after: d })) };
   for (const g of detail.get(r.id)?.dishes ?? []) k.dishes.push({ before: g.raw, after: g.seed });
+  for (const b of detail.get(r.id)?.breakfast ?? []) k.dishes.push({ before: b, after: b });
   kitchens.push(k);
+}
+
+/** `after` without what round 30 added on top of `before` (madeFrom, breakfast / high_fibre tags, gluten). */
+function withoutRound30(after: SeedDish, before: SeedDish): SeedDish {
+  const { madeFrom: _m, ...rest } = after;
+  const tags = after.tags.filter((t) => before.tags.includes(t) || (t !== "breakfast" && t !== "high_fibre"));
+  const allergens = after.allergens.filter((a) => a !== "gluten" || before.allergens.includes("gluten"));
+  const { madeFrom: _bm, ...b } = before;
+  return { ...rest, ...(Object.keys(b).includes("madeFrom") ? {} : {}), tags, allergens } as SeedDish;
 }
 
 // 1. Only price and kind "other" changed.
 for (const k of kitchens)
   for (const { before, after } of k.dishes) {
-    const a = { ...after, priceRupees: 0, kind: undefined }, b = { ...before, priceRupees: 0, kind: undefined };
+    const a = { ...withoutRound30(after, before), priceRupees: 0, kind: undefined }, b = { ...before, madeFrom: undefined, priceRupees: 0, kind: undefined };
     if (JSON.stringify(a) !== JSON.stringify(b)) fail(`${after.id}: a field other than price/kind changed`);
     // Kind "other" may move; so may a wrong kind on a bread (round 29b: "Tandoori Roti" kind kebab -> bread).
     if (after.kind !== before.kind && before.kind !== "other" && !(after.course === "bread" && after.kind === "bread"))
