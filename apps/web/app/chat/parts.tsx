@@ -1,7 +1,6 @@
 "use client";
 // Presentational pieces in the Ember look (docs/design/2030-visual-direction.md §8).
 // Behaviour rules: docs/design/2030-spec.md §5–6.
-import { billDeliverTo } from "./round31";
 import { mergeLines } from "./mergelines";
 import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -103,10 +102,7 @@ export function BillSheet({
   onChange,
   onRefresh,
   onClose,
-  recipient,
 }: {
-  /** Round 31: someone else's details saved on this phone for this order (only the name is passed here). */
-  recipient?: { name?: string } | null;
   /** Round 20: the conversation strip (SheetVoice) at the top: the assistant is still there while the bill is open. */
   voice?: ReactNode;
   card: ConfirmationCard;
@@ -152,7 +148,7 @@ export function BillSheet({
             {card.restaurant.name} · {etaRange(card.eta)}
           </p>
           <p className="t-hero num bill__total">{rupees(total)}</p>
-          <p className="t-caption ink2 bill__to">{billDeliverTo(recipient, card.deliverTo.area)}</p>
+          <p className="t-caption ink2 bill__to">to {card.deliverTo.area}</p>
           {diff !== 0 && (
             <p className="t-caption ink3 num">
               {rupees(Math.abs(diff))} {diff > 0 ? "more" : "less"} than last time

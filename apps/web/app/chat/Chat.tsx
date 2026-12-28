@@ -19,8 +19,7 @@ import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, plan
 import { otherPicksLabel, showMoreLabel } from "./counts";
 import { GREETING_ASK, greeting, greetingHello } from "./greeting";
 import { shownCount, tappedTarget } from "./threecards";
-import { RECIPIENT_KEY, asksRecipient, budgetTotal, isConfirmAsk, oneTotal, recipientSummary, recipientTurn, speechOf, spokenFirst, waitsForCustomer, type Recipient, type Reply31 } from "./round31";
-import { RecipientForm } from "./recipient";
+import { RECIPIENT_KEY, answersPayMethod, billAsksPayMethod, billIsLatest, budgetTotal, isConfirmAsk, oneTotal, speechOf, spokenFirst, waitsForCustomer, type Reply31 } from "./round31";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -160,6 +159,11 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       requoting?: boolean;
       /** The bill sheet was closed without ordering: it shows as one line until tapped. */
       dismissed?: boolean;
+      /**
+       * Round 31 review (Carmack): the agent asked to confirm a different order ("Swapped… Good to go?"). This bill is
+       * over: folded for good, never paid, never re-opened, never the open bill for "pay" or the agent.
+       */
+      replaced?: boolean;
     }
   | {
       /** Round 12 §4.6: the dish an answer was about, as a card you can act on. */
@@ -178,9 +182,8 @@ type Msg = { id: string; at: string; chips?: Chip[]; /** Round 16: the chips are
       cards: RestaurantCard[];
     }
   | {
-      /** Round 31 (spec §5): the agent asked for someone else's address and phone. The details live on this phone only. */
+      /** Round 31: a cut form (delivery to someone else). Only in transcripts saved by that build; dropped on restore. */
       kind: "recipient";
-      /** Set once saved: "Asha · Indiranagar, Bengaluru · phone ending 3210". */
       saved?: string;
     }
   | {
@@ -604,7 +607,8 @@ export default function Chat() {
       const saved = JSON.parse(localStorage.getItem(UI_KEY) ?? "null") as SavedUi | null;
       if (!saved || saved.customerId !== customerId.current || !saved.msgs?.length) return false;
       // Anything mid-flight when the page died settles back to a tappable state.
-      const list = saved.msgs.map((m): Msg => {
+      // Round 31 review: delivery to someone else is cut; its form never comes back from an older transcript.
+      const list = saved.msgs.filter((m) => m.kind !== "recipient").map((m): Msg => {
         if (m.kind === "you" && m.state === "sending") return { ...m, state: "failed" };
         // A bill from an earlier visit never opens itself: it stays folded ("Tap to open"),
         // and opening it re-prices the lines before Pay is live. Only a bill tapped this session opens the sheet.
@@ -1083,6 +1087,16 @@ export default function Chat() {
     if (m) return void pay(msgId, app, "words");
     if (tries < 40) setTimeout(() => payWhenShown(msgId, app, tries + 1), 50);
   };
+  /** Round 31 review: every unpaid bill on screen is over (the agent is confirming a different order). */
+  function replaceBills() {
+    if (sheet?.type === "upi") return;
+    setMsgs((prev) =>
+      prev.some((m) => m.kind === "confirm" && m.state !== "paid" && !m.replaced)
+        ? prev.map((m) => (m.kind === "confirm" && m.state !== "paid" && !m.replaced ? { ...m, replaced: true, dismissed: true, expanded: false, pulse: undefined, requoting: false } : m))
+        : prev,
+    );
+    msgsRef.current = msgsRef.current.map((m) => (m.kind === "confirm" && m.state !== "paid" ? { ...m, replaced: true, dismissed: true, expanded: false } : m));
+  }
   /** The cards and the newest unpaid bill, as the act sees them (fresh from msgsRef, never a stale closure). */
   function actContext(): { cards: ActCard[]; bill: ActBill | null; now: number } {
     const list = msgsRef.current;
@@ -1093,6 +1107,8 @@ export default function Chat() {
     for (let i = list.length - 1; i >= 0; i--) {
       const m = list[i]!;
       if (m.kind === "confirm") {
+        // Round 31 review: a bill the agent moved on from ("Swapped… Good to go?") is never the open bill.
+        if (m.replaced) continue;
         if (!seenBill) {
           seenBill = true;
           if (m.state !== "paid") bill = { id: m.id, state: m.state, open: !m.dismissed && (!!m.expanded || !later), requoting: m.requoting, confirmByMs: Date.parse(m.card.confirmBy) };
@@ -1349,6 +1365,9 @@ export default function Chat() {
       } else if (confirmAsk) {
         // Round 31 (spec §3.5): after a yes the agent asks one confirm sentence. Follow it: no bill until the reply
         // that carries it. Said in the agent's words (spoken first).
+        // Round 31 review (Carmack): a confirm ask means any bill on screen is no longer the order ("make it the egg
+        // biryani instead"). Every unpaid bill folds for good: its Pay is gone, and "pay" cannot reach it.
+        replaceBills();
         if (spokeToUs) sayRef.current(spokenFirst(reply.spoken, lineText || words));
       } else if (reply.act && actRef.current(reply, spokeToUs)) {
         // Round 19: the act took over the voice line (said when the bill opens, or replaced by the re-price line).
@@ -1384,15 +1403,11 @@ export default function Chat() {
           if (offer?.question && !hasSentence(lineText, offer.question)) host.offerQ = offer.question;
         }
       }
-      // Round 31 (spec §5): ordering for someone else: their address and phone in a small form, kept on this phone.
-      const askRecipient = asksRecipient(r31);
-      if (askRecipient) out.push({ kind: "recipient" });
       push(...out);
       // Round 31: "Take your time" (spec §5) waits for the customer; a form to fill waits for their thumbs. The line
       // still finishes; the mic opens again only on a tap.
       if (convoLive.current.convo && !convoLive.current.paused) {
-        if (askRecipient) pauseConvo("Fill in their details, then tap the orb to talk", true);
-        else if (waitsForCustomer(r31)) pauseConvo("Take your time. Tap the orb when you're ready", true);
+        if (waitsForCustomer(r31)) pauseConvo("Take your time. Tap the orb when you're ready", true);
       }
       // Round 24: the offered card wears the pick state (the newest answer holding it); every other answer drops it.
       setMsgs((prev) => {
@@ -1541,45 +1556,15 @@ export default function Chat() {
     if (t) void send({ type: "text", text: t }, t);
   }, [send]);
 
-  // ---------- Round 31: ordering for someone else (spec §5) ----------
-  /** Steve (round 31): the bill says "Delivering to {name}'s address" while a recipient is saved for this order. */
-  const [recipientOn, setRecipientOn] = useState<{ name?: string } | null>(null);
+  // ---------- Round 31 review: delivery to someone else is cut (Steve) ----------
+  // Anything the earlier build saved on this phone (it survived reloads) is wiped on open.
   useEffect(() => {
-    const r = savedRecipient();
-    if (r) setRecipientOn({ name: r.name });
-    // read once on open
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  /** After the order is paid, or on Start fresh: their details leave this phone. */
-  function clearRecipient() {
     try {
       localStorage.removeItem(RECIPIENT_KEY);
     } catch {
-      /* ignore */
+      /* private mode: nothing saved */
     }
-    setRecipientOn(null);
-  }
-  /** Their details from an earlier order on this phone, to start the form from. */
-  function savedRecipient(): Recipient | null {
-    try {
-      const r = JSON.parse(localStorage.getItem(RECIPIENT_KEY) ?? "null") as Recipient | null;
-      return r && typeof r.address === "string" && typeof r.phone === "string" ? r : null;
-    } catch {
-      return null;
-    }
-  }
-  /** Saved on this phone only. The agent hears that the details were added, never the address or the number. */
-  function saveRecipient(msgId: string, r: Recipient) {
-    try {
-      localStorage.setItem(RECIPIENT_KEY, JSON.stringify(r));
-    } catch {
-      /* private mode: kept for this turn only */
-    }
-    track({ type: "tap", name: "recipient_saved" });
-    setRecipientOn({ name: r.name });
-    patch(msgId, "recipient", () => ({ saved: recipientSummary(r) }));
-    sendText(recipientTurn(r));
-  }
+  }, []);
 
   const retry = useCallback(() => {
     const f = lastFailed.current;
@@ -2071,7 +2056,6 @@ export default function Chat() {
   /** ✕ on the anchor: the thread ends here; older turns dim; Undo within 5 s brings it all back. */
   function startFresh() {
     track({ type: "tap", name: "thread_start_fresh" });
-    clearRecipient();
     setSheet(null);
     const id = mid();
     setFresh({ key: Date.now(), thread, focus, pastBefore, msgId: id });
@@ -2179,7 +2163,8 @@ export default function Chat() {
 
   async function pay(msgId: string, app?: UpiApp, via: "tap" | "words" = "tap") {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
-    if (!m) return;
+    // Round 31 review: a replaced bill is never paid, by tap, words, act or "Try again".
+    if (!m || m.replaced) return;
     track({ type: "tap", name: via === "words" ? "pay_by_words" : "pay", detail: `${m.card.restaurant.name} ${rupees(m.card.bill.grandTotalPaise)}${app ? ` app ${app}` : ""}` });
     if (Date.parse(m.card.confirmBy) < Date.now()) return patch(msgId, "confirm", () => ({ state: "expired" }));
     if (m.payment?.status === "pending") {
@@ -2218,7 +2203,7 @@ export default function Chat() {
   /** A collapsed bill opened again: price the same lines afresh before Pay is live (fix 3). */
   async function reopenBill(msgId: string) {
     const m = msgsRef.current.find((x): x is Extract<Msg, { kind: "confirm" }> => x.id === msgId && x.kind === "confirm");
-    if (!m) return;
+    if (!m || m.replaced) return;
     track({ type: "tap", name: "bill_reopen", detail: m.card.restaurant.name });
     if (m.state === "paid") return patch(msgId, "confirm", () => ({ expanded: true }));
     patch(msgId, "confirm", () => ({ expanded: true, requoting: true, dismissed: false }));
@@ -2403,7 +2388,6 @@ export default function Chat() {
         });
         if (cm?.source === "explore") setCart(null);
         patch(msgId, "confirm", () => ({ state: "paid", payment: res.payment }));
-        clearRecipient();
         tracked.current.set(res.order.id, { group: -1, delivered: false });
         applyOrder(res.order);
         setActiveOrders((a) => (a.includes(res.order.id) ? a : [...a, res.order.id]));
@@ -2580,7 +2564,11 @@ export default function Chat() {
     // Round 19: "pay", "pay with app A", "use B" while a bill is open does what the Pay tap does, at once.
     // A folded or stale bill is priced again first; with no bill at all the words go to the agent.
     const paying = payIntent(t);
-    if (paying) {
+    const billNow = actContext().bill;
+    // Round 31 review (Carmack): only while the bill is the agent's latest word. After a question or any other
+    // answer ("Swapped… Good to go?"), "pay" is the agent's to answer: it knows what is open.
+    const billLatest = !!billNow && billIsLatest(list, billNow.id);
+    if (paying && billLatest) {
       const plan = planAct({ kind: "pay", app: paying.app }, actContext());
       if (plan.do === "pay" || plan.do === "reopen") {
         push({ kind: "you", text: t, state: "sent" });
@@ -2621,7 +2609,15 @@ export default function Chat() {
       return void askDish(t, { key, focus, viaVoice, via: viaVoice ? "voice" : "typed" });
     }
 
-    if (lastCard?.kind === "confirm" && lastCard.state === "default" && yes) {
+    // Round 31 review: "yes" / "haan" / "UPI" after the agent's "Pay by UPI?" answers the agent (it sends the UPI
+    // request; the PIN is still typed). That line comes just above the bill, so it is read here, not as a card ask.
+    if (lastCard?.kind === "confirm" && lastCard.state === "default" && !lastCard.dismissed && !lastCard.replaced && answersPayMethod(t) && billAsksPayMethod(list, lastCard.id)) {
+      voice.clear();
+      if (viaVoice) setVoiceTurn(true);
+      byVoiceNext.current = viaVoice;
+      return void sendText(t);
+    }
+    if (lastCard?.kind === "confirm" && lastCard.state === "default" && !lastCard.replaced && yes) {
       // Spoken yes on the confirmation card: pulse Pay once. Payment is always a tap.
       push({ kind: "you", text: t, state: "sent" });
       if (lastCard.dismissed) {
@@ -2709,7 +2705,8 @@ export default function Chat() {
     if (r.offline) return setPending({ text: r.text, why: "offline", tries: 0 });
     // Round 30 (Sahil): a short "Pay." often comes back with low confidence. With a bill open it is never asked
     // back ("Did you say…?"): it only opens the UPI sheet, and the PIN is still typed.
-    if (barePay(r.text) && actContext().bill) return handleWords(r.text, true);
+    const b = actContext().bill;
+    if (barePay(r.text) && b && billIsLatest(msgsRef.current, b.id)) return handleWords(r.text, true);
     if (r.confidence !== undefined && r.confidence < LOW_CONFIDENCE) {
       lowTries.current += 1;
       return setPending({ text: r.text, why: "low", tries: lowTries.current });
@@ -3167,9 +3164,7 @@ export default function Chat() {
             <div key={m.id} className="turn" data-mid={m.id} data-kind={m.kind} data-past={i < pastIdx || undefined}>
               {answerHere ? (
                 renderAnswer(m as OptionsMsg, i)
-              ) : m.kind === "recipient" ? (
-                <RecipientForm saved={m.saved} busy={busy} initial={savedRecipient()} onSave={(r) => saveRecipient(m.id, r)} />
-              ) : m.kind === "restaurants" ? (
+              ) : m.kind === "recipient" ? null : m.kind === "restaurants" ? (
                 <>
                   <RestaurantList
                     cards={m.cards}
@@ -3393,7 +3388,6 @@ export default function Chat() {
       {bill && (
         <BillSheet
           card={bill.card}
-          recipient={recipientOn}
           state={bill.state}
           previousTotalPaise={bill.previousTotalPaise}
           comparePaise={bill.comparePaise}
@@ -3877,6 +3871,13 @@ function MessageBody({
           <p className="folded folded--paid">
             <span className="t-label num">{total === 0 ? "Paid with your credit" : `Paid ${rupees(total)}`} · {m.card.restaurant.name}</span>
             <span className="t-caption ink3">Test payment · no real money moved</span>
+          </p>
+        );
+      // Round 31 review: the agent moved on to a different order. A quiet line, never a button: it cannot be paid.
+      if (m.replaced)
+        return (
+          <p className="folded folded--quiet t-caption ink3 num">
+            Changed: {m.card.restaurant.name} · {rupees(total)} · not ordered
           </p>
         );
       if (isBill)
