@@ -128,14 +128,16 @@ test("example 4: in a hurry: 'Quick one, then. Veg or non-veg?', then a pick ins
 
 test("example 6: vague: two either-or questions at most, then one clear suggestion", async () => {
   const { out } = await E.chat("cus_demo2", "I'm hungry but I don't know what to eat", "properly filling", "rice", "yes");
-  assert.equal(out[0].text, "Something light, or properly filling?");
+  assert.match(out[0].text, /^(?:Something light, or a proper meal|Light, or something filling|A light bite, or a full meal)\?$/);
   assert.equal(out[1].text, "Filling it is. Rice, or something with bread?");
   assert.ok(out[2].options?.length && out[2].pick, out[2].text);
   talkOk(out[2]);
   assert.ok(out[3].confirmation, out[3].text);
   // A meal named keeps round 30's kinds of food.
   const { out: m } = await E.chat("cus_demo2", "I'm hungry, what's good for dinner?");
-  assert.match(m[0].text, /^For dinner there's /);
+  // Round 32: exploring, two or three kinds of food and no dishes.
+  assert.match(m[0].text, /^(?:Dinner, nice\. |For dinner, maybe |Dinner it is\. )/);
+  assert.ok(!m[0].options?.length, "no dishes while exploring");
 });
 
 test("example 7: 'let me think' is 'Take your time.' with no new card; wait for the web; the pick still orders", async () => {
@@ -188,7 +190,8 @@ test("example 15: the menu lacks the detail: never a guess", async () => {
 
 test("example 16: 'two hundred four plus' is under 200 and 4+, never 204; only the missing part is asked", async () => {
   const { out, state } = await E.chat("cus_demo2", "I want the... under two hundred four plus", "paneer burger");
-  assert.equal(out[0].text, "Under 200, rated 4 or more, got it. Which dish was that?");
+  // Round 32: what was caught, then one simple question (the confused wordings, in turn).
+  assert.match(out[0].text, /^(?:I got under 200, rated 4 or more\. Which dish did you want|Under 200, rated 4 or more, got it\. Which dish was that|I caught under 200, rated 4 or more\. What dish should I look for)\?$/);
   assert.equal(state.s24.ask.maxTotalPaise, 20000);
   assert.equal(state.s24.ask.minRating, 4);
   assert.ok(out[1].options?.length);

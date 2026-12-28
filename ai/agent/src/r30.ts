@@ -12,6 +12,7 @@
 //      these, or something else?"
 //   g  "The closest" only when something asked for is really missing.
 // Every card here comes from the guarded search (diet and allergens always applied) and a real quote.
+import { exploreReply } from "./r32.ts";
 import type { AgentReply, Dish, DishHit, OptionCard } from "@newworld/orders/types";
 import { spokenOf } from "./common23.ts";
 import { formsOf, parseAsk, type Ask } from "./ask.ts";
@@ -256,6 +257,16 @@ const and = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -
 
 /** e: "For breakfast there's dosa, idli and vada, poha and upma, parathas and omelettes. What sounds good?" + chips. */
 export function kindsReply(ctx: PlanContext, raw: string, meal: Meal): Pre30 | undefined {
+  // Round 32 (decision 0029): exploring offers two or three kinds of food and no dishes ("Lunch, nice. A wrap, a thali
+  // or a rice bowl?"). The meal holds for the next ask.
+  const ex = exploreReply(ctx, meal);
+  if (ex) {
+    const req0 = parseRequest(raw, ctx.tools.customer.tasteProfile.spiceLevel);
+    ctx.tools.state.lastRequest = { ...req0, kind: "order", ...(meal === "breakfast" || meal === "lunch" || meal === "dinner" ? { meal } : {}) } as ParsedRequest;
+    ctx.tools.state.lastOptionIds = [];
+    s30(ctx).kindsTurn = s24(ctx.tools.state).turn ?? 0;
+    return { reply: ex, kinds: true };
+  }
   const hits = openDishes(ctx, meal);
   if (hits.length < 3) return undefined;
   const fams = meal === "breakfast" ? BREAKFAST.map((f) => ({ ...f, n: hits.filter((h) => f.re.test(h.dish.name)).length })) : KINDS.map((f) => ({ ...f, n: hits.filter((h) => !!h.dish.kind && f.kinds.includes(h.dish.kind)).length }));

@@ -161,7 +161,7 @@ test("more of the same, a counted list with ratings, and yes to 'the other 4'", 
 test("open start: the either-or, two questions at most, then a pick; a food said gives the normal answer", async () => {
   const { say, main } = await talk();
   const v = await say("What should I eat today?");
-  assert.match(v.text, /^Something light, or properly filling\?$/);
+  assert.match(v.text, /^(?:Something light, or a proper meal|Light, or something filling|A light bite, or a full meal)\?$/);
   const w = await say("filling");
   assert.match(w.text, /Rice, or something with bread\?$/);
   const x = await say("rice");

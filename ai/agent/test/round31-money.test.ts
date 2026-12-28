@@ -113,7 +113,8 @@ test("yes -> one confirm sentence (no bill); yes -> bill and 'Pay by UPI'; UPI -
   const h = hero(r1);
   assert.ok(h && h.bill.grandTotalPaise <= 20000, r1.text);
   const c = await say("yes");
-  assert.match(c.text, /^One .+, ₹[\d,]+ in total, to your home in \w+\?$/, c.text);
+  // Round 32 (decision 0029): Sahil's confirm wordings, the full total and the address, then one question.
+  assert.match(c.text, /^(?:One .+, ₹[\d,]+ in total, to your home in \w+\. (?:Shall I place it|Shall I go ahead)|So that's one .+ for ₹[\d,]+, to your home in \w+\. Good to go)\?$/, c.text);
   assert.equal(c.confirmation, undefined);
   assert.equal(c.act, undefined);
   assert.deepEqual({ optionId: c.confirm.optionId, qty: c.confirm.qty, totalPaise: c.confirm.totalPaise }, { optionId: h.optionId, qty: 1, totalPaise: h.bill.grandTotalPaise });

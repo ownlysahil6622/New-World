@@ -447,7 +447,9 @@ async function spec31Check(c: JourneyCase, replies: AgentReply[], byTurn: AgentR
     if (!q) bad.push("no confirm question before the bill");
     else {
       if (q.confirmation || q.act) bad.push("the confirm question carried the bill");
-      if (!/, ₹[\d,]+ in total(?:, ₹[\d,]+ over your ₹[\d,]+(?: for the food)?)?, to [^.?]+(?:\?|\. Good to go\?)$/.test(q.text)) bad.push(`confirm is not one sentence with total and address: ${q.text}`);
+      // Round 32 (decision 0029): Sahil's confirm wordings ("One X, ₹N in total, to Y. Shall I place it?", "So that's one
+      // X for ₹N, to Y. Good to go?"): the full total and the address, then one short question.
+      if (!/(?:, ₹[\d,]+ in total| for ₹[\d,]+)(?:, ₹[\d,]+ over your ₹[\d,]+(?: for the food)?)?, to [^.?]+(?:\?|\. (?:Good to go|Shall I place it|Shall I go ahead)\?)$/.test(q.text)) bad.push(`confirm is not the total and address and one question: ${q.text}`);
       if (last.confirmation && q.confirm!.totalPaise !== last.confirmation.bill.grandTotalPaise) bad.push("the confirmed total is not the bill's");
       if (s.swapped && !/^Swapped\. /.test(q.text)) bad.push(`no "Swapped." on the switch: ${q.text}`);
     }

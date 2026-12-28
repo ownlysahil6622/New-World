@@ -24,6 +24,7 @@ import { someoneElse } from "./r31talk.ts";
 import type { PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 import { payIntent, voice } from "./voice.ts";
+import { word } from "./r32words.ts";
 
 // ---------------------------------------------------------------------------
 // Prices said naturally
@@ -211,7 +212,12 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
   const food = isAllIn(ctx.tools.state) ? "" : " for the food";
   const overSay = (f: (p: number) => string) => (over >= 100 ? `, ${f(over)} over your ${f(cap!)}${food}` : "");
   const hi = isHi(ctx);
+  // Round 32 (decision 0029): the confirm sentence in turn, never the same twice in a row; always the full total and
+  // the address. One wording is chosen for the turn, then said with "₹207" on screen and "two oh seven" by voice.
+  const lower1 = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+  const tpl = to && !swapped ? word(ctx.tools.state, "confirm", hi, { what: lower1(what), whatHi: lower1(orderWordsHi(conf.lines)), total: "\u0001", over: "\u0002", overHi: "\u0002", to, toHi: toHi(to) }) : undefined;
   const say = (p: string, f: (p: number) => string) => {
+    if (tpl) return tpl.replace("\u0001", p).replace("\u0002", hi ? (over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : "") : overSay(f));
     if (hi) {
       const head = `${orderWordsHi(conf.lines)}, ${p} total${over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : ""}`;
       return to ? (swapped ? `Badal diya. ${head}, ${toHi(to)}. Theek hai?` : `${head}, ${toHi(to)}. Bhej doon?`) : `${swapped ? "Badal diya. " : ""}${head}. Kahan bhejna hai?`;

@@ -164,7 +164,8 @@ test("c review (Carmack): 'no pay' and 'pay?' never pay; 'no, let's pay' still d
 
 test("e: 'suggest me good thing for breakfast': the kinds of breakfast on the menu, with chips, no cards", async () => {
   const r = await M.chat("cus_demo2", "Hi, suggest me good thing for breakfast");
-  assert.match(r[0].text, /^For breakfast there's .+\. What sounds good\?$/);
+  // Round 32: exploring, two or three kinds of breakfast on the menu, no dishes.
+  assert.match(r[0].text, /^(?:Breakfast, nice\. |For breakfast, maybe |Breakfast it is\. ).+\?$/);
   assert.ok(!r[0].options?.length);
   assert.ok(r[0].ask.options.length >= 2);
   assert.deepEqual(r[0].suggestions, r[0].ask.options.map((o: any) => o.label));
@@ -173,7 +174,7 @@ test("e: 'suggest me good thing for breakfast': the kinds of breakfast on the me
 
 test("e: a veg customer never hears omelettes", async () => {
   const r = await M.chat("cus_demo", "what should I eat for breakfast?");
-  assert.match(r[0].text, /^For breakfast there's/);
+  assert.match(r[0].text, /^(?:Breakfast, nice\. |For breakfast, maybe |Breakfast it is\. ).+\?$/);
   assert.doesNotMatch(r[0].text, /omelette|egg/i);
 });
 
