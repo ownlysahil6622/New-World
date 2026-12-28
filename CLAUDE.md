@@ -38,11 +38,10 @@ Record the decision in `docs/decisions/`.
 | `sundar-pichai` | Product lead | Roadmap, priorities, launch metrics | Steve |
 | `jony-ive` | Design lead | User flows, interface, design system | Steve |
 | `john-carmack` | Engineering lead | Architecture, speed, quality, releases | Steve |
-| `sam-altman` | AI lead | Ordering assistant and recommendations | Steve |
 | `julie-zhuo` | Research and testing | Weekly customer tests, usage insights | Sundar |
 | `werner-vogels` | Backend and APIs | Login, menus, cart, payments, tracking, privacy | Carmack |
 | `guillermo-rauch` | App front end | Every screen the customer touches | Carmack |
-| `liang-wenfeng` | AI engineer | Fast, low-cost models inside the app | Sam |
+| `liang-wenfeng` | AI engineer | Ordering assistant, recommendations, fast low-cost models | Steve |
 
 ### How to run the team
 
@@ -56,6 +55,18 @@ Record the decision in `docs/decisions/`.
 - Run independent work in parallel (for example design and backend at the same time).
 - When leads disagree, get each view in writing, then decide yourself.
 - Check results yourself before telling Sahil something is done.
+
+### Checks: match them to the size of the change (decision 0026)
+
+- **Small fix** (a wording, one rule, one bug; no change to money, ordering or safety):
+  one builder, then one Carmack review. Run typecheck, the unit tests for the touched
+  area, and only the eval sets that cover it, in the mode it touches. No second review
+  unless the first finds a blocker.
+- **Big or risky change** (several fixes at once, prices or the menu, the bill, payment,
+  allergies, what counts as a "yes", privacy): the full chain as before, with every test
+  and every eval set in both modes, and a second review after fixes.
+- Any change to the assistant also runs the safety set and the false-yes set; they are fast.
+- Every change that goes live still gets the secret scan and a quick check on the live site.
 
 ## Where things live
 
