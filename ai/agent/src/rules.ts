@@ -807,7 +807,7 @@ function dishText(h: DishHit): string {
  */
 export function askTags(ask: Ask | undefined): string[] {
   if (!ask) return [];
-  const t = (ask.tags ?? []).filter((x) => ["light", "high_protein", "keto", "sweet"].includes(x));
+  const t = (ask.tags ?? []).filter((x) => ["light", "high_protein", "high_fibre", "keto", "sweet"].includes(x));
   if (ask.vegan) t.push("vegan");
   return [...new Set(t)];
 }
@@ -2534,7 +2534,11 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       const blocked = tools.ruledOut(plan.restaurantIds).filter((r) => `${r.dish.name} ${r.dish.tags.join(" ")}`.toLowerCase().includes(what));
       if (blocked.length) {
         const allergens = [...new Set(blocked.flatMap((r) => r.allergens))].map((a) => ALLERGEN_SAY[a]);
-        const reason = allergens.length ? `has ${orList(allergens)}` : "isn't veg";
+        // Round 30: a base said no to ("no wheat or rice") is the reason when it is one: "is made with wheat".
+        const bases = [...new Set(blocked.map((r) => r.base).filter((b): b is NonNullable<typeof b> => !!b))];
+        // Every one ruled out by the base alone: that is the reason, not an allergy some of them also have.
+        const onlyBase = bases.length > 0 && blocked.every((r) => r.base);
+        const reason = onlyBase ? `is made with ${orList(bases)}, which you asked to skip` : [allergens.length ? `has ${orList(allergens)}` : "", bases.length ? `is made with ${orList(bases)}, which you asked to skip` : "", !bases.length && !allergens.length ? "isn't veg" : ""].filter(Boolean).join(" or ");
         why = `Every ${what} dish near you ${reason}, so I left them out`;
       } else {
         why = `I couldn't find ${what} near you`;
@@ -2636,9 +2640,12 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
     }
   }
   if (closed) return { text: `${why} Nothing else that suits you is open right now.`, suggestions: ["Try something else", "The usual"] };
+  // Review (Carmack, round 30): "a bigger budget" only when a budget was given; a base said no to gets its own chip.
+  const noBases = tools.state.notMadeFrom ?? [];
+  const fine = noBases.map((b) => `${b[0]!.toUpperCase()}${b.slice(1)} is fine`);
   return {
-    text: `${why}, and nothing close either. Try a different dish or a bigger budget.`,
-    suggestions: ["Something light", "The usual", "Dinner for two under ₹800"],
+    text: `${why}, and nothing close either. Try a different dish${req.budgetPaise ? " or a bigger budget" : ""}.`,
+    suggestions: [...fine, "Something light", "The usual", ...(fine.length ? [] : ["Dinner for two under ₹800"])].slice(0, 3),
   };
 }
 

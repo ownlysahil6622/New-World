@@ -16,7 +16,7 @@ import { AnswerWell, type AnswerState } from "./answers";
 import { useSwipeDismiss } from "./swipe";
 import { MicIcon } from "./composer";
 import { Orb, TypeIcon } from "./orb";
-import { slotAt } from "./starters";
+import { keepQuestion } from "./threecards";
 
 // ---------- Copy ----------
 
@@ -41,15 +41,6 @@ export function moodsFor(customer: Customer | null, ready: ReadyReorder | null):
   return list.slice(0, 6);
 }
 
-/** "Good evening, Ananya." No name for a new customer ("You") or a demo label. */
-export function greetingFor(customer: Customer | null, now: Date = new Date()): string {
-  const slot = slotAt(now);
-  const part = slot === "breakfast" ? "Good morning" : slot === "lunch" || slot === "snack" ? "Good afternoon" : "Good evening";
-  const raw = customer?.name.replace(/\s*\(demo\)\s*$/i, "").trim() ?? "";
-  const name = raw && raw !== "You" ? raw.split(/\s+/)[0] : "";
-  return name ? `${part}, ${name}.` : `${part}.`;
-}
-
 const COUNT_COPY = /^\s*(?:\d+|one|two|three|four|five|six|seven)\s+(?:fit|fits|picks?|options?|good ones|dishes)\b|\boptions? on screen\b|^\s*(?:here are|found|showing)\s+\d+/i;
 
 /**
@@ -60,7 +51,8 @@ export function advisorLine(text: string, hero: OptionCard | undefined, fromPick
   // "Frankie Roll Co.." : a name that ends in a full stop never gets a second one.
   const t = unsampled(text).replace(/(?<!\.)\.\.(?=\s|$)/g, ".");
   const two = (s: string) => (s.match(/^(?:.*?[.!?](?:\s|$)){1,2}/)?.[0] ?? s).trim();
-  if (t && fromPick && !COUNT_COPY.test(t)) return two(t);
+  // Round 30: "Top pick: X. Also Y and Z. Want one of these, or something else?" keeps its closing question.
+  if (t && fromPick && !COUNT_COPY.test(t)) return keepQuestion(t, two(t));
   if (!hero) return two(t);
   const first = t.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() ?? t;
   // Review r20 (0009 #8): "List down 5 burgers with ratings" is answered with the sorted list and its ratings

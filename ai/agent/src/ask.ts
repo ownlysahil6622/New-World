@@ -31,7 +31,7 @@ export interface Ask {
   people?: number;
   spiceMax?: SpiceLevel;
   spiceMin?: SpiceLevel;
-  /** light, healthy, high_protein, keto, sweet, filling. Steer, never filter. */
+  /** light, healthy, high_protein, high_fibre, keto, sweet, filling. Steer, never filter. */
   tags?: string[];
   size?: "regular" | "medium" | "large";
   /** Ranking only. */
@@ -242,6 +242,8 @@ const WORDS: Array<{ key: AskKey; value: unknown; re: RegExp }> = [
   { key: "tags", value: "light", re: /\b(?:light|lighter|not heavy|halka)\b/ },
   { key: "tags", value: "healthy", re: /\b(?:healthy|healthier|nutritious)\b/ },
   { key: "tags", value: "high_protein", re: /\b(?:high protein|protein rich|protein)\b/ },
+  // Round 30 (piece 3): "lots of fibre", "high fiber", "fibre rich": the seed's high_fibre tag.
+  { key: "tags", value: "high_fibre", re: /\b(?:high fib(?:re|er)|fib(?:re|er) rich|(?:lots? of|lot of|more|good|some|with) fib(?:re|er)|fib(?:re|er)|fibrous)\b/ },
   { key: "tags", value: "keto", re: /\b(?:keto|low carb)\b/ },
   { key: "tags", value: "sweet", re: /\b(?:sweet|meetha|dessert)\b/ },
   { key: "tags", value: "filling", re: /\b(?:filling|pet bhar|hearty)\b/ },

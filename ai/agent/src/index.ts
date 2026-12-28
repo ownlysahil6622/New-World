@@ -7,6 +7,8 @@ import { nameMisses29, post29, say29, showAgain, turn29, foodIn, type Pre29 } fr
 import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
+import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
+import { base30, basePicks, billBreaks, changeOffer, noteBase, noWords as noWordsOf, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
 import { blockedNameLine, exactOverLine, namedSpiceLine, capToBudget, replyForRequest, rulesReply, DEFAULT_SUGGESTIONS, parseRequest, mergeFollowUp, headlineFor, languageContext, type ParsedRequest } from "./rules.ts";
@@ -420,6 +422,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } else if (parsed25 && !parsed25.ask.maxTotalPaise) state.budgetAllIn = undefined;
     if (parsed25) st25.ask = parsed25.ask;
     st25.said = text25;
+    // Round 30 (piece 3): a base said no to ("without wheat or rice") holds from this turn on, before any search.
+    let base30Note: BaseNote | undefined;
+    if (inp.type === "text") {
+      try {
+        base30Note = noteBase(state, text25);
+      } catch (e) {
+        askFault("noteBase", e);
+      }
+    }
     if (parsed25?.spiceNum) st25.spiceNum = true;
     // A reader fill is a constraint the reply must act on, like one the rules read.
     const said25 = !!parsed25 && (saidConstraint(parsed25) || added26 > 0);
@@ -496,6 +507,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     /** Round 29: the lead layer (r29.ts) made this reply: show it, the price as a yes, "just for me", a card question, the held ask. */
     let own29 = false;
     let p29: Pre29 | undefined;
+    /** Round 30: a follow-up about a dish named in this chat, or the kinds of food for a vague ask (r30.ts). */
+    let p30: Pre30 | undefined;
+    /** Review (Carmack, round 30): "Which one: the X, or the Y?" went out this turn (its words stand). */
+    let whichAsked = false;
     /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
     let turnedDown: string[] = [];
     let avoidNote: string | undefined;
@@ -773,7 +788,56 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const st = s24(state);
         const o20 = r20(state).offer;
         const pending20 = !!o20 && o20.turn === (talkState.turns ?? 0) - 1;
-        if (!vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {
+        // Review (Carmack, round 30): right after "The X, or the Y?" (an over-budget closest and an in-budget one), a
+        // dish named or a position orders that one; a bare yes asks which one. Never the over-budget one by default.
+        if (!vs.bill && inp.type === "text") {
+          try {
+            const w = which30(ctx, said, orderRef(said));
+            if (w?.order) yes24 = orderCard(w.order);
+            else if (w?.reply) {
+              yes24 = w.reply;
+              whichAsked = true;
+            }
+          } catch (e) {
+            askFault("which30", e);
+          }
+        }
+        // Review (Carmack, round 30): a new "no rice" while the bill is open for a rice dish: say so and offer to change
+        // it (never "pay" for it). "Yes" next turn looks again without it; anything else goes on as before.
+        if (!yes24 && vs.bill && inp.type === "text") {
+          try {
+            const bc = vs.bill.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
+            const ids = [...(vs.bill.conf?.lines ?? []).map((l) => l.dishId), ...(bc?.dishes ?? []).map((d) => d.dishId)];
+            const dishes = ids.map((id) => tools.dish(id)).filter((d): d is NonNullable<typeof d> => !!d);
+            const hit = base30Note?.changed && base30Note.read.not.length ? billBreaks(state, dishes) : undefined;
+            const t0 = changeOffer(state);
+            if (hit) {
+              const base = hit.base === "vegetable" ? "vegetables" : hit.base;
+              const text = `Your ${hit.name} has ${base}. Want something without ${base} instead?`;
+              yes24 = { text, spoken: text, suggestions: [`Yes, without ${base}`, "Keep it"] };
+              changeOffer(state, st.turn ?? 0);
+            } else if (t0 !== undefined && t0 === (st.turn ?? 0) - 1 && (isAffirm(said) || /\b(?:yes|change|without|instead|something else)\b/i.test(said)) && !/\bkeep\b/i.test(said)) {
+              changeOffer(state, -10);
+              const billed = new Set(dishes.map((d) => d.id));
+              vs.bill = undefined;
+              const lr = (state.lastRequest as ParsedRequest | undefined) ?? { kind: "order", keywords: [], allergens: [] };
+              const ex = [...new Set([...(lr.excludeDishIds ?? []), ...billed])];
+              let r = replyForRequest(ctx, { ...lr, kind: "order", excludeDishIds: ex } as ParsedRequest);
+              // The dish itself cannot be had without it ("veg biryani" without rice): the same ask with the dish let go, said.
+              const food = lr.dishForms?.[0] ?? lr.kindAsk?.label ?? lr.keywords?.[0];
+              if (!r.options?.length && food) {
+                // With no budget, time or head count to keep: three named picks without it (a clear pick, so "order it" works).
+                const free = !lr.budgetPaise && !lr.maxEtaMin && !(lr.people && lr.people > 1) && !lr.spice;
+                const r2 = (free ? basePicks(ctx, lr.meal) : undefined) ?? replyForRequest(ctx, { ...lr, kind: "order", keywords: [], dishForms: undefined, kindAsk: undefined, named: undefined, exact: undefined, excludeDishIds: ex } as ParsedRequest);
+                if (r2.options?.length) r = { ...r2, text: `No ${food} without ${(state.notMadeFrom ?? []).join(" or ")} right now. ${r2.text}` };
+              }
+              yes24 = r.options?.length ? sayNo(state, r, false) : { text: `Nothing fits that with ${noWordsOf(state)} right now. Want me to look for something else?`, suggestions: ["Something else"] };
+            }
+          } catch (e) {
+            askFault("billBase", e);
+          }
+        }
+        if (!yes24 && !vs.bill && !pending20 && st.pick && st.pick.turn === (st.turn ?? 0) - 1 && (isAffirm(said) || (yes26 && said === text25))) {
           // The pick on screen first; a card the customer has open (focus) wins over it.
           const card = yesCard(tools, () => (focusId ? currentCard(tools, focusId) : undefined));
           if (card) {
@@ -896,8 +960,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             };
           }
         }
-        // Round 29 (Sahil): "show me", "the 272 burger is fine", "just for myself", "does it have paneer? is it 4+?".
+        // Round 30: details or "is it for one or two?" about a dish this chat named; a vague ask gets the kinds of food.
         if (!yes24 && !place24 && !vs.bill && !phoneOnly) {
+          try {
+            p30 = followUp30(ctx, said, focusId);
+            if (!p30 && base30Note && !isInjection(said)) p30 = base30(ctx, said, base30Note);
+            if (!p30 && !isInjection(said)) {
+              const meal = vagueMeal(ctx, said, now());
+              if (meal) p30 = kindsReply(ctx, said, meal);
+            }
+          } catch (e) {
+            askFault("pre30", e);
+            p30 = undefined;
+          }
+        }
+        // Round 29 (Sahil): "show me", "the 272 burger is fine", "just for myself", "does it have paneer? is it 4+?".
+        if (!yes24 && !place24 && !vs.bill && !phoneOnly && !p30) {
           try {
             p29 = turn29(ctx, said, { question: !!parsed25?.question, askBefore: askBefore29 });
             if (p29?.order) {
@@ -1065,6 +1143,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         pre = yes24;
         scopeSeen = "food";
         voiceRouted = keepScreen = advisorRouted = true;
+        if (whichAsked) own29 = true;
       } else if (place24) {
         pre = place24;
         scopeSeen = "food";
@@ -1073,6 +1152,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } else if (isInjection(raw)) {
         pre = refusal(INJECTION_LINES);
         scopeSeen = "injection";
+      } else if (p30) {
+        pre = p30.reply;
+        scopeSeen = "food";
+        own29 = advisorRouted = true;
+        if (p30.about) {
+          vs.about = p30.about;
+          state.lastAsked = { dishId: p30.about.dishId, restaurantId: tools.dish(p30.about.dishId)?.restaurantId ?? "" };
+          keepAsked = true;
+        }
       } else if (p29) {
         pre = p29.reply;
         scopeSeen = "food";
@@ -1674,6 +1762,23 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         askFault("finishAsk", e);
       }
     }
+    // Round 30: an honest closest with the in-budget option, no silent drop, "closest" only when missing, three named.
+    if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !vs.bill && !p30 && !refused && !payToo) {
+      try {
+        reply = post30(ctx, reply, { said: text25, askBefore: askBefore29, foodSaid: foodIn(text25), textTurn: true, modelWords: writer === "model" || engine === "llm" });
+        if (reply.text === talkState.lastText && !/^Same as I said/.test(reply.text)) reply = { ...reply, text: `Same as I said: ${reply.text.charAt(0).toLowerCase()}${reply.text.slice(1)}` };
+      } catch (e) {
+        askFault("post30", e);
+      }
+    }
+    // Round 30 (piece 3): the "no wheat or rice" list is said back on every other reply with cards.
+    if (inp.type === "text" && !p30 && !vs.bill && state.notMadeFrom?.length) {
+      try {
+        reply = sayNo(state, reply, !!base30Note?.changed);
+      } catch (e) {
+        askFault("sayNo", e);
+      }
+    }
     // Round 24 (0019 #1, #7): a clear pick ends with one closing question, and the first chip moves toward the bill.
     if (allergiesConfirmed(customer)) reply = closeReply(state, reply, { ...closeFor(tools, reply, keepScreen || !!reply.answer), quiet: keepScreen && !reply.pick, modelWords: writer === "model" || engine === "llm" });
     if (allergiesConfirmed(customer)) noteOffer(state, reply);
@@ -1682,6 +1787,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const th = state.thread as Thread | undefined;
       const label = moreChip(th?.food ? th.topic : undefined);
       if (label !== "Show 3 more") reply = { ...reply, suggestions: reply.suggestions.map((s) => (s === "Show 3 more" ? label : s)) };
+    }
+    try {
+      noteNamed(ctx, reply, [vs.about?.dishId]);
+    } catch (e) {
+      askFault("noteNamed", e);
     }
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;

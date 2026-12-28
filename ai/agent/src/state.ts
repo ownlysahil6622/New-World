@@ -164,7 +164,13 @@ const ORDINAL: Record<string, number> = { first: 1, "1st": 1, top: 1, second: 2,
  */
 export function orderRef(raw: string): number | undefined {
   if (/\?/.test(raw)) return undefined;
-  const t = words20(raw);
+  // Round 30: Hinglish places ("pehla wala order karo", "doosri wali mangwa do").
+  const t = words20(raw)
+    .replace(/\b(?:pehla|pehli|pehle|pahla|pahli|pehela)(?: (?:wala|wali|wale|vala|vali))?\b/g, "first")
+    .replace(/\b(?:doosra|doosri|dusra|dusri|doosre|dusre)(?: (?:wala|wali|wale|vala|vali))?\b/g, "second")
+    .replace(/\b(?:teesra|teesri|tisra|tisri)(?: (?:wala|wali|wale|vala|vali))?\b/g, "third")
+    .replace(/\b(?:aakhri|akhri|aakhiri)(?: (?:wala|wali|wale|vala|vali))?\b/g, "last")
+    .replace(/\border (?:karo|kar do|kardo|krdo|kar dijiye)\b/g, "order");
   const m = /\b(first|1st|top|second|2nd|middle|third|3rd|last|bottom)(?: one| option| card| dish)?\b/.exec(t);
   if (!m) return undefined;
   // Round 28: "whatever, just the top one" settles on it too.
@@ -273,6 +279,11 @@ export function closeReply(state: ConversationState, reply: AgentReply, close: C
     st.offer = { kind: "bill", optionId: card.optionId, turn };
     const chips = [FORWARD_CHIP, OTHER_CHIP, ...(reply.suggestions ?? []).filter((s) => !OLD_CHIP.test(s))].slice(0, 4);
     return { ...reply, suggestions: chips, offer: { kind: "bill", optionId: card.optionId, question: "Want it?" } };
+  }
+  // Round 30: a reply that asks its own offer ("Top pick: X … Want one of these, or something else?"): the offer is its pick.
+  if (asking && reply.offer?.kind === "bill" && reply.offer.optionId === card.optionId) {
+    st.offer = { kind: "bill", optionId: card.optionId, turn };
+    return reply;
   }
   // A dish answer stays the answer (short, word for word); the pick still stands for the yes.
   if (asking || reply.answer || close.quiet) return reply;

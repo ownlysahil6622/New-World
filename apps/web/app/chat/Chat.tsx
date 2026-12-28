@@ -15,8 +15,10 @@ import { nameOf, promiseLine, type DismissVia } from "./results";
 import { promiseSaidIn } from "./promise";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
-import { hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
+import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
 import { otherPicksLabel, showMoreLabel } from "./counts";
+import { GREETING_ASK, greeting, greetingHello } from "./greeting";
+import { shownCount, tappedTarget, voicedLine } from "./threecards";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -41,7 +43,7 @@ import { RestaurantList } from "./restaurants";
 import { SheetVoice } from "./sheetvoice";
 import { addTurnedDown, avoidIds, cardAvoided, keepCards, keepRestaurants, readTurnedDown, removeTurnedDown, turnedDownKey, turnedDownOf, withoutTurnedDown, type TurnedDown } from "./turneddown";
 import { categoryOf } from "./swatch.ts";
-import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, greetingFor, moodsFor, MOOD_QUESTION, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
+import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, moodsFor, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
 import { DoorMoment, punctuality } from "./door";
 import { groupOf as cardGroupOf, mealOf, metric, partyLine, r8, reasonWords, type DoorAnswer, type NotForMeReason, type ReadyReorder, type TasteNote } from "./round8";
 import type { Allergen, Diet } from "@newworld/orders/types";
@@ -371,6 +373,8 @@ export default function Chat() {
   const lateEcho = useRef<string | undefined>(undefined);
   /** Round 16: "Why this?" is out: its reply's sentence joins the hero instead of a second card. */
   const whyNext = useRef<{ msgId: string; optionId: string } | null>(null);
+  /** Round 30: the card of the newest answer the customer tapped (details or made main): "Order this" means it. */
+  const tappedRef = useRef<string | null>(null);
   const started = useRef(false);
   const lowTries = useRef(0);
   const learnedRef = useRef(learned);
@@ -824,6 +828,7 @@ export default function Chat() {
   /** Tap the hero or a row: its trust sheet (it never selects). The catalogue adds distance, descriptions and sample reviews. */
   function openTrust(msgId: string, card: OptionCard) {
     track({ type: "tap", name: "dish_details", detail: card.headline });
+    tappedRef.current = card.optionId;
     setTrust({ msgId, optionId: card.optionId, restaurant: undefined });
     loadCatalogue(customerId.current).then(
       (cat) => setTrust((cur) => (cur && cur.optionId === card.optionId ? { ...cur, restaurant: cat.restaurants.find((r) => r.id === card.restaurant.id) ?? null } : cur)),
@@ -881,6 +886,10 @@ export default function Chat() {
   const starting = useRef<Promise<boolean> | null>(null);
   const newVisitor = useRef(false);
   const [firstVisit, setFirstVisit] = useState(false);
+  // Round 30: the greeting reads the phone's clock after load (the page is built ahead of time, so the server's
+  // hour would be wrong and would not match). A blank line holds its place for that first frame.
+  const [hello, setHello] = useState<string | null>(null);
+  useEffect(() => setHello(greetingHello(nowParam())), []);
   async function startNew(): Promise<boolean> {
     starting.current ??= startNewOnce().finally(() => {
       starting.current = null;
@@ -1267,10 +1276,12 @@ export default function Chat() {
       if (reply.answer) metric({ type: "dish_question", kind: reply.answer.kind, resolved: true });
       if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
       // The answer's own guarantee ("All 3 are fish-free. Checked.") says it for every card on screen.
-      const shownNow = reply.options?.length ? (more ? reply.options.length : reply.onePick ? 1 : reply.count ? reply.options.length : Math.min(3, reply.options.length)) : 0;
+      // Round 30: every card the agent sent, up to three (hero + two rows).
+      const shownNow = shownCount(reply.options?.length ?? 0, { more, count: reply.count });
       if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options.slice(0, shownNow)))) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length && optsId) {
         const n = reply.options.length;
+        if (!more) tappedRef.current = null;
         out.push({
           id: optsId,
           kind: "options",
@@ -1326,7 +1337,9 @@ export default function Chat() {
         // Round 19: the act took over the voice line (said when the bill opens, or replaced by the re-price line).
       } else if (spokeToUs && (reply.spoken || lineText)) {
         // Round 16 §7: the agent's own voice reply (≤ 2 sentences: the pick, one reason, a question). Never a count.
-        const say = reply.spoken ?? `${dietNote && words !== said ? dietNote : ""}${lineText}`;
+        // Round 30: a line that names the other picks ("Also Y and Z.") is said whole, all three names.
+        const others = reply.options?.length && !more ? reply.options.slice(1, shownNow).map(nameOf) : [];
+        const say = voicedLine(reply.spoken, `${dietNote && words !== said ? dietNote : ""}${lineText}`, others);
         sayRef.current(offer ? offerOnce(say, offer.question) : say);
       }
       compareNext.current = undefined;
@@ -1341,7 +1354,7 @@ export default function Chat() {
         const chips = asked
           ? asked.options.slice(0, 6).map((o) => ({ label: o.label, text: o.text }))
           : reply.options?.length
-            ? advisorChips(r13, !!reply.onePick && !more)
+            ? advisorChips(r13, !!reply.onePick && !more && shownNow < 2)
             : chipsFor(r13, { isAsk, close: !!close, orderable: !!orderable, thread: nextThread, more, exhausted: !!r13.more && r13.more.added < r13.more.requested });
         const host = [...out].reverse().find((x) => x.kind === "agent" || x.kind === "options" || x.kind === "mention" || x.kind === "close" || x.kind === "dish" || x.kind === "restaurants");
         // Round 24 (0019 #7): with an offer on the table, suggestions[0] ("Order this", round 29) leads, filled pink.
@@ -1869,6 +1882,7 @@ export default function Chat() {
   /** Tap a runner-up row: it swaps into the hero slot; the old hero drops to that row (spec §2.2). */
   function promote(msgId: string, card: OptionCard) {
     track({ type: "tap", name: "runner_up_promoted", detail: card.headline });
+    tappedRef.current = card.optionId;
     const mainId = live?.id;
     setMsgs((prev) => {
       const main = prev.find((m): m is OptionsMsg => m.id === (mainId ?? msgId) && m.kind === "options");
@@ -1936,8 +1950,31 @@ export default function Chat() {
       return void send({ type: "tweak", tweak: c.tweak }, c.label);
     }
     if (c.action) return runReplyAction(c.action, c.label);
+    // Round 30: "Order this" after a card was tapped orders that card, here and now (else the agent's offer).
+    if (orderThisChip(c)) return;
     // Round 20: a category chip ("Burgers · 90") echoes its name, not the count.
     void send({ type: "text", text: c.text ?? c.label }, categoryOf(c.label).name);
+  }
+  /**
+   * Round 30 (review): an "Order this" chip after the customer tapped a card of this answer orders that card,
+   * exactly as its Order tap. Nothing tapped, or anything since the list (a dish answer, a close, a pointed card,
+   * a bill): the agent decides from its offer.
+   */
+  function orderThisChip(c: Chip): boolean {
+    const t = (c.text ?? c.label).toLowerCase().replace(/[.!?।,]/g, "").replace(/\s+/g, " ").trim();
+    if (!ORDER_THIS.test(t) || !live || explore || busy || !tappedRef.current) return false;
+    const list = msgsRef.current;
+    const at = list.findIndex((m) => m.id === live.id);
+    if (at < 0 || list.slice(at + 1).some((m) => m.kind === "dish" || m.kind === "close" || m.kind === "mention" || m.kind === "confirm")) return false;
+    const lists = liveLists();
+    if (lists.some((m) => m.chosenId)) return false;
+    const open = lists.flatMap((m) => visibleCards(m).filter((x) => x.optionId !== m.soldOutId).map((x) => ({ m, c: x })));
+    const id = tappedTarget(open.map(({ c: x }) => x.optionId), tappedRef.current);
+    const hit = open.find(({ c: x }) => x.optionId === id);
+    if (!hit) return false;
+    setTrust(null);
+    void choose(hit.m.id, hit.c);
+    return true;
   }
   /** "Order · ₹X" on the close: the same dish and quantity; the bill must say the close's number. Never pays. */
   function orderClose(m: Extract<Msg, { kind: "close" }>) {
@@ -1975,7 +2012,8 @@ export default function Chat() {
     push({
       id,
       kind: "agent",
-      text: MOOD_QUESTION,
+      // Round 30: the same time-of-day line as on open.
+      text: greeting(nowParam()),
       // Round 16 §1: after "Start fresh" the cold start asks again, with the moods.
       chips: moodsFor(customer, ready && ready !== "loading" ? ready : null),
       moods: true,
@@ -2536,8 +2574,14 @@ export default function Chat() {
       const orderThis = ORDER_THIS.test(bare);
       // Round 19: a dish answer, close or mention since the list is what "this" means: the agent decides (its act).
       const focusSince = list.slice(cardAt + 1).some((m) => m.kind === "dish" || m.kind === "close" || m.kind === "mention");
-      if ((yes && (sheetCard || open.length === 1)) || (orderThis && (sheetCard || (open[0] && !focusSince)))) {
-        const hit = sheetCard ?? open[0]!;
+      // Round 30 (review): a bare yes / "order this" / "haan" orders on the screen only the card the customer is
+      // on (its sheet open, or tapped since the answer came), exactly as its Order tap. Otherwise the agent
+      // decides from its own offer, so "yes" and the "Order this" chip always open the same dish, and with no
+      // offer ("this or that?") a yes is never guessed onto a card.
+      const tappedId = focusSince ? undefined : tappedTarget(open.map(({ c }) => c.optionId), tappedRef.current);
+      const tappedHit = tappedId ? open.find(({ c }) => c.optionId === tappedId) : undefined;
+      if ((yes || orderThis) && (sheetCard || tappedHit)) {
+        const hit = (sheetCard ?? tappedHit)!;
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
         setTrust(null);
@@ -2559,7 +2603,9 @@ export default function Chat() {
         voice.clear();
         return openTrust(named[0]!.m.id, named[0]!.c);
       }
-      if (yes) {
+      // Round 30 (review): with an offer on the table a yes is the agent's (it orders what it offered); with none
+      // ("this or that?") it is never guessed onto a card.
+      if (yes && !lists.some((m) => m.offerId)) {
         push({ kind: "you", text: t, state: "sent" }, { kind: "agent", text: "Which one? Say “the first one”, or tap Order on it." });
         voice.clear();
         return;
@@ -2584,6 +2630,9 @@ export default function Chat() {
       return typeInstead();
     }
     if (r.offline) return setPending({ text: r.text, why: "offline", tries: 0 });
+    // Round 30 (Sahil): a short "Pay." often comes back with low confidence. With a bill open it is never asked
+    // back ("Did you say…?"): it only opens the UPI sheet, and the PIN is still typed.
+    if (barePay(r.text) && actContext().bill) return handleWords(r.text, true);
     if (r.confidence !== undefined && r.confidence < LOW_CONFIDENCE) {
       lowTries.current += 1;
       return setPending({ text: r.text, why: "low", tries: lowTries.current });
@@ -2998,7 +3047,8 @@ export default function Chat() {
         {home && (
           <div className="home">
             <MoodStart
-              greeting={greetingFor(customer, nowParam())}
+              greeting={hello ?? "\u00a0"}
+              question={GREETING_ASK}
               moods={customer && ready !== "loading" ? moodsFor(customer, readyNow) : !customer && firstVisit ? moodsFor(null, null) : []}
               picked={moodPicked}
               busy={busy || (!customer && !firstVisit)}

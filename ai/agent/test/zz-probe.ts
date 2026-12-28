@@ -1,4 +1,5 @@
 // Probe: replays conversations against the real orders service, rules mode. Prints cards, reasons, spoken, ask and chips.
+//   NCARDS=3 (cards the web shows, see Chat.tsx shownNow) NOW=<iso time>
 //   CUS=cus_demo2 CONVS='[["I would like a burger","which one should I try?"]]' node --experimental-strip-types --no-warnings test/zz-probe.ts
 
 import { createAgent } from "../src/index.ts";
@@ -18,8 +19,11 @@ for (const turns of convs) {
     const ms = Math.round(performance.now() - t0);
     conv = res.conversationId; const r = res.reply as any; last = r;
     console.log(`C: ${typeof t === "string" ? t : JSON.stringify(t)}   (${ms} ms)\nA: ${r.text}`);
-    for (const o of r.options ?? []) console.log(`   ${o.optionId === r.pick ? "[PICK]" : "      "} ${o.dishes.map((d: any) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} · ${o.restaurant.name} · ₹${o.bill.grandTotalPaise / 100} · ${o.eta.maxMinutes} min · m${o.match?.score ?? "-"}\n           reasons: ${(o.reasons ?? []).map((x: any) => `${x.claim} · ${x.evidence}${x.near ? " (near)" : ""}`).join(" | ")}`);
-    const f = [r.count ? `count=${r.count}` : "", r.onePick ? "onePick" : "", r.spoken ? `spoken="${r.spoken}"` : ""].filter(Boolean).join("  ");
+    // NCARDS: print only the cards the web shows (Chat.tsx: onePick 1; count: all; else up to 3).
+    const shown = (r.options ?? []).slice(0, r.onePick ? 1 : r.count ? r.options.length : Number(process.env.NCARDS ?? 3));
+    if (process.env.NCARDS && (r.options?.length ?? 0) > shown.length) console.log(`   (${r.options.length - shown.length} more card(s) not shown)`);
+    for (const o of shown) console.log(`   ${o.optionId === r.pick ? "[PICK]" : "      "} ${o.dishes.map((d: any) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} · ${o.restaurant.name} · ₹${o.bill.grandTotalPaise / 100} · ${o.eta.maxMinutes} min · m${o.match?.score ?? "-"}\n           reasons: ${(o.reasons ?? []).map((x: any) => `${x.claim} · ${x.evidence}${x.near ? " (near)" : ""}`).join(" | ")}`);
+    const f = [r.count ? `count=${r.count}` : "", r.onePick ? "onePick" : "", r.closest ? "closest" : "", r.spoken ? `spoken="${r.spoken}"` : ""].filter(Boolean).join("  ");
     if (f) console.log(`   ${f}`);
     for (const p of r.restaurants ?? []) console.log(`   [PLACE] ${p.name} · ${p.distanceKm} km · ${p.eta.minMinutes}-${p.eta.maxMinutes} min · ${p.rating ?? "-"} · ${p.topDishes.map((d: any) => `${d.name} ₹${d.priceRupees}`).join(", ")}`);
     if (r.ask) console.log(`   ask: ${r.ask.question} [${r.ask.options.map((o: any) => `${o.label}→"${o.text}"`).join(" | ")}]`);

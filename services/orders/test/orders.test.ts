@@ -58,7 +58,7 @@ describe("seed", () => {
   test("the bundled seed is valid", () => {
     assert.deepEqual(validateSeed(seedRestaurants, seedCustomers), []);
     const { svc } = setup();
-    assert.deepEqual(svc.stats(), { restaurants: 148, dishes: 112203 }); // round 27: 12,203 + 100,000 generated
+    assert.deepEqual(svc.stats(), { restaurants: 148, dishes: 112380 }); // round 27: 12,203 + 100,000 generated; round 30: + 177 breakfast dishes
     assert.ok(svc.getCustomer("cus_demo"), "default UI customer exists");
     assert.ok(svc.getCustomer("cus_demo2"));
   });
