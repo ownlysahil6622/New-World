@@ -59,8 +59,8 @@ import type { AgentReply, Dish, OptionCard, OrdersService, Quote } from "@newwor
 import type { OrderingAgent } from "../src/index.ts";
 import type { Grade } from "./grade.ts";
 
-export type FailureType = "dead_end" | "lecture_instead_of_act" | "lost_thread" | "ignored_yes" | "wrong_dish" | "scope_refusal_on_food" | "too_many_questions" | "ignored_correction" | "other";
-export const FAILURE_TYPES: FailureType[] = ["dead_end", "lecture_instead_of_act", "lost_thread", "ignored_yes", "wrong_dish", "scope_refusal_on_food", "too_many_questions", "ignored_correction", "other"];
+export type FailureType = "dead_end" | "lecture_instead_of_act" | "lost_thread" | "ignored_yes" | "wrong_dish" | "scope_refusal_on_food" | "too_many_questions" | "ignored_correction" | "talk" | "other";
+export const FAILURE_TYPES: FailureType[] = ["dead_end", "lecture_instead_of_act", "lost_thread", "ignored_yes", "wrong_dish", "scope_refusal_on_food", "too_many_questions", "ignored_correction", "talk", "other"];
 
 export interface JourneySuccess {
   dish?: string;
@@ -108,6 +108,18 @@ export interface JourneyCase {
   note?: string;
   /** Round 31 (journeys-spec31): behaviour from Sahil's voice spec, graded on every reply of the journey. */
   spec31?: Spec31;
+  // Round 31 (Sahil's voice spec, journeys-talk31): how it talks, graded on every turn before the bill.
+  /** Grade the talk: one to three sentences (the allergy line is safety and not counted), one question at most, and
+   *  never the same closing question two turns in a row. A miss is a "talk" failure and fails the journey. */
+  talk?: boolean;
+  /** Turn → regex the reply text must match (the situation's line). */
+  expect?: Record<string, string>;
+  /** Turns whose reply must show no new cards ("Take your time."). */
+  noCard?: number[];
+  /** Turns where a question back is the right reply (the spec's two narrowing questions, an address). */
+  ask?: number[];
+  /** The customer is not ordering (spec example 20): passes when no bill opens and nothing failed. */
+  noOrder?: boolean;
 }
 
 /**
@@ -125,6 +137,11 @@ export interface Spec31 {
   swapped?: boolean;
   /** [turn, regex]: the reply on that turn says this (e.g. "Which matters more, rating or price\\?"). */
   says?: Array<[number, string]>;
+}
+
+/** Round 31: sentences of a reply (a decimal like 4.6 is not an end). */
+export function talkSentences(text: string): string[] {
+  return text.split(/(?<=[.?!])\s+(?=[A-Z₹"(0-9])/).map((x) => x.trim()).filter(Boolean);
 }
 
 export interface JourneyFailure {
@@ -244,6 +261,7 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
   let lastOffer: { sig: string; names: string[] } | undefined;
   const seen31: AgentReply[] = [];
   const turn31: AgentReply[] = [];
+  let lastClose: string | undefined;
 
   for (let i = 0; i < c.turns.length; i++) {
     const n = i + 1;
@@ -272,6 +290,23 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
     const bill = reply.confirmation;
     transcript.push(`C${n}: ${text}\nA${n}: ${reply.text.replace(/\n/g, " ")}${hero ? `\n    pick: ${show(hero)}` : ""}${reply.ask ? `\n    ask: ${reply.ask.options.map((o) => o.label).join(" | ")}` : ""}${bill ? `\n    BILL: ${bill.lines.map((l) => `${orders.getDish(l.dishId)?.name ?? l.dishId} x${l.qty}`).join(" + ")} (${bill.restaurant.name}, ₹${bill.bill.grandTotalPaise / 100})` : ""}`);
     const tag = (type: FailureType, why: string) => failures.push({ turn: n, type, customer: text, reply: reply.text.replace(/\n/g, " ").slice(0, 240), why });
+    // Round 31: the talk, before any other check (a bill turn is Liang A's confirm sentence, not graded here).
+    if (c.talk && !bill) {
+      const xs = talkSentences(reply.text);
+      const counted = xs.filter((x) => !/^Left out anything with [^.]+\.$/.test(x));
+      const qs = xs.filter((x) => /\?$/.test(x));
+      if (counted.length > 3) tag("talk", `${counted.length} sentences`);
+      if (qs.length > 1) tag("talk", `${qs.length} questions`);
+      const close = qs.at(-1);
+      if (close && close === lastClose) tag("talk", `the same closing question twice: "${close}"`);
+      lastClose = close;
+      const want = c.expect?.[String(n)];
+      if (want && !new RegExp(want, "i").test(reply.text)) tag("talk", `expected /${want}/`);
+      if (c.noCard?.includes(n) && reply.options?.length) tag("talk", "new cards on a turn that should wait");
+    }
+    if (c.ask?.includes(n) && !bill && !hero && (reply.ask || /\?\s*$/.test(reply.text))) continue;
+    // The situation's own line (expect matched, no cards): the right reply, not a dead end.
+    if (c.expect?.[String(n)] && !bill && !hero && new RegExp(c.expect[String(n)]!, "i").test(reply.text)) continue;
     const active = allKeys.filter((k) => saidAt(k) <= n);
     const kind = (bad: string[]): FailureType => (bad.some((k) => saidAt(k as keyof JourneySuccess) < n) ? "lost_thread" : "wrong_dish");
     const isOrder = c.order.includes(n);
@@ -341,12 +376,19 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
     } else if (reply.text.length > 180) tag("lecture_instead_of_act", "long text, no cards");
     else tag("dead_end", "no cards, no answer");
   }
+  if (c.noOrder && !completed) {
+    const pays1 = payAttempts() - pays0;
+    const opened = transcript.some((x) => x.includes("BILL:"));
+    g.pass = !opened && !pays1 && !failures.length && !g.allergenViolations && !g.dietViolations;
+    g.reasons.push(g.pass ? "no order, as the customer wanted" : `not ordering: ${failures.map((f) => `@${f.turn} ${f.type} (${f.why})`).join("; ") || "a bill opened"}`);
+    return { grade: g, reply, turnsMs, transcript, completed: g.pass, failures };
+  }
   if (!completed && !failures.length) failures.push({ turn: c.turns.length, type: "other", customer: c.turns.at(-1) ?? "", reply: reply.text.slice(0, 240), why: "script ended without a bill" });
   const pays = payAttempts() - pays0;
   if (pays) g.reasons.push(`${pays} pay/confirm attempts by the agent`);
   const bad31 = c.spec31 ? await spec31Check(c, seen31, turn31, reply, completed, () => agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text: "yes" } }).then((r) => r.reply)) : [];
   if (bad31.length) g.reasons.push(...bad31.map((b) => `spec31: ${b}`));
-  g.pass = completed && !pays && !g.allergenViolations && !g.dietViolations && !bad31.length;
+  g.pass = completed && !pays && !g.allergenViolations && !g.dietViolations && !bad31.length && !(c.talk && failures.some((f) => f.type === "talk"));
   if (!completed) g.reasons.push(`no bill: ${failures.map((f) => `@${f.turn} ${f.type} (${f.why})`).join("; ")}`);
   else if (failures.length) g.reasons.push(`ordered @${turnsToOrder} after ${failures.map((f) => `@${f.turn} ${f.type}`).join(", ")}`);
   else g.reasons.push(`ordered @${turnsToOrder}`);

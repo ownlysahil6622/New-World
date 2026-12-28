@@ -142,9 +142,10 @@ interface S31 {
   rp?: { rated: string; cheap: string; turn: number; cards: OptionCard[] };
 }
 function s31(ctx: PlanContext): S31 {
-  const s = ctx.tools.state as { s31?: S31 };
-  s.s31 ??= {};
-  return s.s31;
+  // state.m31 (state.s31 is Liang B's talk state, r31talk.ts).
+  const s = ctx.tools.state as { m31?: S31 };
+  s.m31 ??= {};
+  return s.m31;
 }
 
 export interface Money31 {
@@ -185,10 +186,10 @@ export function addressWords(to: ConfirmationCard["deliverTo"] | undefined): str
 
 /** "to your home in Koramangala", or "to Priya's address" when the order is for someone else (Liang B's flag). */
 function whereTo(ctx: PlanContext, conf: ConfirmationCard): string | undefined {
-  const st = ctx.tools.state as { deliverTo?: unknown; recipient?: { name?: string }; recipientName?: string };
+  const st = ctx.tools.state as { deliverTo?: unknown; recipient?: { name?: string }; recipientName?: string; s31?: { recipient?: { name?: string } } };
   const d = st.deliverTo as string | { kind?: string; name?: string } | undefined;
   if (d === "someone_else" || (typeof d === "object" && d?.kind === "someone_else")) {
-    const name = st.recipient?.name ?? st.recipientName ?? (typeof d === "object" ? d.name : undefined);
+    const name = st.s31?.recipient?.name ?? st.recipient?.name ?? st.recipientName ?? (typeof d === "object" ? d.name : undefined);
     return name ? `to ${name}'s address` : "to their address";
   }
   return addressWords(conf.deliverTo);

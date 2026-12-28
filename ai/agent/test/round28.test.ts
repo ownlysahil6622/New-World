@@ -368,7 +368,8 @@ test("A: when the kitchen has no sweets, one plain line offers both from one kit
     } else if (/has no sweets\. .+ has the .+\. Want both from there\?$/.test(b.text)) {
       assert.ok(lineNames(c).length >= 2 && lineNames(c).some((n) => !isSide(n)), `${opener}: ${lineNames(c)}`);
     } else {
-      assert.match(b.text, /has no sweets, and I couldn't find a nearby kitchen with both\. Would you like to order/, b.text);
+      // Round 31 (spec §6): the closing question is a natural one, naming the dish when nothing else does.
+      assert.match(b.text, /has no sweets, and I couldn't find a nearby kitchen with both\. Shall I get the /, b.text);
       assert.ok(lineNames(c).length >= 1, `${opener}: the first dish stays on offer`);
     }
   }

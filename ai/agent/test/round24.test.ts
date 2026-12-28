@@ -120,7 +120,8 @@ test("#1 rival: 'wheat bun burger' searches, finds a whole-grain burger, and 'ye
   const r1 = await say("wheat bun burger");
   const d = orders.getDish(r1.options!.find((o) => o.optionId === r1.pick)!.dishes[0]!.dishId)!;
   assert.match(`${d.name} ${d.description}`, /wheat|multigrain|millet|whole ?grain/i);
-  assert.match(r1.text, /Would you like to order the .+, or shall I suggest something else\?$/);
+  // Round 31 (spec §6): the fixed round 29 offer is now a natural closing question, in turn.
+  assert.match(r1.text, /(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
   assert.equal(r1.suggestions?.[0], FORWARD_CHIP);
   const r2 = await say("yeah sure");
   assert.ok(r2.confirmation && r2.act?.kind === "order", r2.text);
@@ -497,9 +498,12 @@ test("review: an allergen said with 'from there' holds on the bill it opens", as
 test("review: an offer already said last turn is not shown or spoken again (empty question)", async () => {
   const { say } = await talk("cus_demo2");
   const r1 = await say("I want a burger");
-  assert.match(r1.offer?.question ?? "", /^Would you like to order/);
+  // Round 31 (spec §6): the offer's question is a natural closing question.
+  assert.match(r1.offer?.question ?? "", /^(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
   const r2 = await say("why this one");
   assert.equal(r2.offer?.optionId, r1.offer?.optionId);
-  assert.equal(r2.offer?.question, "");
+  // Round 31 (spec §6): the same question is never said twice in a row; at the order moment a different one may be.
+  assert.ok(r2.offer?.question === "" || r2.offer?.question === "Shall I send it home?", r2.offer?.question);
+  assert.notEqual(r2.offer?.question, r1.offer?.question);
   assert.doesNotMatch(`${r2.text} ${r2.spoken ?? ""}`, /Would you like to order/);
 });

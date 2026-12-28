@@ -8,6 +8,7 @@ import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
+import { post31, pre31, type Pre31 } from "./r31talk.ts";
 import { base30, basePicks, billBreaks, changeOffer, noteBase, noWords as noWordsOf, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
 import type { TasteEditSignal } from "@newworld/orders/types";
@@ -511,6 +512,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     let p29: Pre29 | undefined;
     /** Round 30: a follow-up about a dish named in this chat, or the kinds of food for a vague ask (r30.ts). */
     let p30: Pre30 | undefined;
+    /** Round 31 (B): a situation from Sahil's spec, the vague ask, two rejections, or the mid-chat food rule (r31talk.ts). */
+    let p31: Pre31 | undefined;
     /** Review (Carmack, round 30): "Which one: the X, or the Y?" went out this turn (its words stand). */
     let whichAsked = false;
     /** Round 22: dish ids turned down in words this turn (AgentReply.rejected). */
@@ -778,6 +781,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       let raw = inp.text.slice(0, 1000);
       let said = (input.input.type === "text" ? input.input.text : raw).slice(0, 1000);
       const focusId = input.input.type === "text" ? input.input.focus?.optionId : undefined;
+      // Round 31 (B): the spec's situations and the vague ask, before anything reads the words as a yes or a search.
+      if (!isInjection(said)) {
+        try {
+          p31 = pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
+          if (p31?.rewrite) {
+            raw = said = p31.rewrite;
+            inp = { ...inp, text: raw };
+          }
+        } catch (e) {
+          askFault("pre31", e);
+          p31 = undefined;
+        }
+      }
       // Round 24 (0019 #1): every offer waits for its answer. A yes ("yeah sure", "go ahead", "that one", "haan
       // order kar do") right after a reply with a clear pick opens the bill for it (never pays: only a typed PIN does).
       let yes24: AgentReply | undefined;
@@ -786,7 +802,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // Guillermo (round 24): "Same as last time for 2, pay by UPI" with an unpaid bill open is a new order in one
       // sentence: it opens its own bill (replacing the open one) and then UPI. The open bill is never paid for it.
       if (payToo && vs.bill) vs.bill = undefined;
-      {
+      if (!p31?.reply) {
         const st = s24(state);
         const o20 = r20(state).offer;
         const pending20 = !!o20 && o20.turn === (talkState.turns ?? 0) - 1;
@@ -1045,7 +1061,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       // Round 19 (0008 #7): wanting onion or garlic rules out Jain picks for the thread; the rest still applies.
-      if (!yes24 && wantsOnion(said) && !isAddEdit(said, screenBefore.length)) {
+      if (!yes24 && !p31?.reply && wantsOnion(said) && !isAddEdit(said, screenBefore.length)) {
         vs.notJain = true;
         const lr = state.lastRequest as ParsedRequest | undefined;
         if (lr?.jain) state.lastRequest = { ...lr, jain: undefined };
@@ -1086,7 +1102,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       };
       const hasCards = screenBefore.length > 0;
       // Round 22: a turned-down dish asked for by name is the customer's call: shown this turn, with a note.
-      const askedAvoid = yes24 ? [] : askedForAvoided(tools, said);
+      const askedAvoid = yes24 || p31?.reply ? [] : askedForAvoided(tools, said);
       if (askedAvoid.length) {
         state.avoidAllowed = new Set(askedAvoid.map((a) => a.id));
         avoidNote = `You'd turned down the ${askedAvoid[0]!.name} earlier; here it is since you asked.`;
@@ -1094,7 +1110,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         state.thread = undefined;
       }
       // Round 23 B (0017 #4-7, #10): reorder, kitchen trust, compare, money and the pay moment, honest answers.
-      if (!yes24 && !onionTurn && !bareGreeting && !isInjection(raw)) {
+      if (!yes24 && !p31?.reply && !onionTurn && !bareGreeting && !isInjection(raw)) {
         tb = turn23b({ ...ctx, now: now(), focusId, choose: rctx.choose }, said, raw, { conf: vs.bill?.conf, hasCards });
         if (tb?.rewrite) {
           raw = tb.rewrite;
@@ -1102,7 +1118,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       // Round 22: counts, the one question for a word that spans kinds or a party, and the answers to them.
-      if (!yes24 && !onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus && !tb?.reply) {
+      if (!yes24 && !p31?.reply && !onionTurn && !bareGreeting && !isInjection(raw) && !inp.focus && !tb?.reply) {
         t22 = turn22(ctx, raw);
         if (t22?.rewrite) {
           raw = t22.rewrite;
@@ -1141,7 +1157,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           }
         }
       };
-      if (yes24) {
+      if (p31?.reply) {
+        pre = p31.reply;
+        scopeSeen = "food";
+        own29 = advisorRouted = true;
+        if (p31.keep) keepScreen = true;
+        if (p31.turnedDown?.length) turnedDown = p31.turnedDown;
+      } else if (yes24) {
         pre = yes24;
         scopeSeen = "food";
         voiceRouted = keepScreen = advisorRouted = true;
@@ -1765,7 +1787,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
     // Round 30: an honest closest with the in-budget option, no silent drop, "closest" only when missing, three named.
-    if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !vs.bill && !p30 && !refused && !payToo) {
+    if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !vs.bill && !p30 && !p31?.reply && !refused && !payToo) {
       try {
         reply = post30(ctx, reply, { said: text25, askBefore: askBefore29, foodSaid: foodIn(text25), textTurn: true, modelWords: writer === "model" || engine === "llm" });
         if (reply.text === talkState.lastText && !/^Same as I said/.test(reply.text)) reply = { ...reply, text: `Same as I said: ${reply.text.charAt(0).toLowerCase()}${reply.text.slice(1)}` };
@@ -1792,6 +1814,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
     if (allergiesConfirmed(customer)) noteOffer(state, reply);
+    // Round 31 (B): one to three short sentences, one question, a closing question never twice in a row, the name twice.
+    if (allergiesConfirmed(customer) && input.input.type === "text") {
+      try {
+        reply = post31(ctx, reply, { said: text25, modelWords: writer === "model" || engine === "llm" });
+      } catch (e) {
+        askFault("post31", e);
+      }
+    }
     // Round 24 (0019 #10): the "Show 3 more" chip names the food the thread is on.
     if (reply.suggestions?.includes("Show 3 more")) {
       const th = state.thread as Thread | undefined;
