@@ -2,7 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, ChatInput, OptionCard } from "@newworld/orders/types";
-import { createAgent, type AgentSetting } from "../src/index.ts";
+import { createAgent as createAgent0, type AgentSetting } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
 import { BANNED_ANSWER_WORDS } from "../src/answer.ts";
 
@@ -123,7 +126,8 @@ test("answers and dismissals cost nothing in every mode (no model call)", async 
 
 test("Not this: one fresh card in the same slot, never a repeat, and the reason row after 2 in a row", async () => {
   const { say, state } = setup();
-  await say("cus_demo", "veg lunch under 300");
+  // Round 31 (decision 0028): ₹300 is now the whole bill, which leaves too few fits for three fresh cards; ₹400 does.
+  await say("cus_demo", "veg lunch under 400");
   const seen = new Set((state().lastCards as OptionCard[]).map((c) => c.dishes[0]!.name.toLowerCase()));
   for (let i = 1; i <= 3; i++) {
     const slot = 1;
@@ -134,7 +138,7 @@ test("Not this: one fresh card in the same slot, never a repeat, and the reason 
     const card = r.options![0]!;
     assert.equal(state().lastOptionIds[slot], card.optionId, "same slot");
     assert.ok(!seen.has(card.dishes[0]!.name.toLowerCase()), `no repeat: ${card.dishes[0]!.name}`);
-    assert.ok(card.bill.itemTotalPaise <= 30000, "budget still holds");
+    assert.ok(card.bill.grandTotalPaise <= 40000, "budget still holds, in total");
     assert.ok(card.match, "trust markers on the replacement");
     seen.add(card.dishes[0]!.name.toLowerCase());
     assert.equal(!!r.actions?.some((a) => a.label === "Too spicy"), i >= 2, `reason row at dismissal ${i}`);

@@ -6,7 +6,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { HARD, breaks, saidConstraint, checkReply, metLine, ratingOf, sayConstraint, sayValue, sayWhat, type Ask, type AskKey, type CardFacts, type Parsed } from "./ask.ts";
 import { mainOf } from "./convo.ts";
-import { effectiveDiet, rupees as money, spendPaise } from "./guard.ts";
+import { effectiveDiet, isAllIn, rupees as money, spendPaise } from "./guard.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { isAffirm, s24 } from "./state.ts";
 
@@ -310,7 +310,7 @@ export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { sai
     const key = keys.find((k) => p.ops.some((x) => x.key === k));
     const c = key ? sayConstraint(ask, key) : "";
     // A new budget is said once, as the acknowledgement ("Under ₹300, then."); the say-back names it again with the price.
-    const budget = key === "maxTotalPaise" && ask.maxTotalPaise !== undefined ? `Under ${money(ask.maxTotalPaise)}${ctx.tools.state.budgetAllIn ? " all in" : ""}, then. ` : "";
+    const budget = key === "maxTotalPaise" && ask.maxTotalPaise !== undefined ? `Under ${money(ask.maxTotalPaise)}${isAllIn(ctx.tools.state) ? " in total" : " for the food"}, then. ` : "";
     const said = p.correction || chk.ignored ? (budget || (c ? `Every pick here is ${c}${key === "minRating" ? " (sample data)" : ""}. ` : "Got it. ")) : "";
     return { ...fresh, text: `${said}${fresh.text}` };
   }

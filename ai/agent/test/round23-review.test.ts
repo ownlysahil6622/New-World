@@ -3,7 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, GroupDiner, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { perPersonPaise, stripPerPerson } from "../src/guard.ts";
 import { dietSplitOf, groupWarningLine } from "../src/group.ts";
 import { capSpoken, offSubject } from "../src/r23b.ts";
@@ -41,7 +44,7 @@ test("per person: answered from the card, never stolen by the money handler", as
   await say("dinner for 4 under 1500, two of us are veg");
   for (const ask of ["what does that come to per person?", "how much is it per person?"]) {
     const r = await say(ask);
-    assert.match(r.text, /all in for 4: about ₹[\d,]+ each\./, `${ask}: ${r.text}`);
+    assert.match(r.text, /in total for 4: about ₹[\d,]+ each\./, `${ask}: ${r.text}`); // round 31: "in total"
   }
 });
 

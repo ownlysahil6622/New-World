@@ -3,7 +3,10 @@
 //  (b) when nothing fits, say why and offer one nearest alternative (or the change that works).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent, type TurnLog } from "../src/index.ts";
+import { createAgent as createAgent0, type TurnLog } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { proactiveNudge } from "../src/nudge.ts";
 import { moneyMentions } from "../src/guard.ts";
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
@@ -41,7 +44,7 @@ for (const mode of ["rules", "claude"] as const) {
     const { say, orders } = setup(mode);
     const r = await say("cus_demo", "dinner for two under 80");
     assert.equal(r.reply.options?.length, 1, r.reply.text);
-    assert.match(r.reply.text, /(?:Nothing fits|No dish) .*under ₹80.*closest is .*₹[\d,]+ all in.* Want it\?$/i);
+    assert.match(r.reply.text, /(?:Nothing fits|No dish) .*under ₹80.*closest is .*₹[\d,]+ in total.* Want it\?$/i);
     const quoted = [...(orders as unknown as { _quotes: Map<string, { bill: { grandTotalPaise: number } }> })._quotes.values()].map((q) => q.bill.grandTotalPaise);
     assert.ok(quoted.includes(r.reply.options![0]!.bill.grandTotalPaise), "the closest total comes from a real quote");
     assert.deepEqual(r.reply.suggestions?.slice(0, 2), ["Order this", "Something else"]);

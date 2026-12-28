@@ -3,7 +3,10 @@
 // repriced menu does not break them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { mergeFollowUp, parseRequest, priceAllIn } from "../src/rules.ts";
 import { parseAsk } from "../src/ask.ts";
 import { offerLine } from "../src/state.ts";
@@ -81,7 +84,8 @@ test("B, C: each limit is kept across turns and said back on the card that meets
   meetsSahil(hero(last), 200);
   assert.match(last.text, /paneer/);
   assert.match(last.text, /veg/);
-  assert.match(last.text, /under ₹200 at ₹[\d,]+ \(₹[\d,]+ all in\)/);
+  // Round 31 (decision 0028): the budget is the whole bill, said back once as a total.
+  assert.match(last.text, /under ₹200 in total at ₹[\d,]+/);
   assert.match(last.text, /rated \d(?:\.\d)?/);
   assert.match(last.text, /mild|not spicy/);
 });
@@ -214,15 +218,16 @@ test("b: a first reply never says the bare 'All in: every fee is included.'; the
     assert.doesNotMatch(a.text, /All in: every fee is included|Prices are all in/, a.text);
     const card = hero(a);
     assert.ok(card, a.text);
-    // The pick's own price, with what it costs all in.
-    assert.ok(a.text.includes(priceAllIn(card.bill)) || a.text.includes(`${"₹"}${(card.bill.grandTotalPaise / 100).toLocaleString("en-IN")} all in`), `${first}: ${a.text}`);
+    // Round 31 (decision 0028): the pick's price is its total, said once ("₹165 in total"), never two prices.
+    assert.ok(a.text.includes(`${"₹"}${(card.bill.grandTotalPaise / 100).toLocaleString("en-IN")} in total`), `${first}: ${a.text}`);
+    assert.doesNotMatch(a.text, /all in\)|\ball in\b/, a.text);
     assert.doesNotMatch(b.text, /every fee is included/);
   }
 });
 
 // --- Every pick line with active asks says them back (Steve's repro, cus_demo2) -------------------------------
 
-test("B: a rating plus a budget in one turn is said back on the pick: paneer, veg, under ₹200 at ₹X (₹Y all in), rated N", async () => {
+test("B: a rating plus a budget in one turn is said back on the pick: paneer, veg, under ₹200 in total at ₹Y, rated N", async () => {
   const r = await chat("cus_demo2", "Hey, I would like to order a burger", "Can you recommend me veg burger with paneer in it?", "I want 4+ rated and also under 200", "Also I dont want spicy. Less spicy is what I want");
   for (const t of [r[2], r[3]]) {
     const card = hero(t);
@@ -231,8 +236,9 @@ test("B: a rating plus a budget in one turn is said back on the pick: paneer, ve
     assert.match(card.dishes.map((x: any) => x.name).join(" "), /paneer.*burger|burger.*paneer/i);
     assert.equal(d.diet, "veg");
     assert.ok((d.rating ?? 0) >= 4, `rated ${d.rating}`);
-    assert.ok(card.bill.itemTotalPaise <= 20000, `food ₹${card.bill.itemTotalPaise / 100}`);
-    assert.match(t.text, new RegExp(`${d.name.replace(/[()]/g, ".")} from .+: paneer, veg, under ₹200 at ${priceAllIn(card.bill).replace(/[()]/g, "\\$&")}, rated ${d.rating ?? "[\\d.]+"}`), t.text);
+    // Round 31 (decision 0028): "under 200" is the whole bill.
+    assert.ok(card.bill.grandTotalPaise <= 20000, `total ₹${card.bill.grandTotalPaise / 100}`);
+    assert.match(t.text, new RegExp(`${d.name.replace(/[()]/g, ".")} from .+: paneer, veg, under ₹200 in total at ₹${card.bill.grandTotalPaise / 100}, rated ${d.rating ?? "[\\d.]+"}`), t.text);
     assert.doesNotMatch(t.text, /rated [\d.]+ by [\d,]+ people/, "the say-back, not the engine's pick line");
   }
   assert.match(r[3].text, /, mild\b/);
@@ -267,17 +273,22 @@ test("'ha ha' and 'hahaha' are laughter, never a yes; 'ha' and 'ha bhai' are", a
 
 // --- Carmack's review: an all-in budget is the whole bill ------------------------------------------------------
 
-test("budget: 'all in', 'total ... including delivery' cap the grand total on every card; plain 'under ₹X' stays food", async () => {
+test("budget: 'all in', 'total ... including delivery' and (round 31) a plain 'under ₹X' cap the grand total; 'food price' caps the food", async () => {
   for (const [say, cap] of [["veg burger, total under 150 including delivery", 150], ["veg paneer burger under 200 all in", 200], ["veg burger under 180, everything included", 180]] as const) {
     const [a] = await chat("cus_demo2", say);
     assert.ok(a.options?.length, `${say}: ${a.text}`);
     for (const o of a.options) assert.ok(o.bill.grandTotalPaise <= cap * 100, `${say}: a ₹${o.bill.grandTotalPaise / 100} all-in card`);
-    assert.match(a.text, new RegExp(`under ₹${cap} all in at ₹[\\d,]+ all in`), a.text);
+    assert.match(a.text, new RegExp(`under ₹${cap} in total at ₹[\\d,]+`), a.text);
   }
+  // Round 31 (decision 0028): a plain budget is the whole bill too.
   const [p] = await chat("cus_demo2", "veg paneer burger under 200");
-  for (const o of p.options) assert.ok(o.bill.itemTotalPaise <= 20000);
-  assert.ok(p.options.some((o: any) => o.bill.grandTotalPaise > 20000), "a plain budget is the food price, so a card can be over it all in");
-  assert.match(p.text, /under ₹200 at ₹[\d,]+ \(₹[\d,]+ all in\)/);
+  for (const o of p.options) assert.ok(o.bill.grandTotalPaise <= 20000);
+  assert.match(p.text, /under ₹200 in total at ₹[\d,]+/);
+  // "food price" sets a food-only budget: a card can be over it in total, and the line says so.
+  const [f] = await chat("cus_demo2", "veg paneer burger under 200 food price");
+  for (const o of f.options) assert.ok(o.bill.itemTotalPaise <= 20000);
+  assert.ok(f.options.some((o: any) => o.bill.grandTotalPaise > 20000), "a food budget can be over in total");
+  assert.match(f.text, /under ₹200 for the food \(₹[\d,]+\), ₹[\d,]+ in total/, f.text);
 });
 
 test("budget raise on an offered pick: 'I'm ok with 300' and '300 bhi chalega' raise the cap and show the card with the offer", async () => {
@@ -285,9 +296,9 @@ test("budget raise on an offered pick: 'I'm ok with 300' and '300 bhi chalega' r
     const [, r] = await chat("cus_demo2", "veg paneer burger under 100", raise);
     assert.ok(r.options?.length, `${raise}: ${r.text}`);
     assert.doesNotMatch(r.text, /^Still on/, r.text);
-    assert.match(r.text, /under ₹300 at/, r.text);
+    assert.match(r.text, /under ₹300 in total at/, r.text); // round 31 (0028): the whole bill
     assert.equal(r.offer?.kind, "bill", `${raise}: the offer stands`);
-    for (const o of r.options) assert.ok(o.bill.itemTotalPaise <= 30000);
+    for (const o of r.options) assert.ok(o.bill.grandTotalPaise <= 30000);
   }
 });
 
@@ -343,13 +354,13 @@ test("all in: Hinglish and 'inclusive' phrasings cap the whole bill; a bare rais
     const [a] = await chat("cus_demo2", say);
     assert.ok(a.options?.length, `${say}: ${a.text}`);
     for (const o of a.options) assert.ok(o.bill.grandTotalPaise <= cap * 100, `${say}: ₹${o.bill.grandTotalPaise / 100} all in`);
-    assert.match(a.text, new RegExp(`under ₹${cap} all in`), `${say}: ${a.text}`);
+    assert.match(a.text, new RegExp(`under ₹${cap} in total`), `${say}: ${a.text}`);
   }
   const [, raised] = await chat("cus_demo2", "veg burger under 120 all in", "under 130 now");
   for (const o of raised.options) assert.ok(o.bill.grandTotalPaise <= 13000, `raise: ₹${o.bill.grandTotalPaise / 100} all in`);
-  assert.match(raised.text, /under ₹130 all in/);
+  assert.match(raised.text, /under ₹130 in total/);
   const [, food] = await chat("cus_demo2", "veg burger under 120 all in", "under 200 food price");
-  assert.doesNotMatch(food.text, /under ₹200 all in/);
+  assert.doesNotMatch(food.text, /under ₹200 (?:all in|in total)/);
   for (const o of food.options) assert.ok(o.bill.itemTotalPaise <= 20000);
   for (const t of ["total 2 people", "2 total", "burger for 2 total"]) assert.equal(parseAsk(t).ask.maxTotalPaise, undefined, t);
 });

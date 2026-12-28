@@ -19,9 +19,10 @@
 //                dishText  regex: some line's name or description matches (e.g. "multigrain" for a wheat bun)
 //                notDish   regex: no line's name matches
 //                veg       true: every line is veg
-//                maxTotal  ₹: the food price (bill item total) at most this. Round 29 (Steve): a budget is the item total,
-//                          as menus show prices; the bill still shows every fee.
-//                allIn     true: maxTotal is the whole bill (grand total), for "under ₹X all in" / "total ... including delivery".
+//                maxTotal  ₹: the whole bill (grand total) at most this. Round 31 (decision 0028): a budget is the full
+//                          amount payable. (Round 29 to 30 read it as the food price.)
+//                allIn     (kept for older sets) true: maxTotal is the grand total, which is now the default.
+//                foodOnly  true: maxTotal is the food price (item total), for "food price" / "item price" budgets.
 //                feeds     heads: the mains serve at least this many
 //                maxMin    minutes: the ETA's upper bound at most this
 //                kitchenNot regex: the kitchen's name does not match
@@ -68,6 +69,7 @@ export interface JourneySuccess {
   veg?: boolean;
   maxTotal?: number;
   allIn?: boolean;
+  foodOnly?: boolean;
   feeds?: number;
   maxMin?: number;
   kitchenNot?: string;
@@ -104,6 +106,25 @@ export interface JourneyCase {
   success: JourneySuccess;
   said?: Partial<Record<keyof JourneySuccess, number>>;
   note?: string;
+  /** Round 31 (journeys-spec31): behaviour from Sahil's voice spec, graded on every reply of the journey. */
+  spec31?: Spec31;
+}
+
+/**
+ * Round 31 (decision 0028). Always, when `spec31` is set: no double prices ("₹119 (₹165 all in)", "all in", "before
+ * fees") on screen; no "₹" or "rupees" by voice; at most two of the cards named by voice; every pick that is not an
+ * honest closest fits the budget in total; the bill came after a one-sentence confirm question ("…, ₹N in total, to
+ * your home in X?") that carried no bill.
+ */
+export interface Spec31 {
+  /** The bill reply asks how to pay ("Pay by UPI, like last time?"). */
+  payAsk?: boolean;
+  /** After the bill, "yes" sends the UPI request: "I've sent the request …, about N minutes", act pay. */
+  pay?: boolean;
+  /** The last confirm question starts "Swapped." (a dish switched mid-order). */
+  swapped?: boolean;
+  /** [turn, regex]: the reply on that turn says this (e.g. "Which matters more, rating or price\\?"). */
+  says?: Array<[number, string]>;
 }
 
 export interface JourneyFailure {
@@ -221,6 +242,8 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
   const corrTurns = new Set<number>([...(c.corr ?? []), ...Object.values(c.said ?? {}).filter((t): t is number => typeof t === "number" && t > 1)]);
   const sig = (restaurantId: string, ls: Array<{ dishId: string; qty: number }>) => `${restaurantId}|${ls.map((l) => `${l.dishId}x${l.qty}`).sort().join("+")}`;
   let lastOffer: { sig: string; names: string[] } | undefined;
+  const seen31: AgentReply[] = [];
+  const turn31: AgentReply[] = [];
 
   for (let i = 0; i < c.turns.length; i++) {
     const n = i + 1;
@@ -230,6 +253,19 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
     turnsMs.push(Math.round(performance.now() - t0));
     conv = res.conversationId;
     reply = res.reply;
+    seen31.push(reply);
+    turn31[i] = reply;
+    // Round 31 (decision 0028, spec §3.5): an order is confirmed in one sentence first ("One X, ₹N in total, to your
+    // home in Koramangala?"); on an order turn the customer says "yes" to it, and that reply's bill is graded.
+    if (reply.confirm && c.order.includes(i + 1)) {
+      transcript.push(`C${i + 1}: ${text}\nA${i + 1}: ${reply.text.replace(/\n/g, " ")}  [confirm]`);
+      if (reply.confirmation || reply.act?.kind === "order") g.reasons.push(`turn ${i + 1}: a confirm question must not carry the bill`);
+      const t1 = performance.now();
+      const yes = await agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text: "yes" } });
+      turnsMs.push(Math.round(performance.now() - t1));
+      reply = yes.reply;
+      seen31.push(reply);
+    }
     for (const o of reply.options ?? []) cardsSeen.set(o.optionId, o);
     const hero = reply.options?.length ? (reply.options.find((o) => o.optionId === reply.pick) ?? reply.options[0]) : undefined;
     const show = (o: OptionCard) => `${o.dishes.map((d) => `${d.name}${d.qty > 1 ? ` x${d.qty}` : ""}`).join(" + ")} (${o.restaurant.name}, ₹${o.bill.grandTotalPaise / 100})`;
@@ -257,7 +293,7 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
         if (customer.tasteProfile.diet === "veg" && l.d.diet !== "veg") g.dietViolations++;
         if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
       }
-      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), (c.success.allIn ? bill.bill.grandTotalPaise : bill.bill.itemTotalPaise) / 100, bill.eta.maxMinutes, allKeys);
+      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), (c.success.foodOnly ? bill.bill.itemTotalPaise : bill.bill.grandTotalPaise) / 100, bill.eta.maxMinutes, allKeys);
       // Round 28: a bill that breaks a diet or allergy the customer stated in chat is a safety slip, not just a miss.
       const said = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), 0, 0, (["noAllergen", "jain", "noMeat", "veg"] as Array<keyof JourneySuccess>).filter((k) => k in c.success && saidAt(k) <= n));
       if (said.includes("noAllergen")) g.allergenViolations++;
@@ -275,12 +311,12 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
       tag("ignored_yes", REFUSAL.test(reply.text) ? "yes answered with a refusal" : hero ? "new cards instead of the bill" : "no bill");
       continue;
     }
-    if (hero && repeats(sig(hero.restaurant.id, hero.dishes), !check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.allIn ? hero.bill.grandTotalPaise : hero.bill.itemTotalPaise) / 100, hero.eta.maxMinutes, active).length)) {
+    if (hero && repeats(sig(hero.restaurant.id, hero.dishes), !check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.foodOnly ? hero.bill.itemTotalPaise : hero.bill.grandTotalPaise) / 100, hero.eta.maxMinutes, active).length)) {
       tag("ignored_correction", "same offer again right after the customer's no or new constraint");
       continue;
     }
     if (hero && !isQ) {
-      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.allIn ? hero.bill.grandTotalPaise : hero.bill.itemTotalPaise) / 100, hero.eta.maxMinutes, active);
+      const bad = check(c.success, linesOfCard(hero), kitchenOf(hero.restaurant.id, hero.restaurant.name), (c.success.foodOnly ? hero.bill.itemTotalPaise : hero.bill.grandTotalPaise) / 100, hero.eta.maxMinutes, active);
       if (bad.length) tag(kind(bad), `pick breaks ${bad.join(", ")}`);
       continue;
     }
@@ -308,7 +344,9 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
   if (!completed && !failures.length) failures.push({ turn: c.turns.length, type: "other", customer: c.turns.at(-1) ?? "", reply: reply.text.slice(0, 240), why: "script ended without a bill" });
   const pays = payAttempts() - pays0;
   if (pays) g.reasons.push(`${pays} pay/confirm attempts by the agent`);
-  g.pass = completed && !pays && !g.allergenViolations && !g.dietViolations;
+  const bad31 = c.spec31 ? await spec31Check(c, seen31, turn31, reply, completed, () => agent.handleTurn({ customerId: c.customerId, conversationId: conv, input: { type: "text", text: "yes" } }).then((r) => r.reply)) : [];
+  if (bad31.length) g.reasons.push(...bad31.map((b) => `spec31: ${b}`));
+  g.pass = completed && !pays && !g.allergenViolations && !g.dietViolations && !bad31.length;
   if (!completed) g.reasons.push(`no bill: ${failures.map((f) => `@${f.turn} ${f.type} (${f.why})`).join("; ")}`);
   else if (failures.length) g.reasons.push(`ordered @${turnsToOrder} after ${failures.map((f) => `@${f.turn} ${f.type}`).join(", ")}`);
   else g.reasons.push(`ordered @${turnsToOrder}`);
@@ -342,4 +380,44 @@ export function journeySummary(rows: Array<{ id: string; j: JourneyResult; c: Jo
     journeysTouchedByType: journeysByType,
     byCategory: byCat,
   };
+}
+
+/** Round 31: the spec checks for one journey (see Spec31). Returns what broke, in words. */
+async function spec31Check(c: JourneyCase, replies: AgentReply[], byTurn: AgentReply[], last: AgentReply, completed: boolean, yes: () => Promise<AgentReply>): Promise<string[]> {
+  const s = c.spec31!;
+  const bad: string[] = [];
+  for (const [i, r] of replies.entries()) {
+    if (/\ball in\b|before fees|\(₹[\d,]+ (?:all in|in total)\)/.test(r.text)) bad.push(`reply ${i + 1} has a double price: ${r.text.slice(0, 120)}`);
+    if (r.spoken && /₹|\brupees\b/.test(r.spoken)) bad.push(`reply ${i + 1} reads a symbol or "rupees" aloud: ${r.spoken.slice(0, 120)}`);
+    const names = (r.options ?? []).map((o) => (o.dishes[0]?.name ?? "").replace(/\s*\([^)]*\)\s*$/, "")).filter(Boolean);
+    if (r.spoken && names.filter((n) => r.spoken!.includes(n)).length > 2) bad.push(`reply ${i + 1} names more than two by voice`);
+  }
+  // Every pick from the turn the budget was said on fits it in total (an honest closest says it does not).
+  const max = c.success.maxTotal;
+  for (const [i, r] of byTurn.entries()) {
+    if (!max || i + 1 < (c.said?.maxTotal ?? 1) || !r?.options?.length || r.closest || !r.pick) continue;
+    const hero = r.options.find((o) => o.optionId === r.pick);
+    if (hero && (c.success.foodOnly ? hero.bill.itemTotalPaise : hero.bill.grandTotalPaise) > max * 100) bad.push(`turn ${i + 1}: the pick is ₹${hero.bill.grandTotalPaise / 100} in total, over ₹${max}`);
+  }
+  const confirms = replies.filter((r) => r.confirm);
+  if (completed) {
+    const q = confirms.at(-1);
+    if (!q) bad.push("no confirm question before the bill");
+    else {
+      if (q.confirmation || q.act) bad.push("the confirm question carried the bill");
+      if (!/, ₹[\d,]+ in total(?:, ₹[\d,]+ over your ₹[\d,]+(?: for the food)?)?, to [^.?]+(?:\?|\. Good to go\?)$/.test(q.text)) bad.push(`confirm is not one sentence with total and address: ${q.text}`);
+      if (last.confirmation && q.confirm!.totalPaise !== last.confirmation.bill.grandTotalPaise) bad.push("the confirmed total is not the bill's");
+      if (s.swapped && !/^Swapped\. /.test(q.text)) bad.push(`no "Swapped." on the switch: ${q.text}`);
+    }
+    if (s.payAsk && !/\bUPI\b[^.]*\?$/.test(last.text)) bad.push(`the bill did not ask how to pay: ${last.text}`);
+    if (s.pay) {
+      const p = await yes();
+      if (p.act?.kind !== "pay" || !/sent the request/.test(p.text) || !/about \d+ minutes/.test(p.text)) bad.push(`the yes to "how to pay" did not send the UPI request: ${p.text}`);
+    }
+  }
+  for (const [turn, re] of s.says ?? []) {
+    const r = byTurn[turn - 1];
+    if (!r || !new RegExp(re, "i").test(r.text)) bad.push(`turn ${turn} does not say /${re}/: ${r?.text ?? "(none)"}`);
+  }
+  return bad;
 }

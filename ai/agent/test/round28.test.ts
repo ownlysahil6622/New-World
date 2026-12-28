@@ -2,7 +2,10 @@
 // One test per fix on the list, written against general causes (not the test chats' exact words where avoidable).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { parseRequest } from "../src/rules.ts";
 import { isAffirm, orderNamed, variantAsk, vetoYes } from "../src/state.ts";
 import { addOnOf, parseEdit } from "../src/edit.ts";
@@ -171,7 +174,7 @@ test("fix 8: acknowledgements read right (no 'Coffee idli', 'Penne pizzas', 'Pon
 
 test("fix 9: standing notes are said once per chat and kept short", async () => {
   const [a, b] = await chat("cus_demo2", "burger", "pizza");
-  assert.match(a.text, /all in\)/); // Round 29: the fee promise is folded into the price
+  assert.match(a.text, /₹[\d,]+ in total/); // Round 31 (decision 0028): the total only
   assert.doesNotMatch(a.text, /Prices are all in/);
   assert.doesNotMatch(b.text, /every fee is included|all in\)|Left out anything/);
   assert.ok(a.text.split(/\s+/).length <= 45, `${a.text.split(/\s+/).length} words: ${a.text}`);
@@ -321,7 +324,8 @@ test("C: 'half portion is enough' keeps the dish and says when there is no half 
   const [a, b] = await chat("cus_demo2", "butter chicken", "half portion is enough");
   const lead = cardNames(a)[0]!;
   assert.ok([...lineNames(b), ...cardNames(b)].some((n) => n.startsWith(lead.split(" (")[0]!)), b.text);
-  if (!/half|small|mini/i.test([...lineNames(b), ...cardNames(b)].join())) assert.match(b.text, /no half or small size/);
+  // Round 31: the note is said on the confirm sentence (b is the bill after the auto-yes, fixtures/confirm31.ts).
+  if (!/half|small|mini/i.test([...lineNames(b), ...cardNames(b)].join())) assert.match(`${b.confirmed31?.text ?? ""} ${b.text}`, /no half or small size/);
   // A size that exists is picked.
   const [, d] = await chat("cus_demo2", "pizza margherita", "small one");
   assert.ok([...cardNames(d), ...lineNames(d)].some((n) => /margherita/i.test(n) && /regular|small|mini|7 inch/i.test(n)), d.text);
@@ -377,7 +381,7 @@ test("live: the named dishes are never swapped for others to meet a budget; the 
     const [a] = await chat(cus, "paneer butter masala aur 2 naan, 2 log, 500 ke andar");
     const names = cardNames(a);
     assert.ok(names.length && (a.options ?? []).every((o: any) => o.dishes.some((d: any) => /paneer butter masala/i.test(d.name))), `${cus}: ${names}`);
-    assert.ok((a.options ?? []).every((o: any) => o.bill.itemTotalPaise <= 50000), "under budget");
+    assert.ok((a.options ?? []).every((o: any) => o.bill.grandTotalPaise <= 50000), "under budget, in total (round 31, decision 0028)");
     // Round 29 (real prices, budget = food total): where the masala for two now fits under ₹500, it is simply offered.
     if (/\bover ₹500\b/.test(a.text)) assert.match(a.text, /for two is ₹[\d,]+ at the cheapest, ₹[\d,]+ over ₹500\. One masala with 2 naan to share is ₹[\d,]+\./);
     else assert.match(a.text, /for two\b|for 2\b/, a.text);

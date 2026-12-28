@@ -41,6 +41,7 @@ import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
 import { parseAsk, saidConstraint } from "./ask.ts";
 import { finishAsk, obeyAsk } from "./obey.ts";
+import { money31 } from "./r31money.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
 export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
@@ -417,8 +418,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // A new number alone ("under 130 now") keeps how the last budget was meant; "food price" switches back; a budget
     // cleared (or a fresh start) clears it.
     if (parsed25?.ops.some((x) => x.key === "maxTotalPaise" && x.op !== "remove")) {
-      if (ALL_IN_WORDS.test(text25)) state.budgetAllIn = true;
-      else if (FOOD_PRICE_WORDS.test(text25) || isStartFresh(text25)) state.budgetAllIn = undefined;
+      // Round 31 (decision 0028): the whole bill by default; "food price" / "item price" sets a food-only budget.
+      if (FOOD_PRICE_WORDS.test(text25) && !isStartFresh(text25)) state.budgetAllIn = false;
+      else if (ALL_IN_WORDS.test(text25) || isStartFresh(text25)) state.budgetAllIn = undefined;
     } else if (parsed25 && !parsed25.ask.maxTotalPaise) state.budgetAllIn = undefined;
     if (parsed25) st25.ask = parsed25.ask;
     st25.said = text25;
@@ -1781,6 +1783,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     // Round 24 (0019 #1, #7): a clear pick ends with one closing question, and the first chip moves toward the bill.
     if (allergiesConfirmed(customer)) reply = closeReply(state, reply, { ...closeFor(tools, reply, keepScreen || !!reply.answer), quiet: keepScreen && !reply.pick, modelWords: writer === "model" || engine === "llm" });
+    // Round 31 (Liang A, decision 0028): totals only, two options by voice, confirm then pay, usual, add-on (r31money.ts).
+    if (allergiesConfirmed(customer)) {
+      try {
+        reply = money31(ctx, reply, { said: text25, textTurn: inp.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
+      } catch (e) {
+        askFault("money31", e);
+      }
+    }
     if (allergiesConfirmed(customer)) noteOffer(state, reply);
     // Round 24 (0019 #10): the "Show 3 more" chip names the food the thread is on.
     if (reply.suggestions?.includes("Show 3 more")) {

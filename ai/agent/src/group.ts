@@ -5,7 +5,7 @@
 // card is shown. A card the gate rejects is never shown.
 import type { Allergen, Dish, GroupAssignment, GroupCardInfo, GroupDietSplit, GroupDiner, GroupRequest, MatchCheck, OptionCard, Quote } from "@newworld/orders/types";
 import { GROUP_MAX as SERVICE_GROUP_MAX } from "@newworld/orders/group";
-import { bannedAllergens, type GuardedTools } from "./guard.ts";
+import { bannedAllergens, isAllIn, type GuardedTools } from "./guard.ts";
 
 export const GROUP_MIN = 2;
 /** Round 23 (decision 0018): the service's own limit (was 6). */
@@ -138,7 +138,7 @@ export function buildGroup(
   // Round 23 (decision 0018): the table's diet split and the group allergy go to the gate with the diners.
   const allergens = [...bannedAllergens(tools.customer, tools.state)].sort();
   // Round 29: the budget is the food price; the service checks the grand total, so it gets the same cap with the fees on top.
-  if (budgetPaise && !tools.state.budgetAllIn) budgetPaise += quote.bill.grandTotalPaise - quote.bill.itemTotalPaise;
+  if (budgetPaise && !isAllIn(tools.state)) budgetPaise += quote.bill.grandTotalPaise - quote.bill.itemTotalPaise;
   const group: GroupRequest = { size, diners, dietSplit: dietSplitOf(diners), ...(allergens.length ? { allergens } : {}), ...(budgetPaise ? { budgetPaise } : {}) };
   let warnings: string[] = [];
   try {

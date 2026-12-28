@@ -4,7 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, ChatBillContext, Dish, OptionCard, OrdersService } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { chainIn, goAhead, historyAsk, isMoreSame, isOfferAsk, isOpenStart, isOrderWhy, isPlaceAsk, isUnfinished, likesPick, othersYes, priceAsk, sortAsk, timeLimit } from "../src/ask20.ts";
 import { payIntent } from "../src/voice.ts";
 import { rejectAsk } from "../src/convo.ts";
@@ -232,7 +235,7 @@ test("Sahil's live test: liking the pick offers the bill, 'we can go to order' o
   assert.equal(o.act?.kind, "order");
   assert.match(orders.getDish(o.confirmation!.lines[0]!.dishId)!.name, /Bun Tikki/);
   const d = await say("how much is delivery?");
-  assert.match(d.text, /^Delivery is ₹\d+\. Your bill: .* ₹\d+ all in/);
+  assert.match(d.text, /^Delivery is ₹\d+\. Your bill: .* ₹\d+ in total/); // round 31: the total only
   for (const t of ["Okay, let's pay", "No, let's pay"]) {
     const p = await say(t);
     assert.equal(p.act?.kind, "pay", `${t}: ${p.text}`);

@@ -18,6 +18,7 @@ import { formsOf, parseAsk, type Ask } from "./ask.ts";
 import { mainOf } from "./convo.ts";
 import { headlineFor, parseRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
+import { isAllIn } from "./guard.ts";
 import { askWords, find29, ingredients, misses, nameOf, priceOf, rs, SOFT } from "./r29.ts";
 import { currentCard, detailsAsk, detailsText } from "./voice.ts";
 import { ist } from "./nudge.ts";
@@ -35,6 +36,11 @@ function s30(ctx: PlanContext): S30 {
   const s = ctx.tools.state as { s30?: S30 };
   s.s30 ??= {};
   return s.s30;
+}
+
+/** Round 31: two cards asked as an either-or (rating or price), so a bare yes asks which one (which30). */
+export function setWhich30(ctx: PlanContext, cards: [OptionCard, OptionCard]): void {
+  s30(ctx).which = { cards, turn: s24(ctx.tools.state).turn ?? 0 };
 }
 
 const words = (raw: string) =>
@@ -312,9 +318,10 @@ function closestAlt(ctx: PlanContext, reply: AgentReply, before?: Ask): AgentRep
     return reply;
   }
   const cap = ask.maxTotalPaise ?? ask.maxItemPaise;
-  const within = cap !== undefined ? `under ${rs(cap)}${tools.state.budgetAllIn ? " all in" : ""}` : "within all you asked";
+  const within = cap !== undefined ? `under ${rs(cap)}${isAllIn(tools.state) ? " in total" : ""}` : "within all you asked";
   // Review (Carmack): the food price said as such, the bill beside it (decision 0025).
-  const altPrice = alt.card.bill.itemTotalPaise === alt.card.bill.grandTotalPaise ? `${rs(alt.card.bill.grandTotalPaise)} all in` : `${rs(alt.card.bill.itemTotalPaise)} before fees (${rs(alt.card.bill.grandTotalPaise)} all in)`;
+  // Round 31 (decision 0028): the total only; a food-only budget still shows the food price beside it.
+  const altPrice = isAllIn(tools.state) || alt.card.bill.itemTotalPaise === alt.card.bill.grandTotalPaise ? `${rs(alt.card.bill.grandTotalPaise)} in total` : `${rs(alt.card.bill.itemTotalPaise)} for the food, ${rs(alt.card.bill.grandTotalPaise)} in total`;
   const altLine = `Or, ${within}: the ${nameOf(ctx, alt.card)} from ${alt.card.restaurant.name}, ${altPrice}, without ${and(ing)}.`;
   const st = tools.state;
   st.lastCards = [...((st.lastCards ?? []) as OptionCard[]).filter((x) => x.optionId !== alt.card.optionId), alt.card];
@@ -412,7 +419,7 @@ function threeNamed(ctx: PlanContext, reply: AgentReply, modelWords: boolean): A
   if (/^(?:Same as I said: )?No [a-z]/.test(reply.text)) return reply;
   const head = HEAD.exec(reply.text)?.[1]?.replace(/^Same as I said: /, "") ?? "";
   const allergy = /(Left out anything with [^.]+\.)/.exec(reply.text)?.[1];
-  const line = `Top pick: ${nameOf(ctx, lead)}, ${rs(lead.bill.itemTotalPaise)}. Also ${and(others.map((c) => nameOf(ctx, c)))}.`;
+  const line = `Top pick: ${nameOf(ctx, lead)}, ${rs(lead.bill.grandTotalPaise)} in total. Also ${and(others.map((c) => nameOf(ctx, c)))}.`;
   const q = "Want one of these, or something else?";
   const text = [head.trim(), line, allergy, q].filter(Boolean).join(" ");
   const spoken = spokenOf([head.trim(), line, q].filter(Boolean).join(" "));

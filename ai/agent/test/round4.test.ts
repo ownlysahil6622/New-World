@@ -1,7 +1,10 @@
 // Round 4 (items 1-4): honest replies, the dish asked for, edits by talking, "why this". Owner: Liang.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { parseEdit } from "../src/edit.ts";
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
 import { honesty } from "../evals/grade.ts";
@@ -20,7 +23,8 @@ function setup() {
 
 test("live bug: 'zyada teekha nahi' never says mild when the card is medium, and both biryanis are chicken", async () => {
   const { orders, say } = setup();
-  const r = await say("do log ke liye chiken biryni, zyada teekha nahi, 700 tak");
+  // Round 31 (decision 0028): "700 tak" is the whole bill; two chicken biryanis are ₹746 in total, so 800.
+  const r = await say("do log ke liye chiken biryni, zyada teekha nahi, 800 tak");
   assert.ok(r.options?.length);
   // Round 9: the asked spice may be said back only as what did not fit ("(nothing mild fits)", the "I took" word).
   assert.doesNotMatch(r.text, /\bmild\b(?! fits\))/);

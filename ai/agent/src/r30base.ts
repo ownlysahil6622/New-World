@@ -392,7 +392,7 @@ function picks(ctx: PlanContext, meal: Meal | undefined, skip: string[]): AgentR
   ].filter(Boolean);
   const lead = cards[0]!;
   const nameOf = (c: OptionCard) => (tools.dish(c.dishes[0]!.dishId)?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
-  const line = cards.length === 1 ? `Try the ${nameOf(lead)}, ${rs(lead.bill.itemTotalPaise)}.` : `Top pick: ${nameOf(lead)}, ${rs(lead.bill.itemTotalPaise)}. Also ${andList(cards.slice(1).map(nameOf))}.`;
+  const line = cards.length === 1 ? `Try the ${nameOf(lead)}, ${rs(lead.bill.grandTotalPaise)} in total.` : `Top pick: ${nameOf(lead)}, ${rs(lead.bill.grandTotalPaise)} in total. Also ${andList(cards.slice(1).map(nameOf))}.`;
   const q = cards.length === 1 ? "Want it?" : "Want one of these, or something else?";
   const text = [...head, line, q].join(" ");
   // Spoken: all three names in one sentence (the spoken cap keeps the sentence with the top pick whole), no prices.

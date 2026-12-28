@@ -3,7 +3,10 @@
 // Assertions read the cards' own seed facts, never exact menu prices.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { servingAsk, servingLine } from "../src/r30.ts";
 import { payIntent, sayPay } from "../src/voice.ts";
 const { createOrdersService } = (await import("@newworld/orders")) as any;
@@ -44,14 +47,18 @@ const SAHIL = [
 test("a: 'details of mini veg biryani, is it for one or two?' answers for the dish the chat named, serving first", async () => {
   for (const o of [E, M]) {
     const r = await o.chat("cus_demo2", ...SAHIL);
+    // Round 31 (decision 0028): "under 200" is the whole bill, so in the morning the in-budget mini biryani the chat
+    // names is the Veg Biryani Mini (₹197 in total); the Mini Veg Biryani is ₹213. Either way: the one the chat named.
+    const named = mainName(o, hero(r[3]));
+    assert.match(named, /^(?:Mini Veg Biryani|Veg Biryani Mini)$/);
     for (const i of [3, 4]) {
       assert.doesNotMatch(r[i].text, /can't find/i);
-      assert.equal(mainName(o, hero(r[i])), "Mini Veg Biryani", r[i].text);
+      assert.equal(mainName(o, hero(r[i])), named, r[i].text);
     }
-    assert.match(r[3].text, /^Mini Veg Biryani serves 1, about \d+ g\./);
+    assert.match(r[3].text, new RegExp(`^${named} serves 1, about \\d+ g\\.`));
     assert.equal(r[5].act?.kind, "order");
     const billed = r[5].confirmation.lines.map((l: any) => o.orders.getDish(l.dishId).name);
-    assert.deepEqual(billed, ["Mini Veg Biryani"]);
+    assert.deepEqual(billed, [named]);
   }
 });
 
@@ -78,10 +85,11 @@ test("b: no paneer biryani under ₹200: what is missing, the closest's price, a
   assert.match(x.text, /^No paneer biryani under ₹200/);
   assert.match(x.text, /₹\d+ over your ₹200/);
   const alt = x.options[1];
-  assert.ok(alt.bill.itemTotalPaise <= 20000, "the alternative is within budget");
+  assert.ok(alt.bill.grandTotalPaise <= 20000, "the alternative is within budget, in total (round 31, decision 0028)");
   assert.doesNotMatch(mainName(M, alt), /paneer/i);
   assert.match(x.text, new RegExp(`${mainName(M, alt)}[^.]*without paneer`));
-  assert.match(x.text, /₹\d+ before fees \(₹\d+ all in\), without paneer/);
+  assert.match(x.text, /₹\d+ in total, without paneer/);
+  assert.doesNotMatch(x.text, /all in|before fees/);
 });
 
 test("b review (Carmack): the closest over budget is never a plain yes; the question names both, yes asks which one", async () => {
@@ -98,7 +106,8 @@ test("b review (Carmack): the closest over budget is never a plain yes; the ques
     assert.match(r[i].text, /^(?:Which one|Just say which): /);
   }
   assert.equal(r[3].act?.kind, "order");
-  assert.deepEqual(r[3].confirmation.lines.map((l: any) => M.orders.getDish(l.dishId).name), ["Mini Veg Biryani"]);
+  // Round 31 (0028): the in-budget mini one is the Veg Biryani Mini (₹197 in total) in the morning.
+  assert.deepEqual(r[3].confirmation.lines.map((l: any) => M.orders.getDish(l.dishId).name), [b]);
 });
 
 test("b review: a chip (the dish name) orders that dish; a question in between never does", async () => {
@@ -110,13 +119,15 @@ test("b review: a chip (the dish name) orders that dish; a question in between n
 
 test("a review: 'mini veg biryani with paneer' says it has no paneer", async () => {
   const r = await M.chat("cus_demo2", "I want a veg paneer biryani under 200", "details of mini veg biryani with paneer");
-  assert.equal(mainName(M, hero(r[1])), "Mini Veg Biryani");
+  // Round 31 (0028): the in-budget "mini veg biryani" named in this chat is the Veg Biryani Mini (₹197 in total).
+  assert.match(mainName(M, hero(r[1])), /^(?:Mini Veg Biryani|Veg Biryani Mini)$/);
   assert.match(r[1].text, /It has no paneer\./);
 });
 
 test("g: a full match is never called the closest", async () => {
-  const r = await E.chat("cus_demo2", "veg paneer biryani under 200");
-  assert.ok(!r[0].closest);
+  // Round 31 (0028): under 200 in total nothing fits (the Paneer Biryani is ₹207); under 250 one does.
+  const r = await E.chat("cus_demo2", "veg paneer biryani under 250");
+  assert.ok(!r[0].closest, r[0].text);
   assert.doesNotMatch(r[0].text, /closest/i);
   assert.match(mainName(E, hero(r[0])), /paneer/i);
 });
@@ -175,21 +186,22 @@ test("e: a specific ask still goes straight to a dish; a mood chip is not vague"
 
 // --- f: an open ask shows three, and the line names them ---------------------------------------------------------
 
-test("f: 'I need some veg options' after the kinds: three cards, the line names all three, offer on the top pick", async () => {
+test("f: 'I need some veg options' after the kinds: three cards, the line and the voice name two (0028), offer on the top pick", async () => {
   const r = await M.chat("cus_demo2", "Hi, suggest me good thing for breakfast", "I need some veg options", "No, something else");
   for (const x of [r[1], r[2]]) {
     assert.equal(x.options.length, 3);
     assert.ok(!x.onePick && !x.count && !x.closest);
     assert.equal(x.pick, x.options[0].optionId);
     assert.deepEqual(x.runnerUps, x.options.slice(1).map((o: any) => o.optionId));
-    assert.match(x.text, /Top pick: .+, ₹\d+\. Also .+ and .+\./);
+    // Round 31 (decision 0028): three cards, two named (the top pick and one other), the total only.
+    assert.match(x.text, /Top pick: .+, ₹\d+ in total\. Also [^.]+\./);
     assert.match(x.text, /Want one of these, or something else\?$/);
-    for (const c of x.options) {
-      const n = mainName(M, c).replace(/\s*\([^)]*\)\s*$/, "");
-      assert.ok(x.text.includes(n), `${n} in: ${x.text}`);
-      assert.ok(x.spoken.includes(n), `${n} spoken`);
-      assert.equal(M.orders.getDish(c.dishes[0].dishId).diet, "veg");
-    }
+    const names = x.options.map((c: any) => mainName(M, c).replace(/\s*\([^)]*\)\s*$/, ""));
+    assert.equal(names.filter((n: string) => x.text.includes(n)).length, 2, x.text);
+    assert.equal(names.filter((n: string) => x.spoken.includes(n)).length, 2, x.spoken);
+    for (const n of names) assert.equal(x.text.includes(n), x.spoken.includes(n), `${n}: the line and the voice name the same two`);
+    assert.ok(x.text.includes(names[0]) && x.spoken.includes(names[0]));
+    for (const c of x.options) assert.equal(M.orders.getDish(c.dishes[0].dishId).diet, "veg");
     assert.equal(x.offer?.optionId, x.pick);
     assert.equal(x.suggestions[0], "Order this");
     assert.doesNotMatch(x.text, /closest/i);
@@ -254,8 +266,8 @@ test("p3: the friend's chat: no wheat or rice holds from turn 4 on, said back, f
       assert.equal(d.diet, "veg");
       assert.ok(d.tags.includes("breakfast"), d.name);
     }
-    // Three picks, all named in the line.
-    for (const c of r[i].options) assert.ok(r[i].text.includes(dishOf(M, c).name.replace(/\s*\([^)]*\)\s*$/, "")), r[i].text);
+    // Three picks, two named in the line (round 31, decision 0028: the voice names at most two).
+    assert.equal(r[i].options.filter((c: any) => r[i].text.includes(dishOf(M, c).name.replace(/\s*\([^)]*\)\s*$/, ""))).length, 2, r[i].text);
   }
   // Turn 5 says the same no again: three new dishes, never the same three.
   const ids = (x: any) => x.options.map((c: any) => c.dishes[0].dishId);
@@ -405,10 +417,11 @@ test("final: base-filter picks are real meals (no sides, extras, chutneys, drink
   }
 });
 
-test("final: the spoken line of a base-filter reply names all three picks", async () => {
+test("final: the spoken line of a base-filter reply names two of the three picks (round 31, decision 0028)", async () => {
   const D = at(new Date("2026-12-28T20:00:00+05:30"));
   const r = await D.chat("cus_demo", "something for dinner", "no wheat or rice");
   const x = r[1];
-  for (const c of x.options) assert.ok(x.spoken.includes(dishOf(D, c).name.replace(/\s*\([^)]*\)\s*$/, "")), `${x.spoken}`);
-  assert.doesNotMatch(x.spoken, /₹/);
+  assert.equal(x.options.length, 3);
+  assert.equal(x.options.filter((c: any) => x.spoken.includes(dishOf(D, c).name.replace(/\s*\([^)]*\)\s*$/, ""))).length, 2, `${x.spoken}`);
+  assert.doesNotMatch(x.spoken, /₹|rupees/);
 });

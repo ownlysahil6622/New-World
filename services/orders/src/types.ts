@@ -633,6 +633,12 @@ export interface FirstBillLines {
 }
 
 export interface AgentReply {
+  /**
+   * Round 31 (decision 0028, web contract): the one-sentence confirm question ("One Mini Veg Biryani, ₹213 in total, to
+   * your home in Koramangala?"). Sent with no `confirmation` and no order act; the bill comes on the yes after it.
+   * `to` is the address in words ("your home in Koramangala"), absent when the data has none (the line asks).
+   */
+  confirm?: { optionId: string; qty: number; totalPaise: number; to?: string };
   /** Round 22: dish ids the customer just turned down in words ("I don't want X"). The app saves them to avoidDishIds. */
   rejected?: string[];
   /** Always present. Plain, short, WhatsApp-style. */

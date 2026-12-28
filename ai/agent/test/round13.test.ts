@@ -3,7 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
-import { createAgent, type AgentSetting } from "../src/index.ts";
+import { createAgent as createAgent0, type AgentSetting } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
 import { mockClaude, rulesLikeHandler } from "../evals/mock-claude.ts";
 import { allowedAmounts, moneyMentions } from "../src/guard.ts";
@@ -137,7 +140,9 @@ test("'order this' after a one pick opens the bill on the same quote: the ₹ ma
   const card = r.options![0]!;
   const res = await say("order this");
   assert.equal(res.confirmation?.bill.grandTotalPaise, card.bill.grandTotalPaise);
-  assert.match(res.text, /Tap Pay with UPI to confirm/);
+  // Round 31 (decision 0028): confirmed in one sentence with the same total, then the bill and "how to pay".
+  assert.ok((res as any).confirmed31?.text.includes(`₹${(card.bill.grandTotalPaise / 100).toLocaleString("en-IN")} in total`));
+  assert.match(res.text, /UPI/);
 });
 
 test("'show me 5 more' honours the number, capped at 7; 'ek aur' stays one more plate", async () => {

@@ -69,9 +69,10 @@ const set = flag("set") ?? "requests";
 // Round 26: journeys-holdout5 (sealed): Indian English, Hinglish, voice-transcription errors, constraints and corrections.
 // Round 29: journeys-sahil1 (OPEN dev set): Sahil's live chat word for word, plus journeys in its spirit (lead to the order).
 // Round 30: journeys-sahil2 (OPEN dev set): Sahil.s second live test and a first-time customer (details, closest, kinds).
+// Round 31: journeys-spec31 (OPEN dev set): the voice spec examples 1, 2, 3, 5, 9, 10, 13 on real dishes (decision 0028).
 // Round 26: journeys-dev2 (OPEN dev set, builders may read and tune on it): 60 journeys weighted to corrections, short yeses and constraints held across turns.
 const isFalseYes = set === "false-yes";
-const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2" || set === "journeys-sim10" || set === "journeys-holdout6" || set === "journeys-sahil1" || set === "journeys-sahil2";
+const isJourney = set === "journeys" || set === "journeys-holdout" || set === "journeys-holdout2" || set === "journeys-holdout3" || set === "journeys-holdout4" || set === "journeys-holdout5" || set === "journeys-dev2" || set === "journeys-sim10" || set === "journeys-holdout6" || set === "journeys-sahil1" || set === "journeys-sahil2" || set === "journeys-spec31";
 const mock = args.includes("--mock");
 
 if (!["rules", "claude", "llm"].includes(mode)) {

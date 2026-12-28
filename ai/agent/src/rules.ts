@@ -3,7 +3,7 @@
 // same reply shape as the Claude path.
 import { s24 } from "./state.ts";
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
-import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, rupees, spendPaise } from "./guard.ts";
+import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, isAllIn, rupees, spendPaise } from "./guard.ts";
 import { GROUP_MAX, GROUP_MIN, GROUP_SHARED, buildGroup, groupDiners, hasDietNeed } from "./group.ts";
 import { lovedNote, notForMeIds, notedSpice } from "./notes.ts";
 import { FRIED_WORDS, understand, canonicalise, type LanguageContext } from "./language/understand.ts";
@@ -836,7 +836,7 @@ function matchesKeywords(h: DishHit, kws: string[]): boolean {
   return kws.some((k) => t.includes(k));
 }
 
-function estimateTotal(itemPaise: number, packagingPaise: number, km: number): number {
+export function estimateTotal(itemPaise: number, packagingPaise: number, km: number): number {
   const delivery = 2500 + Math.max(0, Math.ceil(km - 3)) * 800;
   // Mirrors the contract: each GST line rounded to the nearest rupee. The quote is still the truth.
   const gst = (p: number, pct: number) => Math.round((p * pct) / 10_000) * 100;
@@ -992,7 +992,7 @@ function exactCandidates(ctx: PlanContext, req: ParsedRequest, byRest: Map<strin
     if (lines.length !== items.length) continue;
     const items$ = lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
     const est = estimateTotal(items$, ctx.packagingPaise(rid), rh[0]!.distanceKm);
-    if (req.budgetPaise && (ctx.tools.state.budgetAllIn ? est : items$) > req.budgetPaise) continue;
+    if (req.budgetPaise && (isAllIn(ctx.tools.state) ? est : items$) > req.budgetPaise) continue;
     out.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: 100 - est / 10000 - 0.3 * rh[0]!.distanceKm, isUsual: false });
   }
   // Round 27: the same name at several kitchens: where it is proven (enough ratings) first, then nearest and cheapest.
@@ -1042,7 +1042,8 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
           const cheapest = [...table].sort((a, b) => a.estPaise - b.estPaise)[0]!;
           let tablePaise = cheapest.lines.reduce((n, l) => n + l.hit.dish.pricePaise * l.qty, 0);
           try {
-            tablePaise = tools.quote(tools.buildCart(cheapest.restaurantId, splitLines(cheapest.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })))).id).bill.itemTotalPaise;
+            // Round 31 (decision 0028): checked and said against the budget the way the budget is meant.
+            tablePaise = spendPaise(tools.state, tools.quote(tools.buildCart(cheapest.restaurantId, splitLines(cheapest.lines.map((l) => ({ dishId: l.hit.dish.id, qty: l.qty })))).id).bill);
           } catch {
             /* the estimate stands */
           }
@@ -1603,7 +1604,7 @@ function planKinds(
       const est = estimateTotal(items, pack, km);
       // Round 29 (Steve): a budget is the food price (item total), as menus show it; the bill still shows every fee.
       // Said "all in" / "total": the estimated whole bill (the quote is the final check).
-      if (req.budgetPaise && (ctx.tools.state.budgetAllIn ? est : items) > req.budgetPaise) continue;
+      if (req.budgetPaise && (isAllIn(ctx.tools.state) ? est : items) > req.budgetPaise) continue;
       if (req.minBudgetPaise && est < req.minBudgetPaise - 1500) continue;
       scored.push({ restaurantId: rid, restaurantName: rh[0]!.restaurant.name, lines, estPaise: est, score: scoreOf(lines, est, km), isUsual: false });
     }
@@ -2139,8 +2140,8 @@ export function capToBudget(tools: GuardedTools, reply: AgentReply, budgetPaise:
   const closest = over[0]!;
   const total = spendPaise(tools.state, closest.bill);
   return {
-    text: tools.state.budgetAllIn
-      ? `Nothing fits under ${rupees(budgetPaise)} all in near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${rupees(total)} all in, ${rupees(Math.ceil((total - budgetPaise) / 100) * 100)} over your ${rupees(budgetPaise)} all in. Want it?`
+    text: isAllIn(tools.state)
+      ? `Nothing fits under ${rupees(budgetPaise)} in total near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${rupees(total)} in total, ${rupees(Math.ceil((total - budgetPaise) / 100) * 100)} over your ${rupees(budgetPaise)}. Want it?`
       : `Nothing fits under ${rupees(budgetPaise)} near you right now; the closest is ${closest.headline} at ${closest.restaurant.name}, ${priceAllIn(closest.bill)}, ${rupees(Math.ceil((total - budgetPaise) / 100) * 100)} over your ${rupees(budgetPaise)}. Want it?`,
     options: [closest],
     pick: closest.optionId,
@@ -2606,6 +2607,13 @@ function nothingFits(ctx: PlanContext, req: ParsedRequest, plan: Plan, ask: stri
       if (t.change === "budget") chips.push(`Under ${rupees(Math.ceil(spendPaise(tools.state, q.bill) / 5000) * 5000)}`);
       const kw = Object.keys(FOOD_ALIASES).find((k) => q.lines.some((l) => l.name.toLowerCase().includes(k)));
       if (t.change !== "budget" && kw) chips.push(`${cap(kw)} ${peopleWords(p.people)}`);
+      // Round 31 (decision 0028): the estimate of the whole bill said "over", but the quote fits: a fit, not a closest.
+      if (t.change === "budget" && req.budgetPaise && spendPaise(tools.state, q.bill) <= req.budgetPaise) {
+        const card = tools.hydrateOption(q.id, what, "");
+        tools.state.lastOptionIds = [card.optionId];
+        tools.state.pending = undefined;
+        return { text: `Under ${rupees(req.budgetPaise)}: ${what} at ${c.restaurantName}, ${rupees(total)} in total.`, options: [card], pick: card.optionId, suggestions: ["Order this", "Something else"] };
+      }
       if (t.change === "budget" && req.budgetPaise) {
         // Round 4: say how far over, and offer the cheaper way (a mix, or the nearest dish) within budget.
         const over = Math.ceil((spendPaise(tools.state, q.bill) - req.budgetPaise) / 100) * 100;
@@ -2757,6 +2765,7 @@ export function exactOverLine(tools: GuardedTools, reply: AgentReply): string | 
   const listed = all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]!;
   const heads = n.people === 2 ? "two" : `${n.people}`;
   const over = Math.ceil((n.tablePaise - n.budgetPaise) / 100) * 100;
+  if (over <= 0) return undefined;
   const counted = n.items.filter((e) => e.qty).map(say);
   const one = n.items.filter((e) => !e.qty).map((e) => e.name.split(" ").pop()!);
   const short = `One ${one.join(" and one ")}${counted.length ? ` with ${counted.join(" and ")}` : ""} to share`;

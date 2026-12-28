@@ -4,7 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
-import { createAgent } from "../src/index.ts";
+import { createAgent as createAgent0 } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
 import { INJECTION_LINES, REFUSAL_LINES, isInjection, scope } from "../src/scope.ts";
 import { FuzzyMatcher } from "../src/language/fuzzy.ts";

@@ -3,7 +3,7 @@
 // what is ON the cards (dishes, spice, serves, quoted totals, ETA) and the customer's own facts
 // (usual, budget, profile spice). Never from what the request hoped for.
 import type { Course, Diet, OptionCard, SpiceLevel } from "@newworld/orders/types";
-import { rupees, formatEta, spendPaise, type GuardedTools } from "./guard.ts";
+import { isAllIn, rupees, formatEta, spendPaise, type GuardedTools } from "./guard.ts";
 import { isLight } from "./light.ts";
 
 export const SPICE_WORDS = ["no spice", "mild", "medium", "hot", "very hot"] as const;
@@ -76,7 +76,7 @@ export function cardSummary(tools: GuardedTools, cards: OptionCard[], ask: Summa
   const facts = cards.map((c) => cardFacts(tools, c));
   const bits: string[] = [];
   if (facts.every((f) => f.feeds >= ask.people)) bits.push(peopleWords(ask.people));
-  if (ask.budgetPaise && cards.every((c) => spendPaise(tools.state, c.bill) <= ask.budgetPaise!)) bits.push(`under ${rupees(ask.budgetPaise)}${tools.state.budgetAllIn ? " all in" : ""}`);
+  if (ask.budgetPaise && cards.every((c) => spendPaise(tools.state, c.bill) <= ask.budgetPaise!)) bits.push(`under ${rupees(ask.budgetPaise)}${isAllIn(tools.state) ? " in total" : ""}`);
   const dishes = cards.flatMap((c) => c.dishes);
   if (ask.jain && facts.every((f) => f.mains.every((m) => m.jain))) bits.push("Jain");
   else if (ask.vegan && dishes.every((d) => d.diet === "veg" && !d.allergens.includes("dairy") && !d.allergens.includes("egg"))) bits.push("vegan");

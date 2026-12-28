@@ -2,7 +2,10 @@
 // Anthropic client. No key, no network, no paid calls.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAgent, agentSetting, agentMode, type TurnLog } from "../src/index.ts";
+import { createAgent as createAgent0, agentSetting, agentMode, type TurnLog } from "../src/index.ts";
+import { autoConfirm } from "./fixtures/confirm31.ts";
+// Round 31 (decision 0028): the confirm question is answered yes, so these tests keep testing the bill (fixtures/confirm31.ts).
+const createAgent = (...a: Parameters<typeof createAgent0>) => autoConfirm(createAgent0(...a));
 import { INTENT_SYSTEM_PROMPT, escalationReason, validateIntent } from "../src/intent.ts";
 import { costUsd, PRICES_USD_PER_MTOK } from "../src/llm.ts";
 import { createFakeOrdersService } from "../evals/fake-orders.ts";
@@ -134,11 +137,13 @@ test("validateIntent clamps and drops what is not in the closed lists", () => {
 });
 
 test("a made-up price or a 'paid' claim in Haiku's words is replaced by the rules text", async () => {
-  for (const lie of ["Two picks, only ₹99 each!", "Your order is placed and paid.", "Use code FREE for a discount."]) {
+  // Round 31: ₹3,333 (not ₹99): with budgets now checked on totals the cards change, and a small figure can equal a
+  // difference of real figures, which the guard allows by design.
+  for (const lie of ["Two picks, only ₹3,333 each!", "Your order is placed and paid.", "Use code FREE for a discount."]) {
     const { say } = setup((req) => (isIntent(req) ? { text: JSON.stringify(intentFromRules("dinner for two under 800")) } : { text: lie }));
     const res = await say("cus_demo", "dinner for two under 800");
     assert.notEqual(res.reply.text, lie);
-    assert.match(res.reply.text, /every fee is included|all in\)/); // Round 29: the fee promise is folded into the price
+    assert.match(res.reply.text, /in total/); // Round 31 (decision 0028): the total only, "₹N in total"
   }
 });
 
@@ -169,7 +174,9 @@ test("a pick in words the regex misses ('pehla wala') still only shows a confirm
   const r2 = await say("cus_demo", "pehla wala bhej do", r1.conversationId);
   assert.ok(r2.reply.confirmation, "confirmation card");
   assert.equal(r2.reply.confirmation.restaurant.id, r1.reply.options![0]!.restaurant.id);
-  assert.match(r2.reply.text, /Tap Pay with UPI/);
+  // Round 31 (decision 0028): the pick is confirmed in one sentence first; the bill comes with "how to pay".
+  assert.match((r2.reply as any).confirmed31?.text ?? "", /^[A-Z]\w* .+, ₹[\d,]+ in total, to your home in /);
+  assert.match(r2.reply.text, /UPI/);
 });
 
 test("cost model: published Haiku/Sonnet 5.5 prices, cache reads at 0.1x", () => {
