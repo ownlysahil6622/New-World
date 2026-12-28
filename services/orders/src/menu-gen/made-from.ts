@@ -156,6 +156,31 @@ function glutenSource(desc: string): MadeFrom | undefined {
 /** Wheat as a description names it: a bread on the side, a flour coat, a crumb, a wafer cone. */
 const DESC_WHEAT = w("naan|roti|rotis|paratha|parathas|parotta|maida|wheat|atta|bread|breads|breadcrumbs?|crumbs?|buns?|pasta|noodles?|rava|sooji|suji|semolina|chapatis?|kulcha|bhatura|puris?|pooris?|pav|pao|samosas?|kachori|croissants?|waffles?|pizza|cookies?|biscuits?|vermicelli|pita|tortillas?|luchis?|ramen|udon|gyoza|tempura|panko|bulgur|toast|flour|batter|battered|cone|wafer|sev|falooda|cake|brownie|crepe|pancake|dumplings?|wrapper|pastry|puff");
 
+const DOSA_WORD = /\b(dosas?|dose|idlis?|idly|uttapams?|uthappam|adai|paniyarams?|paniyaram|kuzhi paniyaram|paddu|guliyappa|ponganalu|pesarattu)\b/i;
+
+// ---------------------------------------------------------------- what the description names (round 30 final review)
+/** Sentences about pairings, options or exclusions ("Good with rice", "No onion ...", "gravy for steamed rice"): not what the dish is made of. */
+const SIDE_SENTENCE = /\b(good with|best with|pairs?(?: well)? with|goes with|go with|great with|try it with|(?<!to )order|on request|ask for|add an?|instead of|swap|mop up|for steamed rice|for rice|or rice|made for|partner)\b/i;
+function madeOfText(d: Pick<D, "name" | "description">): string {
+  return `${d.name}. ${d.description.split(/(?<=[.;!?])\s+/).filter((x) => !SIDE_SENTENCE.test(x)).join(" ")}`;
+}
+/** Wheat things a name or description names: breads, noodles, maida, vermicelli, wrappers, sponge, croutons. */
+const WHEAT_THING = /\b(naans?|rotis?|rotlis?|parathas?|parottas?|kulchas?|puris?|pooris?|pavs?|pao|breads?|toasts?|toasties|croutons?|maida|wheat|atta|semolina|sooji|suji|rava|noodles|vermicelli|momos?|wrappers?|talumein|manchurian|sponge|flatbreads?|buns?|battered|bhature|bhaturas?|luchis?|pita|tortillas?|pasta|spaghetti|penne|crumbs?|breadcrumbs|panko|pastry|biscuits?|cookies?|gulab jamuns?|kala jamuns?|badusha|balushahi|ghevar|chandrakala)\b/i;
+const NOT_WHEAT_THING = /\b(rice|glass|ragi|millet|jowar|bajra|corn|maize|makki|akki|jolada|nachni|cauliflower|gluten[- ]free|sweet potato|rice-flour|besan|gram flour|rice-wafer|lettuce|cassava|tapioca)[- ](noodles|vermicelli|breads?|rotis?|rotti|flatbreads?|batter|battered|paper|pasta|crumbs?|wrappers?|tortillas?|toast)\b|\bbun (cha|bo)\b|\bgluten[- ]free\b|\bcorn tortillas?\b|\bmakki (di|ki) roti\b|\b(no|without) (bread|naan|roti|pav|bun|toast|noodles)\b/gi;
+/** The wheat thing a dish names in its name or (made-of part of its) description, if any. */
+export function namedWheat(d: Pick<D, "name" | "description">): string | undefined {
+  return WHEAT_THING.exec(madeOfText(d).replace(NOT_WHEAT_THING, " "))?.[0];
+}
+const RICE_THING = /\b(rice|appams?|idiyappam|puttu|kadambuttu|biryani|biriyani|pulao|pulav|bhaat|bhat|dosas?|dose|idlis?|idly|uttapams?|dosa batter|rice batter)\b/i;
+const NOT_RICE_THING = /\b(cauliflower|millet|quinoa|broccoli|konjac|ragi|foxtail|jowar) rice\b|\brice[- ]free\b|\brice (vinegar|wine|paste)\b|\brice[- ]bran\b|\b(no|without) rice\b|\b(millet|ragi|nachni|jowar|bajra|foxtail|little millet|kodo|barnyard|oats|quinoa|moong|moong dal|wheat|godhuma|rava|sooji|semolina|pesarattu|adai) (dosas?|dose|idlis?|idly|uttapams?|pongal|khichdi|pulao|biryani|puttu|batter)\b|\bwheat-flour godhuma dosa\b/gi;
+/** The rice thing a dish names (rice, a dosa or idli batter, appam ...), if any. */
+export function namedRice(d: Pick<D, "name" | "description" | "kind">): string | undefined {
+  let t = madeOfText(d).replace(NOT_RICE_THING, " ");
+  // A dosa, idli or uttapam is decided by its own name (rava, wheat, moong, millet ...): its batter words do not re-decide it.
+  if (["dosa", "idli", "uttapam"].includes(d.kind ?? "") || DOSA_WORD.test(bare(d.name))) t = t.replace(new RegExp(DOSA_WORD.source, "gi"), " ").replace(/\b(dosa|rice) batter\b/gi, " ");
+  return RICE_THING.exec(t)?.[0];
+}
+
 /**
  * What the dish is made from: its main base, grain and ingredients, in MADE_FROM order. Never empty
  * ("other" when nothing in the vocabulary fits).
@@ -182,7 +207,7 @@ export function madeFromOf(d: D): MadeFrom[] {
   const exactFlour = EXACT_FLOUR.test(n);
 
   // 2. Named dishes, honestly.
-  const dosaWord = /\b(dosas?|dose|idlis?|idly|uttapams?|uthappam|adai|paniyarams?|paniyaram|kuzhi paniyaram|paddu|guliyappa|ponganalu)\b/i;
+  const dosaWord = DOSA_WORD;
   const isDosaFamily = ["dosa", "idli", "uttapam"].includes(kind) || dosaWord.test(n);
   if (isDosaFamily) {
     if (/\b(rava|sooji|suji|semolina)\b/i.test(n)) {
@@ -243,7 +268,7 @@ export function madeFromOf(d: D): MadeFrom[] {
   }
   if (/\bbath\b/i.test(n) && !/\b(rava|khara|kesari|semiya|shavige|chow chow)\b/i.test(n) && !altGrain && (kind === "rice" || /\b(vangi|bisi|puliyogare|chitranna|tomato|methi|lemon|pudina|coconut|menthya)\b/i.test(n))) add("rice");
   // Shavige (Karnataka) is rice vermicelli, unless the name says wheat or it is a payasam (decided above).
-  if (/\bshavige\b/i.test(n) && !/\b(wheat|godhi|payasa|payasam|kheer)\b/i.test(n)) add("rice");
+  if (/\bshavige\b/i.test(n) && !/\b(wheat|godhi|payasa|payasam|kheer)\b/i.test(n) && !allergens.includes("gluten")) add("rice");
   if (/\b(khara bath|kesari bath|chow chow bath|kesari|sheera|shira)\b/i.test(n) && !altGrain) add("wheat");
 
   // 3. Rice and wheat words (exact flours beat the generic words).
@@ -396,9 +421,18 @@ export function madeFromOf(d: D): MadeFrom[] {
 
   // 7. Gluten on the menu that nothing above explains, and no soy sauce to explain it: a flour coat, bread or
   //    vermicelli the name leaves out. The description says whether it is oats or barley instead.
-  if (allergens.includes("gluten") && !out.has("wheat") && !out.has("oats") && !allergens.includes("soy") && !glutenFree && !/\bshavige\b/i.test(n)) {
+  if (allergens.includes("gluten") && !out.has("wheat") && !out.has("oats") && !allergens.includes("soy") && !glutenFree) {
     const src = glutenSource(d.description);
     if (src) add(src);
+  }
+
+  // 7a. Round 30 final review (Carmack). What the description names counts, soy sauce or not: a wheat thing
+  //     (noodles, maida, naans in a dinner for two, croutons, sponge) is wheat; rice, or a dosa / idli batter, is
+  //     rice, unless the dish is made with another grain instead (millet, oats, quinoa, sabudana, rava, wheat dosa).
+  if (!out.has("wheat") && namedWheat(d)) add("wheat");
+  if (!out.has("rice") && !(out.has("millet") || out.has("oats") || out.has("quinoa") || out.has("sabudana")) && !(isDosaFamily && out.has("wheat")) && namedRice(d)) {
+    add("rice");
+    if (/\b(dosas?|dose|idlis?|idly|uttapams?|dosa batter)\b/i.test(madeOfText(d)) && !isDosaFamily) add("lentil");
   }
 
   // 7b. Round 30 review (Carmack). A Jain dish has no potato (it is made without root vegetables). Dairy only where
