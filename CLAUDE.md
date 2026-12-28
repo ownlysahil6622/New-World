@@ -56,16 +56,16 @@ Record the decision in `docs/decisions/`.
 - When leads disagree, get each view in writing, then decide yourself.
 - Check results yourself before telling Sahil something is done.
 
-### Checks: match them to the size of the change (decision 0026)
+### Checks: run only what the change touches (decision 0026)
 
-- **Small fix** (a wording, one rule, one bug; no change to money, ordering or safety):
-  one builder, then one Carmack review. Run typecheck, the unit tests for the touched
-  area, and only the eval sets that cover it, in the mode it touches. No second review
-  unless the first finds a blocker.
-- **Big or risky change** (several fixes at once, prices or the menu, the bill, payment,
-  allergies, what counts as a "yes", privacy): the full chain as before, with every test
-  and every eval set in both modes, and a second review after fixes.
-- Any change to the assistant also runs the safety set and the false-yes set; they are fast.
+- **Every change:** typecheck, the unit tests for the area it touches, and only the eval
+  sets that cover it, in the mode it touches. One builder, one Carmack review; a second
+  review only if the first finds a blocker.
+- **Any change to the assistant** also runs the safety set and the false-yes set; they
+  take seconds.
+- **The full suite** (every test, every eval set, both modes) runs **only when Sahil asks
+  for it**. When a change touches prices, the bill, payment, allergies or privacy, Steve
+  says so in the update so Sahil can choose to ask for it.
 - Every change that goes live still gets the secret scan and a quick check on the live site.
 
 ## Where things live
