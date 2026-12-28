@@ -182,8 +182,10 @@ test("f: 'I need some veg options' after the kinds: three cards, the line names 
     assert.ok(!x.onePick && !x.count && !x.closest);
     assert.equal(x.pick, x.options[0].optionId);
     assert.deepEqual(x.runnerUps, x.options.slice(1).map((o: any) => o.optionId));
-    assert.match(x.text, /Top pick: .+, ₹\d+\. Also .+ and .+\./);
-    assert.match(x.text, /Want one of these, or something else\?$/);
+    // Round 31 (spec §6, three sentences): "Also A and B" may join the top pick's sentence.
+    assert.match(x.text, /Top pick: .+, ₹\d+(?:\. Also|; also) .+ and .+\./);
+    // Round 31 (spec §6): never the same closing question twice in a row, so the second one is rotated.
+    assert.match(x.text, /(?:Want one of these, or something else|Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
     for (const c of x.options) {
       const n = mainName(M, c).replace(/\s*\([^)]*\)\s*$/, "");
       assert.ok(x.text.includes(n), `${n} in: ${x.text}`);

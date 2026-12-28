@@ -69,7 +69,8 @@ test("A: the offer asks, never pushes; chips are 'Order this' and 'Something els
   assert.equal(offerLine("Paneer Burger"), "Would you like to order the Paneer Burger, or shall I suggest something else?");
   const [a] = await chat("cus_demo", "paneer burger");
   assert.doesNotMatch(a.text, /Shall I open the bill/);
-  assert.match(a.text, /Would you like to order the .+, or shall I suggest something else\?$/);
+  // Round 31 (spec §6, §9): the fixed offer became a natural closing question; still asks, never pushes.
+  assert.match(a.text, /(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
   assert.deepEqual(a.suggestions.slice(0, 2), ["Order this", "Something else"]);
 });
 

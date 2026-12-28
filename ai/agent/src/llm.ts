@@ -1,7 +1,7 @@
 // Claude path: a manual tool loop on the Messages API. Owner: Liang.
 // Code controls every step: tool calls go through GuardedTools, cards are hydrated
 // from quotes, the loop is capped, and any failure falls back to rules for that turn.
-import { PROMPT_SCOPE_RULES } from "./prompt-rules.ts";
+import { PROMPT_SCOPE_RULES, PROMPT_VOICE_RULES } from "./prompt-rules.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { AgentReply } from "@newworld/orders/types";
 import type { GuardedTools, UsageTotals } from "./guard.ts";
@@ -21,8 +21,10 @@ How to work:
 - Respect allergies the customer mentions by passing excludeAllergens. Diet and profile allergies are enforced for you.
 - If the customer picks an option in words ("the first one"), call place_order with that option's quoteId. That only shows a confirmation card; the customer taps to pay. You can never pay or confirm for them.
 - If nothing fits, say so plainly and suggest one change (a higher budget, another cuisine). Do not invent dishes, prices, fees, discounts or delivery times.
-- Keep text to one or two sentences. No markdown, no lists. Rupee amounts only as the quote shows them.
+- Keep text to one to three short sentences, one question at most. No markdown, no lists. Rupee amounts only as the quote shows them.
 - Finish every turn with show_options, place_order, or a short text reply when you need to ask one question.
+
+${PROMPT_VOICE_RULES}
 
 ${PROMPT_SCOPE_RULES}`;
 

@@ -633,6 +633,10 @@ export interface FirstBillLines {
 }
 
 export interface AgentReply {
+  /** Round 31 (Liang B): the order is for someone else; the web shows the recipient form (details stay on the phone). */
+  needs?: "recipient";
+  /** Round 31 (Liang B): "Take your time." The web pauses the mic and waits. */
+  wait?: boolean;
   /** Round 22: dish ids the customer just turned down in words ("I don't want X"). The app saves them to avoidDishIds. */
   rejected?: string[];
   /** Always present. Plain, short, WhatsApp-style. */
