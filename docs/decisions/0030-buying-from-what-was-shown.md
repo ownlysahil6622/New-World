@@ -30,7 +30,9 @@ A tester's friend tried to order three times and gave up. Here is what we found 
 - "Which do you suggest?" or "between the two?" picks one of the dishes shown. Genie gives reasons from data:
   cheaper, rated higher, or the thing they asked for that the other dish lacks. It never picks a dish outside a
   limit the customer set. Then it asks "Shall I get that one?", and a yes leads to the confirm sentence.
-- Once dishes have been shown, Genie never goes back to "a wrap, a thali or a rice bowl?". "Something more?" and
+- Once dishes have been shown, Genie never goes back to "a wrap, a thali or a rice bowl?" for a follow-up.
+  A new open ask that names a meal, hunger or starting over ("I'd like something for lunch, can you recommend
+  something?") explores again (fix, same day: the first version blocked it in any chat that had shown dishes). "Something more?" and
   "What are the other options?" show fresh dishes.
 - At "Shall I place it?", a yes said several times, or with "place it" and a few background words, counts as one
   yes. Any no, but, wait, change or question still stops it. The next line starts "Great." ("Great. Pay by UPI?").

@@ -99,3 +99,14 @@ test("no order without a clear yes to the confirm sentence", async () => {
     assert.equal(out[2].confirmation, undefined, `${said}: ${out[2].text}`);
   }
 });
+
+test("a new open ask explores again even after dishes were shown; a follow-up never does", async () => {
+  const ask = "I'd like something for lunch, can you recommend something?";
+  const { out } = await L.chat("cus_demo2", "dal makhani with rice", ask, "Which one do you suggest and why?");
+  assert.match(out[1].text, /^Lunch, nice\. A wrap, a thali or a rice bowl\?$/);
+  assert.ok(!out[1].options?.length, "no dishes yet");
+  const fresh = await L.chat("cus_demo2", ask);
+  assert.match(fresh.out[0].text, /A wrap, a thali or a rice bowl\?/);
+  const follow = await L.chat("cus_demo2", "dal makhani with rice", "Which one do you suggest and why?");
+  assert.doesNotMatch(follow.out[1].text, /wrap, a thali/);
+});
