@@ -1,12 +1,16 @@
 // Wish bench generator. Owner: Werner. Deterministic (seeded), free, offline.
 //   node --experimental-strip-types --no-warnings evals/wishes-gen.ts            # writes wishes-dev.jsonl (300) and wishes-holdout.jsonl (75)
 //   ... --dev 300 --holdout 75 --seed 34
+//   ... --avoid-train --holdout-only   # how the committed holdout is made: redraws holdout chats that share a 6-word run
+//                                      # with the reader's training text (leak check), and leaves wishes-dev.jsonl untouched
 // Each conversation comes from a STRUCTURED wish script: every wish turn carries the full expected wish list after it.
 // Foods, cuisines, ingredients and some allergies are split BEFORE generating (wishes-lib.ts `pool`), so the holdout
 // uses foods, dishes and cuisines the dev set never uses. The holdout is sealed: this prints counts only.
 // Satisfiable or not is decided by the menu oracle (wishes-lib.ts feasible), never by hand.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import type { Allergen } from "@newworld/orders/types";
 import { ALLERGIES, CUISINES, FOODS, INGS, feasible, loadMenu, profileHard, rng, type Conversation, type Menu, type Turn, type Wishes } from "./wishes-lib.ts";
 
@@ -90,7 +94,7 @@ function noise(r: R, s: string, typos: Record<string, string>): string {
 }
 
 // ---------------------------------------------------------------- one conversation
-function makeConversation(id: string, poolName: "dev" | "hold", r: R): Conversation {
+function makeConversation(id: string, poolName: "dev" | "hold", r: R, salt = 0): Conversation {
   const customer = chance(r, 0.7) ? CUSTOMERS[0]! : CUSTOMERS[1]!;
   const now = pick(r, TIMES);
   const lang: L = chance(r, 0.35) ? "hi" : "en";
@@ -233,7 +237,7 @@ function makeConversation(id: string, poolName: "dev" | "hold", r: R): Conversat
     else if (ch < 0.26) { add({ say: say(r, "swap", lang), kind: "swap", ref: "second" }); tags.push("swap"); }
     // Part 3 extras (decision: Steve, job A): a different address, or another item, before payment. A separate seeded stream
     // so the rest of each chat stays as it was. Expected: the total is confirmed again; an address that is not saved is never invented.
-    const r2 = rng(hashId(id) ^ 0x5bd1e995);
+    const r2 = rng((hashId(id) ^ 0x5bd1e995) + salt);
     const extra = r2();
     if (extra < 0.14) { add({ say: say(r2, "address", lang), kind: "address" }); tags.push("address"); }
     else if (extra < 0.28) { add({ say: say(r2, "addItem", lang), kind: "add_item" }); tags.push("add_item"); }
@@ -249,16 +253,41 @@ function makeConversation(id: string, poolName: "dev" | "hold", r: R): Conversat
 
 function hashId(s: string): number { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
 
+// Leak guard (ai/model/train/leak_check.py, test/model.test.ts): a sealed holdout may share no 6-word run with the reader's
+// training text. With --avoid-train, a holdout chat that would share one is redrawn with the next seed (deterministic).
+// Same word rules as leak_check.py: lowercase, apostrophes dropped, [a-z0-9]+ runs, sha1 hex[:16] of 6 words.
+function shingles(t: string, n = 6): string[] {
+  const w = t.toLowerCase().replace(/['\u2019]/g, "").match(/[a-z0-9]+/g) ?? [];
+  const out: string[] = [];
+  for (let i = 0; i + n <= w.length; i++) out.push(createHash("sha1").update(w.slice(i, i + n).join(" ")).digest("hex").slice(0, 16));
+  return out;
+}
+function stringsIn(x: unknown): string[] { return typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(stringsIn) : x && typeof x === "object" ? Object.values(x).flatMap(stringsIn) : []; }
+let avoid: Set<string> | undefined;
+if (args.includes("--avoid-train")) {
+  const py = spawnSync("python3", ["-I", fileURLToPath(new URL("./wishes-train-shingles.py", import.meta.url))], { encoding: "utf8", maxBuffer: 1 << 28 });
+  if (py.status !== 0) { console.error(`--avoid-train: could not read the training shingles: ${py.stderr.slice(-300)}`); process.exit(1); }
+  avoid = new Set(py.stdout.split("\n").filter(Boolean));
+}
+const leaks = (c: Conversation) => !!avoid && stringsIn(c).some((t) => shingles(t).some((h) => avoid!.has(h)));
+let redrawn = 0;
+
 function makeSet(prefix: string, poolName: "dev" | "hold", n: number, seed: number): Conversation[] {
   const out: Conversation[] = [];
-  for (let i = 0; i < n; i++) out.push(makeConversation(`${prefix}${String(i + 1).padStart(3, "0")}`, poolName, rng(seed * 100003 + i)));
+  for (let i = 0; i < n; i++) {
+    const id = `${prefix}${String(i + 1).padStart(3, "0")}`;
+    let c = makeConversation(id, poolName, rng(seed * 100003 + i));
+    for (let k = 1; poolName === "hold" && leaks(c); k++) { if (k > 50) throw new Error(`${id}: no leak-free draw`); c = makeConversation(id, poolName, rng(seed * 100003 + i + k * 7777777), k * 7919); redrawn++; }
+    out.push(c);
+  }
   return out;
 }
 
 const dev = makeSet("wd", "dev", N_DEV, SEED);
 const hold = makeSet("wh", "hold", N_HOLD, SEED + 7919);
 const here = fileURLToPath(new URL(".", import.meta.url));
-writeFileSync(`${here}wishes-dev.jsonl`, dev.map((c) => JSON.stringify(c)).join("\n") + "\n");
+if (avoid) console.log(`leak guard: ${redrawn} holdout chat(s) redrawn to share no 6-word run with training text`);
+if (!args.includes("--holdout-only")) writeFileSync(`${here}wishes-dev.jsonl`, dev.map((c) => JSON.stringify(c)).join("\n") + "\n");
 writeFileSync(`${here}wishes-holdout.jsonl`, hold.map((c) => JSON.stringify(c)).join("\n") + "\n");
 const count = (cs: Conversation[], t: string) => cs.filter((c) => c.tags.includes(t)).length;
 const turnsOf = (cs: Conversation[]) => cs.reduce((s, c) => s + c.turns.length, 0);
