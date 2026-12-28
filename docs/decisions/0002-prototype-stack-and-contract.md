@@ -65,6 +65,9 @@ All types are in `services/orders/src/types.ts`. Summary:
 - **Dish**: id, restaurantId, name, honest description (≤160 chars), pricePaise,
   diet (`veg | egg | non_veg`), spiceLevel 0–4, allergens (closed list, required),
   serves, portion, course, tags, photo (`placeholder` + `alt`, optional `url`), available.
+  Since round 30: `madeFrom` (closed list: wheat, rice, millet, oats, lentil, corn, potato,
+  quinoa, sabudana, fruit, vegetable, paneer, dairy, egg, chicken, mutton, fish, seafood, nuts,
+  other), on every dish; a wheat dish must also declare gluten.
 - **Customer**: id, name, fake phone, address, **tasteProfile** (diet, allergens,
   spiceLevel, likes, dislikes, usual budget per person), **orderHistory** (newest first).
 - **Usual**: derived from history (same restaurant + same lines, ordered ≥ 2 times).
