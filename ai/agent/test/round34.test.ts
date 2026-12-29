@@ -274,3 +274,52 @@ test("Part 3.10: the confirm names the size the customer pays for", async () => 
   assert.ok(r.confirm, r.text);
   assert.match(r.text, /\((?:[^)]*\b(?:Regular|Large|Medium|Small)\b[^)]*)\)/, r.text);
 });
+
+test("Part 3.11: a drink named stays a drink: shown when it fits, and the closest is a drink, never a meal", async () => {
+  const drinks = (r: AgentReply) => (r.options ?? []).map((c) => c.headline);
+  const a = chat(NOON);
+  const r = await a.say("kokum sherbet");
+  assert.ok(r.options?.length, r.text);
+  for (const n of drinks(r)) assert.match(n, /kokum/i, n);
+  const b = chat(NOON);
+  const r2 = await b.say("kokum sherbet under 60");
+  assert.doesNotMatch(r2.text, /biryani|thali|pizza|burger|noodles/i, r2.text);
+  for (const n of drinks(r2)) assert.match(n, /kokum|sherbet|sharbat|drink|chaas|lassi|juice|soda|lemonade/i, n);
+});
+
+test("Part 3.12: a count said is the cards actually shown after the gate", async () => {
+  const { say } = chat(LUNCH, "cus_demo");
+  for (const line of ["show me thali", "something North Indian", "rated 4.2 or above"]) {
+    const r = await say(line);
+    const m = /(?:^|\.\s+)(\d+) fit\b/.exec(r.text);
+    if (m) assert.equal(Number(m[1]), r.options?.length ?? 0, r.text);
+    if (/Only one fits/.test(r.text)) assert.equal(r.options?.length, 1, r.text);
+  }
+});
+
+test("Part 3.13: a budget change is applied and shown: re-ranked under the new budget in one short line", async () => {
+  const { say } = chat(DINNER);
+  await say("uh, show me cake");
+  await say("so dairy allergy, please be careful");
+  await say("my budget is 250");
+  const r = await say("ok, ok, 300 works too");
+  assert.doesNotMatch(r.text, /^Still on/, r.text);
+  assert.ok(r.options?.length, r.text);
+  assert.match(r.text, /₹300/, r.text);
+  for (const c of r.options!) assert.ok(c.bill.grandTotalPaise <= 30000 || /closest|over/.test(r.text), c.headline);
+});
+
+test("Part 3.14: a dish ordered by a name with a weight or 'Vegan' in it never changes the budget or the diet", async () => {
+  const { say, state } = chat(DINNER);
+  await say("uh, show me cake");
+  await say("so dairy allergy, please be careful");
+  await say("my budget is 250");
+  const list = await say("ok, ok, 300 works too");
+  const named = (list.options ?? []).find((c) => /\(\d+\s*g\)/.test(c.headline)) ?? list.options?.[0];
+  assert.ok(named);
+  await say(`I'll take the ${named!.headline}`);
+  const w = (state() as { s24?: { wishes?: { budget?: { maxPaise?: number } } } }).s24?.wishes;
+  assert.equal(w?.budget?.maxPaise, 30000);
+  const r = await say("change quantity to 3");
+  for (const m of r.text.matchAll(/over your ₹(\d+)/g)) assert.equal(m[1], "300", r.text);
+});

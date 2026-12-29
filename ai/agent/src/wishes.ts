@@ -511,10 +511,15 @@ function withoutNames(text: string, names: readonly string[] | undefined): strin
 
 /** The ops one message makes on the list. */
 export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
-  const { req, parsed } = input;
   // "Jain Mexican Thin Crust Pizza le lunga": a dish on screen named to order it is not a new wish (its name
   // says Mexican, Jain, pizza). The name leaves the words before they are read.
   const text = ORDERISH.test(wordsOf(input.text)) ? withoutNames(input.text, input.names) : input.text;
+  // Part 3 follow-up: the readings of the whole line (the model's or the rules' parse) saw the dish name too
+  // ("Vegan … Bento Cake (250 g)" read as vegan and a ₹250 budget). With a name taken out, only the direct
+  // readers below read the rest of the line; both modes then keep the budget on the wish list.
+  const masked = text !== input.text;
+  const req = masked ? undefined : input.req;
+  const parsed = masked ? undefined : input.parsed;
   const ops: WishOp[] = [];
   const put = (op: WishOp) => ops.push(op);
   if (input.fresh) return [{ op: "replace", key: "kinds", value: undefined }, ...(["cuisines", "noCuisines", "budget", "spice", "minRating", "people", "maxMinutes", "light", "want", "avoid", "meal"] as WishKey[]).map((key) => ({ op: "remove" as const, key }))];

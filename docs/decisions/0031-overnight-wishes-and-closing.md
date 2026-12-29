@@ -73,3 +73,5 @@ after each part.
     otherwise folded into the pick. No "!" in replies. One reason per pick. "(sample data)" at most once per chat.
     No review quotes, since they aren't menu facts. "At the heat you asked for" only if the customer said it this
     chat, otherwise "at your usual heat" if saved, otherwise cut.
+23. **A named drink shows drinks first.** "Kokum sherbet" is a drink request, so its closest is always a drink. For
+    "masala chaas", combos that include it may follow, but drinks lead when there are any.

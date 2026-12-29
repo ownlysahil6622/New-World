@@ -1935,7 +1935,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const real = rupees(hero.bill.grandTotalPaise);
         return name.trim() === hero.headline.trim() && price === real ? m : `${lead}: ${hero.headline}, ${real}${tail}`;
       });
-      const t2 = fix(reply.text);
+      // Part 3 follow-up: a count said ("7 fit for one") is the cards left after the gate, never the pre-gate list.
+      const n = reply.options.length;
+      const recount = (t: string) => t.replace(/(^|\.\s+)(\d+) fit\b/, (m, pre: string, k: string) => (Number(k) === n ? m : `${pre}${n === 1 ? "Only one fits" : `${n} fit`}`)).replace(/\bOnly one fits for one\b/, "Only one fits");
+      const t2 = recount(fix(reply.text));
       if (t2 !== reply.text) reply = { ...reply, text: t2, ...(reply.spoken ? { spoken: spokenOf34(t2) } : {}) };
     }
     // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).

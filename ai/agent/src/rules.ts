@@ -1063,6 +1063,15 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const target = req.spice?.target ?? noted.target;
   const spiceMin = req.spice?.min ?? 0;
   const spiceMax = req.spice?.max ?? noted.max;
+  // Part 3 follow-up (Part 1 rule): a food named whose dishes on the menu are all drinks ("kokum sherbet", "masala
+  // chaas") is a drink ask. Set on the request itself, so every relaxed try and "closest" stays a drink.
+  if (!req.drinkAsk && req.keywords.length && !req.kindAsk) {
+    const kwHits = hits.filter((h) => req.keywords.every((k) => `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase().includes(k)));
+    if (kwHits.length && kwHits.every((h) => h.dish.course === "drink")) {
+      (req as { drinkAsk?: boolean }).drinkAsk = true;
+      req.meal = undefined;
+    }
+  }
   const dessertMeal = !req.drinkAsk && (req.meal === "dessert" || (req.keywords.length > 0 && req.keywords.every((k) => k === "sweet" || k === "dessert")));
   const likes = profile.likes.map((l) => l.toLowerCase());
   const dislikes = profile.dislikes.map((l) => l.toLowerCase());

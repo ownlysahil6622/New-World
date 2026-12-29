@@ -475,6 +475,9 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
     }
     // A wish said and only a generic line back ("Still on…", "Sorry, I didn't catch that"): search by the list.
     if (o.changed && plain && GENERIC.test(reply.text)) return done(rebuild(ctx, reply, ww, o, []), "searched");
+    // Part 3 follow-up: a budget changed ("300 works too") and no card back (only "Still on cake…" or a question):
+    // the list re-ranked under the new budget, said in one short line ("Under ₹300, then: …").
+    if (o.changed && o.changedKeys.includes("budget") && ofSomething && o.shown.length > 0 && !reply.options?.length && !reply.confirm && !(reply as { confirmation?: unknown }).confirmation && !reply.act && !reply.answer && !reply.compare && !reply.restaurants?.length) return done(rebuild(ctx, { ...reply, ask: undefined, offer: undefined, suggestions: undefined }, ww, o, []), "searched");
     // Part 3 follow-up (9): a wish said ("with mushroom") and a total quoted back with no card and no dish named
     // ("That comes to ₹275 in total, ₹125 over your ₹150"): never a price without a dish; search by the whole list.
     if (o.changed && o.changedKeys.includes("want") && !reply.options?.length && !reply.confirm && !(reply as { confirmation?: unknown }).confirmation && !reply.act && /\b[Tt]hat comes to ₹/.test(reply.text)) return done(rebuild(ctx, { ...reply, ask: undefined, offer: undefined, suggestions: undefined }, ww, o, []), "searched");
