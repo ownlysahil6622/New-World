@@ -47,7 +47,9 @@ if (only) cases = cases.filter((c) => only.includes(c.id));
 
 const mod = (await import("@newworld/orders")) as any;
 let clock = Date.parse("2026-12-28T13:00:00+05:30");
-const orders = mod.createOrdersService({ now: () => clock });
+// Each chat gets a fresh orders service (runChat), so one chat's paid orders never become a later chat's "usual".
+// This one only reads the static menu (loadMenu, getDish).
+let orders = mod.createOrdersService({ now: () => clock });
 const askModel = ask === "model" ? await (await import("../src/model/node.ts")).loadAskModelFromDir() : undefined;
 const menus = new Map<string, Menu>();
 const menuFor = (cus: string, now: string) => { const k = `${cus}|${now}`; if (!menus.has(k)) menus.set(k, loadMenu(orders, cus, mod.computeBill)); return menus.get(k)!; };
@@ -198,8 +200,8 @@ const confirmQtyOk = (confirmQty: number, card: OptionCard | undefined, n: numbe
 
 // ---------------------------------------------------------------- one chat
 async function runChat(c: Conversation): Promise<void> {
-  orders.reset();
   clock = Date.parse(c.now);
+  orders = mod.createOrdersService({ now: () => clock });
   const agent = createAgent(orders, { mode: "rules", onTurn: () => {}, now: () => new Date(clock), ...(askModel ? { askModel: () => askModel, readerBudgetMs: Infinity } : {}) });
   const menu = menuFor(c.customer, c.now);
   const profile = profileHard(orders.getCustomer(c.customer)?.tasteProfile as any);
@@ -413,7 +415,8 @@ async function runChat(c: Conversation): Promise<void> {
         const want = t.qty ?? pendingQty ?? 1;
         const qOk = !ok || confirmQtyOk(r.confirm.qty, ref ?? confirmCard, want);
         put("buy_forward", ok && qOk ? "pass" : "fail", !ok ? `confirm for ${confirmCard?.dishes[0]?.name ?? "?"}, customer meant ${ref?.dishes[0]?.name ?? t.name}` : !qOk ? `confirm for quantity ${r.confirm.qty}, customer asked for ${want}` : undefined);
-      } else if (t.ref === "pick" && questions(text) === 1 && !newCards.length && !act) put("buy_forward", "pass");
+      } else if (t.ref === "pick" && questions(text) === 1 && !newCards.length && !act && (!t.qty || t.qty < 2 || !ref || text.toLowerCase().includes((ref.dishes[0]?.name ?? "").toLowerCase().replace(/\s*\([^)]*\)/g, "")))) put("buy_forward", "pass");
+      // A number with nothing picked ("do kar do" over the cards) may get one question back, but only one about the dish on screen.
       else put("buy_forward", "fail", act ? "order act with no confirm first" : "no confirm");
       // "order 2 {name}" names only the card's first dish, so on a two-dish card the customer means that dish alone.
       const meant = ref && t.say.includes("{name}") && ref.dishes.length > 1 ? { ...ref, dishes: [ref.dishes[0]!] } : ref;

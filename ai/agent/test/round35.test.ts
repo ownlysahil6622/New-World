@@ -315,3 +315,44 @@ test("Hinglish number words are quantities, checked before any yes: 'do kar do' 
   assert.equal(lineQty(again), 2, again.text);
   assert.doesNotMatch(again.text, /request bhej di|approve/i);
 });
+
+test("Number words behave like digits with cards shown and nothing picked; a number is never off-topic", async () => {
+  const brief = (r: AgentReply) => `${r.text} | qty ${qtyOf(r)}`;
+  for (const [setup, word, digit] of [
+    [["kuch sweet dikhao", "aur dikhao"], "do kar do", "2 kar do"],
+    [["biryani"], "do chahiye", "2 chahiye"],
+    [["biryani"], "teen chahiye", "3 chahiye"],
+    [["biryani"], "do", "2"],
+    [["kuch sweet dikhao"], "do aur", "2 aur"],
+  ] as const) {
+    const a = chat(DINNER), b = chat(DINNER);
+    for (const t of setup) { await a.say(t); await b.say(t); }
+    const ra = await a.say(word);
+    const rb = await b.say(digit);
+    assert.doesNotMatch(ra.text, /only help with food|outside my kitchen/i, `${word}: ${ra.text}`);
+    assert.equal(brief(ra), brief(rb), `${word} answers as ${digit} does`);
+  }
+  const { say } = chat(DINNER);
+  await say("biryani");
+  const two = await say("do kar do");
+  assert.equal(qtyOf(two), 2, two.text);
+  assert.doesNotMatch((await chat(DINNER).say("what is 2 plus 2")).text, /^(?:One|Ek|Do|Two) /, "maths stays off-topic");
+});
+
+test("'N plate(s)' is always a quantity: with cards and no pick, the top card times N, never people or a new search", async () => {
+  const { platesQty35 } = await import("../src/qty35.ts");
+  assert.equal(platesQty35("chaar plate"), 4);
+  assert.equal(platesQty35("paanch plate kar do"), 5);
+  assert.equal(platesQty35("four plates"), 4);
+  for (const [setup, said, n] of [[["biryani", "aur dikhao"], "paanch plate kar do", 5], [["show me noodles", "show me more"], "four plates", 4], [["mujhe sandwich khana hai", "aur dikhao"], "chaar plate", 4]] as const) {
+    const { say } = chat(DINNER);
+    await say(setup[0]);
+    const more = await say(setup[1]);
+    const top = more.options?.[0];
+    const r = await say(said);
+    assert.equal(qtyOf(r), n, `${said}: ${r.text}`);
+    assert.doesNotMatch(r.text, /logon ke liye|for \d people/i, `${said}: never people`);
+    const name = top ? top.headline.replace(/\s*\(.*$/, "").replace(/s$/, "") : "";
+    assert.ok(!name || r.text.includes(name.split(" + ")[0]!), `${said}: the top card (${name}): ${r.text}`);
+  }
+});

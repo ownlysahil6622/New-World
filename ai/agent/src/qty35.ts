@@ -114,6 +114,8 @@ export function readQty35(raw: string, o: { bareDo?: boolean } = {}): QtyAsk | u
 export function buyQty35(raw: string): number | undefined {
   const t = plainQty(raw);
   if (!t || PEOPLE.test(t)) return undefined;
+  const pl = platesQty35(raw);
+  if (pl) return pl > 1 ? pl : undefined;
   const pats = [
     new RegExp(String.raw`^(?:(?:can i |could i |please |i ll |ill |i will |i d like to |id like to |lets )?(?:order|get|take|have|buy|book)(?: me)? |i want |i need |give me |send |mujhe )?${N} (?:of )?(?:the |those |these |them |that |this )?(?:first|second|third|last|pehla|pehle|doosra|dusra|teesra|one|wala)\b`),
     new RegExp(String.raw`\b(?:pehla|pehle|doosra|dusra|teesra|pichhla|first|second|third|last|ye|yeh|woh|wo)(?: one| wala| wali| wale)? ${N}(?: plates?)? (?:de do|dedo|dena|order karo|order kar do|mangwa do|kar do|karo|chahiye|bhej do|please)\b`),
@@ -156,4 +158,15 @@ export const OTHER35 = /\b(?:different|another dish|something else|kuch alag|kuc
 export function saysQty35(raw: string): boolean {
   const q = readQty35(raw);
   return !!q && q.kind !== "people" && q.kind !== "another";
+}
+
+/**
+ * Round 35 (Steve): "chaar plate", "paanch plate kar do", "four plates", "2 portions": always a quantity, never people
+ * and never a new search. With cards shown and nothing picked it is the top card in that number.
+ */
+export function platesQty35(raw: string): number | undefined {
+  const t = plainQty(raw);
+  const m = new RegExp(String.raw`^(?:(?:i want|i need|give me|get me|order|mujhe) )?${N} (?:plates?|portions?|servings?)(?: (?:kar do|karo|kardo|krdo|kar dijiye|de do|dedo|dena|chahiye|order karo|order kar do|mangwa do|bhej do|of (?:it|that|this|the first(?: one)?|the top one|those|these)))*$`).exec(t);
+  const n = m ? num(m[1]!) : undefined;
+  return ok(n) ? n : undefined;
 }

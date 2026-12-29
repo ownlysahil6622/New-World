@@ -108,3 +108,7 @@ after each part.
     yes and billed 1. That is a wrong order, found on the live site after publishing. The old version also had
     it, and was worse on every other check (32 wrong orders on the dev set), so rolling back would not be safer.
     The fix: a Hinglish number word is read as a quantity before any yes. The quantity set gets number-word chats.
+32. **"Plate / plates" is always a quantity, never people.** With cards shown and nothing picked, a number (digit
+    or word, Hinglish or English) means the top card ×N, then a confirm. The grader stays strict: a yes to a
+    re-searched dish after "N plates" counts as a wrong order. Each test chat now gets its own fresh orders
+    service.

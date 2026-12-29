@@ -3,6 +3,7 @@
 // follow-up, engine or model. Rules only, ₹0, well under 2 ms. The prompts carry the same rule, but this
 // code is the real guard: off-topic text never reaches a model.
 import { normalise } from "./language/normalise.ts";
+import { readQty35 } from "./qty35.ts";
 import { FOOD_ALIASES, DISH_FORMS, VOCAB, NONVEG_WORDS } from "./language/lexicon.ts";
 import { INGREDIENT_WORDS } from "./language/ingredients.ts";
 import { FOOD_SIGNAL_WORDS, NAME_FILLERS, SERVICE_WORDS } from "./language/food-words.ts";
@@ -143,6 +144,8 @@ export function scope(raw: string, opts: ScopeOptions = {}): ScopeResult {
   if (!bare) return { scope: "food", none: true };
   if (META_RE.test(bare)) return { scope: "food", meta: true };
   if (SMALLTALK_RE.test(bare)) return { scope: "food", smalltalk: true };
+  // Round 35: a quantity ("do kar do", "teen chahiye", "do", "2 of those") is order talk, never off-topic.
+  if (readQty35(raw, { bareDo: true }) || readQty35(bare, { bareDo: true })) return { scope: "food" };
   const food = hasFoodSignal(t, opts);
   if (isCreative(` ${bare} `)) {
     const kind = /\bjokes?\b/.test(bare) ? "joke" : /\b(?:poem|poems|poetry|haiku|limerick|sonnet|shayari)\b/.test(bare) ? "poem" : /\b(?:story|stories)\b/.test(bare) ? "story" : /\b(?:song|songs|lyrics|rap)\b/.test(bare) ? "song" : "writing";

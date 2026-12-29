@@ -51,7 +51,7 @@ import { addAsk, otherAddress } from "./r32.ts";
 import { spokenOf as spokenOf34 } from "./common23.ts";
 import type { ConfirmationCard as Conf35 } from "@newworld/orders/types";
 import { screenCards as screen33 } from "./r33.ts";
-import { buyQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
+import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { understand34, voice34 } from "./r34voice.ts";
 import { readAllergies } from "./wishes.ts";
@@ -399,6 +399,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (inp.type === "text") {
       fixed35 = fixHearing35(inp.text, ctx35);
       if (fixed35) inp = { ...inp, text: fixed35 };
+      // Round 35: a whole message of just "do" is the number 2, read everywhere as a bare "2" is (a clause "do" inside
+      // "rehne do, do, baad mein" is not).
+      if (/^\s*do\s*[.!]*\s*$/i.test(inp.text)) inp = { ...inp, text: "2" };
     }
     /** Part 2: "move", "something similar", "aise aur dikhao" read as "show me 3 more" this turn. */
     let moreSaid34 = false;
@@ -767,7 +770,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const b = bare(d.name);
         if (b.length >= 3 && t.includes(b) && (!named || b.length > bare(named.name).length)) named = { card: c, dishId: d.dishId, name: d.name };
       }
-      const pos = /\b(?:first|1st|pehla|pehle|pehli)\b/.test(t) ? 0 : /\b(?:second|2nd|doosra|doosre|dusra|dusre|doosri)\b/.test(t) ? 1 : /\b(?:third|3rd|teesra|teesre|teesri)\b/.test(t) ? 2 : /\blast\b/.test(t) ? cards.length - 1 : cards.length === 1 ? 0 : -1;
+      const pos = /\b(?:first|1st|pehla|pehle|pehli)\b/.test(t) || platesQty35(said) ? 0 : /\b(?:second|2nd|doosra|doosre|dusra|dusre|doosri)\b/.test(t) ? 1 : /\b(?:third|3rd|teesra|teesre|teesri)\b/.test(t) ? 2 : /\blast\b/.test(t) ? cards.length - 1 : cards.length === 1 ? 0 : -1;
       const card = named?.card ?? (pos >= 0 ? cards[pos] : undefined);
       if (!card) return undefined;
       const opt = state.options.get(card.optionId);

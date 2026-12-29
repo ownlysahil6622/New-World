@@ -166,9 +166,40 @@ function makeWordsChat(id: string, r: R, k: number): Conversation {
   return { id, customer, now, lang, tags: [lang === "hi" ? "hinglish" : "english", customer, path], turns };
 }
 
+// ---------------------------------------------------------------- number words with nothing picked (appended; wq161 onwards)
+// Cards are on screen and the customer has not picked one yet, then says only a number: "do kar do", "do chahiye",
+// "teen de do", "chaar plate", "two please". Digits worked ("2 kar do" gives the top pick x2); the words got "outside my
+// kitchen". Half come right after the first list, half after "more". Graded as a buy of the current pick (or the first card)
+// with that quantity, so a reply that does not move the buy forward fails buy_forward, and final_qty checks the paid bill.
+const NP = Number(flag("np") ?? 16);
+const P_SAYS: Array<[number, string, L]> = [
+  [2, "do kar do", "hi"], [2, "do chahiye", "hi"], [3, "teen de do", "hi"], [4, "chaar plate", "hi"],
+  [3, "teen chahiye", "hi"], [2, "do de do", "hi"], [4, "char kar do", "hi"], [5, "paanch plate kar do", "hi"],
+  [2, "two please", "en"], [3, "make it three", "en"], [2, "two of these", "en"], [4, "four plates", "en"],
+];
+function makePickWordsChat(id: string, r: R, k: number): Conversation {
+  const customer = chance(r, 0.6) ? "cus_demo2" : "cus_demo";
+  const now = pick(r, TIMES);
+  const [qty, say, lang] = P_SAYS[k % P_SAYS.length]!;
+  const afterMore = k % 2 === 1;
+  const menu = menuFor(customer, now);
+  const profile = profileHard((orders.getCustomer(customer) as any).tasteProfile);
+  const food = pick(r, DEV_FOODS.filter((f) => feasible(menu, { food: f }, profile).status === "fits"));
+  const f = FOODS[food]!.en;
+  const w: Wishes = { food };
+  const turns: Turn[] = [];
+  turns.push({ say: lang === "hi" ? pick(r, [`${f} chahiye`, f, `mujhe ${f} khana hai`]) : pick(r, [`I want ${f}`, `${f}`, `show me ${f}`]), kind: "wish", wishes: { ...w } });
+  if (afterMore) turns.push({ say: lang === "hi" ? pick(r, ["aur dikhao", "aur options dikhao"]) : pick(r, ["show me more", "more options"]), kind: "more" });
+  turns.push({ say, kind: "buy", ref: "pick", qty });
+  turns.push({ say: yesLine(r, lang), kind: "yes" });
+  turns.push({ say: payLine(r, lang), kind: "yes" });
+  return { id, customer, now, lang, tags: [lang === "hi" ? "hinglish" : "english", customer, afterMore ? "p_after_more" : "p_first_list"], turns };
+}
+
 const chats: Conversation[] = [];
 for (let i = 0; i < N; i++) chats.push(makeChat(`wq${String(i + 1).padStart(3, "0")}`, rng(SEED * 100019 + i)));
 for (let i = 0; i < NW; i++) chats.push(makeWordsChat(`wq${String(N + i + 1).padStart(3, "0")}`, rng(SEED * 100019 + 900001 + i), i));
+for (let i = 0; i < NP; i++) chats.push(makePickWordsChat(`wq${String(N + NW + i + 1).padStart(3, "0")}`, rng(SEED * 100019 + 800001 + i), i));
 writeFileSync(fileURLToPath(new URL("./wishes-qty.jsonl", import.meta.url)), chats.map((c) => JSON.stringify(c)).join("\n") + "\n");
 const by: Record<string, number> = {};
 for (const c of chats) by[c.tags[2]!] = (by[c.tags[2]!] ?? 0) + 1;
