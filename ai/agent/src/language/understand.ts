@@ -683,7 +683,8 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   // A leading quantity is a head count: "ek biryani", "2 dosa".
   if (!out.people && !out.exact) {
     const q = t.match(/(?:^| )(\d{1,2}) (?:x )?([a-z]+(?: [a-z]+)?)/);
-    if (q && Number(q[1]) <= 12 && foodWordsIn(q[2]!, lang).length && !SIDE_RE.test(q[2]!) && !SIDE_RE.test(q[2]!.split(" ")[1] ?? "")) out.people = Number(q[1]);
+    // Round 35: "4 plates", "2 portions" count servings, never people (a dish called "Idli Vada Plate" makes "plate" a menu word).
+    if (q && Number(q[1]) <= 12 && !/^(?:plates?|portions?|servings?|pieces?|pcs|packs?)\b/.test(q[2]!) && foodWordsIn(q[2]!, lang).length && !SIDE_RE.test(q[2]!) && !SIDE_RE.test(q[2]!.split(" ")[1] ?? "")) out.people = Number(q[1]);
   }
 
   // "make it bigger", "thoda bada karo", "add more": grows the last order (rules.ts); with no order yet, we ask.

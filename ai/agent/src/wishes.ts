@@ -597,7 +597,7 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   const saidPeople = readPeople(text);
   if (saidPeople !== undefined) { if (saidPeople !== (prev.people ?? 1)) put({ op: prev.people ? "replace" : "add", key: "people", value: saidPeople }); }
   // "3 of those", "make it 2", "2 plates": how many to order, not the head count.
-  else if (ppl && typeof ppl.value === "number" && !/\b(?:\d+|one|two|three|four|five|ek|do|teen|char) (?:of (?:those|these|them|it|that)|plates?|pieces?|portions?|more)\b|\bmake it \d+\b|\b(?:quantity|qty)\b/.test(t)) put({ op: prev.people ? "replace" : "add", key: "people", value: ppl.value });
+  else if (ppl && typeof ppl.value === "number" && !/\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|tin|char|chaar|paanch|panch|chhe|chhah|saat|aath|nau|das|dus|a couple of) (?:of (?:those|these|them|it|that)|plates?|pieces?|portions?|servings?|more|aur)\b|\bmake it \d+\b|\b(?:quantity|qty)\b/.test(t)) put({ op: prev.people ? "replace" : "add", key: "people", value: ppl.value });
 
   // Light: a hard filter (decision 0031 #4). "Not light", "something heavy", "filling" take it off.
   const lightOff = /\b(?:not light|no need (?:for )?light|light nahi|heavy|filling|pet bhar|hearty|full meal)\b/.test(t) && !/\bnot (?:too )?heavy\b/.test(t);

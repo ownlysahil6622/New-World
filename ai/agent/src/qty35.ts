@@ -55,8 +55,10 @@ export function plainQty(raw: string): string {
 const PEOPLE = new RegExp(String.raw`(?:^|\b)(?:for ${N}(?: (?:people|persons?|of us|log|logon))?$|for ${N} (?:people|persons?|of us)\b|${N} (?:log|logon|logo|people|persons?)\b|hum ${N}\b|${N} of us\b)`);
 
 /** A quantity said on its own (at the confirm, the bill or a pick). Undefined when the line is something else. */
+/** "us dish ki sirf do plate", "that one, just 2 plates": the pointer and "only" add nothing to the count. */
+const POINT35 = /^(?:(?:us|is|wahi|that|this|the same|same) (?:dish|item|wale|wala|wali|one)(?: (?:ki|ka|ke|of))? )?(?:sirf|bas|just|only) (?=\S+ (?:plates?|portions?)\b)/;
 export function readQty35(raw: string, o: { bareDo?: boolean } = {}): QtyAsk | undefined {
-  const t = plainQty(raw);
+  const t = plainQty(raw).replace(POINT35, "");
   if (!t) return undefined;
   const pm = PEOPLE.exec(t);
   if (pm) {
@@ -165,7 +167,7 @@ export function saysQty35(raw: string): boolean {
  * and never a new search. With cards shown and nothing picked it is the top card in that number.
  */
 export function platesQty35(raw: string): number | undefined {
-  const t = plainQty(raw);
+  const t = plainQty(raw).replace(POINT35, "");
   const m = new RegExp(String.raw`^(?:(?:i want|i need|give me|get me|order|mujhe) )?${N} (?:plates?|portions?|servings?)(?: (?:kar do|karo|kardo|krdo|kar dijiye|de do|dedo|dena|chahiye|order karo|order kar do|mangwa do|bhej do|of (?:it|that|this|the first(?: one)?|the top one|those|these)))*$`).exec(t);
   const n = m ? num(m[1]!) : undefined;
   return ok(n) ? n : undefined;

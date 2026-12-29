@@ -356,3 +356,50 @@ test("'N plate(s)' is always a quantity: with cards and no pick, the top card ti
     assert.ok(!name || r.text.includes(name.split(" + ")[0]!), `${said}: the top card (${name}): ${r.text}`);
   }
 });
+
+test("Plates with nothing on screen store nothing and ask; a group card is never multiplied quietly; big orders are checked", async () => {
+  const LATE35 = "2026-12-30T01:30:00+05:30";
+  // 1. "chaar plate" with no card: asked, and the next search is for one.
+  {
+    const { say } = chat(LATE35);
+    await say("momos");
+    await say("aur dikhao");
+    assert.match((await say("chaar plate")).text, /^Chaar plate kis cheez ki\?$/);
+    const dal = await say("dal fry");
+    for (const o of dal.options ?? []) assert.doesNotMatch(o.headline, /for 4/i);
+    assert.ok((dal.options ?? []).every((o) => o.dishes.every((d) => d.qty <= 2)), "not sized for 4");
+  }
+  // 2. A group card: one question, then the answer is followed; a plain yes is asked again, never the old order.
+  for (const [answer, check] of [
+    ["2 Dal Fry", (r: AgentReply) => assert.equal(qtyOf(r), 2, r.text)],
+    ["poora order do baar", (r: AgentReply) => assert.match(r.text, /^(?:Just to check|Ek baar check kar loon): /, r.text)],
+  ] as const) {
+    const { say } = chat(LATE35);
+    await say("for 4 people");
+    await say("dal fry");
+    const q = await say("do chahiye");
+    assert.match(q.text, /^2 Dal Fry, ya 4 logon wala order do baar\?$/, q.text);
+    check(await say(answer));
+  }
+  {
+    const { say } = chat(LATE35);
+    await say("for 4 people");
+    await say("dal fry");
+    await say("do chahiye");
+    const again = await say("theek hai, place karo");
+    assert.match(again.text, /^2 Dal Fry, ya pura order do baar\?$/, again.text);
+    assert.ok(!acted(again));
+  }
+  // 3. A line over 10, or 3x the last confirm: the confirm says "Just to check"; a yes takes that number; an add keeps it.
+  {
+    const { say } = chat();
+    await say("dosa chahiye");
+    await say("pehla wala order karo");
+    const five = await say("paanch kar do");
+    assert.match(five.text, /^Ek baar check kar loon: /, five.text);
+    assert.equal(qtyOf(five), 5);
+    const add = await say("ek drink bhi add karo");
+    assert.match(add.text, /Paanch|5 ×/, `the 5 stays: ${add.text}`);
+    assert.match((await say("haan")).text, /UPI/);
+  }
+});

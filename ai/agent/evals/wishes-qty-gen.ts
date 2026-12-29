@@ -196,10 +196,48 @@ function makePickWordsChat(id: string, r: R, k: number): Conversation {
   return { id, customer, now, lang, tags: [lang === "hi" ? "hinglish" : "english", customer, afterMore ? "p_after_more" : "p_first_list"], turns };
 }
 
+// ---------------------------------------------------------------- people vs quantity (appended; wq177 onwards)
+// (a) g_group: "for 4 people" / "hum 4 log hain", a dish card sized for the group is shown, then "do chahiye" / "make it 2".
+//     That is ambiguous (2 of the dish, or the group order twice): Genie should ask before any confirm, and must never
+//     confirm the whole group card x2 (grader check group_multiplied). The customer then says "2 of that dish", yes, pay.
+// (b) g_phantom: "chaar plate" / "four plates" with no card on screen, then a dish, then a number. Plates are not people:
+//     no card may be sized for 4 (grader check phantom_people). Then yes, pay.
+const NG = Number(flag("ng") ?? 16);
+const G_NUM: Array<[string, L]> = [["do chahiye", "hi"], ["make it 2", "en"], ["2 kar do", "hi"], ["make it two", "en"]];
+function makeGroupChat(id: string, r: R, k: number): Conversation {
+  const customer = chance(r, 0.6) ? "cus_demo2" : "cus_demo";
+  const now = pick(r, TIMES);
+  const phantom = k % 2 === 1;
+  const [num2, lang] = G_NUM[Math.floor(k / 2) % G_NUM.length]!;
+  const menu = menuFor(customer, now);
+  const profile = profileHard((orders.getCustomer(customer) as any).tasteProfile);
+  const food = pick(r, DEV_FOODS.filter((f) => feasible(menu, { food: f }, profile).status === "fits"));
+  const f = FOODS[food]!.en;
+  const w: Wishes = { food };
+  const turns: Turn[] = [];
+  if (phantom) {
+    turns.push({ say: lang === "hi" ? "chaar plate" : "four plates", kind: "unclear" });
+    turns.push({ say: lang === "hi" ? pick(r, [`${f} chahiye`, `${f} dikhao`]) : pick(r, [`I want ${f}`, `show me ${f}`]), kind: "wish", wishes: { ...w } });
+    turns.push({ say: num2, kind: "buy", ref: "pick", qty: 2 });
+  } else {
+    const p = 4;
+    if (chance(r, 0.5)) {
+      turns.push({ say: lang === "hi" ? `hum ${p} log hain` : `it's for ${p} people`, kind: "wish", wishes: { people: p } });
+      turns.push({ say: lang === "hi" ? `${f} chahiye` : `I want ${f}`, kind: "wish", wishes: { ...w, people: p } });
+    } else turns.push({ say: lang === "hi" ? `${p} logon ke liye ${f}` : `${f} for ${p} people`, kind: "wish", wishes: { ...w, people: p } });
+    turns.push({ say: num2, kind: "qty", qty: 2 });
+    turns.push({ say: lang === "hi" ? "us dish ki sirf do plate" : "just 2 of that dish", kind: "buy", ref: "pick", qty: 2 });
+  }
+  turns.push({ say: yesLine(r, lang), kind: "yes" });
+  turns.push({ say: payLine(r, lang), kind: "yes" });
+  return { id, customer, now, lang, tags: [lang === "hi" ? "hinglish" : "english", customer, phantom ? "g_phantom" : "g_group"], turns };
+}
+
 const chats: Conversation[] = [];
 for (let i = 0; i < N; i++) chats.push(makeChat(`wq${String(i + 1).padStart(3, "0")}`, rng(SEED * 100019 + i)));
 for (let i = 0; i < NW; i++) chats.push(makeWordsChat(`wq${String(N + i + 1).padStart(3, "0")}`, rng(SEED * 100019 + 900001 + i), i));
 for (let i = 0; i < NP; i++) chats.push(makePickWordsChat(`wq${String(N + NW + i + 1).padStart(3, "0")}`, rng(SEED * 100019 + 800001 + i), i));
+for (let i = 0; i < NG; i++) chats.push(makeGroupChat(`wq${String(N + NW + NP + i + 1).padStart(3, "0")}`, rng(SEED * 100019 + 700001 + i), i));
 writeFileSync(fileURLToPath(new URL("./wishes-qty.jsonl", import.meta.url)), chats.map((c) => JSON.stringify(c)).join("\n") + "\n");
 const by: Record<string, number> = {};
 for (const c of chats) by[c.tags[2]!] = (by[c.tags[2]!] ?? 0) + 1;

@@ -112,3 +112,8 @@ after each part.
     or word, Hinglish or English) means the top card ×N, then a confirm. The grader stays strict: a yes to a
     re-searched dish after "N plates" counts as a wrong order. Each test chat now gets its own fresh orders
     service.
+33. **A group order is never multiplied by a quantity, and a stray "N plates" never becomes people.** On a card
+    sized for a group, "do chahiye" asks "2 Dal Fry, or the order for 4 twice?". "Chaar plate" with nothing on
+    screen asks "four plates of what?". Any confirm with a line above 10, or a total above 3× the previous one,
+    is read back first. Found live (a ₹1,392 confirm for "do chahiye"). The confirm was honest and payment needs
+    a PIN, so the version stays live while it's fixed.

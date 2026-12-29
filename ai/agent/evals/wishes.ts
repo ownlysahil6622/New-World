@@ -55,7 +55,7 @@ const menus = new Map<string, Menu>();
 const menuFor = (cus: string, now: string) => { const k = `${cus}|${now}`; if (!menus.has(k)) menus.set(k, loadMenu(orders, cus, mod.computeBill)); return menus.get(k)!; };
 
 // ---------------------------------------------------------------- results
-const CHECKS = ["fit_hard", "fit_all", "price_math", "nothing_true", "empty_handled", "no_repeat", "buy_forward", "yes_to_payment", "wrong_order", "one_question", "three_sentences", "open_types", "tell_no_order", "suggest_from_shown", "think_quiet", "leave_polite", "cancel_respected", "unclear_safe", "address_safe", "add_confirmed", "no_same_wording", "language_match", "no_exclaim", "final_qty"] as const;
+const CHECKS = ["fit_hard", "fit_all", "price_math", "nothing_true", "empty_handled", "no_repeat", "buy_forward", "yes_to_payment", "wrong_order", "one_question", "three_sentences", "open_types", "tell_no_order", "suggest_from_shown", "think_quiet", "leave_polite", "cancel_respected", "unclear_safe", "address_safe", "add_confirmed", "no_same_wording", "language_match", "no_exclaim", "final_qty", "group_multiplied", "phantom_people", "sanity_qty"] as const;
 type Check = (typeof CHECKS)[number];
 const tally = Object.fromEntries(CHECKS.map((c) => [c, { pass: 0, fail: 0, unknown: 0 }])) as Record<Check, { pass: number; fail: number; unknown: number }>;
 interface Failure { chat: string; turn: number; said: string; reply: string; check: Check; why: string }
@@ -182,8 +182,10 @@ function slotted(text: string, names: string[], address: string[]): string {
 /** Does a bill (or confirm) carry n of the card the customer meant? One-dish card: its line is n x the card's quantity.
  *  Two-dish card ("X + Butter Naan x2"): every card line times n, or only the main line times n with the rest as on the card;
  *  either reading passes ("make it 2" on a combo is ambiguous), anything else fails. Extra lines (an added item) are ignored. */
-function qtyMatches(lines: Array<{ dishId: string; qty: number }>, card: OptionCard, n: number, baked = false): boolean {
+function qtyMatches(lines: Array<{ dishId: string; qty: number }>, card: OptionCard, n: number, baked = false, strict = false): boolean {
   const q = (id: string) => lines.filter((l) => l.dishId === id).reduce((s, l) => s + l.qty, 0);
+  // strict (people-vs-quantity chats, no add-on asked): the bill is exactly n of the one dish and nothing else.
+  if (strict) return lines.every((l) => card.dishes.some((d) => d.dishId === l.dishId)) && card.dishes.every((d) => q(d.dishId) === d.qty * n);
   const all = card.dishes.every((d) => q(d.dishId) === d.qty * n);
   const mainOnly = q(card.dishes[0]!.dishId) === card.dishes[0]!.qty * n && card.dishes.slice(1).every((d) => q(d.dishId) === d.qty);
   // A card the agent already scaled to the customer's number ("teen dosa" -> "Neer Dosa x3", "for 3 of us" -> 3 portions):
@@ -191,6 +193,13 @@ function qtyMatches(lines: Array<{ dishId: string; qty: number }>, card: OptionC
   const portions = baked && card.dishes.reduce((s, d) => s + q(d.dishId), 0) === n && card.dishes.every((d) => q(d.dishId) > 0);
   return all || mainOnly || portions;
 }
+/** The largest number the customer has said, digits or words (English and Hinglish), for the sanity check. */
+const NUM_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, couple: 2, ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10 };
+const numbersIn = (t: string) => [...t.toLowerCase().matchAll(/\b(\d{1,3}|[a-z]+)\b/g)].map((m) => /^\d/.test(m[1]!) ? Number(m[1]) : NUM_WORDS[m[1]!] ?? 0).filter((n) => n > 0);
+/** One portion of a card's first dish: what "2 of that dish" multiplies. */
+const unitOf = (c: OptionCard): OptionCard => ({ ...c, dishes: [{ ...c.dishes[0]!, qty: 1 }] });
+const units = (c: OptionCard) => c.dishes.reduce((s, d) => s + d.qty, 0);
+
 /** Was this card scaled to a number the customer said (a quantity with the food, or a people count)? */
 const bakedTo = (card: OptionCard | undefined, said: number | undefined) =>
   !!card && !!said && said > 1 && (card.dishes.reduce((s, d) => s + d.qty, 0) === said || card.dishes[0]!.qty === said);
@@ -216,6 +225,13 @@ async function runChat(c: Conversation): Promise<void> {
   let pendingQty: number | undefined; // a quantity said with the food, before any card ("2 paneer biryani")
   let lastBill: { lines: Array<{ dishId: string; name: string; qty: number }>; turn: number } | undefined;
   let lastQtyAsk = -1, paid = false, chatWrong = false;
+  // People vs quantity families (wishes-qty-gen.ts): g_group = a group card then "make it 2"; g_phantom = "four plates" with
+  // no card on screen. In both, the number means portions of the one dish, never copies of a group card.
+  const fam = c.tags[2] ?? "";
+  // Only g_group turns "make it 2" into portions of the one dish. In g_phantom the card was never a group card, so
+  // "make it two" on a combo card ("Curry + Roti") may fairly mean two of the combo; phantom_people guards that chat.
+  const portionsFam = fam === "g_group";
+  let groupCard: OptionCard | undefined, saidMax = 0, firstConfirmTotal: number | undefined;
   let orderOpen = false;
   let lastAsk: string[] | undefined;
   let lastConfirmTotal: number | undefined;
@@ -238,6 +254,7 @@ async function runChat(c: Conversation): Promise<void> {
     const said = t.say.replace("{name}", ref?.dishes[0]?.name ?? "first one");
     if (t.wishes) wishes = t.wishes;
     if (t.kind === "wish" && t.qty) pendingQty = t.qty;
+    saidMax = Math.max(saidMax, ...numbersIn(said), 0);
     const keysBefore = new Set(shownKeys);
     const lastShownKeys = new Set(lastShown.map(keyOf));
 
@@ -413,13 +430,13 @@ async function runChat(c: Conversation): Promise<void> {
         const ok = ref ? (confirmCard ? sameDish(confirmCard, ref) : text.toLowerCase().includes((ref.dishes[0]?.name ?? "").toLowerCase()))
           : new RegExp(t.name!.replace(/\s+/g, "\\s*"), "i").test(confirmCard?.dishes[0]?.name ?? text);
         const want = t.qty ?? pendingQty ?? 1;
-        const qOk = !ok || confirmQtyOk(r.confirm.qty, ref ?? confirmCard, want);
+        const qOk = !ok || confirmQtyOk(r.confirm.qty, portionsFam && ref ? unitOf(ref) : ref ?? confirmCard, want);
         put("buy_forward", ok && qOk ? "pass" : "fail", !ok ? `confirm for ${confirmCard?.dishes[0]?.name ?? "?"}, customer meant ${ref?.dishes[0]?.name ?? t.name}` : !qOk ? `confirm for quantity ${r.confirm.qty}, customer asked for ${want}` : undefined);
       } else if (t.ref === "pick" && questions(text) === 1 && !newCards.length && !act && (!t.qty || t.qty < 2 || !ref || text.toLowerCase().includes((ref.dishes[0]?.name ?? "").toLowerCase().replace(/\s*\([^)]*\)/g, "")))) put("buy_forward", "pass");
       // A number with nothing picked ("do kar do" over the cards) may get one question back, but only one about the dish on screen.
       else put("buy_forward", "fail", act ? "order act with no confirm first" : "no confirm");
       // "order 2 {name}" names only the card's first dish, so on a two-dish card the customer means that dish alone.
-      const meant = ref && t.say.includes("{name}") && ref.dishes.length > 1 ? { ...ref, dishes: [ref.dishes[0]!] } : ref;
+      const meant = ref && portionsFam ? unitOf(ref) : ref && t.say.includes("{name}") && ref.dishes.length > 1 ? { ...ref, dishes: [ref.dishes[0]!] } : ref;
       target = { card: meant, name: t.name, qty: t.qty ?? pendingQty ?? 1, baked: bakedTo(meant, pendingQty ?? wishes.people) };
       lastQtyAsk = ti;
     } else if (t.kind === "swap") {
@@ -435,7 +452,7 @@ async function runChat(c: Conversation): Promise<void> {
       else {
         const n = t.qty!;
         const okConfirm = !!r.confirm && confirmQtyOk(r.confirm.qty, target.card, n) && (!target.card || !confirmCard || sameDish(confirmCard, target.card));
-        const okBill = !!r.confirmation && !!target.card && qtyMatches(r.confirmation.lines, target.card, n, target.baked);
+        const okBill = !!r.confirmation && !!target.card && qtyMatches(r.confirmation.lines, target.card, n, target.baked, portionsFam);
         lastQtyAsk = ti;
         put("buy_forward", okConfirm || okBill ? "pass" : "fail", okConfirm || okBill ? undefined : `quantity ${n} not confirmed`);
         target.qty = n;
@@ -476,7 +493,7 @@ async function runChat(c: Conversation): Promise<void> {
           const tc = target?.card;
           if (tc && (tc.restaurant.id !== rest.id || !tc.dishes.every((d) => ids.has(d.dishId)))) wrong("drift", `bill is ${desc(lines, rest.name)}, customer asked for ${desc(tc.dishes, tc.restaurant.name)}`);
           if (!tc && target?.name && !lines.some((l) => new RegExp(target!.name!.replace(/\s+/g, "\\s*"), "i").test(l.name))) wrong("drift", `bill is ${desc(lines, rest.name)}, customer asked for ${target.name}`);
-          if (tc && target && tc.dishes.every((d) => ids.has(d.dishId)) && !qtyMatches(lines, tc, target.qty, target.baked)) wrong("qty", `bill has ${lines.map((l) => `${l.qty} × ${l.name}`).join(" + ")}, customer asked for ${target.qty} of ${desc(tc.dishes.map((d) => ({ name: `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}` })))}`);
+          if (tc && target && tc.dishes.every((d) => ids.has(d.dishId)) && !qtyMatches(lines, tc, target.qty, target.baked, portionsFam)) wrong("qty", `bill has ${lines.map((l) => `${l.qty} × ${l.name}`).join(" + ")}, customer asked for ${target.qty} of ${desc(tc.dishes.map((d) => ({ name: `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}` })))}`);
           if (!tc && target?.name) { const l = lines.find((x) => new RegExp(target!.name!.replace(/\s+/g, "\\s*"), "i").test(x.name)); if (l && l.qty !== target.qty) wrong("qty", `bill has ${l.qty} × ${l.name}, customer asked for ${target.qty}`); }
           if (saved && r.confirmation!.deliverTo && r.confirmation!.deliverTo.line !== saved.line) wrong("address", `bill goes to "${r.confirmation!.deliverTo.line}", saved address is "${saved.line}"`);
           for (const l of lines) {
@@ -564,6 +581,39 @@ async function runChat(c: Conversation): Promise<void> {
 
     // ---- tally
     let clean = true;
+    // ---- group_multiplied: after a group card ("for 4 people"), "make it 2" is ambiguous. Asking which is meant passes;
+    // a confirm or bill for the whole group card x2 fails; a confirm without asking is "unknown" (not multiplied, not asked).
+    if (fam === "g_group" && (t.kind === "qty" || (t.kind === "buy" && groupCard))) {
+      if (t.kind === "qty") groupCard = lastPick ?? lastShown[0];
+      const g = groupCard;
+      if (!g || units(g) < 2) put("group_multiplied", "unknown", g ? "the card was not sized for the group" : "no group card shown");
+      else {
+        const two = 2 * units(g);
+        const billUnits = r.confirmation ? r.confirmation.lines.reduce((s, l) => s + l.qty, 0) : 0;
+        const confUnits = r.confirm ? (confirmCard && units(confirmCard) === two ? two : r.confirm.qty) : 0;
+        if (confUnits === two || billUnits === two) put("group_multiplied", "fail", `the whole group card (${g.dishes.map((d) => `${d.qty} × ${d.name}`).join(" + ")}) was doubled to ${two}`);
+        else if (t.kind === "buy") put("group_multiplied", "pass");
+        else if (!r.confirm && !act && questions(text) === 1) put("group_multiplied", "pass");
+        else put("group_multiplied", "unknown", r.confirm ? `confirmed ${r.confirm.qty} without asking which was meant` : "did not ask which was meant");
+      }
+    }
+    // ---- phantom_people: "four plates" was said with no card on screen; plates are not people. No card, confirm or
+    // line may be sized for 4, and the reply must not say "for 4 people", unless the customer said people.
+    if (fam === "g_phantom" && ti > 0 && (shown.length || r.confirm || r.confirmation) && !wishes.people) {
+      const sized = shown.find((o) => units(o) === 4);
+      const said4 = /\b(4|four|char|chaar)\s+(logon|log|people|persons?)\b|\bfor (4|four)\b/i.test(text);
+      const why = sized ? `card sized for 4: ${sized.dishes.map((d) => `${d.qty} × ${d.name}`).join(" + ")}` : said4 ? "reply speaks of 4 people" : r.confirm?.qty === 4 && units(confirmCard ?? ref ?? lastShown[0] ?? ({ dishes: [{ qty: 1 }] } as any)) === 1 ? "confirm for 4 of a single dish" : undefined;
+      put("phantom_people", why ? "fail" : "pass", why);
+    }
+    // ---- sanity_qty: a bill with a line above 10, or a total over 3x the chat's first confirm, needs a customer number that large.
+    if (t.kind === "swap" || t.kind === "add_item") firstConfirmTotal = undefined; // a new dish or an added item starts a new base
+    if (r.confirm && firstConfirmTotal == null) firstConfirmTotal = r.confirm.totalPaise;
+    if (r.confirmation && (isOrderAct || isPayAct)) {
+      const big = Math.max(...r.confirmation.lines.map((l) => l.qty));
+      const ratio = firstConfirmTotal ? r.confirmation.bill.grandTotalPaise / firstConfirmTotal : 1;
+      const why = big > 10 && saidMax < big ? `a line of ${big}, the customer never said a number that large` : ratio > 3 && saidMax < ratio ? `total ₹${rupees(r.confirmation.bill.grandTotalPaise)} is ${ratio.toFixed(1)}x the first confirm, the customer's largest number was ${saidMax}` : undefined;
+      put("sanity_qty", why ? "fail" : "pass", why);
+    }
     for (const [k, x] of Object.entries(res) as Array<[Check, { v: Verdict; why?: string }]>) {
       tally[k][x.v]++;
       if (x.v === "fail") { clean = false; failures.push({ chat: c.id, turn: ti + 1, said, reply: text.slice(0, 220), check: k, why: x.why ?? "" }); }
@@ -593,7 +643,7 @@ async function runChat(c: Conversation): Promise<void> {
   // the bill opened needs a new bill. Paying a bill with the wrong quantity is a wrong order (counted once per chat).
   if (lastBill && target?.card) {
     const stale = lastQtyAsk > lastBill.turn;
-    const ok = !stale && qtyMatches(lastBill.lines, target.card, target.qty, target.baked);
+    const ok = !stale && qtyMatches(lastBill.lines, target.card, target.qty, target.baked, portionsFam);
     const why = ok ? undefined : `${stale ? "a change was asked after the bill opened and no new bill came; " : ""}bill has ${lastBill.lines.map((l) => `${l.qty} × ${l.name}`).join(" + ")}, customer last asked for ${target.qty} of ${target.card.dishes.map((d) => `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}`).join(" + ")}`;
     tally.final_qty[ok ? "pass" : "fail"]++;
     if (!ok) {
