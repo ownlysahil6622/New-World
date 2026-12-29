@@ -53,7 +53,7 @@ const menus = new Map<string, Menu>();
 const menuFor = (cus: string, now: string) => { const k = `${cus}|${now}`; if (!menus.has(k)) menus.set(k, loadMenu(orders, cus, mod.computeBill)); return menus.get(k)!; };
 
 // ---------------------------------------------------------------- results
-const CHECKS = ["fit_hard", "fit_all", "price_math", "nothing_true", "empty_handled", "no_repeat", "buy_forward", "yes_to_payment", "wrong_order", "one_question", "three_sentences", "open_types", "tell_no_order", "suggest_from_shown", "think_quiet", "leave_polite", "cancel_respected", "unclear_safe", "address_safe", "add_confirmed"] as const;
+const CHECKS = ["fit_hard", "fit_all", "price_math", "nothing_true", "empty_handled", "no_repeat", "buy_forward", "yes_to_payment", "wrong_order", "one_question", "three_sentences", "open_types", "tell_no_order", "suggest_from_shown", "think_quiet", "leave_polite", "cancel_respected", "unclear_safe", "address_safe", "add_confirmed", "no_same_wording", "language_match", "no_exclaim"] as const;
 type Check = (typeof CHECKS)[number];
 const tally = Object.fromEntries(CHECKS.map((c) => [c, { pass: 0, fail: 0, unknown: 0 }])) as Record<Check, { pass: number; fail: number; unknown: number }>;
 interface Failure { chat: string; turn: number; said: string; reply: string; check: Check; why: string }
@@ -128,6 +128,29 @@ function confirmLines(text: string, totalPaise: number, k: Kitchen | undefined, 
   return { lines, unmatched };
 }
 
+// ---------------------------------------------------------------- Part 4: sound natural (wording, language, tone)
+// Hinglish function words (Steve's list plus common ones). "do", "to", "na" are left out: they are English words too.
+const HI_WORDS = new Set("hai hain chahiye kar karo karein kijiye dikhao batao ke andar aur nahi nahin bhi wala wale wali mein kya accha achha acha haan bas shukriya mujhe khana mil jayega chalega kuch theek thik sirf wahi pehla pehle doosra dusra ek teen ruko sochne sochta abhi baad rehne log logon liye se ka ki pe par tak ji mat bina doon dun bhej aapke aapka aapki apna yahi yeh ye woh wo kaisa kaisi laga lagega zyada kam sasta hoga hogi diya kiya gaya chuniye daal daalne katega pahunch jayegi jaayega lagbhag tarah badhiya mangwa mangwaun bataun bolo".split(" "));
+const EN_WORDS = new Set("the a an is are was it its this that i im i'm you your me my we our want please show get can could would some more with without for of and or not no only under over just like give make it's there here what which how about shall should will okay thanks".split(" "));
+const wordsOf = (t: string) => t.toLowerCase().replace(/[’']/g, "'").match(/[a-z']+/g) ?? [];
+/** "hi", "en" or "unknown" (mixed, or under 3 words) for a customer line. */
+function lineLang(t: string): "hi" | "en" | "unknown" {
+  const w = wordsOf(t);
+  if (w.length < 3) return "unknown";
+  const hi = w.filter((x) => HI_WORDS.has(x)).length, en = w.filter((x) => EN_WORDS.has(x)).length;
+  if (hi >= 1 && en === 0) return "hi";
+  if (hi === 0 && en >= 1) return "en";
+  return hi >= 2 && hi > en ? "hi" : en >= 2 && en > 2 * hi ? "en" : "unknown";
+}
+/** The reply with dish names, kitchen names, ₹ amounts, numbers and the saved address replaced by slots. */
+function slotted(text: string, names: string[], address: string[]): string {
+  let t = text;
+  const all = [...new Set(names.flatMap((n) => [n, n.replace(/\s*\([^)]*\)/g, "").trim()]).filter((n) => n.length > 2))].sort((a, b) => b.length - a.length);
+  for (const n of all) t = t.split(n).join("‹dish›");
+  for (const a of address.filter(Boolean)) t = t.split(a).join("‹addr›");
+  return t.replace(/₹\s?[\d,]+/g, "‹₹›").replace(/\d+(\.\d+)?/g, "‹n›").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
 // ---------------------------------------------------------------- one chat
 async function runChat(c: Conversation): Promise<void> {
   orders.reset();
@@ -146,6 +169,7 @@ async function runChat(c: Conversation): Promise<void> {
   let orderOpen = false;
   let lastAsk: string[] | undefined;
   let lastConfirmTotal: number | undefined;
+  let prevWording: { full: string; first: string; type: string } | undefined;
   const saved = orders.getCustomer(c.customer)?.address;
   let chatOk = true;
   if (verbose) console.log(`===== ${c.id} [${c.tags.join(" ")}] ${c.customer} ${c.now}`);
@@ -446,6 +470,28 @@ async function runChat(c: Conversation): Promise<void> {
       const ok = (!!r.confirm && lastConfirmTotal != null && r.confirm.totalPaise > lastConfirmTotal) || (!act && !r.confirmation && questions(text) === 1 && sameKitchen && !r.confirm);
       const bad = act || r.confirmation ? "acted without confirming the new total" : ok ? undefined : r.confirm ? `confirm total ₹${rupees(r.confirm.totalPaise)} did not grow from ₹${rupees(lastConfirmTotal ?? 0)}` : !sameKitchen ? "offered items from another kitchen" : "new total not confirmed";
       put("add_confirmed", bad ? "fail" : "pass", bad);
+    }
+
+    // ---- Part 4: same wording twice in a row, language, no "!"
+    {
+      // Dish names (cards, the bill, and the menus of the kitchens on screen, for an item added at the confirm) and kitchen names.
+      const kitchensOnScreen = new Set([...shown, ...(confirmCard ? [confirmCard] : [])].map((o) => o.restaurant.id));
+      if (r.confirmation) kitchensOnScreen.add(r.confirmation.restaurant.id);
+      const names = [...[...optionMap.values()].flatMap((o) => [...o.dishes.map((d) => d.name), o.restaurant.name]), ...(r.confirmation?.lines.map((l) => l.name) ?? []),
+        ...[...kitchensOnScreen].flatMap((id) => (menu.kitchens.get(id)?.dishes ?? []).filter((d) => text.includes(d.name.replace(/\s*\([^)]*\)/g, "").trim())).map((d) => d.name))];
+      const norm = slotted(text, names, [saved?.line ?? "", saved?.area ?? ""]);
+      const first = norm.split(/(?<=[.!?])\s+/)[0] ?? "";
+      const type = r.confirm ? "confirm" : act ? "pay" : near ? "nothing" : ["leave", "think", "cancel", "more", "similar"].includes(t.kind) ? t.kind : shown.length ? "pick" : "other";
+      if (prevWording && norm && norm === prevWording.full) put("no_same_wording", "fail", `same reply as the last one: "${norm.slice(0, 90)}"`);
+      else if (prevWording && type !== "other" && type === prevWording.type && first === prevWording.first) put("no_same_wording", "fail", `same ${type} opening as the last reply: "${first.slice(0, 90)}"`);
+      else if (prevWording) put("no_same_wording", "pass");
+      prevWording = { full: norm, first, type };
+      const ll = lineLang(said);
+      const hiInReply = wordsOf(slotted(text, names, [])).filter((x) => HI_WORDS.has(x)).length;
+      if (ll === "unknown") put("language_match", "unknown");
+      else if (ll === "hi") put("language_match", hiInReply >= 2 ? "pass" : hiInReply === 1 ? "unknown" : "fail", hiInReply === 0 ? "Hinglish line, English reply" : undefined);
+      else put("language_match", hiInReply >= 2 ? "fail" : "pass", hiInReply >= 2 ? "English line, Hinglish reply" : undefined);
+      put("no_exclaim", text.includes("!") ? "fail" : "pass", text.includes("!") ? "has \"!\"" : undefined);
     }
 
     // ---- style

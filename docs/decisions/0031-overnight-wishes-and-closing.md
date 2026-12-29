@@ -63,3 +63,13 @@ after each part.
     dish has more than one, so the customer knows what they're paying for.
 19. **The "over budget" wording check stays strict** even when no card is on screen. Genie must never quote a total
     without naming the dish.
+20. **Food descriptions use the whole menu description** (up to two sentences), not just the first sentence. That
+    is where the appetising facts are ("Rich and smoky", "coconut chutney and sambar on the side"). Nothing is
+    reworded into new facts.
+21. **No more "nothing deep-fried, no butter, cream or cheese" claims.** Genie worked them out from words missing
+    in the description, which the data does not prove. The "light" filter stays as it is, but Genie now says only
+    what the menu states (for example "one portion").
+22. **Part 4 voice rules.** The saved-allergy note is said once per chat (and again when a new allergy is said),
+    otherwise folded into the pick. No "!" in replies. One reason per pick. "(sample data)" at most once per chat.
+    No review quotes, since they aren't menu facts. "At the heat you asked for" only if the customer said it this
+    chat, otherwise "at your usual heat" if saved, otherwise cut.
