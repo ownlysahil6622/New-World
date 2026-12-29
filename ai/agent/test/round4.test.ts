@@ -54,7 +54,7 @@ test("edits: add a drink re-quotes the same card; picking in words only opens th
   assert.ok(c.confirmation, "a bill to confirm");
   // Round 34 Part 2 (brief 3.1): a pick said in words ("pehla wala") is confirmed first like any order in words;
   // autoConfirm answers that yes, so the reply is the pay step.
-  assert.match(c.text, /Tap Pay with UPI|Pay by UPI/);
+  assert.match(c.text, /Tap Pay with UPI|Pay by UPI|UPI se pay/); // Part 4 (rule 3): "pehla wala" is Hinglish
 });
 
 test("edits: over the budget is never a card; yes shows it", async () => {

@@ -169,7 +169,9 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
       st.lastRequest = pending.kind === "alt" ? { ...req, kind: req.kind === "usual" ? req.kind : "order" } : { ...req, kind: req.kind === "usual" ? req.kind : "order", people: pending.people, budgetPaise: undefined, budgetInWords: undefined };
       st.lastOptionIds = [card.optionId];
       annotateWhy(tools, [card], { people: pending.people, spice: req.spice });
-      return { reply: { text: `Here it is: ${rupees(card.bill.grandTotalPaise)} all in. Tap to order.`, options: [card], suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+      // Part 4 (and 3.9): the total always comes with what it is for.
+      const what = card.dishes.map((d) => `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}`).join(" + ");
+      return { reply: { text: `Here it is: ${what}, ${rupees(card.bill.grandTotalPaise)} all in. Tap to order.`, options: [card], suggestions: ["Cheaper", "Add a drink", "Something else"] } };
     }
   }
   // Round 28 (Steve, live): "spicy wala nahi" to an offer that is already mild: say so, and the offer stands.
@@ -460,16 +462,20 @@ function findItem(what: string, rm: DishHit[]): { hit?: DishHit; alt?: DishHit }
   const w = what.replace(/^(?:a|an|the|some|one|ek)\s+/, "").replace(/s$/, "");
   const byPrice = (xs: DishHit[]) => [...xs].sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
   const drinks = byPrice(rm.filter((h) => h.dish.course === "drink"));
+  // Steve (Part 3 follow-up 1): a coke or a cold drink is never swapped for a hot one (chai, coffee, kadha, soup).
+  const HOT = /\b(?:chai|tea|coffee|kadha|kahwa|kahwah|soup|hot|filter kaapi|kaapi|badam milk)\b/i;
+  const coldDrinks = drinks.filter((h) => !HOT.test(h.dish.name));
   const desserts = byPrice(rm.filter((h) => h.dish.course === "dessert"));
   const breads = byPrice(rm.filter((h) => h.dish.course === "bread"));
   const name = (h: DishHit) => h.dish.name.toLowerCase();
   if (/^(?:drink|cold drink|beverage|something to drink|thanda|soft drink)$/.test(w)) {
     // Whole words: "chocolate" has "cola" in it (a protein shake was added for "a coke").
-    return { hit: drinks.find((h) => /\b(?:cola|coke|pepsi|soda|lime)\b/.test(name(h))) ?? drinks[0] };
+    const pool = /^(?:cold drink|thanda|soft drink)$/.test(w) ? coldDrinks : drinks;
+    return { hit: pool.find((h) => /\b(?:cola|coke|pepsi|soda|lime)\b/.test(name(h))) ?? pool[0] };
   }
   if (/^(?:coke|cola|coca cola|pepsi|thums up|thumbs up|soda)$/.test(w)) {
     const hit = drinks.find((h) => (/coke|cola/.test(w) ? /\b(?:cola|coke)\b/ : /\b(?:pepsi|thums|soda)\b/).test(name(h))) ?? drinks.find((h) => /\b(?:cola|coke|pepsi|thums)\b/.test(name(h)));
-    return hit ? { hit } : { alt: drinks[0] };
+    return hit ? { hit } : { alt: coldDrinks[0] };
   }
   if (/^(?:dessert|sweet|meetha|mithai|something sweet|sweet dish)$/.test(w)) return { hit: desserts[0] };
   if (/^(?:bread|roti|naan|paratha|kulcha|chapati|chapathi)$/.test(w)) {

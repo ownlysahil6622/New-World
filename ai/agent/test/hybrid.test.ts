@@ -54,6 +54,7 @@ test("Hinglish request: Haiku reads intent, code builds quoted cards, Haiku writ
     return { text: "Do badhiya options, sab fees ke saath. Ek tap karo." };
   });
   const res = await say("cus_demo", "do logon ke liye dinner, 800 tak, zyada spicy nahi");
+  // Part 4 (rule 1): one closing question is added to words that ask none; the model's words lead, unchanged.
   assert.equal(res.mode, "llm");
   const opts = res.reply.options ?? [];
   assert.ok(opts.length >= 2 && opts.length <= 7);
@@ -62,7 +63,7 @@ test("Hinglish request: Haiku reads intent, code builds quoted cards, Haiku writ
     assert.ok(o.bill.itemTotalPaise <= 80000);
     for (const d of o.dishes) if (orders.getDish(d.dishId)!.course !== "bread") assert.ok(d.spiceLevel <= 1);
   }
-  assert.equal(res.reply.text, "Do badhiya options, sab fees ke saath. Ek tap karo.");
+  assert.ok(res.reply.text.startsWith("Do badhiya options, sab fees ke saath. Ek tap karo."), res.reply.text);
 
   // Two calls, both Haiku, the stable system prompt cached.
   assert.deepEqual(requests.map((r) => r.model), ["claude-haiku-5-5", "claude-haiku-5-5"]);
@@ -175,7 +176,8 @@ test("a pick in words the regex misses ('pehla wala') still only shows a confirm
   assert.ok(r2.reply.confirmation, "confirmation card");
   assert.equal(r2.reply.confirmation.restaurant.id, r1.reply.options![0]!.restaurant.id);
   // Round 31 (decision 0028): the pick is confirmed in one sentence first; the bill comes with "how to pay".
-  assert.match((r2.reply as any).confirmed31?.text ?? "", /^[A-Z]\w* .+, ₹[\d,]+ in total, to your home in /);
+  // Part 4 (rule 3): "pehla wala bhej do" is Hinglish, so the confirm is too.
+  assert.match((r2.reply as any).confirmed31?.text ?? "", /^[A-Z]\w* .+, (?:₹[\d,]+ in total, to your home in |total ₹[\d,]+, aapke )/);
   assert.match(r2.reply.text, /UPI/);
 });
 

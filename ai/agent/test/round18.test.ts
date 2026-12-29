@@ -127,7 +127,8 @@ test("0007 burger: refusing the Kanda Bhaji burger by name drops it for the thre
   assert.match(no2.text, /already gone/);
   for (const o of no2.options ?? []) assert.doesNotMatch(main(o).name, /Kanda Bhaji Burger/);
   const q = await say("Okay, any paneer burger that you have?");
-  assert.match(q.text, /^Yes, \d+ paneer burgers near you\. /);
+  // Part 4 (cuts): no count opener ("Yes, 12 paneer burgers near you."); the paneer burgers are the answer.
+  assert.ok(q.options?.length && /paneer/i.test(q.text), q.text);
   assert.ok(q.options!.length >= 1 && q.options!.every((o) => /paneer/i.test(main(o).name)), "every card is a paneer burger");
   const five = await say("Okay, give me top 5 veg burgers.");
   assert.equal(five.options?.length, 5);
@@ -215,7 +216,8 @@ test("review: a budget is spoken '200 rupees', and a second refusal says 'alread
   await say("I would like to have a burger today");
   await say("I don't want Kanda Bhaji burger. Can you recommend me more?");
   const no2 = await say("I don't want Kanda Bhaji burger. Recommend me other.");
-  assert.match(no2.text, /^It's already gone\. Here (?:are \d+|is one) more: try the .+ from .+\.$/);
+  // Part 4 (rule 1): one closing question may end it.
+  assert.match(no2.text, /^It's already gone\. Here (?:are \d+|is one) more: try the .+ from .+[.?]$/);
   assert.ok((no2.options?.length ?? 0) >= 1);
   assert.match(no2.text, new RegExp(main(no2.options![0]!).name));
 });
@@ -231,7 +233,8 @@ test("review: with a sheet open, a why is about the sheet's card, a food questio
   assert.equal(w.highlight, second, w.text);
   assert.ok(!w.answer, "a why is the advisor's answer, not a dish question");
   const q = await say("Any paneer burger that you have?", second);
-  assert.match(q.text, /^Yes, /);
+  // Part 4 (cuts): no "Yes, N … near you." opener; the search answers with paneer burgers.
+  assert.ok(q.options?.length && /paneer/i.test(q.text), q.text);
   const n = await say("any nuts in it?", q.options![0]!.optionId);
   assert.ok(n.answer, `a dish question stays on the dish: ${n.text}`);
 });

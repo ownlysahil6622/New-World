@@ -323,3 +323,84 @@ test("Part 3.14: a dish ordered by a name with a weight or 'Vegan' in it never c
   const r = await say("change quantity to 3");
   for (const m of r.text.matchAll(/over your ₹(\d+)/g)) assert.equal(m[1], "300", r.text);
 });
+
+// Part 4: sound natural. Counted the way a reader counts: sentences end at . ? ! before a space or the end.
+const sents = (t: string) => t.replace(/(\d)\.(\d)/g, "$1,$2").split(/[.!?]+(?=\s|$)/).filter((x) => /[a-z0-9]/i.test(x)).length;
+const qn = (t: string) => (t.match(/\?/g) ?? []).length;
+
+test("Part 4.1: a first pick is one to three sentences, one question, no '!', the price inside the pick", async () => {
+  for (const line of ["roll please", "can I get biryani?", "I want chaat", "momos please"]) {
+    const { say } = chat(NOON);
+    const r = await say(line);
+    assert.ok(sents(r.text) <= 3, r.text);
+    assert.equal(qn(r.text), 1, r.text);
+    assert.doesNotMatch(r.text, /!/);
+    assert.doesNotMatch(r.text, /^(?:It's |That's )?₹[\d,]+ in total\.|\. It's ₹[\d,]+ in total\./, r.text);
+    assert.doesNotMatch(r.text, /^Yes, \d+ /, r.text);
+  }
+});
+
+test("Part 4.2: the saved-allergy note is said once a chat, folded into the pick", async () => {
+  const { say } = chat(NOON);
+  const a = await say("burger");
+  const b = await say("pizza");
+  const told = (t: string) => /nothing with shellfish|Left out anything with[^.]*shellfish/.test(t);
+  assert.ok(told(a.text), a.text);
+  assert.ok(!told(b.text), b.text);
+});
+
+test("Part 4.3: Hinglish in, Hinglish out: picks, budget changes, adds, the time, goodbyes", async () => {
+  const hiWords = (t: string) => (t.toLowerCase().match(/\b(?:hai|hain|kijiye|ka|ke|ki|kar|diya|doon|mangwa|chalega|kaisa|laga|nahi|kuch|toh|andar|total|ab|lagbhag|mein|jayega|theek|koi|baat|bata|aapke|wala)\b/g) ?? []).length;
+  const { say } = chat(NOON);
+  for (const line of ["aaj burger ka mann hai", "200 se kam mein", "koi drink bhi add karo", "kitna time lagega?", "shukriya, bas"]) {
+    const r = await say(line);
+    assert.ok(hiWords(r.text) >= 2, `${line}: ${r.text}`);
+  }
+});
+
+test("Part 4.4: understanding: 'kya kya hai aaj?' gives food types, 'cancel karo' lets them go, 'no, change it' asks one thing", async () => {
+  const a = chat(NOON);
+  const r1 = await a.say("kya kya hai aaj?");
+  assert.doesNotMatch(r1.text, /only help with food/, r1.text);
+  assert.equal(qn(r1.text), 1, r1.text);
+  const b = chat(NOON);
+  await b.say("pizza");
+  const r2 = await b.say("cancel karo");
+  assert.ok(!r2.options?.length && qn(r2.text) === 0, r2.text);
+  const c = chat(NOON);
+  await c.say("pizza");
+  const r3 = await c.say("no, change it");
+  assert.equal(qn(r3.text), 1, r3.text);
+  assert.doesNotMatch(r3.text, /^Still on/, r3.text);
+});
+
+test("Part 4.5: the confirm always asks a clear yes to order, never 'Good to go?' or 'Theek hai?'", async () => {
+  const seen: string[] = [];
+  for (const line of ["biryani", "pizza", "burger"]) {
+    const { say } = chat(NOON);
+    await say(line);
+    const r = await say("order the first one");
+    assert.ok(r.confirm, r.text);
+    assert.match(r.text, /\b(?:place|order)\b[^?]*\?$/i, r.text);
+    assert.doesNotMatch(r.text, /Good to go|Theek hai\?/);
+    seen.push(r.text);
+  }
+});
+
+test("Part 4.6: describe uses the menu's words and one deciding fact, never 'It's' before the description", async () => {
+  const { say } = chat(NOON);
+  await say("biryani");
+  const a = await say("tell me about it");
+  assert.doesNotMatch(a.text, /^It's [a-z]/, a.text);
+  assert.ok(sents(a.text) <= 3 && qn(a.text) === 1, a.text);
+  const b = await say("tell me about it");
+  assert.notEqual(a.text, b.text, "a repeat ask is said differently");
+});
+
+test("Part 4.7: 'the heat you asked for' only when a heat was said this chat; no review quotes", async () => {
+  const { say } = chat(NOON);
+  for (const line of ["biryani", "something else", "pizza"]) {
+    const r = await say(line);
+    assert.doesNotMatch(r.text, /heat you asked for|One review says/i, r.text);
+  }
+});

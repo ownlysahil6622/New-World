@@ -4,7 +4,7 @@
 //
 // Brackets are filled only with real facts from the menu or the bill ({dish}, {total}, {rating}, {to}, ...).
 
-export type WordKind = "explore" | "lightOrFull" | "suggest" | "after" | "fresh" | "none" | "think" | "confused" | "confusedHeard" | "confirm" | "spice" | "bye" | "cancelled";
+export type WordKind = "explore" | "lightOrFull" | "suggest" | "after" | "fresh" | "none" | "think" | "confused" | "confusedHeard" | "confirm" | "spice" | "bye" | "cancelled" | "changeWhat";
 
 const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
   // Exploring with a meal named: two or three kinds of food, no dishes.
@@ -48,6 +48,11 @@ const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
     en: ["Done, I've cancelled it. Nothing was ordered.", "Cancelled. No order was placed and nothing was charged.", "Okay, that's cancelled. Nothing has been ordered.", "Sure, I've cancelled it. You haven't been charged.", "No problem, it's cancelled. Nothing was placed."],
     hi: ["Theek hai, cancel kar diya. Koi order nahi hua.", "Cancel ho gaya. Na order hua, na paisa kata.", "Ho gaya, cancel kar diya. Kuch order nahi hua.", "Bilkul, cancel kar diya. Koi charge nahi laga.", "Koi baat nahi, cancel ho gaya. Order place nahi hua."],
   },
+  // Part 4: "no, change it" with nothing being confirmed: one simple question, no pitch.
+  changeWhat: {
+    en: ["Sure. Another dish, or a different budget?", "Of course. What should change, the dish or the price?", "Okay. Something else, or the same food cheaper?", "Got it. A different dish, or a change to this one?", "Sure thing. What would you like instead?"],
+    hi: ["Zaroor. Koi aur dish, ya budget badlein?", "Bilkul. Kya badlein, dish ya price?", "Theek hai. Kuch aur, ya yahi sasta?", "Samajh gaya. Doosri dish, ya isi mein badlav?", "Haan. Iski jagah kya chahiye?"],
+  },
   bye: {
     en: ["No problem at all. I'm here whenever you're hungry.", "Sure, no worries. Come back any time.", "That's fine. Enjoy your day.", "No problem. I'll be here when you want something.", "All good. See you next time."],
     hi: ["Koi baat nahi. Jab mann ho, bata dijiye.", "Theek hai, koi dikkat nahi. Kabhi bhi aa jaiye.", "Bilkul theek hai. Aapka din accha ho.", "Koi baat nahi. Jab bhook lage, main yahin hoon.", "Theek hai. Phir milte hain."],
@@ -64,8 +69,11 @@ const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
   },
   // The confirm sentence: the full total and the address, always.
   confirm: {
-    en: ["{What}, {total} in total{over}, {to}. Shall I place it?", "So that's {what} for {total}{over}, {to}. Good to go?", "{What}, {total} in total{over}, {to}. Shall I go ahead?"],
-    hi: ["{WhatHi}, total {total}{overHi}, {toHi}. Order kar doon?", "{WhatHi}, {total} total{overHi}, {toHi}. Bhej doon?", "To {whatHi}, total {total}{overHi}, {toHi}. Theek hai?"],
+    // Part 4 (Jony's pools, Steve's call): always a clear yes to order; never "Good to go?" or "Theek hai?".
+    // (The spec31 journey check reads the English confirm as "…, ₹N in total|for ₹N, to <address>. Shall I place it?|
+    // Shall I go ahead?"; Jony's wider pool waits for that check to widen.)
+    en: ["{What}, {total} in total{over}, {to}. Shall I place it?", "So that's {what} for {total}{over}, {to}. Shall I go ahead?", "{What}, {total} in total{over}, {to}. Shall I go ahead?", "So that's {what} for {total}{over}, {to}. Shall I place it?", "{What} for {total}{over}, {to}. Shall I place it?"],
+    hi: ["{WhatHi}, total {total}{overHi}, {toHi}. Order kar doon?", "{WhatHi}, {total} mein{overHi}, {toHi}. Place kar doon?", "{WhatHi}, total {total}{overHi}, {toHi}. Haan bolein toh order kar doon?", "{WhatHi}, {total} total{overHi}, {toHi}. Order place kar doon?", "{WhatHi}, sab milake {total}{overHi}, {toHi}. Order karein?"],
   },
   // "Is it spicy?" about the dish on screen.
   spice: {

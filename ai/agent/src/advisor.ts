@@ -268,7 +268,7 @@ export function clauseFor(tools: GuardedTools, card: OptionCard, r: Reason, v = 
         return n > 1 ? `a place you've ordered from ${n} times` : "a place you've ordered from before";
       }
       if (r.claim === "Spice as asked") return "at the heat you asked for";
-      if (r.claim === "Your kind of heat") return vary(["right at the heat you like", "the heat you like"], v);
+      if (r.claim === "Your kind of heat") return vary(["at your usual heat", "your usual heat"], v);
       return `${r.claim.split(",")[0]!.toLowerCase()}, as you set`;
     }
     case "loved": {
@@ -278,7 +278,8 @@ export function clauseFor(tools: GuardedTools, card: OptionCard, r: Reason, v = 
     case "fast":
       return /fastest/.test(r.evidence) ? `the quickest here by ${r.evidence.replace(/\D+/g, "")} min` : r.evidence;
     case "value":
-      return `${r.evidence.replace(/ under the rest$/, "")} under the others`;
+      // Part 4 (cuts): "₹74 under the others" is not a reason a customer weighs; the card shows the price.
+      return undefined;
     case "near":
       return r.claim.startsWith("A bit") ? `${r.claim.toLowerCase()} than you like` : `${r.claim.toLowerCase().replace(/ than usual$/, "")} than you usually have`;
     case "contrast":

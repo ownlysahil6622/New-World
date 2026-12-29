@@ -8,7 +8,7 @@ import { maskPhones } from "./phone.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Agent, AgentMode, AgentReply, AgentTurnInput, ChatInput, ChatResponse, FirstPlate, GroupCardInfo, OptionCard, OrdersService, ReadyReorder } from "@newworld/orders/types";
 import { followUp30, kindsReply, noteNamed, post30, vagueMeal, which30, type Pre30 } from "./r30.ts";
-import { post31, pre31, type Pre31 } from "./r31talk.ts";
+import { post31, pre31, s31, type Pre31 } from "./r31talk.ts";
 import { post32, pre32, s32, whatElse } from "./r32.ts";
 import { base30, basePicks, billBreaks, changeOffer, noteBase, noWords as noWordsOf, sayNo, type BaseNote } from "./r30base.ts";
 import { ALL_IN_WORDS, FOOD_PRICE_WORDS, GuardedTools, allergiesConfirmed, isSafe, newConversation, rupees, formatEta, tidyStops, type ConversationState, type UsageTotals } from "./guard.ts";
@@ -49,6 +49,8 @@ import { final31, money31 } from "./r31money.ts";
 import { buyWords, clean20 as clean34, moreLike, s33 } from "./r33.ts";
 import { addAsk, otherAddress } from "./r32.ts";
 import { spokenOf as spokenOf34 } from "./common23.ts";
+import { understand34, voice34 } from "./r34voice.ts";
+import { readAllergies } from "./wishes.ts";
 import { isNotNow as isNotNow34, isThinking as isThinking34 } from "./r31talk.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
@@ -373,6 +375,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (state.thread) state.thread = reviveThread(state.thread);
 
     let inp: ChatInput = input.input;
+    // Part 4 (rule 3): the customer's own words this turn, for the language (rewrites below may say them in English).
+    (s31(state) as { said34?: string }).said34 = inp.type === "text" ? inp.text : undefined;
+    // Part 4 (understanding): common Hinglish asks said the way the readers already know.
+    if (inp.type === "text") {
+      const u = understand34(inp.text);
+      if (u) inp = { ...inp, text: u };
+    }
     /** Part 2: "move", "something similar", "aise aur dikhao" read as "show me 3 more" this turn. */
     let moreSaid34 = false;
     // Part 2 (brief 2.2, 5.3): "move", "something similar", "aise aur dikhao" right after cards = "show me 3 more";
@@ -1940,6 +1949,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const recount = (t: string) => t.replace(/(^|\.\s+)(\d+) fit\b/, (m, pre: string, k: string) => (Number(k) === n ? m : `${pre}${n === 1 ? "Only one fits" : `${n} fit`}`)).replace(/\bOnly one fits for one\b/, "Only one fits");
       const t2 = recount(fix(reply.text));
       if (t2 !== reply.text) reply = { ...reply, text: t2, ...(reply.spoken ? { spoken: spokenOf34(t2) } : {}) };
+    }
+    // Part 4: sound natural (r34voice.ts): one to three sentences, one question, the customer's language, no "!".
+    try {
+      const said34 = input.input.type === "text" ? input.input.text : "";
+      reply = voice34(state, reply, { hi: (state as { s31?: { lang?: string } }).s31?.lang === "hi", allergyNews: readAllergies(said34).length > 0 });
+    } catch (e) {
+      askFault("voice34", e);
     }
     // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).
     if (reply.options?.length && (s33(state).screen?.ids.length ?? 0) >= 2) s33(state).prevScreen = s33(state).screen;

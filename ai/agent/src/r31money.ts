@@ -230,10 +230,10 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
     if (tpl) return tpl.replace("\u0001", p).replace("\u0002", hi ? (over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : "") : overSay(f));
     if (hi) {
       const head = `${orderWordsHi(conf.lines)}, ${p} total${over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : ""}`;
-      return to ? (swapped ? `Badal diya. ${head}, ${toHi(to)}. Theek hai?` : `${head}, ${toHi(to)}. Bhej doon?`) : `${swapped ? "Badal diya. " : ""}${head}. Kahan bhejna hai?`;
+      return to ? (swapped ? `Badal diya. ${head}, ${toHi(to)}. Order kar doon?` : `${head}, ${toHi(to)}. Order kar doon?`) : `${swapped ? "Badal diya. " : ""}${head}. Kahan bhejna hai?`;
     }
     const head = `${what}, ${p} in total${overSay(f)}`;
-    return to ? (swapped ? `${lead}${head}, ${to}. Good to go?` : `${head}, ${to}?`) : `${lead}${head}. Where should it go?`;
+    return to ? (swapped ? `${lead}${head}, ${to}. Shall I place it?` : `${head}, ${to}. Shall I place it?`) : `${lead}${head}. Where should it go?`;
   };
   const { offer: _o, close: _c, confirmation: _f, act: _a, options: _p, pick: _k, runnerUps: _r, ...rest } = base;
   const qty = conf.lines.reduce((n, l) => n + l.qty, 0);

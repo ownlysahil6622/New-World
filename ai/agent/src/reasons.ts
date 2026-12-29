@@ -144,7 +144,9 @@ export function tasteReasons(tools: GuardedTools, card: OptionCard, d: Dish | un
   if (!times && there > 0) out.push({ kind: "taste", claim: "Your usual place", evidence: there === 1 ? "1 order there" : `${there} orders there` });
   const spice = card.match?.checks.find((c) => c.kind === "spice");
   if (d && spice?.ok) {
-    const asked = /as you asked/.test(spice.label);
+    // Part 4 (honesty 4.4): "the heat you asked for" only when a heat was said this chat (it is on the wish list).
+    const said = !!(tools.state as { s24?: { wishes?: { spice?: unknown } } }).s24?.wishes?.spice;
+    const asked = /as you asked/.test(spice.label) && said;
     out.push({ kind: "taste", claim: asked ? "Spice as asked" : "Your kind of heat", evidence: `${SPICE_WORD[d.spiceLevel]}, ${d.spiceLevel} of 4` });
   }
   const p = tools.customer.tasteProfile;

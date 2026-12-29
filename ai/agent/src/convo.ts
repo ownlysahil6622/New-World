@@ -107,7 +107,7 @@ export function markersFor(tools: GuardedTools, d: Dish, card: OptionCard | unde
   }
 
   const rv = reviewOf(tools, d);
-  if (rv) out.push({ key: "review", weight: 6, about: "dish", text: `One review says: "${rv}"` });
+  void rv;
 
   // The kitchen: its rating, how often it is on time, its hygiene grade.
   if (kitchen?.rating !== undefined && kitchen.rating >= 4 && (kitchen.ratingCount ?? 0) >= 100) {
@@ -123,7 +123,9 @@ export function markersFor(tools: GuardedTools, d: Dish, card: OptionCard | unde
   const times = hist.filter((o) => o.lines.some((l) => l.dishId === d.id)).length;
   if (times) out.push({ key: "had", weight: 5.5, about: "you", text: times === 1 ? "you've had it once before" : `you've ordered it ${times} times` });
   const spice = card?.match?.checks.find((c) => c.kind === "spice");
-  if (spice?.ok) out.push({ key: "spice", weight: 4.6, about: "you", text: /as you asked/.test(spice.label) ? `it's the ${SPICE_WORD[d.spiceLevel]} heat you asked for` : `it's the ${SPICE_WORD[d.spiceLevel]} heat you like` });
+  const saidHeat = !!(tools.state as { s24?: { wishes?: { spice?: unknown } } }).s24?.wishes?.spice;
+  if (spice?.ok) out.push({ key: "spice", weight: 4.6, about: "you", text: /as you asked/.test(spice.label) && saidHeat ? `it's the ${SPICE_WORD[d.spiceLevel]} heat you asked for` : `it's ${SPICE_WORD[d.spiceLevel]}, your usual heat` });
+  // Part 4 (honesty): no review quotes; they are not menu facts.
   const there = hist.filter((o) => o.restaurantId === d.restaurantId).length;
   if (!times && there) out.push({ key: "usual", weight: 3, about: "you", text: there === 1 ? `you've ordered from ${R} once` : `you've ordered from ${R} ${there} times` });
 

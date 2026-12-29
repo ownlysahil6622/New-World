@@ -10,7 +10,7 @@
 //   post32  last: the dishes shown are remembered; "₹7 over your ₹200" is said once per dish; the lead line of a
 //           single suggestion and the "didn't catch" lines take the rotating wordings (r32words.ts).
 import type { AgentReply, ConfirmationCard, Dish, OptionCard } from "@newworld/orders/types";
-import type { ConversationState } from "./guard.ts";
+import { bannedAllergens, type ConversationState } from "./guard.ts";
 import { SPICE_WORD, questionReply } from "./answer.ts";
 import { ratingOf } from "./ask.ts";
 import { words20 } from "./ask20.ts";
@@ -111,17 +111,43 @@ export function whatElse(raw: string): boolean {
 }
 
 /** The dish in a person's words, from the menu only: what it is, its heat, who it serves. */
-export function describe32(ctx: PlanContext, d: Dish): string {
-  const hi = hiOf(ctx.tools.state);
-  const first = (d.description ?? "").split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/, "").trim() ?? "";
-  const desc = first.length >= 8 ? first.charAt(0).toLowerCase() + first.slice(1) : "";
-  const heat = ["not spicy", "mild", "medium spicy", "spicy", "very spicy"][d.spiceLevel] ?? "medium spicy";
-  const n = d.serves && d.serves > 1 ? d.serves : 1;
-  if (hi) {
-    const h = d.spiceLevel <= 0 ? "teekha nahi hai" : d.spiceLevel === 1 ? "halka teekha hai" : d.spiceLevel === 2 ? "medium teekha hai" : "kaafi teekha hai";
-    return `${desc ? `${cap(desc)}. ` : ""}Yeh ${h}, aur ${n > 1 ? `${n} log kha sakte hain` : "ek ke liye hai"}.`;
-  }
-  return `${desc ? `It's ${desc}. ` : ""}It's ${heat}, and serves ${n > 1 ? n : "one"}.`;
+export function describe32(ctx: PlanContext, d: Dish, room = 2): string {
+  // Part 4 (José's recipe, decision 20): the menu's own description (up to two sentences, never "It's" in front, no
+  // new facts), then one deciding fact, and an allergen heads-up once per dish per chat. At most `room` sentences.
+  const state = ctx.tools.state;
+  const hi = hiOf(state);
+  const v = state as { d34?: Record<string, number>; a34?: string[] };
+  v.d34 ??= {};
+  const seen = (v.d34[d.id] = (v.d34[d.id] ?? 0) + 1);
+  const desc = (d.description ?? "").split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.length >= 8).slice(0, 2).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`));
+  // The deciding fact: a portion (a count, a weight, serves more than one), else the heat of a main, else a rating.
+  const portion = /\((\d+\s*(?:pcs|pc|pieces?|g|gm|kg|ml|inch)[^)]*)\)/i.exec(d.name)?.[1]?.replace(/\bpcs?\b/i, "pieces");
+  const serves = d.serves && d.serves > 1 ? d.serves : 0;
+  const sweetOrDrink = d.course === "dessert" || d.course === "drink";
+  const rated = d.rating !== undefined && (d.ratingCount ?? 0) >= 50;
+  const facts: Array<{ en: string; hi: string }> = [];
+  if (portion || serves) facts.push({ en: portion ? `Comes as ${portion}${serves ? `, serves ${serves}` : ""}` : `Serves ${serves}`, hi: portion ? `${portion} aate hain${serves ? `, ${serves} log kha sakte hain` : ""}` : `${serves} log kha sakte hain` });
+  if (!sweetOrDrink) facts.push({ en: `It's ${["not spicy", "mild", "medium spicy", "spicy", "very spicy"][d.spiceLevel] ?? "medium spicy"}`, hi: `Yeh ${["bilkul teekha nahi", "halka sa teekha", "medium teekha", "kaafi teekha", "bahut teekha"][d.spiceLevel] ?? "medium teekha"} hai` });
+  if (rated) facts.push({ en: `Rated ${d.rating} by ${(d.ratingCount ?? 0).toLocaleString("en-IN")} people`, hi: `${(d.ratingCount ?? 0).toLocaleString("en-IN")} logon ne ${d.rating} rating di` });
+  // A repeat ask uses a different template (the next fact).
+  const fact = facts.length ? facts[(seen - 1) % facts.length]! : undefined;
+  // Allergens: once per dish per chat, when the customer has one of them or it is nuts, peanut, shellfish or egg.
+  const mine = bannedAllergens(ctx.tools.customer, state);
+  const WORD: Record<string, string> = { tree_nut: "nuts", peanut: "peanuts", shellfish: "shellfish", egg: "egg", dairy: "dairy", gluten: "gluten", soy: "soy", sesame: "sesame", fish: "fish", mustard: "mustard" };
+  const told = (v.a34 ??= []).includes(d.id);
+  const warn = told ? [] : (d.allergens ?? []).filter((a) => mine.has(a) || ["tree_nut", "peanut", "shellfish", "egg"].includes(a)).map((a) => WORD[a] ?? a);
+  if (warn.length) v.a34 = [...v.a34, d.id];
+  const andList = (xs: string[], and: string) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} ${and} ${xs.at(-1)}` : xs[0] ?? "");
+  const factSent = fact ? (hi ? fact.hi : fact.en) : "";
+  const warnSent = warn.length ? (hi ? `dhyan dein, isme ${andList(warn, "aur")} hai` : `heads up, it has ${andList(warn, "and")}`) : "";
+  const tail = factSent && warnSent ? `${factSent}; ${warnSent}.` : factSent ? `${factSent}.` : warnSent ? `${warnSent.charAt(0).toUpperCase()}${warnSent.slice(1)}.` : "";
+  // The second ask leads differently ("From the menu: …").
+  let lead = desc.slice();
+  if (seen > 1 && lead.length) lead[0] = `From the menu: ${lead[0]!.charAt(0).toLowerCase()}${lead[0]!.slice(1)}`;
+  const out = [...lead, ...(tail ? [tail] : [])];
+  while (out.length > room && lead.length > 1) { lead = lead.slice(0, 1); out.splice(1, 1); }
+  if (out.length > room && out.length >= 2) out.splice(0, 2, `${out[0]!.replace(/[.]$/, "")}. ${out[1]}`.replace(/\. (?=[A-Za-z])/, "; ").replace(/; ([A-Z])/, (_m, c: string) => `; ${c.toLowerCase()}`));
+  return out.join(" ") || (hi ? "Menu mein iske baare mein zyada nahi likha." : "The menu doesn't say much more about it.");
 }
 
 // ---------------------------------------------------------------------------
@@ -247,7 +273,7 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   const state = tools.state;
   const s = s32(state);
   const turn = turnOf(state);
-  const lang = langOf(said);
+  const lang = langOf((s31(state) as { said34?: string }).said34 ?? said);
   if (lang) s31(state).lang = lang;
   s33(state).fresh = freshAsk(said);
   const hi = hiOf(state);
@@ -269,6 +295,15 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
       if (vb) vb.bill = undefined;
       (s as { left?: number }).left = turn;
       return { reply: say(word(state, "cancelled", hi), { suggestions: ["Start again"] }), keep: true };
+    }
+  }
+
+  // Part 4: "no, change it" / "badal do" with nothing being confirmed: one simple question (what to change).
+  {
+    const m = (state as { m31?: { stage?: string } }).m31;
+    const c = clean20(said).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+    if (!(m && (m.stage === "confirm" || m.stage === "method")) && /^(?:(?:no|nahi|nah)\s+)?(?:change it|change that|change this|change|badal do|badlo|ise badlo|isko badlo)$/.test(c)) {
+      return { reply: say(word(state, "changeWhat", hi), { suggestions: ["Something else", "Cheaper"] }), keep: true };
     }
   }
 
@@ -459,7 +494,7 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
       const close = word(state, "after", hi);
       const name = shortName(d.name);
       const head = hi ? `${name}, ${card.restaurant.name} se.` : `The ${name} from ${card.restaurant.name}.`;
-      const text = `${head} ${describe32(ctx, d)} ${close}`;
+      const text = `${head} ${describe32(ctx, d, 1)} ${close}`;
       r = { ...r, text, spoken: spokenOf(text), options: [card], pick: card.optionId, runnerUps: [], ...(r.offer ? { offer: { ...r.offer, optionId: card.optionId, question: close } } : {}), suggestions: ["Order this", "Something else"] };
       state.lastOptionIds = [card.optionId];
     }

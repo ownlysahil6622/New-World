@@ -189,7 +189,8 @@ function suggestOne(ctx: PlanContext, cards: OptionCard[]): AgentReply | undefin
   const hi = hiOf(state);
   const lr = state.lastRequest as ParsedRequest | undefined;
   const asked = [...(lr?.keywords ?? []), ...(lr?.dishForms ?? []), ...((s24(state).ask?.dish as string[] | undefined) ?? [])].map((w) => w.toLowerCase().replace(/_/g, " "));
-  const spiceAsked = !!lr?.spice;
+  // Part 4 (honesty): only a heat said this chat (on the wish list) is "the heat you asked for".
+  const spiceAsked = !!lr?.spice && !!(state as { s24?: { wishes?: { spice?: unknown } } }).s24?.wishes?.spice;
   const facts = cards.slice(0, 3).map((c) => {
     const d = mainOf(tools, c);
     const text = `${d?.name ?? ""} ${d?.description ?? ""}`.toLowerCase();

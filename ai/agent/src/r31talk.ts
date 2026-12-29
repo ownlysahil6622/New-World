@@ -86,9 +86,20 @@ export function langOf(raw: string): "en" | "hi" | undefined {
   const n = (t.match(HI) ?? []).length;
   if (n >= 2 && HI_STRONG.test(t)) return "hi";
   if (n === 1 && HI_STRONG.test(t) && t.split(" ").length <= 3) return "hi";
-  if (n === 0 && t.split(" ").length >= 3) return "en";
+  // Part 4 (rule 3): Hinglish in, Hinglish out. A line built on Hindi grammar words ("aaj burger ka mann hai",
+  // "400 se kam mein", "doosre wale se badal do", "2 logon ke liye") is Hinglish even without a "strong" word,
+  // when it carries no plain English words.
+  const ws = t.split(" ").filter(Boolean);
+  const hiN = ws.filter((w) => HI_GRAMMAR.has(w)).length + n;
+  const enN = ws.filter((w) => EN_PLAIN.has(w)).length;
+  if (ws.length >= 2 && hiN >= 2 && enN === 0) return "hi";
+  if (ws.length >= 3 && hiN >= 1 && enN === 0) return "hi";
+  if (hiN >= 3 && hiN > enN) return "hi";
+  if (n === 0 && hiN === 0 && ws.length >= 3) return "en";
   return undefined;
 }
+const HI_GRAMMAR = new Set("shukriya dhanyavaad bas karo kijiye main hoon hun hu hai ka ki ke se mein tak wala wale wali mann aaj logon log liye de do lo dijiye dikhaiye bhejo badal badlo dono kaunsa konsa kaun kam zyada upar neeche andar ek teen chaar paanch jaisa jaisi aur bhi wahi yahi woh wo yeh ye mera meri mujhe humko hum aap aapka iske uske baare sath saath bina pehla pehle pehli doosra doosre dusra dusre rupaye rupay rupees mil jayega sakta sakte lagega hoga milega batao bataiye dikhao".split(" "));
+const EN_PLAIN = new Set("the a an is are was it its this that i im you your me my we our want please show get can could would some more with without for of and or not no only under over just like give make there here what which how about shall should will okay thanks".split(" "));
 
 function hinglish(state: ConversationState): boolean {
   return s31(state).lang === "hi";
@@ -113,9 +124,11 @@ export function isThinking(raw: string): boolean {
 /** "maybe later", "I'll skip for now", "not ordering now, thanks", "abhi order nahi karna", "rehne do, baad mein": no order now. */
 export function isNotNow(raw: string): boolean {
   const t0 = clean20(raw).replace(/\b(?:actually|ok|okay|thanks|thank you|thanku|thx|ty|yaar|ji|bhai|so|achha|accha)\b/g, " ").replace(/\s+/g, " ").trim();
-  const ITEM = "(?:no|nah|nope)?\\s*(?:maybe later|later|maybe another time|another time|not now|not today|i shouldn ?t|i should not|i shouldnt|i better not|i d better not|better not|(?:i ll|ill|i will) (?:order|eat|come back|check) later|(?:i ll|ill|i will) pass|(?:i ll|ill|i will|i ll just|i will just) skip(?: it| this| ordering)?|skip(?: it)?|i m (?:good|fine|ok|okay)|i m not hungry(?: anymore)?|not hungry(?: anymore)?|nothing|never ?mind|forget it|baad mein|baad me|abhi nahi|abhi nahin|rehne do|rehne dijiye|chhodo|chodo|phir kabhi|maybe some other time|(?:i ll|ill|i will) think about it later|(?:i m |i am )?not (?:ordering|going to order|gonna order|buying)(?: anything)?|(?:i m |i am )?just (?:browsing|looking|checking)|(?:abhi )?(?:order )?nahi (?:karna|karunga|karungi|chahiye|lena)(?: hai)?|kuch nahi chahiye|nahi chahiye|mujhe nahi chahiye|(?:i )?(?:don t|do not|dont) want to order(?: anything)?|i (?:don t|do not|dont) want anything|no order|bas)(?:\\s+(?:for now|right now|now|today|abhi|abhi ke liye|aaj))?";
+  const ITEM = "(?:no|nah|nope|nahi|nahin)?\\s*(?:cancel(?: it| karo| kar do| kardo| the order)?|bye|bye bye|ok bye|goodbye|that s all|thats all|that s it|bas itna(?: hi)?|bas karo|maybe later|later|maybe another time|another time|not now|not today|i shouldn ?t|i should not|i shouldnt|i better not|i d better not|better not|(?:i ll|ill|i will) (?:order|eat|come back|check) later|(?:i ll|ill|i will) pass|(?:i ll|ill|i will|i ll just|i will just) skip(?: it| this| ordering)?|skip(?: it)?|i m (?:good|fine|ok|okay)|i m not hungry(?: anymore)?|not hungry(?: anymore)?|nothing|never ?mind|forget it|baad mein|baad me|abhi nahi|abhi nahin|rehne do|rehne dijiye|chhodo|chodo|phir kabhi|maybe some other time|(?:i ll|ill|i will) think about it later|(?:i m |i am )?not (?:ordering|going to order|gonna order|buying)(?: anything)?|(?:i m |i am )?just (?:browsing|looking|checking)|(?:abhi )?(?:order )?nahi (?:karna|karunga|karungi|chahiye|lena)(?: hai)?|kuch nahi chahiye|nahi chahiye|mujhe nahi chahiye|(?:i )?(?:don t|do not|dont) want to order(?: anything)?|i (?:don t|do not|dont) want anything|no order|bas)(?:\\s+(?:for now|right now|now|today|abhi|abhi ke liye|aaj))?";
   const LEAVE = new RegExp(`^${ITEM}(?:\\s+${ITEM})*$`);
   const parts = raw.split(/[,;.!]+/).map((x) => clean20(x).replace(/\b(?:actually|ok|okay|thanks|thank you|thanku|thx|ty|yaar|ji|bhai|so|achha|accha)\b/g, " ").replace(/\s+/g, " ").trim()).filter((x) => x && x !== "do");
+  // "shukriya, bas", "thanks, bye", "thank you, that's all": thanks with nothing after it but a stop.
+  if (/\b(?:thanks|thank you|thanku|thx|shukriya|dhanyavaad|dhanyawad)\b/.test(clean20(raw)) && /^(?:(?:ok|okay|so|achha|accha|ji|bhai|yaar)\s+)*(?:thanks|thank you|thanku|thx|shukriya|dhanyavaad|dhanyawad)(?:\s+(?:ji|bhai|yaar|so much|a lot))?(?:\s+(?:bas|bye|bye bye|that s all|thats all|that s it|bas itna|bas itna hi|for now|abhi ke liye))+$/.test(clean20(raw).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim())) return true;
   if (!t0) return false;
   // A bare "no" or "now" beside a real leave line ("no thanks, maybe later", "not ordering now, now") goes with it.
   const BARE = /^(?:no|nah|nope|nahi|nothing|bas|skip(?: it)?|now|for now|abhi|today|aaj)$/;
@@ -285,7 +298,8 @@ export function pre31(ctx: PlanContext, said: string, o: Pre31Opts): Pre31 | und
   const s = s31(state);
   const turn = turnOf(state);
   const t = words20(said);
-  const lang = langOf(said);
+  // Part 4: the language is the customer's own words this turn (index.ts keeps them before any rewrite).
+  const lang = langOf((s31(state) as { said34?: string }).said34 ?? said);
   if (lang) s.lang = lang;
   if (inHurry(said)) s.hurry = turn;
   // Rejections in a row: any other turn resets the count.
@@ -797,9 +811,13 @@ export function post31(ctx: PlanContext, reply: AgentReply, o: Post31Opts): Agen
   if (old && !o.modelWords) {
     close = nextClose(state, orderMoment);
     // The dish was only named in the old offer ("Great choice. Would you like to order the X?"): keep its name.
-    const named = /order (?:the )?(.+?)(?:,| now\?|\?)/.exec(old[0])?.[1];
+    // A name with a size in brackets keeps its comma ("Pizza (Regular, 7 inch)"): never cut mid-name.
+    const named = /order (?:the )?(.+?)(?:,(?![^(]*\))| now\?|\?)/.exec(old[0])?.[1];
     const rest = text.slice(0, old.index).trimEnd();
-    if (named && named !== "it" && !rest.toLowerCase().includes(named.toLowerCase().replace(/^the /, "")) && !hinglish(state)) close = `Shall I get the ${named.replace(/^the /i, "")}?`;
+    // Part 4: a table's order ("2 × Dal Makhani + 4 × Naan for 2") keeps its counts in Hinglish too.
+    const group = !!named && /×| for \d+$/.test(named);
+    if (named && group && hinglish(state)) close = `${named.replace(/^the /i, "").replace(/ for (\d+)$/, ", $1 logon ke liye")}, mangwa doon?`;
+    else if (named && named !== "it" && !rest.toLowerCase().includes(named.toLowerCase().replace(/^the /, "")) && !hinglish(state)) close = `Shall I get the ${named.replace(/^the /i, "")}?`;
     // The old offer asked to order: its closer still asks to order, never "Want to hear more?".
     else if (named && MORE.has(close)) close = hinglish(state) ? "Mangwa doon?" : "Shall I get it?";
     text = `${rest} ${close}`;

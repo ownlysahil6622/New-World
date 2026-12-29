@@ -1067,7 +1067,11 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   // chaas") is a drink ask. Set on the request itself, so every relaxed try and "closest" stays a drink.
   if (!req.drinkAsk && req.keywords.length && !req.kindAsk) {
     const kwHits = hits.filter((h) => req.keywords.every((k) => `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase().includes(k)));
-    if (kwHits.length && kwHits.every((h) => h.dish.course === "drink")) {
+    // Decision 23: a named drink leads with drinks; a combo that only carries it on the side ("Matar Kulcha with
+    // Masala Chaas") does not make it a meal ask.
+    const kwRe = new RegExp(req.keywords.join(".*"), "i");
+    const onSide = (h: DishHit) => { const i = h.dish.name.search(/\s(?:with|\+|&|and)\s/i); return i > 0 && !kwRe.test(h.dish.name.slice(0, i)) && kwRe.test(h.dish.name.slice(i)); };
+    if (kwHits.some((h) => h.dish.course === "drink") && kwHits.every((h) => h.dish.course === "drink" || onSide(h))) {
       (req as { drinkAsk?: boolean }).drinkAsk = true;
       req.meal = undefined;
     }

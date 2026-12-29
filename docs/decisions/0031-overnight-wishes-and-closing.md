@@ -75,3 +75,7 @@ after each part.
     chat, otherwise "at your usual heat" if saved, otherwise cut.
 23. **A named drink shows drinks first.** "Kokum sherbet" is a drink request, so its closest is always a drink. For
     "masala chaas", combos that include it may follow, but drinks lead when there are any.
+24. **Interrupting Genie by voice.** On desktop, talking over Genie stops it (the mic stays on and an echo guard
+    ignores Genie's own words). On phones, free browser speech tools can't listen and speak reliably at the same
+    time, so interrupting stays a tap ("Tap to interrupt" on the voice bar). Corrections of likely mishearings
+    never change a quantity, a price or an address; those are asked, not guessed.

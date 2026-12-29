@@ -92,8 +92,8 @@ test("3. 'Tell me about the paneer biryani' describes it (what it is, heat, serv
   const { out } = await L.chat("cus_demo2", "Tell me about the paneer biryani", "tell me about it");
   for (const r of out) {
     assert.match(r.text, /paneer/i);
-    assert.match(r.text, /spicy|mild/i);
-    assert.match(r.text, /serves/i);
+    // Part 4 (José's recipe): one deciding fact (a portion, the heat of a main, or a rating), never all three.
+    assert.match(r.text, /spicy|mild|serves|pieces|rated/i);
     assert.ok(!r.act && !r.confirmation && !r.confirm, "no order");
     assert.equal(qs(r.text), 1);
   }
@@ -156,5 +156,5 @@ test("confirm wordings: in turn and in Hinglish for a Hinglish chat, always the 
   assert.ok(c, h.out.map((r: any) => r.text).join(" | "));
   assert.match(c.text, /total ₹\d+|₹\d+ total/);
   assert.match(c.text, /Koramangala/);
-  assert.match(c.text, /Order kar doon|Bhej doon|Theek hai/);
+  assert.match(c.text, /Order kar doon|Place kar doon|order kar doon|Order place kar doon|Order karein/); // Part 4: a clear yes
 });
