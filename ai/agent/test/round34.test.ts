@@ -149,3 +149,128 @@ test("Part 3 guard: a quantity changed at the confirm is billed as confirmed; a 
   assert.equal(y.confirmation!.bill.grandTotalPaise, total, "billed what was confirmed");
   assert.ok(y.confirmation!.lines.every((l) => l.qty === 2));
 });
+
+// Part 3 follow-ups (Steve's replay, cus_demo2 at 13:00, and dev wd032). General causes, no dish named in the code.
+const NOON = "2026-12-29T13:00:00+05:30";
+const rupeesIn = (t: string) => [...t.matchAll(/₹([\d,]+)/g)].map((m) => Number(m[1]!.replace(/,/g, "")));
+
+test("Part 3.1: a coke or cold drink is never swapped for a hot drink; none means the order is kept as it was", async () => {
+  const { say } = chat(NOON);
+  await say("biryani");
+  const c = await say("order the first one");
+  assert.ok(c.confirm);
+  const r = await say("add a coke");
+  assert.doesNotMatch(r.text, /\b(?:chai|tea|coffee|kadha|soup)\b/i, r.text);
+  if (!r.confirm) assert.match(r.text, /doesn't have|nahi hai/, r.text);
+  const r2 = await say("add a cold drink");
+  assert.doesNotMatch(r2.text, /\b(?:chai|tea|coffee|kadha|soup)\b/i, r2.text);
+});
+
+test("Part 3.2: a cancel during the confirm says plainly it's cancelled and nothing was ordered, with no pitch", async () => {
+  const { say } = chat(NOON);
+  await say("paneer biryani under 200");
+  await say("order the first one");
+  await say("make it 2");
+  const r = await say("actually cancel");
+  assert.match(r.text, /cancel/i, r.text);
+  assert.match(r.text, /[Nn]othing|[Nn]o order|not been|haven't been|nahi hua|nahi laga|place nahi/, r.text);
+  assert.ok(!r.options?.length && !r.confirm && !r.act && !r.confirmation, "no pitch, no order");
+  assert.doesNotMatch(r.text, /\?/);
+  assert.ok((r.suggestions ?? []).every((x) => /^Start again$/.test(x)), String(r.suggestions));
+  const h = chat(NOON);
+  await h.say("paneer biryani dikhao 200 tak");
+  await h.say("pehla wala le lunga");
+  const rh = await h.say("cancel kar do");
+  assert.match(rh.text, /cancel/i, rh.text);
+  assert.ok(!rh.act && !rh.confirmation && !rh.options?.length);
+});
+
+test("Part 3.3: a quantity change that moves the total over the budget says the new over amount once", async () => {
+  const { say } = chat(NOON);
+  await say("paneer biryani under 200");
+  await say("order the first one");
+  const r = await say("make it 2");
+  assert.ok(r.confirm, r.text);
+  const total = r.confirm!.totalPaise / 100;
+  if (total > 200) {
+    const m = /₹([\d,]+) over your ₹200/.exec(r.text);
+    assert.ok(m, `over not said: ${r.text}`);
+    assert.equal(Number(m![1]!.replace(/,/g, "")), Math.round(total - 200));
+  }
+});
+
+test("Part 3.4: the over amount uses the current budget from the wish list", async () => {
+  const { say, state } = chat(NOON);
+  await say("paneer biryani under 200");
+  await say("300 is fine");
+  const max = (state() as { s24?: { wishes?: { budget?: { maxPaise?: number } } } }).s24?.wishes?.budget?.maxPaise;
+  assert.equal(max, 30000);
+  await say("order the first one");
+  const r = await say("make it 3");
+  for (const m of r.text.matchAll(/over your ₹(\d+)/g)) assert.equal(m[1], "300", r.text);
+});
+
+test("Part 3.5: after a goodbye, no pitch chips (at most a neutral Start again)", async () => {
+  const { say } = chat(NOON);
+  await say("burger");
+  const r = await say("no thanks, maybe later");
+  assert.ok(!r.options?.length && !/\?/.test(r.text), r.text);
+  assert.ok((r.suggestions ?? []).every((x) => x === "Start again"), String(r.suggestions));
+});
+
+test("Part 3.6: a bare position with that card on screen goes to the confirm (qty 1, total, address); a pick, not a yes", async () => {
+  const { say } = chat(NOON);
+  await say("biryani");
+  const one = await say("which do you suggest?");
+  const shown = one.options?.[0];
+  assert.ok(shown);
+  const r = await say("umm the first one");
+  assert.ok(r.confirm, r.text);
+  assert.equal(r.confirm!.optionId, shown!.optionId);
+  assert.equal(r.confirm!.qty, 1);
+  assert.ok(!r.act && !r.confirmation, "a pick never orders");
+  assert.ok(rupeesIn(r.text).includes(r.confirm!.totalPaise / 100), r.text);
+  assert.match(r.text, /Koramangala|home/i);
+});
+
+test("Part 3.7: another address said in Hinglish is answered in Hinglish", async () => {
+  const { say } = chat(NOON);
+  await say("biryani");
+  await say("order the first one");
+  const r = await say("office pe bhej do");
+  assert.match(r.text, /sirf saved address/, r.text);
+  assert.ok(!r.act && !r.confirmation);
+});
+
+test("Part 3.8: a 'Best for you' line names the card actually shown, with its own total", async () => {
+  const { say } = chat(DINNER, "cus_demo");
+  for (const line of ["show me thali", "something North Indian", "rated 4.2 or above"]) {
+    const r = await say(line);
+    const m = /\b(?:Best for you|First): ([^.;?]+?), (₹[\d,]+)/.exec(r.text);
+    if (!m || !r.options?.length) continue;
+    const hero = r.options.find((c) => c.optionId === r.pick) ?? r.options[0]!;
+    assert.equal(m[1]!.trim(), hero.headline.trim(), r.text);
+    assert.equal(Number(m[2]!.replace(/[₹,]/g, "")), hero.bill.grandTotalPaise / 100, r.text);
+  }
+});
+
+test("Part 3.9: 'with mushroom' is a want wish: a card that has it, never a total without a dish", async () => {
+  for (const said of ["with mushroom", "mushroom ke saath"]) {
+    const { say } = chat(NOON);
+    await say("momos under 150");
+    const r = await say(said);
+    assert.doesNotMatch(r.text, /\b[Tt]hat comes to ₹/, r.text);
+    if (/₹/.test(r.text)) assert.ok(r.options?.length || r.confirm, `a price with no card: ${r.text}`);
+    for (const c of r.options ?? []) assert.match(c.headline, /mushroom/i, c.headline);
+  }
+});
+
+test("Part 3.10: the confirm names the size the customer pays for", async () => {
+  const { say } = chat(NOON);
+  const list = await say("thin crust pizza");
+  const sized = (list.options ?? []).findIndex((c) => /\((?:[^)]*\b(?:Regular|Large|Medium|Small)\b[^)]*)\)/.test(c.headline));
+  if (sized < 0) return;
+  const r = await say(sized === 0 ? "order the first one" : sized === 1 ? "order the second one" : "order the third one");
+  assert.ok(r.confirm, r.text);
+  assert.match(r.text, /\((?:[^)]*\b(?:Regular|Large|Medium|Small)\b[^)]*)\)/, r.text);
+});

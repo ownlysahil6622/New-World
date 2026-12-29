@@ -258,6 +258,20 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
     return { reply: say(word(state, "think", hi), { wait: true, ...(pick ? { highlight: pick.optionId } : {}), suggestions: [] }), keep: true };
   }
 
+  // Part 3 (brief 3.3): a cancel while an order is being confirmed or its bill is open: said plainly (cancelled,
+  // nothing ordered), no pitch and no question. The confirm and the bill are dropped; nothing was placed.
+  {
+    const m = (state as { m31?: { stage?: string; pending?: unknown; dishes?: unknown } }).m31;
+    const vb = (state as { voice?: { bill?: unknown } }).voice;
+    const open = (m && (m.stage === "confirm" || m.stage === "method") && m.pending) || !!vb?.bill;
+    if (open && cancelAsk(said)) {
+      if (m) { m.stage = undefined; m.pending = undefined; m.dishes = undefined; }
+      if (vb) vb.bill = undefined;
+      (s as { left?: number }).left = turn;
+      return { reply: say(word(state, "cancelled", hi), { suggestions: ["Start again"] }), keep: true };
+    }
+  }
+
   // Part 3 (brief 3.5): not ordering ("I'll skip for now", "rehne do, baad mein", "just browsing"): a warm goodbye, no
   // question, no dish named, nothing new on screen. An order being confirmed is dropped (nothing was placed).
   if (isNotNow(said)) {
@@ -268,7 +282,7 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
       m.dishes = undefined;
     }
     (s as { left?: number }).left = turn;
-    return { reply: say(word(state, "bye", hi), { suggestions: [] }), keep: true };
+    return { reply: say(word(state, "bye", hi), { suggestions: ["Start again"] }), keep: true };
   }
 
   // Part 3 (brief 3.3): another item while an order is being confirmed (or its bill is open): from the same kitchen,
@@ -295,14 +309,17 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   // Delivery goes only to the saved address: said plainly, and offered; nothing new is invented, nothing is ordered.
   // An order being confirmed stays open (a yes still confirms it, to the saved address).
   if (otherAddress(said)) {
+    // Part 3: said in Hinglish ("office pe bhej do"): answered in Hinglish, and the chat's language set to it.
+    const hiA = hi || langOf(said) === "hi" || /\b(?:pe|par|pr) (?:bhej\w*|deliver)|\bbhej(?:o|do|na|dena|iye|ni)\b|\bmangwa\w*|\bdost\b/.test(words20(said));
+    if (hiA) s31(state).lang = "hi";
     const a = (tools.customer as { address?: { label?: string; area?: string } }).address;
     const label = a?.label?.trim();
-    const own = label ? (/^(?:home|office|work|hostel|flat|pg)$/i.test(label) ? (hi ? `aapke ${label.toLowerCase() === "home" ? "ghar" : label.toLowerCase()}` : `your ${label.toLowerCase()}`) : label) : "";
-    const where = own ? `${own}${a?.area ? (hi ? ` (${a.area})` : ` in ${a.area}`) : ""}` : "";
-    const leadOnly = hi ? `Abhi main sirf saved address pe deliver kar sakta hoon.` : `For now I can only deliver to your saved address.`;
+    const own = label ? (/^(?:home|office|work|hostel|flat|pg)$/i.test(label) ? (hiA ? `aapke ${label.toLowerCase() === "home" ? "ghar" : label.toLowerCase()}` : `your ${label.toLowerCase()}`) : label) : "";
+    const where = own ? `${own}${a?.area ? (hiA ? ` (${a.area})` : ` in ${a.area}`) : ""}` : "";
+    const leadOnly = hiA ? `Abhi main sirf saved address pe deliver kar sakta hoon.` : `For now I can only deliver to your saved address.`;
     const again = reconfirm(ctx, leadOnly);
     if (again) return { reply: again, keep: true };
-    const text = hi
+    const text = hiA
       ? `Abhi main sirf saved address pe deliver kar sakta hoon${where ? `: ${where}` : ""}. Wahin bhej doon?`
       : `For now I can only deliver to your saved address${where ? `, ${where}` : ""}. Shall I send it there?`;
     return { reply: say(text, { suggestions: ["Yes", "Cancel"] }), keep: true };
@@ -451,9 +468,13 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
   // Over the budget: said once per dish.
   const ids = r.confirm ? (((r as { confirmation?: ConfirmationCard }).confirmation?.lines ?? []).map((l) => l.dishId)) : [];
   const card = r.confirm ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === r.confirm!.optionId) : (r.options?.find((c) => c.optionId === (r.closest ?? r.pick)) ?? undefined);
-  const key = keyOf(ids.length ? ids : (card?.dishes ?? []).map((x) => x.dishId));
+  let key = keyOf(ids.length ? ids : (card?.dishes ?? []).map((x) => x.dishId));
   if (key && (OVER_TEXT.test(r.text) || OVER_HI.test(r.text))) {
     s.overSaid ??= [];
+    // The amount over and the budget are part of what was said: a new quantity, an added item or a changed budget
+    // that moves the over amount says the new one once (only the same warning again is left out).
+    const amt = (/₹([\d,]+) (?:over|above) (?:your|the) ₹([\d,]+)/.exec(r.text) ?? /aapke ₹([\d,]+) se ₹([\d,]+)/.exec(r.text) ?? []).slice(1).map((x) => x.replace(/,+$/, "").replace(/,/g, "")).sort().join("/");
+    key = `${key}@${amt}`;
     // Only the confirm leaves out a warning already said: a card over the budget always says so (the fuzz guard).
     if (s.overSaid.includes(key) && r.confirm) {
       const strip = (x: string) => x.replace(OVER_TEXT, "").replace(OVER_HI, "");
@@ -628,4 +649,11 @@ function addToOrder(ctx: PlanContext, conf: ConfirmationCard, add: AddAsk, hi: b
   } catch {
     return keepLine();
   }
+}
+
+/** "actually cancel", "cancel it", "cancel the order", "cancel kar do", "order mat karo", "don't place it". Never "don't cancel". */
+export function cancelAsk(raw: string): boolean {
+  const t = clean20(raw).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+  if (/\b(?:don t|dont|do not|not|mat|na) cancel\b|\bcancel (?:mat|nahi|na)\b/.test(t)) return false;
+  return /\b(?:cancel|cancel it|cancel karo|cancel kar do|cancel kardo|scrap it|scratch that order)\b/.test(t) || /\b(?:don t|dont|do not) (?:place|order|send) it\b|\border mat (?:karo|karna|kijiye)\b|\bmat (?:bhejo|mangwao|mangao)\b/.test(t);
 }

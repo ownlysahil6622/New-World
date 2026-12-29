@@ -48,6 +48,7 @@ import { gate as wishGate, moreAsk, type GateOptions } from "./wishgate.ts";
 import { final31, money31 } from "./r31money.ts";
 import { buyWords, clean20 as clean34, moreLike, s33 } from "./r33.ts";
 import { addAsk, otherAddress } from "./r32.ts";
+import { spokenOf as spokenOf34 } from "./common23.ts";
 import { isNotNow as isNotNow34, isThinking as isThinking34 } from "./r31talk.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
@@ -1925,6 +1926,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       reply = final31(state, reply);
     } catch (e) {
       askFault("final31", e);
+    }
+    // Part 3 follow-up (8): the "Best for you: X, ₹N" / "First: X, ₹N" line names the card actually shown after the
+    // gate (the hero: the pick, else the first card), with its own total, every time.
+    if (reply.options?.length) {
+      const hero = reply.options.find((c) => c.optionId === reply.pick) ?? reply.options[0]!;
+      const fix = (t: string) => t.replace(/\b(Best for you|First): ([^.;?]+?), (₹[\d,]+)( all in| in total)/, (m, lead: string, name: string, price: string, tail: string) => {
+        const real = rupees(hero.bill.grandTotalPaise);
+        return name.trim() === hero.headline.trim() && price === real ? m : `${lead}: ${hero.headline}, ${real}${tail}`;
+      });
+      const t2 = fix(reply.text);
+      if (t2 !== reply.text) reply = { ...reply, text: t2, ...(reply.spoken ? { spoken: spokenOf34(t2) } : {}) };
     }
     // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).
     if (reply.options?.length && (s33(state).screen?.ids.length ?? 0) >= 2) s33(state).prevScreen = s33(state).screen;

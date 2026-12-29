@@ -178,11 +178,18 @@ export interface Money31 {
 const QTY = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-const plural = (name: string, n: number) => (n > 1 && !/s$/i.test(name) ? (/(?:x|ch|sh)$/i.test(name) ? `${name}es` : `${name}s`) : name);
+const plural0 = (name: string, n: number) => (n > 1 && !/s$/i.test(name) ? (/(?:x|ch|sh)$/i.test(name) ? `${name}es` : `${name}s`) : name);
+// Part 3 follow-up (10): the size or portion the customer pays for stays in the confirm ("one Kokum Sherbet (Regular)").
+const SIZE = /\b(?:regular|large|small|medium|mini|half|full|single|double|family|jumbo|cup|glass|bottle|can|pint|\d+\s*(?:inch|in|ml|l|litre|liter|g|gm|kg|pcs|pc|pieces?)|\d+\s*"|kulhad|plate|bowl|box|portion|serves?\s*\d+)\b/i;
+const sizeOf = (name: string) => {
+  const b = [...name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]!.trim()).filter((x) => SIZE.test(x));
+  return b.length ? ` (${b.join(", ")})` : "";
+};
+const plural = (name: string, n: number) => plural0(name, n);
 
 /** "One Mini Veg Biryani", "Paneer Butter Masala and two Butter Naans". */
 export function orderWords(lines: Array<{ name: string; qty: number }>): string {
-  const parts = lines.map((l) => `${QTY[l.qty] ?? String(l.qty)} ${plural(plain(l.name), l.qty)}`);
+  const parts = lines.map((l) => `${QTY[l.qty] ?? String(l.qty)} ${plural(plain(l.name), l.qty)}${sizeOf(l.name)}`);
   if (parts.length > 3) return `Your ${lines.reduce((n, l) => n + l.qty, 0)} dishes`;
   const joined = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "Your order");
   return cap1(joined);
@@ -208,7 +215,9 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
   const to = whereTo(ctx, conf);
   const lead = swapped ? "Swapped. " : "";
   // Over the budget said (ordered by name, or a closest taken): said once more, plainly, before the yes.
-  const cap = (s24(ctx.tools.state).ask as Ask | undefined)?.maxTotalPaise;
+  // The budget on the wish list is the current one (a "300 is fine" after the search changed it); the ask is the fallback.
+  const wl = (ctx.tools.state as { s24?: { wishes?: { budget?: { maxPaise?: number } } } }).s24?.wishes;
+  const cap = wl ? wl.budget?.maxPaise : (s24(ctx.tools.state).ask as Ask | undefined)?.maxTotalPaise;
   const over = cap ? spendPaise(ctx.tools.state, conf.bill) - cap : 0;
   const food = isAllIn(ctx.tools.state) ? "" : " for the food";
   const overSay = (f: (p: number) => string) => (over >= 100 ? `, ${f(over)} over your ${f(cap!)}${food}` : "");
@@ -460,7 +469,7 @@ function isHi(ctx: PlanContext): boolean {
 const QTY_HI = ["", "Ek", "Do", "Teen", "Chaar", "Paanch", "Chhe", "Saat", "Aath", "Nau", "Das"];
 function orderWordsHi(lines: Array<{ name: string; qty: number }>): string {
   if (lines.length > 3) return `Aapki ${lines.reduce((n, l) => n + l.qty, 0)} dishes`;
-  const parts = lines.map((l, i) => `${i ? (QTY_HI[l.qty] ?? String(l.qty)).toLowerCase() : (QTY_HI[l.qty] ?? String(l.qty))} ${plain(l.name)}`);
+  const parts = lines.map((l, i) => `${i ? (QTY_HI[l.qty] ?? String(l.qty)).toLowerCase() : (QTY_HI[l.qty] ?? String(l.qty))} ${plain(l.name)}${sizeOf(l.name)}`);
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} aur ${parts.at(-1)}` : (parts[0] ?? "Aapka order");
 }
 /** "to your home in Koramangala" -> "aapke Koramangala wale ghar pe"; "to Priya's address" -> "Priya ke address pe". */

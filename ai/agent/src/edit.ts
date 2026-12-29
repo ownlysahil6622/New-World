@@ -435,7 +435,8 @@ function showEdited(
     const over = Math.ceil((spendPaise(tools.state, c.bill) - budget!) / 100) * 100;
     return {
       reply: {
-        text: `${note}That comes to ${priceAllIn(c.bill)}, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
+        // Part 3 follow-up (9): the total always comes with the dishes it is for.
+        text: `${note}${q.lines.length ? `With ${q.lines.map((l) => `${l.qty > 1 ? `${l.qty} × ` : ""}${l.name}`).join(" and ")}, that` : "That"} comes to ${priceAllIn(c.bill)}, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
         suggestions: ["Yes, show it", "No, keep it"],
       },
     };

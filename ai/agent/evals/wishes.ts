@@ -102,7 +102,8 @@ function confirmLines(text: string, totalPaise: number, k: Kitchen | undefined, 
   let list = (cut >= 0 ? sentence.slice(0, cut) : sentence).replace(/^(so that'?s|that'?s|swapped\.?|so|toh)\s+/i, "").trim();
   if (!list) return null;
   // Split on ",", " and ", " aur "; a piece that does not start with a number belongs to the dish before ("Paneer and Chickpea Salad").
-  const raw = list.split(/(,\s*|\s+and\s+|\s+aur\s+)/i);
+  // Never split inside brackets: "Chilli Cheese Pizza (Regular, 7 inch)" is one dish with its size.
+  const raw = list.replace(/\([^)]*\)/g, (b) => b.replace(/,/g, "\u0001")).split(/(,\s*|\s+and\s+|\s+aur\s+)/i).map((p) => p.replace(/\u0001/g, ","));
   const items: string[] = [];
   for (let i = 0; i < raw.length; i += 2) {
     const piece = raw[i]!.trim();

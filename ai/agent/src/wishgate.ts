@@ -475,6 +475,9 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
     }
     // A wish said and only a generic line back ("Still on…", "Sorry, I didn't catch that"): search by the list.
     if (o.changed && plain && GENERIC.test(reply.text)) return done(rebuild(ctx, reply, ww, o, []), "searched");
+    // Part 3 follow-up (9): a wish said ("with mushroom") and a total quoted back with no card and no dish named
+    // ("That comes to ₹275 in total, ₹125 over your ₹150"): never a price without a dish; search by the whole list.
+    if (o.changed && o.changedKeys.includes("want") && !reply.options?.length && !reply.confirm && !(reply as { confirmation?: unknown }).confirmation && !reply.act && /\b[Tt]hat comes to ₹/.test(reply.text)) return done(rebuild(ctx, { ...reply, ask: undefined, offer: undefined, suggestions: undefined }, ww, o, []), "searched");
     // Part 2 step 6: with a thread (a food, cuisine or thing wanted on the list), never a generic restart ("What are
     // you in the mood for?", "I can help you order food", "More of what?"): new dishes by the list, the shown left out.
     if (plain && ofSomething && RESTART.test(reply.text) && !/\?\s*$/.test(o.said ?? "")) return done(rebuild(ctx, reply, ww, o, [...o.shown]), "searched");

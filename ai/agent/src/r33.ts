@@ -347,6 +347,19 @@ export function pre33(ctx: PlanContext, said: string, o: { billOpen: boolean; fo
     if (r) return { reply: r, keep: true };
   }
 
+  // Part 3 (brief 3.1): a bare position ("umm the first one", "pehla wala", "the second") with that dish on screen is a
+  // pick: it goes to the confirm (dish, quantity 1, total, address), which still needs a yes.
+  {
+    const bare = clean20(said).replace(/[?.!,]/g, " ").replace(/\b(?:umm|um|uh|hmm|the|one|wala|wali|vala|vali|waala|please|plz|ok|okay|achha|haan|yes|dish|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+    const bi = /^(?:first|1st|pehla|pehli|pehle)$/.test(bare) ? 0 : /^(?:second|2nd|doosra|doosri|doosre|dusra|dusri|dusre)$/.test(bare) ? 1 : /^(?:third|3rd|teesra|teesri|teesre)$/.test(bare) ? 2 : -1;
+    const wB = (state as { s24?: { wishes?: Wishes } }).s24?.wishes;
+    const okB = (c: OptionCard) => !wB || !checkCard(ctx, wB, c).fails.some((k) => ["diet", "vegan", "jain", "allergens", "noCuisines"].includes(k) || k.startsWith("avoid:"));
+    // With several cards the reader's own path keeps the on-screen order (pick, then runner-ups); one card is this one.
+    if (bi === 0 && now.length === 1 && !/\?/.test(said) && okB(now[0]!)) {
+      const card = revive(ctx, now[bi]!);
+      if (card) return { order: card };
+    }
+  }
   // "Order / get / I'll take" + what.
   const want = buyWords(said);
   if (want === undefined) return undefined;

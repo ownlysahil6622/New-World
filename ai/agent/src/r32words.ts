@@ -4,7 +4,7 @@
 //
 // Brackets are filled only with real facts from the menu or the bill ({dish}, {total}, {rating}, {to}, ...).
 
-export type WordKind = "explore" | "lightOrFull" | "suggest" | "after" | "fresh" | "none" | "think" | "confused" | "confusedHeard" | "confirm" | "spice" | "bye";
+export type WordKind = "explore" | "lightOrFull" | "suggest" | "after" | "fresh" | "none" | "think" | "confused" | "confusedHeard" | "confirm" | "spice" | "bye" | "cancelled";
 
 const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
   // Exploring with a meal named: two or three kinds of food, no dishes.
@@ -43,6 +43,11 @@ const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
     hi: ["Aaram se sochiye.", "Koi jaldi nahi.", "Haan, aaram se.", "Bilkul, main ruka hoon.", "Theek hai, jab ready ho tab bata dijiye."],
   },
   // Not ordering now: a warm goodbye, no question, no pitch.
+  // Part 3: a cancel during the confirm or with the bill open. Plainly cancelled, nothing ordered, no pitch, no question.
+  cancelled: {
+    en: ["Done, I've cancelled it. Nothing was ordered.", "Cancelled. No order was placed and nothing was charged.", "Okay, that's cancelled. Nothing has been ordered.", "Sure, I've cancelled it. You haven't been charged.", "No problem, it's cancelled. Nothing was placed."],
+    hi: ["Theek hai, cancel kar diya. Koi order nahi hua.", "Cancel ho gaya. Na order hua, na paisa kata.", "Ho gaya, cancel kar diya. Kuch order nahi hua.", "Bilkul, cancel kar diya. Koi charge nahi laga.", "Koi baat nahi, cancel ho gaya. Order place nahi hua."],
+  },
   bye: {
     en: ["No problem at all. I'm here whenever you're hungry.", "Sure, no worries. Come back any time.", "That's fine. Enjoy your day.", "No problem. I'll be here when you want something.", "All good. See you next time."],
     hi: ["Koi baat nahi. Jab mann ho, bata dijiye.", "Theek hai, koi dikkat nahi. Kabhi bhi aa jaiye.", "Bilkul theek hai. Aapka din accha ho.", "Koi baat nahi. Jab bhook lage, main yahin hoon.", "Theek hai. Phir milte hain."],
