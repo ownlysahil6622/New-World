@@ -84,3 +84,13 @@ after each part.
     said when a wait comes from loading, or when the previous turn took longer than a second. The reply follows
     after it, and typed chat is unchanged. Not tested: a real mic and speakers, iOS Safari, and real phone timing.
     Sahil should try these by hand.
+26. **The sealed final check found one wrong order.** The 75 sealed chats ran once on the final candidate
+    (`restore/r34-7-final-candidate`): 96.1% of replies passed every check in both modes, with no diet or allergy
+    breaks, but 1 wrong order of the "quantity" kind. Nobody reads the sealed chats to fix it. Werner builds a new
+    quantity-focused dev set from the dev foods, Liang fixes the general cause, and then the sealed set runs once
+    more, with only counts printed. Nothing goes live until the sealed set shows 0 wrong orders.
+27. **A new quantity test set (120 chats) found 66 wrong quantities on the current code.** "ek aur", "one more",
+    "double it", "N plates", "change it to N", "just one" and a quantity said in the order line were missed or
+    misread. Every change of quantity after the bill opens needs a fresh confirm before payment. "Another one" after
+    the bill opens is asked ("One more of the same, or a different dish?"), never guessed, and never changes the
+    dish quietly. "2 kebab" must never become a kebab-plus-biryani card.

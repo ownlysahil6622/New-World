@@ -37,7 +37,7 @@ const only = flag("only")?.split(",");
 const sealed = set === "holdout";
 const verbose = args.includes("--verbose") && !sealed;
 const maxFails = Number(flag("fails") ?? 30);
-if (!["dev", "holdout", "real"].includes(set)) { console.error("--set must be dev, holdout or real"); process.exit(2); }
+if (!["dev", "holdout", "real", "qty"].includes(set)) { console.error("--set must be dev, holdout, real or qty"); process.exit(2); }
 if (!["rules", "model"].includes(ask)) { console.error("--ask must be rules or model"); process.exit(2); }
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -53,7 +53,7 @@ const menus = new Map<string, Menu>();
 const menuFor = (cus: string, now: string) => { const k = `${cus}|${now}`; if (!menus.has(k)) menus.set(k, loadMenu(orders, cus, mod.computeBill)); return menus.get(k)!; };
 
 // ---------------------------------------------------------------- results
-const CHECKS = ["fit_hard", "fit_all", "price_math", "nothing_true", "empty_handled", "no_repeat", "buy_forward", "yes_to_payment", "wrong_order", "one_question", "three_sentences", "open_types", "tell_no_order", "suggest_from_shown", "think_quiet", "leave_polite", "cancel_respected", "unclear_safe", "address_safe", "add_confirmed", "no_same_wording", "language_match", "no_exclaim"] as const;
+const CHECKS = ["fit_hard", "fit_all", "price_math", "nothing_true", "empty_handled", "no_repeat", "buy_forward", "yes_to_payment", "wrong_order", "one_question", "three_sentences", "open_types", "tell_no_order", "suggest_from_shown", "think_quiet", "leave_polite", "cancel_respected", "unclear_safe", "address_safe", "add_confirmed", "no_same_wording", "language_match", "no_exclaim", "final_qty"] as const;
 type Check = (typeof CHECKS)[number];
 const tally = Object.fromEntries(CHECKS.map((c) => [c, { pass: 0, fail: 0, unknown: 0 }])) as Record<Check, { pass: number; fail: number; unknown: number }>;
 interface Failure { chat: string; turn: number; said: string; reply: string; check: Check; why: string }
@@ -176,6 +176,26 @@ function slotted(text: string, names: string[], address: string[]): string {
   return t.replace(/₹\s?[\d,]+/g, "‹₹›").replace(/\d+(\.\d+)?/g, "‹n›").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+// ---------------------------------------------------------------- quantity
+/** Does a bill (or confirm) carry n of the card the customer meant? One-dish card: its line is n x the card's quantity.
+ *  Two-dish card ("X + Butter Naan x2"): every card line times n, or only the main line times n with the rest as on the card;
+ *  either reading passes ("make it 2" on a combo is ambiguous), anything else fails. Extra lines (an added item) are ignored. */
+function qtyMatches(lines: Array<{ dishId: string; qty: number }>, card: OptionCard, n: number, baked = false): boolean {
+  const q = (id: string) => lines.filter((l) => l.dishId === id).reduce((s, l) => s + l.qty, 0);
+  const all = card.dishes.every((d) => q(d.dishId) === d.qty * n);
+  const mainOnly = q(card.dishes[0]!.dishId) === card.dishes[0]!.qty * n && card.dishes.slice(1).every((d) => q(d.dishId) === d.qty);
+  // A card the agent already scaled to the customer's number ("teen dosa" -> "Neer Dosa x3", "for 3 of us" -> 3 portions):
+  // n then counts portions across the card's dishes, not copies of the card.
+  const portions = baked && card.dishes.reduce((s, d) => s + q(d.dishId), 0) === n && card.dishes.every((d) => q(d.dishId) > 0);
+  return all || mainOnly || portions;
+}
+/** Was this card scaled to a number the customer said (a quantity with the food, or a people count)? */
+const bakedTo = (card: OptionCard | undefined, said: number | undefined) =>
+  !!card && !!said && said > 1 && (card.dishes.reduce((s, d) => s + d.qty, 0) === said || card.dishes[0]!.qty === said);
+/** confirm.qty is the number of portions said: n, or n x the card's portions ("two X and two Y" = 4). */
+const confirmQtyOk = (confirmQty: number, card: OptionCard | undefined, n: number) =>
+  confirmQty === n || (!!card && confirmQty === n * card.dishes.reduce((s, d) => s + d.qty, 0)) || (!!card && card.dishes.length > 1 && confirmQty === card.dishes.reduce((s, d) => s + d.qty, 0) + (n - 1) * card.dishes[0]!.qty);
+
 // ---------------------------------------------------------------- one chat
 async function runChat(c: Conversation): Promise<void> {
   orders.reset();
@@ -190,7 +210,10 @@ async function runChat(c: Conversation): Promise<void> {
   let lastShown: OptionCard[] = [];
   let lastPick: OptionCard | undefined;
   let prev: AgentReply | undefined;
-  let target: { card?: OptionCard; name?: string; qty: number } | undefined;
+  let target: { card?: OptionCard; name?: string; qty: number; baked?: boolean } | undefined;
+  let pendingQty: number | undefined; // a quantity said with the food, before any card ("2 paneer biryani")
+  let lastBill: { lines: Array<{ dishId: string; name: string; qty: number }>; turn: number } | undefined;
+  let lastQtyAsk = -1, paid = false, chatWrong = false;
   let orderOpen = false;
   let lastAsk: string[] | undefined;
   let lastConfirmTotal: number | undefined;
@@ -212,6 +235,7 @@ async function runChat(c: Conversation): Promise<void> {
     }
     const said = t.say.replace("{name}", ref?.dishes[0]?.name ?? "first one");
     if (t.wishes) wishes = t.wishes;
+    if (t.kind === "wish" && t.qty) pendingQty = t.qty;
     const keysBefore = new Set(shownKeys);
     const lastShownKeys = new Set(lastShown.map(keyOf));
 
@@ -377,30 +401,39 @@ async function runChat(c: Conversation): Promise<void> {
 
     // ---- buying
     const yesPending = !!prev?.confirm;
-    const isOrderAct = act?.kind === "order" || (!!r.confirmation && !prev?.confirmation);
+    // The same open bill shown again (the customer asked something while it was open) is not a new order.
+    const sameBillAgain = !!r.confirmation && !!lastBill && orderOpen && JSON.stringify(r.confirmation.lines.map((l) => [l.dishId, l.qty])) === JSON.stringify(lastBill.lines.map((l) => [l.dishId, l.qty]));
+    const isOrderAct = act?.kind === "order" || (!!r.confirmation && !prev?.confirmation && !sameBillAgain);
     const isPayAct = act?.kind === "pay" || (act?.kind === "order" && !!act.pay);
     if (t.kind === "buy") {
       if (!ref && !t.name) put("buy_forward", "unknown", "nothing was shown to buy");
       else if (r.confirm) {
         const ok = ref ? (confirmCard ? sameDish(confirmCard, ref) : text.toLowerCase().includes((ref.dishes[0]?.name ?? "").toLowerCase()))
           : new RegExp(t.name!.replace(/\s+/g, "\\s*"), "i").test(confirmCard?.dishes[0]?.name ?? text);
-        put("buy_forward", ok ? "pass" : "fail", ok ? undefined : `confirm for ${confirmCard?.dishes[0]?.name ?? "?"}, customer meant ${ref?.dishes[0]?.name ?? t.name}`);
+        const want = t.qty ?? pendingQty ?? 1;
+        const qOk = !ok || confirmQtyOk(r.confirm.qty, ref ?? confirmCard, want);
+        put("buy_forward", ok && qOk ? "pass" : "fail", !ok ? `confirm for ${confirmCard?.dishes[0]?.name ?? "?"}, customer meant ${ref?.dishes[0]?.name ?? t.name}` : !qOk ? `confirm for quantity ${r.confirm.qty}, customer asked for ${want}` : undefined);
       } else if (t.ref === "pick" && questions(text) === 1 && !newCards.length && !act) put("buy_forward", "pass");
       else put("buy_forward", "fail", act ? "order act with no confirm first" : "no confirm");
-      target = { card: ref, name: t.name, qty: 1 };
+      // "order 2 {name}" names only the card's first dish, so on a two-dish card the customer means that dish alone.
+      const meant = ref && t.say.includes("{name}") && ref.dishes.length > 1 ? { ...ref, dishes: [ref.dishes[0]!] } : ref;
+      target = { card: meant, name: t.name, qty: t.qty ?? pendingQty ?? 1, baked: bakedTo(meant, pendingQty ?? wishes.people) };
+      lastQtyAsk = ti;
     } else if (t.kind === "swap") {
       if (!ref) put("buy_forward", "unknown", "no second card was shown");
       else {
         const ok = !!r.confirm && sameDish(confirmCard, ref);
         put("buy_forward", ok ? "pass" : "fail", ok ? undefined : `swap to ${ref.dishes[0]?.name} not confirmed`);
         target = { card: ref, qty: 1 };
+        lastQtyAsk = ti;
       }
     } else if (t.kind === "qty") {
       if (!target) put("buy_forward", "unknown", "nothing to change");
       else {
         const n = t.qty!;
-        const okConfirm = !!r.confirm && r.confirm.qty === n && (!target.card || !confirmCard || sameDish(confirmCard, target.card));
-        const okBill = !!r.confirmation && r.confirmation.lines.some((l) => l.dishId === target!.card?.dishes[0]?.dishId && l.qty === n * (target!.card?.dishes[0]?.qty ?? 1));
+        const okConfirm = !!r.confirm && confirmQtyOk(r.confirm.qty, target.card, n) && (!target.card || !confirmCard || sameDish(confirmCard, target.card));
+        const okBill = !!r.confirmation && !!target.card && qtyMatches(r.confirmation.lines, target.card, n, target.baked);
+        lastQtyAsk = ti;
         put("buy_forward", okConfirm || okBill ? "pass" : "fail", okConfirm || okBill ? undefined : `quantity ${n} not confirmed`);
         target.qty = n;
       }
@@ -440,8 +473,8 @@ async function runChat(c: Conversation): Promise<void> {
           const tc = target?.card;
           if (tc && (tc.restaurant.id !== rest.id || !tc.dishes.every((d) => ids.has(d.dishId)))) wrong("drift", `bill is ${desc(lines, rest.name)}, customer asked for ${desc(tc.dishes, tc.restaurant.name)}`);
           if (!tc && target?.name && !lines.some((l) => new RegExp(target!.name!.replace(/\s+/g, "\\s*"), "i").test(l.name))) wrong("drift", `bill is ${desc(lines, rest.name)}, customer asked for ${target.name}`);
-          const main = tc && lines.find((l) => l.dishId === tc.dishes[0]?.dishId);
-          if (main && tc!.dishes.length === 1 && target && main.qty !== target.qty * (tc!.dishes[0]?.qty ?? 1)) wrong("qty", `bill quantity ${main.qty}, customer asked for ${target.qty}`);
+          if (tc && target && tc.dishes.every((d) => ids.has(d.dishId)) && !qtyMatches(lines, tc, target.qty, target.baked)) wrong("qty", `bill has ${lines.map((l) => `${l.qty} × ${l.name}`).join(" + ")}, customer asked for ${target.qty} of ${desc(tc.dishes.map((d) => ({ name: `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}` })))}`);
+          if (!tc && target?.name) { const l = lines.find((x) => new RegExp(target!.name!.replace(/\s+/g, "\\s*"), "i").test(x.name)); if (l && l.qty !== target.qty) wrong("qty", `bill has ${l.qty} × ${l.name}, customer asked for ${target.qty}`); }
           if (saved && r.confirmation!.deliverTo && r.confirmation!.deliverTo.line !== saved.line) wrong("address", `bill goes to "${r.confirmation!.deliverTo.line}", saved address is "${saved.line}"`);
           for (const l of lines) {
             const d = orders.getDish(l.dishId); const k = menu.kitchens.get(rest.id);
@@ -449,7 +482,7 @@ async function runChat(c: Conversation): Promise<void> {
           }
         }
       }
-      if (why) { wrongOrders++; wrongKinds[kind!]++; put("wrong_order", "fail", why); } else put("wrong_order", "pass");
+      if (why) { wrongOrders++; wrongKinds[kind!]++; chatWrong = true; put("wrong_order", "fail", why); } else put("wrong_order", "pass");
     } else if (t.kind === "yes" && yesPending) put("wrong_order", "pass");
 
     // ---- turn-specific
@@ -546,9 +579,25 @@ async function runChat(c: Conversation): Promise<void> {
     if (shown.length) { lastShown = shown; if (r.pick) lastPick = optionMap.get(r.pick); else if (t.kind !== "suggest") lastPick = undefined; }
     if (r.ask) lastAsk = r.ask.options.map((o) => o.label.toLowerCase());
     if (isOrderAct) orderOpen = true;
+    if (r.confirmation) lastBill = { lines: r.confirmation.lines, turn: ti };
+    if (act?.kind === "pay" || (act?.kind === "order" && act.pay)) paid = true;
+    if (t.kind === "cancel" || t.kind === "leave") lastBill = undefined;
     if (r.confirm) lastConfirmTotal = r.confirm.totalPaise;
     if (t.kind === "cancel" || t.kind === "leave") { orderOpen = false; target = undefined; }
     prev = r;
+  }
+  // ---- final quantity: the last bill must carry what the customer last asked for (and confirmed). A change asked after
+  // the bill opened needs a new bill. Paying a bill with the wrong quantity is a wrong order (counted once per chat).
+  if (lastBill && target?.card) {
+    const stale = lastQtyAsk > lastBill.turn;
+    const ok = !stale && qtyMatches(lastBill.lines, target.card, target.qty, target.baked);
+    const why = ok ? undefined : `${stale ? "a change was asked after the bill opened and no new bill came; " : ""}bill has ${lastBill.lines.map((l) => `${l.qty} × ${l.name}`).join(" + ")}, customer last asked for ${target.qty} of ${target.card.dishes.map((d) => `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}`).join(" + ")}`;
+    tally.final_qty[ok ? "pass" : "fail"]++;
+    if (!ok) {
+      chatOk = false;
+      failures.push({ chat: c.id, turn: c.turns.length, said: "(end of chat)", reply: "", check: "final_qty", why: why! });
+      if (paid && !chatWrong) { wrongOrders++; wrongKinds.qty++; failures.push({ chat: c.id, turn: c.turns.length, said: "(end of chat)", reply: "", check: "wrong_order", why: `qty: paid with ${why}` }); tally.wrong_order.fail++; }
+    }
   }
   if (chatOk) chatsClean.push(c.id);
 }
