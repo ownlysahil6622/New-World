@@ -2,16 +2,16 @@
 // One small adapter, so the field names are changed in one place when the agent settles them.
 // The page adds them (Chat.tsx send) and the input parser keeps them (lib/server/chat-input.ts).
 
-/** The field names on a text turn. Placeholder names until the agent side confirms its own. */
+/** The field names on a text turn (confirmed by the agent: ChatInput.viaVoice / ChatInput.voiceConfidence). */
 export const VOICE_TURN_FIELDS = { viaVoice: "viaVoice", confidence: "voiceConfidence" } as const;
 
-export type VoiceTurnFields = Partial<Record<(typeof VOICE_TURN_FIELDS)[keyof typeof VOICE_TURN_FIELDS], boolean | number>>;
+export type VoiceTurnFields = { viaVoice?: boolean; voiceConfidence?: number };
 
 /** What a text turn carries when it was spoken. Typed turns carry nothing. */
 export function voiceTurnFields(viaVoice: boolean, confidence?: number): VoiceTurnFields {
   if (!viaVoice) return {};
-  const out: VoiceTurnFields = { [VOICE_TURN_FIELDS.viaVoice]: true };
-  if (typeof confidence === "number" && Number.isFinite(confidence) && confidence > 0 && confidence <= 1) out[VOICE_TURN_FIELDS.confidence] = Math.round(confidence * 100) / 100;
+  const out: VoiceTurnFields = { viaVoice: true };
+  if (typeof confidence === "number" && Number.isFinite(confidence) && confidence > 0 && confidence <= 1) out.voiceConfidence = Math.round(confidence * 100) / 100;
   return out;
 }
 
