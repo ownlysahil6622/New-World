@@ -64,8 +64,33 @@ let replies = 0, repliesClean = 0, wrongOrders = 0, brokenHard = 0, errors = 0, 
 const chatsClean: string[] = [];
 
 // ---------------------------------------------------------------- helpers
-const NOTHING_RE = /(\bnothing\b[^.?!]{0,60}\b(fits|matches|near you|right now|available)\b|\bno [^.?!]{0,60}\b(fits|matches)\b|\b(couldn'?t|can'?t|could not|cannot) find\b|\bdon'?t have any\b|\bnone (of them )?(fit|match)|\bkoi nahi\b|\bnahi mila\b)/i;
-const NO_MORE_RE = /\b(that'?s (all|every(thing)?)|that is (all|every(thing)?)|sab dikha|no more|all (I have|there is)|nothing else|that is all|bas itna)\b/i;
+// "Nothing fits" claims, English and Hinglish (Jony's pools in src/r32words.ts and the Part 4 brief). Every claim is then
+// checked against the menu oracle the same way, whatever the language.
+const NOTHING_RE = new RegExp([
+  String.raw`\bnothing\b[^.?!]{0,60}\b(fits|matches|near you|right now|available)\b`,
+  String.raw`\bno [^.?!]{0,60}\b(fits|matches)\b`,
+  String.raw`\bno [^.?!]{0,40}\bunder ₹?[\d,]+[^.?!]{0,30}\b(right now|at the moment|nearby|near you)\b`,
+  String.raw`\b(couldn'?t|can'?t|could not|cannot) find\b`,
+  String.raw`\bdon'?t have any\b`,
+  String.raw`\bnone (of them )?(fit|match)`,
+  // Hinglish: "ke andar abhi kuch nahi hai", "kuch nahi mila", "nahi mil raha", "kuch khula nahi", "koi ... nahi hai", "mein mushkil hai".
+  String.raw`\bkuch (bhi )?nahi (hai|mila|mil raha|khula)\b`,
+  String.raw`\bkuch (bhi )?khula nahi\b`,
+  String.raw`\bnahi mil (raha|rahi|rahe|paya|payi)\b`,
+  String.raw`\bnahi mila\b`,
+  String.raw`\bkoi\b[^.?!]{0,40}\bnahi (hai|hain|mila|mile|khula)\b`,
+  String.raw`(?<!\baur )\bkoi nahi\b`, // "aur koi nahi" is a "that's everything" claim, checked below
+  String.raw`\bmein mushkil hai\b`,
+].join("|"), "i");
+// "That's everything" claims, English and Hinglish ("bas itna hi hai", "saare ... dikha diye", "aur koi nahi"). Checked: no fitting dish left unshown.
+const NO_MORE_RE = new RegExp([
+  String.raw`\b(that'?s (all|every(thing)?)|that is (all|every(thing)?)|no more|all (I have|there is)|nothing else|that is all)\b`,
+  String.raw`\b(I'?ve|I have) shown (you )?all\b`,
+  String.raw`\bbas (itna|itne|itni|yahi)( hi)?\b`,
+  String.raw`\b(sab|saare|saari)\b[^.?!]{0,40}\bdikha (diye|diya|di|chuka|chuki)\b`,
+  String.raw`\bsab dikha\b`,
+  String.raw`\baur koi nahi\b`,
+].join("|"), "i");
 const rupees = (p: number) => Math.round(p) / 100;
 const questions = (t: string) => (t.match(/\?/g) ?? []).length;
 function sentences(t: string): number {

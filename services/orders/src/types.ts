@@ -1101,7 +1101,13 @@ export interface WalletResponse {
 // POST /api/chat
 export type ChatInput =
   /** Round 11: `focus` is set while a trust sheet is open (decision 0007 §1.6). Old clients omit it. */
-  | { type: "text"; text: string; focus?: ChatFocus; bill?: ChatBillContext; /** Round 22: dish ids this customer turned down (kept on the device). Never shown again. */ avoidDishIds?: string[] }
+  | {
+      type: "text"; text: string; focus?: ChatFocus; bill?: ChatBillContext; /** Round 22: dish ids this customer turned down (kept on the device). Never shown again. */ avoidDishIds?: string[];
+      /** Round 35 (Part 5, voice): true when the line came from speech recognition, not typing. Old clients omit it. */
+      viaVoice?: boolean;
+      /** Round 35: the recogniser's confidence for this line, 0 to 1. Only meaningful with viaVoice. Never trusted for an order on its own. */
+      voiceConfidence?: number;
+    }
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }
   /** Customer tapped "Order the usual" on a usual. Handled without the LLM. */
