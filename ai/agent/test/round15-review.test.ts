@@ -90,7 +90,10 @@ test("bug 2: 'ok i want 2' on a multi-dish card opens a bill for 2 of every line
       assert.equal(line!.qty, d.qty * 2, `${ask}: ${d.name} x2`);
     }
     assert.equal(conf.lines.length, hero.dishes.length, `${ask}: nothing added or dropped`);
-    assert.ok(r.text.includes(rupees(conf.bill.grandTotalPaise)), `${ask}: the text says the bill's own total (${r.text})`);
+    // Overnight brief Part 3.3 (decision 0028): a new quantity is confirmed in one sentence before the bill; that
+    // sentence (kept by the fixture on confirmed31) is where the bill's own total is said.
+    const said = (r as any).confirmed31?.text ?? r.text;
+    assert.ok(said.includes(rupees(conf.bill.grandTotalPaise)), `${ask}: the text says the bill's own total (${said})`);
     const sum = conf.lines.reduce((n, l) => n + l.lineTotalPaise, 0);
     assert.equal(sum, conf.bill.itemTotalPaise, `${ask}: the bill's item total is its lines`);
     void orders;

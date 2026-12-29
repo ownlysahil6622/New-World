@@ -42,3 +42,14 @@ after each part.
     (banana and maple) as a curry (now a sweet, like "Ragi Banana Pancakes"). A scan of every curry-labelled dish
     for sandwich, toast, pancake, burger, wrap, pizza, roll or fries found only these two. No dish, price or
     ingredient changed.
+13. **Grader corrections from the Part 2 review.** Accepted: "That's everything" counts as a no-more claim (and is
+    still checked for truth), and a one-pick reply counts as 1 card shown if the app really shows 1. Rejected:
+    treating "the two" as unknown when 3+ cards are visible. That would loosen a check.
+14. **Part 2 plan (Carmack).** One cleaner for fillers and repeated words that never strips "no / nahi / bina /
+    without". One record of the cards on screen, written after the gate. "Move" means "more" only with cards on
+    screen and no confirm or bill open. "Something else / kuch aur" after dishes means new dishes, not a restart.
+15. **Grader check of "that's everything".** Werner confirmed in the app that a one-pick reply shows 1 card, so
+    that count was already right and was not changed. "That's every X / that's everything" is now checked for truth
+    (it fails if a fitting dish was not shown). This is stricter: the false-"nothing fits" count went up before the
+    fixes that followed. A dish's cuisine is judged by its kitchen's confirmed cuisine (decision 5), so Veg Dhansak
+    at a kitchen tagged continental doesn't count as Indian.

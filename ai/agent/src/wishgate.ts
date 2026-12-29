@@ -13,6 +13,8 @@ import { isLight, isLightSide } from "./light.ts";
 import { madeFromHit } from "./made.ts";
 import { headlineFor, isMealBase, mealMissingBase, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
+import { talk } from "./page.ts";
+import { voice } from "./voice.ts";
 import { ALLERGEN_OF, NEVER_RELAX, ORDERISH, cuisinesOf, hasWishes, kindOfWord, sayCuisine, sayWish, sayWishes, type Wishes } from "./wishes.ts";
 
 export interface CardCheck {
@@ -183,7 +185,7 @@ function relaxable(key: string): boolean {
  * table), then a main with the side asked for from the same kitchen ("paneer with roti"). Every card is a real quote.
  * `skip` is one wish left out (for the closest card that misses only it).
  */
-function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boolean }, opts: { exclude?: string[]; n?: number; skip?: string } = {}): OptionCard[] {
+function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boolean }, opts: { exclude?: string[]; n?: number; skip?: string; onlyRids?: Set<string>; sameNames?: boolean } = {}): OptionCard[] {
   const tools = ctx.tools;
   const n = opts.n ?? 3;
   const skip = opts.skip;
@@ -224,8 +226,9 @@ function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boole
   const used = new Set<string>();
   const names = new Set<string>();
   // "More": a dish name already shown is not new, even from another kitchen.
-  if (o.more) for (const id of o.shown) { const d = tools.dish(id); if (d) names.add(d.name.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase()); }
+  if (o.more && !opts.sameNames) for (const id of o.shown) { const d = tools.dish(id); if (d) names.add(d.name.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase()); }
   let quotes = 0;
+  const feeOf = new Map<string, number>();
   const mains: DishHit[] = [];
   // The pool: every available dish this customer may eat at every kitchen open now and in range.
   const pool: DishHit[] = [];
@@ -236,11 +239,12 @@ function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boole
     for (let page = 0; page < 6; page++) {
       const hits = tools.searchMenu({ ...(kinds.length ? { kinds } : {}), ...(diet ? { diet } : {}), ...(ww.jain ? { jain: true } : {}), ...(ww.allergens.length ? { excludeAllergens: ww.allergens } : {}), limit: 50, excludeDishIds: seen });
       if (!hits.length) break;
-      for (const h of hits) { seen.push(h.dish.id); if (!families || h.restaurant.cuisines.some((c) => families.includes(c.toLowerCase()))) pool.push(h); }
+      for (const h of hits) { seen.push(h.dish.id); if (opts.onlyRids && !opts.onlyRids.has(h.restaurant.id)) continue; if (!families || h.restaurant.cuisines.some((c) => families.includes(c.toLowerCase()))) pool.push(h); }
       if (hits.length < 50) break;
     }
   }
   for (const k of nearby ?? []) {
+    if (opts.onlyRids && !opts.onlyRids.has(k.id)) continue;
     if (families && !k.cuisines.some((c) => families.includes(c.toLowerCase()))) continue;
     const r = tools.restaurant(k.id);
     if (!r) continue;
@@ -270,8 +274,12 @@ function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boole
     // One card per dish name: "the Quarter Chicken Mandi" must point at one card.
     const nm = h.dish.name.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase();
     if (names.has(nm)) continue;
-    quotes++;
     const qty = Math.ceil(people / Math.max(1, h.dish.serves || 1));
+    // A budget "in total": a kitchen's fees, learnt from its first quote, rule out dishes that cannot fit (no quote spent).
+    const fee = feeOf.get(h.restaurant.id);
+    // Fees grow with the price (taxes), so a cheaper dish pays a little less than the one learnt from: a 15% margin.
+    if (ww.budget?.maxPaise !== undefined && fee !== undefined && h.dish.pricePaise * qty + fee * 0.85 > ww.budget.maxPaise) continue;
+    quotes++;
     const lines = [{ dishId: h.dish.id, qty }];
     // A meal for the table is a meal: a curry or a dry dish for 2+ comes with bread or rice from the same kitchen.
     if (people > 1 && !kinds.length && mealMissingBase([h.dish], people, { meal: ww.meal as ParsedRequest["meal"], keywords: [] })) {
@@ -281,8 +289,10 @@ function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boole
     }
     const card = quote(h.restaurant.id, lines);
     if (!card) continue;
-    if (ok(skip ?? "", checkCard(ctx, w, card).fails)) { out.push(card); used.add(h.restaurant.id); names.add(nm); }
-    else tools.state.options.delete(card.optionId);
+    if (!feeOf.has(h.restaurant.id)) feeOf.set(h.restaurant.id, Math.max(0, spendPaise(tools.state, card.bill) - card.bill.itemTotalPaise));
+    const cf = checkCard(ctx, w, card).fails;
+    if (ok(skip ?? "", cf)) { out.push(card); used.add(h.restaurant.id); names.add(nm); }
+    else { if (process.env.DEBUG_FITS) console.log(`[fits] drop ${h.dish.name} @${h.restaurant.name}: ${cf}`); tools.state.options.delete(card.optionId); }
   }
   // A main and the side asked with it, from one kitchen ("paneer with roti").
   if (out.length < n && lineWants.length) {
@@ -303,8 +313,63 @@ function findFits(ctx: PlanContext, w: Wishes, o: { shown: string[]; more: boole
       else tools.state.options.delete(card.optionId);
     }
   }
+  // "More" with no new name left: the same dish from another kitchen is still a new dish (never "that's everything" while one fits).
+  if (o.more && !out.length && !opts.sameNames) return findFits(ctx, w, o, { ...opts, sameNames: true });
   if (process.env.DEBUG_FITS) console.log(`[fits] skip=${skip} kinds=${kinds} pool=${pool.length} quotes=${quotes} out=${out.map((c) => c.headline)}`);
   return out;
+}
+
+/**
+ * "Ek dessert bhi" where the chosen kitchen has none: the same kind of food that fits the whole list, at another
+ * open kitchen in range that also sells the add-on, as one card with a real quote. Undefined when no kitchen has both.
+ */
+export function addOnPair(ctx: PlanContext, w0: Wishes, heroRid: string, addCourse: "dessert" | "drink", mainKind?: string, sameMain?: string): { card: OptionCard; overPaise: number } | undefined {
+  const tools = ctx.tools;
+  const w: Wishes = JSON.parse(JSON.stringify(w0));
+  delete (w as { meal?: unknown }).meal;
+  if (!w.kinds?.length && mainKind && mainKind !== "other") w.kinds = [mainKind];
+  if (!w.kinds?.length && !w.want.length) return undefined;
+  const diet: Diet | undefined = w.vegan || w.diet === "veg" ? "veg" : w.diet === "egg" ? "egg" : undefined;
+  const people = Math.max(1, w.people ?? 1);
+  // The add-on each open kitchen in range sells that keeps the list (rated higher, then cheaper).
+  const addOf = new Map<string, Dish>();
+  const kitchens = nearbyOf(ctx)?.map((k) => k.id) ?? [...new Set(tools.searchMenu({ limit: 50, ...(diet ? { diet } : {}) }).map((h) => h.restaurant.id))];
+  for (const rid of kitchens) {
+    if (rid === heroRid) continue;
+    const best = tools.kitchenMenu(rid)
+      .filter((d) => d.available && d.course === addCourse && isSafe(d, tools.customer, tools.state))
+      .filter((d) => (diet !== "veg" || d.diet === "veg") && (diet !== "egg" || d.diet !== "non_veg") && (!w.vegan || (!d.allergens.includes("dairy") && !d.allergens.includes("egg"))))
+      .filter((d) => !w.jain || d.jain === true || d.tags.includes("jain") || /\bjain\b/i.test(d.name))
+      .filter((d) => !w.allergens.some((x) => d.allergens.includes(x)) && !w.avoid.some((a) => (a.via === "madeFrom" ? madeFromHit(d, [a.word]) : hasIng(d, a.word))))
+      .sort((a, b) => (ratingOf(b, tools.restaurant(rid)) ?? 0) - (ratingOf(a, tools.restaurant(rid)) ?? 0) || a.pricePaise - b.pricePaise)[0];
+    if (best) addOf.set(rid, best);
+  }
+  if (!addOf.size) return undefined;
+  const fits = findFits(ctx, w, { shown: [], more: false }, { n: 30, onlyRids: new Set(addOf.keys()) });
+  let near: { card: OptionCard; overPaise: number } | undefined;
+  for (const card of fits) {
+    const extra = addOf.get(card.restaurant.id);
+    const q0 = tools.state.quotes.get(card.quoteId);
+    tools.state.options.delete(card.optionId);
+    if (!extra) continue;
+    // An order in progress keeps its dish: only the same dish from another kitchen may carry the add-on.
+    if (sameMain && (mainOf(tools, card)?.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").toLowerCase() !== sameMain) continue;
+    const lines = [...(q0 ? q0.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })) : card.dishes.map((d) => ({ dishId: d.dishId, qty: d.qty }))), { dishId: extra.id, qty: people > 1 ? Math.ceil(people / Math.max(1, extra.serves || 1)) : 1 }];
+    try {
+      for (const l of lines) { const d = tools.dish(l.dishId); if (d) tools.allowDish(d); }
+      const q = tools.quote(tools.buildCart(card.restaurant.id, lines).id);
+      const pair = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, people), "");
+      const fails = checkCard(ctx, w, pair).fails.filter((k) => k !== "kind" && k !== "kinds" && !k.startsWith("want:"));
+      if (!fails.length) { if (near) tools.state.options.delete(near.card.optionId); return { card: pair, overPaise: 0 }; }
+      // Over the budget only because of the add-on: kept as the closest, said with the amount over.
+      const over = w.budget?.maxPaise !== undefined ? spendPaise(tools.state, pair.bill) - w.budget.maxPaise : 0;
+      if (fails.length === 1 && fails[0] === "budget" && over > 0 && (!near || over < near.overPaise)) { if (near) tools.state.options.delete(near.card.optionId); near = { card: pair, overPaise: over }; }
+      else tools.state.options.delete(pair.optionId);
+    } catch {
+      /* the next kitchen */
+    }
+  }
+  return near;
 }
 
 function withoutKey(w: Wishes, key: string): Wishes {
@@ -347,6 +412,16 @@ export interface GateResult {
 const nameOf = (ctx: PlanContext, c: OptionCard) => (mainOf(ctx.tools, c)?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** The card is the order in progress (confirm asked or bill open): the same kitchen, dishes and quantities. */
+export function isOrderInProgress(ctx: PlanContext, c: OptionCard): boolean {
+  const st31 = ctx.tools.state as { m31?: { stage?: string; pending?: { conf?: { restaurant: { id: string }; lines: Array<{ dishId: string; qty: number }> } } } };
+  const conf = (st31.m31?.stage ? st31.m31.pending?.conf : undefined) ?? voice(ctx.tools.state).bill?.conf;
+  const q = ctx.tools.state.quotes.get(c.quoteId);
+  if (!conf || !q) return false;
+  const key = (rid: string, ls: Array<{ dishId: string; qty: number }>) => `${rid}|${ls.map((l) => `${l.dishId}x${l.qty}`).sort().join("+")}`;
+  return key(q.restaurantId, q.lines) === key(conf.restaurant.id, conf.lines);
+}
+
 export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOptions): GateResult {
   const t0 = performance.now();
   // The main dish of every card shown so far: "more" never shows one again (a side shown in a pair may lead later).
@@ -364,8 +439,14 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
   // An answer about a dish, a comparison or a list of places: about what the customer pointed at, not a new pick.
   if (reply.answer || reply.compare || reply.restaurants?.length) return done(reply, "none");
   const ww: Wishes = o.resize ? { ...w, people: undefined } : w;
+  // The order in progress shown again (dish, quantity and kitchen as the customer confirmed them): theirs, never swapped.
+  if (reply.options?.length === 1 && isOrderInProgress(ctx, reply.options[0]!)) return done(reply, "kept");
   // A quantity change ("3 of those") is about the dish the customer chose: never swapped here; the words stay true.
-  if (o.resize && reply.options?.length) return done(fixOver(ctx, reply, ww), "kept");
+  // Only while the cards are the dishes already chosen: a re-search on a quantity turn is checked like any other.
+  // (Or the dish the last reply offered by name, "Open now: Dal Fry. Want that instead?", sized as the customer asked.)
+  const lastText = (talk(ctx.tools.state).lastText ?? "").toLowerCase();
+  const chosen = (c: OptionCard) => mainsBefore.has(mainId(c)) || (!!lastText && lastText.includes((mainOf(ctx.tools, c)?.name ?? "\u0000").replace(/\s*\([^)]*\)\s*$/, "").toLowerCase()));
+  if (o.resize && reply.options?.length && reply.options.every((c) => chosen(c) || !checkCard(ctx, ww, c).fails.some((k) => k === "kind" || k === "kinds"))) return done(fixOver(ctx, reply, ww), "kept");
   const cards = reply.options ?? [];
   if (!cards.length) {
     // A wish said, and no cards and no answer: search by the list (never in place of a question or an answer).

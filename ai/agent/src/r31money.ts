@@ -770,7 +770,13 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
         })?.optionId ??
         // A new quantity of the open bill ("two of them"): the same card, confirmed again.
         (vs.bill?.conf && vs.bill.conf.restaurant.id === conf.restaurant.id ? vs.bill.optionId : undefined) ??
-        (st.pending && st.pending.conf.restaurant.id === conf.restaurant.id ? st.pending.optionId : undefined);
+        (st.pending && st.pending.conf.restaurant.id === conf.restaurant.id ? st.pending.optionId : undefined) ??
+        // "2 kar do" on a card: the same dishes in a new quantity, from the card shown (confirmed in one sentence first).
+        ((ctx.tools.state.lastCards ?? []) as OptionCard[]).filter((c) => c.restaurant.id === conf.restaurant.id && ctx.tools.state.options.has(c.optionId)).find((c) => {
+          const q = ctx.tools.state.quotes.get(c.quoteId);
+          const ids = (xs: string[]) => [...new Set(xs)].sort().join("+");
+          return !!q && ids(q.lines.map((l) => l.dishId)) === ids(conf.lines.map((l) => l.dishId));
+        })?.optionId;
   if (!optionId) return r;
   st.seen = [...(st.seen ?? []), conf.orderId].slice(-20);
   // "Swapped." only for another dish; a new quantity is confirmed again in plain words.

@@ -320,11 +320,13 @@ function pool(menu: Menu, w: Wishes): Array<[Dish, Kitchen]> {
   return menu.all;
 }
 
-export function feasible(menu: Menu, w: Wishes, profile: Wishes, opts: { collect?: number } = {}): Fit {
+/** opts.exclude: "restaurantId|dishId" keys already shown, for "that's everything" claims (is any fitting dish left unshown?). */
+export function feasible(menu: Menu, w: Wishes, profile: Wishes, opts: { collect?: number; exclude?: ReadonlySet<string> } = {}): Fit {
   let unknown: string | undefined;
   const totals: number[] = [];
   let example: string | undefined;
   for (const [d, k] of pool(menu, w)) {
+    if (opts.exclude?.has(`${k.r.id}|${d.id}`)) continue;
     const s = single(menu, d, k, w);
     const v = cardVerdict(checkCard(s.lines, k, s.total, w, profile));
     if (v === "pass") {

@@ -49,7 +49,7 @@ const YES_WORDS = new Set(
     "order ordering book place get buy take grab confirm proceed go ahead do lets let let's us me for le lo lelo lena karo kar kardo kardo karde karna " +
     "de dedo dena do mangwa mangwao mangao mangva mangvao mangwado mangwa bhej bhejo bhejdo chalo chal theek thik tik hai h bas same " +
     // filler
-    "hmm hm hmmm um umm uh ah oh and then just i ill i'll will with have want na yaar bhai is the a also now please pls plz s that s thing totally " +
+    "hmm hm hmmm um umm uh ah oh so and then just i ill i'll will with have want na yaar bhai is the a also now please pls plz s that s thing totally " +
     // the step itself: "open the bill", "send it", "ship it", "that'll do", "go for it", "go on"
     "open bill send ship thatll itll ll d be on ahead " +
     // liking it: "love it, order", "I like that one, book it"

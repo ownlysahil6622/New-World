@@ -918,7 +918,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // Round 24 (Steve): "the first one is fine, order": that card's bill (the page as shown), with or without a pick.
         // Round 26: a confident reader pick ("dusra wala mangwa do") when the rules see none.
         const refRules = !yes24 && !vs.bill ? orderRef(said) : undefined;
-        const ref = refRules ?? (!yes24 && !vs.bill && said === text25 ? pick26 : undefined);
+        // "2 kar do", "actually 3 of those": a quantity of the dish chosen, never the reader's "card 2".
+        const qtyOnly = /^(?:(?:actually|umm+|um|uh|ok|okay|haan|achha|accha|acha|so|wait|then|no)\s+)*\d{1,2}(?:\s+(?:plates?|portions?|pieces?|pcs))?\s+(?:kar do|kardo|karo|kar dijiye|chahiye|de do|dedo|mangwa do|bhej do|please|of (?:those|these|them|it|that|this))$/.test(said.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\b(\w+)(?: \1\b)+/g, "$1").replace(/\s+/g, " ").trim());
+        const ref = refRules ?? (!yes24 && !vs.bill && said === text25 && !qtyOnly ? pick26 : undefined);
         if (ref && !refRules && log26) log26.pick = ref;
         if (ref) {
           const ids = pageIds(state);
@@ -1554,7 +1556,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
 
     // Round 25: the invariant. Every card meets every hard constraint in the Ask, and a message that carried one
     // gets a reply that acts on it. Otherwise search again under the Ask, or say honestly what blocks and offer to relax it.
-    if (parsed25 && allergiesConfirmed(customer) && !reply.confirmation && !reply.act && !own29) {
+    if (parsed25 && allergiesConfirmed(customer) && !reply.confirmation && !reply.act && !reply.confirm && !own29) {
       const before = reply;
       const snap = { lastOptionIds: [...state.lastOptionIds], options: new Map(state.options), lastRequest: state.lastRequest, ask: st25.ask, blocked: st25.blocked };
       let obeyed = reply;

@@ -65,7 +65,7 @@ const chatsClean: string[] = [];
 
 // ---------------------------------------------------------------- helpers
 const NOTHING_RE = /(\bnothing\b[^.?!]{0,60}\b(fits|matches|near you|right now|available)\b|\bno [^.?!]{0,60}\b(fits|matches)\b|\b(couldn'?t|can'?t|could not|cannot) find\b|\bdon'?t have any\b|\bnone (of them )?(fit|match)|\bkoi nahi\b|\bnahi mila\b)/i;
-const NO_MORE_RE = /\b(that'?s (all|every)|that is every|sab dikha|no more|all (I have|there is)|nothing else|that is all|bas itna)\b/i;
+const NO_MORE_RE = /\b(that'?s (all|every(thing)?)|that is (all|every(thing)?)|sab dikha|no more|all (I have|there is)|nothing else|that is all|bas itna)\b/i;
 const rupees = (p: number) => Math.round(p) / 100;
 const questions = (t: string) => (t.match(/\?/g) ?? []).length;
 function sentences(t: string): number {
@@ -257,7 +257,14 @@ async function runChat(c: Conversation): Promise<void> {
     if (t.kind === "more" || t.kind === "similar") {
       const rep = shown.filter((o) => keysBefore.has(keyOf(o)));
       if (rep.length) put("no_repeat", "fail", `repeated ${rep.map((o) => o.dishes[0]?.name).join(", ")}`);
-      else if (!newCards.length && !NO_MORE_RE.test(text) && !near) put("no_repeat", "fail", "no new dishes");
+      else if (!newCards.length && NO_MORE_RE.test(text) && !near) {
+        // "That's everything that fits" is a claim that nothing else fits: true only if no fitting dish is left unshown.
+        const left = feasible(menu, wishes, profile, { exclude: shownKeys });
+        const why = left.status === "fits" ? `says that's everything, but ${left.example} fits and was not shown` : left.status === "unknown" ? `${left.example} may fit and was not shown (data cannot decide)` : undefined;
+        const v: Verdict = left.status === "fits" ? "fail" : left.status === "unknown" ? "unknown" : "pass";
+        put("no_repeat", v, why);
+        put("nothing_true", v, why);
+      } else if (!newCards.length && !near) put("no_repeat", "fail", "no new dishes");
       else put("no_repeat", "pass");
     }
 

@@ -12,6 +12,7 @@
 //   G  4+ means a rating of 4.0 or more.
 // A budget is the food price (the item total), as menus show it; the bill still shows every fee (Steve, round 29).
 // Every card here comes from the guarded search (diet and allergens always applied) and a real quote.
+import { isOrderInProgress } from "./wishgate.ts";
 import type { AgentReply, Dish, DishHit, OptionCard } from "@newworld/orders/types";
 import { spokenOf } from "./common23.ts";
 import { breaks, formsOf, parseAsk, ratingOf, tokens, type Ask, type AskKey, type CardFacts } from "./ask.ts";
@@ -501,6 +502,8 @@ export function post29(ctx: PlanContext, reply: AgentReply, o: { said: string; s
   const ask = st.ask;
   if (!ask?.dish?.length) return reply;
   if (reply.confirmation || reply.act || reply.ask || reply.answer || reply.compare || reply.restaurants?.length || reply.more) return reply;
+  // The customer's own order in progress, shown again as they confirmed it: never swapped for a search.
+  if (reply.options?.length === 1 && isOrderInProgress(ctx, reply.options[0]!)) return reply;
   const t = words20(o.said);
   if (LEAVE.test(t) && !o.foodSaid) {
     // The customer let go of the dish: the ask keeps every other limit, but not the food.
