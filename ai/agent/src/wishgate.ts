@@ -431,6 +431,7 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
   const done = (r: AgentReply, did: GateResult["did"]): GateResult => {
     if (process.env.DEBUG_GATE) console.log(`[gate] did=${did} keys=${o.changedKeys}`);
     if (r.options?.length) sm.mains34 = [...new Set([...(sm.mains34 ?? []), ...r.options.map(mainId)])].slice(-200);
+    (sm as { budget34?: number }).budget34 = w.budget?.maxPaise;
     return { reply: r, did, ms: performance.now() - t0 };
   };
   if (!hasWishes(w) && !o.more) return done(reply, "none");
@@ -520,6 +521,12 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
     // No card on screen is the food just asked for, and nothing fits it all: say what blocks it, never a swap in silence.
     if (cards.every((c) => kinds.get(c.optionId) !== "ok")) return done(nothingFits(ctx, drop(ctx, reply, cards), ww, o), "nothing");
   }
+  // Part 2 (brief 2.2): a wish change that only brings back dishes already shown ("under 300" after a few pages)
+  // leads with dishes not shown yet when any fit the whole list; the ones seen fill the rest of the page.
+  if (!bad.length && loosened(ctx, w, o) && !reply.closest && !reply.onePick && cards.every((c) => mainsBefore.has(mainId(c)))) {
+    const fresh = findFits(ctx, ww, o, { exclude: [...o.shown, ...cards.flatMap((c) => c.dishes.map((d) => d.dishId))] }).filter((c) => !mainsBefore.has(mainId(c)));
+    if (fresh.length) return done(show(ctx, drop(ctx, reply, cards), ww, o, [...fresh, ...cards].slice(0, 3), reqOf(ctx)), "refilled");
+  }
   if (!bad.length && (leadKind === "ok" || leadKind === "food")) return done(finish(ctx, reply, ww, checks), "kept");
   // The lead fits (or only its food is in doubt: the engine's own food matching stands): runner-ups that break go.
   if (leadKind === "ok" || leadKind === "food") {
@@ -579,8 +586,23 @@ function nearbyOf(ctx: PlanContext): Nearby | undefined {
 }
 
 /** Dishes not shown that fit every wish, from a search built from the list. */
+/** The budget said this turn is higher than before ("under 300" after "under 250"): new dishes may now fit and lead. */
+const loosened = (ctx: PlanContext, w: Wishes, o: GateOptions) => {
+  const sm = s24(ctx.tools.state) as { budget34?: number };
+  return o.changed && !o.more && !o.resize && o.changedKeys.length === 1 && o.changedKeys[0] === "budget" && !/\?/.test(o.said ?? "") && sm.budget34 !== undefined && (w.budget?.maxPaise ?? Infinity) > sm.budget34;
+};
+
 function refill(ctx: PlanContext, w: Wishes, o: GateOptions, exclude: string[]): { cards: OptionCard[]; req: ParsedRequest } | undefined {
   const cards = findFits(ctx, w, o, { exclude });
+  // Part 2 (brief 2.2): after a wish change, dishes not shown yet lead the page when any fit the whole list.
+  if (loosened(ctx, w, o) && cards.length) {
+    const seen = new Set((s24(ctx.tools.state) as { mains34?: string[] }).mains34 ?? []);
+    const mainId = (c: OptionCard) => mainOf(ctx.tools, c)?.id ?? c.dishes[0]?.dishId ?? "";
+    if (cards.every((c) => seen.has(mainId(c)))) {
+      const fresh = findFits(ctx, w, o, { exclude: [...exclude, ...o.shown, ...cards.flatMap((c) => c.dishes.map((d) => d.dishId))] }).filter((c) => !seen.has(mainId(c)));
+      if (fresh.length) return { cards: [...fresh, ...cards].slice(0, Math.max(3, fresh.length)), req: reqOf(ctx) };
+    }
+  }
   return cards.length ? { cards, req: reqOf(ctx) } : undefined;
 }
 
@@ -614,18 +636,44 @@ function drop(ctx: PlanContext, reply: AgentReply, gone: OptionCard[]): AgentRep
   return { ...reply, options, text: text.replace(/\s{2,}/g, " ").replace(/\s+([.,?!])/g, "$1").trim(), ...(spoken !== undefined ? { spoken } : {}), ...(reply.pick && ids.has(reply.pick) ? { pick: undefined } : {}), ...(reply.closest && ids.has(reply.closest) ? { closest: undefined } : {}), ...(runnerUps ? { runnerUps } : {}), ...(reply.offer && ids.has(reply.offer.optionId) ? { offer: undefined } : {}), ...(reply.highlight && ids.has(reply.highlight) ? { highlight: undefined } : {}) };
 }
 
-/** The reply after the gate: the over-budget words made true, and what the menu can't confirm said once. */
+/** The reply after the gate: the over-budget words made true, and what the menu can't confirm said once per dish. */
 function finish(ctx: PlanContext, reply: AgentReply, w: Wishes, checks: Map<string, CardCheck>): AgentReply {
   let r = fixOver(ctx, reply, w);
-  const unknown = [...new Set([...checks.values()].flatMap((c) => c.unknown))].map((k) => k.slice(6)).filter((x) => !(w.told ?? []).includes(x));
-  if (unknown.length && r.options?.length) {
-    const what = unknown.join(" or ");
-    w.told = [...(w.told ?? []), ...unknown];
-    // Three sentences at most: when the reply already has three, the warning joins the sentence before the question.
-    const text = sentences(r.text) >= 3 ? joinBeforeQuestion(r.text, `(the menu can't confirm no ${what})`) : insertBeforeQuestion(r.text, `The menu doesn't list every ingredient, so I can't promise no ${what}.`);
-    r = { ...r, text };
+  if (!r.options?.length) return r;
+  // Brief 1.8: a "no X" the data can't confirm is never claimed ("None has onion"); the can't-confirm line is said
+  // instead, once for each dish it is about, in the customer's language.
+  const told = new Set((w as { toldDish?: string[] }).toldDish ?? []);
+  const shownIds = new Set(r.options.map((c) => c.optionId));
+  const unknownAll = new Set<string>();
+  const fresh = new Set<string>();
+  const newKeys: string[] = [];
+  for (const [id, c] of checks) {
+    if (!shownIds.has(id)) continue;
+    const card = r.options.find((x) => x.optionId === id)!;
+    const main = mainOf(ctx.tools, card)?.id ?? card.dishes[0]?.dishId ?? id;
+    for (const k of c.unknown) {
+      const x = k.slice(6);
+      unknownAll.add(x);
+      if (!told.has(`${x}|${main}`)) { fresh.add(x); newKeys.push(`${x}|${main}`); }
+    }
   }
-  return r;
+  let text = r.text;
+  for (const x of unknownAll) {
+    const xe = x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    text = text.replace(new RegExp(`\\s*(?:None has|It has no|None of these has|None of them has|No) ${xe}(?: in (?:it|them|any of these))?\\.`, "gi"), "");
+    text = text.replace(new RegExp(`\\s*None has ([^.]*?)\\b(?:or |and )?${xe}\\b,?\\s*`, "gi"), (m0, pre: string) => (pre.trim() ? ` None has ${pre.trim().replace(/,?\s*(?:or|and)$/, "")}. ` : " "));
+  }
+  text = text.replace(/\s{2,}/g, " ").replace(/\s+([.,?!])/g, "$1").trim();
+  if (fresh.size) {
+    const what = [...fresh].join(" or ");
+    const hi = (ctx.tools.state as { s31?: { lang?: string } }).s31?.lang === "hi";
+    (w as { toldDish?: string[] }).toldDish = [...told, ...newKeys].slice(-200);
+    w.told = [...new Set([...(w.told ?? []), ...fresh])];
+    const clause = hi ? `(menu se pakka nahi keh sakte ki ${what} nahi hai)` : `(the menu can't confirm no ${what})`;
+    const line = hi ? `Menu mein har ingredient nahi likha, isliye ${what} na hone ki guarantee nahi de sakta.` : `The menu doesn't list every ingredient, so I can't promise no ${what}.`;
+    text = sentences(text) >= 3 ? joinBeforeQuestion(text, clause) : insertBeforeQuestion(text, line);
+  }
+  return text === r.text ? r : { ...r, text };
 }
 
 /** Sentences in a reply ("4.6" and "₹1,030" are not sentence ends). */

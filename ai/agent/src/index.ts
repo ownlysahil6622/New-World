@@ -46,6 +46,7 @@ import { finishAsk, obeyAsk } from "./obey.ts";
 import { emptyWishes, mergeTurn, wishesOf, type WishOp } from "./wishes.ts";
 import { gate as wishGate, moreAsk, type GateOptions } from "./wishgate.ts";
 import { final31, money31 } from "./r31money.ts";
+import { moreLike, s33 } from "./r33.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
 export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
@@ -369,6 +370,20 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (state.thread) state.thread = reviveThread(state.thread);
 
     let inp: ChatInput = input.input;
+    /** Part 2: "move", "something similar", "aise aur dikhao" read as "show me 3 more" this turn. */
+    let moreSaid34 = false;
+    // Part 2 (brief 2.2, 5.3): "move", "something similar", "aise aur dikhao" right after cards = "show me 3 more";
+    // "quantity 3 kar do" = "3 kar do". Read before anything else (the model reader included) sees the words.
+    if (inp.type === "text" && !inp.focus && allergiesConfirmed(customer)) {
+      const m = (state as { m31?: { stage?: string; turn?: number } }).m31;
+      const busy = !!voice(state).bill || (m?.stage === "confirm" && m.turn === (s24(state).turn ?? 0) - 1) || m?.stage === "method";
+      const qm = /^(?:(?:ok|okay|achha|haan)\s+)?(?:(?:change|make|set|update)\s+(?:the\s+)?)?(?:quantity|qty)\s*(?:to\s*|ko\s*)?(\d{1,2})\b\s*(kar do|karo|kardo|please|pls)?\s*[.!]?$/i.exec(inp.text.trim());
+      if (qm && screenBefore.length) inp = { ...inp, text: `${qm[1]} kar do` };
+      if (moreLike(inp.text, { cards: screenBefore.length > 0, busy })) {
+        inp = { ...inp, text: "show me 3 more" };
+        moreSaid34 = true;
+      }
+    }
     // Round 25: what the customer asks for, read once from the whole message and carried across turns (ask.ts).
     // Search obeys it (collectHits), and obeyAsk (checkReply) holds every reply to it before it goes out.
     const st25 = s24(state);
@@ -1727,7 +1742,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       turn: s24(state).turn ?? 0,
       changed: wishOps34.length > 0,
       changedKeys: [...new Set(wishOps34.map((o) => o.key))],
-      more: inp.type === "text" && (moreAsk(text25) || whatElse(text25)),
+      more: inp.type === "text" && (moreSaid34 || moreAsk(text25) || whatElse(text25)),
       said: text25,
       shown: shown34,
       close: (r) => closeReply(state, r, { ...closeFor(tools, r, false), modelWords: writer === "model" || engine === "llm" }),
@@ -1853,7 +1868,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // Round 31 (Liang A, decision 0028): totals only, two options by voice, confirm then pay, usual, add-on (r31money.ts).
     if (allergiesConfirmed(customer)) {
       try {
-        reply = money31(ctx, reply, { said: text25, textTurn: inp.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
+        // A typed line read as a tap ("ek de do", "the second one") is still a typed line: the bill it opens is
+        // confirmed in one sentence first (brief 3.1), like any other order said in words.
+        reply = money31(ctx, reply, { said: text25, textTurn: inp.type === "text" || input.input.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
       } catch (e) {
         askFault("money31", e);
       }
@@ -1898,6 +1915,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } catch (e) {
       askFault("final31", e);
     }
+    // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).
+    if (reply.options?.length) s33(state).screen = { ids: (reply.more || reply.count ? reply.options : reply.options.slice(0, 3)).map((c) => c.optionId), turn: s24(state).turn ?? 0 };
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;
     endTurn(state, talkState.turns);

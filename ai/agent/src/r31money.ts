@@ -178,7 +178,7 @@ export interface Money31 {
 const QTY = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-const plural = (name: string, n: number) => (n > 1 && !/s$/i.test(name) ? `${name}s` : name);
+const plural = (name: string, n: number) => (n > 1 && !/s$/i.test(name) ? (/(?:x|ch|sh)$/i.test(name) ? `${name}es` : `${name}s`) : name);
 
 /** "One Mini Veg Biryani", "Paneer Butter Masala and two Butter Naans". */
 export function orderWords(lines: Array<{ name: string; qty: number }>): string {
@@ -688,7 +688,10 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   };
   if (atConfirm && (strictYes || payNow || namesIt(st.pending!)) && (!focus || focus.optionId === st.pending!.optionId)) {
     st.payAsk = undefined;
-    let conf = r.confirmation && r.act?.kind === "order" && r.act.optionId === st.pending!.optionId ? r.confirmation : st.pending!.conf;
+    // The bill is exactly what was confirmed: this turn's own bill only when it has the same dishes in the same
+    // quantities (a "make it 2" confirmed is never billed as the card's one).
+    const sig = (c: ConfirmationCard) => c.lines.map((l) => `${l.dishId}x${l.qty}`).sort().join("+");
+    let conf = r.confirmation && r.act?.kind === "order" && r.act.optionId === st.pending!.optionId && sig(r.confirmation) === sig(st.pending!.conf) ? r.confirmation : st.pending!.conf;
     const optionId = st.pending!.optionId;
     const now = (ctx.clock?.() ?? new Date()).getTime();
     if (Date.parse(conf.confirmBy) <= now) {
@@ -782,6 +785,13 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   // "Swapped." only for another dish; a new quantity is confirmed again in plain words.
   const ids = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/x\d+$/, "")))].sort().join("+");
   const swapped = inProgress && ids(st.dishes ?? []) !== ids(dishes);
+  // A plain yes ("Yes. Yes. Yes, place it.") never swaps the dish or the quantity of the order in progress: that
+  // order's own confirm is asked again (its yes then goes to payment).
+  const yesish = oneYes(said) || (!isQuestion31(said) && !BUT.test(said) && (yesWords(said) || !!payIntent(said, true)));
+  if (inProgress && st.pending && yesish && (swapped || st.dishes?.join("+") !== dishes.join("+"))) {
+    st.turn = turn;
+    return confirmReply(ctx, st.pending.conf, st.pending.optionId, { ...r, confirmation: undefined, act: undefined, options: undefined }, false);
+  }
   st.stage = "confirm";
   st.orderId = conf.orderId;
   st.dishes = dishes;

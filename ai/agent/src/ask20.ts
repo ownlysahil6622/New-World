@@ -254,3 +254,21 @@ export function likesPick(raw: string): boolean {
   if (/\b(?:don t|dont|do not|not|no|never|hate|nahi)\b/.test(t)) return false;
   return /^(?:oh |wow |ah |ok |okay |yes |great |nice )*(?:i (?:love|like|really like|really love) (?:it|this|that|this one|that one)|love it|love this|perfect|sounds (?:good|great|perfect|nice)|looks (?:good|great|perfect|nice|tasty|yummy)|that looks (?:good|great)|this looks (?:good|great)|nice|great|awesome|yummy|tasty|mast|badhiya|accha hai|achha hai)(?: (?:let s|lets) (?:continue|go|go on|proceed)| continue| go on)?$/.test(t);
 }
+
+/**
+ * Part 2: the words with fillers ("uh", "umm", "hmm", "like", "so", "achha"), repeated words ("there there") and
+ * stutters taken out, before the intent matchers. Never drops a no: no, not, nahi, mat, bina, without, don't stay.
+ */
+export function clean20(raw: string): string {
+  // Sounds that are never words ("uh", "umm", "hmm") go anywhere; words that are fillers only at the start ("like",
+  // "so", "achha", "well") go only there, so "anything like that" and "not so spicy" keep their words.
+  const SOUND = "uh+|um+|umm+|hmm+|hm|erm|er|ah|oh";
+  const LEAD = `(?:(?:${SOUND}|like|so|achha|accha|acha|arre|arey|actually|basically|well|okay so|ok so)\\s+)+`;
+  return words20(raw)
+    .replace(/\b(\w+)(?:\s+\1\b)+/g, "$1")
+    .replace(new RegExp(`\\b(?:${SOUND})\\b`, "g"), " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(new RegExp(`^${LEAD}`), "")
+    .trim();
+}

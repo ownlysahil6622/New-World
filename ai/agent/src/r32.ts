@@ -20,7 +20,8 @@ import { isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { word } from "./r32words.ts";
-import { exploreShut, freshAsk, noteShown33, pre33, s33 } from "./r33.ts";
+import { clean20, exploreShut, freshAsk, noteShown33, pre33, s33, screenCards } from "./r33.ts";
+export { clean20 };
 
 // ---------------------------------------------------------------------------
 // State (plain JSON, saved with the conversation)
@@ -79,8 +80,16 @@ export function bareSpice(raw: string): boolean {
 }
 
 /** "tell me about it", "tell me more about the paneer biryani", "describe it", "iske baare mein batao": the target. */
-export function describeAsk(raw: string): { it: true } | { name: string } | undefined {
-  const t = words20(raw).replace(/\b(?:please|pls|plz|zara|thoda)\b/g, " ").replace(/\s+/g, " ").trim();
+export function describeAsk(raw: string): { it: true } | { name: string } | { pos: number } | undefined {
+  const t = clean20(raw).replace(/\b(?:please|pls|plz|zara|thoda)\b/g, " ").replace(/\s+/g, " ").trim();
+  // "tell me about the first one", "pehle wale ke baare mein batao", "what is the second one like": a dish on screen by place.
+  const POS = "(?:the )?(first|second|third|last|1st|2nd|3rd|pehla|pehle|pehli|doosra|doosre|dusra|dusre|doosri|dusri|teesra|teesre|tisra) ?(?:one|dish|wala|wale|wali|vala)?";
+  const pm = new RegExp(`^(?:ok |okay |and )?(?:tell me (?:more )?about ${POS}|describe ${POS}|what (?:is|s) ${POS}(?: like)?|${POS} (?:ke|ki) (?:baare|bare) (?:mein|me) (?:batao|bataiye|bata do)|${POS} kaisa hai|(?:batao|bataiye) ${POS} (?:ke|ki) (?:baare|bare) (?:mein|me))$`).exec(t);
+  if (pm) {
+    const w = pm.slice(1).find(Boolean)!;
+    const pos = /^(?:first|1st|pehla|pehle|pehli)$/.test(w) ? 1 : /^(?:second|2nd|doosra|doosre|dusra|dusre|doosri|dusri)$/.test(w) ? 2 : /^(?:third|3rd|teesra|teesre|tisra)$/.test(w) ? 3 : -1;
+    return { pos };
+  }
   if (/^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:tell me (?:a bit )?more|tell me more about (?:it|this|that|this one|that one)|tell me about (?:it|this|that|this one|that one)|describe (?:it|this|that|this one|that one)|what s it like|what is it like|what is (?:it|this|that)|what s (?:this|that)|(?:iske|uske|is ke|us ke) (?:baare|bare) (?:mein|me) (?:batao|bataiye|bata do)|(?:yeh|ye|woh|wo) kya hai|batao (?:iske|uske) (?:baare|bare) (?:mein|me))$/.test(t)) return { it: true };
   const m = /^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:tell me (?:more )?about|describe|what s the|what is the)\s+(?:the\s+)?(.{3,60}?)(?:\s+like)?$/.exec(t);
   if (m && !/^(?:price|cost|total|bill|time|eta|rating|delivery|menu|restaurant|offer|deal)s?\b/.test(m[1]!) && (m[0].startsWith("tell") || m[0].startsWith("describe") || / like$/.test(t))) return { name: m[1]!.trim() };
@@ -91,7 +100,10 @@ export function describeAsk(raw: string): { it: true } | { name: string } | unde
 
 /** "what else can I try?", "show me other options", "aur kya hai": new options, not a no to the dish on screen. */
 export function whatElse(raw: string): boolean {
-  const t = words20(raw).replace(/\b(?:please|pls|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  const t = clean20(raw).replace(/\b(?:please|pls|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (/^(?:ok |okay |and )?(?:any|some|koi|kuch)? ?(?:other|another|aur|different|alag|dusra|doosra) (?:options?|ideas?|choices?|types?|kind)(?: (?:hai|hain|do|dikhao|batao|please))?$/.test(t)) return true;
+  if (/^(?:ok |okay |and )?(?:aur|or) kya (?:options?|option hai|options hain|choice hai)(?: hai| hain)?$/.test(t)) return true;
+  if (/^(?:ok |okay |and )?(?:any other option|koi aur option|aur koi option|kuch aur option|what other options? (?:is|are) there|what else (?:is|do you have|have you got) (?:there|available))$/.test(t)) return true;
   return /^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:what else(?: (?:can|could|should) i (?:try|have|get|eat|order)| is there| do you have| have you got| you got| is good| can you suggest| would you suggest)?|what other options(?: do i have| are there)?|what are (?:the |my |your )?other options|what are (?:the |my )?options|something more|anything more|any more|any other (?:options|ideas|dishes)|other options|show (?:me )?(?:other|different) (?:options|ones|dishes)|show (?:me )?others|what are my other options|(?:aur|or) kya (?:hai|milega|try karu|try karun|le sakte hain|options hain)|aur kya kya hai|aur options)$/.test(t);
 }
 
@@ -272,7 +284,12 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   if (da) {
     let card: OptionCard | undefined;
     if ("it" in da) card = pick;
-    else {
+    else if ("pos" in da) {
+      // The dishes on screen, in the order shown (never an older card).
+      const screen = screenCards(state);
+      card = da.pos === -1 ? screen.at(-1) : screen[da.pos - 1];
+      if (!card) return { reply: say(hi ? "Kaunsi dish ke baare mein? Naam bata dijiye." : "Which dish do you mean? Tell me its name.", { suggestions: [] }), keep: true };
+    } else {
       const live = ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.options.has(c.optionId));
       card = live.find((c) => namesDish(da.name, mainOf(tools, c)?.name ?? c.headline));
     }
@@ -300,6 +317,13 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
     if (k) return { rewrite: k.search };
   }
 
+  // Part 2 (brief 2.1): "something else?" with no dishes shown yet (only a question or kinds of food so far) is an
+  // open ask: other kinds of food, never dishes. With dishes on screen it keeps its old meaning (round 32).
+  const elseOpen = /^(?:ok |okay |and )?(?:something else|anything else|kuch aur|aur kuch|kuch aur batao|aur kuch batao|something different|kuch alag)$/.test(clean20(said).replace(/\b(?:please|pls|then|yaar|bhai|ji|maybe)\b/g, " ").replace(/\s+/g, " ").trim());
+  if (elseOpen && !(state.lastOptionIds ?? []).length && !((state.lastCards ?? []) as OptionCard[]).length) {
+    const r = exploreReply(ctx, s.explore?.meal ?? mealNow(o.now), { fresh: true });
+    if (r) return { reply: r };
+  }
   // New options: "what else can I try?".
   if (whatElse(said)) {
     // Still exploring (kinds offered, no dishes yet): other kinds.
@@ -442,12 +466,18 @@ function suggestLead(ctx: PlanContext, r: AgentReply): AgentReply {
   const card = r.options.find((c) => c.optionId === r.pick);
   // One dish, one portion: a combo or "for 2" keeps its own words (the line names one dish).
   if (!card || card.dishes.length !== 1 || card.dishes[0]!.qty !== 1 || /over your|under the others|No |closest/.test(r.text)) return r;
-  const m = LEAD.exec(r.text);
+  // A kitchen name with a full stop in it ("Mumbai Vada Pav Co.") must not end the lead early (that left
+  // ", at the heat you asked for." behind as a sentence starting with a comma): matched with the stop masked.
+  const place = card.restaurant.name;
+  const masked = place.includes(".") ? r.text.split(place).join(place.replace(/\./g, "\u2024")) : r.text;
+  const m = LEAD.exec(masked);
   const d = mainOf(ctx.tools, card);
   if (!m || !d || !namesDish(m[1]!, d.name)) return r;
+  // A lead with its own reason (", their top seller", ", at the heat you asked for") keeps its words.
+  if (/^[^,:]*\bfrom\s+[^,:]+[,:]/.test(m[0].replace(/\s+It's ₹[\d,]+ in total\.\s*$/, "")) && place.includes(".") && !hiOf(ctx.tools.state)) return r;
   const line = suggestLine(ctx, card);
   // The new line says the total: a later "It's ₹N in total." is not said twice.
-  let rest = r.text.slice(m[0].length).replace(/\s*It's ₹[\d,]+ in total\.\s*/g, " ").trim();
+  let rest = masked.slice(m[0].length).split("\u2024").join(".").replace(/\s*It's ₹[\d,]+ in total\.\s*/g, " ").trim();
   // One question a reply: a wording that asks ("How about the X?") takes the place of the closing question.
   if (/\?/.test(line)) rest = rest.replace(/\s*[^.?!]*\?\s*$/, "");
   const text = `${line} ${rest}`.trim();

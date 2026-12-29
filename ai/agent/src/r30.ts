@@ -213,8 +213,11 @@ const NOT_VAGUE = /\b(?:else|other|another|different|more|same|usual|again|last 
 
 /** The meal a vague ask is for ("for breakfast"), else the time of day; undefined when the ask is not vague. */
 export function vagueMeal(ctx: PlanContext, raw: string, now: Date): Meal | undefined {
-  const t = words(raw);
-  if (!t || !VAGUE.test(t) || NOT_VAGUE.test(t) || t.split(" ").length > 14) return undefined;
+  // Part 2 (brief 2.1): "I want to order food, any ideas?" is open (ordering food is not a food), and a bare meal word
+  // ("dinner", "lunch please", "something for lunch") asks for kinds of food too.
+  const t = words(raw).replace(/\b(?:i )?(?:want|would like|d like|wanna) to order (?:some )?(?:food|something|khana)\b|\border (?:some )?(?:food|khana)\b/g, "ideas").replace(/\s+/g, " ").trim();
+  const bareMeal = /^(?:(?:ok |okay |hi |hey )?(?:for |some |something for |anything for |kuch )?(?:breakfast|brunch|lunch|dinner|supper|nashta|nasta)(?: (?:please|pls|time|ideas?|options?|chahiye|ke liye kuch|ke liye))?)$/.test(t);
+  if (!t || (!bareMeal && (!VAGUE.test(t) || NOT_VAGUE.test(t))) || t.split(" ").length > 14) return undefined;
   const st = s30(ctx);
   const turn = s24(ctx.tools.state).turn ?? 0;
   // The kinds were just given: an open ask now wants dishes.

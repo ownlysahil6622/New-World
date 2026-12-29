@@ -53,3 +53,7 @@ after each part.
     (it fails if a fitting dish was not shown). This is stricter: the false-"nothing fits" count went up before the
     fixes that followed. A dish's cuisine is judged by its kitchen's confirmed cuisine (decision 5), so Veg Dhansak
     at a kitchen tagged continental doesn't count as Indian.
+16. **"Move" means "more" even after two fillers** ("so umm move move"), but only right after cards and with no
+    confirm or bill open. Carmack's limit was one filler; the dev chats need two.
+17. **Old test changed in Part 2.** `test/round4.test.ts` ("pehla wala") expected a word pick to open the bill
+    directly. It now allows the confirm first, as brief Part 3.1 asks.
