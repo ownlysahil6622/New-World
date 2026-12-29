@@ -98,3 +98,9 @@ after each part.
     bread or rice added. "Another one" before the bill opens is +1 of the same dish; after it opens, Genie asks. A
     number of 2 or more next to a food is a quantity; with "log / people / for / of us" it's people; next to
     rating, budget, time or ₹ it's neither.
+29. **Part 7: the reply rewriter stays off.** Qwen2.5-0.5B-Instruct (491 MB, Q4) runs at 144 ms per reply on this
+    Mac but improved only 2 of 20 replies. A strict fact check rejected every rewrite that changed a fact. Not
+    shipped; the experiment lives outside the repo. Better wording comes from Genie's own templates.
+30. **The light reason uses only menu facts and shows only on "why".** The form is given only when the dish name
+    says it, the portion from the portion note, plus the menu's own light tag. "Kuch thanda" means a cold drink.
+    "Kuch garam" means warm comfort food. Hinglish "kuch X" works for every mood that works in English.

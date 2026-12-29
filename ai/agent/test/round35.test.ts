@@ -189,3 +189,84 @@ test("'2 kebab please' is two kebabs, never a kebab plus another dish", async ()
   const c = await say("order the first one");
   assert.equal(qtyOf(c), 2, c.text);
 });
+
+// ---------------------------------------------------------------------------
+// Round 35 follow-ups (Steve): honest "light" reasons, cuisine capitals, Hinglish food types
+// ---------------------------------------------------------------------------
+import { lightLine } from "../src/light.ts";
+import { cuisineCase } from "../src/convo.ts";
+import { readFullMenu } from "@newworld/orders/menu";
+const seedMenu = readFullMenu() as unknown as { restaurants: Array<{ dishes: Array<{ id: string; name: string; description: string }> }> };
+const allDishes = new Map(seedMenu.restaurants.flatMap((r) => r.dishes).map((d) => [d.id, d]));
+const DINNER = "2026-12-28T20:00:00+05:30";
+/** Heavy-ingredient words a reply may say only when a shown dish's own name or description says them. */
+function noInventedHeavy(r: AgentReply, label: string) {
+  const menu = (r.options ?? []).flatMap((o) => o.dishes.map((d) => allDishes.get(d.dishId))).map((d) => `${d?.name ?? ""} ${d?.description ?? ""}`).join(" ").toLowerCase();
+  for (const w of ["deep-fried", "no butter", "cream", "cheese"]) {
+    if (r.text.toLowerCase().includes(w)) assert.ok(menu.includes(w.replace(/^no /, "")), `${label}: "${w}" said but no shown dish's menu text has it: ${r.text}`);
+  }
+}
+
+test("Light: no inferred 'nothing deep-fried, no butter, cream or cheese'; the reason only on why, from menu facts", async () => {
+  const { say } = chat(DINNER);
+  const replies: Array<[string, AgentReply]> = [];
+  for (const t of ["dinner", "something light", "Indian"]) replies.push([t, await say(t)]);
+  for (const [t, r] of replies) {
+    noInventedHeavy(r, t);
+    assert.doesNotMatch(r.text, /Why light|Halka kyun/, `${t}: the light reason stays off the default reply`);
+  }
+  const why = await say("why this?");
+  noInventedHeavy(why, "why this?");
+  assert.match(why.text, /Why light: [^.]*(?:one portion|tagged)/, why.text);
+  assert.doesNotMatch(why.text, /fried|butter|cream|cheese|calori|kcal/i);
+  for (const t of ["something lighter", "kuch halka khana hai", "light food under 200"]) noInventedHeavy(await chat(DINNER).say(t), t);
+});
+
+test("lightLine says only what the menu states: the named form, the portion, its own tag", () => {
+  const base = { description: "Spinach, garlic, butter-free.", tags: [] as string[], serves: 1, course: "main" as const };
+  assert.equal(lightLine({ ...base, name: "Veg Steamed Momos", portion: "6 pcs" }), "Why light: steamed and one portion (6 pcs).");
+  assert.equal(lightLine({ ...base, name: "Khichu", tags: ["light"] }), "Why light: one portion and tagged light on the menu.");
+  assert.equal(lightLine({ ...base, name: "Tomato Soup", serves: 2 }), "Why light: a soup.");
+  assert.equal(lightLine({ ...base, name: "Thing", serves: 2 }), "");
+  assert.equal(lightLine(undefined), "");
+});
+
+test("Cuisine names take capitals in the 'No X, then' line", async () => {
+  assert.equal(cuisineCase("indo-chinese"), "Indo-Chinese");
+  assert.equal(cuisineCase("south indian"), "South Indian");
+  assert.equal(cuisineCase("mushroom"), "mushroom");
+  const { say } = chat(DINNER);
+  for (const t of ["dinner", "something light", "Indian"]) await say(t);
+  assert.match((await say("no chinese")).text, /^No Indo-Chinese or Chinese, then\./);
+  const again = await say("no indo-chinese or chinese");
+  assert.doesNotMatch(again.text, /\bindo\b(?!-)|No indo/i, again.text);
+});
+
+test("Hinglish food types and moods work like English: 'kuch X dikhao / chahiye / khana hai / mangwao'", async () => {
+  const dish = (r: AgentReply) => (r.options ?? []).map((o) => o.dishes.map((d) => allDishes.get(d.dishId)?.name ?? "").join("+"));
+  const sweet = await chat(DINNER).say("kuch sweet dikhao");
+  assert.ok(sweet.options?.length, `bare 'kuch sweet dikhao' shows sweets: ${sweet.text}`);
+  assert.doesNotMatch(sweet.text, /Kya khane ka mann hai/);
+  const en = await chat(DINNER).say("show me something sweet");
+  assert.deepEqual(dish(sweet), dish(en), "the same sweets as the English ask");
+  const pea = await chat(DINNER).say("mujhe peanut allergy hai, kuch sweet dikhao");
+  assert.deepEqual(dish(pea).slice(0, 1), dish(en).slice(0, 1), `a sweet, not the usual: ${pea.text}`);
+  assert.doesNotMatch(pea.text, /usual|Biryani/i);
+  assert.match(pea.text, /[Pp]eanut/, "the allergy is kept and said");
+  for (const o of pea.options ?? []) for (const d of o.dishes) assert.doesNotMatch(`${allDishes.get(d.dishId)?.description}`, /peanut/i);
+  for (const [hi, enAsk] of [["kuch sweet chahiye", "something sweet"], ["kuch halka khana hai", "something light"], ["kuch teekha chahiye", "something spicy"], ["kuch healthy dikhao", "something healthy"], ["kuch filling chahiye", "something filling"]] as const) {
+    const a = await chat(DINNER).say(hi);
+    const b = await chat(DINNER).say(enAsk);
+    assert.ok(a.options?.length, `${hi}: ${a.text}`);
+    assert.deepEqual(dish(a)[0], dish(b)[0], `${hi} picks what '${enAsk}' picks`);
+  }
+  for (const t of ["kuch thanda mangwao", "kuch thanda peena hai"]) {
+    const r = await chat(DINNER).say(t);
+    assert.doesNotMatch(r.text, /complaint|Maaf/i, `${t} is an ask, not a complaint: ${r.text}`);
+    assert.ok(r.options?.length, t);
+  }
+  const garam = await chat(DINNER).say("kuch garam chahiye");
+  assert.ok(garam.options?.length, `kuch garam: ${garam.text}`);
+  const late = await chat(DINNER).say("last time khana thanda aaya tha");
+  assert.match(late.text, /complaint|Maaf/i, "a past cold order is still a complaint");
+});

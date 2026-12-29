@@ -386,6 +386,12 @@ export interface AckOpts {
   already?: { veg?: boolean; jain?: boolean; vegan?: boolean };
 }
 
+/** Cuisine and region words take a capital ("Indo-Chinese", "South Indian"); any other word is left as it is. */
+const CUISINE_WORD = /^(?:indo|chinese|indian|italian|thai|mexican|korean|japanese|continental|mughlai|punjabi|bengali|gujarati|kerala|hyderabadi|lebanese|mediterranean|american|asian|tibetan|nepali|south|north|east|west|rajasthani|chettinad|goan|malvani|andhra|kashmiri|awadhi|bihari|maharashtrian|udupi|arabian|arabic|turkish|greek|french|vietnamese|burmese|persian|middle|eastern|european|pan|mangalorean|parsi|sindhi|konkani|tamil|malayali)$/;
+export function cuisineCase(w: string): string {
+  return w.split(/(?<=[- ])|(?=[- ])/).map((p) => (CUISINE_WORD.test(p) ? p.charAt(0).toUpperCase() + p.slice(1) : p)).join("");
+}
+
 /** One short acknowledgement of what changed between the last ask and this one, or "". */
 export function ackFor(prev: ParsedRequest | undefined, next: ParsedRequest | undefined, opts: AckOpts = {}): string {
   if (!next || !prev) return "";
@@ -400,8 +406,10 @@ export function ackFor(prev: ParsedRequest | undefined, next: ParsedRequest | un
     return `${dietNew ? `${dietNew} ${phrase}` : cap(phrase)}, sure.`;
   }
   if (dietNew) return `${dietNew} it is.`;
-  const out = (next.excludeKeywords ?? []).filter((w) => !(prev.excludeKeywords ?? []).includes(w));
-  if (out.length) return /fried|fry/.test(out.join(" ")) && (out.length > 2 || out.join(" ") === "fried") ? "Nothing fried, then." : `No ${out.slice(0, 2).join(" or ")}, then.`;
+  // Round 35: "indo" from a re-said "indo-chinese" is part of a word already out, not news; cuisines are capitalised.
+  const was0 = prev.excludeKeywords ?? [];
+  const out = (next.excludeKeywords ?? []).filter((w) => !was0.includes(w) && ![...was0, ...(next.excludeKeywords ?? [])].some((x) => x !== w && x.split(/[- ]/)[0] === w && /[- ]/.test(x)));
+  if (out.length) return /fried|fry/.test(out.join(" ")) && (out.length > 2 || out.join(" ") === "fried") ? "Nothing fried, then." : `No ${out.slice(0, 2).map(cuisineCase).join(" or ")}, then.`;
   if (next.budgetPaise && next.budgetPaise !== prev.budgetPaise) return `Under ${rupees(next.budgetPaise)}, then.`;
   if (next.lessSpicy) return "Milder, then.";
   if (next.moreSpicy) return "Spicier, then.";

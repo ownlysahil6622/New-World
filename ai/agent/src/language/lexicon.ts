@@ -114,6 +114,12 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
 
   // Round 24 (0019 #2, #3): "too expensive" on a pick is "cheaper"; "sweet craving" is something sweet.
   ["too (?:expensive|costly|pricey|pricy|steep)|(?:bahut|zyada|thoda|kaafi) (?:mehenga|mehnga|mahenga|costly|expensive)|(?:mehenga|mehnga|mahenga) hai|over (?:my |the )?budget|out of (?:my )?budget", " cheaper "],
+  // Round 35 (Steve): the Hinglish frame "kuch X (dikhao / chahiye / khana hai / mangwao)" is the English "something X"
+  // for every food type and mood ("kuch sweet", "kuch halka", "kuch teekha"). "Kuch thanda" is a cold drink (the
+  // everyday sense), "kuch garam" warm comfort food, as the "hot or cold?" answer reads them.
+  ["(?:kuch|koi) (?:thanda|thandi|thande|cold|chilled)(?: (?:sa|si|drink|peene ko|peena|pina))?(?: (?:hai|ho|kuch))?|(?:thanda|thandi) (?:peena|pina|drink) (?:hai|chahiye)|something (?:cold|chilled|thanda)(?! to drink)", " something cold to drink "],
+  ["(?:kuch|koi) (?:garam|garma garam|warm)(?: (?:sa|si))?", " comfort food "],
+  ["(?:kuch|koi) (sweet|sweets|meetha|meethi|mitha|dessert|spicy|teekha|tikha|teekhi|light|lite|halka|halki|healthy|crunchy|crispy|kurkura|cheesy|chatpata|chatpati|tangy|filling|heavy|fresh|simple|hot)(?: (?:sa|si|se))?(?= |$)", " something $1 "],
   ["sweet craving|sweet tooth|craving (?:for )?(?:some |a |something )?sweets?|meetha craving", " something sweet "],
   // Round 24 (Steve, after the holdout): "something I usually like", "one of my favourites", "my go-to", "what I always
   // get", "jo main hamesha mangata hoon": the usual (the order history's dish). Not "my favourite restaurant".

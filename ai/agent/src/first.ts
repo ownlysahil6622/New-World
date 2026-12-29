@@ -28,7 +28,7 @@ import { dishFits, ist, openAt, slotOf } from "./nudge.ts";
 import { applyEdit } from "./edit.ts";
 import { askedSpiceWord } from "./why.ts";
 import { mergeFollowUp, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
-import { isLight, isLightSide, lightLine } from "./light.ts";
+import { isLight, isLightSide } from "./light.ts";
 
 /** A kitchen at or above this on-time % (sample data) is preferred for the first plate. Never stated. */
 export const FIRST_ONTIME_MIN = 90;
@@ -439,7 +439,6 @@ export function tweakReply(ctx: PlanContext, tweak: Tweak, shown: OptionCard[] |
   }
 
   if (tweak === "lighter") {
-    const mainOfCard = (t: typeof tools, o: NonNullable<AgentReply["options"]>[number]) => o.dishes.map((d) => t.dish(d.dishId)).find((d) => !!d && !SIDE.has(d.course));
     const r = replyForRequest(ctx, mergeFollowUp(base, { kind: "order", keywords: [], allergens: [], light: true }, ""));
     // Lighter means light.ts on every main dish (round 21: the menu's words, not the bare tag). Never calories.
     const ok = (r.options ?? []).filter((o) =>
@@ -451,7 +450,7 @@ export function tweakReply(ctx: PlanContext, tweak: Tweak, shown: OptionCard[] |
     for (const o of r.options ?? []) if (!ok.includes(o)) st.options.delete(o.optionId);
     if (ok.length) {
       st.lastOptionIds = ok.map((o) => o.optionId);
-      return done({ ...r, text: `Lighter: ${ok.length === 1 ? "one pick" : `${ok.length} picks`}, best first. ${rupees(ok[0]!.bill.grandTotalPaise)} all in for the first. ${lightLine(mainOfCard(tools, ok[0]!), ok.length)}`, options: ok });
+      return done({ ...r, text: `Lighter: ${ok.length === 1 ? "one pick" : `${ok.length} picks`}, best first. ${rupees(ok[0]!.bill.grandTotalPaise)} all in for the first.`, options: ok });
     }
     return keep("Nothing lighter fits near you right now.");
   }

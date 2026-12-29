@@ -180,7 +180,7 @@ export function voice34(state: object, reply: AgentReply, o: Voice34Opts): Agent
       }
       const i = xs.length - 1;
       // A news sentence ("It has no paneer.") is never turned into a question: the closer goes after it.
-      if (count34(xs.join(" ")) < 3 || NEWS.test(xs[i]!) || /\b(?:no|not|nahi|without|bina|contains)\b/i.test(xs[i]!) || !/\.$/.test(xs[i]!)) xs.push(word(state, "after", o.hi));
+      if (count34(xs.join(" ")) < 3 || NEWS.test(xs[i]!) || /^Why light:/.test(xs[i]!) || /\b(?:no|not|nahi|without|bina|contains)\b/i.test(xs[i]!) || !/\.$/.test(xs[i]!)) xs.push(word(state, "after", o.hi));
       else xs[i] = `${noStop(xs[i]!)}, ${o.hi ? "chalega" : "okay"}?`;
     }
   }
@@ -306,6 +306,8 @@ function hinglishMore34(x: string): string {
     .replace(/^(.+?) has no drinks, and I couldn't find a nearby kitchen with both\.$/, "$1 mein drinks nahi hain, aur aas-paas dono wala koi kitchen nahi mila.")
     .replace(new RegExp(`: under (${P}) in total at (${P})`), ": $1 ke andar, total $2")
     .replace(/^Say "pay" to pay with UPI, or tell me what to change\.$/, "UPI se pay karne ke liye \"pay\" boliye, ya bataiye kya badalna hai.")
+    // Round 35: the light reason, from what the menu states.
+    .replace(/^Why light: (.+)\.$/, (_m, x: string) => `Halka kyun: ${x.replace(/\bone portion \(([^)]+)\)/, "ek portion ($1)").replace(/\bone portion\b/, "ek portion").replace(/\btagged (light|healthy) on the menu\b/, "menu par $1 likha hai").replace(/^a (salad|soup|sandwich|bowl)\b/, "yeh $1 hai").replace(/ and /g, " aur ")}.`)
     .replace(/^That's already no spice\.$/, "Yeh pehle se bina spice ka hai.")
     .replace(/^In its place: the (.+?) from (.+)\.$/, "Uski jagah: $2 ka $1.");
 }

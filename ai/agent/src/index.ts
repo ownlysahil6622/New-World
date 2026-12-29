@@ -31,7 +31,7 @@ import { anchorOf, focusAnswered, focusOption, isStartFresh, namedQuestionFocus,
 import { pageIds, trackPage, talk } from "./page.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
 import { adv, advisorChips, countOf, greetingReply, heroSwap, heroUndo, isColdStart, isShowTwo, moodAsk, onePickKind, onePickReply, reasonsOnBatch, reasonsOnly, rejectLine, rejectNamed, shapeList, showTwoReply, stripGreeting, whyNamedReply, whyThisReply, type CountAsk } from "./advisor.ts";
-import { mainOf, namesDish, rejectAsk, rejectRest, searchAsk, whyAsk } from "./convo.ts";
+import { cuisineCase, mainOf, namesDish, rejectAsk, rejectRest, searchAsk, whyAsk } from "./convo.ts";
 import { getThread, targetCard } from "./thread.ts";
 import { PIN_LINES, currentCard, detailsText, explainAsk, explainText, namedCard, onionRest, orderAsk, orderTarget, payIntent, pinSaid, refusesCurrent, screenCards, unsafeLine, voice, wantsOnion, detailsAsk } from "./voice.ts";
 import { cardKey } from "./dismiss.ts";
@@ -1925,7 +1925,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (line) reply = { ...reply, text: `${line} ${reply.text.replace(/^(?:[A-Z][A-Za-z ]*, sure|No [^.]+, then|[A-Z][a-z]+, then)\.\s*/, "")}`, ...(reply.spoken ? { spoken: `${line} ${reply.spoken}` } : {}) };
     }
     if (rejectCont && !refused) {
-      const ack = `No ${rejectCont.said}, then.`;
+      const ack = `No ${cuisineCase(rejectCont.said)}, then.`;
       const trim = (s: string) => s.replace(/^(?:[A-Z][A-Za-z ]*, sure|Under ₹?[\d,]+(?: rupees)?, then)\.\s*/, "");
       reply = { ...reply, text: `${ack} ${trim(reply.text)}`, ...(reply.spoken ? { spoken: `${ack} ${trim(reply.spoken)}` } : {}) };
     }

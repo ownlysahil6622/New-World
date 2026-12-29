@@ -155,6 +155,8 @@ export function someoneElse(raw: string): string | undefined {
 /** "last time my food came cold", "my order was late", "the food was terrible": a complaint about a past order. */
 export function upset(raw: string): "cold" | "late" | "bad" | undefined {
   const t = words20(raw);
+  // Round 35: "kuch thanda mangwao", "thanda peena hai" ask for a cold drink; only a past order that came cold complains.
+  if (/\b(?:kuch|koi) thand[aie]\b|\bthand[aie] (?:peena|pina|drink|chahiye|mangwa\w*|dikhao|de do)\b|\bsomething cold to drink\b/.test(t) && !/\b(?:tha|thi|the|aaya|aayi|aya|ayi|came|was|were|last time|pichli baar|kal)\b/.test(t)) return undefined;
   if (!/\b(?:last time|last order|yesterday|my order|my food|the food|it came|came|arrived|was|were|got|thanda|kharab|always)\b/.test(t)) return undefined;
   if (/\b(?:came|arrived|was|were|got|is|always)\s+(?:stone\s+)?(?:cold|freezing|lukewarm|soggy)\b|\bcold food\b|\bthanda\b/.test(t)) return "cold";
   if (/\b(?:came|arrived|was|were)\s+(?:very |so |really )?late\b|\btook (?:forever|ages|too long|so long)\b|\bnever (?:came|arrived)\b|\bdidn ?t (?:come|arrive)\b/.test(t)) return "late";

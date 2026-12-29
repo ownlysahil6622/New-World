@@ -10,7 +10,7 @@ import { cardSummary } from "./why.ts";
 import { foodKey, getThread, hasMore, moreCount, liveCard, mainDish, moreReply, onScreen, poolCount, threadChips, type Thread } from "./thread.ts";
 import { cardKey } from "./dismiss.ts";
 import { dishKey } from "./answer.ts";
-import { ackFor, composeWhy, whyAsk, foodPhrase, isRuleWord, mainOf, markersFor, namesDish, type RejectAsk } from "./convo.ts";
+import { ackFor, composeWhy, cuisineCase, whyAsk, foodPhrase, isRuleWord, mainOf, markersFor, namesDish, type RejectAsk } from "./convo.ts";
 import { annotateTrust } from "./trust.ts";
 import { normalise } from "./language/normalise.ts";
 import { DISH_FORMS, NONVEG_WORDS } from "./language/lexicon.ts";
@@ -459,7 +459,7 @@ export function rejectNamed(ctx: PlanContext, ask: RejectAsk): RejectHit | undef
 /** After the refused card came off: "No Kanda Bhaji Burger, then. Try the ..." (never "Then try"). */
 export function rejectLine(ctx: PlanContext, reply: AgentReply, said: string): AgentReply {
   const { tools } = ctx;
-  const ack = `No ${said}, then.`;
+  const ack = `No ${cuisineCase(said)}, then.`;
   if (!reply.options?.length) return { ...reply, text: `${ack} ${reply.text}` };
   const heroId = reply.pick ?? tools.state.lastOptionIds[0];
   const hero = reply.options.find((c) => c.optionId === heroId) ?? liveCard(tools, heroId ?? "");
@@ -815,14 +815,11 @@ function summaryOf(ctx: PlanContext, cards: OptionCard[], said: string): string 
     const note = /\(nothing/.test(bits[i]!) || /^nothing (?:milder|hotter)$/.test(bits[i + 1] ?? "");
     if (!note) bits.splice(i, 1);
   }
-  // Round 21: "light" is said with its reason (light.ts), never as a bare word: what the menu says about the pick.
+  // Round 21: "light" is never said as a bare word. Round 35 (decision 21): its reason is no longer on the list
+  // reply; "Why this?" says what the menu states (light.ts lightLine).
   const li = bits.indexOf("light");
-  let why = "";
-  if (li >= 0) {
-    bits.splice(li, 1);
-    const hero = cards[0] ? mainDish(ctx.tools, cards[0]) : undefined;
-    why = lightLine(hero, cards.length);
-  }
+  const why = "";
+  if (li >= 0) bits.splice(li, 1);
   // Round 24: "no fried" reads "not fried" ("These are not fried."), never "These are no fried."
   // Round 28: "no cheese" reads "None has cheese." (or "It has no cheese."), never "These are no cheese."
   const noBits = bits.filter((b) => /^no (?!spice\b)[a-z ]+$/.test(b) && b !== "no fried");
@@ -1041,7 +1038,12 @@ export function whyThisReply(ctx: PlanContext, card: OptionCard): AgentReply {
   const dishSaid = said.used.some((k) => ["orders", "rating", "review"].includes(k));
   const lead = prior ? vary(["Also, ", "One more thing: ", "Beyond that, "], (prior.used?.length ?? 0) + turn) : dishSaid ? "" : "For this one it's mostly the kitchen: ";
   const body = lead ? `${lead}${lead.endsWith(": ") ? said.text : lowStart(said.text)}` : said.text;
-  const text = isHero || prior ? body : `The ${dish}? ${body}`;
+  // Round 35: a light wish gets its reason here, from what the menu states, once per card.
+  const lightWhy = !prior && lastAsks.get(tools.state)?.light && d ? lightLine(d) : "";
+  const text0 = isHero || prior ? body : `The ${dish}? ${body}`;
+  // Three sentences at most with the closer: the light reason takes the place of the second marker sentence.
+  const firstOf = (x: string) => x.split(/(?<=[.?])\s+(?=[A-Z0-9"])/)[0] ?? x;
+  const text = lightWhy ? `${firstOf(text0)} ${lightWhy}` : text0;
   const first = said.text.split(/(?<=[.?])\s+(?=[A-Z0-9"])/)[0] ?? said.text;
   const spokenBody = lowStart(first).replace(/\.(?!\d)/g, "").replace(/[“”"]/g, "").replace(/\?$/, "").replace(/₹(\d+(?:,\d+)*)/g, "$1 rupees");
   return {

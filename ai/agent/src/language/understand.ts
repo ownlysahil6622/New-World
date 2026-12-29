@@ -179,6 +179,11 @@ function negatedFood(t: string, lang: LanguageContext, words = ""): string[] {
     let skipped = 0;
     while (j < toks.length) {
       const w = toks[j]!;
+      // Round 35: "no indo-chinese" refuses the cuisine (chinese covers indo-chinese), never a food called "indo".
+      if (w === "indo" && toks[j + 1] === "chinese") {
+        j++;
+        continue;
+      }
       const two = `${w} ${toks[j + 1] ?? ""}`;
       // Round 28: "no dal makhani" refuses that dish, not every dal. Only when the second word is not a food of its own.
       if (toks[j + 1] && FOOD_ALIASES[w] && !FOOD_ALIASES[toks[j + 1]!] && menuPairs(lang).has(two)) {
