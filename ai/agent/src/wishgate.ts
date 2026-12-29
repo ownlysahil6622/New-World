@@ -475,6 +475,9 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
     }
     // A wish said and only a generic line back ("Still on…", "Sorry, I didn't catch that"): search by the list.
     if (o.changed && plain && GENERIC.test(reply.text)) return done(rebuild(ctx, reply, ww, o, []), "searched");
+    // Part 2 step 6: with a thread (a food, cuisine or thing wanted on the list), never a generic restart ("What are
+    // you in the mood for?", "I can help you order food", "More of what?"): new dishes by the list, the shown left out.
+    if (plain && ofSomething && RESTART.test(reply.text) && !/\?\s*$/.test(o.said ?? "")) return done(rebuild(ctx, reply, ww, o, [...o.shown]), "searched");
     return done(reply, "none");
   }
   const shown = new Set(o.shown);
@@ -550,6 +553,7 @@ export function gate(ctx: PlanContext, reply: AgentReply, w: Wishes, o: GateOpti
 }
 
 const NOTHING_SAID = /(\bnothing\b[^.?!]{0,60}\b(?:fits|matches|near you|right now|available)\b|\bno [^.?!]{0,60}\b(?:fits|matches)\b|\b(?:couldn'?t|can'?t|could not|cannot) find\b|\bdon'?t have any\b|\bnone (?:of them )?(?:fit|match)|\bkoi nahi\b|\bnahi mila\b)/i;
+const RESTART = /^(?:What are you in the mood for|I can help you order food|More of what|Tell me a dish)\b/;
 const GENERIC = /^(?:Still on|We're still on|Let's stay with|Same as I said|I can help you order food|Sorry, I didn't catch|What are you in the mood for)\b/;
 
 /** The reply itself says the food asked for is missing ("the closest is…", "without paneer", "nothing with X fits"). */

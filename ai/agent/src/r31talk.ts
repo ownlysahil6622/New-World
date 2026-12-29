@@ -15,7 +15,7 @@ import type { AgentReply, Allergen, Dish, OptionCard } from "@newworld/orders/ty
 import type { ConversationState } from "./guard.ts";
 import { ALLERGEN_WORD, SPICE_WORD } from "./answer.ts";
 import { parseAsk } from "./ask.ts";
-import { words20 } from "./ask20.ts";
+import { clean20, words20 } from "./ask20.ts";
 import { spokenOf } from "./common23.ts";
 import { mainOf, namesDish } from "./convo.ts";
 import { base30, basePicks, readBase, type BaseNote } from "./r30base.ts";
@@ -98,16 +98,29 @@ function hinglish(state: ConversationState): boolean {
 // Reading the situations (pure)
 // ---------------------------------------------------------------------------
 
-/** "let me think", "hmm", "ek minute", "one sec": the customer needs a moment. */
+/** "let me think", "hmm", "ek minute", "one sec", "sochke batata hoon": the customer needs a moment. */
 export function isThinking(raw: string): boolean {
-  const t = words20(raw);
-  return /^(?:(?:ok|okay|um+|uh+|so|accha|achha|haan|hmm+)\s+)?(?:let me think(?: about it)?|let me see|hmm+|hm+|um+|umm+|thinking|i m thinking|still thinking|(?:ek|1) (?:minute|min|second|sec)(?: ruko)?|one (?:sec|second|minute|min|moment)|give me a (?:sec|second|minute|min|moment)|just a (?:sec|second|minute|moment)|hold on|wait a (?:sec|second|minute|moment)|ruko|rukiye|ruko zara|soch(?:ne do|ta hoon|ti hoon|ta hu|ti hu|na padega)|sochne do|let me decide)(?:\s+(?:please|pls|yaar|ji|na))?$/.test(t);
+  const t0 = clean20(raw).replace(/\b(?:please|pls|yaar|ji|na|zara|thoda|bhai)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!t0) return /\b(?:hmm+|um+|uh+)\b/i.test(raw) && !/[a-z]{3,}/i.test(raw.replace(/\b(?:hmm+|um+|uh+|so|ok|okay)\b/gi, ""));
+  // Parts said together ("ruko, sochne do", "ek minute sochta hoon"): every part is a pause.
+  const PAUSE = /^(?:ok|okay|so|accha|achha|haan|wait|hmm+)?\s*(?:let me think(?: about it| for a (?:sec|second|minute|bit))?|let me see|let me decide|thinking|i m thinking|still thinking|i need (?:a )?(?:minute|moment|sec|second)|(?:ek|1|one) (?:minute|min|second|sec|moment|pal)(?: ruko| ruk jao| dena| do)?|give me (?:a |one )?(?:sec|second|minute|min|moment|bit)|just a (?:sec|second|minute|moment)|hold on|wait|wait a (?:sec|second|minute|moment|bit)|ruko|rukiye|ruk jao|ruko zara|thoda ruko|soch\w*(?: (?:do|lu|lun|loon|leta hoon|leti hoon|raha hoon|rahi hoon|ke|kar|na padega|batata hoon|batati hoon|batata hu|batati hu|bataunga|bataungi|ke batata hoon|ke batati hoon|ke bataunga|hoon|hu|ne do))*|let me get back to you|i ll (?:tell|let) you|batata hoon|bataunga)$/;
+  const parts = t0.split(/\s*(?:,|\band\b|\bthen\b)\s*/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length && parts.every((p) => PAUSE.test(p))) return true;
+  // "ek minute sochta hoon", "ruko sochne do": a pause word, then a thinking word, nothing about food.
+  return /^(?:(?:ek|one|1) (?:minute|min|sec|second)|ruko|wait|hold on)\s+soch\w*(?:\s+(?:do|hoon|hu|lu|lun|ne do|ke batata hoon|ke bataunga|raha hoon))*$/.test(t0) || /^soch\w*\s+(?:ke|kar)\s+(?:batata|batati|bataunga|bataungi|bolta|bolti)(?:\s+(?:hoon|hu))?$/.test(t0);
 }
 
-/** "maybe later", "I shouldn't", "not now", "abhi nahi": no order now. */
+/** "maybe later", "I'll skip for now", "not ordering now, thanks", "abhi order nahi karna", "rehne do, baad mein": no order now. */
 export function isNotNow(raw: string): boolean {
-  const t = words20(raw).replace(/\b(?:actually|ok|okay|hmm+|um+|thanks|thank you|no|nah|yaar|ji)\b/g, " ").replace(/\s+/g, " ").trim();
-  return /^(?:maybe later|later|maybe another time|another time|not now|not right now|not today|i shouldn ?t|i should not|i shouldnt|i better not|i d better not|better not|i ll (?:order|eat|come back|check) later|i ll pass|i ll skip(?: it)?|i m (?:good|fine|ok|okay)(?: for now)?|i m not hungry(?: anymore)?|not hungry(?: anymore)?|nothing(?: for now| right now)?|never ?mind|forget it|baad mein|baad me|abhi nahi|abhi nahin|rehne do|chhodo|chodo|phir kabhi|maybe some other time|i ll think about it later)$/.test(t);
+  const t0 = clean20(raw).replace(/\b(?:actually|ok|okay|thanks|thank you|thanku|thx|ty|yaar|ji|bhai|so|achha|accha)\b/g, " ").replace(/\s+/g, " ").trim();
+  const ITEM = "(?:no|nah|nope)?\\s*(?:maybe later|later|maybe another time|another time|not now|not today|i shouldn ?t|i should not|i shouldnt|i better not|i d better not|better not|(?:i ll|ill|i will) (?:order|eat|come back|check) later|(?:i ll|ill|i will) pass|(?:i ll|ill|i will|i ll just|i will just) skip(?: it| this| ordering)?|skip(?: it)?|i m (?:good|fine|ok|okay)|i m not hungry(?: anymore)?|not hungry(?: anymore)?|nothing|never ?mind|forget it|baad mein|baad me|abhi nahi|abhi nahin|rehne do|rehne dijiye|chhodo|chodo|phir kabhi|maybe some other time|(?:i ll|ill|i will) think about it later|(?:i m |i am )?not (?:ordering|going to order|gonna order|buying)(?: anything)?|(?:i m |i am )?just (?:browsing|looking|checking)|(?:abhi )?(?:order )?nahi (?:karna|karunga|karungi|chahiye|lena)(?: hai)?|kuch nahi chahiye|nahi chahiye|mujhe nahi chahiye|(?:i )?(?:don t|do not|dont) want to order(?: anything)?|i (?:don t|do not|dont) want anything|no order|bas)(?:\\s+(?:for now|right now|now|today|abhi|abhi ke liye|aaj))?";
+  const LEAVE = new RegExp(`^${ITEM}(?:\\s+${ITEM})*$`);
+  const parts = raw.split(/[,;.!]+/).map((x) => clean20(x).replace(/\b(?:actually|ok|okay|thanks|thank you|thanku|thx|ty|yaar|ji|bhai|so|achha|accha)\b/g, " ").replace(/\s+/g, " ").trim()).filter((x) => x && x !== "do");
+  if (!t0) return false;
+  // A bare "no" or "now" beside a real leave line ("no thanks, maybe later", "not ordering now, now") goes with it.
+  const BARE = /^(?:no|nah|nope|nahi|nothing|bas|skip(?: it)?|now|for now|abhi|today|aaj)$/;
+  const real = parts.filter((p) => !BARE.test(p));
+  return real.length > 0 && real.every((p) => LEAVE.test(p.replace(/\b(\w+)(?: \1\b)+/g, "$1")));
 }
 
 const PEOPLE = "dad|father|papa|pappa|mom|mother|mum|mummy|mama|maa|amma|wife|husband|friend|brother|sister|bro|sis|bhai|didi|grandma|grandpa|granny|dadi|nani|dada|nana|boss|colleague|son|daughter|parents|in laws|uncle|aunty|aunt|neighbour|neighbor|girlfriend|boyfriend|roommate|flatmate";

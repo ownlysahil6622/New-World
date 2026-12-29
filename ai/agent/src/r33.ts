@@ -32,6 +32,8 @@ interface S33 {
   which?: { ids: string[]; turn: number };
   /** Part 2: exactly the cards the app showed on the last reply with cards. */
   screen?: { ids: string[]; turn: number };
+  /** Part 3: the last screen with two or more cards (positions after a one-pick answer count there). */
+  prevScreen?: { ids: string[]; turn: number };
 }
 /** The cards on screen (the last reply's cards), live ones only. */
 export function screenCards(state: ConversationState): OptionCard[] {
@@ -145,7 +147,7 @@ export function oneYes(raw: string): boolean {
 
 /** The cards whose dish the words name best ("dal makhani rice box"), best first; ties all returned. */
 function byName(ctx: PlanContext, words: string, cards: OptionCard[]): OptionCard[] {
-  const ws = words.replace(/\b(?:the|a|an|one|that|this|combo|meal|from|at)\b/g, " ").split(/\s+/).filter((w) => w.length > 1).map(norm);
+  const ws = words.replace(/\b(?:the|a|an|one|that|this|combo|meal|from|at|with|and|of|in|wala|wali|vala)\b/g, " ").split(/\s+/).filter((w) => w.length > 1).map(norm);
   if (!ws.length) return [];
   const scored = cards.map((c) => {
     // The size in brackets ("Medium, 10 inch") is part of the name they read off the card.
@@ -254,6 +256,34 @@ export function pre33(ctx: PlanContext, said: string, o: { billOpen: boolean; fo
       const card = c ? revive(ctx, c) : undefined;
       if (card) return { order: card };
     }
+    // Part 3 (brief 3.3): a swap before payment ("change it to the second one", "make it the paneer one instead",
+    // "nahi, doosra wala"): that dish, confirmed with its own total.
+    const sw = /\b(?:change (?:it |that )?to|switch (?:it )?to|swap (?:it )?(?:for|with|to)|instead|rather|make it the|replace (?:it )?with|badal do|badal ke|ki jagah)\b/.test(words20(said)) || /^(?:no|nahi|nah)\b.*\b(?:doosra|dusra|second|other|first|pehla|third|teesra)\b/.test(words20(said));
+    if (sw && !/\?/.test(said)) {
+      const tw = words20(said);
+      // A position counts in the list the customer last saw with several dishes (a one-pick answer has one card).
+      const listNow = screen(state);
+      const prevIds = s33(state).prevScreen?.ids ?? [];
+      const prevCards = prevIds.map((id) => all.find((c) => c.optionId === id)).filter((c): c is OptionCard => !!c);
+      const screenNow = listNow;
+      const pos = /\b(?:first|1st|pehla|pehle|pehli)\b/.test(tw) ? 0 : /\b(?:second|2nd|doosra|doosre|dusra|dusre|other)\b/.test(tw) ? 1 : /\b(?:third|3rd|teesra|teesre)\b/.test(tw) ? 2 : /\blast\b/.test(tw) ? screenNow.length - 1 : -1;
+      // "The second one" with fewer dishes just shown (one pick on screen): never a guess from an older list. Which one?
+      const pendId = (m31 as { pending?: { optionId: string } }).pending?.optionId;
+      const others = prevCards.filter((c) => c.optionId !== pendId && c.dishes[0]?.dishId !== screenNow[0]?.dishes[0]?.dishId);
+      if (pos >= 0 && !screenNow[pos] && others.length >= 2) return { reply: whichOf(ctx, others) };
+      let target: OptionCard | undefined = pos >= 0 ? screenNow[pos] : undefined;
+      if (!target) {
+        const rest = tw.replace(/\b(?:change|it|that|to|switch|swap|for|with|instead|rather|make|replace|badal|do|ke|ki|jagah|no|nahi|nah|please|the|one|wala|wali)\b/g, " ").replace(/\s+/g, " ").trim();
+        const hits = rest ? byName(ctx, rest, screenNow.length ? screenNow : all) : [];
+        if (hits.length === 1) target = hits[0];
+        else if (hits.length >= 2) return { reply: whichOf(ctx, hits) };
+      }
+      const pend0 = (m31 as { pending?: { optionId: string } }).pending;
+      if (target && target.optionId !== pend0?.optionId) {
+        const card = revive(ctx, target);
+        if (card) return { order: card };
+      }
+    }
     // The dish being confirmed named again ("Banana Walnut Jar Cake le lunga"): that same order, confirmed again
     // (never a new search that may lead with another kitchen's dish).
     const pend = (m31 as { pending?: { optionId: string } }).pending;
@@ -345,6 +375,16 @@ export function pre33(ctx: PlanContext, said: string, o: { billOpen: boolean; fo
       if (card) return { order: card };
     }
     return { reply: whichOf(ctx, from) };
+  }
+  // Part 3 (brief 3.1): a position in English or Hinglish ("pehla wala le lunga", "the second one") after the list on
+  // screen, even when a describe came in between: that card. Fewer shown than the position: the reader's own path.
+  const posW = want.replace(/\b(?:umm|um|uh|the|one|wala|wali|vala|vali|waala|dish)\b/g, " ").replace(/\s+/g, " ").trim();
+  const posI = /^(?:first|1st|pehla|pehli|pehle)$/.test(posW) ? 0 : /^(?:second|2nd|doosra|doosri|doosre|dusra|dusri|dusre)$/.test(posW) ? 1 : /^(?:third|3rd|teesra|teesri|teesre)$/.test(posW) ? 2 : -1;
+  const wP = (state as { s24?: { wishes?: Wishes } }).s24?.wishes;
+  const okP = (c: OptionCard) => !wP || !checkCard(ctx, wP, c).fails.some((k) => ["diet", "vegan", "jain", "allergens", "noCuisines"].includes(k) || k.startsWith("avoid:"));
+  if (posI >= 0 && now[posI] && okP(now[posI]!)) {
+    const card = revive(ctx, now[posI]!);
+    if (card) return { order: card };
   }
   // A position ("the first one"): the reader's own path (orderRef) handles it.
   if (/\b(?:first|second|third|last|1st|2nd|3rd)\b/.test(want)) return undefined;

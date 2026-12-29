@@ -293,7 +293,8 @@ const SHOW = /\b(?:show|dikhao|dikha\w*|dikhado|dekhao|display|see it|let me see
 const NOT_SHOW = /\b(?:more|others?|another|else|different|all|cheaper|options|menu|list|places?|restaurants?|bill|cart|order history|details?|photo|picture|pics?|aur|baaki|baki|sab|saare|sare|kuch|by|sort\w*|first|fastest|quickest|nearest|cheapest|highest|top|rated|delivery time|price)\b/;
 const FOR_ME = /\b(?:for myself|just (?:for )?me|only (?:for )?me|for me only|just myself|only myself|not for anyone else|nobody else|no one else|for one person|for 1 person|single person|mere liye|sirf mere liye|sirf mera|akela|akele)\b/;
 const YESISH = /\b(?:fine|ok|okay|okk|yes|yeah|yep|haan|han|ji|chalega|chalegi|works|good|great|perfect|order|book|take|get|go with|go for|want|lelo|le lo|kar do|that one|this one)\b/;
-const NOT_YESISH = /\b(?:no|not|nahi|nope|cheaper|under|below|budget|over|above|less|more|instead|else|other|another|why|what|which|how)\b/;
+// Part 3: "450 tak chalega", "upto 300 is fine", "300 ke andar" are a budget, never a yes to the card.
+const NOT_YESISH = /\b(?:no|not|nahi|nope|cheaper|under|below|budget|over|above|less|more|instead|else|other|another|why|what|which|how|tak|takk|andar|upto|up to|max|maximum|within|limit|se kam|tak ka|tak ki|range)\b/;
 /** A question about the card on screen: "does it have paneer", "is it 4+", "is this under 300", "kya isme paneer hai". */
 const CARD_Q = /(?:^|\b)(?:does|do|is|has|was|will|kya)\s+(?:it|this|that|this one|that one|the burger|the dish|isme|ismein|iska|yeh|ye|woh|wo)\b|\b(?:isme|ismein|iske andar)\b/;
 /** Asking for food, not about the card: "can you recommend me a veg burger with paneer in it?". */

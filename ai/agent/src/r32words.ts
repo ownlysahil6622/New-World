@@ -4,7 +4,7 @@
 //
 // Brackets are filled only with real facts from the menu or the bill ({dish}, {total}, {rating}, {to}, ...).
 
-export type WordKind = "explore" | "lightOrFull" | "suggest" | "after" | "fresh" | "none" | "think" | "confused" | "confusedHeard" | "confirm" | "spice";
+export type WordKind = "explore" | "lightOrFull" | "suggest" | "after" | "fresh" | "none" | "think" | "confused" | "confusedHeard" | "confirm" | "spice" | "bye";
 
 const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
   // Exploring with a meal named: two or three kinds of food, no dishes.
@@ -39,8 +39,13 @@ const POOLS: Record<WordKind, { en: string[]; hi: string[] }> = {
   },
   // The customer needs a moment: wait, order nothing.
   think: {
-    en: ["Take your time.", "No rush.", "Sure, take a moment."],
-    hi: ["Aaram se sochiye.", "Koi jaldi nahi.", "Haan, aaram se."],
+    en: ["Take your time.", "No rush.", "Sure, take a moment.", "Of course, I'll wait.", "Sure, whenever you're ready."],
+    hi: ["Aaram se sochiye.", "Koi jaldi nahi.", "Haan, aaram se.", "Bilkul, main ruka hoon.", "Theek hai, jab ready ho tab bata dijiye."],
+  },
+  // Not ordering now: a warm goodbye, no question, no pitch.
+  bye: {
+    en: ["No problem at all. I'm here whenever you're hungry.", "Sure, no worries. Come back any time.", "That's fine. Enjoy your day.", "No problem. I'll be here when you want something.", "All good. See you next time."],
+    hi: ["Koi baat nahi. Jab mann ho, bata dijiye.", "Theek hai, koi dikkat nahi. Kabhi bhi aa jaiye.", "Bilkul theek hai. Aapka din accha ho.", "Koi baat nahi. Jab bhook lage, main yahin hoon.", "Theek hai. Phir milte hain."],
   },
   // Not understood, nothing caught.
   confused: {

@@ -46,7 +46,9 @@ import { finishAsk, obeyAsk } from "./obey.ts";
 import { emptyWishes, mergeTurn, wishesOf, type WishOp } from "./wishes.ts";
 import { gate as wishGate, moreAsk, type GateOptions } from "./wishgate.ts";
 import { final31, money31 } from "./r31money.ts";
-import { moreLike, s33 } from "./r33.ts";
+import { buyWords, clean20 as clean34, moreLike, s33 } from "./r33.ts";
+import { addAsk, otherAddress } from "./r32.ts";
+import { isNotNow as isNotNow34, isThinking as isThinking34 } from "./r31talk.ts";
 import { mergeRead, modelQuestion, bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
 // Round 26: for the app (Guillermo): load the on-phone reader from the site when chat opens, then pass it as askModel.
 export { loadAskModelFromUrl, type AskModel } from "./model/index.ts";
@@ -379,7 +381,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const busy = !!voice(state).bill || (m?.stage === "confirm" && m.turn === (s24(state).turn ?? 0) - 1) || m?.stage === "method";
       const qm = /^(?:(?:ok|okay|achha|haan)\s+)?(?:(?:change|make|set|update)\s+(?:the\s+)?)?(?:quantity|qty)\s*(?:to\s*|ko\s*)?(\d{1,2})\b\s*(kar do|karo|kardo|please|pls)?\s*[.!]?$/i.exec(inp.text.trim());
       if (qm && screenBefore.length) inp = { ...inp, text: `${qm[1]} kar do` };
-      if (moreLike(inp.text, { cards: screenBefore.length > 0, busy })) {
+      // Part 2 step 6: the same line said again (Genie missed it) right after cards: act again, the dishes shown left
+      // out. Never a yes, an order, a pause, a goodbye, a question or a change of address.
+      const s34 = state as { said34?: string };
+      const again = !!s34.said34 && clean34(inp.text) === s34.said34 && clean34(inp.text).length > 2;
+      s34.said34 = clean34(inp.text);
+      // Only when the last reply missed it (a generic line), never a re-search the customer meant.
+      const missed = /^(?:Still on|We're still on|Let's stay with|I can help you order food|What are you in the mood for|More of what|Sorry, I (?:didn't|missed)|Sure\. |Okay\. |Right\. |Got it\. )/.test(talk(state).lastText ?? "");
+      const plainAgain = again && missed && !busy && screenBefore.length > 0 && !/\?/.test(inp.text) && !isAffirm(inp.text) && buyWords(inp.text) === undefined && !isThinking34(inp.text) && !isNotNow34(inp.text) && !otherAddress(inp.text) && !addAsk(inp.text) && !/\b(?:pay|upi|cancel|order|place|confirm|yes|haan|no|nahi)\b/i.test(inp.text);
+      if (moreLike(inp.text, { cards: screenBefore.length > 0, busy }) || plainAgain) {
         inp = { ...inp, text: "show me 3 more" };
         moreSaid34 = true;
       }
@@ -1788,7 +1798,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // R5: never the same sentence twice in a row.
     if (reply.text === talkState.lastText && /^Still on /.test(reply.text)) reply = { ...reply, text: reply.text.replace(/^Still on ([^:]+): want/, "We're still on $1. Want") };
     // Round 19: no reply is ever the reply before it, word for word.
-    else if (reply.text === talkState.lastText && reply.text) reply = { ...reply, text: `Same as I said: ${/^(?:The|It|Try|Go|My|How|Here|Yes|No|That|This|There|Nothing|Opening)\b/.test(reply.text) ? reply.text.charAt(0).toLowerCase() + reply.text.slice(1) : reply.text}` };
+    // Part 2 step 6: no "Same as I said:". A short, natural lead in turn keeps it from being word for word.
+    else if (reply.text === talkState.lastText && reply.text) reply = { ...reply, text: `${["Sure.", "Okay.", "Right.", "Got it."][(talkState.turns ?? 0) % 4]} ${reply.text}` };
     if (pastNote && (reply.options?.length || reply.text)) reply = { ...reply, text: `${pastNote} ${reply.text}` };
     // Round 24 (0019 #8): recover instead of a no-op. "Still on burger: want 3 more…?" after a line we could not read,
     // with a clear pick on screen: act on the best guess (that pick), the bill first, and two chips.
@@ -1850,7 +1861,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (parsed25 && allergiesConfirmed(customer) && inp.type === "text" && !vs.bill && !p30 && !p31?.reply && !refused && !payToo) {
       try {
         reply = post30(ctx, reply, { said: text25, askBefore: askBefore29, foodSaid: foodIn(text25), textTurn: true, modelWords: writer === "model" || engine === "llm" });
-        if (reply.text === talkState.lastText && !/^Same as I said/.test(reply.text)) reply = { ...reply, text: `Same as I said: ${reply.text.charAt(0).toLowerCase()}${reply.text.slice(1)}` };
+        if (reply.text === talkState.lastText) reply = { ...reply, text: `${["Sure.", "Okay.", "Right.", "Got it."][(talkState.turns ?? 0) % 4]} ${reply.text}` };
       } catch (e) {
         askFault("post30", e);
       }
@@ -1916,6 +1927,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       askFault("final31", e);
     }
     // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).
+    if (reply.options?.length && (s33(state).screen?.ids.length ?? 0) >= 2) s33(state).prevScreen = s33(state).screen;
     if (reply.options?.length) s33(state).screen = { ids: (reply.more || reply.count ? reply.options : reply.options.slice(0, 3)).map((c) => c.optionId), turn: s24(state).turn ?? 0 };
     talkState.lastText = reply.text;
     talkState.turns = (talkState.turns ?? 0) + 1;

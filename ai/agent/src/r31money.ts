@@ -673,6 +673,13 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   // is a yes with the method said: the bill and the UPI request together (the PIN is still typed). A question, laughter
   // or "yes but…" is never that yes; another way to pay gets "UPI only for now. Pay by UPI?".
   const atConfirm = st.stage === "confirm" && st.turn === turn - 1 && !!st.pending && o.textTurn;
+  // Part 3: the confirm asked a few turns ago, nothing new shown since, and now a plain yes ("theek hai, place karo"):
+  // the order being confirmed is said again (dish, quantity, total, address), so the next yes pays for exactly it.
+  const screenTurn = (ctx.tools.state as { s33?: { screen?: { turn: number } } }).s33?.screen?.turn ?? -1;
+  if (!atConfirm && st.stage === "confirm" && st.pending && o.textTurn && st.turn !== undefined && st.turn < turn - 1 && screenTurn <= st.turn && strictYes && !r.confirmation && !r.options?.length) {
+    st.turn = turn;
+    return confirmReply(ctx, st.pending.conf, st.pending.optionId, { text: "" }, false);
+  }
   const pi = atConfirm && !q && !laugh && !BUT.test(said) && !OTHER_PAY.test(said) ? (payIntent(said, true) ?? (UPI_WORD.test(said) ? {} : undefined)) : undefined;
   const payNow = pi ? (pi.app ? { app: pi.app } : {}) : st.payAsk === turn - 1 && strictYes ? {} : undefined;
   // "the paneer one" when the order being confirmed is the Jain Paneer Wrap: that one, so a yes, only when the words
@@ -713,7 +720,10 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   }
   // 1b. Anything else at the confirm question: never the bill. Another way to pay, another address, a question (answered
   // from the order's own data) or laughter: said, then the confirm question again.
-  if (atConfirm && !focus) {
+  // An order changed this turn (an item added, a dish swapped, a new quantity) is confirmed below, never overridden
+  // by the old confirm question.
+  const changedBill = !!r.confirmation && !!st.pending && r.confirmation.lines.map((l) => `${l.dishId}x${l.qty}`).sort().join("+") !== st.pending.conf.lines.map((l) => `${l.dishId}x${l.qty}`).sort().join("+");
+  if (atConfirm && !focus && !changedBill) {
     const p = st.pending!;
     const hi = isHi(ctx);
     const keep = (lead: string, payAsk = false): AgentReply => {
@@ -784,7 +794,9 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   st.seen = [...(st.seen ?? []), conf.orderId].slice(-20);
   // "Swapped." only for another dish; a new quantity is confirmed again in plain words.
   const ids = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/x\d+$/, "")))].sort().join("+");
-  const swapped = inProgress && ids(st.dishes ?? []) !== ids(dishes);
+  // An item added to the order ("add a coke") keeps every dish that was there: an addition, never "Swapped.".
+  const kept = (st.dishes ?? []).every((x) => dishes.some((y) => y.replace(/x\d+$/, "") === x.replace(/x\d+$/, "")));
+  const swapped = inProgress && ids(st.dishes ?? []) !== ids(dishes) && !kept;
   // A plain yes ("Yes. Yes. Yes, place it.") never swaps the dish or the quantity of the order in progress: that
   // order's own confirm is asked again (its yes then goes to payment).
   const yesish = oneYes(said) || (!isQuestion31(said) && !BUT.test(said) && (yesWords(said) || !!payIntent(said, true)));
@@ -856,4 +868,16 @@ export function final31(state: object, reply: AgentReply): AgentReply {
   const ask = reply.ask && reply.ask.question ? { ...reply.ask, question: totalOnly(reply.ask.question) } : reply.ask;
   if (text === reply.text && spoken === reply.spoken && ask === reply.ask) return reply;
   return { ...reply, text, ...(spoken !== undefined ? { spoken } : {}), ...(ask ? { ask } : {}) };
+}
+
+/**
+ * Part 3: the order being confirmed, said again with a lead ("I can only deliver to your saved address."), as the
+ * confirm question of this turn (its yes pays for exactly that order). Undefined when no confirm is open.
+ */
+export function reconfirm(ctx: PlanContext, lead: string): AgentReply | undefined {
+  const st = s31(ctx);
+  if (st.stage !== "confirm" || !st.pending) return undefined;
+  st.turn = s24(ctx.tools.state).turn ?? 0;
+  const c = confirmReply(ctx, st.pending.conf, st.pending.optionId, { text: "" }, false);
+  return { ...c, text: `${lead} ${c.text}`.trim(), spoken: `${spokenPrices(lead)} ${c.spoken ?? ""}`.trim() };
 }

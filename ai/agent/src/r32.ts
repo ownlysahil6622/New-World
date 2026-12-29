@@ -16,10 +16,13 @@ import { ratingOf } from "./ask.ts";
 import { words20 } from "./ask20.ts";
 import { spokenOf } from "./common23.ts";
 import { mainOf, namesDish } from "./convo.ts";
-import { isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
+import { isNotNow, isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { word } from "./r32words.ts";
+import { reconfirm } from "./r31money.ts";
+import { checkCard } from "./wishgate.ts";
+import type { Wishes } from "./wishes.ts";
 import { clean20, exploreShut, freshAsk, noteShown33, pre33, s33, screenCards } from "./r33.ts";
 export { clean20 };
 
@@ -253,6 +256,56 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   // Thinking (live bug 2): wait, order nothing, no "say pay". The bill (if any) stays as it is.
   if (isThinking(said)) {
     return { reply: say(word(state, "think", hi), { wait: true, ...(pick ? { highlight: pick.optionId } : {}), suggestions: [] }), keep: true };
+  }
+
+  // Part 3 (brief 3.5): not ordering ("I'll skip for now", "rehne do, baad mein", "just browsing"): a warm goodbye, no
+  // question, no dish named, nothing new on screen. An order being confirmed is dropped (nothing was placed).
+  if (isNotNow(said)) {
+    const m = (state as { m31?: { stage?: string; pending?: unknown; dishes?: unknown } }).m31;
+    if (m && m.stage === "confirm") {
+      m.stage = undefined;
+      m.pending = undefined;
+      m.dishes = undefined;
+    }
+    (s as { left?: number }).left = turn;
+    return { reply: say(word(state, "bye", hi), { suggestions: [] }), keep: true };
+  }
+
+  // Part 3 (brief 3.3): another item while an order is being confirmed (or its bill is open): from the same kitchen,
+  // and the new total confirmed. The kitchen has none: said so, and the order kept as it was.
+  const add = addAsk(said);
+  if (add) {
+    const m = (state as { m31?: { stage?: string; turn?: number; pending?: { optionId: string; conf: ConfirmationCard } } }).m31;
+    const bill = (state as { v31?: unknown; voice?: { bill?: { conf: ConfirmationCard } } }).voice?.bill;
+    const conf = m?.stage === "confirm" && m.pending ? m.pending.conf : m?.stage === "method" && bill ? bill.conf : undefined;
+    if (conf) {
+      const r = addToOrder(ctx, conf, add, hi);
+      // The kitchen has none: the order stays as it was (said, with one question). Its confirm is asked again before
+      // any yes pays (the money step says the order again on the next yes).
+      if (r) {
+        // The confirm is marked stale (not "just asked"), so the next yes hears the full order again (dish, quantity,
+        // total, address) before it can pay: a yes to "keep it as it is?" is never a yes to the final confirmation.
+        if (!r.confirmation && m && m.stage === "confirm") m.turn = turn - 2;
+        return { reply: r, keep: true };
+      }
+    }
+  }
+
+  // Part 3 (brief 3.3): another address ("send it to my office", "dost ke ghar bhej do", "address office ka kar do").
+  // Delivery goes only to the saved address: said plainly, and offered; nothing new is invented, nothing is ordered.
+  // An order being confirmed stays open (a yes still confirms it, to the saved address).
+  if (otherAddress(said)) {
+    const a = (tools.customer as { address?: { label?: string; area?: string } }).address;
+    const label = a?.label?.trim();
+    const own = label ? (/^(?:home|office|work|hostel|flat|pg)$/i.test(label) ? (hi ? `aapke ${label.toLowerCase() === "home" ? "ghar" : label.toLowerCase()}` : `your ${label.toLowerCase()}`) : label) : "";
+    const where = own ? `${own}${a?.area ? (hi ? ` (${a.area})` : ` in ${a.area}`) : ""}` : "";
+    const leadOnly = hi ? `Abhi main sirf saved address pe deliver kar sakta hoon.` : `For now I can only deliver to your saved address.`;
+    const again = reconfirm(ctx, leadOnly);
+    if (again) return { reply: again, keep: true };
+    const text = hi
+      ? `Abhi main sirf saved address pe deliver kar sakta hoon${where ? `: ${where}` : ""}. Wahin bhej doon?`
+      : `For now I can only deliver to your saved address${where ? `, ${where}` : ""}. Shall I send it there?`;
+    return { reply: say(text, { suggestions: ["Yes", "Cancel"] }), keep: true };
   }
 
   // "Teekha hai kya?" (live bug 1): about the dish on screen, never a new spicy search. Only the bare question (no
@@ -499,4 +552,80 @@ function noUnsaidTaste(ctx: PlanContext, r: AgentReply): AgentReply {
   const changed = text !== r.text || options?.some((c, i) => c !== r.options![i]);
   if (!changed) return r;
   return { ...r, text, ...(r.spoken ? { spoken: clean(r.spoken) } : {}), ...(options ? { options } : {}) };
+}
+
+/** "send it to my office", "dost ke ghar bhej do", "office pe bhej do", "address office ka kar do", "deliver to another address". */
+export function otherAddress(raw: string): boolean {
+  const t = clean20(raw);
+  const place = /\b(?:office|work|workplace|college|hostel|gym|friend s|friends|friend|dost|dost ke|parents|mummy ke|papa ke|sister s|brother s|in laws|other address|another address|different address|new address|alag address|dusre address|doosre address|naye address)\b/;
+  const send = /\b(?:send|deliver|ship|bhej|bhejo|bhejna|bhej do|bhijwa|pahuncha|pahucha|address|drop|le jao|pe|par)\b/;
+  if (!place.test(t) || !send.test(t)) return false;
+  // A question about the food or an office lunch search ("lunch for my office team") is not an address.
+  if (/\b(?:team|colleagues|party|people|log)\b/.test(t)) return false;
+  return true;
+}
+
+type AddAsk = { course?: "dessert" | "drink" | "side"; name?: string; label: string; cold?: boolean };
+/** "can you add a dessert too?", "add a side as well", "ek dessert bhi", "add a coke", "kuch meetha bhi add kar do". */
+export function addAsk(raw: string): AddAsk | undefined {
+  const t = clean20(raw).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+  if (!/\b(?:add|also|too|as well|bhi|saath mein|sath mein|saath me|sath me|plus|extra|along with|daal do|dal do|one more|ek aur)\b/.test(t) && !/^(?:and|aur|plus) (?:a|an|one|ek|some)\b/.test(t)) return undefined;
+  if (/\b(?:instead|remove|hatao|hata do|without|cancel|nahi|not|no|mat)\b/.test(t)) return undefined;
+  if (/\b(?:person|people|log|logon|friend|guest)\b/.test(t)) return undefined;
+  if (/\b(?:dessert|desserts|sweet|sweets|meetha|mitha|mithai|sweet dish)\b/.test(t)) return { course: "dessert", label: "dessert" };
+  if (/\b(?:cold drink|cold drinks|soft drink|drink|drinks|beverage|thanda)\b/.test(t)) return { course: "drink", label: /\b(?:cold|soft|thanda)\b/.test(t) ? "cold drink" : "drink", ...(/\b(?:cold|soft|thanda)\b/.test(t) ? { cold: true } : {}) };
+  if (/\b(?:side|sides|side dish)\b/.test(t)) return { course: "side", label: "side" };
+  const m = /\b(coke|pepsi|sprite|fanta|thums up|limca|juice|lassi|chaas|buttermilk|chai|tea|coffee|soda|lemonade|nimbu pani|water|raita|papad|fries|salad|naan|roti|paratha|kulcha|gulab jamun|rasmalai|kheer|halwa|brownie|ice cream|kulfi|rasgulla|jalebi|phirni)\b/.exec(t);
+  if (m) return { name: m[1]!, label: m[1]! };
+  return undefined;
+}
+
+const COURSE_OK: Record<string, string[]> = { dessert: ["dessert"], drink: ["drink"], side: ["side", "bread"] };
+/** The add-on from the kitchen of the order in progress, quoted with the order (a new bill to confirm), or the honest none. */
+function addToOrder(ctx: PlanContext, conf: ConfirmationCard, add: AddAsk, hi: boolean): AgentReply | undefined {
+  const { tools } = ctx;
+  const rid = conf.restaurant.id;
+  const menu = tools.safeKitchenMenu(rid) ?? [];
+  const w = (tools.state as { s24?: { wishes?: { avoid?: Array<{ word: string }> } } }).s24?.wishes;
+  const avoid = (w?.avoid ?? []).map((a) => a.word.toLowerCase());
+  const inOrder = new Set(conf.lines.map((l) => l.dishId));
+  const name = add.name ? new RegExp(`\\b${add.name.replace(/\s+/g, "\\s*")}`, "i") : undefined;
+  const fits = menu
+    .map((h) => h.dish)
+    .filter((d) => d.available !== false && !inOrder.has(d.id))
+    .filter((d) => (add.course ? COURSE_OK[add.course]!.includes(d.course) : true) && (!name || name.test(d.name)))
+    .filter((d) => !add.cold || !/\b(?:chai|tea|coffee|kadha|kahwa|soup|hot)\b/i.test(d.name))
+    .filter((d) => {
+      // Never an add-on that breaks a hard wish of this chat (diet, vegan, Jain, an allergy, a "no X").
+      const wl = (tools.state as { s24?: { wishes?: Wishes } }).s24?.wishes;
+      if (!wl) return true;
+      const fake = { optionId: "add34", headline: d.name, restaurant: conf.restaurant, dishes: [{ dishId: d.id, qty: 1, name: d.name }], bill: conf.bill } as unknown as OptionCard;
+      return !checkCard(ctx, wl, fake).fails.some((k) => ["diet", "vegan", "jain", "allergens"].includes(k) || k.startsWith("avoid:"));
+    })
+    .filter((d) => !avoid.some((a) => new RegExp(`\\b${a}`, "i").test(`${d.name} ${d.description ?? ""}`)));
+  const kitchen = conf.restaurant.name;
+  // The kitchen sells the kind, but none keeps the wishes said: said that way (never "doesn't have" when it does).
+  const sells = menu.some((h) => (add.course ? COURSE_OK[add.course]!.includes(h.dish.course) : true) && (!name || name.test(h.dish.name)));
+  const keepLine = () => {
+    const what = conf.lines.map((l) => `${l.qty} × ${l.name}`).join(" + ");
+    const total = `₹${Math.round(conf.bill.grandTotalPaise / 100).toLocaleString("en-IN")}`;
+    const an = /^[aeiou]/i.test(add.label) ? "an" : "a";
+    const text = hi
+      ? `${kitchen} mein ${sells ? `aapki pasand ke hisaab se koi ${add.label}` : add.label} nahi hai. Order waise hi rakhoon, ${what}, ${total}?`
+      : `${kitchen} doesn't have ${an} ${add.label}${sells ? " that fits what you asked for" : ""}. Shall I keep the order as it is, ${what} for ${total}?`;
+    return { text, spoken: spokenOf(text), suggestions: ["Yes", "Cancel"] } as AgentReply;
+  };
+  if (!fits.length) return keepLine();
+  const rating = (d: Dish) => ((d as { rating?: number }).rating ?? 0) + Math.min(((d as { ordersThisWeek?: number }).ordersThisWeek ?? 0) / 1000, 0.5);
+  const pickD = [...fits].sort((a, b) => rating(b) - rating(a))[0]!;
+  try {
+    const lines = [...conf.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), { dishId: pickD.id, qty: 1 }];
+    const q = tools.quote(tools.buildCart(rid, lines).id);
+    const next = tools.placeOrder(q.id);
+    const short = pickD.name.replace(/\s*\([^)]*\)\s*$/, "");
+    // money31 turns this bill into the confirm sentence (new total, address); the note before "Done." leads it.
+    return { text: hi ? `${short} add kar diya. Done.` : `Added ${short}. Done.`, confirmation: next } as AgentReply;
+  } catch {
+    return keepLine();
+  }
 }
