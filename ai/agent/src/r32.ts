@@ -143,7 +143,9 @@ export function describe32(ctx: PlanContext, d: Dish, room = 2): string {
   const tail = factSent && warnSent ? `${factSent}; ${warnSent}.` : factSent ? `${factSent}.` : warnSent ? `${warnSent.charAt(0).toUpperCase()}${warnSent.slice(1)}.` : "";
   // The second ask leads differently ("From the menu: …").
   let lead = desc.slice();
-  if (seen > 1 && lead.length) lead[0] = `From the menu: ${lead[0]!.charAt(0).toLowerCase()}${lead[0]!.slice(1)}`;
+  if (seen > 1 && lead.length && !hi) lead[0] = `From the menu: ${lead[0]!.charAt(0).toLowerCase()}${lead[0]!.slice(1)}`;
+  // Hinglish: the menu's own words are quoted as the menu's, one sentence (never translated into new facts).
+  if (hi && lead.length) lead = [`${seen > 1 ? "Menu ke hisaab se" : "Menu mein likha hai"}: ${lead[0]!.charAt(0).toLowerCase()}${lead[0]!.slice(1)}`];
   const out = [...lead, ...(tail ? [tail] : [])];
   while (out.length > room && lead.length > 1) { lead = lead.slice(0, 1); out.splice(1, 1); }
   if (out.length > room && out.length >= 2) out.splice(0, 2, `${out[0]!.replace(/[.]$/, "")}. ${out[1]}`.replace(/\. (?=[A-Za-z])/, "; ").replace(/; ([A-Z])/, (_m, c: string) => `; ${c.toLowerCase()}`));
@@ -519,7 +521,7 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
   }
 
   // "Didn't catch" lines: say what was caught (if anything) and ask one simple question.
-  if (/^(?:I missed the dish\. Which one was it\?|Sorry, I didn't catch that\.?.*|Dish ka naam sunai nahi diya\. Kaunsi thi\?)$/.test(r.text) && !r.options?.length) {
+  if (/^(?:I missed the dish\. Which one was it\?|Sorry, I didn't catch that\.?(?![^?]*, or ).*|Dish ka naam sunai nahi diya\. Kaunsi thi\?)$/.test(r.text) && !r.options?.length) {
     const text = word(state, "confused", hi);
     r = { ...r, text, spoken: spokenOf(text) };
   } else {

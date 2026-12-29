@@ -404,3 +404,25 @@ test("Part 4.7: 'the heat you asked for' only when a heat was said this chat; no
     assert.doesNotMatch(r.text, /heat you asked for|One review says/i, r.text);
   }
 });
+
+test("Part 4.8: in a Hinglish chat every reply sentence is Hinglish, or only a dish or kitchen name (no can't-confirm in brackets)", async () => {
+  const { englishSentences34 } = await import("../src/r34voice.ts");
+  const chats = [
+    ["kuch spicy chahiye, veg, bina pyaaz", "300 ke andar", "aur dikhao"],
+    ["biryani chahiye", "200 ke andar", "aur dikhao", "pehle wale ke baare mein batao"],
+    ["kuch halka chahiye", "veg hi chahiye", "aur dikhao"],
+    ["pizza chahiye", "4 log hain", "kam teekha"],
+  ];
+  for (const lines of chats) {
+    const { say } = chat(LUNCH);
+    const seen: string[] = [];
+    for (const line of lines) {
+      const r = await say(line);
+      const ns = (r.options ?? []).flatMap((c: OptionCard) => [c.headline, c.restaurant.name, ...c.dishes.map((d) => d.name)]);
+      seen.push(...ns);
+      assert.deepEqual(englishSentences34(r.text, seen), [], `${line} => ${r.text}`);
+      assert.doesNotMatch(r.text, /\((?:menu se pakka|the menu can't)/i, r.text);
+      assert.ok(sents(r.text) <= 3 && qn(r.text) <= 1, r.text);
+    }
+  }
+});

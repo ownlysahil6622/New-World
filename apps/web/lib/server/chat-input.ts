@@ -2,6 +2,7 @@
 // builds accept exactly the same inputs. Unknown fields are dropped: in particular a `took` input
 // can never carry allergens into the agent (build plan 0006 §6, rule 2).
 import type { ChatBillContext, ChatFocus, ChatInput, DietChoice, SimilarTweak, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
+import { readVoiceTurnFields } from "../voice-turn.ts";
 
 export const TWEAKS: readonly Tweak[] = ["cheaper", "milder", "lighter", "different_cuisine"];
 const DIET_CHOICES: readonly DietChoice[] = ["veg", "non_veg", "egg", "jain", "vegan"];
@@ -100,7 +101,8 @@ export function parseChatInput(v: unknown): ChatInput {
       const f = focus(i.focus);
       const b = billContext(i.bill);
       const a = avoidDishIds(i.avoidDishIds);
-      return { type: "text", text: i.text.slice(0, 1000), ...(f ? { focus: f } : {}), ...(b ? { bill: b } : {}), ...(a ? { avoidDishIds: a } : {}) };
+      // Round 34: spoken turns keep their voice fields (lib/voice-turn.ts); the agent reads them when it is ready.
+      return { type: "text", text: i.text.slice(0, 1000), ...(f ? { focus: f } : {}), ...(b ? { bill: b } : {}), ...(a ? { avoidDishIds: a } : {}), ...readVoiceTurnFields(i) };
     }
     // Round 11 (decision 0007 §1.5, §2.1)
     case "order_dish": {

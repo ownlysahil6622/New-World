@@ -79,3 +79,8 @@ after each part.
     ignores Genie's own words). On phones, free browser speech tools can't listen and speak reliably at the same
     time, so interrupting stays a tap ("Tap to interrupt" on the voice bar). Corrections of likely mishearings
     never change a quantity, a price or an address; those are asked, not guessed.
+25. **"Let me look" timing.** Genie's reasoning runs in the page and briefly blocks it, so a 1-second timer can't
+    fire during a search. Instead, "Let me look" (5 wordings each in English and Hinglish, never twice in a row) is
+    said when a wait comes from loading, or when the previous turn took longer than a second. The reply follows
+    after it, and typed chat is unchanged. Not tested: a real mic and speakers, iOS Safari, and real phone timing.
+    Sahil should try these by hand.

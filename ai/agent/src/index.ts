@@ -49,6 +49,7 @@ import { final31, money31 } from "./r31money.ts";
 import { buyWords, clean20 as clean34, moreLike, s33 } from "./r33.ts";
 import { addAsk, otherAddress } from "./r32.ts";
 import { spokenOf as spokenOf34 } from "./common23.ts";
+import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { understand34, voice34 } from "./r34voice.ts";
 import { readAllergies } from "./wishes.ts";
 import { isNotNow as isNotNow34, isThinking as isThinking34 } from "./r31talk.ts";
@@ -381,6 +382,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (inp.type === "text") {
       const u = understand34(inp.text);
       if (u) inp = { ...inp, text: u };
+    }
+    // Part 5 (voice): the app's voice fields (viaVoice, voiceConfidence) and likely mishearings corrected from the
+    // chat state ("council" with a confirm open = cancel; "pe" with a bill open = pay). Never a number or an address.
+    const h35 = heardOf(input.input);
+    const m35 = (state as { m31?: { stage?: string; pending?: unknown } }).m31;
+    const ctx35 = { cards: screenBefore.length > 0, billOpen: !!voice(state).bill, confirmOpen: m35?.stage === "confirm" && !!m35.pending };
+    let fixed35: string | undefined;
+    /** Part 5: this turn was unclear (or a count was asked): no yes is read from it anywhere. */
+    let held35 = false;
+    if (inp.type === "text") {
+      fixed35 = fixHearing35(inp.text, ctx35);
+      if (fixed35) inp = { ...inp, text: fixed35 };
     }
     /** Part 2: "move", "something similar", "aise aur dikhao" read as "show me 3 more" this turn. */
     let moreSaid34 = false;
@@ -829,14 +842,35 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text)) {
       const g0 = performance.now();
       let raw = inp.text.slice(0, 1000);
-      let said = (input.input.type === "text" ? input.input.text : raw).slice(0, 1000);
+      let said = (fixed35 ?? (input.input.type === "text" ? input.input.text : raw)).slice(0, 1000);
       const focusId = input.input.type === "text" ? input.input.focus?.optionId : undefined;
       // Round 31 (B): the spec's situations and the vague ask, before anything reads the words as a yes or a search.
       if (!isInjection(said)) {
         try {
           // Round 32 (decision 0029): stages, shown-dishes memory, thinking and "is it spicy?" (r32.ts), first.
           const billCard = vs.bill?.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) : undefined;
-          p31 = (phoneOnly ? undefined : pre32(ctx, said, { billOpen: !!vs.bill, billCard, focusId, now: now() })) ?? pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
+          // Part 5: a line that can't be read (it trails off, only fillers, or the recogniser was unsure): what was
+          // understood and one either/or question. Never a confirm or an order; the cards stay on screen.
+          const low35 = !!h35.viaVoice && (h35.voiceConfidence ?? 1) < 0.5;
+          const unclear35 = !phoneOnly && !isThinking34(said) && !isNotNow34(said) && (trailsOff35(said, h35) || low35);
+          const count35 = !unclear35 && !phoneOnly ? countAsk35(said, h35, s31(state).lang === "hi") : undefined;
+          if (count35 || unclear35) held35 = true;
+          if (count35) p31 = { reply: { text: count35, spoken: spokenOf34(count35), suggestions: ["For two", "For four"] }, keep: true };
+          else if (unclear35) {
+            // Fillers carry no language ("woh", "umm"): the chat's language stays as it was.
+            const u = unclearReply35(state, said, {
+              turn: s24(state).turn ?? 0,
+              hi: s31(state).lang === "hi",
+              cards: screenBefore.map((c) => ({ name: (c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "") })),
+              confirmOpen: ctx35.confirmOpen || ctx35.billOpen,
+              lowConfidence: low35,
+            });
+            p31 = { reply: { text: u.text, spoken: spokenOf34(u.text), suggestions: u.suggestions }, keep: true };
+            // At a confirm, the question said back asks the same yes ("Shall I place it, or change something?"):
+            // the confirm stays open for the next clear answer (nothing was placed on this turn).
+            if (ctx35.confirmOpen && m35) (m35 as { turn?: number }).turn = s24(state).turn ?? 0;
+          } else clearTurn35(state);
+          if (!p31) p31 = (phoneOnly ? undefined : pre32(ctx, said, { billOpen: !!vs.bill, billCard, focusId, now: now() })) ?? pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
           if (p31?.rewrite) {
             raw = said = p31.rewrite;
             inp = { ...inp, text: raw };
@@ -1891,7 +1925,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       try {
         // A typed line read as a tap ("ek de do", "the second one") is still a typed line: the bill it opens is
         // confirmed in one sentence first (brief 3.1), like any other order said in words.
-        reply = money31(ctx, reply, { said: text25, textTurn: inp.type === "text" || input.input.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
+        reply = money31(ctx, reply, { said: held35 ? "" : text25, textTurn: inp.type === "text" || input.input.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
       } catch (e) {
         askFault("money31", e);
       }

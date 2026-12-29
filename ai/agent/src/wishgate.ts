@@ -679,12 +679,16 @@ function finish(ctx: PlanContext, reply: AgentReply, w: Wishes, checks: Map<stri
     const hi = (ctx.tools.state as { s31?: { lang?: string } }).s31?.lang === "hi";
     (w as { toldDish?: string[] }).toldDish = [...told, ...newKeys].slice(-200);
     w.told = [...new Set([...(w.told ?? []), ...fresh])];
-    const clause = hi ? `(menu se pakka nahi keh sakte ki ${what} nahi hai)` : `(the menu can't confirm no ${what})`;
-    const line = hi ? `Menu mein har ingredient nahi likha, isliye ${what} na hone ki guarantee nahi de sakta.` : `The menu doesn't list every ingredient, so I can't promise no ${what}.`;
-    text = sentences(text) >= 3 ? joinBeforeQuestion(text, clause) : insertBeforeQuestion(text, line);
+    // Part 4: the can't-confirm note is its own short sentence, never a bracket inside another clause.
+    const whatHi = [...fresh].map((x) => INGREDIENT_HI[x] ?? x).join(" ya ");
+    const line = hi ? `Menu se pakka nahi keh sakte ki isme ${whatHi} nahi hai.` : `The menu can't confirm it has no ${what}.`;
+    text = insertBeforeQuestion(text, line);
   }
   return text === r.text ? r : { ...r, text };
 }
+
+/** Ingredient words a Hinglish speaker uses (anything else stays as the menu says it). */
+const INGREDIENT_HI: Record<string, string> = { onion: "pyaaz", garlic: "lahsun", egg: "anda", eggs: "anda", milk: "doodh", ginger: "adrak", potato: "aloo", tomato: "tamatar", cheese: "cheese", sugar: "cheeni", coriander: "dhaniya" };
 
 /** Sentences in a reply ("4.6" and "₹1,030" are not sentence ends). */
 export function sentences(text: string): number {
