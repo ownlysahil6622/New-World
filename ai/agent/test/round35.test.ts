@@ -270,3 +270,48 @@ test("Hinglish food types and moods work like English: 'kuch X dikhao / chahiye 
   const late = await chat(DINNER).say("last time khana thanda aaya tha");
   assert.match(late.text, /complaint|Maaf/i, "a past cold order is still a complaint");
 });
+
+test("Hinglish number words are quantities, checked before any yes: 'do kar do' is 2, never a yes", async () => {
+  const { isAffirm } = await import("../src/state.ts");
+  const { readQty35 } = await import("../src/qty35.ts");
+  for (const s of ["do kar do", "do kardo", "teen chahiye", "do plate", "chaar de do", "paanch dena", "do wale", "dus karo", "ek aur kar do", "do aur"]) {
+    assert.ok(readQty35(s), `${s} is a quantity`);
+    assert.equal(isAffirm(s), false, `${s} is never a yes`);
+  }
+  assert.deepEqual(readQty35("do aur"), { kind: "add", n: 2 });
+  assert.deepEqual(readQty35("ek aur kar do"), { kind: "add", n: 1 });
+  assert.deepEqual(readQty35("dus karo"), { kind: "abs", n: 10 });
+  assert.equal(readQty35("do"), undefined, "a bare 'do' only where the caller allows it");
+  assert.deepEqual(readQty35("do", { bareDo: true }), { kind: "abs", n: 2 });
+  for (const s of ["kar do", "haan kar do", "order kar do", "do it", "ok do it"]) {
+    assert.equal(readQty35(s, { bareDo: true }), undefined, `${s} has no quantity`);
+    assert.ok(isAffirm(s), `${s} stays a yes`);
+  }
+
+  const lineQty = qtyOf;
+  for (const [said, n] of [["do kar do", 2], ["do", 2], ["do wale", 2], ["ek aur kar do", 2], ["do aur", 3], ["teen kar do", 3]] as const) {
+    const { say } = chat(DINNER);
+    await say("kuch sweet dikhao");
+    await say("pehla wala");
+    const r = await say(said);
+    assert.ok(r.act?.kind !== "pay" && !(r.act?.kind === "order" && r.act.pay) && !/UPI se pay|Badhiya/.test(r.text), `${said}: a fresh confirm, not the bill: ${r.text}`);
+    assert.equal(lineQty(r), n, `${said}: quantity ${n}`);
+    assert.match(r.text, /Double Ka Meetha/, `${said}: same dish`);
+    const yes = await say("haan");
+    assert.match(yes.text, /UPI/, `${said}: a yes after the new confirm opens the bill`);
+  }
+  for (const said of ["kar do", "haan kar do", "order kar do", "do it"]) {
+    const { say } = chat(DINNER);
+    await say("kuch sweet dikhao");
+    await say("pehla wala");
+    assert.match((await say(said)).text, /UPI/, `${said} is a yes`);
+  }
+  // With the bill open: "do kar do" closes it and confirms 2 again; nothing is paid.
+  const { say } = chat(DINNER);
+  await say("kuch sweet dikhao");
+  await say("pehla wala");
+  await say("haan");
+  const again = await say("do kar do");
+  assert.equal(lineQty(again), 2, again.text);
+  assert.doesNotMatch(again.text, /request bhej di|approve/i);
+});

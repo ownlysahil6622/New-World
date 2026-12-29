@@ -707,7 +707,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (!cur) return undefined;
       const st = q35.q35;
       const turnNow = s24(state).turn ?? 0;
-      let ask = readQty35(said);
+      let ask = readQty35(said, { bareDo: true });
       // "One more of the same, or a different dish?" answered.
       if (st?.another !== undefined && st.another === turnNow - 1) {
         st.another = undefined;
@@ -743,6 +743,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
      * card on screen it points at (the screen record's order), in that number. A dish named with the count stays that
      * dish alone ("2 kebab" is never a kebab plus biryani card). A card already made for that number is kept.
      */
+    /**
+     * A card already made for N ("Neer Dosa x3", a curry sized for 3): every main line is N. Sides and breads don't
+     * count (a curry with "2 × Butter Naan" is one curry, so "do chahiye" doubles the whole card).
+     */
+    const bakedFor35 = (lines: Array<{ dishId: string; qty: number }>, n: number): boolean => {
+      const mains = lines.filter((l) => {
+        const c = tools.dish(l.dishId)?.course;
+        return c !== "bread" && c !== "side" && c !== "drink" && c !== "rice";
+      });
+      const use = mains.length ? mains : lines;
+      return use.every((l) => l.qty === n);
+    };
     const buyTurn35 = (said: string): AgentReply | undefined => {
       const n = buyQty35(said);
       if (!n) return undefined;
@@ -763,8 +775,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (!q) return undefined;
       const cardUnit = q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty }));
       const unit = named && cardUnit.length > 1 ? [{ dishId: named.dishId, qty: 1 }] : named ? [{ dishId: named.dishId, qty: 1 }] : cardUnit;
-      const portions = cardUnit.reduce((a, l) => a + l.qty, 0);
-      if (!named && (cardUnit[0]!.qty === n || portions === n)) {
+      if (!named && bakedFor35(cardUnit, n)) {
         const r = orderCard(card);
         if (!r.confirmation) return undefined;
         q35.q35 = { restaurantId: q.restaurantId, unit: cardUnit, n: 1 };
@@ -2045,9 +2056,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const q = opt ? state.quotes.get(opt.quoteId) : undefined;
           if (wantN && wantN > 1 && q) {
             const unit = q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty }));
-            const portions = unit.reduce((a, l) => a + l.qty, 0);
             // A card already made for that number ("Neer Dosa x3", sized for 3): kept as it is.
-            const baked = unit[0]!.qty === wantN || portions === wantN;
+            const baked = bakedFor35(unit, wantN);
             const now = reply.confirmation.lines;
             const already = unit.every((u) => now.some((l) => l.dishId === u.dishId && l.qty === u.qty * wantN));
             if (baked) q35.q35 = { restaurantId: q.restaurantId, unit, n: 1 };
@@ -2065,7 +2075,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const w = wishQty35(text25);
           if (w) q35.q35 = { ...(q35.q35 ?? { restaurantId: "", unit: [], n: 1 }), wishN: w };
         }
-        reply = money31(ctx, reply, { said: held35 ? "" : text25, textTurn: inp.type === "text" || input.input.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
+        reply = money31(ctx, reply, { said: held35 || qtyHandled35 ? "" : text25, textTurn: inp.type === "text" || input.input.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
       } catch (e) {
         askFault("money31", e);
       }

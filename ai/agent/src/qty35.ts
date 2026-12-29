@@ -24,13 +24,13 @@ const WORDS: Record<string, number> = {
   three: 3, teen: 3, tin: 3,
   four: 4, char: 4, chaar: 4, chār: 4,
   five: 5, paanch: 5, panch: 5,
-  six: 6, chhe: 6, che: 6, chheh: 6,
+  six: 6, chhe: 6, che: 6, chheh: 6, chhah: 6, chah: 6,
   seven: 7, saat: 7, sat: 7,
   eight: 8, aath: 8, ath: 8,
   nine: 9, nau: 9,
-  ten: 10, das: 10,
+  ten: 10, das: 10, dus: 10,
 };
-const N = String.raw`(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|tin|char|chaar|paanch|panch|chhe|che|saat|aath|nau|das|a couple(?: of)?|couple|a pair of)`;
+const N = String.raw`(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|tin|char|chaar|paanch|panch|chhe|chheh|chhah|che|saat|aath|nau|das|dus|a couple(?: of)?|couple|a pair of)`;
 const num = (w: string): number | undefined => {
   const t = w.trim().toLowerCase();
   if (/^\d{1,2}$/.test(t)) return +t;
@@ -55,7 +55,7 @@ export function plainQty(raw: string): string {
 const PEOPLE = new RegExp(String.raw`(?:^|\b)(?:for ${N}(?: (?:people|persons?|of us|log|logon))?$|for ${N} (?:people|persons?|of us)\b|${N} (?:log|logon|logo|people|persons?)\b|hum ${N}\b|${N} of us\b)`);
 
 /** A quantity said on its own (at the confirm, the bill or a pick). Undefined when the line is something else. */
-export function readQty35(raw: string): QtyAsk | undefined {
+export function readQty35(raw: string, o: { bareDo?: boolean } = {}): QtyAsk | undefined {
   const t = plainQty(raw);
   if (!t) return undefined;
   const pm = PEOPLE.exec(t);
@@ -67,6 +67,12 @@ export function readQty35(raw: string): QtyAsk | undefined {
   if (/^(?:make it |make that |make them )?double(?: it| that| them| the order| order| kar do| karo)?$|^(?:isko |ise )?do ?guna(?: kar do| karo| kardo)?$|^twice as much$/.test(t)) return { kind: "times", n: 2 };
   // +1: "one more", "ek aur", "add one more of those", "one more of the same"
   if (/^(?:add )?(?:one|1|ek) more(?: of (?:those|these|them|it|that|the same|same))?(?: one)?(?: plate)?$|^(?:ek|1) aur(?: (?:de do|dedo|dena|chahiye|kar do|karo|add karo|add kar do|plate|wala|same wala))*$|^same (?:wala )?ek aur$|^(?:add )?one more of the same$/.test(t)) return { kind: "add", n: 1 };
+  // +N: "do aur", "teen aur de do", "two more", "2 more of those" (Steve: "do aur" is +2).
+  const more = new RegExp(String.raw`^(?:add )?${N} (?:more|aur)(?: (?:of (?:those|these|them|it|that|the same|same)|one|ones|plates?|de do|dedo|dena|chahiye|kar do|karo|kardo|add karo|add kar do|wala|wale|same wala))*$`).exec(t);
+  if (more) {
+    const n = num(more[1]!);
+    if (ok(n)) return { kind: "add", n };
+  }
   // "another one": asked after the bill opens (the caller decides).
   if (/^(?:add )?another(?: one)?$|^ek aur wala$/.test(t)) return { kind: "another" };
   // =1: "just one", "only one", "sirf ek", "bas ek", "make it just one", "ek hi kar do"
@@ -84,15 +90,18 @@ export function readQty35(raw: string): QtyAsk | undefined {
     new RegExp(String.raw`^(?:make it|make that|make them|change it to|change to|change the quantity to|set it to|quantity|qty|quantity to|qty to|the quantity to)(?: to)? ${N}(?: (?:plates?|of (?:those|these|them|it|that)|kar do|karo|kardo|kar dijiye|please))*$`),
     new RegExp(String.raw`^(?:quantity |qty )?${N} (?:plates?|portions?|servings?|packs?)(?: (?:kar do|karo|kardo|kar dijiye|de do|dedo|chahiye|dena|of (?:those|these|them|it|that)))*$`),
     new RegExp(String.raw`^${N} of (?:those|these|them|it|that|the same)$`),
-    new RegExp(String.raw`^(?:quantity |qty )?${N} (?:kar do|karo|kardo|kar dijiye|chahiye|chahiye the|de do|dedo|dena|order karo|order kar do)$`),
+    new RegExp(String.raw`^(?:quantity |qty )?${N} (?:kar do|karo|kardo|krdo|kar dijiye|chahiye|chahiye the|de do|dedo|dena|order karo|order kar do)$`),
+    // "do wale", "teen wala kar do": the count of what is on screen.
+    new RegExp(String.raw`^${N} (?:wala|wale|wali)(?: (?:kar do|karo|kardo|de do|dedo|dena|chahiye|please))*$`),
     new RegExp(String.raw`^(?:i want |i need |i ll take |ill take |get me |give me )?${N}(?: of them| of those)?$`),
   ];
   for (const p of pats) {
     const m = p.exec(t);
     if (!m) continue;
     const n = num(m[1]!);
-    // "do kar do" is 2; a bare "do" alone is a verb, never read.
-    if (ok(n) && !(t === "do")) return { kind: "abs", n };
+    // "do kar do" is 2. A bare "do" is read only where the caller says a quantity can be meant (at a confirm or an
+    // open bill, where it only re-confirms with 2 and never places anything).
+    if (ok(n) && (t !== "do" || o.bareDo)) return { kind: "abs", n };
   }
   return undefined;
 }
@@ -142,3 +151,9 @@ const NOT_FOOD = /\b(?:se|star|stars|rating|rated|upar|above|below|under|over|ta
 export const SAME35 = /^(?:yes|yeah|yep|haan|han|ha|ji|ok|okay|sure|same|the same|same one|same wala|same hi|wahi|wahi wala|of the same|more of the same|one more of the same|same dish)(?:\b.*)?$/i;
 /** "A different dish": back to choosing. */
 export const OTHER35 = /\b(?:different|another dish|something else|kuch alag|kuch aur|doosra|dusra|alag)\b/i;
+
+/** Round 35: a quantity sentence ("do kar do", "teen chahiye", "do aur", "2 plates"), never a yes. People are not one. */
+export function saysQty35(raw: string): boolean {
+  const q = readQty35(raw);
+  return !!q && q.kind !== "people" && q.kind !== "another";
+}

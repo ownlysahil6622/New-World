@@ -1,6 +1,7 @@
 // Round 24 (decision 0019): the conversation's state in one place. Owner: Liang.
 // The pick on screen and the last offer we made live here, and the existing routing reads them. In code, ₹0,
 // every mode. Nothing here pays: a "yes" opens the bill (decision 0014), and only a typed PIN pays.
+import { saysQty35 } from "./qty35.ts";
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { ConversationState, GuardedTools } from "./guard.ts";
 import { words20 } from "./ask20.ts";
@@ -86,6 +87,8 @@ export function isAffirm(raw: string): boolean {
   // Laughter is not a yes: "ha ha", "hahaha", "haha ok" ("ha" alone, "ha bhai", "ha thik" are).
   if (/\bha(?:[\s,.!-]+ha)+\b|\b(?:ha){2,}h?\b/i.test(raw) || /\b(?:ha){2,}h?\b/.test(t)) return false;
   if (NOT_YES.test(t) || !YES_CORE.test(t)) return false;
+  // Round 35: a number word with "kar do" / "chahiye" / "de do" is a quantity ("do kar do" is 2), never a yes.
+  if (saysQty35(raw)) return false;
   return t.split(" ").every((w) => YES_WORDS.has(w));
 }
 

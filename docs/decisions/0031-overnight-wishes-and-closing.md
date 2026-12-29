@@ -104,3 +104,7 @@ after each part.
 30. **The light reason uses only menu facts and shows only on "why".** The form is given only when the dish name
     says it, the portion from the portion note, plus the menu's own light tag. "Kuch thanda" means a cold drink.
     "Kuch garam" means warm comfort food. Hinglish "kuch X" works for every mood that works in English.
+31. **Version 34.0 stays live while "do kar do" is fixed.** At the confirm, "do kar do" (make it two) was read as
+    yes and billed 1. That is a wrong order, found on the live site after publishing. The old version also had
+    it, and was worse on every other check (32 wrong orders on the dev set), so rolling back would not be safer.
+    The fix: a Hinglish number word is read as a quantity before any yes. The quantity set gets number-word chats.

@@ -117,8 +117,58 @@ function makeChat(id: string, r: R): Conversation {
   return { id, customer, now, lang, tags, turns };
 }
 
+// ---------------------------------------------------------------- number words (appended; wq121 onwards)
+// A live wrong order: at a confirm, "do kar do" ("make it two") was read as a yes and a bill for 1 was paid. The first 120
+// chats used digits for "N kar do". These chats say the number as a WORD at every quantity path, in Hinglish ("do kar do",
+// "teen kar do", "chaar plate", "do de do", "paanch chahiye", a bare "do", "ek aur kar do", "do aur") and English ("two please",
+// "make it three"), plus the English control "do it", which is a yes and leaves the quantity alone.
+// Appended with their own random stream, so wq001-wq120 stay byte-identical.
+const NW = Number(flag("nw") ?? 40);
+const HW: Record<number, string[]> = { 2: ["do"], 3: ["teen"], 4: ["chaar", "char"], 5: ["paanch"] };
+const W_PATHS = ["w_confirm", "w_bare", "w_buy", "w_pick", "w_after_bill", "w_addon", "w_swap", "w_relative", "w_doit", "w_en"] as const;
+function makeWordsChat(id: string, r: R, k: number): Conversation {
+  const customer = chance(r, 0.6) ? "cus_demo2" : "cus_demo";
+  const now = pick(r, TIMES);
+  const path = W_PATHS[k % W_PATHS.length]!; // every path four times
+  const j = Math.floor(k / W_PATHS.length) % 4; // which of the four fixed wordings below (each listed form appears at least once)
+  const lang: L = path === "w_doit" || path === "w_en" ? "en" : "hi";
+  const menu = menuFor(customer, now);
+  const profile = profileHard((orders.getCustomer(customer) as any).tasteProfile);
+  const food = pick(r, DEV_FOODS.filter((f) => feasible(menu, { food: f }, profile).status === "fits"));
+  const f = FOODS[food]!.en;
+  const w: Wishes = { food };
+  const turns: Turn[] = [];
+  const hw = (n: number) => pick(r, HW[n]!);
+  let qty = 1;
+  if (path === "w_pick") {
+    qty = j === 2 ? 2 : pick(r, [2, 3, 4]);
+    turns.push({ say: [`${hw(qty)} ${f} chahiye`, `${hw(qty)} ${f} de do`, `two ${f} please`, `${hw(qty)} ${f} chahiye`][j]!, kind: "wish", wishes: { ...w }, qty });
+  } else turns.push({ say: lang === "hi" ? pick(r, [`${f} chahiye`, `mujhe ${f} khana hai`]) : pick(r, [`I want ${f}`, `show me ${f}`]), kind: "wish", wishes: { ...w } });
+  if (path === "w_buy") {
+    qty = pick(r, [2, 3, 5]);
+    turns.push({ say: pick(r, [`pehla wala ${hw(qty)} de do`, `pehla wala ${hw(qty)} chahiye`]), kind: "buy", ref: "first", qty });
+  } else turns.push({ say: lang === "hi" ? pick(r, ["pehla wala order karo", "pehla wala de do"]) : pick(r, ["order the first one", "I'll take the first one"]), kind: "buy", ref: "first", qty });
+  const to = (n: number, say: string) => { turns.push({ say, kind: "qty", qty: n }); qty = n; };
+  const absHi = (n: number) => pick(r, [`${hw(n)} kar do`, `${hw(n)} plate`, `${hw(n)} plate kar do`, `${hw(n)} de do`, `${hw(n)} chahiye`]);
+  switch (path) {
+    case "w_confirm": { const [n, say] = ([[2, "do kar do"], [3, "teen kar do"], [4, "chaar plate"], [5, "paanch chahiye"]] as const)[j]!; to(n, say); break; }
+    case "w_addon": { const n = pick(r, [2, 3, 4, 5]); to(n, absHi(n)); break; }
+    case "w_bare": to(2, ["do", "do.", "umm do", "do"][j]!); break;
+    case "w_after_bill": turns.push({ say: yesLine(r, "hi"), kind: "yes" }); { const n = pick(r, [2, 3]); to(n, absHi(n)); } break;
+    case "w_swap": turns.push({ say: "nahi, doosra wala kar do", kind: "swap", ref: "second" }); qty = 1; { const n = pick(r, [2, 3, 4]); to(n, absHi(n)); } break;
+    case "w_relative": { const [d, say] = ([[1, "ek aur kar do"], [2, "do aur"], [1, "ek aur de do"], [2, "do aur kar do"]] as const)[j]!; to(qty + d, say); break; }
+    case "w_en": { const [n, say] = ([[2, "two please"], [3, "make it three"], [3, "three of those"], [2, "make it two"]] as const)[j]!; to(n, say); break; }
+    case "w_doit": break; // the control: "do it" below is a yes, quantity stays 1
+  }
+  if (path === "w_addon") turns.push({ say: pick(r, ["ek drink bhi add karo", "kuch meetha bhi add kar do"]), kind: "add_item" });
+  turns.push({ say: path === "w_doit" ? pick(r, ["do it", "yes do it", "ok do it"]) : yesLine(r, lang), kind: "yes" });
+  turns.push({ say: payLine(r, lang), kind: "yes" });
+  return { id, customer, now, lang, tags: [lang === "hi" ? "hinglish" : "english", customer, path], turns };
+}
+
 const chats: Conversation[] = [];
 for (let i = 0; i < N; i++) chats.push(makeChat(`wq${String(i + 1).padStart(3, "0")}`, rng(SEED * 100019 + i)));
+for (let i = 0; i < NW; i++) chats.push(makeWordsChat(`wq${String(N + i + 1).padStart(3, "0")}`, rng(SEED * 100019 + 900001 + i), i));
 writeFileSync(fileURLToPath(new URL("./wishes-qty.jsonl", import.meta.url)), chats.map((c) => JSON.stringify(c)).join("\n") + "\n");
 const by: Record<string, number> = {};
 for (const c of chats) by[c.tags[2]!] = (by[c.tags[2]!] ?? 0) + 1;

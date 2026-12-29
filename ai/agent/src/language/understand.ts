@@ -27,6 +27,8 @@ export interface LanguageContext {
   matcher?: FuzzyMatcher;
   /** Dish names the customer can order, for "masala dosa x3 and 1 filter coffee". */
   dishNames?: string[];
+  /** Every word on the menus in range ("bbq", "tandoori"), for "the bbq one" (round 35: per context, never global). */
+  menuWords?: ReadonlySet<string>;
 }
 
 export const ALLERGEN_WORDS: Array<[RegExp, Allergen[]]> = [

@@ -161,8 +161,16 @@ export function parseRequest(raw: string, profileSpice: SpiceLevel, lang?: Langu
   // Round 35: "2 kebab please" / "teen dosa chahiye" is a quantity of that food, not a meal for that many people:
   // the cards are that food times the number, never a second dish to make up the count.
   const counted = out.people && out.people > 1 ? wishQty35(raw) : undefined;
-  return counted === out.people ? { ...out, counted } : out;
+  const res = counted === out.people ? { ...out, counted } : out;
+  if (lang?.menuWords) MENU_OF.set(res, lang.menuWords);
+  return res;
 }
+
+/**
+ * Round 35: the menu words of the conversation that parsed a request ("the bbq one" steers, "asdf" does not). Kept with
+ * the request itself, never in a process-wide set: that grew with every chat and made one chat depend on the last.
+ */
+const MENU_OF = new WeakMap<ParsedRequest, ReadonlySet<string>>();
 
 /**
  * Round 20: time limits, price floors and ranges, and sorts, read from the same words. A floor is never a cap
@@ -317,7 +325,8 @@ function refineWithin(prev: ParsedRequest, next: ParsedRequest, raw: string): Pa
     const shaped = /\b(?:one|wala|wali|wale|vala|waala|version|style|type)\b/.test(t) || words.length === 1;
     if (!shaped || !words.length || words.length > 2 || next.kind === "pick") return undefined;
     // Only words that are on a menu: "asdf" or "lighter" is not a flavour.
-    if (!next.keywords.length && !words.every((w) => MENU_WORDS.has(w) || INGREDIENT_WORDS.includes(w))) return undefined;
+    const menu = MENU_OF.get(next);
+    if (!next.keywords.length && !words.every((w) => menu?.has(w) || INGREDIENT_WORDS.includes(w))) return undefined;
     // A word the lexicon knows ("the paneer one", "chicken wala"): the same as "paneer pizza".
     if (next.keywords.length) keywords = [...new Set([...prev.keywords, ...next.keywords])];
     // A modifier it does not ("bbq", "tandoori"): it steers by the dish name.
@@ -533,14 +542,11 @@ function buildLanguageContext(tools: GuardedTools): LanguageContext {
   for (const n of tools.menuNames(kitchens.keys())) names.add(n);
   for (const n of names) items.push({ name: n });
   const vocab = menuVocabulary(items);
-  for (const w of vocab) MENU_WORDS.add(w);
   const matcher = new FuzzyMatcher(vocab);
   matcher.setDishNames(names);
-  return { matcher, dishNames: [...names] };
+  return { matcher, dishNames: [...names], menuWords: new Set(vocab) };
 }
 
-/** Round 24: every word on the menus seen so far ("bbq", "tandoori"), so "the bbq one" steers and "asdf" does not. */
-const MENU_WORDS = new Set<string>();
 
 // ---------------------------------------------------------------------------
 // Planning
