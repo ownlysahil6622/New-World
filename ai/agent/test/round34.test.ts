@@ -423,6 +423,8 @@ test("Part 4.8: in a Hinglish chat every reply sentence is Hinglish, or only a d
       assert.deepEqual(englishSentences34(r.text, seen), [], `${line} => ${r.text}`);
       assert.doesNotMatch(r.text, /\((?:menu se pakka|the menu can't)/i, r.text);
       assert.ok(sents(r.text) <= 3 && qn(r.text) <= 1, r.text);
+      // Exactly one question with cards on screen: a can't-confirm note never pushes the question out.
+      if (r.options?.length && !r.wait) assert.equal(qn(r.text), 1, r.text);
     }
   }
 });

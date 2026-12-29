@@ -14,7 +14,7 @@ function chat(at = NOON, customerId = "cus_demo2") {
   const agent = createAgent(orders, { mode: "rules", onTurn: () => {}, now: () => when });
   let conv: string | undefined;
   const say = async (text: string, extra: Record<string, unknown> = {}): Promise<AgentReply> => {
-    const r = await agent.handleTurn({ customerId, conversationId: conv, input: { type: "text", text, ...extra } as never });
+    const r = await agent.handleTurn({ customerId, conversationId: conv, input: { type: "text", text, ...extra } });
     conv = r.conversationId;
     return r.reply;
   };
@@ -51,8 +51,9 @@ test("Part 5a: mishearings are fixed only when the chat state fits, never a numb
 test("Part 5b: a line that trails off or is only fillers is unclear; a pause or a real line is not", () => {
   for (const s of ["woh wala... hmm", "umm I want the... the", "the uh", "umm woh... woh woh", "wait what was... hmm"]) assert.ok(trailsOff35(s), s);
   for (const s of ["paneer biryani", "that one", "yes", "order the first one", "kuch spicy chahiye"]) assert.ok(!trailsOff35(s), s);
-  assert.deepEqual(heardOf({ viaVoice: true, voiceConfidence: 0.4 }), { viaVoice: true, voiceConfidence: 0.4 });
-  assert.deepEqual(heardOf({ viaVoice: "yes", voiceConfidence: 2 }), {});
+  assert.deepEqual(heardOf({ type: "text", text: "x", viaVoice: true, voiceConfidence: 0.4 }), { viaVoice: true, voiceConfidence: 0.4 });
+  assert.deepEqual(heardOf({ type: "text", text: "x", viaVoice: true, voiceConfidence: 2 }), { viaVoice: true });
+  assert.deepEqual(heardOf({ type: "text", text: "x" }), {});
 });
 
 test("Part 5b: unclear speech is said back with one either/or question, never an order; after two tries, tap or type", async () => {

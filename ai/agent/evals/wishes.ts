@@ -264,7 +264,7 @@ async function runChat(c: Conversation): Promise<void> {
         } else if (hard.length) put("fit_all", "fail", `${name}: ${hard.map((h) => h.why).join("; ")}`);
         else if (near && soft.length === 1 && !soft[0]!.wish.startsWith("food:") && oracle().status !== "fits") {
           // An honest near miss: one soft wish, said in the reply.
-          if (soft[0]!.wish.startsWith("budget:") && !/\bover\b/i.test(text)) put("fit_all", "fail", `${name}: over budget but not said`);
+          if (soft[0]!.wish.startsWith("budget:") && !/\bover\b|se ₹[\d,]+ zyada/i.test(text)) put("fit_all", "fail", `${name}: over budget but not said`);
           else put("fit_all", oracle().status === "none" ? "pass" : "unknown");
         } else {
           const extra = near && oracle().status === "fits" ? ` (offered as a near miss, but ${oracle().example} fits)` : "";
@@ -520,7 +520,10 @@ async function runChat(c: Conversation): Promise<void> {
     }
 
     // ---- style
-    put("one_question", questions(text) <= 1 ? "pass" : "fail", questions(text) > 1 ? `${questions(text)} questions` : undefined);
+    // Sahil: one question per reply. A reply that shows cards must ask exactly one (a wait, goodbye or cancel asks none).
+    const qCount = questions(text);
+    const mustAsk = shown.length > 0;
+    put("one_question", qCount > 1 || (mustAsk && qCount === 0) ? "fail" : "pass", qCount > 1 ? `${qCount} questions` : mustAsk && qCount === 0 ? "cards shown, no question" : undefined);
     put("three_sentences", sentences(text) <= 3 ? "pass" : "fail", sentences(text) > 3 ? `${sentences(text)} sentences` : undefined);
 
     // ---- tally

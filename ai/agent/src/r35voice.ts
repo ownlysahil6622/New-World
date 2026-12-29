@@ -15,6 +15,7 @@
 //   voiceConfidence: 0..1   how sure the recogniser was
 // They only loosen how fillers and fragments are read and when to ask again. They never skip a confirm.
 
+import type { ChatInput } from "@newworld/orders/types";
 import { clean20 } from "./ask20.ts";
 import { word } from "./r32words.ts";
 
@@ -32,11 +33,10 @@ export interface Ctx35 {
   confirmOpen: boolean;
 }
 
-/** The two voice fields, read safely off a text input (anything malformed is ignored). */
-export function heardOf(input: unknown): Heard35 {
-  const i = (input ?? {}) as Record<string, unknown>;
-  if (i.viaVoice !== true) return {};
-  const c = i.voiceConfidence;
+/** The two voice fields of a text input (declared on ChatInput), kept only when well-formed. */
+export function heardOf(input: ChatInput): Heard35 {
+  if (input.type !== "text" || input.viaVoice !== true) return {};
+  const c = input.voiceConfidence;
   return { viaVoice: true, ...(typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 1 ? { voiceConfidence: c } : {}) };
 }
 
@@ -62,6 +62,7 @@ export function fixHearing35(raw: string, ctx: Ctx35): string | undefined {
   sub(/\brise (bowl|box|plate)\b/gi, "rice $1");
   sub(/\b(paneer|chicken|fish|soya|mushroom) ticker\b/gi, "$1 tikka");
   sub(/\bidly\b/gi, "idli");
+  sub(/\b(?:noodels|nudels|noodel|nudles)\b/gi, "noodles");
   // "Veg": only as a diet word, never "potato wedges".
   if (!/\bwedges\b|\bpotato\b/i.test(t)) sub(/\b(?:wedge|badge)\b(?=$|[ ,.!?]+(?:only|food|please|pls|hi|wala|dishes|option|options|biryani|burger|pizza|thali|roll|momos|noodles|fried|meal|khana|chahiye)\b|[ ,.!?]*$)/gi, "veg");
   // Ordering words, after cards: "auto it" / "odor the first one" = order.

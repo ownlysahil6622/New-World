@@ -142,24 +142,35 @@ export function voice34(state: object, reply: AgentReply, o: Voice34Opts): Agent
   if (o.hi) xs = xs.map(hinglish34);
 
   // Still over three: a short acknowledgement joins the next sentence ("Vegan it is: try the …").
-  if (count34(xs.join(" ")) > 3 && xs.length >= 2 && !/\?$/.test(xs[1]!)) {
+  const joinAck = (): boolean => {
+    if (xs.length < 2 || /\?$/.test(xs[1]!)) return false;
     const ack = /^(?!Here\b|That\b|It\b)[^.?]{1,40}(?:it is|then|sure|, then|, toh|theek hai|zaroor)\.$/.test(xs[0]!) && !NEWS.test(xs[1]!);
     // A short opener ("Here are three more.", "Teen aur dekhiye.") joins too, unless the next sentence is news.
     const opener = MORE_OPENER.test(xs[0]!) && !NEWS_START.test(xs[1]!);
-    if (ack || opener) {
-      const head = noStop(xs[0]!);
-      // "…, toh" + "Mera pick: …" reads "…, toh mera pick: …" (never two colons).
-      xs.splice(0, 2, /:/.test(xs[1]!) || /, toh$/.test(head) ? `${head} ${lower1(xs[1]!)}` : `${head}: ${lower1(xs[1]!)}`);
-    }
-  }
+    if (!ack && !opener) return false;
+    const head = noStop(xs[0]!);
+    // "…, toh" + "Mera pick: …" reads "…, toh mera pick: …" (never two colons).
+    xs.splice(0, 2, /:/.test(xs[1]!) || /, toh$/.test(head) ? `${head} ${lower1(xs[1]!)}` : `${head}: ${lower1(xs[1]!)}`);
+    return true;
+  };
+  if (count34(xs.join(" ")) > 3) joinAck();
   // Still over three: a reason-only middle sentence goes (the card shows it); news stays.
   if (count34(xs.join(" ")) > 3) {
     const drop = xs.findIndex((x, i) => i > 0 && i < xs.length - 1 && REASON_ONLY.test(x));
     if (drop > 0) xs.splice(drop, 1);
   }
 
-
-  if (wantsCloser && count34(xs.join(" ")) < 3) xs.push(word(state, "after", o.hi));
+  // Exactly one question (Sahil's rule): the closer fits in three sentences, or the acknowledgement folds into the
+  // pick to make room, or the last sentence ends as the question ("…pyaaz nahi hai, chalega?"). No note is cut.
+  if (wantsCloser) {
+    const n = count34(xs.join(" "));
+    const last = xs.length - 1;
+    if (n < 3) xs.push(word(state, "after", o.hi));
+    // Exactly three: a closing note ("The menu can't confirm…", "Menu se pakka nahi…") ends as the question;
+    // otherwise the acknowledgement folds into the pick to make room. Longer answers are left as they are.
+    else if (n === 3 && NOTE_END.test(xs[last]!)) xs[last] = `${noStop(xs[last]!)}, ${o.hi ? "chalega" : "is that okay"}?`;
+    else if (n === 3 && joinAck()) xs.push(word(state, "after", o.hi));
+  }
 
   text = xs.join(" ").replace(/\s+/g, " ").trim();
   if (text === reply.text) return reply;
@@ -168,6 +179,8 @@ export function voice34(state: object, reply: AgentReply, o: Voice34Opts): Agent
 
 // News keeps its own sentence (a closest, a miss, a closed kitchen, a limit said back).
 const NEWS = /^(?:Nothing|No |None|Only|Every|I can't|I couldn't|Sorry)|\b(?:closest|over your|under your|can't|cannot|couldn't|isn't|doesn't|closed|opens|later than)\b/;
+// A closing note that can end as the question.
+const NOTE_END = /^(?:The menu can't confirm it has no .+|Menu se pakka nahi keh sakte ki isme .+ nahi hai)\.$/;
 // The "more" pool's openers (Jony), in both languages: these join the pick that follows.
 const MORE_OPENER = /^(?:Here are \w+ more|Here's another \w+|\w+ more(?: for you)?|A few more options|\w+ aur dekhiye|Yeh rahe \w+ aur|Kuch aur options|\w+ naye|Aur \w+ yeh rahe)\.$/i;
 const NEWS_START = /^(?:Nothing|No |None|Only|Every|I can't|I couldn't|Sorry)/;
@@ -266,6 +279,17 @@ function hinglishMore34(x: string): string {
     .replace(/^For (\d+): (\d+|one) ([\w-]+) (\w+?)s?, (?:each|it) feeds about (\d+)\./, (_m, n: string, k: string, sz: string, f: string, e: string) => `${n} logon ke liye: ${k === "one" ? "ek" : k} ${sz} ${f}, har ek mein lagbhag ${e} log.`)
     .replace(/^Which matters more, rating or price\?$/, "Rating zyada zaroori hai ya price?")
     .replace(/^Your bill for the (.+) is open\.$/, "$1 ka bill khula hai.")
+    // "Nothing fits" and "that's everything" (the bench reads the Hinglish claims like the English ones).
+    .replace(new RegExp(`^Nothing fits under (${P})(?: in total)? near you right now; the closest is (.+?) at ([^,]+), (${P}) in total, (${P}) over your (${P})\\.$`), "$1 ke andar abhi kuch nahi hai; sabse paas $3 ka $2 hai, total $4, aapke $6 se $5 zyada.")
+    .replace(new RegExp(`^No (.+?) under (${P})(?: in total)? near you right now; the closest is (.+?) at ([^,]+), (${P}) in total, (${P}) over your (${P})\\.$`), "$2 ke andar abhi koi $1 nahi hai; sabse paas $4 ka $3 hai, total $5, aapke $7 se $6 zyada.")
+    .replace(new RegExp(`^Nothing fits (.+?), under (${P}); without the (${P}) limit, there's (.+?) from ([^,]+), (${P}) in total, (${P}) over your (${P})\\.$`), "$2 ke andar $1 abhi kuch nahi hai; limit hata dein toh $5 ka $4 hai, total $6, aapke $8 se $7 zyada.")
+    .replace(new RegExp(`^Nothing rated (\\d(?:\\.\\d)?) or more comes in under (${P}) right now\\.$`), "$2 ke andar $1+ rating wala abhi kuch nahi hai.")
+    .replace(new RegExp(`^There's the (.+?), rated (\\d(?:\\.\\d)?) at (${P}) in total, or the (.+?), rated (\\d(?:\\.\\d)?) at (${P})\\.`), "$1 hai, rating $2, total $3, ya $4, rating $5, $6.")
+    .replace(new RegExp(`^Or, under (${P})(?: in total)?: the (.+?) from ([^,]+), (${P}) in total, without (.+)\\.$`), "Ya, $1 ke andar: $3 ka $2, total $4, bina $5 ke.")
+    .replace(/^The (.+?), or the (.+?)\?$/, "$1, ya $2?")
+    .replace(/^Only (.+?) has (.+?) open near you right now, so these are all theirs\.$/, "Abhi aas-paas sirf $1 ke $2 khule hain, isliye yeh sab unke hain.")
+    .replace(/^(.+?) has no drinks, and I couldn't find a nearby kitchen with both\.$/, "$1 mein drinks nahi hain, aur aas-paas dono wala koi kitchen nahi mila.")
+    .replace(new RegExp(`: under (${P}) in total at (${P})`), ": $1 ke andar, total $2")
     .replace(/^Say "pay" to pay with UPI, or tell me what to change\.$/, "UPI se pay karne ke liye \"pay\" boliye, ya bataiye kya badalna hai.")
     .replace(/^That's already no spice\.$/, "Yeh pehle se bina spice ka hai.")
     .replace(/^In its place: the (.+?) from (.+)\.$/, "Uski jagah: $2 ka $1.");
