@@ -103,3 +103,89 @@ test("Part 5: Hinglish unclear speech gets a Hinglish either/or question", async
   assert.match(r.text, /kaunsa|inmein|ya /i, r.text);
   assert.ok(!acted(r) && qn(r.text) === 1, r.text);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Round 35 (quantity): one reader at every step. The same dish, kitchen and size; every change confirms the new total.
+import { buyQty35, readQty35, wishQty35 } from "../src/qty35.ts";
+
+const qtyOf = (r: AgentReply) => (r as { confirm?: { qty: number } }).confirm?.qty;
+
+test("Quantity reader: absolute, relative, people and dish-name counts", () => {
+  const abs = (s: string) => { const q = readQty35(s); return q?.kind === "abs" ? q.n : undefined; };
+  for (const [s, n] of [["make it 3", 3], ["3 kar do", 3], ["3 of those", 3], ["teen chahiye", 3], ["do plate kar do", 2], ["teen plate kar do", 3], ["change it to 3", 3], ["quantity 3", 3], ["just one", 1], ["only one please", 1], ["sirf ek", 1], ["ek hi kar do", 1], ["make it just one", 1]] as const) assert.equal(abs(s), n, s);
+  assert.deepEqual(readQty35("one more"), { kind: "add", n: 1 });
+  assert.deepEqual(readQty35("ek aur"), { kind: "add", n: 1 });
+  assert.deepEqual(readQty35("add one more of those"), { kind: "add", n: 1 });
+  assert.deepEqual(readQty35("double it"), { kind: "times", n: 2 });
+  assert.deepEqual(readQty35("do guna kar do"), { kind: "times", n: 2 });
+  assert.deepEqual(readQty35("another one"), { kind: "another" });
+  for (const s of ["for 3", "3 logon ke liye", "hum 3 log hain", "it's for 2 people"]) assert.equal(readQty35(s)?.kind, "people", s);
+  assert.equal(readQty35("yes"), undefined);
+  assert.equal(buyQty35("order 2 of the first one"), 2);
+  assert.equal(buyQty35("pehla wala teen de do"), 3);
+  assert.equal(buyQty35("order a couple of Jain Hakka Noodles"), 2);
+  assert.equal(buyQty35("order Chicken 65"), undefined, "a number in a dish name is never a quantity");
+  assert.equal(buyQty35("order the Corn and Cheese Jhol Momos (6 pcs)"), undefined, "a count in brackets is never a quantity");
+  assert.equal(wishQty35("2 kebab please"), 2);
+  assert.equal(wishQty35("3 logon ke liye"), undefined);
+});
+
+test("Quantity at the confirm: 'make it 3', 'only one', 'one more', 'double it' keep the same dish and kitchen", async () => {
+  const { say } = chat();
+  await say("momos");
+  const c1 = await say("order the first one");
+  assert.ok(c1.confirm, c1.text);
+  const dish = /^(?:One|Ek) (.+?),/.exec(c1.text)?.[1] ?? "";
+  const c3 = await say("make it 3");
+  assert.equal(qtyOf(c3), 3, c3.text);
+  assert.ok(c3.text.includes(dish.replace(/s$/, "")), c3.text);
+  const one = await say("only one please");
+  assert.equal(qtyOf(one), 1, one.text);
+  const two = await say("one more");
+  assert.equal(qtyOf(two), 2, two.text);
+  const four = await say("double it");
+  assert.equal(qtyOf(four), 4, four.text);
+  assert.match(four.text, /₹[\d,]+/);
+});
+
+test("Quantity on a two-dish card doubles the whole card, said in the confirm", async () => {
+  const { say } = chat();
+  await say("paneer curry with naan");
+  const c1 = await say("order the first one");
+  assert.ok(c1.confirm, c1.text);
+  const two = await say("one more");
+  assert.match(two.text, /^So that's two .+ and two .+ for ₹/, two.text);
+});
+
+test("After the bill opens: a quantity change closes it and confirms again; 'another one' is asked, never guessed", async () => {
+  const { say } = chat();
+  await say("thali");
+  await say("I'll take the first one");
+  const bill = await say("yes");
+  assert.ok(bill.act || /UPI/.test(bill.text), bill.text);
+  const ask = await say("another one");
+  assert.match(ask.text, /One more of the same, or a different dish\?/, ask.text);
+  assert.ok(!ask.act && !ask.confirm);
+  const same = await say("same one");
+  assert.equal(qtyOf(same), 2, same.text);
+  const paid = await say("yes");
+  assert.match(paid.text, /UPI/, paid.text);
+});
+
+test("Quantity in the buy: 'order 2 of the first one' is the first card on screen, times two", async () => {
+  const { say } = chat();
+  const list = await say("I want soup");
+  const first = list.options![0]!;
+  const r = await say("order 2 of the first one");
+  assert.equal(qtyOf(r), 2, r.text);
+  assert.ok(r.text.includes(first.dishes[0]!.name.replace(/\s*\(.*$/, "")), r.text);
+});
+
+test("'2 kebab please' is two kebabs, never a kebab plus another dish", async () => {
+  const { say } = chat();
+  const r = await say("2 kebab please");
+  assert.ok(r.options?.length);
+  assert.equal(r.options![0]!.dishes.length, 1, r.options![0]!.dishes.map((d) => d.name).join(" + "));
+  const c = await say("order the first one");
+  assert.equal(qtyOf(c), 2, c.text);
+});

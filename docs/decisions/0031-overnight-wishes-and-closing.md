@@ -94,3 +94,7 @@ after each part.
     misread. Every change of quantity after the bill opens needs a fresh confirm before payment. "Another one" after
     the bill opens is asked ("One more of the same, or a different dish?"), never guessed, and never changes the
     dish quietly. "2 kebab" must never become a kebab-plus-biryani card.
+28. **Quantity rules.** A food named with a count ("2 kebab please") is one card of that dish times 2, with no
+    bread or rice added. "Another one" before the bill opens is +1 of the same dish; after it opens, Genie asks. A
+    number of 2 or more next to a food is a quantity; with "log / people / for / of us" it's people; next to
+    rating, budget, time or ₹ it's neither.

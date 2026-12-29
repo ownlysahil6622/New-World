@@ -49,6 +49,9 @@ import { final31, money31 } from "./r31money.ts";
 import { buyWords, clean20 as clean34, moreLike, s33 } from "./r33.ts";
 import { addAsk, otherAddress } from "./r32.ts";
 import { spokenOf as spokenOf34 } from "./common23.ts";
+import type { ConfirmationCard as Conf35 } from "@newworld/orders/types";
+import { screenCards as screen33 } from "./r33.ts";
+import { buyQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { understand34, voice34 } from "./r34voice.ts";
 import { readAllergies } from "./wishes.ts";
@@ -389,6 +392,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const m35 = (state as { m31?: { stage?: string; pending?: unknown } }).m31;
     const ctx35 = { cards: screenBefore.length > 0, billOpen: !!voice(state).bill, confirmOpen: m35?.stage === "confirm" && !!m35.pending };
     let fixed35: string | undefined;
+    /** Round 35: this turn's quantity change was applied (a fresh confirm for the same dishes). */
+    let qtyHandled35 = false;
     /** Part 5: this turn was unclear (or a count was asked): no yes is read from it anywhere. */
     let held35 = false;
     if (inp.type === "text") {
@@ -664,6 +669,109 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // Guillermo (round 19): no total in the line; the web adds it from the bill and speaks its own prompt.
       return { ...r, text: `Opening the bill for the ${name}. Tap Pay with UPI to confirm, or say "pay". You type the PIN.`.replace(/\.\. /, ". "), act: { kind: "order", optionId: card.optionId } };
     };
+    /**
+     * Round 35 (quantity): the same dishes from the same kitchen in a new quantity, as a fresh card and its confirm.
+     * `unit` is one of what the customer ordered (the card as picked); `extras` (an add-on) stay as they are. Never
+     * another dish, kitchen or size.
+     */
+    const q35 = state as { q35?: { restaurantId: string; unit: Array<{ dishId: string; qty: number }>; n: number; wishN?: number; another?: number } };
+    const scaledOrder = (restaurantId: string, unit: Array<{ dishId: string; qty: number }>, n: number, extras: Array<{ dishId: string; qty: number }>, head: string): AgentReply | undefined => {
+      try {
+        const lines = [...unit.map((l) => ({ dishId: l.dishId, qty: Math.min(20, l.qty * n) })), ...extras.filter((e) => !unit.some((u) => u.dishId === e.dishId))];
+        for (const l of lines) {
+          const d = tools.dish(l.dishId);
+          if (!d || !d.available) return undefined;
+          tools.allowDish(d);
+        }
+        const q = tools.quote(tools.buildCart(restaurantId, lines).id);
+        const card = tools.hydrateOption(q.id, head, "The same order, in the quantity you asked for.");
+        const r = orderCard(card);
+        if (!r.confirmation) return undefined;
+        q35.q35 = { restaurantId, unit: unit.map((l) => ({ ...l })), n };
+        // The new card goes with its confirm, so the screen (and anything reading the reply) knows what is confirmed.
+        return { ...r, options: [card], pick: card.optionId, runnerUps: [] };
+      } catch {
+        return undefined;
+      }
+    };
+    /** The order in progress (confirm asked, or the bill open and unpaid): its card, lines and kitchen. */
+    const inProgress35 = (): { optionId: string; conf: Conf35; billOpen: boolean } | undefined => {
+      const m = (state as { m31?: { stage?: string; pending?: { optionId: string; conf: Conf35 } } }).m31;
+      if (m?.stage === "confirm" && m.pending) return { optionId: m.pending.optionId, conf: m.pending.conf, billOpen: false };
+      if (m?.stage === "method" && vs.bill?.conf && vs.bill.optionId) return { optionId: vs.bill.optionId, conf: vs.bill.conf, billOpen: true };
+      return undefined;
+    };
+    /** A quantity said while an order is in progress: a fresh confirm with the new total (the old bill closes). */
+    const qtyTurn35 = (said: string): AgentReply | undefined => {
+      const cur = inProgress35();
+      if (!cur) return undefined;
+      const st = q35.q35;
+      const turnNow = s24(state).turn ?? 0;
+      let ask = readQty35(said);
+      // "One more of the same, or a different dish?" answered.
+      if (st?.another !== undefined && st.another === turnNow - 1) {
+        st.another = undefined;
+        if (!ask && SAME35.test(said.trim()) && !OTHER35.test(said)) ask = { kind: "add", n: 1 };
+      }
+      if (!ask || ask.kind === "people") return undefined;
+      const lines = cur.conf.lines.map((l: { dishId: string; qty: number }) => ({ dishId: l.dishId, qty: l.qty }));
+      const rid = cur.conf.restaurant.id;
+      // One of what was ordered: kept from the last quantity change, else the order as it is now (n = 1).
+      const keep = st && st.restaurantId === rid && st.unit.every((u) => lines.some((l) => l.dishId === u.dishId && l.qty === u.qty * st.n));
+      const unit = keep ? st!.unit : lines;
+      const n = keep ? st!.n : 1;
+      const extras = keep ? lines.filter((l) => !st!.unit.some((u) => u.dishId === l.dishId)) : [];
+      if (ask.kind === "another") {
+        if (cur.billOpen) {
+          q35.q35 = { restaurantId: rid, unit, n, another: turnNow };
+          const hi = s31(state).lang === "hi";
+          const text = hi ? "Same wala ek aur, ya kuch alag?" : "One more of the same, or a different dish?";
+          return { text, spoken: text, suggestions: ["Same one", "Something different"] };
+        }
+        ask = { kind: "add", n: 1 };
+      }
+      const next = ask.kind === "abs" ? ask.n : ask.kind === "add" ? n + ask.n : n * ask.n;
+      if (next < 1 || next > 20) return undefined;
+      const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === cur.optionId);
+      const head = card?.headline ?? (cur.conf.lines[0]?.name ?? "Your order");
+      // Already that quantity: the same confirm again (nothing changes).
+      if (next === n && keep) return undefined;
+      return scaledOrder(rid, unit, next, extras, head);
+    };
+    /**
+     * A quantity said with the buy ("order 2 of the first one", "pehla wala teen de do", "3 Dabeli order karo"): the
+     * card on screen it points at (the screen record's order), in that number. A dish named with the count stays that
+     * dish alone ("2 kebab" is never a kebab plus biryani card). A card already made for that number is kept.
+     */
+    const buyTurn35 = (said: string): AgentReply | undefined => {
+      const n = buyQty35(said);
+      if (!n) return undefined;
+      const cards = screen33(state);
+      if (!cards.length) return undefined;
+      const t = said.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ");
+      const bare = (x: string) => x.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+      let named: { card: OptionCard; dishId: string; name: string } | undefined;
+      for (const c of cards) for (const d of c.dishes) {
+        const b = bare(d.name);
+        if (b.length >= 3 && t.includes(b) && (!named || b.length > bare(named.name).length)) named = { card: c, dishId: d.dishId, name: d.name };
+      }
+      const pos = /\b(?:first|1st|pehla|pehle|pehli)\b/.test(t) ? 0 : /\b(?:second|2nd|doosra|doosre|dusra|dusre|doosri)\b/.test(t) ? 1 : /\b(?:third|3rd|teesra|teesre|teesri)\b/.test(t) ? 2 : /\blast\b/.test(t) ? cards.length - 1 : cards.length === 1 ? 0 : -1;
+      const card = named?.card ?? (pos >= 0 ? cards[pos] : undefined);
+      if (!card) return undefined;
+      const opt = state.options.get(card.optionId);
+      const q = opt ? state.quotes.get(opt.quoteId) : undefined;
+      if (!q) return undefined;
+      const cardUnit = q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty }));
+      const unit = named && cardUnit.length > 1 ? [{ dishId: named.dishId, qty: 1 }] : named ? [{ dishId: named.dishId, qty: 1 }] : cardUnit;
+      const portions = cardUnit.reduce((a, l) => a + l.qty, 0);
+      if (!named && (cardUnit[0]!.qty === n || portions === n)) {
+        const r = orderCard(card);
+        if (!r.confirmation) return undefined;
+        q35.q35 = { restaurantId: q.restaurantId, unit: cardUnit, n: 1 };
+        return r;
+      }
+      return scaledOrder(q.restaurantId, unit, n, [], named?.name ?? card.headline);
+    };
     /** A dish answered about but not on screen: a card for it (checked and quoted now), then its bill. */
     const cardForDish = (dishId: string): OptionCard | undefined => {
       const d = tools.dish(dishId);
@@ -852,7 +960,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           // Part 5: a line that can't be read (it trails off, only fillers, or the recogniser was unsure): what was
           // understood and one either/or question. Never a confirm or an order; the cards stay on screen.
           const low35 = !!h35.viaVoice && (h35.voiceConfidence ?? 1) < 0.5;
-          const unclear35 = !phoneOnly && !isThinking34(said) && !isNotNow34(said) && (trailsOff35(said, h35) || low35);
+          // Round 35: a quantity said while an order is in progress (confirm or open bill): a fresh confirm, same dishes.
+          const qty35 = phoneOnly || low35 ? undefined : (inProgress35() ? qtyTurn35(said) : buyTurn35(said));
+          if (qty35) { p31 = { reply: qty35 }; qtyHandled35 = true; }
+          const unclear35 = !qty35 && !phoneOnly && !isThinking34(said) && !isNotNow34(said) && (trailsOff35(said, h35) || low35);
           const count35 = !unclear35 && !phoneOnly ? countAsk35(said, h35, s31(state).lang === "hi") : undefined;
           if (count35 || unclear35) held35 = true;
           if (count35) p31 = { reply: { text: count35, spoken: spokenOf34(count35), suggestions: ["For two", "For four"] }, keep: true };
@@ -870,7 +981,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             // the confirm stays open for the next clear answer (nothing was placed on this turn).
             if (ctx35.confirmOpen && m35) (m35 as { turn?: number }).turn = s24(state).turn ?? 0;
           } else clearTurn35(state);
-          if (!p31) p31 = (phoneOnly ? undefined : pre32(ctx, said, { billOpen: !!vs.bill, billCard, focusId, now: now() })) ?? pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
+          if (!p31 && !qty35) p31 = (phoneOnly ? undefined : pre32(ctx, said, { billOpen: !!vs.bill, billCard, focusId, now: now() })) ?? pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
           if (p31?.rewrite) {
             raw = said = p31.rewrite;
             inp = { ...inp, text: raw };
@@ -1925,6 +2036,35 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       try {
         // A typed line read as a tap ("ek de do", "the second one") is still a typed line: the bill it opens is
         // confirmed in one sentence first (brief 3.1), like any other order said in words.
+        // Round 35: a quantity said with the buy ("order 2 of the first one", or "2 kebab please" before it): the new
+        // bill carries it. The same card's dishes times the number; a card already made for that number is kept.
+        if (!qtyHandled35 && !held35 && inp.type === "text" && reply.confirmation && reply.act?.kind === "order" && !reply.act.pay && !ctx35.confirmOpen && !ctx35.billOpen) {
+          const wantN = buyQty35(text25) ?? q35.q35?.wishN;
+          const actId = reply.act.optionId;
+          const opt = state.options.get(actId);
+          const q = opt ? state.quotes.get(opt.quoteId) : undefined;
+          if (wantN && wantN > 1 && q) {
+            const unit = q.lines.map((l) => ({ dishId: l.dishId, qty: l.qty }));
+            const portions = unit.reduce((a, l) => a + l.qty, 0);
+            // A card already made for that number ("Neer Dosa x3", sized for 3): kept as it is.
+            const baked = unit[0]!.qty === wantN || portions === wantN;
+            const now = reply.confirmation.lines;
+            const already = unit.every((u) => now.some((l) => l.dishId === u.dishId && l.qty === u.qty * wantN));
+            if (baked) q35.q35 = { restaurantId: q.restaurantId, unit, n: 1 };
+            else if (already) q35.q35 = { restaurantId: q.restaurantId, unit, n: wantN };
+            else {
+              const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === actId);
+              const r2 = scaledOrder(q.restaurantId, unit, wantN, [], card?.headline ?? now[0]?.name ?? "Your order");
+              if (r2) reply = r2;
+            }
+          }
+          if (q35.q35) q35.q35.wishN = undefined;
+        }
+        // A food wish with a number ("2 kebab please"): the number waits for the buy.
+        if (inp.type === "text" && !reply.confirmation && !ctx35.confirmOpen && !ctx35.billOpen) {
+          const w = wishQty35(text25);
+          if (w) q35.q35 = { ...(q35.q35 ?? { restaurantId: "", unit: [], n: 1 }), wishN: w };
+        }
         reply = money31(ctx, reply, { said: held35 ? "" : text25, textTurn: inp.type === "text" || input.input.type === "text", order: orderCard, focus: inp.type === "text" ? inp.focus?.optionId : undefined });
       } catch (e) {
         askFault("money31", e);

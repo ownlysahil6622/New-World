@@ -170,6 +170,19 @@ export function voice34(state: object, reply: AgentReply, o: Voice34Opts): Agent
     // otherwise the acknowledgement folds into the pick to make room. Longer answers are left as they are.
     else if (n === 3 && NOTE_END.test(xs[last]!)) xs[last] = `${noStop(xs[last]!)}, ${o.hi ? "chalega" : "is that okay"}?`;
     else if (n === 3 && joinAck()) xs.push(word(state, "after", o.hi));
+    // Still no question: a sentence the cards already show goes ("Rated 4.5.", "3 fit for one, …", "Every pick
+    // here is rated 4 or more"), then the closer; failing that, the last sentence ends as the question.
+    if (!xs.some((x) => /\?$/.test(x))) {
+      while (count34(xs.join(" ")) >= 3) {
+        const i = xs.findIndex((x) => CARD_SHOWS.test(x));
+        if (i < 0) break;
+        xs.splice(i, 1);
+      }
+      const i = xs.length - 1;
+      // A news sentence ("It has no paneer.") is never turned into a question: the closer goes after it.
+      if (count34(xs.join(" ")) < 3 || NEWS.test(xs[i]!) || /\b(?:no|not|nahi|without|bina|contains)\b/i.test(xs[i]!) || !/\.$/.test(xs[i]!)) xs.push(word(state, "after", o.hi));
+      else xs[i] = `${noStop(xs[i]!)}, ${o.hi ? "chalega" : "okay"}?`;
+    }
   }
 
   text = xs.join(" ").replace(/\s+/g, " ").trim();
@@ -179,6 +192,8 @@ export function voice34(state: object, reply: AgentReply, o: Voice34Opts): Agent
 
 // News keeps its own sentence (a closest, a miss, a closed kitchen, a limit said back).
 const NEWS = /^(?:Nothing|No |None|Only|Every|I can't|I couldn't|Sorry)|\b(?:closest|over your|under your|can't|cannot|couldn't|isn't|doesn't|closed|opens|later than)\b/;
+// Facts every card already shows: the first to go when a reply needs room for its one question.
+const CARD_SHOWS = /^(?:Rated \d(?:\.\d)?\.|(?:\d+|Only one|Ek hi cheez) fits?(?: for \w+)?(?:, [^.]+)?\.|Every pick here is rated [^.]+\.|Yahan har pick ki rating [^.]+\.|Ek hi cheez fit hoti hai[^.]*\.)$/;
 // A closing note that can end as the question.
 const NOTE_END = /^(?:The menu can't confirm it has no .+|Menu se pakka nahi keh sakte ki isme .+ nahi hai)\.$/;
 // The "more" pool's openers (Jony), in both languages: these join the pick that follows.

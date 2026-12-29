@@ -1,6 +1,7 @@
 // Deterministic fallback. Owner: Liang.
 // Runs with no key, no network, in a few milliseconds. Same tools, same hard rules,
 // same reply shape as the Claude path.
+import { wishQty35 } from "./qty35.ts";
 import { s24 } from "./state.ts";
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
 import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, isAllIn, rupees, spendPaise } from "./guard.ts";
@@ -31,6 +32,8 @@ import { overlay as wishOverlay, wishesOf } from "./wishes.ts";
 export interface ParsedRequest {
   kind: "usual" | "order" | "greeting" | "pick" | "unknown";
   people?: number;
+  /** Round 35: the number was said with the food ("2 kebab"), a quantity of it, not a head count for a meal. */
+  counted?: number;
   budgetPaise?: number;
   /** Hard spice window for the main dishes. */
   spice?: { min: SpiceLevel; max: SpiceLevel; target: SpiceLevel; source: "said" | "usual" };
@@ -154,7 +157,11 @@ export interface GroupPart {
  */
 export function parseRequest(raw: string, profileSpice: SpiceLevel, lang?: LanguageContext): ParsedRequest {
   const { canonical: _c, ...req } = understand(raw, profileSpice, lang);
-  return withAsks20(raw, req);
+  const out = withAsks20(raw, req);
+  // Round 35: "2 kebab please" / "teen dosa chahiye" is a quantity of that food, not a meal for that many people:
+  // the cards are that food times the number, never a second dish to make up the count.
+  const counted = out.people && out.people > 1 ? wishQty35(raw) : undefined;
+  return counted === out.people ? { ...out, counted } : out;
 }
 
 /**
@@ -618,9 +625,11 @@ export function onlyPlainBase(dishes: DishShape[], req?: Pick<ParsedRequest, "ke
   return !food.some((d) => words.some((k) => asksBase(d, k)));
 }
 
-export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords" | "exact" | "named"> & { kindAsk?: KindAsk }): boolean {
+export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords" | "exact" | "named"> & { kindAsk?: KindAsk; counted?: number }): boolean {
   // Round 22: a kind asked for (a cake, two pizzas, momos) is the whole order; no bread or rice is missing.
   if (req?.kindAsk) return false;
+  // Round 35: a counted food ("2 kebab") is the whole order too: that food times the number.
+  if (req?.counted && req.counted === people) return false;
   if (onlyPlainBase(dishes, req)) return true;
   if (people < 2 || req?.meal === "snack" || req?.meal === "dessert") return false;
   if (req?.keywords.some((k) => k === "chaat" || k === "street food")) return false;
@@ -1254,10 +1263,10 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         const qty = Math.ceil(people / a.dish.serves);
         combos.push([{ hit: a, qty }]);
         const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name) && !IN_BREAD_RE.test(a.dish.name) && !SELF_CONTAINED_RE.test(a.dish.name);
-        if (curry && breads.length) {
+        if (curry && breads.length && req.counted !== people) {
           combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
         }
-        if (people >= 2 && a.dish.serves === 1 && !req.cheapest) {
+        if (people >= 2 && a.dish.serves === 1 && !req.cheapest && req.counted !== people) {
           for (const b of anchors) {
             if (b.dish.id <= a.dish.id || b.dish.serves !== 1 || b.dish.course === "combo" || a.dish.course === "combo") continue;
             // Round 28 (Steve, live): "2 log ke liye paneer butter masala" is that dish for two (with breads or rice),
