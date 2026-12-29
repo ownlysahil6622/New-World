@@ -57,3 +57,9 @@ after each part.
     confirm or bill open. Carmack's limit was one filler; the dev chats need two.
 17. **Old test changed in Part 2.** `test/round4.test.ts` ("pehla wala") expected a word pick to open the bill
     directly. It now allows the confirm first, as brief Part 3.1 asks.
+18. **Price check for orders with an added item.** The bench now prices every line of a multi-item confirm
+    (English "and", Hinglish "aur") with the real bill. A line it can't match fails. If the confirm leaves out the
+    size, the total passes when it matches one of the sizes. Genie must name the size in the confirm whenever a
+    dish has more than one, so the customer knows what they're paying for.
+19. **The "over budget" wording check stays strict** even when no card is on screen. Genie must never quote a total
+    without naming the dish.

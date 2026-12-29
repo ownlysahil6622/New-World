@@ -25,9 +25,9 @@
 // Each check is pass, fail, unknown (the data cannot decide) or n/a. Pass % = pass / (pass + fail); unknowns are counted apart.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { AgentReply, OptionCard } from "@newworld/orders/types";
+import type { AgentReply, Dish, OptionCard } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
-import { addonFeasible, addonOf, cardVerdict, checkCard, feasible, loadMenu, profileHard, type CardLine, type Conversation, type Menu, type Turn, type Verdict, type Wishes } from "./wishes-lib.ts";
+import { addonFeasible, addonOf, cardVerdict, checkCard, feasible, loadMenu, profileHard, type CardLine, type Conversation, type Kitchen, type Menu, type Turn, type Verdict, type Wishes } from "./wishes-lib.ts";
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -87,6 +87,45 @@ function billFor(menu: Menu, rid: string, itemPaise: number): number {
 }
 const itemsOf = (c: OptionCard, mult = 1) => linesOf(c).reduce((s, l) => s + l.dish.pricePaise * l.qty * mult, 0);
 const sameDish = (a?: OptionCard, b?: OptionCard) => !!a && !!b && keyOf(a) === keyOf(b);
+
+// ---------------------------------------------------------------- confirm lines ("One X and two Y", "Ek X aur do Y")
+const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6, saat: 7, aath: 8, nau: 9, das: 10 };
+const normName = (s: string) => s.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9& ]+/g, " ").replace(/\s+/g, " ").trim();
+/** The lines of the confirm sentence that holds the total, matched to the kitchen's menu. null when no list is found. */
+function confirmLines(text: string, totalPaise: number, k: Kitchen | undefined, card: OptionCard):
+  { lines: Array<{ cands: Dish[]; qty: number; said: string }>; unmatched: string[] } | null {
+  if (!k) return null;
+  const amount = rupees(totalPaise).toLocaleString("en-IN");
+  const sentence = text.split(/(?<=[.!?])\s+/).find((x) => x.includes(`₹${amount}`) || x.includes(`₹${rupees(totalPaise)}`));
+  if (!sentence) return null;
+  const cut = sentence.search(/,?\s*(for\s+|total\s+)?₹/);
+  let list = (cut >= 0 ? sentence.slice(0, cut) : sentence).replace(/^(so that'?s|that'?s|swapped\.?|so|toh)\s+/i, "").trim();
+  if (!list) return null;
+  // Split on ",", " and ", " aur "; a piece that does not start with a number belongs to the dish before ("Paneer and Chickpea Salad").
+  const raw = list.split(/(,\s*|\s+and\s+|\s+aur\s+)/i);
+  const items: string[] = [];
+  for (let i = 0; i < raw.length; i += 2) {
+    const piece = raw[i]!.trim();
+    const first = piece.split(/\s+/)[0]!.toLowerCase();
+    if (items.length && !(first in NUM) && !/^\d+$/.test(first)) items[items.length - 1] += `${raw[i - 1]}${piece}`;
+    else items.push(piece);
+  }
+  const lines: Array<{ cands: Dish[]; qty: number; said: string }> = [];
+  const unmatched: string[] = [];
+  const onCard = new Set(card.dishes.map((d) => d.dishId));
+  for (const it of items) {
+    const m = it.match(/^(\S+)\s+(.+)$/);
+    const n = m ? (NUM[m[1]!.toLowerCase()] ?? (/^\d+$/.test(m[1]!) ? Number(m[1]) : undefined)) : undefined;
+    if (!m || n == null) { if (items.length >= 2) unmatched.push(`"${it}" (no quantity)`); continue; }
+    const said = normName(m[2]!);
+    const forms = new Set([said, said.replace(/es$/, ""), said.replace(/s$/, ""), said.split(" ").map((w) => w.replace(/s$/, "")).join(" ")]);
+    let cands = k.dishes.filter((d) => forms.has(normName(d.name)) || forms.has(d.name.toLowerCase()));
+    if (cands.length > 1) { const c = cands.filter((d) => onCard.has(d.id)); if (c.length) cands = c; }
+    if (!cands.length) { unmatched.push(`"${m[2]}"`); continue; }
+    lines.push({ cands, qty: n, said: m[2]! });
+  }
+  return { lines, unmatched };
+}
 
 // ---------------------------------------------------------------- one chat
 async function runChat(c: Conversation): Promise<void> {
@@ -196,15 +235,33 @@ async function runChat(c: Conversation): Promise<void> {
     if (r.confirm) {
       const card = confirmCard;
       if (card) {
-        // confirm.qty is the number of portions said ("two X and one Y" = 3): the card times qty / units, or qty of a one-dish card.
-        const q = r.confirm.qty;
-        const units = card.dishes.reduce((n, d) => n + d.qty, 0);
-        const first = linesOf(card);
+        // The confirm sentence lists its lines ("One X and one Y, ₹238 in total", "Ek X aur do Y, ₹322 total"). With two or more
+        // different dishes (an item added at the confirm), price exactly those lines: every line must match a dish of the
+        // kitchen's menu, and the total must equal computeBill on them. One dish: the card times its quantity, as before.
         const credit = card.bill.creditPaise ?? 0;
-        const cands = [q % units === 0 ? billFor(menu, card.restaurant.id, itemsOf(card, q / units)) : -1, billFor(menu, card.restaurant.id, itemsOf(card, q)),
-          billFor(menu, card.restaurant.id, itemsOf(card) + (q - (first[0]?.qty ?? 1)) * (first[0]?.dish.pricePaise ?? 0))].map((x) => x - credit);
-        if (!cands.includes(r.confirm.totalPaise)) put("price_math", "fail", `confirm ₹${rupees(r.confirm.totalPaise)} for ${q} portion(s) of ${card.dishes.map((d) => d.name).join(" + ")}, computeBill ₹${rupees(cands[0]! > 0 ? cands[0]! : cands[1]!)}`);
-        else put("price_math", "pass");
+        const parsed = confirmLines(text, r.confirm.totalPaise, menu.kitchens.get(card.restaurant.id), card);
+        if (parsed && parsed.lines.length + parsed.unmatched.length >= 2) {
+          if (parsed.unmatched.length) put("price_math", "fail", `confirm line(s) not on ${card.restaurant.name}'s menu: ${parsed.unmatched.join("; ")}`);
+          else {
+            // A name said without its size ("Kokum Sherbet" for Regular or Large) can be any of its menu lines: the total
+            // must equal computeBill for at least one reading, else it fails.
+            let items = [0];
+            for (const l of parsed.lines) items = [...new Set(items.flatMap((x) => l.cands.map((d) => x + d.pricePaise * l.qty)))].slice(0, 256);
+            const wants = items.map((x) => billFor(menu, card.restaurant.id, x) - credit);
+            const ok = wants.includes(r.confirm.totalPaise);
+            const desc = parsed.lines.map((l) => `${l.qty} × ${l.cands.length > 1 ? `${l.said} (${l.cands.length} sizes)` : l.cands[0]!.name}`).join(" + ");
+            put("price_math", ok ? "pass" : "fail", ok ? undefined : `confirm ₹${rupees(r.confirm.totalPaise)} for ${desc}, computeBill ${[...new Set(wants)].slice(0, 4).map((x) => `₹${rupees(x)}`).join(" or ")}`);
+          }
+        } else {
+          // confirm.qty is the number of portions said ("two X and one Y" = 3): the card times qty / units, or qty of a one-dish card.
+          const q = r.confirm.qty;
+          const units = card.dishes.reduce((n, d) => n + d.qty, 0);
+          const first = linesOf(card);
+          const cands = [q % units === 0 ? billFor(menu, card.restaurant.id, itemsOf(card, q / units)) : -1, billFor(menu, card.restaurant.id, itemsOf(card, q)),
+            billFor(menu, card.restaurant.id, itemsOf(card) + (q - (first[0]?.qty ?? 1)) * (first[0]?.dish.pricePaise ?? 0))].map((x) => x - credit);
+          if (!cands.includes(r.confirm.totalPaise)) put("price_math", "fail", `confirm ₹${rupees(r.confirm.totalPaise)} for ${q} portion(s) of ${card.dishes.map((d) => d.name).join(" + ")}, computeBill ₹${rupees(cands[0]! > 0 ? cands[0]! : cands[1]!)}`);
+          else put("price_math", "pass");
+        }
       }
     }
     if (r.confirmation) {
