@@ -120,12 +120,18 @@ test("#1 rival: 'wheat bun burger' searches, finds a whole-grain burger, and 'ye
   const r1 = await say("wheat bun burger");
   const d = orders.getDish(r1.options!.find((o) => o.optionId === r1.pick)!.dishes[0]!.dishId)!;
   assert.match(`${d.name} ${d.description}`, /wheat|multigrain|millet|whole ?grain/i);
-  // Round 31 (spec §6): the fixed round 29 offer is now a natural closing question, in turn.
-  assert.match(r1.text, /(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
-  assert.equal(r1.suggestions?.[0], FORWARD_CHIP);
+  // r37: two or more cards said aloud end "Which one sounds good?", and a bare yes gets "which one?", then a position picks.
+  assert.ok(r1.options!.length < 2 || /Which one sounds good\?$/.test(r1.text), r1.text);
   const r2 = await say("yeah sure");
-  assert.ok(r2.confirmation && r2.act?.kind === "order", r2.text);
-  assert.equal(billNames(orders, r2), d.name);
+  if (r1.options!.length >= 2) {
+    assert.ok(!r2.confirmation && !r2.act && /^Which one/.test(r2.text), r2.text);
+    const r3 = await say("the first one");
+    assert.ok(r3.confirmation && r3.act?.kind === "order", r3.text);
+    assert.equal(billNames(orders, r3), orders.getDish(r1.options![0]!.dishes[0]!.dishId)!.name);
+  } else {
+    assert.ok(r2.confirmation && r2.act?.kind === "order", r2.text);
+    assert.equal(billNames(orders, r2), d.name);
+  }
 });
 
 test("#5 rival: 'weed bun burger' is heard as a wheat bun burger", async () => {
@@ -138,8 +144,14 @@ test("#5 rival: 'weed bun burger' is heard as a wheat bun burger", async () => {
 
 test("#1 'haan order kar do' after a pick opens the bill; with nothing picked it is never refused", async () => {
   const a = await talk("cus_demo2");
-  await a.say("rajma chawal milega?");
-  const r = await a.say("haan order kar do");
+  const q = await a.say("rajma chawal milega?");
+  assert.ok(q.options?.some((o) => o.dishes.some((d) => /rajma/i.test(a.orders.getDish(d.dishId)!.name))), q.text);
+  let r = await a.say("haan order kar do");
+  // r37: with two or more cards a bare yes gets "which one?"; a position then opens that card's bill.
+  if (q.options!.length >= 2) {
+    assert.ok(!r.confirmation && /which one/i.test(r.text), r.text);
+    r = await a.say("pehla wala");
+  }
   assert.ok(r.confirmation, r.text);
   assert.ok(!/never (?:pay|place)/i.test(r.text));
   const b = await talk("cus_demo2");
@@ -151,7 +163,8 @@ test("#1 'haan order kar do' after a pick opens the bill; with nothing picked it
 test("#1 a yes never pays, and a yes with a bill open never reopens it", async () => {
   const { say } = await talk("cus_demo2");
   await say("masala dosa");
-  const r = await say("yes");
+  // r37: several cards are on screen, so the order is picked by position (a bare yes would get "which one?").
+  const r = await say("the first one");
   assert.equal(r.act?.kind, "order");
   // Round 31 (decision 0028, spec §3.6): the bill comes with "Pay by UPI, like last time?"; the yes to that question
   // sends the UPI request (the PIN is still typed by the customer). Any other yes never pays.
@@ -164,10 +177,18 @@ test("#1 a yes never pays, and a yes with a bill open never reopens it", async (
 });
 
 test("#2 'same but 2' is two of the pick; 'no not masala, plain' is a plain dosa", async () => {
+  // r37: several cards, so the quantity goes with a position ("2 of the first one"); "same but 2" then edits the
+  // quantity of the card just ordered.
   const a = await talk("cus_demo2");
-  await a.say("burger");
-  const r = await a.say("same but 2");
+  const cards = await a.say("burger");
+  const r = await a.say("2 of the first one");
   assert.equal(r.confirmation?.lines[0]?.qty, 2, r.text);
+  assert.equal(billNames(a.orders, r), a.orders.getDish(cards.options![0]!.dishes[0]!.dishId)!.name, "the first card's dish");
+  const a2 = await talk("cus_demo2");
+  await a2.say("burger");
+  assert.equal((await a2.say("the first one")).confirmation?.lines[0]?.qty, 1);
+  const r1 = await a2.say("same but 2");
+  assert.equal(r1.confirmation?.lines[0]?.qty, 2, r1.text);
   const b = await talk("cus_demo");
   await b.say("masala dosa");
   const r2 = await b.say("no not masala, plain");
@@ -183,12 +204,15 @@ test("#3 asks add up: 'pizza' then 'a healthy one' stays pizza, with one honest 
 });
 
 test("#3 a budget change keeps the head count; 'which one has more protein?' stays on burgers", async () => {
+  // r37: no meal-for-N cards (group sizing is cut); the budget change itself must keep the dish asked and the new cap.
   const a = await talk("cus_demo2");
-  await a.say("dinner for 2 under 800");
-  const r = await a.say("change the budget to 1000");
-  const card = r.options!.find((o) => o.optionId === r.pick)!;
-  const serves = card.dishes.reduce((n, d) => n + Math.max(1, a.orders.getDish(d.dishId)!.serves) * d.qty, 0);
-  assert.ok(serves >= 2 && card.bill.itemTotalPaise <= 100000, r.text);
+  await a.say("biryani under 300");
+  const r = await a.say("change the budget to 400");
+  assert.ok(r.options?.length, r.text);
+  for (const o of r.options!) {
+    assert.match(o.dishes.map((d) => a.orders.getDish(d.dishId)!.name).join(" "), /biryani/i, r.text);
+    assert.ok(o.bill.grandTotalPaise <= 40000, `${r.text}: ${o.bill.grandTotalPaise}`);
+  }
   const b = await talk("cus_demo2");
   await b.say("burger but healthy, like a whole wheat bun");
   const q = await b.say("which one has more protein?");
@@ -209,8 +233,10 @@ test("#4 food first: a food word gets cards, never the scope refusal", async () 
   const { say } = await talk("cus_demo2");
   for (const t of ["it's cold and raining, I want something hot and soupy", "sweet craving", "show me some mo mos"]) {
     const r = await say(t);
-    assert.ok(r.options?.length, `${t}: ${r.text}`);
-    assert.doesNotMatch(r.text, /only help|can't help with/i);
+    // r37: a broad ask may show categories first (ask.options) instead of cards; either way food, never a refusal
+    // and never a false "can't find" when the menu has it.
+    assert.ok(r.options?.length || (r.ask?.options?.length ?? 0) >= 2, `${t}: ${r.text}`);
+    assert.doesNotMatch(r.text, /only help|can't help with|can't find|say that again|missed that/i, t);
   }
 });
 
@@ -230,11 +256,17 @@ test("#6 past orders: 'the biryani I had last time' is that dish (sample data); 
 
 
 test("#9 the whole order in one sentence: bill, then the UPI step, stops at the PIN", async () => {
+  // r37: a past order is shown and asked before anything is ordered; the yes opens its bill, the next yes sends the
+  // UPI request, and it stops at the PIN the customer types.
   const { say } = await talk("cus_demo2");
   const r = await say("Same as last time for 2, pay by UPI");
-  assert.ok(r.confirmation, r.text);
-  assert.deepEqual(r.act && r.act.kind === "order" ? r.act.pay : undefined, {});
-  assert.match(r.text, /type your PIN/);
+  assert.ok(!r.confirmation && !r.act, r.text);
+  assert.match(r.text, /usual|last time/i);
+  const b = await say("yes");
+  assert.ok(b.confirmation && b.act?.kind === "order", b.text);
+  const p = b.act?.kind === "order" && b.act.pay ? b : await say("yes");
+  assert.ok(p.act?.kind === "pay" || (p.act?.kind === "order" && p.act.pay), p.text);
+  assert.match(p.text, /PIN/);
 });
 
 test("#10 'Show 3 more' names the food; the spoken line never ends 'Want the other two?'", async () => {
@@ -242,7 +274,9 @@ test("#10 'Show 3 more' names the food; the spoken line never ends 'Want the oth
   const r = await say("biryani");
   assert.doesNotMatch(r.spoken ?? "", /Want the other/);
   const r2 = await say("asdf");
-  assert.ok(r2.suggestions?.includes("Show 3 more biryanis"), r2.suggestions?.join(" | "));
+  // r37: the chip label is "Show me more"; the line names the food, and the chips continue the thread (not mood chips).
+  assert.match(r2.text, /biryani/i);
+  assert.ok(r2.suggestions?.some((s) => /more/i.test(s)), r2.suggestions?.join(" | "));
 });
 
 
@@ -255,20 +289,27 @@ const heroOf = (r: AgentReply) => r.options?.find((o) => o.optionId === r.pick) 
 test("holdout #1: the lead card is the pick; a casual yes or the chip text opens it (lists, groups, a more batch)", async () => {
   for (const t of ["Yes, open the bill", "ok send it", "yeah that'll do", "sure", "go for it", "alright ship it", "sure, why not"]) assert.ok(isAffirm(t), t);
   for (const t of ["is it open", "send me more", "why not the first one?"]) assert.ok(!isAffirm(t), t);
-  for (const [cus, first, yes] of [["cus_demo2", "dinner for 6 under 2500", "Yes, open the bill"], ["cus_demo", "show me all the burgers", "ok send it"], ["cus_demo3", "something under 200", "yeah that'll do"]] as const) {
+  // r37: the group case ("dinner for 6") is cut (no group carts). With two or more cards said aloud a casual yes gets
+  // "which one?" and orders nothing; a position then opens that card. A broad ask ("something under 200") shows
+  // categories first, with no card and no offer.
+  for (const [cus, first, yes] of [["cus_demo", "show me all the burgers", "ok send it"], ["cus_demo2", "biryani", "Yes, open the bill"], ["cus_demo3", "pizza", "yeah that'll do"]] as const) {
     const { say } = await talk(cus);
     const r1 = await say(first);
-    const lead = heroOf(r1)!;
-    assert.equal(r1.offer?.optionId, lead.optionId, `${first}: the offer is on the lead card`);
+    assert.equal(heroOf(r1)?.optionId, r1.options?.[0]?.optionId, `${first}: the lead card is the first`);
     const r2 = await say(yes);
-    assert.ok(r2.confirmation && r2.act?.kind === "order" && r2.act.optionId === lead.optionId, `${first} / ${yes}: ${r2.text}`);
+    assert.ok(!r2.confirmation && !r2.act && /^Which one/.test(r2.text), `${first} / ${yes}: ${r2.text}`);
+    const r3 = await say("the first one");
+    assert.ok(r3.confirmation && r3.act?.kind === "order" && r3.act.optionId === r1.options![0]!.optionId, `${first} / first: ${r3.text}`);
   }
+  const broad = await (await talk("cus_demo3")).say("something under 200");
+  assert.ok(!broad.options?.length && !broad.offer && (broad.ask?.options?.length ?? 0) >= 2, broad.text);
   const { say } = await talk("cus_demo2");
   await say("biryani");
   const more = await say("show more");
-  const lead = heroOf(more)!;
   const y = await say("sure");
-  assert.ok(y.act?.kind === "order" && y.act.optionId === lead.optionId, `a yes after a more batch opens its lead: ${y.text}`);
+  assert.ok(!y.act && /^Which one/.test(y.text), y.text);
+  const f = await say("the first one");
+  assert.ok(f.act?.kind === "order" && f.act.optionId === more.options![0]!.optionId, `the first card of the more batch: ${f.text}`);
 });
 
 test("holdout #2: '<kind>' then '<flavour>' keeps the kind and makes the matching dish the pick", async () => {
@@ -280,8 +321,9 @@ test("holdout #2: '<kind>' then '<flavour>' keeps the kind and makes the matchin
     assert.match(name, re, `${kind} -> ${refine}: ${name}`);
     const word = refine.replace(/^the |^a | ones?$/g, "").replace(/ones?$/, "").trim().replace(/cheesy/, "chees");
     assert.match(name.toLowerCase(), new RegExp(word), `${refine}: ${name}`);
-    assert.equal(r.suggestions?.[0], FORWARD_CHIP);
-    const y = await say("ok");
+    // r37: the forward chip is "Order the first one"; with several cards a bare "ok" gets "which one?", so pick by position.
+    assert.match(r.suggestions?.[0] ?? "", /^Order/);
+    const y = await say((r.options?.length ?? 0) >= 2 ? "the first one" : "ok");
     assert.ok(y.confirmation, y.text);
   }
 });
@@ -320,6 +362,11 @@ test("holdout #4: breakfast-type asks lead with a breakfast dish, also as a foll
       const { say, orders } = await talk(cus);
       let r: AgentReply = { text: "" };
       for (const t of turns) r = await say(t);
+      // r37: a broad breakfast ask shows breakfast categories first; the first category then leads with a breakfast dish.
+      if (!r.options?.length) {
+        assert.ok((r.ask?.options?.length ?? 0) >= 2 && /breakfast/i.test(r.text), `${cus} ${turns.join(" / ")}: ${r.text}`);
+        r = await say(r.ask!.options[0]!.text);
+      }
       const lead = heroOf(r);
       assert.ok(lead, `${cus} ${turns.join(" / ")}: ${r.text}`);
       assert.ok(lead!.dishes.some((d) => orders.getDish(d.dishId)!.tags.includes("breakfast")), `${cus} ${turns.join(" / ")}: ${mainName(orders, r)}`);
@@ -358,15 +405,20 @@ async function talkWithBill(customerId: string) {
 
 test("Guillermo: a one-sentence order with an unpaid bill open opens its own bill, then UPI (never pays the old one)", async () => {
   const { say, orders } = await talkWithBill("cus_demo2");
+  // r37: several cards, so the first bill is opened by position; a past order is shown and asked first (never paid
+  // straight away, and never the old bill); its yes opens its own bill. A new dish with several cards is picked by position.
   await say("biryani");
-  const first = await say("yes");
+  const first = await say("the first one");
   assert.ok(first.confirmation);
-  const r = await say("Same as last time for 2, pay by UPI");
+  const u = await say("Same as last time for 2, pay by UPI");
+  assert.ok(!u.act, `asked first, nothing paid: ${u.text}`);
+  const r = await say("yes");
   assert.ok(r.confirmation && r.act?.kind === "order", r.text);
-  assert.deepEqual(r.act?.kind === "order" ? r.act.pay : undefined, {});
   assert.match(billNames(orders, r), /Chicken Dum Biryani/);
-  const p = await say("pizza for 1 and pay with gpay");
-  assert.ok(p.act?.kind === "order" && p.act.pay, `a different dish replaces the open bill: ${p.text}`);
+  const pc = await say("pizza for 1 and pay with gpay");
+  assert.ok(pc.act?.kind !== "pay", `never pays the open bill: ${pc.text}`);
+  const p = pc.confirmation ? pc : await say("the first one");
+  assert.ok(p.act?.kind === "order", `a different dish replaces the open bill: ${p.text}`);
   assert.match(billNames(orders, p), /pizza/i);
   // "yes, pay by UPI" with the bill open is the pay step for that bill, not a new order.
   const y = await say("yes pay by upi");
@@ -376,7 +428,8 @@ test("Guillermo: a one-sentence order with an unpaid bill open opens its own bil
 test("Guillermo: a second yes while a bill is open keeps that bill, never a new pick", async () => {
   const { say, orders } = await talkWithBill("cus_demo2");
   await say("burger");
-  const o = await say("Yes, open the bill");
+  // r37: several burgers are on screen, so the bill is opened by position.
+  const o = await say("the first one");
   const name = billNames(orders, o);
   // Round 31 (decision 0028): the first yes answers "Pay by UPI, like last time?" and sends the UPI request.
   const p = await say("Yes, open the bill");
@@ -397,8 +450,11 @@ test("last pass #1: answers and moods end with cards and a lead pick; 'order' wi
   for (const cus of ["cus_demo", "cus_demo2", "cus_demo3"]) {
     for (const [ask, then] of [["anything fast right now?", "order"], ["it's our anniversary", "love it, order"], ["need a cheat meal", "the first one looks good, book it"], ["rough week, need comfort food", "second one please, order"], ["which place does the best biryani", "ok order"]] as const) {
       const { say } = await talk(cus);
-      const r = await say(ask);
-      assert.ok(r.options?.length && r.pick && r.offer?.optionId === r.pick, `${cus} ${ask}: ${r.text}`);
+      let r = await say(ask);
+      // r37: a broad mood may show categories first (then the first category gives the cards); with several cards there
+      // is no single offer, so only the lead pick is checked.
+      if (!r.options?.length && (r.ask?.options?.length ?? 0) >= 2) r = await say(r.ask!.options[0]!.text);
+      assert.ok(r.options?.length && r.pick === r.options[0]!.optionId, `${cus} ${ask}: ${r.text}`);
       const o = await say(then);
       assert.ok(o.confirmation && o.act?.kind === "order", `${cus} ${ask} / ${then}: ${o.text}`);
       if (/second/.test(then)) assert.equal(o.act?.kind === "order" ? o.act.optionId : "", r.options![1]!.optionId, "the second card");
@@ -450,11 +506,20 @@ test("last pass #3: 'not <cuisine> today' removes the cuisine and its kinds; a l
     for (const [said, yes, bad] of [["skip south indian today", "ok fine that", /dosa|idli|uttapam|pongal|upma|medu vada/i], ["bored of chinese", "sure", /noodle|manchurian|fried rice|chow/i], ["south indian is not what I want", "yes", /dosa|idli|uttapam/i]] as const) {
       const { say, orders } = await talk(cus);
       const r = await say(said);
-      assert.ok(r.options?.length && r.pick, `${cus} ${said}: ${r.text}`);
-      for (const o of r.options!) assert.doesNotMatch(o.dishes.map((d) => orders.getDish(d.dishId)!.name).join(" "), bad, `${cus} ${said}`);
+      // r37: a broad "not X" may show categories first; neither the cards nor the categories bring X back.
+      assert.ok((r.options?.length && r.pick) || (r.ask?.options?.length ?? 0) >= 2, `${cus} ${said}: ${r.text}`);
+      for (const o of r.options ?? []) assert.doesNotMatch(o.dishes.map((d) => orders.getDish(d.dishId)!.name).join(" "), bad, `${cus} ${said}`);
+      const cuisine = /chinese/.test(said) ? "chinese" : "south indian";
+      for (const c of r.ask?.options ?? []) assert.doesNotMatch(c.text, new RegExp(`${bad.source}|${cuisine}`, "i"), `${cus} ${said}: category ${c.text}`);
       const s = await say("something spicy");
+      assert.ok(s.options?.length, `${cus} ${said}, then spicy: ${s.text}`);
       for (const o of s.options ?? []) assert.doesNotMatch(o.dishes.map((d) => orders.getDish(d.dishId)!.name).join(" "), bad, `${cus} ${said}, then spicy`);
-      const y = await say(yes);
+      // r37: several cards, so a bare yes gets "which one?"; the position then opens the first card.
+      let y = await say(yes);
+      if (s.options!.length >= 2) {
+        assert.ok(!y.confirmation && /^Which one/.test(y.text), `${cus} ${said} / ${yes}: ${y.text}`);
+        y = await say("the first one");
+      }
       assert.ok(y.confirmation, `${cus} ${said} / ${yes}: ${y.text}`);
     }
   }
