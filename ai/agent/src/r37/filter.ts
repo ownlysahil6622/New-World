@@ -200,6 +200,9 @@ function fitOf(r: Request37, d: Dish): number {
   // Thali is the exception: the menu files many sets as "thali" ("Veg Thakali Set for One"); one called a thali or
   // meals is the closer fit.
   if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
+  // Of the same kind, the one called what was asked fits better (Steve's ruling): "noodles" leads with a dish named
+  // noodles, "kebab" with a kebab; then rating, popularity, price and time.
+  else if (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(d.name)) fit += 1;
   // "Classic wala": the plain version of the same dish first.
   if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 2;
   // The plain version is the dish by its own name, nothing before it ("Masala Dosa", not "Ghee Roast Mushroom Masala Dosa").
