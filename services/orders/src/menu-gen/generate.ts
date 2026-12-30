@@ -32,8 +32,8 @@ import { repriceKitchen } from "./reprice.ts";
 import { baseName as breakfastBaseName, breakfastDishes } from "./breakfast.ts";
 import { retagDish } from "./made-from.ts";
 
-/** Bump when the output changes on purpose (then rewrite manifest.json). */
-export const GENERATOR_VERSION = 6;
+/** Bump when the output changes on purpose (then rewrite manifest.json). 7: round 36, kind "combo" (decision 0032). */
+export const GENERATOR_VERSION = 7;
 
 type PartDiet = "vegan" | "veg" | "egg" | "non_veg";
 interface Part {

@@ -61,11 +61,12 @@ test("wordings: in turn, never the same twice in a row, in the customer's langua
 
 // --- Sahil's seven checks ------------------------------------------------------------------------------------------
 
-test("1. 'I want something for lunch' gets kinds of food, no dishes (a wrap, a thali or a rice bowl)", async () => {
+test("1. 'I want something for lunch' gets kinds of food, no dishes (three lunch kinds, most ordered first)", async () => {
   const { out } = await L.chat("cus_demo2", "I want something for lunch");
   assert.ok(!out[0].options?.length, "no dishes");
-  assert.match(out[0].text, /wrap, a thali or a rice bowl\?$/i);
-  assert.deepEqual(out[0].suggestions, ["Wrap", "Thali", "Rice bowl"]);
+  // Round 36 (Sahil, fix 4): the kinds come from the menu data (most ordered near the customer), not a fixed three.
+  assert.match(out[0].text, /(?:a |an )?[a-z ]+, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?$/i);
+  assert.equal(out[0].suggestions?.length, 3);
   assert.equal(qs(out[0].text), 1);
 });
 

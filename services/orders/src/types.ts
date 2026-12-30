@@ -44,6 +44,9 @@ export type Course =
 /**
  * Round 22 (additive): what a dish IS, so the assistant can filter "pizza", "momos", "cake" exactly instead of
  * guessing from words ("fish cake" is not cake, "Pizza Burger" is a burger). "other" when unsure.
+ * Round 36 (decision 0032): "thali" is a real thali or plated meal (thali, meals, sadya, oota, bhojan, bhoj,
+ * thakali set); every other meal combo ("Bun Maska Chai Combo", "Rajma Chawal", "Dosa + Vada") is "combo".
+ * Both are a whole meal on their own.
  */
 export type DishKind =
   | "pizza" | "momos" | "dumpling" | "dosa" | "uttapam" | "idli" | "vada" | "noodles"
@@ -51,7 +54,7 @@ export type DishKind =
   | "waffle" | "ice_cream" | "kulfi" | "sundae" | "sorbet" | "gelato" | "shake" | "dessert_other"
   | "salad" | "bowl" | "burger" | "biryani" | "rice" | "curry" | "dal" | "bread"
   | "kebab" | "dry_fry" | "roll" | "sandwich" | "pasta" | "thali" | "chaat" | "snack"
-  | "egg" | "fried_chicken" | "hot_dog" | "sushi" | "drink" | "other";
+  | "egg" | "fried_chicken" | "hot_dog" | "sushi" | "drink" | "combo" | "other";
 /** Momo cooking style or dosa style, e.g. "steamed", "tandoori", "masala", "rava", "set", "ghee_roast". */
 export type DishStyle = string;
 export type PizzaCrust = "regular" | "thin" | "cheese_burst" | "pan" | "wood_fired" | "whole_wheat" | "gluten_free";
@@ -1107,6 +1110,8 @@ export type ChatInput =
       viaVoice?: boolean;
       /** Round 35: the recogniser's confidence for this line, 0 to 1. Only meaningful with viaVoice. Never trusted for an order on its own. */
       voiceConfidence?: number;
+      /** Round 36: the recogniser's words before any fixing, for the on-device turn log (speech error or intent error?). */
+      rawText?: string;
     }
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }

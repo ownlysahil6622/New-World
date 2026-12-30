@@ -52,8 +52,9 @@ for (const k of kitchens)
   for (const { before, after } of k.dishes) {
     const a = { ...withoutRound30(after, before), priceRupees: 0, kind: undefined }, b = { ...before, madeFrom: undefined, priceRupees: 0, kind: undefined };
     if (JSON.stringify(a) !== JSON.stringify(b)) fail(`${after.id}: a field other than price/kind changed`);
-    // Kind "other" may move; so may a wrong kind on a bread (round 29b: "Tandoori Roti" kind kebab -> bread).
-    if (after.kind !== before.kind && before.kind !== "other" && !(after.course === "bread" && after.kind === "bread"))
+    // Kind "other" may move; so may a wrong kind on a bread (round 29b: "Tandoori Roti" kind kebab -> bread),
+    // and a meal combo that is not a thali (round 36: thali -> combo).
+    if (after.kind !== before.kind && before.kind !== "other" && !(after.course === "bread" && after.kind === "bread") && !(before.kind === "thali" && after.kind === "combo"))
       fail(`${after.id}: kind ${before.kind} -> ${after.kind} (only "other", or a bread's wrong kind, may move)`);
   }
 
@@ -140,7 +141,7 @@ for (const k of kitchens) {
   }
   for (const { after } of k.dishes) {
     const parts = comboParts(after.name);
-    if (parts.length < 2 || (after.course !== "combo" && classifyKind(after) !== "thali")) continue;
+    if (parts.length < 2 || (after.course !== "combo" && classifyKind(after) !== "thali" && classifyKind(after) !== "combo")) continue;
     if (!parts.every((p) => byName.has(p.name))) continue;
     combos++;
     const sum = parts.reduce((s, p) => s + byName.get(p.name)! * p.qty, 0);

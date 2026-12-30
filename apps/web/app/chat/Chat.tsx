@@ -16,9 +16,9 @@ import { promiseSaidIn } from "./promise";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
 import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
-import { otherPicksLabel, showMoreLabel } from "./counts";
+import { askMoreLabel, otherPicksLabel, showMoreLabel } from "./counts";
 import { GREETING_ASK, greeting, greetingHello } from "./greeting";
-import { shownCount, tappedTarget } from "./threecards";
+import { MAX_SHOWN, MORE_TEXT, shownCount, tappedTarget } from "./threecards";
 import { RECIPIENT_KEY, answersPayMethod, billAsksPayMethod, billIsLatest, budgetTotal, isConfirmAsk, oneTotal, speechOf, spokenFirst, waitsForCustomer, type Reply31 } from "./round31";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
@@ -393,6 +393,8 @@ export default function Chat() {
   const lowTries = useRef(0);
   /** Round 34: the recogniser's confidence for the spoken turn about to be sent (lib/voice-turn.ts). */
   const voiceConf = useRef<number | undefined>(undefined);
+  /** Round 36 (0032 #10): the recogniser's raw transcript for that turn, logged by the agent apart from typed text. */
+  const voiceRaw = useRef<string | undefined>(undefined);
   /** Round 34: how long the last text turn's reply took (decides when "Let me look." is said). */
   const lastReplyMs = useRef(0);
   const learnedRef = useRef(learned);
@@ -1267,7 +1269,7 @@ export default function Chat() {
             whyOpen: true,
             cards: back?.reasons?.length ? o.cards.map((c) => (c.optionId === why.optionId ? { ...c, reasons: back.reasons } : c)) : o.cards,
           }));
-          const others: Chip[] = src.onePick && (src.shown ?? 1) < 2 ? [{ label: "Show 2 others", local: "others" }] : [];
+          const others: Chip[] = src.onePick && (src.shown ?? 1) < 2 ? [SHOW_MORE_CHIP] : [];
           if (words) push({ kind: "agent", text: words, rid, request: requestLabel.current, chips: others.length ? others : undefined });
           if (spokeToUs) sayRef.current(reply.spoken ?? firstSentence(words, false));
           byVoiceNext.current = false;
@@ -1326,7 +1328,7 @@ export default function Chat() {
       if (reply.answer) metric({ type: "dish_question", kind: reply.answer.kind, resolved: true });
       if (dietNote && words !== said) out.push({ kind: "allergy", text: dietNote.trim() });
       // The answer's own guarantee ("All 3 are fish-free. Checked.") says it for every card on screen.
-      // Round 30: every card the agent sent, up to three (hero + two rows).
+      // Round 36: every card the agent sent, up to six (hero + five rows).
       const shownNow = shownCount(reply.options?.length ?? 0, { more, count: reply.count });
       if (reply.filtered && hasCards && !(reply.options?.length && promiseLine(reply.options.slice(0, shownNow)))) out.push({ kind: "allergy", text: reply.filtered });
       if (reply.options?.length && optsId) {
@@ -1405,7 +1407,7 @@ export default function Chat() {
       sourceNext.current = "chat";
 
       // Round 13 §7: every reply ends with chips, in the reply, never pinned. Round 16: an answer's chips are
-      // the refines (or "Why this?" · "Show 2 others" on a one-pick); a cold-start ask's are the moods.
+      // the refines (or "Why this?" · "Show more" on a one-pick); a cold-start ask's are the moods.
       // Round 23 (§7): a pay act is the pay moment: no browse chips.
       if (!reply.confirmation && reply.act?.kind !== "pay") {
         const chips = asked
@@ -1471,8 +1473,9 @@ export default function Chat() {
       // Round 22: every text turn carries this phone's turned-down dishes (fresh on a retry too).
       const avoid = input0.type === "text" ? avoidIds(turnedDownRef.current) : undefined;
       // Round 34 (item 6): a spoken turn says so, with the recogniser's confidence (names in lib/voice-turn.ts).
-      const spoken = input0.type === "text" && byVoiceNext.current ? voiceTurnFields(true, voiceConf.current) : {};
+      const spoken = input0.type === "text" && byVoiceNext.current ? voiceTurnFields(true, voiceConf.current, voiceRaw.current && !looksLikePin(voiceRaw.current) ? voiceRaw.current : undefined) : {};
       voiceConf.current = undefined;
+      voiceRaw.current = undefined;
       const input: ChatInput = input0.type === "text" ? { ...input0, ...(billCtx ? { bill: billCtx } : {}), avoidDishIds: avoid, ...spoken } : input0;
       let userMsgId = retryOf;
       if (echo !== undefined && !retryOf) {
@@ -1880,7 +1883,7 @@ export default function Chat() {
         return {
           cards: shownCards,
           pick: r.pick,
-          shown: Math.min(Math.max(o.shown ?? 3, 1), r.options.length),
+          shown: Math.min(Math.max(o.shown ?? MAX_SHOWN, 1), r.options.length),
           fresh: undefined,
           heroKey: hero!.optionId,
           whyOpen: false,
@@ -1967,7 +1970,7 @@ export default function Chat() {
     setDismissStreak((n) => Math.max(0, n - 1));
     setLiveSaid(`${nameOf(back)} is back.`);
   }
-  // ---------- Round 16: the advisor answer (hero swap, Why this?, Show 2 others, Show more) ----------
+  // ---------- Round 16: the advisor answer (hero swap, Why this?, Show more) ----------
   /** Tap a runner-up row: it swaps into the hero slot; the old hero drops to that row (spec §2.2). */
   function promote(msgId: string, card: OptionCard) {
     track({ type: "tap", name: "runner_up_promoted", detail: card.headline });
@@ -2001,21 +2004,24 @@ export default function Chat() {
     whyNext.current = { msgId, optionId: card.optionId };
     void send({ type: "text", text: "Why this?", focus: { optionId: card.optionId } }, "Why this?");
   }
-  /** "Show 2 others" under a one-pick: the next two already in hand, else ask the agent for them. */
+  /**
+   * Round 36 (0032 #6): "Show more" under a one-pick (it replaced "Show 2 others"; old saved chips land here too):
+   * the cards already in hand first, up to six on screen, else Genie is asked for new ones ("more options").
+   */
   function showOthers(msgId: string) {
     const m = msgsRef.current.find((x): x is OptionsMsg => x.id === msgId && x.kind === "options");
     if (!m) return;
-    track({ type: "tap", name: "show_2_others" });
+    track({ type: "tap", name: "show_more_chip" });
     const hidden = m.cards.length - visibleCards(m).length;
     if (hidden > 0) {
       const at = visibleCards(m).length;
-      patch(msgId, "options", (o) => ({ shown: Math.min(o.cards.length, (o.shown ?? 1) + 2) }));
+      patch(msgId, "options", (o) => ({ shown: Math.min(o.cards.length, MAX_SHOWN, Math.max(o.shown ?? 1, 1) + (MAX_SHOWN - 1)) }));
       const firstNew = m.cards[at];
       if (firstNew) setFocusSel(`[data-option="${firstNew.optionId}"] .adv-row__name`);
       clearChips();
       return;
     }
-    void send({ type: "text", text: "Show 2 others" }, "Show 2 others");
+    void send({ type: "text", text: MORE_TEXT }, "Show more");
   }
   /** "None of these? Tell me what's off": the composer, or listening when the conversation is on (spec §5). */
   function noneOfThese() {
@@ -2074,7 +2080,7 @@ export default function Chat() {
     expectTotal.current = m.close.totalPaise;
     void send({ type: "order_dish", dishId: m.close.dishId, qty: m.close.qty });
   }
-  /** "Show 3 more" under the list: a control, so no bubble. The answer's own hidden cards first, then the agent. */
+  /** "Show more" under the list: a control, so no bubble. The answer's own hidden cards first, then Genie's new ones. */
   function showMore(m?: OptionsMsg) {
     track({ type: "tap", name: "show_more" });
     const main = m && !m.batch ? m : undefined;
@@ -2088,8 +2094,8 @@ export default function Chat() {
       setLiveSaid(`${add} more added.`);
       return;
     }
-    track({ type: "request", text: "Show me 3 more", via: "card" });
-    void send({ type: "text", text: "Show me 3 more" });
+    track({ type: "request", text: MORE_TEXT, via: "card" });
+    void send({ type: "text", text: MORE_TEXT });
   }
   /** ✕ on the anchor: the thread ends here; older turns dim; Undo within 5 s brings it all back. */
   function startFresh() {
@@ -2729,6 +2735,8 @@ export default function Chat() {
 
   onVoiceResultRef.current = (r: VoiceResult) => {
     quietSince.current = Date.now();
+    // Round 36: a raw transcript belongs to the one turn it was heard for; never carried over to a later turn.
+    voiceRaw.current = undefined;
     // Round 19: the UPI sheet is open: voice never hears or sends anything there (the PIN is typed).
     if (sheet?.type === "upi") return void voice.clear();
     // A PIN said out loud is never shown (not even as "heard") and never asked back ("Did you say…?").
@@ -2753,6 +2761,7 @@ export default function Chat() {
         const heard = pending.text;
         setPending(null);
         voiceConf.current = undefined;
+        voiceRaw.current = heard;
         return handleWords(heard, true);
       }
       if (a === "say_again") {
@@ -2775,6 +2784,7 @@ export default function Chat() {
       return;
     }
     voiceConf.current = r.confidence;
+    voiceRaw.current = r.text;
     handleWords(r.text, true);
   };
 
@@ -3139,14 +3149,14 @@ export default function Chat() {
     }
     return out;
   }
-  /** §5: "Show 3 more burgers" (what one tap adds, from the answer's own hidden cards first); after 9 shown it asks what's off. */
+  /** §5: "Show 3 more burgers" from the answer's own hidden cards, else "Show more burgers" (Genie's new ones); after 18 shown it asks what's off. */
   function moreButton(i: number) {
     if (!live || i !== lastBatch || explore) return null;
     if (live.ended || (live.count && live.count !== 3) || (live.onePick && (live.shown ?? 1) < 2)) return null;
     const hidden = live.cards.length - visibleCards(live).length;
     const total = liveLists().reduce((n, x) => n + visibleCards(x).length, 0);
     if (!hidden && thread?.exhausted) return null;
-    if (!hidden && total >= 9)
+    if (!hidden && total >= MAX_SHOWN * 3)
       return (
         <button type="button" className="adv-more" disabled={busy} onClick={noneOfThese}>
           None of these? Tell me what&apos;s off
@@ -3156,7 +3166,7 @@ export default function Chat() {
     return (
       // Round 21 (Sahil): an action looks tappable: a full-width secondary button in accent ink, with a chevron.
       <button type="button" className="adv-more" disabled={busy} onClick={() => showMore(live)}>
-        {showMoreLabel(hidden ? Math.min(3, hidden) : 3, thread?.noun)}
+        {hidden ? showMoreLabel(Math.min(MAX_SHOWN - 1, hidden), thread?.noun) : askMoreLabel(thread?.noun)}
         <MoreIcon kind="down" />
       </button>
     );
@@ -3682,22 +3692,25 @@ function chipsFor(r: Reply13, o: { isAsk: boolean; close: boolean; orderable: bo
   if (list.length < 2 && !o.orderable) {
     // No dead ends (spec §1 rule 7): fill from the thread, or the home starters.
     const fill: Chip[] = o.thread && (r.options?.length || o.more || o.close)
-      ? [{ label: "Which is best for me?", text: "Which is best for me?" }, o.exhausted ? { label: "Something different", text: "Something different" } : { label: "Show 3 more", text: "Show me 3 more" }]
+      ? [{ label: "Which is best for me?", text: "Which is best for me?" }, o.exhausted ? { label: "Something different", text: "Something different" } : { label: "Show more", text: MORE_TEXT }]
       : o.thread
-        ? [{ label: "Show 3 more", text: "Show me 3 more" }, { label: "Help me choose", text: "Help me choose" }]
+        ? [{ label: "Show more", text: MORE_TEXT }, { label: "Help me choose", text: "Help me choose" }]
         : [{ label: "Biryani", text: "Biryani" }, { label: "Something light", text: "Something light" }, { label: "Help me choose", text: "Help me choose" }];
     for (const c of fill) if (list.length < 2) add(c);
   }
   return list.slice(0, max);
 }
 
+/** Round 36 (0032 #6): "Show 2 others" is retired; a one-pick offers "Show more" (the cards in hand, else Genie's new ones). */
+const SHOW_MORE_CHIP: Chip = { label: "Show more", local: "others" };
+
 /**
- * Round 16 §2, §4: an answer's chips. A one-pick: exactly "Why this?" · "Show 2 others" (0013 §2; no "Order this":
+ * Round 16 §2, §4: an answer's chips. A one-pick: exactly "Why this?" · "Show more" (0013 §2; no "Order this":
  * Order is on the card). Otherwise up to three refines: the agent's own first, then Cheaper · Spicier · Faster.
  * "Show more" is the button under the list, never a chip.
  */
 function advisorChips(r: Reply13, onePick: boolean): Chip[] {
-  if (onePick) return [{ label: "Why this?", local: "why" }, { label: "Show 2 others", local: "others" }];
+  if (onePick) return [{ label: "Why this?", local: "why" }, SHOW_MORE_CHIP];
   const list: Chip[] = [];
   const seen = new Set<string>();
   const add = (c: Chip) => {

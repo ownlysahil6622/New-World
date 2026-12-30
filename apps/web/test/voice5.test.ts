@@ -5,7 +5,7 @@ import { fillerOnly, isEcho, stripEcho, ECHO_WINDOW_MS } from "../app/chat/echo.
 import { endOfTurnMs, soundsUnfinished, SILENCE_MS, UNFINISHED_MS, BARELY_STARTED_EXTRA_MS } from "../app/chat/turnend.ts";
 import { LOOK_EN, LOOK_HI, answerToReadback, lookLine, mayReadBack, readResults, rotate, soundsHinglish, unclearAsk, ASK_LOUD_EN, type ResultLike } from "../app/chat/voice5.ts";
 import { resetSpeech, speak, speechNow, stopSpeaking } from "../app/chat/speech.ts";
-import { readVoiceTurnFields, voiceTurnFields, VOICE_TURN_FIELDS } from "../lib/voice-turn.ts";
+import { MAX_RAW_TEXT, readVoiceTurnFields, voiceTurnFields, VOICE_TURN_FIELDS } from "../lib/voice-turn.ts";
 import { parseChatInput } from "../lib/server/chat-input.ts";
 
 // ---------- Fake synthesizer (window.speechSynthesis + SpeechSynthesisUtterance) ----------
@@ -288,4 +288,19 @@ test("a spoken turn carries viaVoice and confidence through the input parser; ty
   const typed = parseChatInput({ type: "text", text: "more", viaVoice: "yes" }) as unknown as Record<string, unknown>;
   assert.equal(VOICE_TURN_FIELDS.viaVoice in typed, false, "only a real true is kept");
   assert.deepEqual(readVoiceTurnFields({}), {});
+});
+
+test("round 36: a spoken turn carries the raw transcript apart from the text; a typed turn never does", () => {
+  const f = voiceTurnFields(true, 0.9, "under 200 for plus rated");
+  assert.equal(f[VOICE_TURN_FIELDS.raw], "under 200 for plus rated");
+  assert.deepEqual(voiceTurnFields(false, 0.9, "thali"), {}, "typed: nothing");
+  assert.equal(VOICE_TURN_FIELDS.raw in voiceTurnFields(true, 0.9, "   "), false, "blank transcript dropped");
+  assert.equal(voiceTurnFields(true, 0.9, "a".repeat(5000)).rawText?.length, MAX_RAW_TEXT, "capped");
+  const parsed = parseChatInput({ type: "text", text: "under 200, 4+ rated", ...f }) as unknown as Record<string, unknown>;
+  assert.equal(parsed.text, "under 200, 4+ rated");
+  assert.equal(parsed[VOICE_TURN_FIELDS.raw], "under 200 for plus rated", "the parser keeps the raw transcript");
+  const typed = parseChatInput({ type: "text", text: "thali", rawText: "thali" }) as unknown as Record<string, unknown>;
+  assert.equal(VOICE_TURN_FIELDS.raw in typed, false, "a raw transcript without viaVoice is dropped");
+  const junk = parseChatInput({ type: "text", text: "thali", viaVoice: true, rawText: 42 }) as unknown as Record<string, unknown>;
+  assert.equal(VOICE_TURN_FIELDS.raw in junk, false, "a non-string transcript is dropped");
 });

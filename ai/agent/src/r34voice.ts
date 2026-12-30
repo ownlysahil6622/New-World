@@ -356,3 +356,19 @@ export function englishSentences34(text: string, names: string[]): string[] {
     return hi === 0 && en >= 1;
   });
 }
+
+const SAY36: Record<string, string> = { peanut: "peanuts", tree_nut: "tree nuts", dairy: "dairy", gluten: "gluten", egg: "egg", soy: "soy", sesame: "sesame", mustard: "mustard", fish: "fish", shellfish: "shellfish" };
+/**
+ * Round 36: the saved-allergy note for a reply built whole (r36.ts): "nothing with shellfish" once per chat for a
+ * set, the same memory voice34 keeps, so no later reply says it again. Undefined when already said or none.
+ */
+export function allergyNote36(state: object, allergens: string[], hi: boolean): string | undefined {
+  const words = [...new Set(allergens)].sort().map((a) => SAY36[a] ?? a.replace(/_/g, " "));
+  if (!words.length) return undefined;
+  const set = words.length <= 1 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+  const key = set.split(/, | or /).sort().join("|");
+  const v = v34(state);
+  if ((v.allergySaid ??= []).includes(key)) return undefined;
+  v.allergySaid = [...v.allergySaid, key];
+  return hi ? `${words.map((a) => ALLERGY_HI[a] ?? a).join(" ya ")} wala kuch nahi` : `nothing with ${set}`;
+}

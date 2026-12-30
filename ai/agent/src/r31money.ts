@@ -218,7 +218,9 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
   // The budget on the wish list is the current one (a "300 is fine" after the search changed it); the ask is the fallback.
   const wl = (ctx.tools.state as { s24?: { wishes?: { budget?: { maxPaise?: number } } } }).s24?.wishes;
   const cap = wl ? wl.budget?.maxPaise : (s24(ctx.tools.state).ask as Ask | undefined)?.maxTotalPaise;
-  const over = cap ? spendPaise(ctx.tools.state, conf.bill) - cap : 0;
+  // Round 36: the line just before said how far over it is ("₹7 over your ₹200"): said once, never again at the yes.
+  const saidOver = /\bover your ₹/.test(talk(ctx.tools.state).lastText ?? "");
+  const over = cap && !saidOver ? spendPaise(ctx.tools.state, conf.bill) - cap : 0;
   const food = isAllIn(ctx.tools.state) ? "" : " for the food";
   const overSay = (f: (p: number) => string) => (over >= 100 ? `, ${f(over)} over your ${f(cap!)}${food}` : "");
   const hi = isHi(ctx);

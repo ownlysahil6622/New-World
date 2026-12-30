@@ -199,16 +199,21 @@ function mealNow(now: Date): string {
   return h >= 5 && h < 11 ? "breakfast" : h >= 11 && h < 16 ? "lunch" : h >= 16 && h < 19 ? "snack" : h >= 19 && h < 23 ? "dinner" : "late";
 }
 
-/** A kind has a dish open near the customer that this customer may eat (diet kept). */
-function kindOpen(ctx: PlanContext, k: Kind): boolean {
+/**
+ * Round 36 (Sahil, fix 4): how much this kind is ordered near the customer right now, from the menu data: the orders
+ * this week of its open dishes this customer may eat. 0 when none is open. The meal's kinds are asked in this order.
+ */
+function kindWeight(ctx: PlanContext, k: Kind): number {
   const veg = ctx.tools.customer.tasteProfile.diet === "veg" || s24(ctx.tools.state).ask?.diet === "veg" || ctx.tools.state.dietOverride === "veg";
-  let hits: Array<{ dish: Dish; openNow?: boolean }> = [];
+  let hits: Array<{ dish: Dish & { ordersThisWeek?: number }; openNow?: boolean }> = [];
   try {
     hits = ctx.tools.lookupDish(k.search, { openNow: true, limit: 30 }) as never;
   } catch {
-    return false;
+    return 0;
   }
-  return hits.some((h) => h.openNow !== false && h.dish.available !== false && k.re.test(h.dish.name) && (!veg || h.dish.diet === "veg"));
+  let n = 0;
+  for (const h of hits) if (h.openNow !== false && h.dish.available !== false && k.re.test(h.dish.name) && (!veg || h.dish.diet === "veg")) n += 1 + (h.dish.ordersThisWeek ?? 0);
+  return n;
 }
 
 const list3 = (xs: string[], or: string) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${or} ${xs.at(-1)}`);
@@ -222,11 +227,8 @@ export function exploreReply(ctx: PlanContext, meal: string, opts: { fresh?: boo
   const hi = hiOf(state);
   const before = s.explore && s.explore.meal === meal ? s.explore.offered : [];
   const kinds = (BY_MEAL[meal] ?? BY_MEAL.lunch!).filter((k) => !before.includes(k.chip));
-  const open: Kind[] = [];
-  for (const k of kinds) {
-    if (open.length >= 3) break;
-    if (kindOpen(ctx, k)) open.push(k);
-  }
+  // The most ordered kinds of this meal near the customer first (menu data), never a fixed three.
+  const open = kinds.map((k, i) => ({ k, i, n: kindWeight(ctx, k) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 3).map((x) => x.k);
   const mealWord = meal === "late" ? "a late bite" : meal === "snack" ? "a snack" : meal;
   if (open.length < 2) {
     if (!opts.fresh) return undefined;

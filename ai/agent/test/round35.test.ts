@@ -399,7 +399,7 @@ test("Plates with nothing on screen store nothing and ask; a group card is never
     assert.match(five.text, /^Ek baar check kar loon: /, five.text);
     assert.equal(qtyOf(five), 5);
     const add = await say("ek drink bhi add karo");
-    assert.match(add.text, /Paanch|5 ×/, `the 5 stays: ${add.text}`);
+    assert.match(add.text, /\bpaanch\b|5 ×/i, `the 5 stays: ${add.text}`);
     assert.match((await say("haan")).text, /UPI/);
   }
 });

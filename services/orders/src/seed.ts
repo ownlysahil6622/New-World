@@ -31,7 +31,7 @@ export const DISH_KINDS: readonly DishKind[] = [
   "pizza", "momos", "dumpling", "dosa", "uttapam", "idli", "vada", "noodles", "fried_rice", "manchurian", "chinese_other",
   "soup", "cake", "pastry", "cheesecake", "brownie", "waffle", "ice_cream", "kulfi", "sundae", "sorbet", "gelato", "shake",
   "dessert_other", "salad", "bowl", "burger", "biryani", "rice", "curry", "dal", "bread", "kebab", "dry_fry", "roll",
-  "sandwich", "pasta", "thali", "chaat", "snack", "egg", "fried_chicken", "hot_dog", "sushi", "drink", "other",
+  "sandwich", "pasta", "thali", "chaat", "snack", "egg", "fried_chicken", "hot_dog", "sushi", "drink", "combo", "other",
 ];
 export const PIZZA_CRUSTS: readonly PizzaCrust[] = ["regular", "thin", "cheese_burst", "pan", "wood_fired", "whole_wheat", "gluten_free"];
 export const DISH_SIZES: readonly DishSize[] = ["regular", "medium", "large"];

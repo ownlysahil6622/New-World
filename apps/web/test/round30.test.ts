@@ -1,8 +1,9 @@
-// Round 30: time-of-day greeting, up to three cards per answer, and "Pay." said by voice.
+// Round 30: time-of-day greeting, up to three cards per answer (six from round 36), and "Pay." said by voice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { greeting, greetingHello } from "../app/chat/greeting.ts";
-import { keepQuestion, shownCount, tappedTarget, voicedLine } from "../app/chat/threecards.ts";
+import { keepQuestion, MAX_SHOWN, MORE_TEXT, shownCount, tappedTarget, voicedLine } from "../app/chat/threecards.ts";
+import { askMoreLabel } from "../app/chat/counts.ts";
 import { barePay, payIntent, saidOnce } from "../app/chat/act.ts";
 
 const at = (h: number, m = 0) => new Date(2026, 11, 28, h, m);
@@ -18,13 +19,22 @@ test("greeting follows the phone's clock: morning 5–11:59, afternoon 12–16:5
   assert.equal(greetingHello(at(4, 59)), "Good evening!");
 });
 
-test("an answer shows every card it brought, up to three", () => {
+test("an answer shows every card it brought, up to six (round 36: hero plus five rows)", () => {
+  assert.equal(MAX_SHOWN, 6);
   assert.equal(shownCount(0, {}), 0);
   assert.equal(shownCount(1, {}), 1);
   assert.equal(shownCount(3, {}), 3);
-  assert.equal(shownCount(5, {}), 3);
+  assert.equal(shownCount(5, {}), 5, "fewer than six: every one shows");
+  assert.equal(shownCount(6, {}), 6);
+  assert.equal(shownCount(9, {}), 6, "never more than six at once");
   assert.equal(shownCount(5, { count: 5 }), 5);
   assert.equal(shownCount(4, { more: true }), 4);
+});
+
+test("round 36: Show more asks Genie for new options; its label never promises a count it does not know", () => {
+  assert.equal(MORE_TEXT, "more options");
+  assert.equal(askMoreLabel("thali"), "Show more thalis");
+  assert.equal(askMoreLabel(undefined), "Show more dishes");
 });
 
 test("the line keeps its closing question as a third sentence, never more", () => {

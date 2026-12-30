@@ -6679,7 +6679,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "party",
@@ -8070,7 +8070,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "party"
@@ -12682,7 +12682,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "high_protein"
@@ -14052,7 +14052,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "high_protein"
@@ -30361,7 +30361,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "comfort"
@@ -30702,7 +30702,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "party"
@@ -32528,7 +32528,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -33086,7 +33086,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "high_protein"
@@ -33123,7 +33123,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "party"
@@ -34836,7 +34836,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -38104,7 +38104,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -41328,7 +41328,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "comfort"
@@ -41785,7 +41785,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "party"
@@ -46314,7 +46314,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -51363,7 +51363,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -52840,7 +52840,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -54596,7 +54596,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party",
             "dinner",
@@ -55799,7 +55799,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -55834,7 +55834,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "jain"
@@ -56245,7 +56245,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -56499,7 +56499,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -56534,7 +56534,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -57420,7 +57420,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -59169,7 +59169,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "party"
@@ -59824,7 +59824,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "comfort",
@@ -60172,7 +60172,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -60202,7 +60202,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "jain"
@@ -60521,7 +60521,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party",
             "dinner"
@@ -60556,7 +60556,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party",
             "dinner"
@@ -62795,7 +62795,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -63562,7 +63562,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "party"
@@ -65251,7 +65251,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party",
             "dinner"
@@ -70798,7 +70798,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -71016,7 +71016,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "party"
@@ -75768,7 +75768,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -82134,7 +82134,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -86999,7 +86999,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -88392,7 +88392,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -90611,7 +90611,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -110206,7 +110206,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "light"
           ],
@@ -116729,7 +116729,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -121593,7 +121593,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -124896,7 +124896,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "comfort"
@@ -125246,7 +125246,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "comfort"
@@ -125282,7 +125282,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "party"
@@ -129324,7 +129324,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "high_protein"
@@ -129360,7 +129360,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -129393,7 +129393,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "light"
@@ -129428,7 +129428,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "jain"
@@ -129949,7 +129949,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "party"
@@ -133788,7 +133788,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "high_protein"
@@ -133822,7 +133822,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "high_protein"
@@ -138137,7 +138137,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -149645,7 +149645,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -152229,7 +152229,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -152422,7 +152422,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "high_protein"
@@ -152932,7 +152932,7 @@
           ],
           "serves": 3,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -155696,7 +155696,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -158145,7 +158145,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -159646,7 +159646,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [],
           "photo": {
             "placeholder": true,
@@ -159679,7 +159679,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -159716,7 +159716,7 @@
           ],
           "serves": 5,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -164401,7 +164401,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "party"
@@ -167125,7 +167125,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -167156,7 +167156,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -173534,7 +173534,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner",
@@ -174347,7 +174347,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "party"
@@ -174842,7 +174842,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "party"
@@ -177226,7 +177226,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -196366,7 +196366,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -200284,7 +200284,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -200542,7 +200542,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -200574,7 +200574,7 @@
           ],
           "serves": 8,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -210527,7 +210527,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "comfort",
@@ -210559,7 +210559,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -211061,7 +211061,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party",
             "high_protein"
@@ -211097,7 +211097,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -213979,7 +213979,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -216281,7 +216281,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -216313,7 +216313,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -216529,7 +216529,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -216639,7 +216639,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "party"
@@ -216671,7 +216671,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "party"
@@ -218778,7 +218778,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -218874,7 +218874,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -220513,7 +220513,7 @@
           ],
           "serves": 4,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -224944,7 +224944,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "party"
@@ -228833,7 +228833,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -228984,7 +228984,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -229050,7 +229050,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -234134,7 +234134,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "high_protein"
@@ -234166,7 +234166,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "high_protein"
@@ -235411,7 +235411,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -239381,7 +239381,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "high_protein"
@@ -239507,7 +239507,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -245693,7 +245693,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -245725,7 +245725,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -245996,7 +245996,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -246642,7 +246642,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -247628,7 +247628,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -247661,7 +247661,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -247695,7 +247695,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "high_protein"
@@ -247815,7 +247815,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -247967,7 +247967,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -248000,7 +248000,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -248911,7 +248911,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -248944,7 +248944,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -248977,7 +248977,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -249071,7 +249071,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -249102,7 +249102,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -249170,7 +249170,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [],
           "photo": {
             "placeholder": true,
@@ -249322,7 +249322,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -249654,7 +249654,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -249991,7 +249991,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -250025,7 +250025,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -250059,7 +250059,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "party"
           ],
@@ -250093,7 +250093,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -250127,7 +250127,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -250161,7 +250161,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -250325,7 +250325,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -250637,7 +250637,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -250707,7 +250707,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [],
           "photo": {
             "placeholder": true,
@@ -250772,7 +250772,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -251354,7 +251354,7 @@
           ],
           "serves": 2,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -251519,7 +251519,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -251553,7 +251553,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -254084,7 +254084,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "light"
@@ -254251,7 +254251,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [],
           "photo": {
             "placeholder": true,
@@ -254797,7 +254797,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein",
             "dinner"
@@ -254833,7 +254833,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -271004,7 +271004,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -271066,7 +271066,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "high_protein"
           ],
@@ -271283,7 +271283,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "high_protein"
@@ -297570,7 +297570,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -297599,7 +297599,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -297667,7 +297667,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -297699,7 +297699,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort",
             "dinner"
@@ -297732,7 +297732,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -297927,7 +297927,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "jain"
           ],
@@ -297994,7 +297994,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -298024,7 +298024,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -298056,7 +298056,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -298153,7 +298153,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -304141,7 +304141,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -304174,7 +304174,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -304266,7 +304266,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "light"
           ],
@@ -304300,7 +304300,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -304333,7 +304333,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "comfort"
@@ -304367,7 +304367,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -304398,7 +304398,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner",
             "comfort"
@@ -304430,7 +304430,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "dinner"
           ],
@@ -304463,7 +304463,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -304496,7 +304496,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -304666,7 +304666,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -305356,7 +305356,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast",
             "comfort"
@@ -305489,7 +305489,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -305584,7 +305584,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -308219,7 +308219,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "breakfast"
           ],
@@ -311075,7 +311075,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "comfort"
           ],
@@ -315754,7 +315754,7 @@
           ],
           "serves": 1,
           "course": "combo",
-          "kind": "thali",
+          "kind": "combo",
           "tags": [
             "light",
             "high_protein"

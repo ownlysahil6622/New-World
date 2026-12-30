@@ -5,7 +5,8 @@
 //
 // 1. classifyKind: the 11,449 dishes tagged kind "other" get a real kind from their name and course.
 //    Meals that carry their own bread or rice ("X with 2 Naan", "Appam with Chicken Curry", "Dosa + Coffee")
-//    become "thali", never "curry", so a group order never asks for bread they already have. Kinds that the
+//    become "thali" (a real thali by name) or "combo" (round 36), never "curry", so a group order never asks for
+//    bread they already have; both are priced in the thali group. Kinds that the
 //    seed's food-safety rules tie to an allergen (pizza and momos need gluten) are given only when the dish
 //    declares it. Sides (raita, chutney, pickle, salan) stay "other" and are priced as sides.
 //
@@ -47,7 +48,7 @@ export const PRICE_MAP = priceMapJson as unknown as PriceMap;
 
 // ---------------------------------------------------------------- 1. kind for "other"
 type Rule = [RegExp, DishKind];
-/** A meal that carries its own bread or rice, or a "+" combo: thali (a meal), whatever leads it. */
+/** A meal that carries its own bread or rice, or a "+" combo: thali or combo (a meal), whatever leads it. */
 const MEAL =
   /\s\+\s|\bwith (?:\d+|two|three|four) |\bwith (?:jeera |steamed |plain |ghee |lemon )?rice\b|\bwith (?:beaten rice|phulka|rotis?|naan|parotta|porotta|chapati|kulcha|bhature|pav|puri|poori|appam|tingmo|rice and)\b|\b(?:combo|meals?|box|set|oota|thali|dawat|bhoj|dinner|lunch|breakfast|brunch|tiffin|for (?:one|two|three|four)|chawal|bhaat|bhata|parotta kurma|chapati kurma|puri sagu|poori sagu|puri chana|litti chokha|chole bhature|chole kulche|rajma chawal|ragi mudde|mudde)\b|^(?:[\w-]+ )?(?:appam|dosa|parotta|porotta|idiyappam|chapati|puttu|tingmo|rotti|roti|poi|sanna|sannas|pav|puri|poori|bhature|kulche|paratha|hoppers?|litti|rice|rice and curry)\s+with\b/;
 const RULES: Rule[] = [
@@ -84,11 +85,31 @@ const PIZZA_NAMES = /\b(?:pizza|margherita|marinara|diavola|quattro formaggi|fun
 /** Kinds a dish served as a bread may keep (neer dosa, sheermal, buns); any other kind on a bread becomes "bread". */
 const BREAD_COURSE_KINDS: ReadonlySet<string> = new Set(["bread", "dosa", "dessert_other"]);
 
+/**
+ * Round 36 (Werner, decision 0032): a real thali by name. Thali, meals ("South Indian Meals", "Kerala Meals Mini"),
+ * bhojan, sadya, oota, bhoj and the Nepali thakali set are thalis. A "meal" (one) is a thali only when it is a plated
+ * grain meal (rice, roti, mudde or millet on the plate), so "Himalayan Meal for Two" (momos, thenthuk) is a combo.
+ */
+const THALI_NAME = /\b(?:thalis?|meals|bhojan|bhojanam|sadya|sadhya|oota|bhoj|thakali set)\b/i;
+const PLATED_GRAIN = /\b(?:rice|rotti|roti|chapati|phulka|mudde|millet|ragi|jowar)\b/i;
+
+/**
+ * "thali" for a real thali, else "combo". The meal check (a whole meal on its own, bread or rice included) is the
+ * same for both; only "is this a thali" differs. Before round 36 every meal combo was "thali", so a Bun Maska Chai
+ * Combo passed for a thali.
+ */
+export function thaliOrCombo(d: { name: string; description?: string }): "thali" | "combo" {
+  if (THALI_NAME.test(d.name)) return "thali";
+  if (/\bmeal\b/i.test(d.name) && PLATED_GRAIN.test(`${d.name} ${d.description ?? ""}`)) return "thali";
+  return "combo";
+}
+
 /** The kind a dish should have. Dishes with kind "other" (or none) get one; a bread with a wrong kind becomes "bread". */
-export function classifyKind(d: Pick<SeedDish, "name" | "course" | "kind" | "allergens" | "serves">): DishKind | undefined {
+export function classifyKind(d: Pick<SeedDish, "name" | "course" | "kind" | "allergens" | "serves"> & { description?: string }): DishKind | undefined {
   // Round 29b (Carmack): an old wrong tag on a bread ("Tandoori Roti" was kind "kebab", a loaf was "sandwich") priced
   // it as that kind (₹30 roti -> ₹129). A dish served as a bread is a bread, unless it is a dosa or a sweet bread.
   if (d.course === "bread" && d.kind !== undefined && d.kind !== "other" && !BREAD_COURSE_KINDS.has(d.kind)) return "bread";
+  if (d.kind === "thali") return thaliOrCombo(d);
   if (d.kind !== undefined && d.kind !== "other") return d.kind;
   const n = d.name.toLowerCase();
   if (d.course === "dessert") return "dessert_other";
@@ -101,7 +122,7 @@ export function classifyKind(d: Pick<SeedDish, "name" | "course" | "kind" | "all
     if (/\bmezze\b|\bfarsan\b|\bstrips and fries\b|\bbiscuit pack\b/.test(n)) return "snack";
     if (/\b(?:dog and fries|dog)\b/.test(n)) return "hot_dog";
     if (/\bslice\b/.test(n) && d.allergens.includes("gluten")) return "pizza";
-    return "thali";
+    return thaliOrCombo(d);
   }
   if (d.course === "side" || SIDE_WORDS.test(n)) return "other";
   if (d.course === "bread") return "bread";
@@ -152,6 +173,8 @@ export function singleGroup(d: Pick<SeedDish, "course" | "kind">): string {
   if (d.course === "bread") return "bread";
   if (!d.kind || d.kind === "other") return "side";
   if (d.course === "side" && !SIDE_KEEPS_KIND.has(d.kind)) return "side";
+  // Round 36: a combo is priced exactly as it was when it was labelled "thali" (only the label changed).
+  if (d.kind === "combo") return "thali";
   return d.kind;
 }
 

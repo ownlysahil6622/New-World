@@ -1240,6 +1240,7 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .adv-row__name .mark { width: 12px; height: 12px; }
 .adv-row__name .mark::after { width: 5px; height: 5px; }
 .adv-row__name:focus-visible { border-radius: 6px; }
+.adv-row__place { font-size: var(--nw-caption-size); line-height: 1.35; color: var(--nw-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-row__why { font-family: var(--nw-font-serif); font-size: var(--nw-voice-sm-size); line-height: 1.3; color: var(--nw-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-row__why[data-near] { color: var(--nw-near-ink); }
 .adv-row__why.allergy-line { font-family: var(--nw-font); }

@@ -318,7 +318,7 @@ export function madeFromOf(d: D): MadeFrom[] {
   }
 
   // 5. The plate list of a thali, meal, set, bowl or combo.
-  if (kind === "thali" || kind === "bowl" || d.course === "combo") {
+  if (kind === "thali" || kind === "combo" || kind === "bowl" || d.course === "combo") {
     const m = d.description.match(PLATE_LIST);
     const list = m ? m[1]! : kind === "bowl" ? d.description : "";
     for (const part of list.split(/,|;|\band\b|\bwith\b|\bplus\b/)) {
@@ -328,7 +328,7 @@ export function madeFromOf(d: D): MadeFrom[] {
         if (re.test(part)) add(mf);
       }
     }
-    if (kind === "thali" && !grain()) add("rice", "lentil", "vegetable");
+    if ((kind === "thali" || kind === "combo") && !grain()) add("rice", "lentil", "vegetable");
   }
 
   // 6. Pulses, potato, vegetables, paneer, dairy, egg, meat, fish, nuts, fruit, other.
@@ -462,7 +462,7 @@ const SWEET_WORDS = /\b(chocolate|choco|cookie|cookies|oreo|brownie|caramel|butt
 const WHOLE_PULSE = /\b(sprouts?|sprouted|rajma|chole|chhole|chholey|chana|channa|chickpeas?|kala chana|lobia|black[- ]eyed|usal|misal|sundal|ghugni|pesarattu|whole moong|green moong|matki|moth|kulith|huruli|horse gram|kollu|avarekalu|masoor|hummus|kalu|rajma chawal)\b/i;
 /** Rich or heavy dishes: never a health claim, whatever they are made from (round 30 review). */
 const RICH = /\b(biryani|biriyani|makhani|makhanwala|maa ki dal|butter|malai|cream|creamy|korma|qorma|shahi|kofta|navratan|cheese|cheesy|ghee|pulao|pulav|fried rice|tikka masala|lababdar|handi|mughlai|nawabi|pasanda|khurchan|lazeez|rich|loaded|kachori|halwa)\b/i;
-const NOT_FIBRE_KINDS = new Set(["biryani", "fried_rice", "pizza", "pasta", "burger", "sandwich", "roll", "thali", "momos", "noodles", "manchurian", "fried_chicken", "kebab"]);
+const NOT_FIBRE_KINDS = new Set(["biryani", "fried_rice", "pizza", "pasta", "burger", "sandwich", "roll", "thali", "combo", "momos", "noodles", "manchurian", "fried_chicken", "kebab"]);
 const NOT_WHOLE_PULSE = /\b(chana dal|chana jor|chana chor|besan|chole bhature|chole kulche|chole bhatura|chole puri|chole samosa|chole tikki|kabuli pulao|chana kulcha|samosa chole|chana dal halwa|chana dal vada|misal pav|usal pav|chana garam)\b/i;
 const NOT_BREAKFAST = /\b(biryani|pizza|burger|meals|thali|combo box|party|family|platter|kebab|tikka masala|butter chicken|chicken|mutton|prawns?|fish|crab|squid|beer|chocolate|cookie|brownie|ice cream|sundae|cake|pastry|kulfi|falooda|mojito|cocktail|loaded|cheese burst|manchurian|schezwan|noodles|fried rice|shawarma|tandoori|whisky|tiramisu|nutella)\b/i;
 
@@ -496,7 +496,7 @@ export function isBreakfast(d: D, mf: readonly MadeFrom[]): boolean {
   if (/\bsmoothie\b/i.test(n) && !/\b(chocolate|choco|cookie|oreo|brownie|caramel|nutella|ice cream|coffee|butterscotch|mocha)\b/i.test(n) && (mf.includes("fruit") || mf.includes("oats") || mf.includes("nuts"))) return true;
   if (/\b(fruit bowl|fruit salad|fruit chaat|fruit platter|cut fruits?|seasonal fruits?|smoothie bowl|acai bowl|granola|muesli|oats|oatmeal|porridge|yog(?:h)?urt bowl|curd bowl|parfait)\b/i.test(n)) return true;
   if (/\b(sprouts?|sprouted)\b/i.test(n) && ["salad", "bowl", "chaat", "snack"].includes(kind)) return true;
-  if (/\b(chilla|cheela|chila|poha|pohe|avalakki|upma|uppittu|khara bath|chow chow bath|dhokla|khaman|sabudana khichdi|sago khichdi|sabudana vada|ragi malt|ragi ambli|ambli|ambali|ragi kanji|millet kanji|sundal|pesarattu|thalipeeth|handvo|misal|usal|akki rotti|ragi rotti|thepla)\b/i.test(n) && kind !== "thali") return true;
+  if (/\b(chilla|cheela|chila|poha|pohe|avalakki|upma|uppittu|khara bath|chow chow bath|dhokla|khaman|sabudana khichdi|sago khichdi|sabudana vada|ragi malt|ragi ambli|ambli|ambali|ragi kanji|millet kanji|sundal|pesarattu|thalipeeth|handvo|misal|usal|akki rotti|ragi rotti|thepla)\b/i.test(n) && kind !== "thali" && kind !== "combo") return true;
   return false;
 }
 
