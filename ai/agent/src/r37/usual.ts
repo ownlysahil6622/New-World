@@ -18,7 +18,7 @@ export function pastAsk(raw: string): PastAsk | undefined {
   if (/\bwhat do i (?:usually|normally|mostly) (?:get|order|have|eat)\b/.test(t)) return "usually";
   if (/\b(?:the|that|same)\s+([a-z ]+?)\s+i (?:had|ordered|got) (?:last time|before|yesterday)\b/.test(t)) return "had";
   if (
-    /\b(?:the usual|my usual|usual order|same as (?:always|usual|last time)|order (?:my )?last order again|last order again|repeat (?:my )?(?:last )?order|rozana|roz ka|roj ka|daily wala|daily order|fav(?:ou?rite)? order|my fav(?:ou?rite)?s?|something i usually (?:like|get|have|order))\b/.test(t) ||
+    /\b(?:the usual|my usual|usual order|same as (?:always|usual|last time)|order (?:my )?last order again|last order again|repeat (?:my )?(?:last )?order|rozana|roz ka|roj ka|daily wala|daily order|fav(?:ou?rite)? order|my fav(?:ou?rite)?s?|something i usually (?:like|get|have|order)|whatever i (?:normally|usually|always) (?:get|order|have)|what i (?:normally|usually|always) (?:get|order|have))\b/.test(t) ||
     /^\s*usual\s*$/.test(t)
   )
     return "usual";
