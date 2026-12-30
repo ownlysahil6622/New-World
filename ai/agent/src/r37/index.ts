@@ -217,7 +217,8 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   // its rating said. Only for the default floor; a floor the customer set is a filter like any other.
   const normName0 = (n: string) => n.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   // The name said exactly: the phrase, or the words read (style words and the dish word) making up the whole name.
-  const saidSet = !r.phrase && r.sub?.length && r.dish ? new Set([...r.sub, r.dish].map((w) => w.replace(/s$/, ""))) : undefined;
+  // Only a specific name of three words or more ("gochujang paneer burger"); "veg burger" is a kind, not one dish.
+  const saidSet = !r.phrase && (r.sub?.length ?? 0) >= 2 && r.dish ? new Set([...(r.sub ?? []), r.dish].map((w) => w.replace(/s$/, ""))) : undefined;
   const sayName = saidSet ? `\u0000${[...saidSet].sort().join(" ")}` : r.phrase;
   const normName = (n: string) => {
     const nn = normName0(n);
@@ -273,7 +274,9 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
       const solo = cards.length === 1;
       const price = `₹${Math.round(ex.bill.grandTotalPaise / 100)}`;
       const tail = o.hi ? `${kn} se, ${price}. ${solo ? "Mangwa doon?" : "Yeh chalega, ya baaki screen pe dekhein?"}` : `It's from ${kn}, ${price}. ${solo ? "Shall I get it?" : "Want it, or one of the others on your screen?"}`;
-      line = { text: `${exactNote.text}. ${tail}`, spoken: `${exactNote.spoken}. ${tail.replace(/₹(\d[\d,]*)/g, "$1 rupees")}` };
+      // The filters set are confirmed back first ("All under ₹200:"): a named dish passes every one of them.
+      const fl = filterLead(r, o.hi);
+      line = { text: `${fl ? `${fl.text}. ` : ""}${exactNote.text}. ${tail}`, spoken: `${fl ? `${fl.spoken}. ` : ""}${exactNote.spoken}. ${tail.replace(/₹(\d[\d,]*)/g, "$1 rupees")}` };
       return { text: line.text, spoken: line.spoken, options: cards, pick: ex.optionId, runnerUps: cards.slice(1).map((c) => c.optionId), ...(solo ? { offer: { kind: "bill" as const, optionId: ex.optionId, question: o.hi ? "Mangwa doon?" : "Shall I get it?" } } : {}), suggestions: o.hi ? ["Order the first one", "Aur dikhao"] : ["Order the first one", "Show me more"] };
     }
     // Fewer than six real matches: said, never padded.

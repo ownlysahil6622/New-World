@@ -237,8 +237,8 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
   else if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
   if (/\b(?:classic|plain|regular|original|normal|simple|sada|saada)\s+(?:wala|wali|vala|one|version)\b|\bthe (?:plain|classic|normal|regular|original) one\b/.test(t)) out.prefer = true;
-  if (out.milder) {
-    // nothing more: the relative ask wins over any heat word inside it
+  if (out.milder || out.spice === "mild") {
+    // nothing more: a negated or relative heat word ("not too spicy", "spicy wala nahi") is never read as spicy
   } else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|dog)|piping hot|served hot)\b/.test(t)) out.spice = "spicy";
 
   // Allergies said in chat: the safety reader (language/understand) is asked by the caller; here only the word list.
