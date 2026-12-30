@@ -19,7 +19,7 @@ const words = (s: string) =>
 /** The items of an exact order said in one message, when there are two or more. */
 export function exactItems(ctx: PlanContext, said: string): ExactItem[] | undefined {
   // Only when two dish names are joined ("and", "+", a comma): a single dish is a search.
-  if (!/\b(?:and|aur|plus|with)\b|[+,&]/i.test(said)) return undefined;
+  if (!/\b(?:and|aur|plus)\b|[+,&]/i.test(said)) return undefined;
   let ex: Array<{ name: string; qty?: number; partial?: boolean }> | undefined;
   try {
     const lang = languageContext(ctx.tools, ctx.clock?.() ?? new Date());
