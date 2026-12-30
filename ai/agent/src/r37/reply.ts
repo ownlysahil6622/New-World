@@ -38,7 +38,7 @@ export function filtersSaid(r: Request37, m: Money, hi = false): string {
   const parts: string[] = [];
   if (r.diet === "veg") parts.push("veg");
   else if (r.diet === "vrat") parts.push("fit for a fast (vrat)");
-  else if (r.diet === "egg") parts.push("egg or veg");
+  else if (r.diet === "egg") parts.push(hi ? "egg ya veg" : "egg or veg");
   if (r.spice) parts.push(hi ? (r.spice === "mild" ? "kam teekha" : "teekha") : r.spice);
   if (r.maxPaise !== undefined) parts.push(hi ? `${m(r.maxPaise)} tak` : `under ${m(r.maxPaise)}`);
   if (r.minRating !== undefined) parts.push(hi ? `${r.minRating}+ rating` : `rated ${r.minRating} plus`);

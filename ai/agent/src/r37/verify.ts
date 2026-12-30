@@ -23,7 +23,7 @@ export function breaks(ctx: PlanContext, r: Request37, card: OptionCard, o: { sh
     const dx = tools.dish(x.dishId);
     if (!dx || !isSafe(dx, tools.customer, tools.state) || !chatOk(tools.state, dx)) out.push("unsafe");
   }
-  if (!subjectTest(r)(d, tags)) out.push("subject");
+  if (!subjectTest(r, { combos: true })(d, tags)) out.push("subject");
   if (r.diet === "veg" && d.diet !== "veg") out.push("diet");
   if (r.diet === "vrat" && !fastOk(d)) out.push("diet");
   if (r.diet === "non_veg" && d.diet !== "non_veg") out.push("diet");

@@ -98,7 +98,7 @@ function fitMeal(d: Dish, meal: Meal): number {
   return SIDE_COURSES.has(d.course) || d.course === "dessert" || d.course === "drink" ? 0 : meal === "snack" ? 1 : d.course === "starter" ? 1 : 2;
 }
 
-export function subjectTest(r: Request37): (d: Dish, tags: string[]) => boolean {
+export function subjectTest(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tags: string[]) => boolean {
   const f = food(r.dish);
   const c = cuisine(r.category);
   const sub = subTest(r.sub, f);
@@ -110,7 +110,9 @@ export function subjectTest(r: Request37): (d: Dish, tags: string[]) => boolean 
     } else if (r.tag) {
       if (!tags.some((t) => t === r.tag || t.split(/[\s-]+/).includes(r.tag!)) || SIDE_COURSES.has(d.course) || fitMeal(d, r.meal ?? "dinner") === 0 || d.kind === "rice") return false;
     } else if (f) {
-      if (!isFood(d, f)) return false;
+      // A set that comes with the dish ("Chilli Baby Corn Gravy with Veg Fried Rice Combo") is a match only as a combo.
+      const comboOf = !!o.combos && !!f.name && (d.kind === "combo" || d.course === "combo" || COMBO_NAME.test(d.name)) && f.name.test(d.name);
+      if (!isFood(d, f) && !comboOf) return false;
       // Drinks, sides and sweets only when they are the food asked for.
       if (SIDE_COURSES.has(d.course) && !(f.courses ?? []).includes(d.course) && !(f.kinds ?? []).some((k) => d.kind === k)) return false;
       if (sub && !sub(d)) return false;
@@ -118,7 +120,7 @@ export function subjectTest(r: Request37): (d: Dish, tags: string[]) => boolean 
       if (f.key === "cold_drink" && /\b(?:chai|tea|coffee|kahwa|kahwah|kadha|hot|soup)\b/i.test(d.name) && !/\b(?:iced|ice|cold|frappe|chilled)\b/i.test(d.name)) return false;
       // A plain dish is that dish, never a menu combo ("Masala Dosa + Badam Milk", "with 2 Butter Naan"),
       // unless a combo, thali or meal was asked for.
-      if (f.key !== "thali" && f.key !== "combo" && !r.combo && (d.kind === "combo" || COMBO_NAME.test(d.name))) return false;
+      if (f.key !== "thali" && f.key !== "combo" && !r.combo && !o.combos && (d.kind === "combo" || COMBO_NAME.test(d.name))) return false;
     } else if (c) {
       if (!isCuisine(d, tags, c)) return false;
       // A cuisine is its meal dishes: plain rice, breads and sides never stand in for a dish (Werner's mealFit).
@@ -162,7 +164,11 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
 function fitOf(r: Request37, d: Dish): number {
   const f = food(r.dish);
   let fit = 0;
-  if (f?.name && f.name.test(d.name)) fit += 2;
+  // The dish word in the name counts only where the menu gives no kind: a dish of the kind asked is an equal fit
+  // ("Paneer Tikka Bowl" is a kebab as much as "Paneer Shish Kebab"), so rating and popularity decide between them.
+  // Thali is the exception: the menu files many sets as "thali" ("Veg Thakali Set for One"); one called a thali or
+  // meals is the closer fit.
+  if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
   if (r.phrase) {
     const nm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     if (nm === r.phrase) fit += 5;
@@ -197,6 +203,10 @@ export function rank(r: Request37): (a: Cand, b: Cand) => number {
 /** Every dish of the request, sorted into fits, near misses and (default floor only) fits below 4. */
 export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {}): Pool {
   const subject = subjectTest(r);
+  // A menu combo of the dish asked ("... with Veg Fried Rice Combo"): shown only after every plain one, and only when
+  // fewer than a screen of plain ones fit, so every real match is shown and none is padded.
+  const withCombos = r.dish ? subjectTest(r, { combos: true }) : undefined;
+  const combos: Cand[] = [];
   const floor = floorOf(r);
   const fits: Cand[] = [];
   const near: Cand[] = [];
@@ -204,7 +214,9 @@ export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> }
   for (const k of kitchens(ctx)) {
     for (const d of ctx.tools.kitchenMenu(k.id)) {
       if (o.skip?.has(d.id)) continue;
-      if (!subject(d, k.tags) || !hardOk(ctx, r, d, k.tags)) continue;
+      const plain = subject(d, k.tags);
+      if (!plain && !withCombos?.(d, k.tags)) continue;
+      if (!hardOk(ctx, r, d, k.tags)) continue;
       const bill = computeBill({ itemTotalPaise: d.pricePaise, packagingFeePaise: k.pack, distanceKm: k.km });
       const spend = spendPaise(ctx.tools.state, bill);
       const misses: Miss[] = [];
@@ -223,11 +235,14 @@ export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> }
       if (lowRating) {
         if (!misses.length && r.minRating === undefined) belowFloor.push(c);
         near.push({ ...c, misses: [...misses, "rating"], missAmt: amt + (rating === undefined ? 1 : (floor! - rating) / floor!) });
+      } else if (!plain) {
+        if (!misses.length) combos.push(c);
       } else (misses.length ? near : fits).push(c);
     }
   }
   const by = rank(r);
   fits.sort(by);
+  if (fits.length < 6) fits.push(...combos.sort(by));
   belowFloor.sort(by);
   // Closest: fewest filters missed, then the smallest miss, then the usual order.
   near.sort((a, b) => a.misses.length - b.misses.length || a.missAmt - b.missAmt || by(a, b));

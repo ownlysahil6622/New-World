@@ -390,7 +390,10 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     st.lastReply = text;
     return { reply: { text, spoken: text, suggestions: [hi ? "Haan" : "Yes", "Something else"] }, intent: "diet_ask" };
   }
-  if (st.dietAsk && st.dietAsk.turn === st.turn - 1 && isAffirm(said) && !vetoYes(said)) {
+  // A yes to Genie's own offer runs it: "haan", "yes please", "haan, egg wale dikhao", "ok show veg ones".
+  const yesToDiet = (raw: string, diet: "veg" | "egg") =>
+    !vetoYes(raw) && (isAffirm(raw) || (/^\s*(?:haan|han|ha|yes|yeah|ok|okay|sure|theek hai|chalo|ji)\b/i.test(raw) && !/\b(?:nahi|no|not|mat)\b/i.test(raw)) || new RegExp(`^\\s*(?:${diet === "egg" ? "egg|anda|ande" : "veg|vegetarian"})\\s+(?:wale|wala|wali|ones?|dishes|please|dikhao|chalega|theek hai)\\b`, "i").test(raw));
+  if (st.dietAsk && st.dietAsk.turn === st.turn - 1 && yesToDiet(said, st.dietAsk.diet)) {
     st.req.diet = st.dietAsk.diet === "egg" ? "egg" : "veg";
     st.dietAsk = undefined;
     const reply = dishesReply(ctx, st, { hi, lead: filterLead(st.req, hi), lead2: filterLead(st.req, hi)?.text });
