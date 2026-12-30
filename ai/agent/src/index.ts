@@ -36,6 +36,30 @@ import { AVOID_WORDS, noListAll } from "./r37/safety37.ts";
 import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+/**
+ * A question about safety or allergens (Steve, round 2): the allergy line answers only these, never a question about size
+ * or details that happens to name a dish. Allergen or safety words, "contains", "ok for me", or a named allergen or
+ * ingredient ("is there egg in it?").
+ */
+function safetyAsk(said: string, spice: Parameters<typeof understand>[1]): boolean {
+  if (/\b(?:allerg\w*|safe|unsafe|ok for me|okay for me|fine for me|contain\w*|can i (?:have|eat)|is it ok|is it okay|trace|cross[- ]contam\w*|intoleran\w*)\b/i.test(said)) return true;
+  if (/\bis (?:the|this|that|it)\b[^?.]*\b(?:ok|okay|fine)\b/i.test(said)) return true;
+  if (understand(said, spice).allergens.length) return true;
+  const t = said.toLowerCase();
+  return /\b(?:is there|any|has|have|with|made with|got)\b/.test(t) && Object.values(AVOID_WORDS).some((re) => re.test(t));
+}
+
+/** Does the rewrite keep every limit the words said carry (exclusions, diet, no list, allergens)? */
+function keepsLimits(said: string, out: string, spice: Parameters<typeof understand>[1]): boolean {
+  const a = readMessage(said);
+  const b = readMessage(out);
+  if (a.exclude.some((x) => !b.exclude.includes(x))) return false;
+  if (a.diet && a.diet !== b.diet) return false;
+  if (noListOf(said).some((x) => !noListOf(out).includes(x))) return false;
+  const al = understand(out, spice).allergens;
+  return understand(said, spice).allergens.every((x) => al.includes(x));
+}
+
 /** A position word refused: "I don't want the first one", "not the 2nd", "pehla wala nahi", "no to the last one". */
 const NEG_PICK = /\b(?:not|don'?t want|do not want|dont want|don'?t like|no to|skip|remove|hatao|hata do)\s+(?:the\s+)?(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th|top)\b|\b(?:pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|first|second|third|last)\s+(?:wala|wali|one)?\s*(?:nahi|nahin|mat|not)\b/i;
 /** "What do you mean by milder?", "milder matlab?": a heat word asked about. */
@@ -652,7 +676,20 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (fixed) said = fixed;
       // H0 (Carmack, talk.ts): words rewritten into ones the r37 path reads; nothing when talk.ts has no match.
       const tw = talkWords37(ctx, said);
-      if (tw) said = tw;
+      // A rewrite never drops a restriction (Steve, safety): every exclusion, diet, no-list item and allergen in the
+      // words said must still be read from the rewrite, else the words said stand ("burger, kebab ke alawa" stays).
+      if (tw && keepsLimits(said, tw, customer.tasteProfile.spiceLevel)) said = tw;
+      // A diet, exclusion or no-list item new to this chat (one already in force is not new: "mini veg biryani" in a veg
+      // chat, Steve round 2). With allergens and dislikes too unless only the request limits are asked for.
+      const newLimit = (w: string, o: { requestOnly?: boolean } = {}): boolean => {
+        // "Is the second one veg?" asks about a card; it sets nothing.
+        // "Ambur Chicken Biryani jain ke liye chalega?" asks whether a dish suits a diet: a question, never a new limit.
+        if (o.requestOnly && (/^\s*(?:(?:and|so|ok|hmm)\s+)?(?:is|are|does|do|did|can|kya|has|have)\b/i.test(w) || /\?\s*$/.test(w)) && !/\b(?:only|sirf|please|pls|show|give|i want|chahiye)\b/i.test(w)) return false;
+        const rm = readMessage(w);
+        const req = state37(state).req;
+        if ((!!rm.diet && rm.diet !== req.diet) || rm.exclude.some((x) => !req.exclude.includes(x)) || noListOf(w).length > 0) return true;
+        return !o.requestOnly && (readNo(w).foods.length > 0 || understand(w, customer.tasteProfile.spiceLevel).allergens.length > 0);
+      };
       if (/^\s*do\s*[.!]*\s*$/i.test(said)) said = "2";
       if (/\b(?:chahiye|dikhao|kuch|hai|karo|kar do|wala|mujhe|aur|nahi|khana|batao|mangwa)\b/i.test(said)) lang().lang = "hi";
       else if (/[a-z]{3,}/i.test(said) && !/\b(?:haan|achha|theek|ji)\b/i.test(said)) lang().lang = undefined;
@@ -1075,8 +1112,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // H1 (Carmack, talk.ts): screen talk ("you pick", "sort by rating"). Never ahead of a restriction said this turn
       // (diet, allergy, exclusion, no list, disliked ingredient): those win. An order from it must pass every filter.
       if (!done && !allergyNews.length) {
-        const rmH = readMessage(said);
-        const restricts = !!rmH.diet || rmH.exclude.length > 0 || noListOf(said).length > 0 || readNo(said).foods.length > 0 || understand(said, customer.tasteProfile.spiceLevel).allergens.length > 0;
+        const restricts = newLimit(said);
         if (!restricts) {
           const tk = talk37(ctx, said, { now: now(), turn: turnNo, screen: screenNow(), focus: inp.focus?.optionId, hi: lang().lang === "hi", busy: !!vs.bill || !!m31().stage });
           if (tk?.order && !breaks(ctx, state37(state).req, tk.order, { floorRelaxed: true }).filter((b) => b !== "shown").length) {
@@ -1120,7 +1156,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         intent = "complaint";
         s37c.sorry = undefined;
       }
-      if (!done && !searchTurn) {
+      // A new diet or exclusion said with a question ("veg only. how many does it serve?"): the search with it goes
+      // first, never an answer about a card it rules out.
+      if (!done && !searchTurn && !newLimit(said, { requestOnly: true })) {
         const st = state37(state);
         // "Is it safe…?" after a dish search: the card asked about (the offer), else the first one said aloud.
         const itId = st.offer?.optionId ?? st.aloud?.[0];
@@ -1246,7 +1284,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           if (nl?.blocked) {
             done = blockedReply(ctx, nl.line, /^The (.+?) has /.exec(nl.line)?.[1] ?? said37).reply;
             intent = "blocked";
-          } else if (nl && /\?\s*$|\b(?:is (?:it|the|this|that)\b[^.]*\b(?:ok|okay|safe|fine)|can i (?:have|eat)|safe for me|ok for me|okay for me)\b/i.test(said)) {
+          } else if (nl && safetyAsk(said, customer.tasteProfile.spiceLevel)) {
             // A safety question (Steve, safety 6): what the menu lists and "check with the restaurant", never a push to
             // order. The card stays on screen to look at; no offer.
             const line = /check with the restaurant/i.test(nl.line) ? nl.line : `${nl.line} Please check with the restaurant too.`;

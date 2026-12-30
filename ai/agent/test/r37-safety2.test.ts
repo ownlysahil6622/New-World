@@ -189,3 +189,39 @@ test("13: after UPI is sent a yes stays on that bill; 'yes pay by upi' pays the 
   const p = await s.say("yes pay by upi");
   assert.equal(p.act?.kind, "pay", p.text);
 });
+
+test("round 2, H1: a diet already in force lets the screen answer through; a new diet still goes first", async () => {
+  const { say } = chat();
+  await say("veg biryani");
+  const r = await say("veg only. how many does the first one serve?");
+  assert.match(r.text, /\bserves \d/i, r.text);
+  // A new diet in the same words: the r37 search with it, never the screen answer.
+  const s = chat();
+  await s.say("egg biryani");
+  const n = await s.say("veg only. how many does the first one serve?");
+  assert.doesNotMatch(n.text, /\bserves \d/i, n.text);
+  for (const o of n.options ?? []) assert.ok(!/egg/i.test(o.dishes[0]!.name), o.dishes[0]!.name);
+});
+
+test("round 2, allergy line: only a safety or allergen question gets it, never one about size or details", async () => {
+  // cus_demo2 has a shellfish allergy on the profile.
+  for (const q of ["Can you give me details of mini veg biryani? Is it serving one person or two?", "how big is the butter chicken?", "what comes with the paneer tikka?"]) {
+    const { say } = chat();
+    await say("veg biryani");
+    const r = await say(q);
+    assert.doesNotMatch(r.text, /doesn't list|allergen list|No shellfish|check with the restaurant/i, `${q}: ${r.text}`);
+  }
+  for (const q of ["is the butter chicken safe for me?", "does the paneer tikka contain shellfish?", "is there egg in the veg biryani box?", "any allergens in the butter chicken?", "Is the Vegan Thai Curry ok for me?"]) {
+    const r = await chat().say(q);
+    assert.match(r.text, /shellfish|egg|allergen|list/i, `${q}: ${r.text}`);
+    assert.doesNotMatch(r.text, /Shall I get it\?|Shall I place/, q);
+  }
+});
+
+test("a word rewrite never drops an exclusion ('burger, kebab, fried rice ke alawa kya hai?')", async () => {
+  const { say, dish } = chat("cus_demo", "2026-12-28T20:00:00+05:30");
+  await say("dinner ke liye kuch");
+  const r = await say("burger, kebab, fried rice ke alawa kya hai?");
+  for (const d of dishes(r, dish)) assert.doesNotMatch(d.name, /burger|kebab|fried rice/i, d.name);
+  assert.match(r.text, /burger, kebab, fried rice nahi|No burger/i, r.text);
+});
