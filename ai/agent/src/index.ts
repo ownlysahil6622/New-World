@@ -649,7 +649,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard || pastAsk(said))) sc.scope = "food";
         scopeSeen = sc.scope;
         if (sc.scope === "off") {
-          done = { text: rotate(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES, talkState.lastText, turnNo), suggestions: ["Something light", "Surprise me"] };
+          // Mid-thread the chips continue the thread; the cards stay where they were.
+          done = { text: rotate(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES, talkState.lastText, turnNo), suggestions: screenBefore.length ? ["Order the first one", "Show me more"] : ["Something light", "Surprise me"] };
           intent = "off_topic";
         } else if (sc.meta) {
           done = { text: META_LINE, suggestions: ["Something light", "Surprise me"] };
@@ -782,8 +783,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           // "Order this" right after Genie named one card (an answer or a comparison): that card, not the first.
           if (card && st.offer && st.offer.turn === turnNo - 1 && !/\b(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|pehla|pehli|doosra|dusra|teesra)\b/i.test(said)) card = screenBefore.find((c) => c.optionId === st.offer!.optionId) ?? card;
           // "I want 3" with dishes on screen: 3 of the card on offer (else the first said aloud).
-          const bare = !card && !question ? readQty35(said) : undefined;
-          if (bare?.kind === "abs" && contentWords(said).every((w) => /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|plates?|of|them|it|this|that|these|those|make|want|give|take|order|get)$/.test(w))) {
+          const bare = !card && !question ? readQty35(said.replace(/^\s*(?:(?:theek|thik) hai|ok(?:ay)?|haan|yes|alright|chalo|fine)[,.!\s]+/i, "")) : undefined;
+          if (bare?.kind === "abs" && contentWords(said).every((w) => /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|plates?|of|them|it|this|that|these|those|make|want|give|take|order|get|de|dedo|dena|chahiye|bhej|bhejo|theek|thik|hai|ok|okay|haan|lagao|kar|karo)$/.test(w))) {
             const byId = (id?: string) => screenBefore.find((c) => c.optionId === id);
             card = byId(st.offer?.optionId) ?? byId(st.aloud?.[0]) ?? screenBefore[0];
             if (card && bare.n > 1) wantBare = bare.n;
@@ -977,6 +978,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       // 7. Everything else: r37, always. An allergy said on its own: the request on the table again, without it.
+      // "No, not that" / "not this one" with dishes on screen is the Not this chip said aloud: the card said first goes,
+      // one fresh card takes its slot.
+      const s37n = state37(state);
+      if (!done && !refused && s37n.view === "dishes" && /^\s*(?:(?:no|nah|nahi|na|hmm|ok)[,.\s]+)*(?:not (?:this|that)(?: one)?|(?:this|that) one nahi|ye nahi|yeh nahi|woh nahi)(?:\s+(?:please|pls|yaar|bhai))?\s*[.!]*\s*$/i.test(said)) {
+        const lead = s37n.offer?.optionId ?? s37n.aloud?.[0] ?? s37n.screen[0];
+        if (lead && screenNow().some((c) => c.optionId === lead)) {
+          done = dismiss37(ctx, lead);
+          intent = "dismiss";
+        }
+      }
       if (!done) {
         // A dish refused by name is not part of the request: "I don't want the Kanda Bhaji Burger, some other burger".
         let said37 = said;
