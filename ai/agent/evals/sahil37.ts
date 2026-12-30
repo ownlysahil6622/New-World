@@ -2,6 +2,7 @@
 // Owner: Julie (research and testing). Free, offline, no API key: the rules agent and the seed menu only.
 //
 //   node --experimental-strip-types --no-warnings evals/sahil37.ts --set sessions|variants|unseen|fresh
+//   node --experimental-strip-types --no-warnings evals/sahil37.ts --file <path.jsonl>   (any chat file, graded in full)
 //        [--json out.json] [--brief] [--only S1,S2] [--runs 3]
 //
 // Sets:
@@ -89,15 +90,16 @@ import {
 
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
-const set = flag("set") ?? "sessions";
-if (!["sessions", "variants", "unseen", "fresh"].includes(set)) { console.error("--set must be sessions, variants, unseen or fresh"); process.exit(2); }
+const file = flag("file");
+const set = file ? `file:${file.split("/").pop()}` : flag("set") ?? "sessions";
+if (!file && !["sessions", "variants", "unseen", "fresh"].includes(set)) { console.error("--set must be sessions, variants, unseen or fresh"); process.exit(2); }
 const sealed = set === "unseen";
 const brief = args.includes("--brief") || sealed;
 const only = flag("only")?.split(",");
 const runs = Math.max(1, Number(flag("runs") ?? 1));
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-let chats: S37Chat[] = readFileSync(`${here}sahil37-${set}.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+let chats: S37Chat[] = readFileSync(file ?? `${here}sahil37-${set}.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
 if (only) chats = chats.filter((c) => only.includes(c.id));
 
 const mod = (await import("@newworld/orders")) as any;
