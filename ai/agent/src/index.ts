@@ -744,12 +744,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // UPI already sent for the bill on screen (Steve, safety 13): a bare yes stays on that bill (the same sheet, the
       // same ₹), never the cards from before.
       const pay37 = (state as { pay37?: { optionId?: string } }).pay37;
-      if (!done && pay37 && vs.bill && isAffirm(said) && !vetoYes(said)) {
+      if (!done && pay37 && vs.bill && (isAffirm(said) || /^\s*(?:ok|okay|yes|haan)?\s*(?:send it|do it|go ahead|bhej do|kar do)\s*$/i.test(said)) && !vetoYes(said)) {
         const tot = vs.bill.conf?.bill.grandTotalPaise;
         const hiP = lang().lang === "hi";
         const text = hiP
-          ? `UPI request${tot ? ` ${rupees(tot)} ka` : ""} aapke phone pe hai: apne PIN se approve kijiye. PIN ke bina kuch charge nahi hoga.`
-          : `The UPI request${tot ? ` for ${rupees(tot)}` : ""} is on your phone: approve it with your PIN. Nothing is charged until you do.`;
+          ? `Aapka${tot ? ` ${rupees(tot)} ka` : ""} bill abhi khula hai: UPI request phone pe hai, apne PIN se approve kijiye. PIN ke bina kuch charge nahi hoga.`
+          : `Your bill${tot ? ` for ${rupees(tot)}` : ""} is still open: the UPI request is on your phone, so approve it with your PIN. Nothing is charged until you do.`;
         // No act: payment starts only from the pay sheet or "pay", once per bill (Steve, R3-1). The request is already sent.
         done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Pay now"] };
         intent = "pay";

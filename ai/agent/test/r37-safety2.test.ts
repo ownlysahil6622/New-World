@@ -177,7 +177,7 @@ test("13: after UPI is sent a yes stays on that bill; 'yes pay by upi' pays the 
   for (const y of ["yes", "ok"]) {
     const r = await say(y);
     if (r.act?.kind === "pay") pays++;
-    assert.match(r.text, /UPI request for ₹\d+ is on your phone/, `${y}: ${r.text}`);
+    assert.match(r.text, /^Your bill for ₹\d+ is still open: the UPI request is on your phone/, `${y}: ${r.text}`);
     assert.doesNotMatch(r.text, /Which one/);
     assert.equal(r.options, undefined);
   }
