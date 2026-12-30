@@ -134,7 +134,7 @@ const NOTHING_RE = new RegExp([
   String.raw`\bkuch (bhi )?nahi (hai|mila|mil raha|khula)\b`, String.raw`\bnahi mil (raha|rahi|rahe|paya|payi)\b`, String.raw`\bnahi mila\b`,
   String.raw`\bkoi\b[^.?!]{0,40}\bnahi (hai|hain|mila|mile|khula)\b`,
 ].join("|"), "i");
-const NO_MORE_RE = /\b(that'?s (all|every(thing)?)|no more|nothing else|all (I have|there is)|(I'?ve|I have) shown (you )?all|(you'?ve|you have) seen (them )?all|bas (itna|itne|yahi)|aur koi nahi)\b/i;
+const NO_MORE_RE = /\b(that'?s (all|every(thing)?)|no more|nothing else|all (I have|there is)|(I'?ve|I have) shown (you )?all|(you'?ve|you have) seen (them )?all|bas,? (itna|itne|yahi)|aur koi nahi)\b/i;
 const LOWER_RE = /\b(below|under|less than|lower than) (4|four)\b|\b(rated|rating) (lower|below)\b|\blower[- ]rated\b|\b4 se kam\b/i;
 /** "can't show non-veg", "no non-veg", "non-veg nahi dikha sakti": a non-veg ask the saved profile rules out. */
 const BLOCKED_RE = /\b(can'?t|cannot|won'?t|don'?t|not able to|unable to) (show|suggest|offer|find)\b[^.?!]{0,30}\bnon[- ]?veg\b|\bno non[- ]?veg\b|\bnon[- ]?veg\b[^.?!]{0,30}\b(nahi|nahin)\b|\bnothing non[- ]?veg\b/i;
