@@ -66,7 +66,7 @@ test("the hero earns trust: 'a burger' leads with a real reason, ranked by fit t
   // line gives a real reason from the lead's data: its rating or its orders this week. Same request, same lead.
   assert.match(r.text, /rated \d\.\d|\d\.\d rating|\d+ orders this week/, r.text);
   assert.ok(r.text.includes(hero.dishes[0]!.name.replace(/\s*\([^)]*\)\s*$/, "")), r.text);
-  for (const c of cards) assert.ok((c.dishes[0]!.rating ?? 4) >= 4, `${c.headline} under the 4 floor`);
+  for (const c of cards) assert.ok((s.tools().dish(c.dishes[0]!.dishId)?.rating ?? 4) >= 4, `${c.headline} under the 4 floor`);
   const again = await talk().say("Hey, I would like to get a burger today");
   assert.equal(again.options?.[0]?.dishes[0]?.dishId, hero.dishes[0]!.dishId);
 });
