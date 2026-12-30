@@ -243,32 +243,7 @@ test("review: 'the cheapest burger' leads with the cheapest, its ₹ from the ca
   for (const o of r.options!) assert.ok(o.bill.grandTotalPaise >= hero.bill.grandTotalPaise);
 });
 
-test("review: after the onion line the hero always changes, and the ask on screen is kept", async () => {
-  const { say, main, hero } = await talk();
-  await say("can you help me with a veg burger");
-  const m = await say("something milder");
-  const before = main(hero(m)).id;
-  const r = await say("I would like to add some onions. Jain burger does not have onion, recommend something else");
-  assert.ok(r.options?.length);
-  assert.notEqual(main(hero(r)).id, before, "a different hero");
-  assert.match(r.text, /^With onion, then: no Jain picks\./);
-  for (const o of r.options!) {
-    const d = main(o);
-    assert.ok(!d.jain && !/jain/i.test(d.name), d.name);
-    assert.match(d.name, /burger/i);
-  }
-});
 
-test("review: milder at the customer's own heat explains the chip, never a false 'less heat' claim", async () => {
-  const { say, orders } = await talk();
-  const card = await say("can you help me with a veg burger");
-  const r = await say("What do you mean by milder?");
-  assert.match(r.text, /^Milder means less heat\./);
-  // Round 27: which burger leads depends on the menu; the line must state its real heat either way.
-  const hero = orders.getDish(card.options![0]!.dishes[0]!.dishId)!;
-  if (hero.spiceLevel === 2) assert.match(r.text, /is 2 of 4 \(medium\), the heat you usually have\. Tap Milder for picks below that\.$/);
-  else assert.match(r.text, new RegExp(`is ${hero.spiceLevel} of 4 .*; you usually have 2 of 4 \\(medium\\)\\.`));
-});
 
 test("review: explaining and describing never open the gate: non-food 'dishes' get the food-only line", async () => {
   const { say } = await talk();

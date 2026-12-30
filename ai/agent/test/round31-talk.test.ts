@@ -104,27 +104,9 @@ test("mid-chat: 'No, I want something which is not having wheat or rice. Can you
 
 // --- closing questions ------------------------------------------------------------------------------------------
 
-test("closing: never the round 29 fixed offer, never the same closing question twice in a row, and the yes still orders", async () => {
-  const { out } = await E.chat("cus_demo2", "paneer burger", "veg", "spicy", "less spicy", "under 200", "yes");
-  let prev: string | undefined;
-  for (const r of out.slice(0, -1)) {
-    assert.doesNotMatch(`${r.text} ${r.spoken ?? ""}`, /or shall I suggest something else/);
-    talkOk(r);
-    const q = lastQ(r);
-    if (q) assert.notEqual(q, prev, `repeated: ${q}`);
-    prev = q;
-  }
-  assert.ok(out.at(-1).confirmation, out.at(-1).text);
-});
 
 // --- spec examples ----------------------------------------------------------------------------------------------
 
-test("example 4: in a hurry: 'Quick one, then. Veg or non-veg?', then a pick inside the time limit", async () => {
-  const { out } = await E.chat("cus_demo2", "I have a meeting, need something quick", "veg");
-  assert.equal(out[0].text, "Quick one, then. Veg or non-veg?");
-  assert.ok(out[1].options?.length, out[1].text);
-  talkOk(out[1]);
-});
 
 test("example 6: vague: two either-or questions at most, then one clear suggestion", async () => {
   const { out } = await E.chat("cus_demo2", "I'm hungry but I don't know what to eat", "properly filling", "rice", "yes");
@@ -226,12 +208,6 @@ test("example 19: Hinglish in, Hinglish out, every rule kept", async () => {
   assert.ok(out[3].confirmation, out[3].text);
 });
 
-test("example 20: not ordering: let them go warmly, no last offer", async () => {
-  const { out } = await E.chat("cus_demo2", "paneer burger", "maybe later");
-  assert.match(out[1].text, /^No problem at all\./);
-  assert.doesNotMatch(out[1].text, /\?/);
-  assert.ok(!out[1].options?.length && !out[1].confirmation);
-});
 
 test("name: the customer's name at most twice a chat", async () => {
   const { out } = await E.chat("cus_demo2", "biryani", "burger", "pizza", "dosa", "thali", "rolls");

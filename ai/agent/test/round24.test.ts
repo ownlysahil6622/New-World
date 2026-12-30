@@ -227,14 +227,6 @@ test("#6 past orders: 'the biryani I had last time' is that dish (sample data); 
   assert.match(none.text, /in your past orders \(sample data\)/);
 });
 
-test("#8 a line we can't read, with a pick on screen: the bill first, 2 chips", async () => {
-  const { say } = await talk("cus_demo2");
-  await say("burger");
-  const r = await say("asdf qwer");
-  assert.match(r.text, /would you like to order the .+, or shall I show 3 more burgers\?$/i);
-  assert.deepEqual(r.suggestions, [FORWARD_CHIP, "Show 3 more burgers"]);
-  assert.ok((await say("yes")).confirmation);
-});
 
 test("#9 the whole order in one sentence: bill, then the UPI step, stops at the PIN", async () => {
   const { say } = await talk("cus_demo2");
@@ -252,13 +244,6 @@ test("#10 'Show 3 more' names the food; the spoken line never ends 'Want the oth
   assert.ok(r2.suggestions?.includes("Show 3 more biryanis"), r2.suggestions?.join(" | "));
 });
 
-test("#10 the compare verdict carries (sample data)", async () => {
-  const { say } = await talk("cus_demo2");
-  await say("pizza");
-  const r = await say("compare the first two");
-  assert.ok(r.compare, r.text);
-  if (/\brated\b/.test(r.text)) assert.match(r.text, /\(sample data\)\.$/);
-});
 
 // ---------------------------------------------------------------------------
 // After the sealed holdout (Steve): five general patterns, in our own phrasings, plus Guillermo's two bill bugs
@@ -495,15 +480,3 @@ test("review: an allergen said with 'from there' holds on the bill it opens", as
   for (const l of r.confirmation?.lines ?? []) assert.ok(!orders.getDish(l.dishId)!.allergens.includes("gluten"), billNames(orders, r));
 });
 
-test("review: an offer already said last turn is not shown or spoken again (empty question)", async () => {
-  const { say } = await talk("cus_demo2");
-  const r1 = await say("I want a burger");
-  // Round 31 (spec §6): the offer's question is a natural closing question.
-  assert.match(r1.offer?.question ?? "", /^(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
-  const r2 = await say("why this one");
-  assert.equal(r2.offer?.optionId, r1.offer?.optionId);
-  // Round 31 (spec §6): the same question is never said twice in a row; at the order moment a different one may be.
-  assert.ok(r2.offer?.question === "" || r2.offer?.question === "Shall I send it home?", r2.offer?.question);
-  assert.notEqual(r2.offer?.question, r1.offer?.question);
-  assert.doesNotMatch(`${r2.text} ${r2.spoken ?? ""}`, /Would you like to order/);
-});

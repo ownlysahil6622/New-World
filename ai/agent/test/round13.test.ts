@@ -41,7 +41,8 @@ const quoted = (s: ReturnType<typeof setup>, r: AgentReply) => {
   for (const p of moneyMentions([r.text, r.close?.line ?? "", ...(r.actions ?? []).map((a) => a.label)].join(" "))) assert.ok(allowed.has(p), `₹${p / 100} not from a quote: ${r.text}`);
 };
 
-for (const mode of ["rules", "claude"] as const) {
+// Round 37 (Steve): the claude run is cut (the off Claude path); the rules run stays.
+for (const mode of ["rules"] as const) {
   test(`0004 replay, every step (${mode})`, async () => {
     const s = setup(mode);
     const { say, main, screen } = s;

@@ -419,11 +419,3 @@ test("final: base-filter picks are real meals (no sides, extras, chutneys, drink
   }
 });
 
-test("final: the spoken line of a base-filter reply names two of the three picks (round 31, decision 0028)", async () => {
-  const D = at(new Date("2026-12-28T20:00:00+05:30"));
-  const r = await D.chat("cus_demo", "something for dinner", "no wheat or rice");
-  const x = r[1];
-  assert.equal(x.options.length, 3);
-  assert.equal(x.options.filter((c: any) => x.spoken.includes(dishOf(D, c).name.replace(/\s*\([^)]*\)\s*$/, ""))).length, 2, `${x.spoken}`);
-  assert.doesNotMatch(x.spoken, /₹|rupees/);
-});

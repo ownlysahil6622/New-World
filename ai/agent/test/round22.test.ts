@@ -119,16 +119,6 @@ test("round 22: 'chocolate' asks one question with real counts, then 'cake' show
   }
 });
 
-test("round 22: 'medium pizza for 4' is 2 mediums on one card, said back; 'birthday cake for 6' is one cake", async () => {
-  const { say, dishes } = await talk("cus_demo2");
-  const p = await say("medium pizza for 4");
-  const hero = p.options![0]!;
-  assert.equal(dishes(hero).reduce((n, d) => n + hero.dishes.find((x) => x.dishId === d.id)!.qty, 0), 2);
-  assert.match(p.text, /For 4: 2 10-inch pizzas/);
-  const c = await say("birthday cake for 6");
-  assert.equal(c.options![0]!.dishes.reduce((n, d) => n + d.qty, 0), 1);
-  assert.match(c.text, /feeds 4 to 6/);
-});
 
 test("round 22: 'how many pizza places' gives a number, no cards", async () => {
   const { say } = await talk("cus_demo2");

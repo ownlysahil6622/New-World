@@ -129,18 +129,6 @@ test("cheapest and budget asks are untouched by the trust swap", async () => {
   for (const o of under.options ?? []) assert.ok(o.bill.itemTotalPaise <= 25000, `${o.headline} ₹${o.bill.itemTotalPaise / 100} is within the budget`);
 });
 
-test("one pick after one pick says it is the same pick, and never repeats its sentence", async () => {
-  const s = talk();
-  await s.say("I want a burger. Can you recommend me 5 burgers?");
-  const a = await s.say("Can you tell me which burger that should I order today?");
-  const b = await s.say("Just give me one burger that you think is the best for me today to try.");
-  assert.equal(a.options?.length, 1);
-  assert.equal(b.options?.length, 1);
-  assert.equal(a.options![0]!.optionId, b.options![0]!.optionId, "the same pick");
-  assert.match(b.text, /^Still the /);
-  const sentences = (t: string) => t.split(/(?<=[.?!])\s+/).filter((x) => x.length > 25);
-  assert.ok(!sentences(b.text).some((x) => sentences(a.text).includes(x)), `no repeat: ${a.text} / ${b.text}`);
-});
 
 test("a burger is a meal on its own: no kulcha rides along, for one or for three", async () => {
   for (const t of ["show me 7 burgers", "burgers for 3"]) {

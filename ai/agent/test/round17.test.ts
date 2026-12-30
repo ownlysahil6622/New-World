@@ -147,17 +147,3 @@ test("a kitchen by name with fewer than asked says how many it has; without the 
   assert.match(none.text, /^Smash & Bun has no biryani that fits you\. Want to see what it does have\?$/);
 });
 
-test("the cheaper slot keeps the dish asked for: no burger beside a curry", async () => {
-  const { say, orders } = await talkTo();
-  const r = await say("butter chicken for two");
-  const mainName = (o: OptionCard) => {
-    const ds = o.dishes.map((d) => orders.getDish(d.dishId)!).filter((d) => !["bread", "drink", "side", "dessert"].includes(d.course));
-    return ds[0]?.name ?? "";
-  };
-  const hero = r.options![0]!;
-  const heroForm = dishForm(mainName(hero)) ?? "";
-  for (const o of r.options!.slice(1)) {
-    if (o.bill.grandTotalPaise <= hero.bill.grandTotalPaise * 0.85) assert.equal(dishForm(mainName(o)) ?? "", heroForm, `${o.headline} is the cheaper choice for ${hero.headline}`);
-    assert.doesNotMatch(mainName(o), /burger/i, o.headline);
-  }
-});

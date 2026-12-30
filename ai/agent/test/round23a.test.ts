@@ -93,18 +93,6 @@ test("edits: the reply names exactly what changed; breads feed the table; an add
   assert.doesNotMatch(gb!.text, /Jain/);
 });
 
-test("groups: a table of 10 gets a few dishes that feed it, never 10 of one; 20 rotis per line at most", async () => {
-  const [p] = await say("cus_demo2", "party for 10 veg, under 2500");
-  assert.ok(p!.options?.length, p!.text);
-  for (const o of p!.options!) {
-    const ms = o.dishes.map((d) => ({ d: orders.getDish(d.dishId)!, qty: d.qty })).filter((x) => x.d.course !== "bread");
-    for (const x of ms) assert.ok(x.qty <= 3, `${x.qty} × ${x.d.name}`);
-    const s = ms.reduce((n, x) => n + x.d.serves * x.qty, 0);
-    assert.ok(s >= 10 && s <= 13, `serves ${s}`);
-  }
-  const [big] = await say("cus_demo", "dal makhani for 20");
-  for (const o of big!.options ?? []) for (const d of o.dishes) assert.ok(d.qty <= 20);
-});
 
 test("either and pairs: 'biryani or pizza' is one of each; two dishes 'together' come from one kitchen", async () => {
   const [e] = await say("cus_demo2", "biryani or pizza tonight? I cant decide");

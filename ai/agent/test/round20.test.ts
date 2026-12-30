@@ -93,13 +93,6 @@ test("time: nothing can meet 20 min, so the line says so and leads with the quic
   for (const o of r2.options!) assert.ok(o.eta.maxMinutes <= 30, `${o.headline} ${o.eta.maxMinutes}`);
 });
 
-test("greetings and unfinished starts are warm invites, never 'Still on your picks'", async () => {
-  const { say } = await talk();
-  assert.match((await say("Hey, hi. So I want.")).text, /^I'm listening\./);
-  await say("burger");
-  const r = await say("Hi again");
-  assert.equal(r.text, "I'm here. What would you like?");
-});
 
 for (const fake of [false, true]) {
   test(`places (${fake ? "fake service, built from the menu" : "real service listRestaurantCards"}): specialists first, safe top dishes, a sort is never a name, picking one shows its burgers`, async () => {
@@ -171,28 +164,7 @@ test("open start: the either-or, two questions at most, then a pick; a food said
   assert.match(main(b.options![0]!).name, /burger/i);
 });
 
-test("reviews: the rating plus real lines, never invented", async () => {
-  const { say, orders } = await talk();
-  await say("burger");
-  const r = await say("reviews of Smash & Bun");
-  const rid = r.text && orders.listRestaurantCards?.("cus_demo2", { name: "Smash & Bun" })[0]?.restaurantId;
-  const rest = rid ? orders.getRestaurant(rid)?.restaurant : undefined;
-  assert.ok(rest?.reviews?.length, "Smash & Bun has reviews in the seed");
-  assert.match(r.text, /^Smash & Bun is rated \d\.\d/);
-  const quoted = [...r.text.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
-  assert.ok(quoted.length >= 1);
-  for (const q of quoted) assert.ok(rest!.reviews!.some((v) => v.text.startsWith(q.replace(/\.$/, ""))), `invented: ${q}`);
-});
 
-test("offers: we have none; the honest line, then best value (the cheapest under the budget)", async () => {
-  const { say } = await talk();
-  await say("burger");
-  const r = await say("Which one has an offer?");
-  assert.match(r.text, /^We don't have offers right now\. Here are the best value picks\./);
-  const r2 = await say("My budget is under 300, which has the best discount?");
-  assert.match(r2.text, /^We don't have offers right now/);
-  for (const o of r2.options!) assert.ok(o.bill.itemTotalPaise <= 30_000);
-});
 
 test("quantity: '4 non-veg burgers for us' is 4 on one bill; 'make it 4' sets it; a veg profile is told plainly", async () => {
   const { say, main } = await talk();

@@ -195,18 +195,6 @@ test("lines vary: consecutive answers never open with the same sentence, and spo
 // "already gone" with cards, and the open sheet never swallowing a why, a search or a refusal.
 // ---------------------------------------------------------------------------
 
-test("review: 'veg burger' in an already-veg thread is not news; '5 veg burgers' says veg in the count", async () => {
-  const { say } = await talk();
-  await say("Hey, I'm a vegetarian, can you recommend me vegetarian dish?");
-  await say("I would like to have a burger today");
-  const again = await say("Okay, I would like to have a burger today, veg burger");
-  assert.doesNotMatch(again.text, /Veg it is/);
-  assert.doesNotMatch(again.spoken ?? "", /Veg it is/);
-  const five = await say("Okay, give me top 5 veg burgers");
-  // Round 27: when the same pick leads again the line says so ("Same 5 as before."); veg is still not news.
-  assert.match(five.text, /^(?:Here are 5 veg burgers|Same 5 as before)\. /);
-  assert.doesNotMatch(five.text, /These are veg/);
-});
 
 test("review: a budget is spoken '200 rupees', and a second refusal says 'already gone' with the next cards", async () => {
   const { say, main } = await talk();

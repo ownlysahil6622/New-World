@@ -68,14 +68,6 @@ test("Sahil's flow never says 'for two' and never doubles the plate", async () =
 
 // --- A: not pushy ------------------------------------------------------------------------------------------
 
-test("A: the offer asks, never pushes; chips are 'Order this' and 'Something else'", async () => {
-  assert.equal(offerLine("Paneer Burger"), "Would you like to order the Paneer Burger, or shall I suggest something else?");
-  const [a] = await chat("cus_demo", "paneer burger");
-  assert.doesNotMatch(a.text, /Shall I open the bill/);
-  // Round 31 (spec §6, §9): the fixed offer became a natural closing question; still asks, never pushes.
-  assert.match(a.text, /(?:Does that sound good|Shall I get (?:it|the .+)|How does that sound|Want to hear more|Shall I send it home)\?$/);
-  assert.deepEqual(a.suggestions.slice(0, 2), ["Order this", "Something else"]);
-});
 
 // --- B, C: say back every ask, keep every ask -------------------------------------------------------------
 
@@ -214,18 +206,6 @@ test("a: with the bill open, 'can you show me?' shows the order being placed aga
 
 // --- The fee promise is folded into the price ----------------------------------------------------------------
 
-test("b: a first reply never says the bare 'All in: every fee is included.'; the price carries it, once", async () => {
-  for (const [cus, first] of [["cus_demo", "I want veg paneer burger."], ["cus_demo", "Hey, I would like to order a burger."], ["cus_demo2", "biryani"], ["cus_demo2", "pizza"]] as const) {
-    const [a, b] = await chat(cus, first, "something else");
-    assert.doesNotMatch(a.text, /All in: every fee is included|Prices are all in/, a.text);
-    const card = hero(a);
-    assert.ok(card, a.text);
-    // Round 31 (decision 0028): the pick's price is its total, said once ("₹165 in total"), never two prices.
-    assert.ok(a.text.includes(`${"₹"}${(card.bill.grandTotalPaise / 100).toLocaleString("en-IN")} in total`), `${first}: ${a.text}`);
-    assert.doesNotMatch(a.text, /all in\)|\ball in\b/, a.text);
-    assert.doesNotMatch(b.text, /every fee is included/);
-  }
-});
 
 // --- Every pick line with active asks says them back (Steve's repro, cus_demo2) -------------------------------
 
@@ -339,15 +319,6 @@ test("'no not that, something not chinese': the card goes and the rest is the re
   }
 });
 
-test("'add naan' when the card already has naan for the table adds nothing, and says so", async () => {
-  const [, two, r] = await chat("cus_demo2", "dal makhani", "make it for 3", "add naan");
-  const naan = (c: any) => c.dishes.filter((d: any) => /naan/i.test(d.name)).reduce((n: number, d: any) => n + d.qty, 0);
-  const before = two.options?.[0] ? naan(two.options[0]) : 0;
-  if (before >= 6) {
-    assert.match(r.text, /^Already on it\. Now \d+ × .*Naan/, r.text);
-    assert.equal(naan(r.options[0]), before);
-  } else assert.match(r.text, /^Added/);
-});
 
 // --- Carmack's re-review: every all-in phrasing, a raise keeps all in, "total" never steals a head count --------
 

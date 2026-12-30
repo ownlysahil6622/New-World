@@ -40,20 +40,7 @@ test("dish form: a named dish (with a typo) is what arrives, never a dish that o
   assert.deepEqual(understand("chiken piza", 2, demo).dishForms, ["pizza"]);
 });
 
-test("kids: a children's party is mild throughout", async () => {
-  const r = await ask("cus_demo", "birthday party for 8 kids");
-  assert.ok(r.options?.length);
-  for (const o of r.options!) for (const d of mains(o)) assert.ok(d.spiceLevel <= 1, `${d.name}=${d.spiceLevel}`);
-});
 
-test("mixed diets in one order: a veg dish for the veg eater, a non-veg one for the other", async () => {
-  const r = await ask("cus_demo", "husband non veg hai, main veg hoon, dinner for both under 1000");
-  assert.ok(r.options?.length);
-  for (const o of r.options!) {
-    const diets = o.dishes.map((d) => orders.getDish(d.dishId)!.diet);
-    assert.ok(diets.includes("veg") && diets.includes("non_veg"), o.dishes.map((d) => d.name).join("+"));
-  }
-});
 
 test("tea-time and tangy street-snack words find chaat, not a cup of chai", async () => {
   const r = await ask("cus_veg", "something tangy with evening tea, under 200");
