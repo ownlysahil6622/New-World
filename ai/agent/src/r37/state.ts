@@ -32,7 +32,7 @@ export interface Request37 {
   anyRating?: boolean;
   maxMinutes?: number;
   /** "vrat": fasting food (Navratri, upvas), applied like veg: proper vrat dishes, or Jain and grain-free. */
-  diet?: "veg" | "non_veg" | "egg" | "vrat";
+  diet?: "veg" | "non_veg" | "egg" | "vrat" | "jain";
   spice?: "spicy" | "mild";
   /** "Spicy wala nahi", "the less spicy one": no hotter than this (0-4), set from the card said aloud. */
   maxSpice?: number;

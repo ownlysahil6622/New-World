@@ -26,6 +26,7 @@ export function breaks(ctx: PlanContext, r: Request37, card: OptionCard, o: { sh
   if (!subjectTest(r, { combos: true })(d, tags)) out.push("subject");
   if (r.diet === "veg" && d.diet !== "veg") out.push("diet");
   if (r.diet === "vrat" && !fastOk(d)) out.push("diet");
+  if (r.diet === "jain" && d.jain !== true) out.push("diet");
   if (r.diet === "non_veg" && d.diet !== "non_veg") out.push("diet");
   if (r.spice === "spicy" && !isSpicy(d)) out.push("spice");
   if (r.spice === "mild" && d.spiceLevel > 1) out.push("spice");

@@ -50,6 +50,8 @@ export function chatOk(s: ConversationState, d: Dish): boolean {
     if (x.noMade.some((m) => made.includes(m))) return false;
     // The name decides too ("Veg Fried Rice", "Butter Naan"), for dishes the menu doesn't break down.
     if (x.noMade.includes("rice") && /\b(?:rice|biryani|pulao|pulav|khichdi|dosa|idli|idly|appam|puttu|pongal|neer|onigiri|don|risotto|sushi|chawal)\b/i.test(d.name)) return false;
+    // "No wheat": the menu's own gluten declaration decides too (a "Corn and Cheese Slice" made with maida declares it).
+    if (x.noMade.includes("wheat") && (d.allergens.includes("gluten") || /\b(?:slices?|crust|loaf|toast|garlic bread|focaccia|bagel|croissant|cookie|cake|biscuit|rusk|khari|puff)\b/i.test(d.name))) return false;
     if (x.noMade.includes("wheat") && /\b(?:roti|naan|paratha|chapati|kulcha|puri|poori|bhatura|pav|bun|burger|pizza|pasta|noodles?|bread|sandwich|wrap|momos?|samosa|kachori|baati|wheat|atta|maida)\b/i.test(d.name)) return false;
   }
   return true;

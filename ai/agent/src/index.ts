@@ -25,6 +25,8 @@ import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37 } from "./r37/dismiss.ts";
 import { bannedAllergens, effectiveDiet } from "./guard.ts";
+import { jainOk } from "./r37/filter.ts";
+import type { Customer } from "@newworld/orders/types";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
 import { pastAsk } from "./r37/usual.ts";
 import { talk37, talkAfter37, talkWords37 } from "./r37/talk.ts";
@@ -34,6 +36,8 @@ import { AVOID_WORDS } from "./r37/safety37.ts";
 import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+/** A position word refused: "I don't want the first one", "not the 2nd", "pehla wala nahi", "no to the last one". */
+const NEG_PICK = /\b(?:not|don'?t want|do not want|dont want|don'?t like|no to|skip|remove|hatao|hata do)\s+(?:the\s+)?(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th|top)\b|\b(?:pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|first|second|third|last)\s+(?:wala|wali|one)?\s*(?:nahi|nahin|mat|not)\b/i;
 /** "What do you mean by milder?", "milder matlab?": a heat word asked about. */
 const HEAT_MEAN = /\b(?:what (?:do|does) (?:you|it|that) mean by|what(?:'s| is) (?:meant by )?|meaning of|matlab)\b.*\b(?:milder|mild|spicier|spicy|hot|teekha)\b|\b(?:milder|spicier|teekha)\b.*\b(?:matlab|meaning|means)\b/i;
 const SHOW_AGAIN = /^\s*(?:(?:can|could) you |please |pls )?(?:show|dikhao|dikha do)(?: (?:me|it|them|those|it to me|them to me))?(?: (?:the|that) [a-z' ]+)?(?: again| please| pls)?\s*[?.!]*\s*$/i;
@@ -700,6 +704,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           intent = "explain";
         }
       }
+      // "I don't want the first one", "not the second one", "pehla wala nahi": Not this on that card, never a pick
+      // (Steve, safety 5).
+      if (!done && screenBefore.length && NEG_PICK.test(said)) {
+        const card = ordinalCard(said, screenNow());
+        if (card) {
+          done = dismiss37(ctx, card.optionId);
+          intent = "dismiss";
+        }
+      }
       // The on-phone reader (when loaded): one read per text turn, awaited up to a fixed limit. Over the limit the
       // read is not used ("slow", logged) and the turn is rules only; three slow turns turn it off for this chat.
       // It never decides a search: only a yes or a pick (step 3), when the rules see neither.
@@ -955,6 +968,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // "Order the veg one from there": the kitchen just shown, the qualifier picks the dish there, and the bill opens.
       if (!done && !orderBase && !m31().stage && !vs.bill && /\b(?:order|get me|bhej\w*|mangwa\w*)\b/i.test(said) && /\b(?:from|at)\s+(?:there|that place|that restaurant|the same place|same place)\b|\b(?:wahan|wahaan) se\b/i.test(said)) {
+        // A restriction inside the order sentence ("something with no gluten from there") holds before the pick, for
+        // the rest of the chat too (Steve, safety 3).
+        const alIn = understand(said, customer.tasteProfile.spiceLevel).allergens;
+        if (alIn.length && /\b(?:no|without|free|avoid|allerg\w*|bina|nahi)\b/i.test(said)) for (const a of alIn) state.extraAllergens.add(a);
         const t = turn37(ctx, said, { now: now() });
         const card = t.reply.options?.[0];
         if (card) {
@@ -1190,7 +1207,36 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           if (nl?.blocked) {
             done = blockedReply(ctx, nl.line, /^The (.+?) has /.exec(nl.line)?.[1] ?? said37).reply;
             intent = "blocked";
+          } else if (nl && /\?\s*$|\b(?:is (?:it|the|this|that)\b[^.]*\b(?:ok|okay|safe|fine)|can i (?:have|eat)|safe for me|ok for me|okay for me)\b/i.test(said)) {
+            // A safety question (Steve, safety 6): what the menu lists and "check with the restaurant", never a push to
+            // order. The card stays on screen to look at; no offer.
+            const line = /check with the restaurant/i.test(nl.line) ? nl.line : `${nl.line} Please check with the restaurant too.`;
+            done = { text: line, spoken: line, ...(done.options?.length ? { options: done.options, highlight: done.options[0]!.optionId } : {}), suggestions: ["Something else"] };
+            const s37q = state37(state);
+            s37q.offer = undefined;
+            intent = "question";
+            note37 = line;
           } else if (nl && (allergyNews.length || /\b(?:safe|allerg\w*|ok for me|okay for me|can i (?:have|eat))\b/i.test(said))) note37 = nl.line;
+        }
+      }
+      // A restriction said with dishes on screen (Steve, safety 1): the ones it rules out are taken off and that is said;
+      // the offer and the bill on them are dropped (the restriction gate below also refuses any later yes to them).
+      const newWords = [...noNews, ...avoidNews, ...allergyNews.map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a))];
+      if (!note37 && done && newWords.length && screenBefore.length && !done.confirm && !done.confirmation) {
+        const broken = screenBefore.filter((c) => gateBreak(tools, customer, state, c.dishes.map((d) => d.dishId)));
+        if (broken.length) {
+          const s37r = state37(state);
+          if (s37r.offer && broken.some((c) => c.optionId === s37r.offer!.optionId)) s37r.offer = undefined;
+          s37r.aloud = (s37r.aloud ?? []).filter((id) => !broken.some((c) => c.optionId === id));
+          if (vs.bill?.optionId && broken.some((c) => c.optionId === vs.bill!.optionId)) vs.bill = undefined;
+          const w = newWords.length === 1 ? newWords[0]! : `${newWords.slice(0, -1).join(", ")} or ${newWords.at(-1)}`;
+          const what = broken.length === screenBefore.length ? (broken.length === 1 ? "the dish on your screen has it" : "the dishes on your screen have it") : broken.length === 1 ? `the ${broken[0]!.dishes[0]!.name.replace(/\s*\([^)]*\)\s*$/, "")} has it` : `${broken.length} of the dishes on your screen have it`;
+          const lead = `No ${w}, noted: ${what}, so I've taken ${broken.length === 1 ? "it" : "them"} off.`;
+          if (done.options?.length) note37 = lead;
+          else {
+            const text = `${lead} What would you like instead?`;
+            done = { text, spoken: text, suggestions: ["Something light", "Surprise me"] };
+          }
         }
       }
       // Nothing shown for a food word: say the real reason (the allergy, the no list, or a veg profile), never just "can't find".
@@ -1237,6 +1283,31 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // ---------------------------------------------------------------------------------------------------------------
     // After every reply
     // ---------------------------------------------------------------------------------------------------------------
+    // The restriction gate (Steve, safety 1): no reply confirms, orders or pays for a dish that breaks what the customer
+    // can eat right now (profile and chat allergies, the diet, the chat's no list and dislikes, dishes refused by name).
+    // A restriction said after the bill opened wins: the bill is dropped and the reason said.
+    {
+      const optDishes = (id?: string): string[] => (id ? (((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === id)?.dishes ?? []).map((d) => d.dishId) : []);
+      const ids = reply.confirmation
+        ? reply.confirmation.lines.map((l) => l.dishId)
+        : reply.confirm
+          ? optDishes(reply.confirm.optionId)
+          : reply.act?.kind === "order"
+            ? optDishes(reply.act.optionId)
+            : reply.act?.kind === "pay"
+              ? (vs.bill?.conf?.lines.map((l) => l.dishId) ?? optDishes(vs.bill?.optionId))
+              : [];
+      const bad = gateBreak(tools, customer, state, ids);
+      if (bad) {
+        const text = `I can't order the ${bad.name}: ${bad.why}. Want something without it?`;
+        reply = { text, spoken: text, suggestions: ["Something else"] };
+        intent = "restricted";
+        const s37g = state37(state);
+        s37g.offer = undefined;
+        s37g.aloud = [];
+        vs.bill = undefined;
+      }
+    }
     if (signal) {
       try {
         orders.recordTasteSignal(customer.id, signal);
@@ -1425,3 +1496,26 @@ export { INTENT_SYSTEM_PROMPT, INTENT_SCHEMA } from "./intent.ts";
 export type { ParsedRequest } from "./rules.ts";
 export { SYSTEM_PROMPT } from "./llm.ts";
 export { TOOL_DEFS } from "./tools.ts";
+
+/** The first dish of these that breaks a live restriction, with the reason in a few words. */
+function gateBreak(tools: GuardedTools, customer: Customer, state: ConversationState, ids: string[]): { name: string; why: string } | undefined {
+  const banned = bannedAllergens(customer, state);
+  const diet = effectiveDiet(customer, state);
+  const req = state37(state).req;
+  const x = safe37(state);
+  for (const id of ids) {
+    const d = tools.dish(id);
+    if (!d) continue;
+    const name = d.name.replace(/\s*\([^)]*\)\s*$/, "");
+    const al = d.allergens.filter((a) => banned.has(a)).map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a));
+    if (al.length) return { name, why: `it has ${al.join(" and ")}` };
+    if ((diet === "veg" || req.diet === "veg" || req.diet === "jain") && d.diet !== "veg") return { name, why: "it isn't veg" };
+    if (req.diet === "jain" && !jainOk(d)) return { name, why: "it isn't Jain" };
+    if (!isSafe(d, customer, state)) return { name, why: "it doesn't fit what you can eat" };
+    if (!chatOk(state, d)) {
+      const w = [...x.noMade, ...(x.avoid ?? [])].find((m) => !chatOk({ safe37: { noMade: [m], refused: [], avoid: [] } } as never, d) || !chatOk({ safe37: { noMade: [], refused: [], avoid: [m] } } as never, d));
+      return { name, why: w ? `it has ${w}` : "you said no to it" };
+    }
+  }
+  return undefined;
+}

@@ -190,7 +190,10 @@ function closedNow(ctx: PlanContext, r: Request37): string | undefined {
     if (!test(h.dish, k.cuisines.map((c) => c.toLowerCase()))) continue;
     const o = toMin(hours.open), c = toMin(hours.close);
     const open = o < c ? nowMin >= o && nowMin < c : nowMin >= o || nowMin < c;
-    if (open) continue;
+    // An open kitchen has the dish: closing hours are not the reason nothing showed (a restriction is). Never "closed".
+    if (open) return undefined;
+    // Only a copy the customer could have counts (allergy, diet, no list): else opening time is no answer either.
+    if (!hardOk(ctx, r, h.dish, k.cuisines.map((x) => x.toLowerCase()))) continue;
     const wait = (o - nowMin + 1440) % 1440;
     if (!best || wait < best.wait) best = { wait, at: hours.open };
   }

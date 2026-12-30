@@ -230,7 +230,9 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
 
   // Diet and taste.
   // Vrat, upvas, Navratri fasting: a diet, applied like veg (Steve, round 37).
-  if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
+  // Jain (the menu's own Jain flag): a diet, never a search word.
+  if (/\bjain\b/.test(t) && !/\bjain (?:nahi|nahin|mat|not)\b|\bnot jain\b|\bno jain\b/.test(t)) out.diet = "jain";
+  else if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
   else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b/.test(t)) out.diet = "veg";
   // Relative: milder than the one on screen ("spicy wala nahi", "not the hot one", "the less spicy one", "milder").
@@ -286,7 +288,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   // Picks: "order the first one", "the second", "pehla wala".
   for (const [re, n] of ORDINAL) {
     // "Tell me about the first one" is a question about that card, never an order.
-    if (re.test(t) && (SELECT_WORD.test(t)) && o.onScreen > 0 && !hasFood && !/\b(?:tell me|describe|details?|what(?:s| is) in|more about|kya hai|is it|how spicy|how many)\b/.test(t)) {
+    if (re.test(t) && (SELECT_WORD.test(t)) && o.onScreen > 0 && !hasFood && !/\b(?:tell me|describe|details?|what(?:s| is) in|more about|kya hai|is it|how spicy|how many)\b/.test(t) && !/\b(?:not|dont|don t|do not|nahi|nahin|mat|skip|remove)\b/.test(t)) {
       out.pick = n;
       out.intent = "select";
       return out;

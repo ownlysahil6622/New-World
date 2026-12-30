@@ -164,6 +164,7 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
   if ((tools.state as { d37?: { dismissed: string[] } }).d37?.dismissed.includes(d.id)) return false;
   if (r.diet === "veg" && d.diet !== "veg") return false;
   if (r.diet === "vrat" && !fastOk(d)) return false;
+  if (r.diet === "jain" && !jainOk(d)) return false;
   if (r.diet === "egg" && d.diet === "non_veg") return false;
   if (r.diet === "non_veg" && d.diet !== "non_veg") return false;
   if (r.spice === "spicy" && !isSpicy(d)) return false;
@@ -348,4 +349,9 @@ export function kitchenIn(ctx: PlanContext, said: string): { id: string; name: s
     }
   }
   return best ? { id: best.id, name: best.name, span: best.span } : undefined;
+}
+
+/** A Jain dish, by the menu's own flag (the service sets it on every dish). */
+export function jainOk(d: Dish): boolean {
+  return d.jain === true;
 }
