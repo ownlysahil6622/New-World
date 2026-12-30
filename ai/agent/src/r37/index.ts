@@ -12,6 +12,7 @@ import { isAffirm, vetoYes } from "../state.ts";
 import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
 import { breaks, type Break } from "./verify.ts";
 import { exactCards, exactItems } from "./exact.ts";
+import { namedDish37 } from "./safety37.ts";
 import { chainIn } from "../ask20.ts";
 import { pastAsk, pastReply } from "./usual.ts";
 
@@ -313,6 +314,7 @@ function categoriesReply(ctx: PlanContext, st: State37, o: { hi: boolean; more?:
   if (!all.length && (st.req.maxPaise !== undefined || st.req.maxMinutes !== undefined || st.req.minRating !== undefined)) return dishesReply(ctx, st, { hi: o.hi, lead2: o.lead?.replace(/[.,]\s*$/, "") });
   if (!fresh.length) {
     const text = o.hi ? "Yahi saare options hain abhi. Kisi ek ke dishes dikhaun?" : "That's every kind of food I have near you right now. Shall I pick a few dishes for you?";
+    st.yesRuns = { reply: text, words: "surprise me" };
     return { text, spoken: text, suggestions: ["Surprise me"] };
   }
   const shown: Category[] = fresh.slice(0, SHOW);
@@ -336,6 +338,23 @@ function blockedWord(ctx: PlanContext, said: string): { word: string; allergen: 
     if (m) return { word: b.word(m[1]!), allergen: b.said, re: b.re };
   }
   return undefined;
+}
+
+/** "The X has dairy, so I've left it out. Want a different chicken dish?": no cards; a yes searches the rest. */
+export function blockedReply(ctx: PlanContext, why: string, rest: string): Turn37 {
+  const st = state37(ctx.tools.state);
+  const m = readMessage(rest);
+  const key = m.foods.find((f) => food(f)) ?? undefined;
+  const kind = key ? (m.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|paneer|veg|keema)$/.test(w)) ?? food(key)!.en.toLowerCase().replace(/s$/, "")) : undefined;
+  const q = kind ? `Want a different ${kind} dish?` : "What else would you like?";
+  const text = `${why} ${q}`;
+  st.view = "none";
+  st.screen = [];
+  st.offer = undefined;
+  st.aloud = undefined;
+  st.lastReply = text;
+  if (kind) st.yesRuns = { reply: text, words: kind };
+  return { reply: { text, spoken: text, options: [], suggestions: kind ? ["Yes", "Something else"] : ["Something light", "Surprise me"] }, intent: "blocked" };
 }
 
 export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37 {
@@ -365,25 +384,20 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   }
   // A dish the customer's allergy rules out ("prawns ghee roast", shellfish): said plainly, then the closest safe dish
   // of the rest of the request as one card ("Chicken Ghee Roast"), or a question when nothing is left.
+  // A yes to Genie's own question that offered a search ("Want a different chicken dish?") runs that search.
+  const st00 = state37(ctx.tools.state);
+  if (st00.yesRuns && st00.lastReply === st00.yesRuns.reply && isAffirm(said) && !vetoYes(said)) {
+    const words = st00.yesRuns.words;
+    st00.yesRuns = undefined;
+    return turn37(ctx, words, o);
+  }
+  st00.yesRuns = undefined;
+  // A dish the customer's allergy rules out ("prawns ghee roast", shellfish): one rule for every such ask. Say why it
+  // is left out, show no swapped dish, and ask one question.
   const blocked = blockedWord(ctx, said);
   if (blocked) {
     const rest = said.replace(blocked.re, " ").replace(/\s+/g, " ").trim();
-    const inner = contentWords(rest).length ? turn37(ctx, rest, o) : undefined;
-    const st0 = state37(ctx.tools.state);
-    const head = `Every ${blocked.word} dish has ${blocked.allergen}, so I've left them out`;
-    const card = inner?.reply.options?.[0];
-    if (card) {
-      screen(ctx, st0, [card], false);
-      st0.aloud = [card.optionId];
-      const nm = `${(card.dishes[0]?.name ?? card.headline).replace(/\s*\([^)]*\)\s*$/, "")} from ${card.restaurant.name.replace(/\.$/, "")}`;
-      const text = `${head}. The closest is the ${nm}, ${RS(card.bill.grandTotalPaise)}. Want it?`;
-      const reply: AgentReply = { text, spoken: text.replace(/₹(\d+)/g, "$1 rupees"), options: [card], closest: card.optionId, pick: card.optionId, offer: { kind: "bill", optionId: card.optionId, question: "Want it?" }, suggestions: ["Order this", "Something else"] };
-      st0.lastReply = text;
-      return { reply, intent: "find" };
-    }
-    const text = `${head}. What else would you like?`;
-    st0.lastReply = text;
-    return { reply: { text, spoken: text, suggestions: ["Something light", "Surprise me"] }, intent: "find" };
+    return blockedReply(ctx, `Every ${blocked.word} dish has ${blocked.allergen}, so I've left them out.`, rest);
   }
   // An exact order of several items ("2 butter naan and dal makhani"): one card per kitchen that has them all.
   const items = exactItems(ctx, said);
@@ -478,6 +492,27 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     st.lastReply = text;
     return { reply: { text, spoken: text, suggestions: [hi ? "Haan" : "Yes", "Something else"] }, intent: "diet_ask" };
   }
+  // A meat dish from a veg, Jain or vegan profile ("chicken biryani"): said plainly with one question, never veg
+  // biryanis swapped in silently. A yes shows the veg ones of that dish.
+  const strictVeg = prof.diet === "veg" || (prof as { vegan?: boolean }).vegan || (prof as { jain?: boolean }).jain;
+  const meatWord = strictVeg && m.foods[0] && food(m.foods[0]) && ["find", "refine", "switch", "correct"].includes(m.intent) ? m.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(w)) : undefined;
+  if (meatWord) {
+    const key = m.foods[0]!;
+    const keep = st.req;
+    st.req = { exclude: keep.exclude, ...(keep.meal ? { meal: keep.meal } : {}), dish: key };
+    applyFilters(st.req, { ...m, diet: undefined });
+    st.dietAsk = { turn: st.turn, diet: "veg" };
+    st.view = "dishes";
+    st.screen = [];
+    st.offer = undefined;
+    pendingNote = undefined;
+    const many = pluralOf(key);
+    const text = hi
+      ? `Aap veg pe set hain, isliye ${meatWord} ${many} nahi. Veg ${many} dikhaun?`
+      : `You're set to veg, so no ${meatWord} ${many}. Want veg ${many} instead?`;
+    st.lastReply = text;
+    return { reply: { text, spoken: text, suggestions: [hi ? "Haan" : "Yes", "Something else"] }, intent: "diet_ask" };
+  }
   // A yes to Genie's own offer runs it: "haan", "yes please", "haan, egg wale dikhao", "ok show veg ones".
   const yesToDiet = (raw: string, diet: "veg" | "egg") =>
     !vetoYes(raw) && (isAffirm(raw) || (/^\s*(?:haan|han|ha|yes|yeah|ok|okay|sure|theek hai|chalo|ji)\b/i.test(raw) && !/\b(?:nahi|no|not|mat)\b/i.test(raw)) || new RegExp(`^\\s*(?:${diet === "egg" ? "egg|anda|ande" : "veg|vegetarian"})\\s+(?:wale|wala|wali|ones?|dishes|please|dikhao|chalega|theek hai)\\b`, "i").test(raw));
@@ -513,6 +548,12 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       const prevLabel = prev ? labelOf(prev) : undefined;
       st.req = { exclude: r.exclude, ...(r.meal ? { meal: r.meal } : { meal: mealAt(o.now) }), ...(r.diet ? { diet: r.diet } : {}), ...(r.spice ? { spice: r.spice } : {}), ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}), ...(r.minRating !== undefined ? { minRating: r.minRating } : {}), ...(r.maxMinutes !== undefined ? { maxMinutes: r.maxMinutes } : {}) };
       const wasCats = st.view === "categories";
+      // Every kind already shown and "something else" again: Genie picks dishes, as it offered.
+      if (/^(?:That's every kind of food|Yahi saare options)/.test(st.lastReply ?? "")) {
+        st.req.mood = "surprise";
+        reply = dishesReply(ctx, st, { hi });
+        break;
+      }
       if (!wasCats) st.shownCats = [];
       if (prevLabel && !st.shownCats.includes(prevLabel)) st.shownCats.push(prevLabel);
       reply = categoriesReply(ctx, st, { hi, more: true });
@@ -600,6 +641,11 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       if (m.intent !== "correct" && m.intent !== "refine") q.combo = /\bwith\b|\+|\bcombo\b|\bmeal\b|\bsaath\b/i.test(said) || undefined;
       q.sub = m.sub ?? (m.intent === "correct" && sameDish ? q.sub : undefined);
       q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(said);
+      // A dish named by its exact menu name ("neer dosa with chicken curry, no dairy"): that name ranks first when it fits.
+      if (m.intent !== "correct" || !sameDish) {
+        const nd = namedDish37(ctx.tools, said);
+        if (nd) q.phrase = nd.name.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+      }
       // The phrase ranks a named dish first only when it says more than the dish and its kind ("butter chicken"),
       // never when it is just them ("chicken momos": the best rated of those first).
       if (q.phrase) {
@@ -795,7 +841,8 @@ export function again37(ctx: PlanContext, allergens: string[], o: { now: Date })
 
 /** A different wording of the same reply (used only when it would repeat word for word). */
 function turn37Words(st: State37, reply: AgentReply): AgentReply {
-  const leads = ["Here's what I have.", "Still the same picks.", "Nothing new has turned up."];
+  // Never "same picks" (Steve, bug D): a neutral opener, so a new word never sounds like nothing changed.
+  const leads = ["Here's what I have.", "Have a look at these.", "Here are the options."];
   const lead = leads[st.turn % leads.length]!;
   return { ...reply, text: `${lead} ${reply.text}`, spoken: `${lead} ${reply.spoken ?? reply.text}` };
 }

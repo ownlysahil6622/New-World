@@ -39,7 +39,7 @@ import { isAffirm, s24, vetoYes, endTurn } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, availableTweaks, firstPicksReply, firstPlate, hasOrdered, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 import { understand } from "./language/understand.ts";
 import { bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
-import { again37, state37, turn37 } from "./r37/index.ts";
+import { again37, blockedReply, state37, turn37 } from "./r37/index.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { contentWords } from "./r37/understand.ts";
 import { food } from "./r37/foods.ts";
@@ -1063,7 +1063,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const banned = bannedAllergens(customer, state);
         if (banned.size && !note37) {
           const nl = namedAllergyLine(tools, said37);
-          if (nl && (nl.blocked || allergyNews.length || /\b(?:safe|allerg\w*|ok for me|okay for me|can i (?:have|eat))\b/i.test(said))) note37 = nl.line;
+          // Blocked by the allergy: one rule (Steve): why, no swapped dish, one question.
+          if (nl?.blocked) {
+            done = blockedReply(ctx, nl.line, /^The (.+?) has /.exec(nl.line)?.[1] ?? said37).reply;
+            intent = "blocked";
+          } else if (nl && (allergyNews.length || /\b(?:safe|allerg\w*|ok for me|okay for me|can i (?:have|eat))\b/i.test(said))) note37 = nl.line;
         }
       }
       // Nothing shown for a food word: say the real reason (the allergy, the no list, or a veg profile), never just "can't find".

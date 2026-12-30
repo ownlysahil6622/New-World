@@ -62,6 +62,8 @@ export interface State37 {
   /** The request as it was before the last filter change ("I asked for a thali" restores the dish from here). */
   lastDish?: string;
   lastReply?: string;
+  /** Genie's last question offered a search ("Want a different chicken dish?"): a plain yes runs these words. */
+  yesRuns?: { reply: string; words: string };
   /** How many unclear lines in a row. */
   unclear: number;
   /** Turn counter for wording (deterministic). */

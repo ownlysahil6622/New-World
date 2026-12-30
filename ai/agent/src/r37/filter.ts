@@ -176,6 +176,8 @@ function fitOf(r: Request37, d: Dish): number {
     const nm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     if (nm === r.phrase) fit += 5;
     else if (` ${nm} `.includes(` ${r.phrase} `)) fit += 3;
+    // Every word of the name said, in any order ("neer dosa with chicken curry" -> "Chicken Curry with Neer Dosa").
+    else if (r.phrase.split(" ").filter((w) => !/^(?:with|and|aur|the|a)$/.test(w)).every((w) => ` ${nm} `.includes(` ${w} `) || ` ${nm} `.includes(` ${w}s `))) fit += 2;
   }
   // The meal only shapes a broad ask: a dish named for lunch is that dish, not whatever suits lunch best.
   if (r.meal && !f) fit += fitMeal(d, r.meal);
