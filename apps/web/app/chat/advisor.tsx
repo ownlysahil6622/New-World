@@ -390,7 +390,10 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, b
   const group = groupOf(card);
   const rating = group ? undefined : card.social?.rating;
   const allergy = blocked ? null : allergyLineOf(card.dishes, avoid);
+  // Round 36 (0032 #6): six on screen, so a row is compact: dish, restaurant, then total · minutes · rating. Its reason
+  // shows only when it is a near miss ("₹20 over your budget"); safety notes always show.
   const reason = rowReasonOf(card);
+  const near = reason?.near ? reason : undefined;
   return (
     <article className="adv-row" data-option={card.optionId} data-offered={offered || undefined} data-dimmed={dimmed || undefined} data-soldout={soldOut || undefined} data-blocked={blocked ? blocked.kind : undefined}>
       {onOpen && <button type="button" className="adv-row__open" onClick={onOpen} aria-label={`${name} from ${card.restaurant.name}: details, price and order`} aria-haspopup="dialog" />}
@@ -400,6 +403,7 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, b
           {mark && <DietMark diet={mark} />}
           <span>{name}</span>
         </span>
+        <span className="adv-row__place">{card.restaurant.name.replace(/\.$/, "")}</span>
         {soldOut ? (
           <span className="adv-row__why ink3">Just sold out</span>
         ) : blocked ? (
@@ -408,9 +412,9 @@ export function RunnerRow({ card, quote, live, chosen, dimmed, soldOut, avoid, b
         ) : allergy ? (
           <AllergyLine as="span" text={allergy} className="adv-row__why" />
         ) : (
-          reason && (
-            <span className="adv-row__why" data-near={reason.near || undefined}>
-              {reason.text}
+          near && (
+            <span className="adv-row__why" data-near>
+              {near.text}
             </span>
           )
         )}

@@ -16,6 +16,11 @@ export function otherPicksLabel(visibleOthers: number): string {
   return `${visibleOthers} other ${visibleOthers === 1 ? "pick" : "picks"}`;
 }
 
+/** Round 36: the button when Genie fetches the next ones (how many is Genie's call): "Show more thalis". */
+export function askMoreLabel(noun?: string): string {
+  return `Show more ${plural(noun?.trim() ? noun : "dish", 2)}`;
+}
+
 /** The button under the list: what one tap adds. "Show 3 more burgers", "Show 1 more dish". */
 export function showMoreLabel(adds: number, noun?: string): string {
   return `Show ${adds} more ${plural(noun?.trim() ? noun : "dish", adds)}`;

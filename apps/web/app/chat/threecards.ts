@@ -1,11 +1,15 @@
 // Round 30 (Sahil): up to three option cards per answer. The top pick first and primary, the other two as
 // smaller rows (round 12/13/16 anatomy). Pure, no React, unit-tested (test/round30.test.ts).
+// Round 36 (decision 0032 #6): up to six: the top pick as the hero plus up to five compact rows. Fewer exist, fewer show.
 
-/** An answer shows at most this many cards at once (hero + two rows); "Show more" adds the rest. */
-export const MAX_SHOWN = 3;
+/** An answer shows at most this many cards at once (hero + five rows); "Show more" asks Genie for new ones. */
+export const MAX_SHOWN = 6;
+
+/** Round 36: what the "Show more" chip and button send. The agent reads it as "more options, none repeated". */
+export const MORE_TEXT = "more options";
 
 /**
- * How many of a new answer's cards are on screen. Every card the agent sent, up to three; a "more" batch and a
+ * How many of a new answer's cards are on screen. Every card the agent sent, up to six; a "more" batch and a
  * count ask ("show me 5") show all of theirs. A one-pick with a single card shows that one.
  */
 export function shownCount(n: number, r: { more?: boolean; count?: number }): number {

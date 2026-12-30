@@ -92,7 +92,7 @@ export function ThreadAnchor({ thread, onEdit, onClear, disabled }: { thread: Th
 // ---------- Reply chips: every reply ends with somewhere to go ----------
 
 /** Words to send (echoed as the customer's message), a structured action, or a one-tap tweak. */
-/** Round 16: `local` chips act on the answer on screen ("Why this?" expands the hero's reasons; "Show 2 others"). */
+/** Round 16: `local` chips act on the answer on screen ("Why this?" expands the hero's reasons; "Show more"). */
 export type Chip = { label: string; text?: string; action?: ReplyAction; tweak?: Tweak; local?: "why" | "others"; /** Round 24 (0019): the step toward the bill ("Order this", round 29): a filled pink chip. */ primary?: boolean };
 
 /** Wrapping chips under a reply. Only the latest reply's chips are live; older rows are not drawn. */
