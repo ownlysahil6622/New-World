@@ -591,8 +591,12 @@ const DEMO_WORDS = /★|rating|rated|review|on[- ]time|hygiene|this week|popular
  * - Never over a stated budget unless the customer said yes.
  */
 /** Round 29 (rule D): one card offered as "the closest … Want it?" with its miss named ("over your", "under your", "than you asked"). */
+// r37 wording: the miss is said with the closest ("₹40 over your budget", "rated a little under that", "not rated yet",
+// "about 50 minutes away", "under the ₹300 you said"), or the line names it as the closest, the mildest or a sold-out swap.
+const MISS_SAID =
+  /\bover your ₹|under your \d|than you asked|later than|isn't|couldn't find|has (?:peanuts|shellfish|gluten|tree nuts|dairy)|left them out|over your budget|under the ₹\d[\d,]* you said|rated a little under that|not rated yet|minutes away|\b(?:next )?closest is|nearest match is|mildest is|nothing mild fits|sold out|sabse kareeb|sabse kam teekha/i;
 export function closestCard(reply: AgentReply): boolean {
-  return reply.options?.length === 1 && reply.closest === reply.options[0]!.optionId && /\bover your ₹|under your \d|than you asked|later than|isn't|couldn't find|has (?:peanuts|shellfish|gluten|tree nuts|dairy)|left them out/i.test(reply.text);
+  return reply.options?.length === 1 && reply.closest === reply.options[0]!.optionId && MISS_SAID.test(reply.text);
 }
 
 export function trust(orders: OrdersService, customerId: string, reply: AgentReply, userTexts: string[] = []): string[] {
