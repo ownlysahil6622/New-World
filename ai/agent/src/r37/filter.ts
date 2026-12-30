@@ -6,7 +6,8 @@ import type { Dish, DishKind, Eta } from "@newworld/orders/types";
 import { isSafe, spendPaise } from "../guard.ts";
 import { isLight } from "../light.ts";
 import type { PlanContext } from "../rules.ts";
-import { fastOk } from "./foods.ts";
+import { fastOk, vratProper } from "./foods.ts";
+import { chatOk } from "./safety37.ts";
 import { CUISINES, FOODS, SIDE_COURSES, cuisine, excludedBy, food, isCuisine, isFood, type Food } from "./foods.ts";
 import { floorOf, type Meal, type Request37 } from "./state.ts";
 
@@ -124,7 +125,8 @@ export function subjectTest(r: Request37): (d: Dish, tags: string[]) => boolean 
       if (fitMeal(d, r.meal ?? "dinner") === 0 || d.kind === "rice") return false;
     } else {
       if (SIDE_COURSES.has(d.course)) return false;
-      if (r.meal && fitMeal(d, r.meal) === 0) return false;
+      // Fasting food is whatever suits the fast, at any meal.
+      if (r.meal && r.diet !== "vrat" && fitMeal(d, r.meal) === 0) return false;
     }
     // A mood narrows whatever is on the table ("not heavy" after Korean: light Korean dishes).
     if (r.mood === "light" && !isLight(d)) return false;
@@ -141,6 +143,8 @@ const COMBO_NAME = / \+ |\bcombo\b| with (?:\d|one |two |a |naan|butter naan|rot
 export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]): boolean {
   const tools = ctx.tools;
   if (!d.available || !isSafe(d, tools.customer, tools.state) || tools.avoided(d.id)) return false;
+  // The chat's no list (rice, wheat) and dishes refused by name hold for the whole conversation.
+  if (!chatOk(tools.state, d)) return false;
   // "Not this" holds for the whole conversation (undo brings it back).
   if ((tools.state as { d37?: { dismissed: string[] } }).d37?.dismissed.includes(d.id)) return false;
   if (r.diet === "veg" && d.diet !== "veg") return false;
@@ -172,6 +176,8 @@ function fitOf(r: Request37, d: Dish): number {
   if (r.combo && (/ \+ | with /i.test(d.name) || d.kind === "combo")) fit += 2;
   else if (!setAsked && (/ \+ |\bcombo\b/i.test(d.name) || d.kind === "combo")) fit -= 2;
   else if (!f && / with /i.test(d.name)) fit -= 2;
+  // Proper vrat food (sabudana, kuttu, singhara) before dishes that merely suit a fast.
+  if (r.diet === "vrat" && vratProper(d)) fit += 3;
   return fit;
 }
 

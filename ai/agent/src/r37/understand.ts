@@ -1,11 +1,12 @@
 // Round 37 (decision 0033): what one message asks, read in code (no model, no key). Deterministic.
 // Intents: start_over, more, correct, switch, refine, exclude, select, find, browse, filter, broad, greet, unclear.
+import { DEVANAGARI_WORDS } from "../language/lexicon.ts";
 import type { Allergen } from "@newworld/orders/types";
 import { CUISINES, FOODS, INGREDIENT_KEYS, food, type Food } from "./foods.ts";
 import type { Meal, Request37 } from "./state.ts";
 
 export type Intent37 =
-  | "start_over" | "more" | "cheaper" | "correct" | "switch" | "refine" | "exclude" | "select" | "find" | "browse" | "filter" | "broad" | "greet" | "unclear";
+  | "start_over" | "more" | "else" | "cheaper" | "correct" | "switch" | "refine" | "exclude" | "select" | "find" | "browse" | "filter" | "broad" | "greet" | "unclear";
 
 export interface Read37 {
   intent: Intent37;
@@ -39,6 +40,8 @@ export interface Read37 {
 
 /** Lower case, money and plus signs as words, punctuation out. */
 export function norm(raw: string): string {
+  // Devanagari words the lexicon knows ("व्रत" -> "vrat", "खाना" -> "khana"); the rest is dropped below.
+  if (/[\u0900-\u097f]/.test(raw)) raw = raw.replace(/[\u0900-\u097f]+/g, (w) => ` ${DEVANAGARI_WORDS[w] ?? w} `);
   return ` ${raw
     .toLowerCase()
     .replace(/[’']/g, "")
@@ -55,9 +58,10 @@ const HI = /\b(?:chahiye|chaiye|dikhao|dikha|kuch|kuchh|hai|hain|karo|kar do|wal
 
 const START_OVER = /\b(?:start (?:over|again|fresh|afresh)|from scratch|new order|reset(?: everything)?|clear (?:everything|all)|begin again|shuru se|naye sire se)\b/;
 const MORE =
-  /^\s*(?:(?:ok|okay|haan|achha|acha|and|so|hmm|yes|yeah)\s+)*(?:(?:do|can) you (?:have|show(?: me)?) (?:any |some )?more(?: options?| dishes| ones| choices| categories)?|(?:do you have|have you got|is there|are there) (?:any(?:thing)? )?(?:more|other) (?:options?|dishes|choices|categories|ones)|(?:show|give|tell)(?: me| us)? (?:\d+ |a few |some |any )?more(?: options?| dishes| ones| choices| categories)?|(?:some |any |few |a few )?more(?: options?| please| dishes| ones| choices| categories| of (?:these|those|them))*|other options|any(?:thing)? else|what else(?: do you have| is there|)|next(?: ones?)?|kuch aur(?: dikhao| batao| options?| type| types| kism| hai| hain)?|aur (?:dikhao|batao|options?|kya hai|kya kya hai|kya milega|kuch hai)(?: hain| hai)?(?: na)?|aur kuch(?: dikhao| hai)?|aur bhi(?: hai| kuch)?|(?:koi|kuch) aur (?:option|options|dish|cheez)(?: hai| hain)?|what else (?:is there|you got|have you got)|anything more|(?:any )?other (?:kinds?|types?|cuisines?|categories)(?: of food)?|(?:any|some) more (?:kinds?|types?)|different (?:kinds?|types?|options?))\s*(?:please|pls|na|yaar|bhai)?\s*$/;
+  /^\s*(?:(?:ok|okay|haan|achha|acha|and|so|hmm|yes|yeah)\s+)*(?:(?:do|can) you (?:have|show(?: me)?) (?:any |some )?more(?: options?| dishes| ones| choices| categories)?|(?:do you have|have you got|is there|are there) (?:any(?:thing)? )?(?:more|other) (?:options?|dishes|choices|categories|ones)|(?:show|give|tell)(?: me| us)? (?:\d+ |a few |some |any )?more(?: options?| dishes| ones| choices| categories)?|(?:\d{1,2} |two |three |four |five |six )more(?: options?| dishes| ones| please)?|(?:some |any |few |a few )?more(?: options?| please| dishes| ones| choices| categories| of (?:these|those|them))*|other options|any(?:thing)? else|what else(?: do you have| is there|)|next(?: ones?)?|kuch aur(?: dikhao| batao| options?| type| types| kism| hai| hain)?|aur (?:dikhao|batao|options?|kya hai|kya kya hai|kya milega|kuch hai)(?: hain| hai)?(?: na)?|aur kuch(?: dikhao| hai)?|aur bhi(?: hai| kuch)?|(?:koi|kuch) aur (?:option|options|dish|cheez)(?: hai| hain)?|what else (?:is there|you got|have you got)|anything more|(?:any )?other (?:kinds?|types?|cuisines?|categories)(?: of food)?|(?:any|some) more (?:kinds?|types?)|different (?:kinds?|types?|options?))\s*(?:please|pls|na|yaar|bhai)?\s*$/;
 const CORRECT = /\b(?:i (?:asked|said|wanted|told you|ordered)(?: for)?|no,? i said|thats not what i|that is not what i|not what i (?:asked|wanted|said)|(?:bola|kaha|maanga|manga|mangaya) tha|chahiye tha|chaiye tha)\b/;
 const SWITCH = /\b(?:forget (?:that|it|this|about (?:it|that)|the [a-z]+)|scrap (?:that|it|this)|never ?mind|cancel that|rehne do|chhodo|chodo|chhod do|jaane do|leave (?:that|it))\b/;
+const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na)[,.\s]+)*(?:something else|anything else|kuch aur|kuch alag|something different|anything different|different options?|other options?|show me options|show options|any other options?|not (?:this|these|that)|none of (?:these|them|those)|dont like (?:these|them|any)|i dont like these|nothing here|kuch aur dikhao|doosra kuch|aur kuch)(?:\s+(?:please|pls|then|instead|yaar|bhai|dikhao))*\s*[.?!]*\s*$/;
 const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
 const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me)\b/;
@@ -268,6 +272,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (hasFood && SWITCH.test(t)) out.intent = "switch";
   else if (hasFood && REFINE.test(t) && o.dish) out.intent = "refine";
   else if (out.exclude.length && !hasFood && !out.cuisine && !hasTaste) out.intent = "exclude";
+  else if (ELSE.test(t) && !hasFood && !out.cuisine && !hasFilter && !hasTaste) out.intent = "else";
   else if (MORE.test(t) && !hasFood && !out.cuisine && !hasFilter && !hasTaste) {
     out.intent = "more";
     const nm = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+more\b/.exec(t);

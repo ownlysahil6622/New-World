@@ -196,7 +196,7 @@ export function sayUnclear(st: State37, o: { hi: boolean; subject?: string }): L
   const v = (st.turn + st.unclear) % 3;
   const t = o.hi
     ? ["Sorry, samajh nahi aaya. Kya khana hai?", "Ek baar phir boliye? Dish ka naam kaafi hai.", "Maaf kijiye, sunai nahi diya. Kuch khaas mann hai?"][v]!
-    : o.subject
+    : o.subject && st.screen.length
       ? [`Sorry, I missed that. Do you want one of these ${pluralOf(o.subject)}, or something else?`, `I didn't catch that. One of these ${pluralOf(o.subject)}, or another dish?`, `Could you say that again? Pick one on screen, or tell me a dish.`][v]!
       : ["Sorry, I didn't catch that. What would you like to eat?", "I missed that one. Is there a dish you have in mind?", "Could you say that again? A dish or a kind of food is enough."][v]!;
   return { text: t, spoken: t };

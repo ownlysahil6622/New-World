@@ -1,0 +1,141 @@
+// Round 37 (Steve's safety list): what the customer rules out for the whole chat, held in code on every path.
+// - The "no" list: "no rice", "no wheat", "chawal aur roti nahi", "not made of flour or rice" (by what a dish is made from).
+// - Dishes refused by name ("I don't want the Kanda Bhaji Burger"): never shown again (decision 0033 rule 8).
+// - Allergen answers about the cards on screen, each from the dish's own allergens, never "safe".
+// - An allergy and a named dish together: "X has dairy, so I've left it out", or "check with the restaurant".
+import type { Allergen, Dish, OptionCard } from "@newworld/orders/types";
+import { bannedAllergens, type ConversationState, type GuardedTools } from "../guard.ts";
+
+export type NoMade = "rice" | "wheat";
+interface Safe37 {
+  noMade: NoMade[];
+  refused: string[];
+}
+export function safe37(s: ConversationState): Safe37 {
+  const c = s as ConversationState & { safe37?: Safe37 };
+  return (c.safe37 ??= { noMade: [], refused: [] });
+}
+
+const RICE = String.raw`(?:rice|chawal|chaawal|chaval)`;
+const WHEAT = String.raw`(?:wheat|roti|rotis|chapati|chapatis|chapathi|atta|maida|flour|gehun|gehu|naan|paratha|parathas)`;
+const W = String.raw`(?:${RICE}|${WHEAT})`;
+const LIST = String.raw`${W}(?:\s*(?:,|or|and|aur|ya|nor|\/)\s*(?:any\s+)?${W})*`;
+const NO_BEFORE = new RegExp(String.raw`\b(?:no|not|without|avoid|skip|bina|nothing with|none of|not made (?:of|with|from)|which is not made (?:of|with|from)|not having|no more|dont want|do not want|cant have|cannot have|can t have|free of)\s+(?:any\s+)?(${LIST})\b`, "g");
+const NO_AFTER = new RegExp(String.raw`\b(${LIST})\s+(?:nahi|nahin|nai|mat|na|free|not allowed|band)\b`, "g");
+
+/** The rice and wheat the customer rules out in this message ("no rice", "chawal aur roti nahi"). */
+export function noListOf(raw: string): NoMade[] {
+  const t = ` ${raw.toLowerCase().replace(/[’']/g, "").replace(/[^a-z, /]+/g, " ").replace(/\s+/g, " ")} `;
+  const out = new Set<NoMade>();
+  for (const re of [NO_BEFORE, NO_AFTER]) {
+    re.lastIndex = 0;
+    for (const m of t.matchAll(re)) {
+      if (new RegExp(RICE).test(m[1]!)) out.add("rice");
+      if (new RegExp(WHEAT).test(m[1]!)) out.add("wheat");
+    }
+  }
+  return [...out];
+}
+
+/** False when a dish breaks the chat's no list or was refused by name. Used by the search and the final check. */
+export function chatOk(s: ConversationState, d: Dish): boolean {
+  const x = (s as { safe37?: Safe37 }).safe37;
+  if (!x) return true;
+  if (x.refused.includes(d.id)) return false;
+  if (x.noMade.length) {
+    const made = d.madeFrom ?? [];
+    if (x.noMade.some((m) => made.includes(m))) return false;
+    // The name decides too ("Veg Fried Rice", "Butter Naan"), for dishes the menu doesn't break down.
+    if (x.noMade.includes("rice") && /\b(?:rice|biryani|pulao|pulav|khichdi|dosa|idli|idly|appam|puttu|pongal|neer|onigiri|don|risotto|sushi|chawal)\b/i.test(d.name)) return false;
+    if (x.noMade.includes("wheat") && /\b(?:roti|naan|paratha|chapati|kulcha|puri|poori|bhatura|pav|bun|burger|pizza|pasta|noodles?|bread|sandwich|wrap|momos?|samosa|kachori|baati|wheat|atta|maida)\b/i.test(d.name)) return false;
+  }
+  return true;
+}
+
+const clean = (s: string) => s.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** The longest run of words (2 to 6) that is a dish's exact name on the menu, with its dishes. */
+export function namedDish37(tools: GuardedTools, said: string): { name: string; hits: Dish[] } | undefined {
+  const ws = clean(said).split(" ").filter(Boolean);
+  for (let len = Math.min(6, ws.length); len >= 2; len--) {
+    for (let i = 0; i + len <= ws.length; i++) {
+      const phrase = ws.slice(i, i + len).join(" ");
+      const hits = tools.lookupDish(phrase, { openNow: false, limit: 50 }).filter((h) => clean(h.dish.name) === phrase);
+      if (hits.length) return { name: hits[0]!.dish.name.replace(/\s*\([^)]*\)\s*$/, ""), hits: hits.map((h) => h.dish) };
+    }
+  }
+  return undefined;
+}
+
+/** "No, I don't want the Kanda Bhaji Burger": the dish refused by its full name in this message (kept for the chat). */
+export function refusedIn(tools: GuardedTools, said: string): { name: string; ids: string[] } | undefined {
+  const t = clean(said);
+  const m =
+    /\b(?:dont want|do not want|dont like|don t want|not the|not that|no more|remove|i hate|skip the|anything but|other than|except|not)\s+(?:the |a |an |that |this )?([a-z0-9 ]+?)(?=\s+(?:some|something|give|show|another|any|i want|instead|but|please|pls|anymore)\b|\s*$)/.exec(t) ??
+    /^(?:no |nahi )?([a-z0-9 ]+?)\s+(?:nahi chahiye|mat dikhao|nahi|hata do|hatao)\b/.exec(t);
+  if (!m) return undefined;
+  const hit = namedDish37(tools, m[1]!.trim());
+  if (!hit) return undefined;
+  return { name: hit.name, ids: hit.hits.map((d) => d.id) };
+}
+
+const ALLERGEN_WORDS: Array<[RegExp, Allergen, string]> = [
+  [/\b(?:dairy|milk|doodh|cheese|butter|ghee|paneer|cream|lactose)\b/, "dairy", "dairy"],
+  [/\b(?:peanuts?|moongphali|groundnuts?)\b/, "peanut", "peanuts"],
+  [/\b(?:nuts?|tree nuts?|cashews?|almonds?|kaju|badam|walnuts?|pistachios?)\b/, "tree_nut", "nuts"],
+  [/\b(?:gluten|wheat)\b/, "gluten", "gluten"],
+  [/\b(?:eggs?|anda)\b/, "egg", "egg"],
+  [/\b(?:soy|soya)\b/, "soy", "soy"],
+  [/\b(?:sesame|til)\b/, "sesame", "sesame"],
+  [/\b(?:mustard|sarson)\b/, "mustard", "mustard"],
+  [/\b(?:shellfish|prawns?|shrimps?|crab|lobster)\b/, "shellfish", "shellfish"],
+  [/\bfish\b/, "fish", "fish"],
+];
+const label = (a: Allergen) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a);
+const nameOf = (c: OptionCard) => (c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
+
+/**
+ * "Any of these safe?", "which have nuts?", "kisme dairy hai?", "does any of them have egg?": one line per card from that
+ * dish's own allergens. Never says "safe"; always says to check with the kitchen for a severe allergy.
+ */
+export function allergenAnswer37(tools: GuardedTools, said: string, screen: OptionCard[]): string | undefined {
+  if (!screen.length) return undefined;
+  const t = ` ${said.toLowerCase().replace(/[^a-z ]+/g, " ")} `;
+  const plural = /\b(?:these|them|those|any of|any one|kisme|kis mein|kaunse|which ones?|which have|which has|which contain)\b/.test(t);
+  const safeAsk = /\b(?:safe|ok for me|okay for me|fine for me|allergy|allergies|allergic|allergen|allergens)\b/.test(t);
+  const named = ALLERGEN_WORDS.filter(([re]) => re.test(t));
+  if (!plural || (!safeAsk && !named.length)) return undefined;
+  const cards = screen.slice(0, 6);
+  if (named.length && !safeAsk) {
+    const [, a, word] = named[0]!;
+    const yes = cards.filter((c) => c.dishes.some((x) => tools.dish(x.dishId)?.allergens.includes(a)));
+    if (!yes.length) return `None of these list ${word} on the menu. If it's a severe allergy, check with the restaurant before you order.`;
+    const names = yes.map((c) => `the ${nameOf(c)}`);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
+    return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${yes.length > 1 ? "list" : "lists"} ${word}. The others don't list it on the menu.`;
+  }
+  const mine = [...bannedAllergens(tools.customer, tools.state)].map(label);
+  const lines = cards.map((c) => {
+    const al = [...new Set(c.dishes.flatMap((x) => tools.dish(x.dishId)?.allergens ?? []))].map(label);
+    return `${nameOf(c)} from ${c.restaurant.name.replace(/\.$/, "")}: ${al.length ? `lists ${al.join(", ")}` : "lists no allergens"}.`;
+  });
+  const head = mine.length ? `None of these list ${mine.join(" or ")}, your allergies.` : "Here's what each one lists on the menu.";
+  return `${head} ${lines.join(" ")} For a severe allergy, check with the restaurant before you order.`;
+}
+
+/**
+ * An allergy said with a named dish ("I'm allergic to peanuts. Is the Vegan Thai Curry ok?", "no dairy, chicken ghee
+ * roast"): the dish's own allergens decide the line.
+ */
+export function namedAllergyLine(tools: GuardedTools, said: string): { line: string; blocked: boolean; dish?: Dish } | undefined {
+  const hit = namedDish37(tools, said);
+  if (!hit) return undefined;
+  const banned = bannedAllergens(tools.customer, tools.state);
+  if (!banned.size) return undefined;
+  const bad = hit.hits.map((d) => d.allergens.filter((a) => banned.has(a)));
+  if (bad.every((b) => b.length)) return { line: `The ${hit.name} has ${label(bad[0]![0]!)}, so I've left it out.`, blocked: true };
+  const ok = hit.hits.find((_, i) => !bad[i]!.length)!;
+  const ws = [...new Set([...banned].map(label))];
+  const mine = [ws.length > 1 ? `${ws.slice(0, -1).join(", ")} or ${ws.at(-1)}` : ws[0]!];
+  return { line: `The ${hit.name} doesn't list ${mine.join(" or ")} on the menu, but check with the restaurant if your allergy is severe.`, blocked: false, dish: ok };
+}

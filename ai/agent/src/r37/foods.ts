@@ -142,7 +142,10 @@ export function excludedBy(d: Dish, kitchenTags: readonly string[], keys: readon
 // a veg dish that suits a fast: Jain (no onion or garlic), no gluten, no grains or lentils, and food (not a drink).
 const VRAT_RE = /sabudana|sago|kuttu|buckwheat|singhara|water chestnut|sama rice|samak|samvat|barnyard millet|rajgira|amaranth|vrat|upvas|farali|falahari|makhana/i;
 const NOT_VRAT_RE =
-  /\b(?:rice|dosa|idli|idly|roti|rotli|naan|kulcha|paratha|wheat|atta|maida|rava|sooji|semolina|poha|upma|oats|dal|lentil|moong|toor|chana|gram|besan|rajma|chole|corn|bread|pav|puri|pasta|penne|noodles?|quinoa|baati|thali|sprouts?|onion|garlic|sev|bhujia|khakhra|dhokla|khaman)\b/i;
+  /\b(?:rice|dosa|idli|idly|roti|rotli|naan|kulcha|paratha|wheat|atta|maida|rava|sooji|semolina|poha|upma|oats|dal|lentil|moong|toor|chana|gram|besan|rajma|chole|corn|bread|pav|puri|pasta|penne|noodles?|quinoa|baati|thali|sprouts?|onion|garlic|pulao|pulav|biryani|papad|khichdi|sev|bhujia|khakhra|dhokla|khaman)\b/i;
+export function vratProper(d: Dish): boolean {
+  return d.diet === "veg" && VRAT_RE.test(`${d.name} ${d.tags.join(" ")}`);
+}
 export function fastOk(d: Dish): boolean {
   if (d.diet !== "veg") return false;
   if (VRAT_RE.test(`${d.name} ${d.tags.join(" ")}`)) return true;

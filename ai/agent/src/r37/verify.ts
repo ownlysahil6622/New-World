@@ -4,7 +4,8 @@ import { etaWithin, isSpicy } from "@newworld/orders/core";
 import type { OptionCard } from "@newworld/orders/types";
 import { isSafe, spendPaise } from "../guard.ts";
 import type { PlanContext } from "../rules.ts";
-import { excludedBy } from "./foods.ts";
+import { excludedBy, fastOk } from "./foods.ts";
+import { chatOk } from "./safety37.ts";
 import { subjectTest } from "./filter.ts";
 import { floorOf, type Request37 } from "./state.ts";
 
@@ -20,10 +21,11 @@ export function breaks(ctx: PlanContext, r: Request37, card: OptionCard, o: { sh
   const tags = (tools.restaurant(card.restaurant.id)?.cuisines ?? []).map((c) => c.toLowerCase());
   for (const x of card.dishes) {
     const dx = tools.dish(x.dishId);
-    if (!dx || !isSafe(dx, tools.customer, tools.state)) out.push("unsafe");
+    if (!dx || !isSafe(dx, tools.customer, tools.state) || !chatOk(tools.state, dx)) out.push("unsafe");
   }
   if (!subjectTest(r)(d, tags)) out.push("subject");
   if (r.diet === "veg" && d.diet !== "veg") out.push("diet");
+  if (r.diet === "vrat" && !fastOk(d)) out.push("diet");
   if (r.diet === "non_veg" && d.diet !== "non_veg") out.push("diet");
   if (r.spice === "spicy" && !isSpicy(d)) out.push("spice");
   if (r.spice === "mild" && d.spiceLevel > 1) out.push("spice");

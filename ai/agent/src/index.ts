@@ -24,6 +24,8 @@ import { PIN_LINES, currentCard, orderAsk, orderTarget, payIntent, pinSaid, voic
 import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { dismiss37, otherInput, undo37 } from "./r37/dismiss.ts";
+import { bannedAllergens } from "./guard.ts";
+import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
 import { upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
@@ -714,6 +716,27 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           intent = "unclear";
         }
       }
+      // The chat's no list ("no rice", "chawal aur roti nahi") and dishes refused by name: held for the whole chat.
+      const safeNow = safe37(state);
+      const noNews = noListOf(said).filter((x) => !safeNow.noMade.includes(x));
+      safeNow.noMade.push(...noNews);
+      const refused = !done ? refusedIn(tools, said) : undefined;
+      let rejectedNow: string[] | undefined;
+      let note37: string | undefined;
+      if (refused) {
+        for (const id of refused.ids) if (!safeNow.refused.includes(id)) safeNow.refused.push(id);
+        rejectedNow = refused.ids;
+        note37 = `No ${refused.name}, then.`;
+      }
+      if (noNews.length && !done) {
+        const rest = said.replace(/\b(?:no|not|without|bina|avoid|skip)\s+(?:any\s+)?(?:rice|chawal|wheat|roti|rotis|atta|maida|flour|naan|chapati)(?:\s*(?:,|or|and|aur)\s*(?:rice|chawal|wheat|roti|rotis|atta|maida|flour|naan|chapati))*\b|\b(?:rice|chawal|wheat|roti|atta|maida)(?:\s*(?:,|or|and|aur)\s*(?:rice|chawal|wheat|roti|atta|maida))*\s+(?:nahi|nahin|mat|free)\b/gi, " ");
+        const asksMore = readMessage(rest, { onScreen: screenBefore.length, view: state37(state).view, dish: state37(state).req.dish });
+        if (!asksMore.foods.length && !asksMore.meal && !asksMore.cuisine && !asksMore.mood && !asksMore.diet && asksMore.intent !== "broad") {
+          const t = again37(ctx, [safeNow.noMade.join(" or ")], { now: now() });
+          done = t.reply;
+          intent = "no_list";
+        }
+      }
       let orderBase: AgentReply | undefined;
       let wantBare: number | undefined;
       // "Add a coke" at the confirm question: the same kitchen's dish added to the order, confirmed again.
@@ -826,7 +849,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       let allergyNews: Allergen[] = [];
       if (!done) {
         const al = understand(said, customer.tasteProfile.spiceLevel).allergens.filter((a) => !state.extraAllergens.has(a));
-        if (al.length && /\b(?:allerg\w*|no|without|free|avoid|cant (?:eat|have)|can't (?:eat|have)|vegan|intoleran\w*|se allergy)\b/i.test(said)) {
+        if (al.length && (/\b(?:allerg\w*|no|without|free|avoid|cant (?:eat|have)|can't (?:eat|have)|vegan|intoleran\w*|se allergy)\b/i.test(said) || /एलर्जी|ऐलर्जी|बिना|नहीं|मत/.test(said))) {
           for (const a of al) state.extraAllergens.add(a);
           allergyNews = al;
         }
@@ -869,8 +892,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const itId = st.offer?.optionId ?? st.aloud?.[0];
         const byPos = cardAsk ? ordinalCard(said, screenNow()) : undefined;
         const focus = inp.focus ?? (byPos ? { optionId: byPos.optionId } : itId && state.options.has(itId) && /\b(?:it|this|that|isme|ismein|yeh|ye)\b/i.test(said) ? { optionId: itId } : undefined);
-        const cmp = cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
-        const a = cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Order this", "Show me more"] } : questionReply({ ...ctx, now: now() }, said, focus);
+        const al37 = allergenAnswer37(tools, said, screenNow());
+        if (al37) {
+          done = { text: al37, spoken: al37, suggestions: ["Order the first one", "Something else"] };
+          intent = "question";
+        }
+        const cmp = !done && cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
+        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Order this", "Show me more"] } : questionReply({ ...ctx, now: now() }, said, focus);
         if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
         if (a) {
           done = a;
@@ -914,10 +942,51 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // 7. Everything else: r37, always. An allergy said on its own: the request on the table again, without it.
       if (!done) {
-        const t = allergyNews.length && !readMessage(said).foods.length ? again37(ctx, allergyNews, { now: now() }) : turn37(ctx, said, { now: now() });
+        // A dish refused by name is not part of the request: "I don't want the Kanda Bhaji Burger, some other burger".
+        let said37 = said;
+        if (refused) {
+          const esc = refused.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+          said37 = said.replace(new RegExp(`(?:\\b(?:no,?\\s*)?(?:i\\s+)?(?:don'?t|do not)\\s+(?:want|like)\\s+|\\bnot\\s+)?(?:the\\s+|a\\s+)?${esc}(?:\\s+(?:nahi chahiye|nahi|hata do|hatao))?`, "i"), " ").replace(/^\s*(?:no|nahi)[,.!\s]+/i, " ").trim();
+          if (!contentWords(said37).length) said37 = "show me more";
+        }
+        const rm37 = readMessage(said37);
+        const onlyAllergy = !rm37.foods.length && !rm37.meal && !rm37.cuisine && !rm37.mood && !rm37.diet && !rm37.spice && rm37.maxPaise === undefined && rm37.minRating === undefined && rm37.maxMinutes === undefined;
+        const t = allergyNews.length && onlyAllergy ? again37(ctx, allergyNews, { now: now() }) : turn37(ctx, said37, { now: now() });
         done = t.reply;
         intent = allergyNews.length ? "allergy" : t.intent;
+        // An allergy and a named dish: the dish's own allergens say what happened ("The X has dairy, so I've left it out").
+        const banned = bannedAllergens(customer, state);
+        if (banned.size && !note37) {
+          const nl = namedAllergyLine(tools, said37);
+          if (nl && (nl.blocked || allergyNews.length || /\b(?:safe|allerg\w*|ok for me|okay for me|can i (?:have|eat))\b/i.test(said))) note37 = nl.line;
+        }
       }
+      // Nothing shown for a food word: say the real reason (the allergy, the no list, or a veg profile), never just "can't find".
+      if (!note37 && done && !done.options?.length && !done.confirm && !done.confirmation && /^(?:I can't find any|Abhi paas mein koi)/.test(done.text)) {
+        const banned = bannedAllergens(customer, state);
+        const prof = customer.tasteProfile as { diet?: string; vegan?: boolean; jain?: boolean };
+        const meat = /\b(chicken|mutton|lamb|fish|prawns?|egg|eggs|keema|beef|pork|meat)\b/i.exec(said);
+        if (meat && (prof.diet === "veg" || prof.vegan || prof.jain)) note37 = `You're set to veg, so no ${meat[1]!.toLowerCase()} dishes.`;
+        for (const w of note37 ? [] : contentWords(said)) {
+          const hits = tools.lookupDish(w, { openNow: false, limit: 40 }).map((h) => h.dish);
+          if (hits.length < 3) continue;
+          const common = [...banned].find((a) => hits.every((d) => d.allergens.includes(a)));
+          if (common) {
+            note37 = `Every ${w} dish has ${common === "tree_nut" ? "nuts" : common === "peanut" ? "peanuts" : common}, so I've left them out.`;
+            break;
+          }
+          const made = safe37(state).noMade.find((m) => hits.every((d) => !chatOk({ safe37: { noMade: [m], refused: [] } } as never, d)));
+          if (made) {
+            note37 = `Every ${w} dish is made with ${made}, so I've left them out.`;
+            break;
+          }
+        }
+      }
+      if (note37 && !done.text.startsWith(note37)) {
+        const rest = done.text.replace(/^(?:I can't find any [^.?]+ near you right now\.\s*)/, "");
+        done = { ...done, text: `${note37} ${rest}`.trim(), spoken: `${note37} ${(done.spoken ?? rest).replace(/^(?:I can't find any [^.?]+ near you right now\.\s*)/, "")}`.trim() };
+      }
+      if (rejectedNow) done = { ...done, rejected: rejectedNow };
       reply = done;
       // A food wish with a number ("2 kebab please"): the number waits for the buy.
       if (!reply.confirmation && !reply.confirm && !ctx35.confirmOpen && !ctx35.billOpen && SEARCH_INTENTS.has(intent)) {

@@ -416,6 +416,17 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         reply = categoriesReply(ctx, st, { hi, more: st.view === "categories" });
       }
       break;
+    case "else": {
+      // "Something else": other kinds of food for the meal (the dish on the table set aside, its filters kept).
+      const prev = r.dish ?? r.category;
+      const prevLabel = prev ? labelOf(prev) : undefined;
+      st.req = { exclude: r.exclude, ...(r.meal ? { meal: r.meal } : { meal: mealAt(o.now) }), ...(r.diet ? { diet: r.diet } : {}), ...(r.spice ? { spice: r.spice } : {}), ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}), ...(r.minRating !== undefined ? { minRating: r.minRating } : {}), ...(r.maxMinutes !== undefined ? { maxMinutes: r.maxMinutes } : {}) };
+      const wasCats = st.view === "categories";
+      if (!wasCats) st.shownCats = [];
+      if (prevLabel && !st.shownCats.includes(prevLabel)) st.shownCats.push(prevLabel);
+      reply = categoriesReply(ctx, st, { hi, more: true });
+      break;
+    }
     case "cheaper": {
       // A bare "cheaper" with dishes on screen: cheaper than the first card, every other filter kept.
       const top = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.screen[0]);
@@ -643,7 +654,9 @@ function menuHit(ctx: PlanContext, said: string): { words: string[] } | { tag: s
 export function again37(ctx: PlanContext, allergens: string[], o: { now: Date }): Turn37 {
   const st = state37(ctx.tools.state);
   st.turn++;
-  const words = allergens.map((a) => a.replace(/_/g, " ")).join(" and ");
+  const lab = (a: string) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a.replace(/_/g, " "));
+  const ws = [...new Set(allergens.map(lab))];
+  const words = ws.length > 1 ? `${ws.slice(0, -1).join(", ")} or ${ws.at(-1)}` : ws[0] ?? "";
   const lead = `No ${words}, noted`;
   const reply =
     st.view === "dishes"
