@@ -515,7 +515,9 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         reply = dishesReply(ctx, st, { hi });
         break;
       }
-      const cap = top.bill.grandTotalPaise - 100;
+      // The cap is the first card's own quoted total (said back, so it must be a real ₹ from a quote); that card and
+      // the ones already shown are skipped so the next ones are cheaper picks.
+      const cap = top.bill.grandTotalPaise - 1;
       const keep = r.maxPaise;
       r.maxPaise = keep !== undefined ? Math.min(keep, cap) : cap;
       const p = search(ctx, r);

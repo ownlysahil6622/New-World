@@ -836,11 +836,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         if (q35.q35) q35.q35.wishN = undefined;
       }
       // Past orders and the usual are r37's (from the real order history), unless an order is already in progress.
-      const pastNow = !orderBase && !m31().stage && !vs.bill && !!pastAsk(said);
+      const past37 = !done && !orderBase && !m31().stage && !vs.bill ? pastAsk(said) : undefined;
+      // "The usual": r37's card from the real order history (marked as the usual), said by money31's kept usual line
+      // (today's price against last time) and confirmed like any order.
+      const usualBase = past37 === "usual" ? turn37(ctx, said, { now: now() }).reply : undefined;
+      const pastNow = !!past37 && past37 !== "usual";
       if (!done && !pastNow) {
         if (orderBase) intent = intent === "select" ? "select" : "order";
         // money31 (kept): the confirm sentence, the yes to it, how to pay, UPI, "my usual", "rating or price?".
-        const base = orderBase ?? { text: "" };
+        const base = orderBase ?? usualBase ?? { text: "" };
         let r: AgentReply = base;
         try {
           r = money31(ctx, base, { said, textTurn: true, order: orderCard, focus: focusId });
@@ -851,7 +855,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const said31 = r.text.replace(/^\w+ (?:is|are) shellfish, so I've left (?:them|it) out\.\s*/, "").trim();
         if (orderBase || r !== base && (said31 || r.confirm || r.confirmation || r.act)) {
           done = r;
-          if (!orderBase) intent = "order";
+          if (!orderBase) intent = usualBase ? "past" : "order";
+        } else if (usualBase) {
+          done = usualBase;
+          intent = "past";
         }
       }
 
