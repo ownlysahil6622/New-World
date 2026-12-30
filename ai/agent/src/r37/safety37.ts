@@ -149,7 +149,6 @@ export const AVOID_WORDS: Record<string, RegExp> = {
   onion: /\b(?:onions?|pyaa?z|kanda)\b/,
   garlic: /\b(?:garlic|lahsun)\b/,
   mushroom: /\bmushrooms?\b/,
-  paneer: /\bpaneer\b/,
   egg: /\b(?:eggs?|anda|ande|omelette|omelet|bhurji)\b/,
   potato: /\b(?:potato(?:es)?|aloo|alu)\b/,
   brinjal: /\b(?:brinjal|baingan|eggplant|aubergine)\b/,
@@ -162,7 +161,6 @@ export const AVOID_WORDS: Record<string, RegExp> = {
   cabbage: /\bcabbage\b/,
   cauliflower: /\b(?:cauliflower|gobi)\b/,
   okra: /\b(?:okra|bhindi)\b/,
-  chicken: /\bchicken\b/,
 };
 /** Does the dish obviously have it? Name and description, minus mentions that say it is absent ("no cheese", "vegan cheese"). */
 export function avoidHit(d: Dish, word: string): boolean {

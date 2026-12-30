@@ -775,7 +775,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // Only a dislike or a lift said ("no onion please", "onion is fine now"): noted, and the request on the table again.
       if (!done && (avoidNews.length || lifted.some((w) => AVOID_WORDS[w])) && !noListOf(said).length) {
         const restA = said.replace(/\b(?:no|not|without|bina|avoid|skip|hold the|please|pls|now|is|are|fine|ok|okay|chalega|nahi|mat|daalna|dalna|chahiye|actually|also|bilkul|koi bhi)\b/gi, " ");
-        const leftover = contentWords(restA).filter((w) => !AVOID_WORDS[w] && !Object.values(AVOID_WORDS).some((re) => re.test(w)));
+        const said0 = [...avoidNews, ...lifted];
+        const leftover = contentWords(restA).filter((w) => !said0.some((k) => k === w || AVOID_WORDS[k]?.test(w)));
         if (!leftover.length) {
           const back = lifted.filter((w) => AVOID_WORDS[w]);
           const t = again37(ctx, avoidNews, { now: now(), ...(avoidNews.length ? {} : { lead: `Sure, ${back.join(" and ")} is fine again` }) });
