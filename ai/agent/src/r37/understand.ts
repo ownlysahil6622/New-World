@@ -88,7 +88,7 @@ const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na|actually|acha|achha|so)[,.\s]+
 const FASTER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|thoda|aur)\s+)*(?:faster|quicker|sooner|too slow|takes too long|jaldi wala|jaldi aane wala|kam time)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao|delivery))*\s*[.!]*\s*$/;
 const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|bit|thoda|aur)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
-const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me|khayein|khayen|khaun|khaaun|khaye|mangwaun|mangaun|mangwayein|mangwayen)\b/;
+const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|khilao|khila do|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me|khayein|khayen|khaun|khaaun|khaye|mangwaun|mangaun|mangwayein|mangwayen)\b/;
 const GREET = /^\s*(?:hi+|hello+|hey+|hii+|namaste|good (?:morning|afternoon|evening)|yo|hola)(?:\s+(?:there|genie|ji))?\s*[!.]*\s*$/;
 const SELECT_WORD = /\b(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri)\b/;
 const ORDINAL: Array<[RegExp, number]> = [
@@ -150,7 +150,7 @@ function exclusionSpans(t: string): { spans: string[]; rest: string } {
   const res = [
     new RegExp(`\\b(?:other than|apart from|except(?: for)?|besides|aside from|but not|anything but|instead of)\\s+${LIST}`, "g"),
     // After "no"/"not" a bare comma ends the list ("no paneer, north indian dinner"); "or"/"and" carry it on.
-    new RegExp(`\\b(?:no more|no|not|without|skip|avoid|dont want(?: any)?|dont give me|bina)\\s+${LIST_NO}`, "g"),
+    new RegExp(`\\b(?:no more|nothing with|nothing that has|none with|no|not|without|skip|avoid|dont want(?: any)?|dont give me|bina)\\s+${LIST_NO}`, "g"),
     new RegExp(`${LIST}\\s+(?:${EXCL_AFTER.join("|")})\\b`, "g"),
   ];
   // "pasta, noodles, pizza ke alawa": everything before the Hindi postposition in that clause.

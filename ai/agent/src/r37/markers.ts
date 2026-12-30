@@ -18,6 +18,8 @@ const FILL = new Set(
 
 /** OTHER KINDS: set aside what is on screen and show different ones. */
 const OTHER_PHRASES = [
+  "(?:none of (?:these|those|them) |these |those |they |this |that |it )?(?:dont|doesnt|do not|does not|wont|isnt|arent) (?:work|works|suit|appeal|do it)(?: for (?:me|us))?",
+  "none of (?:these|those|them) (?:work|works|suit)(?: for (?:me|us))?",
   "(?:other|different|alag|doosre|dusre|doosri|dusri|aur) (?:kinds?|types?|type ke|cuisines?|categories|category|kism|tarah)(?: ke| ka| ki| of food)?",
   "(?:besides|apart from|other than|except|aside from|beyond) (?:these|those|this|them|that)",
   "(?:inke|iske|unke|in ke|is ke|un ke|in sab ke|inn) (?:alawa|alava|siwa|siva|ilawa|ilava|illawa|sivay|siway)",
@@ -67,7 +69,7 @@ export const CORRECT_MARK = new RegExp(rx([
   "(?:ye|yeh) (?:nahi|nahin|nai)",
 ]).source);
 /** Correction words are never part of a dish name ("wrong burger", "ye nahi noodles"). */
-export const CORRECT_WORDS = ["wrong", "galat", "maine", "manga", "mangi", "maanga", "mangaya", "tha", "thi", "ye", "yeh", "nahi", "nahin", "asked", "said"];
+export const CORRECT_WORDS = ["wrong", "galat", "maine", "manga", "mangi", "maanga", "mangaya", "tha", "thi", "the", "ye", "yeh", "nahi", "nahin", "naa", "nah", "bola", "kaha", "asked", "said", "bas", "sirf", "keval", "kewal"];
 
 /** LOWER PRICE: a cap word before the number ("bring it down to 60", "max 60") or after it ("60 ke neeche lao"). */
 export const CAP_BEFORE = [
@@ -93,7 +95,8 @@ export const EXCL_AFTER = [
 /** ONLY / NO SIDES: "bas kebab, extra nahi", "only fried rice, no extras", "just the noodles, nothing on the side". It
  *  means the plain dish, never an exclusion of it. */
 const NO_SIDES = rx([
-  "(?:extra|extras|side|sides|saath mein kuch|sath mein kuch|kuch aur|add on|add ons|addon|addons) (?:nahi|nahin|nai|mat|na|nako|not needed|nahi chahiye)",
+  "(?:extra|extras|side|sides|saath mein kuch|sath mein kuch|kuch aur|aur kuch|add on|add ons|addon|addons) (?:nahi|nahin|nai|mat|na|nako|not needed|nahi chahiye)",
+  "nothing else",
   "(?:no|without|skip|nothing|zero) (?:extras?|sides?|add ?ons?|on the side|else on the side|with it|combos?)",
   "nothing (?:else )?on the side",
   "(?:by )?itself|on its own|alone|akela|akele",
