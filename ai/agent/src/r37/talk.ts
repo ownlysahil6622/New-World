@@ -103,8 +103,25 @@ function fixHeard(ctx: PlanContext, said: string): string | undefined {
 
 const FLAVOUR_SKIP = /^(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|pehla|pehli|doosra|dusra|teesra|other|same|this|that|cheap|cheaper|cheapest|costly|expensive|spicy|spicier|less|mild|milder|hot|hotter|plain|classic|simple|regular|normal|small|smaller|big|bigger|half|full|large|quick|quicker|fast|faster|best|top|new|next|previous|right|good|nice|popular|veg|non|nonveg|another|only|just|one|ek|aur|any|some|it|more|which|what|this|that|these|those|my|your|his|her|same|healthy|healthier|light|lighter|protein)$/;
 
-const BARE_ORDER = /^(?:(?:ok|okay|love it|great|nice|perfect|fine|sure|haan|yes|yeah|alright|cool|so)\s+)*(?:(?:please |pls |just )?(?:order|order it|order this|order that|book it|book that|place it|place the order|place order|get it|get that|go ahead and order|order now|order kar do|order karo|mangwa do|mangao)(?: please| pls| now| then)?)$/;
+const BARE_ORDER = /^(?:(?:ok|okay|love it|great|nice|perfect|fine|sure|haan|yes|yeah|alright|cool|so|no|nah)\s+)*(?:(?:please |pls |just )?(?:get one|get me one|just get one|order one|order|order it|order this|order that|book it|book that|place it|place the order|place order|get it|get that|go ahead and order|order now|order kar do|order karo|mangwa do|mangao)(?: please| pls| now| then)?)$/;
 const UNSURE = /^(?:hmm+ |umm+ |well )?(?:i'?m |i am )?(?:not sure|no idea|confused|can'?t decide|cannot decide)(?: what (?:to eat|i want|to have|to order))?$|^(?:i )?(?:don'?t|do not|dont) know what (?:to eat|i want|to have|to order)$|^i'?m hungry but i (?:don'?t|do not) know what to eat$/;
+
+
+const UNITS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const UNIT_RE = "one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
+/** "two hundred" -> "200", "two hundred fifty" -> "250", "four plus" -> "4+", "four star" -> "4 star". */
+function numbersInWords(said: string): string {
+  // The rating first, so "two hundred four plus" is 200 and 4+, never 204.
+  let out = said.replace(/\b(one|two|three|four|five)(?: |-)?(?:plus|\+)(?= |$|[,.!?])/gi, (_m, a: string) => `${UNITS[a.toLowerCase()]}+`);
+  out = out.replace(/\b(three|four|five)(?: |-)(stars?|star rated|rated)\b/gi, (_m, a: string, b: string) => `${UNITS[a.toLowerCase()]} ${b}`);
+  out = out.replace(new RegExp(`\\b(${UNIT_RE}) hundred(?: and)?(?: (${UNIT_RE}))?\\b`, "gi"), (_m, a: string, b?: string) => {
+    const tail = b && UNITS[b.toLowerCase()]! >= 10 ? UNITS[b.toLowerCase()]! : b ? UNITS[b.toLowerCase()]! : 0;
+    return String(UNITS[a.toLowerCase()]! * 100 + tail);
+  });
+  // "under 200 4+" reads as two limits only with a word between them.
+  out = out.replace(/\b(\d{2,5}) (\d(?:\.\d)?\+)/g, "$1, rated $2");
+  return out;
+}
 
 export function talkWords37(ctx: PlanContext, said: string): string | undefined {
   const st = state37(ctx.tools.state);
@@ -121,12 +138,19 @@ export function talkWords37(ctx: PlanContext, said: string): string | undefined 
   const s0 = ctx.tools.state as typeof ctx.tools.state & { voice?: { bill?: unknown }; m31?: { stage?: string } };
   const offered = st.offer && st.screen.includes(st.offer.optionId);
   if (!s0.voice?.bill && !s0.m31?.stage && st.view === "dishes" && st.screen.length >= 2 && !offered && BARE_ORDER.test(t)) return "yes";
+  // A bare "no" to the dishes on screen (no bill, no confirm): the Not this chip said aloud.
+  if (!s0.voice?.bill && !s0.m31?.stage && st.view === "dishes" && st.screen.length && /^(?:no+|nope|nah|nahi|na)(?: thanks| thank you)?$/.test(t)) return "not this one";
+  // "Crunchy" is the menu's "crispy".
+  if (/\bcrunchy\b/.test(t) && !/\bcrispy\b/.test(t)) return said.replace(/\bcrunchy\b/gi, "crispy");
   // "Why this?" with nothing on screen: a food question, so the kinds of food (never the food-only line).
   if (!st.screen.length && whyAsk(said) && !whyAsk(said)!.name) return "I'm hungry";
   // "I'm not sure", "I don't know what to eat": a broad ask (kinds of food first), never "say that again".
   if (!st.screen.length && UNSURE.test(t)) return "I'm hungry";
   // An occasion with no food: something nice for dinner, as a broad ask.
   if (/^(?:it'?s |its |today is |today'?s )?(?:our |my )?(?:anniversary|birthday|date night|celebration|special day)(?: today| tonight)?$/.test(t)) return "I'm hungry";
+  // Numbers said in words ("under two hundred four plus"): digits, so a budget and a rating are read, never a dish.
+  const num = numbersInWords(said);
+  if (num !== said) return num;
   // "I'll update my budget from 200 to 300, show me the burger now": the new cap; the rest of the request stays.
   const bud = /\b(?:update|change|raise|increase|move|set|make|bump)\w*\b[^.?!]*?\bbudget\b[^.?!]*?\bto (?:₹|rs\.? ?|inr )?(\d{2,5})\b/i.exec(said) ?? /\bbudget (?:is|to|of|now) (?:₹|rs\.? ?)?(\d{2,5})\b/i.exec(said);
   if (bud && st.view === "dishes") return `under ${bud[1]}`;
@@ -468,6 +492,20 @@ export function talk37(ctx: PlanContext, said: string, o: TalkCtx): Talk | undef
     const text = `None of these list ${key} on the menu, so I can't compare them. ${cap(theDish(lead))} is the best fit for what you asked, ${factsOf(ctx, lead)}.`;
     return highlight(st, o, lead, text, "compare");
   }
+  // A second turn-down in a row ("no, not that either"): what is on screen goes, and one fresh question, no third guess.
+  if (/^(?:no+|nope|nah)?,? ?(?:not (?:that|this|these|those)(?: one)? either|neither(?: of (?:these|them))?|none of (?:these|them) either|not these either)$/.test(t) && st.view === "dishes" && !o.busy) {
+    const d37 = (ctx.tools.state as { d37?: { dismissed: string[]; streak: number; last?: { replacementId?: string } } }).d37 ??= { dismissed: [], streak: 0 };
+    // "That" is the fresh card the last Not this brought, else the card in play.
+    const gone = screen.find((c) => c.optionId === d37.last?.replacementId) ?? leadOf(st, screen, o.focus);
+    for (const x of gone?.dishes ?? []) if (!d37.dismissed.includes(x.dishId)) d37.dismissed.push(x.dishId);
+    const text = o.hi ? "Theek hai, yeh bhi nahi. Kaisa kuch chahiye: crispy, halka, ya kuch aur?" : "Okay, not that either. What would hit the spot: something crispy, something light, or a different dish?";
+    st.offer = undefined;
+    st.aloud = [];
+    st.lastReply = text;
+    ctx.tools.state.lastOptionIds = [];
+    st.screen = [];
+    return { reply: { text, spoken: text, suggestions: ["Something crispy", "Something light", "Surprise me"] }, intent: "ask" };
+  }
   // "Does it have paneer? Is it 4+ rated and under 300?": that card, each part yes or no, from its own data.
   const multi = factQuestions(ctx, st, said, screen, o);
   if (multi) return multi;
@@ -585,11 +623,19 @@ export function talk37(ctx: PlanContext, said: string, o: TalkCtx): Talk | undef
 
   // "Isme aur kya hai?", "what else is in it?": the menu's own description, or an honest "the menu doesn't say".
   if (/^(?:isme|ismein|is me|is mein|iske andar) (?:aur )?kya (?:kya )?(?:hai|hota hai|daala hai|dala hai)$|^what(?:'s| is)? (?:else )?(?:is )?in (?:it|this|that)$|^what else is in (?:it|this|that)$|^what does it (?:have|come with)$|^what(?:'s| is) inside$/.test(t)) {
+    const offered = o.focus ?? (st.offer && screen.some((c) => c.optionId === st.offer!.optionId) ? st.offer.optionId : undefined);
+    if (!offered && screen.length >= 2) {
+      const [a, b] = [screen.find((c) => c.optionId === st.aloud?.[0]) ?? screen[0]!, screen.find((c) => c.optionId === st.aloud?.[1]) ?? screen[1]!];
+      const text = `Which one: ${theDish(a)}, or ${theDish(b)}?`;
+      st.aloud = [a.optionId, b.optionId];
+      st.lastReply = text;
+      return { reply: { text, spoken: text, suggestions: ["The first one", "The second one"] }, intent: "which_one" };
+    }
     const card = leadOf(st, screen, o.focus)!;
     const d = dishOf(ctx, card);
     if (d) {
       const desc = d.description?.trim().replace(/\.$/, "");
-      const text = desc ? `${cap(theDish(card))}: ${desc.charAt(0).toLowerCase()}${desc.slice(1)}. Shall I get it?` : `The menu doesn't list what's in ${theDish(card)}, so I can't say. Want to ask about something else?`;
+      const text = desc ? `The menu lists ${theDish(card)} as ${desc.charAt(0).toLowerCase()}${desc.slice(1)}. Shall I get it?` : `The menu doesn't list what's in ${theDish(card)}, so I can't say. Want to ask about something else?`;
       return highlight(st, o, card, text, "question");
     }
   }

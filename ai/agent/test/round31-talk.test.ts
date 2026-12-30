@@ -149,7 +149,10 @@ test("example 8: two rejections: a new question instead of a third guess; the an
   assert.equal(sentencesOf(out[2].text).filter((x) => /\?$/.test(x)).length, 1, out[2].text);
   assert.doesNotMatch(out[2].text, /say that again|missed that|didn't catch/i, out[2].text);
   assert.ok(out[3].options?.length, out[3].text);
-  assert.ok(state.rejected22?.length >= 1, "the second one turned down stays out");
+  // r37: no rejected22 list; the second card turned down is never shown again (by dish id).
+  const second = out[1].options![0]!.dishes[0]!.dishId;
+  assert.ok(!(out[3].options ?? []).some((o: any) => o.dishes.some((d: any) => d.dishId === second)), "the second one turned down stays out");
+  void state;
 });
 
 test("example 11: allergy and a named dish: what the menu does and doesn't confirm; check with the restaurant; it holds", async () => {
