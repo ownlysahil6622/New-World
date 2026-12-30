@@ -96,12 +96,15 @@ export const SUB37: Record<string, Sub37> = {
  * same-kind dish that does not, and ranks first; then rating, popularity, price, ETA. "The asked dish word" uses the
  * bench's own name tests for that dish (SUB37 re, FOODS36 re: whole words, plurals, and the names the search already
  * treats as that dish: "meals"/"oota" for thali, "vegetable" for veg, "seekh" for kebab, "penne" for pasta, "kathi"
- * for roll). Purely literal words failed real thalis ("Fish Fry Meals", "Karnataka Oota") as "not named thali".
+ * for roll, "ravioli"/"mac" for pasta). Purely literal words failed real thalis ("Fish Fry Meals", "Karnataka Oota") as "not named thali".
  */
 export function namesAsked(name: string, key: string | undefined): boolean {
   if (!key) return false;
   const re = SUB37[key]?.re ?? FOODS36[key]?.re;
-  return !!re && re.test(name);
+  // Only the main part of the name counts (Steve): before any "with", "+" or "combo". "Chilli Baby Corn Gravy with Veg
+  // Fried Rice Combo" does not name fried rice; it is a side.
+  const main = name.split(/\s+with\s+|\s*\+\s*|\bcombo\b/i)[0] ?? name;
+  return !!re && re.test(main);
 }
 export const foodEn = (k: string) => SUB37[k]?.en ?? FOODS36[k]?.en ?? CUISINES37[k]?.en ?? k;
 

@@ -69,7 +69,7 @@ export const FOODS36: Record<string, Food36> = {
   noodles: { en: "noodles", re: /\b(noodles?|chow ?mein|hakka)\b/i, kinds: ["noodles"] },
   momos: { en: "momos", re: /\bmomos?\b/i, kinds: ["momos"] },
   idli: { en: "idli", re: /\bidl[iy]\b/i, kinds: ["idli"] },
-  pasta: { en: "pasta", re: /\b(pasta|penne|spaghetti|fusilli|macaroni)\b/i, kinds: ["pasta"] },
+  pasta: { en: "pasta", re: /\b(pasta|penne|spaghetti|fusilli|macaroni|ravioli|mac)\b/i, kinds: ["pasta"] },
   fried_rice: { en: "fried rice", re: /\bfried rice\b/i, kinds: ["fried_rice"] },
   sandwich: { en: "sandwich", re: /\bsandwich/i, kinds: ["sandwich"] },
   kebab: { en: "kebab", re: /\b(kebabs?|kababs?|seekh)\b/i, kinds: ["kebab"] },
