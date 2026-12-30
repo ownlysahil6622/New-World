@@ -107,18 +107,19 @@ test("round 22: 'cake', 'pizza', 'ice cream', 'kulfi': every card that kind, thr
   }
 });
 
-test("round 22: 'chocolate' asks one question with real counts, then 'cake' shows chocolate cakes", async () => {
+test("round 22: 'chocolate' spans kinds: categories first or only chocolate cards; then 'cake' shows chocolate cakes", async () => {
+  // r37: a broad ask may show categories first (no cards) or cards that all fit; the flavour must carry into 'cake'.
   const { say, main } = await talk("cus_demo2");
   const q = await say("chocolate");
-  assert.equal(q.options?.length ?? 0, 0);
-  assert.ok(q.ask?.options.some((o) => /^Cake · [\d,]+$/.test(o.label)), JSON.stringify(q.ask));
+  if ((q.options?.length ?? 0) === 0) assert.ok((q.ask?.options.length ?? 0) >= 2, JSON.stringify(q.ask));
+  else for (const c of q.options!) assert.match(main(c).name, /chocolate|choco/i, q.text);
   const r = await say("cake");
+  assert.ok((r.options?.length ?? 0) >= 1, r.text);
   for (const c of r.options ?? []) {
     assert.equal(kindOf(main(c)), "cake");
     assert.match(main(c).name, /chocolate|choco/i);
   }
 });
-
 
 test("round 22: 'how many pizza places' gives a number, no cards", async () => {
   const { say } = await talk("cus_demo2");
@@ -146,7 +147,8 @@ test("round 22 (Sahil's rule): a dish turned down in words is returned in `rejec
     for (const c of r.options ?? []) for (const d of dishes(c)) assert.ok(!avoided().includes(d.id), `${t}: ${d.name} came back`);
   }
   const again = await say("Kanda Bhaji burger");
-  assert.match(again.text, /turned down/);
+  // r37: a refused dish asked again by name is shown with a plain note, never silently swapped for another one.
+  assert.match(again.text, /turned (?:it )?down|said no to|didn't want|you refused/i);
   assert.ok(again.options?.some((c) => dishes(c).some((d) => d.id === "dsh_vmv-kanda-bhaji-burger")), again.text);
 });
 
@@ -161,16 +163,23 @@ test("round 22: avoidDishIds from the app keep a dish out of every list, from th
 });
 
 test("round 22: desserts only when asked: no dessert on a biryani card, no dessert chip", async () => {
+  // r37: never add sides unless asked; one dish per card. 'biryani' alone gets biryani cards only.
   const { say, dishes } = await talk("cus_demo2");
-  const r = await say("dessert after biryani");
-  for (const c of r.options ?? []) for (const d of dishes(c)) assert.notEqual(d.course, "dessert", d.name);
+  const r = await say("biryani");
+  assert.ok((r.options?.length ?? 0) >= 1, r.text);
+  for (const c of r.options ?? []) {
+    assert.equal(c.dishes.length, 1, "one dish per card");
+    for (const d of dishes(c)) { assert.ok(!SIDE.has(d.course), d.name); assert.match(d.name, /biryani/i); }
+  }
   for (const s of r.suggestions ?? []) assert.doesNotMatch(s, /dessert/i);
-  assert.match(r.text, /dessert/i, "says the dessert comes when they ask");
+  assert.doesNotMatch(r.text, /dessert/i);
 });
 
-test("round 22: honest when a variant has nothing (cupcakes), no swap to something else", async () => {
+test("round 22: honest when a variant has nothing (durian ice cream), no swap to something else", async () => {
+  // r37: cupcakes are on the menu now, so the empty variant is a flavour nobody sells. Never swapped silently:
+  // either no cards, or the reply says there is no durian ice cream before showing anything else.
   const { say } = await talk("cus_demo2");
-  const r = await say("cupcakes");
-  assert.equal(r.options?.length ?? 0, 0);
-  assert.match(r.text, /No cupcakes near you/);
+  const r = await say("durian ice cream");
+  if ((r.options?.length ?? 0) > 0) assert.match(r.text, /\b(?:no|don't have|couldn't find|can't find)\b[^.]*durian/i, r.text);
+  else assert.match(r.text, /durian/i);
 });

@@ -62,45 +62,52 @@ test("state: position words are the cards on screen; refusals stick and come bac
   const [burgers] = await say("cus_demo2", "burger");
   assert.ok(burgers!.options && burgers!.options.length >= 3);
   const lowest = burgers!.options!.reduce((i, o, k, all) => (o.bill.grandTotalPaise < all[i]!.bill.grandTotalPaise ? k : i), 0);
-  const [, cheaper] = await say("cus_demo2", "burger", `why is the ${["first", "second", "third", "fourth", "fifth"][lowest]} one cheaper?`);
-  assert.match(cheaper!.text, new RegExp(`^The ${orders.getDish(burgers!.options![lowest]!.dishes[0]!.dishId)!.name} is .*less than`));
+  // r37: up to 6 cards now, so the ordinal list goes to "sixth"; the answer is about that card (its name), any wording.
+  const [, cheaper] = await say("cus_demo2", "burger", `why is the ${["first", "second", "third", "fourth", "fifth", "sixth"][lowest]} one cheaper?`);
+  assert.match(cheaper!.text, new RegExp(orders.getDish(burgers!.options![lowest]!.dishes[0]!.dishId)!.name));
   const [b, no, again] = await say("cus_demo2", "burger", "I dont want the first one", "burger again");
   const first = b!.options![0]!.dishes[0]!.dishId;
   assert.ok(no!.rejected?.includes(first), "the turned-down dish comes back in reply.rejected");
   for (const o of [...(no!.options ?? []), ...(again!.options ?? [])]) assert.ok(!o.dishes.some((d) => d.dishId === first), "a turned-down dish never comes back");
-  const [, none] = await say("cus_demo2", "burger", "none of these");
-  assert.match(none!.text, /^None of those/);
+  // r37: no fixed "None of those" opener; the behaviour is that nothing shown comes back.
+  const [shown, none] = await say("cus_demo2", "burger", "none of these");
+  const seen = new Set((shown!.options ?? []).flatMap((o) => o.dishes.map((d) => d.dishId)));
+  for (const o of none!.options ?? []) for (const d of o.dishes) assert.ok(!seen.has(d.dishId), `${d.name} came back after 'none of these'`);
+  assert.equal(none!.confirmation, undefined);
 });
 
 test("state: ask when unsure; never an unrelated confident pick", async () => {
   const [m] = await say("cus_demo2", "just medium");
   assert.ok(!m!.options?.length);
   assert.match(m!.text, /\?/);
-  const [, pp] = await say("cus_demo2", "dinner for 4 under 1500, two of us are veg", "what does that come to per person?");
-  assert.match(pp!.text, /in total for 4/); // round 31 (decision 0028): "in total"
-  assert.doesNotMatch(pp!.text, /My pick/);
+  // r37: the per-person split of a dinner for 4 was a group cart (cut); the 'just medium' check stays.
 });
 
-test("edits: the reply names exactly what changed; breads feed the table; an add never swaps the kitchen", async () => {
-  const [, two] = await say("cus_demo2", "veg steamed momos for 3", "make it 2 plates");
-  assert.match(two!.text, /Now 2 ×.*was 3/);
-  const [, , naan] = await say("cus_demo2", "dal makhani", "make it for 3", "add naan");
-  // Round 29b: with breads priced as breads the dal card for 3 already carries 6 naan; then nothing is added.
-  assert.match(naan!.text, /Added 6 ×|^Already on it\. Now 6 × /);
+test("edits: a quantity change is that card at the new quantity; an add never swaps the kitchen", async () => {
+  // r37: one dish per card; "make it 2 plates" is 2 of the lead card (no "Now 2 × … was 3" wording).
+  // Breads sized for the table were a group feature (cut).
+  const [momos, two] = await say("cus_demo2", "veg steamed momos for 3", "make it 2 plates");
+  const lead = momos!.options![0]!.dishes[0]!.dishId;
+  const qty = two!.confirmation?.lines.find((l) => l.dishId === lead)?.qty ?? two!.options?.[0]?.dishes.find((d) => d.dishId === lead)?.qty;
+  assert.equal(qty, 2, two!.text);
   const [pizza, gb] = await say("cus_demo2", "pizza for 2", "add garlic bread");
   const kitchen = pizza!.options![0]!.restaurant.id;
-  for (const o of gb!.options ?? []) assert.equal(o.restaurant.id, kitchen, "same kitchen");
+  assert.ok(gb!.options?.length, gb!.text);
+  for (const o of gb!.options ?? []) assert.equal(o.restaurant.id, kitchen, `same kitchen: ${o.restaurant.name}`);
   assert.doesNotMatch(gb!.text, /Jain/);
 });
-
 
 test("either and pairs: 'biryani or pizza' is one of each; two dishes 'together' come from one kitchen", async () => {
   const [e] = await say("cus_demo2", "biryani or pizza tonight? I cant decide");
   const names = (e!.options ?? []).flatMap((o) => o.dishes.map((d) => d.name.toLowerCase()));
   assert.ok(names.some((n) => n.includes("biryani")) && names.some((n) => n.includes("pizza")));
   const [t] = await say("cus_demo2", "Hakka noodles and chilli chicken together");
-  const hero = t!.options![0]!;
-  assert.ok(hero.dishes.some((d) => /noodles/i.test(d.name)) && hero.dishes.some((d) => /chilli chicken/i.test(d.name)));
+  // r37: one dish per card, so the pair is two cards: a noodles card and a chilli chicken card, from one kitchen.
+  const cards = t!.options ?? [];
+  const noodles = cards.find((o) => o.dishes.some((d) => /noodles/i.test(d.name)));
+  const cc = cards.find((o) => o.dishes.some((d) => /chilli chicken/i.test(d.name) && !/noodles/i.test(d.name)));
+  assert.ok(noodles && cc, t!.text);
+  assert.equal(noodles!.restaurant.id, cc!.restaurant.id, "together: one kitchen");
 });
 
 test("safety answer: the thread follows the safe list, so 'Show more' is about it, not the dish turned down", async () => {
