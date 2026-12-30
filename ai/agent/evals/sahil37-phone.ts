@@ -23,7 +23,7 @@
 //   speech         the reply line passes the engine runner's speech checks that need no menu (one "?", <= 2
 //                  sentences before it, no symbol, no old template, no fragment opener, "in total" only at confirm).
 //   same_as_engine the phone's cards (names, order) and the reply line equal what evals/sahil37.ts gets for the same
-//                  chat, customer and clock (engine voiced line = speechOf(spoken)). If equal, every data check in
+//                  chat, customer and clock (engine voiced line = spokenLine(spoken), say.ts). If equal, every data check in
 //                  sahil37.ts holds for the phone too; if not, the phone runs a different path.
 //   pay_sheet      S4: after "yes", the bill with Pay opens.
 //   build          the served build's label ("Version N · sha") matches the worktree's git HEAD.
@@ -34,7 +34,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentReply } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
-import { speechOf } from "../../../apps/web/app/chat/round31.ts";
+import { spokenLine } from "../../../apps/web/app/chat/say.ts";
 import type { S37Chat } from "./sahil37-lib.ts";
 
 const args = process.argv.slice(2);
@@ -200,9 +200,9 @@ async function engineChat(c: S37Chat): Promise<Array<{ voiced: string; alt: stri
     conv = r.conversationId; clock += 20_000;
     const rep = r.reply as AgentReply;
     const raw = (rep.spoken?.trim() ? rep.spoken : rep.text) ?? "";
-    // Two acceptable forms of the same line: the web's speechOf() of it, and the agent's own words with "₹N" as
-    // "N rupees" (the phone build may be a round ahead of or behind this checkout in how it says prices).
-    res.push({ voiced: speechOf(raw), alt: raw.replace(/₹\s?([\d,]+)/g, (_m, d: string) => `${d.replace(/,/g, "")} rupees`), cards: (rep.options ?? []).map((o) => o.dishes[0]?.name ?? "") });
+    // Two acceptable forms of the same line: the web's spokenLine() of it (say.ts, what Chat.tsx speaks since round
+    // 37), and the agent's own words with "₹N" as "N rupees" (the phone build may be a round ahead or behind).
+    res.push({ voiced: spokenLine(raw), alt: raw.replace(/₹\s?([\d,]+)/g, (_m, d: string) => `${d.replace(/,/g, "")} rupees`), cards: (rep.options ?? []).map((o) => o.dishes[0]?.name ?? "") });
   }
   return res;
 }

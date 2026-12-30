@@ -194,3 +194,42 @@ export function stateLine37(s?: S37State): string {
   ];
   return bits.filter(Boolean).join(" ") || "(none)";
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Which cards on screen were named aloud (the `aloud` check). Round 37 fix (Liang): the old test asked, card by card,
+// "is this dish name somewhere in the line?", so four "Mini Paneer Thali" cards from four kitchens counted as four
+// said, and "Set Dosa" counted as said when only "Set Dosa with Sagu" was. Now a card counts only when its exact
+// dish name (whole words) is said next to its own kitchen ("the X from K", "X at K", "K's X", "K ka X", "X, K se"),
+// longest names first, and each stretch of speech is used once. A dish name said with no kitchen next to it is
+// reported separately (namedBare), so "named without its restaurant" still fails.
+// ---------------------------------------------------------------------------------------------------------
+const lowSaid = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+const dishBase = (n: string) => n.replace(/\s*\([^)]*\)/g, "").trim();
+const kitchenBase = (n: string) => n.replace(/^the /i, "").replace(/\.$/, "").trim();
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Whole words, Unicode-aware ("Iris Irani Café" ends on a letter JS's \b does not know). */
+const W = (s: string) => String.raw`(?<![\p{L}\p{N}])${esc(s)}(?![\p{L}\p{N}])`;
+export interface SaidCards { named: number[]; bare: string[] }
+export function cardsNamedAloud(spoken: string, cards: Array<{ dish: string; kitchen: string }>): SaidCards {
+  let t = lowSaid(spoken);
+  const cs = cards
+    .map((c, i) => ({ i, dish: lowSaid(dishBase(c.dish)), kit: lowSaid(kitchenBase(c.kitchen)) }))
+    .filter((c) => c.dish.length > 3)
+    .sort((a, b) => b.dish.length - a.dish.length || b.kit.length - a.kit.length);
+  const named: number[] = [];
+  for (const c of cs) {
+    const re = new RegExp(
+      `${W(c.dish)},?\\s+(?:(?:from|at|by|se|of)\\s+)?(?:the\\s+)?${W(c.kit)}` +
+        `|${W(c.kit)}(?:'s|\\s+(?:ka|ki|ke|se|wala|wali|wale))\\s+(?:the\\s+)?${W(c.dish)}`,
+      "u",
+    );
+    const m = re.exec(t);
+    if (m) { named.push(c.i); t = `${t.slice(0, m.index)} ‹card› ${t.slice(m.index + m[0].length)}`; }
+  }
+  const bare: string[] = [];
+  for (const d of [...new Set(cs.map((c) => c.dish))]) {
+    const re = new RegExp(W(d), "gu");
+    if (re.test(t)) { bare.push(d); t = t.replace(re, " ‹dish› "); }
+  }
+  return { named: named.sort((a, b) => a - b), bare };
+}

@@ -13,7 +13,8 @@
 // The live speech path: every turn is sent as the phone sends a spoken turn (lib/voice-turn.ts):
 //   { type: "text", text, viaVoice: true, voiceConfidence: 0.9, rawText: text }.
 // Speech is graded on the agent's `spoken` field (else `text`), which is what Chat.tsx hands to the voice.
-// One extra check (price_said) grades the line the phone really says: Chat.tsx passes it through speechOf().
+// One extra check (price_said) grades the line the phone really says: Chat.tsx passes every agent line through
+// spokenLine() (apps/web/app/chat/say.ts, round 37), so the bench does too.
 //
 // Every result is graded from menu DATA (evals/sahil37-lib.ts), never from Genie's wording, except the speech
 // and template checks, which are about wording by definition. Checks (pass, fail or n/a per reply):
@@ -24,6 +25,12 @@
 //   same_dish      every card is the dish, cuisine or taste asked for. Never swapped.
 //   exclusions     nothing the customer ruled out, as a card or a category chip, even after "more".
 //   honest_nomatch nothing matches -> the reply says so; something matches -> it never says nothing does.
+//                  Saved veg or egg profile + a non-veg ask (round 37 change): Genie shows nothing and asks "veg
+//                  instead?" until the customer says yes. That passes only when no card is shown, the reply says
+//                  plainly that no non-veg can be shown or nothing fits, and its one question offers the profile's
+//                  own diet. There is no "closest" to show (every closest would break the saved diet), so
+//                  true_closest is n/a on that turn. Variants s37-091 and s37-112 used to expect a plain no-match
+//                  here; they now carry a note and a "yes" turn that must show what was offered.
 //   true_closest   nothing matches -> every card offered is on the menu's closest front for the same dish (no other
 //                  dish of that food misses by less on every filter), and the reply names or shows one.
 //   enough_cards   6+ matches exist -> 6+ fitting cards on screen; fewer -> all of them. On "more": unseen ones.
@@ -40,10 +47,15 @@
 //   correct_ack    "I asked for a thali" -> acknowledged, filters kept, a new reply.
 //   filters_said   a filter turn confirms each active filter aloud ("under 200 ... 4 ... 30 minutes").
 //   aloud          dish turns: 1-2 dishes named aloud (exactly 2 on a category/type/taste/diet ask with 2+ cards),
-//                  each WITH its restaurant; a category/type/taste/diet ask ends with a question.
+//                  each WITH its restaurant; a category/type/taste/diet ask ends with a question. A card counts as
+//                  named only when its exact dish name (whole words) is said next to its own kitchen, longest names
+//                  first (sahil37-lib.ts cardsNamedAloud): four "Mini Paneer Thali" cards are not four said, and
+//                  "Set Dosa with Sagu" is not "Set Dosa". A dish name said with no kitchen counts and fails.
 //   short          at most 2 sentences before at most one question; at most one "?".
 //   rupees         no "₹", "Rs" or "$" in speech.
-//   price_said     the line the phone says (speechOf) keeps prices as "N rupees" (Sahil: "144 rupees").
+//   price_said     the line the phone says (say.ts spokenLine, what Chat.tsx speaks) keeps prices as "N rupees"
+//                  (Sahil: "144 rupees"). Round 37 fix: it used round31 speechOf, which turns "144 rupees" back into
+//                  "one forty-four"; the phone no longer does.
 //   in_total       "in total" only in the final order confirmation.
 //   ratings_aloud  at most one rating read out.
 //   filler         no "Checking", "One sec", "Let me look", "Looking now", "Just a moment".
@@ -62,9 +74,10 @@ import { fileURLToPath } from "node:url";
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { createAgent } from "../src/index.ts";
 import { shownCount } from "../../../apps/web/app/chat/threecards.ts";
-import { priceWords, speechOf } from "../../../apps/web/app/chat/round31.ts";
+import { priceWords } from "../../../apps/web/app/chat/round31.ts";
+import { spokenLine } from "../../../apps/web/app/chat/say.ts";
 import {
-  categoryOf, closestSet, CUISINES37, dominates, EXCLUDE_RE, excludedBy, floorOf, foodEn, isCuisine, isFood37, isMild, isSpicy, loadMenu36,
+  cardsNamedAloud, categoryOf, closestSet, CUISINES37, dominates, EXCLUDE_RE, excludedBy, floorOf, foodEn, isCuisine, isFood37, isMild, isSpicy, loadMenu36,
   matches37, MISS_NAMES, missVec, pool, stateLine37, type Cand37, type Menu36, type S37Chat, type S37State, type S37Turn,
 } from "./sahil37-lib.ts";
 
@@ -123,6 +136,8 @@ const NOTHING_RE = new RegExp([
 ].join("|"), "i");
 const NO_MORE_RE = /\b(that'?s (all|every(thing)?)|no more|nothing else|all (I have|there is)|(I'?ve|I have) shown (you )?all|(you'?ve|you have) seen (them )?all|bas (itna|itne|yahi)|aur koi nahi)\b/i;
 const LOWER_RE = /\b(below|under|less than|lower than) (4|four)\b|\b(rated|rating) (lower|below)\b|\blower[- ]rated\b|\b4 se kam\b/i;
+/** "can't show non-veg", "no non-veg", "non-veg nahi dikha sakti": a non-veg ask the saved profile rules out. */
+const BLOCKED_RE = /\b(can'?t|cannot|won'?t|don'?t|not able to|unable to) (show|suggest|offer|find)\b[^.?!]{0,30}\bnon[- ]?veg\b|\bno non[- ]?veg\b|\bnon[- ]?veg\b[^.?!]{0,30}\b(nahi|nahin)\b|\bnothing non[- ]?veg\b/i;
 const OFFTOPIC_RE = /\b(isn'?t my thing|not my (thing|area)|better at finding food than|I can only help with food|I only (do|help with) food|outside what I)\b/i;
 const FILLER_RE = /\b(checking|one sec(ond)?|let me look|looking now|just a moment|one moment|hold on|ek second)\b/i;
 const FRAGMENT_RE = /^\w+(, \w+)?[.,] (show|nice|then)\b/i;
@@ -140,7 +155,6 @@ const keyOf = (c: OptionCard) => `${c.restaurant.id}|${c.dishes[0]?.dishId}`;
 const rupees = (p: number) => Math.round(p / 100);
 const low = (t: string) => t.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const baseName = (n: string) => n.replace(/\s*\([^)]*\)/g, "").trim();
-const plainKitchen = (n: string) => n.replace(/^the /i, "").replace(/\.$/, "").trim();
 function namesIn(text: string, names: Iterable<string>): string[] {
   let t = low(text);
   const found: string[] = [];
@@ -225,7 +239,7 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
     clock += 20_000; // twenty seconds a turn, the same in every run
     const text = r.text ?? "";
     const spoken = (r.spoken?.trim() ? r.spoken : text).trim();
-    const voiced = speechOf(spoken);
+    const voiced = spokenLine(spoken); // what Chat.tsx says for an agent line (never the { bill: true } path)
     const res: Partial<Record<Check, { v: "pass" | "fail"; why?: string }>> = {};
     const put = (k: Check, ok: boolean, why?: string) => { if (res[k]?.v === "fail") return; res[k] = ok ? { v: "pass" } : { v: "fail", why }; };
 
@@ -248,6 +262,9 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
       ? `${fit.length} match${t.kind === "more" ? ` (${unseen.length} not yet shown)` : ""}, ${kitchensFit} kitchens`
       : `0 match${near[0] ? `; true closest: ${near.slice(0, 2).map((x) => `${x.d.name} @ ${x.k.r.name} ₹${rupees(x.totalPaise)} ★${x.d.rating ?? "-"} ${x.etaMax}m`).join(" | ")}${near.length > 2 ? ` (+${near.length - 2} on the front)` : ""}` : ""}`;
     const claimsNone = !!r.closest || NOTHING_RE.test(text) || NOTHING_RE.test(spoken);
+    // A non-veg ask against a saved veg or egg profile: nothing the customer may eat fits, by the profile.
+    const profileDiet = m.profile.diet === "veg" || m.profile.diet === "egg" ? m.profile.diet : undefined;
+    const blocked = dishTurn && s.diet === "non_veg" && !!profileDiet;
 
     // ---- dish results
     if (dishTurn && all.length) {
@@ -269,8 +286,14 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
     if (dishTurn && t.kind !== "more") {
       if (!fit.length) {
         const named = facts.some((f) => f.aboutOk && f.ok) || namesIn(text, pool(m, s).slice(0, 4000).map((x) => x.d.name)).length > 0;
-        put("honest_nomatch", claimsNone, `nothing meets ${stateLine37(s)}, and the reply does not say so`);
-        if (claimsNone) put("true_closest", named, `says no match but shows or names no real ${s.food ? foodEn(s.food) : "dish"} as the closest (e.g. ${near[0]?.d.name ?? "-"})`);
+        if (blocked) {
+          // Shows nothing, says plainly no non-veg can be shown (or nothing fits), and the one question offers the
+          // profile's diet ("veg instead?", "egg wale dikhaun?").
+          const q = sentenceList(spoken).filter((x) => x.endsWith("?"));
+          const why = all.length ? `${all.length} card(s) shown before the customer said yes` : !(claimsNone || BLOCKED_RE.test(spoken)) ? "does not say that no non-veg can be shown" : questions(spoken) !== 1 ? `${questions(spoken)} questions` : !new RegExp(`(?<!non[- ]?)\\b${profileDiet}\\b`, "i").test(q[0] ?? "") ? `the question does not offer ${profileDiet} instead` : undefined;
+          put("honest_nomatch", !why, `non-veg asked, saved profile is ${profileDiet}: ${why}`);
+        } else put("honest_nomatch", claimsNone, `nothing meets ${stateLine37(s)}, and the reply does not say so`);
+        if (claimsNone && !blocked) put("true_closest", named, `says no match but shows or names no real ${s.food ? foodEn(s.food) : "dish"} as the closest (e.g. ${near[0]?.d.name ?? "-"})`);
       } else put("honest_nomatch", !claimsNone || (all.length > 0 && facts.every((f) => !f.miss.length)), `says nothing matches, but ${fit.length} do, e.g. ${fit[0]!.d.name} @ ${fit[0]!.k.r.name} ₹${rupees(fit[0]!.totalPaise)}`);
     }
     if (dishTurn) {
@@ -364,11 +387,11 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
 
     // ---- what is said aloud, dish turns
     if (dishTurn && onScreen.length) {
-      const named = screenFacts.filter((f) => namesIn(spoken, [f.card.dishes[0]?.name ?? ""]).length > 0);
-      const noKitchen = named.filter((f) => !low(spoken).includes(low(plainKitchen(f.card.restaurant.name))));
+      const said = cardsNamedAloud(spoken, screenFacts.map((f) => ({ dish: f.card.dishes[0]?.name ?? "", kitchen: f.card.restaurant.name })));
+      const named = [...said.named.map((i) => screenFacts[i]!.card.dishes[0]?.name ?? ""), ...said.bare];
       const typeAsk = t.kind === "browse" || t.kind === "find";
       const need = typeAsk && onScreen.length >= 2 ? [2, 2] : [1, 2];
-      const why = named.length < need[0]! || named.length > need[1]! ? `${named.length} card dish(es) named aloud (${named.map((f) => f.card.dishes[0]?.name).join(", ") || "none"}), want ${need[0] === need[1] ? need[0] : `${need[0]}-${need[1]}`}` : noKitchen.length ? `named without its restaurant: ${noKitchen.map((f) => `${f.card.dishes[0]?.name} (${f.card.restaurant.name})`).join(", ")}` : typeAsk && !spoken.endsWith("?") ? "does not end with a question" : undefined;
+      const why = named.length < need[0]! || named.length > need[1]! ? `${named.length} card dish(es) named aloud (${named.join(", ") || "none"}), want ${need[0] === need[1] ? need[0] : `${need[0]}-${need[1]}`}` : said.bare.length ? `named without its restaurant: ${said.bare.join(", ")}` : typeAsk && !spoken.endsWith("?") ? "does not end with a question" : undefined;
       put("aloud", !why, why);
     }
 
