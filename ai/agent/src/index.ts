@@ -1332,6 +1332,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const newWords = saidOrder(said, [...new Set([...noNews, ...avoidNews, ...allergyNews.map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a))])]);
       if (!note37 && done && newWords.length && screenBefore.length && !done.confirm && !done.confirmation) {
         const broken = screenBefore.filter((c) => gateBreak(tools, customer, state, c.dishes.map((d) => d.dishId)));
+        // The open bill's dish breaks it too (Steve, SF5): named with the reason, then new picks, in one or two sentences.
+        const billCard = vs.bill?.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) ?? screenBefore.find((c) => c.optionId === vs.bill!.optionId) : undefined;
+        const billBreak = billCard ? gateBreak(tools, customer, state, billCard.dishes.map((d) => d.dishId)) : undefined;
+        if (billCard && billBreak && !broken.includes(billCard)) broken.push(billCard);
+        const hiNo = lang().lang === "hi" || readMessage(said).hi || !!(state37(state) as { hiChat?: boolean }).hiChat;
         if (broken.length) {
           const s37r = state37(state);
           if (s37r.offer && broken.some((c) => c.optionId === s37r.offer!.optionId)) s37r.offer = undefined;
@@ -1345,11 +1350,24 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             // New picks under the filter (Carmack R3-4: round30 p3, SF5, SF6, round31-talk): the same dish when any
             // still fits, else something for this meal; every limit in force holds. Only when nothing fits, the question.
             const again = turn37(ctx, "show me more options", { now: now() }).reply;
-            const fresh = again.options?.length ? again : turn37(ctx, "anything is fine", { now: now() }).reply;
+            const fresh = again.options?.length ? again : turn37(ctx, hiNo ? "kuch bhi chalega" : "anything is fine", { now: now() }).reply;
             if (fresh.options?.length) {
-              const strip = (t: string) => t.replace(/^(?:Still no [^.]+\.|All [^:.]+[:.])\s*/, "");
-              done = { ...fresh, text: strip(fresh.text), spoken: strip(fresh.spoken ?? fresh.text) };
-              note37 = `No ${w}, noted; here are dishes without ${newWords.length === 1 ? "it" : "them"}.`;
+              const strip = (t: string) => t.replace(/^(?:Still no [^.]+\.|All [^:.]+[:.]|Ab bhi [^.]+\.|Abhi bhi [^.]+\.|Sab [^:.]+[:.])\s*/, "");
+              if (billCard && billBreak) {
+                // "The Veg Biryani Box has rice, so I've dropped that bill. Here are dishes without rice: the …"
+                const dn = (billCard.dishes[0]?.name ?? billCard.headline).replace(/\s*\([^)]*\)\s*$/, "");
+                const wHi = w.replace(/\brice\b/g, "chawal").replace(/\bwheat\b/g, "gehun");
+                const head = hiNo ? `${dn} mein ${wHi} hai, isliye woh bill hata diya. Bina ${wHi} ke yeh hain:` : `The ${dn} has ${w}, so I've dropped that bill. Here are dishes without ${w}:`;
+                const body = (t: string) => strip(t).replace(/^(?:The|Try the|I'd start with the) /, "the ").replace(/^(?:Pehle) /, "");
+                const text = `${head} ${body(fresh.text)}`;
+                done = { ...fresh, text, spoken: `${head} ${body(fresh.spoken ?? fresh.text)}` };
+                note37 = undefined;
+                const s37b = state37(state) as { lastSaid?: string };
+                void s37b;
+              } else {
+                done = { ...fresh, text: strip(fresh.text), spoken: strip(fresh.spoken ?? fresh.text) };
+                note37 = `No ${w}, noted; here are dishes without ${newWords.length === 1 ? "it" : "them"}.`;
+              }
             } else {
               const text = `${lead} What would you like instead?`;
               done = { text, spoken: text, suggestions: ["Something light", "Surprise me"] };

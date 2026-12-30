@@ -63,3 +63,20 @@ test("R4-7: a bare neutral word keeps a Hinglish chat in Hinglish", async () => 
   const r = await say("veg");
   assert.doesNotMatch(r.text, /\b(?:I'd start with|Try the|sounds good|Which one)\b/, r.text);
 });
+
+test("SF5 (Steve): a new restriction that drops the open bill names the dish and why, then shows new picks; Hinglish in, Hinglish out", async () => {
+  for (const [no, re] of [["no rice", /^The Veg Biryani Box has rice, so I've dropped that bill\. Here are dishes without rice: /], ["chawal nahi", /^Veg Biryani Box mein chawal hai, isliye woh bill hata diya\. Bina chawal ke yeh hain: /]] as const) {
+    const { say, dish } = chat("cus_demo2", "2026-12-28T13:00:00+05:30");
+    const a = await say("veg biryani");
+    assert.match(a.options![0]!.dishes[0]!.name, /Veg Biryani Box/);
+    const c = await say("the first one");
+    const b = c.confirm ? await say("yes") : c;
+    assert.ok(b.confirmation, b.text);
+    const r = await say(no);
+    assert.match(r.text, re, r.text);
+    assert.ok(!r.act && !r.confirmation, "never pays or bills");
+    assert.ok(r.options?.length, r.text);
+    for (const d of dishes(r, dish)) assert.ok(!d.madeFrom.includes("rice"), d.name);
+    assert.doesNotMatch(r.text, /\b(?:Still|Abhi bhi) no\b/);
+  }
+});
