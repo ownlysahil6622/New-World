@@ -42,6 +42,9 @@
 //                  combo, thali or meal.
 //   rank           no card is placed above one of the same request that is both higher rated and cheaper
 //                  ("144 rated 4.1 before 134 rated 4.8").
+//                  Fit comes first (Steve, round 37, Sahil's case m): a dish whose name holds the asked dish word
+//                  ("kebab", "masala dosa", whole word) ranks above a same-kind dish that does not, even if that one
+//                  is higher rated and cheaper; inside each group, the rule above.
 //   order_first    "order the first one" -> a confirm for the first card on screen, with the address.
 //   cleared        "forget that, I want X" -> X cards, and the old filters are not still applied or restated.
 //   correct_ack    "I asked for a thali" -> acknowledged, filters kept, a new reply.
@@ -77,7 +80,7 @@ import { shownCount } from "../../../apps/web/app/chat/threecards.ts";
 import { priceWords } from "../../../apps/web/app/chat/round31.ts";
 import { spokenLine } from "../../../apps/web/app/chat/say.ts";
 import {
-  cardsNamedAloud, categoryOf, closestSet, CUISINES37, dominates, EXCLUDE_RE, excludedBy, floorOf, foodEn, isCuisine, isFood37, isMild, isSpicy, loadMenu36,
+  cardsNamedAloud, categoryOf, namesAsked, closestSet, CUISINES37, dominates, EXCLUDE_RE, excludedBy, floorOf, foodEn, isCuisine, isFood37, isMild, isSpicy, loadMenu36,
   matches37, MISS_NAMES, missVec, pool, stateLine37, type Cand37, type Menu36, type S37Chat, type S37State, type S37Turn,
 } from "./sahil37-lib.ts";
 
@@ -323,7 +326,12 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
       for (let i = 0; i < screenFacts.length; i++) for (let j = i + 1; j < screenFacts.length; j++) {
         const a = screenFacts[i]!, b = screenFacts[j]!;
         const same = s.food ? true : low(baseName(a.card.dishes[0]?.name ?? "")) === low(baseName(b.card.dishes[0]?.name ?? ""));
-        if (same && a.aboutOk && b.aboutOk && !b.miss.length && a.rating != null && b.rating != null && a.rating < b.rating && a.total > b.total) bad.push(`#${i + 1} ${a.dishName} ₹${rupees(a.total)} ★${a.rating} above #${j + 1} ${b.dishName} ₹${rupees(b.total)} ★${b.rating}`);
+        // Fit first: a dish named for the asked dish ranks above one that is not (namesAsked); only between equal
+        // fits does "higher rated and cheaper goes first" apply.
+        const fa = namesAsked(a.card.dishes[0]?.name ?? "", s.food), fb = namesAsked(b.card.dishes[0]?.name ?? "", s.food);
+        if (!same || !a.aboutOk || !b.aboutOk || b.miss.length) continue;
+        if (fb && !fa) bad.push(`#${i + 1} ${a.dishName} (not named ${foodEn(s.food!)}) above #${j + 1} ${b.dishName} (named ${foodEn(s.food!)})`);
+        else if (fa === fb && a.rating != null && b.rating != null && a.rating < b.rating && a.total > b.total) bad.push(`#${i + 1} ${a.dishName} ₹${rupees(a.total)} ★${a.rating} above #${j + 1} ${b.dishName} ₹${rupees(b.total)} ★${b.rating}`);
       }
       if (dishTurn) put("rank", !bad.length, bad.slice(0, 3).join("; "));
     }

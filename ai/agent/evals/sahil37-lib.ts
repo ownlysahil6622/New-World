@@ -91,6 +91,18 @@ export const SUB37: Record<string, Sub37> = {
   paneer_thali: { en: "paneer thali", parent: "thali", re: /\bpaneer\b[^+]*\bthali\b/i },
   mini_meals: { en: "mini meals", parent: "thali", re: /\bmini\b[^+]*\b(meals|thali)\b/i },
 };
+/**
+ * Round 37 ranking (Steve, after Sahil's case m): a dish whose NAME holds the asked dish word fits better than a
+ * same-kind dish that does not, and ranks first; then rating, popularity, price, ETA. "The asked dish word" uses the
+ * bench's own name tests for that dish (SUB37 re, FOODS36 re: whole words, plurals, and the names the search already
+ * treats as that dish: "meals"/"oota" for thali, "vegetable" for veg, "seekh" for kebab, "penne" for pasta, "kathi"
+ * for roll). Purely literal words failed real thalis ("Fish Fry Meals", "Karnataka Oota") as "not named thali".
+ */
+export function namesAsked(name: string, key: string | undefined): boolean {
+  if (!key) return false;
+  const re = SUB37[key]?.re ?? FOODS36[key]?.re;
+  return !!re && re.test(name);
+}
 export const foodEn = (k: string) => SUB37[k]?.en ?? FOODS36[k]?.en ?? CUISINES37[k]?.en ?? k;
 
 const MEAL_COURSE = (d: Dish) => !["drink", "dessert", "side", "bread"].includes(d.course);
