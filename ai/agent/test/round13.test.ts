@@ -335,16 +335,22 @@ test("messy phrasing: Steve's list never dead-ends and never points off the scre
   assert.ok(spicy.answer?.dishId === backDish || spicy.text.includes(s.orders.getDish(backDish!)!.name), "'that one' is the card in focus");
   void r0;
   const none = await s.say("none of these");
-  assert.ok(none.options?.length || /That's every/.test(none.text));
+  // r37: "none of these" moves on: new cards, the honest end, or the other kinds of food (categories, never a dead end).
+  assert.ok(none.options?.length || /That's every/.test(none.text) || (none.ask?.options?.length ?? 0) >= 2, none.text);
   const diff = await s.say("something different");
-  assert.ok(diff.suggestions?.length);
-  // A fresh word after "something different" starts a new thread.
+  // r37: the choices may be chips or the category options of a categories reply.
+  assert.ok(diff.suggestions?.length || diff.ask?.options?.length, diff.text);
+  // A fresh word after "something different" starts a new thread. r37: no thread field; every card is a pizza.
   const pz = await s.say("actually, pizza");
-  assert.equal(pz.thread?.dishWord, "pizza");
+  assert.ok(pz.options?.length, pz.text);
+  for (const c of pz.options!) assert.match(s.main(c).name, /pizza/i);
   // "sasta wala" stays an edit, "pehla wala" stays a pick.
   const e = talk("cus_demo");
+  // r37: "dinner for two" is a broad ask (categories first); the category picked, then the edit and the pick.
   await e.say("dinner for two");
-  assert.ok((await e.say("sasta wala")).options?.length);
+  await e.say("thali");
+  const sasta = await e.say("sasta wala");
+  assert.ok(sasta.options?.length, sasta.text);
   assert.ok((await e.say("pehla wala")).confirmation);
 });
 
