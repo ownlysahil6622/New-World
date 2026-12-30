@@ -15,6 +15,7 @@ import { normalise } from "./language/normalise.ts";
 import { DISH_FORMS } from "./language/lexicon.ts";
 import { pageIds, talk } from "./page.ts";
 import { isLight, lightWhy } from "./light.ts";
+import { word } from "./r32words.ts";
 
 // ---------------------------------------------------------------------------
 // State
@@ -915,7 +916,7 @@ export function moreReply(ctx: PlanContext, th: Thread, asked: number | undefine
     const text =
       !left
         ? `${n === 1 ? `The last ${noun}` : `The last ${n} ${noun}`} near you. ${all}`
-        : `${n} more ${noun}. Closest match: ${headOf(tools, top)}, ${rupees(top.bill.grandTotalPaise)} all in.`;
+        : moreLine(tools, top, n);
     const chips = ["Which is best for me?", ...(left ? ["Show 3 more"] : widenings(ctx, th).map((o) => o.chip)), "Something lighter"];
     if (!left) th.offers = widenings(ctx, th).map((o) => o.offer);
     return { text, options: cards, suggestions: [...new Set(chips)].slice(0, 3), more: { requested: want, added: n, totalNearby: total } };
@@ -952,6 +953,19 @@ export function moreReply(ctx: PlanContext, th: Thread, asked: number | undefine
     : again ? `Want something different, or help choosing one of these?` : `Something different, or help picking from these?`;
   const chips = [...widen.map((o) => o.chip), shown >= 2 ? "Which is best for me?" : "Something different"];
   return { text: `${head} ${ask}`, suggestions: [...new Set(chips)].slice(0, 3), more: { requested: want, added: 0, totalNearby: total } };
+}
+
+/** Part 4: the next batch said from Jony's "more" pool, in the customer's language (no "Closest match:"). */
+function moreLine(tools: GuardedTools, top: OptionCard, n: number): string {
+  const hi = (tools.state as { s31?: { lang?: string } }).s31?.lang === "hi";
+  const dish = mainDish(tools, top)?.name ?? top.headline;
+  const place = top.restaurant.name;
+  const total = rupees(top.bill.grandTotalPaise);
+  if (n === 1) return hi ? `Ek aur: ${place} ka ${dish}, total ${total}. Chalega?` : `One more: the ${dish} from ${place}, ${total} in total. Want it?`;
+  const en = ["", "one", "two", "three"][n] ?? String(n);
+  const hw = ["", "ek", "do", "teen"][n] ?? String(n);
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  return word(tools.state, "more", hi, { dish, place, total, n: en, N: cap(en), nHi: hw, NHi: cap(hw) });
 }
 
 function headOf(tools: GuardedTools, c: OptionCard): string {

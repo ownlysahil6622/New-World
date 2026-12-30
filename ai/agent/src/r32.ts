@@ -10,17 +10,21 @@
 //   post32  last: the dishes shown are remembered; "₹7 over your ₹200" is said once per dish; the lead line of a
 //           single suggestion and the "didn't catch" lines take the rotating wordings (r32words.ts).
 import type { AgentReply, ConfirmationCard, Dish, OptionCard } from "@newworld/orders/types";
-import type { ConversationState } from "./guard.ts";
+import { bannedAllergens, type ConversationState } from "./guard.ts";
 import { SPICE_WORD, questionReply } from "./answer.ts";
 import { ratingOf } from "./ask.ts";
 import { words20 } from "./ask20.ts";
 import { spokenOf } from "./common23.ts";
 import { mainOf, namesDish } from "./convo.ts";
-import { isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
+import { isNotNow, isThinking, langOf, pickCard31, s31, type Pre31 } from "./r31talk.ts";
 import { parseRequest, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { s24 } from "./state.ts";
 import { word } from "./r32words.ts";
-import { exploreShut, freshAsk, noteShown33, pre33, s33 } from "./r33.ts";
+import { reconfirm } from "./r31money.ts";
+import { checkCard } from "./wishgate.ts";
+import type { Wishes } from "./wishes.ts";
+import { clean20, exploreShut, freshAsk, noteShown33, pre33, s33, screenCards } from "./r33.ts";
+export { clean20 };
 
 // ---------------------------------------------------------------------------
 // State (plain JSON, saved with the conversation)
@@ -79,8 +83,16 @@ export function bareSpice(raw: string): boolean {
 }
 
 /** "tell me about it", "tell me more about the paneer biryani", "describe it", "iske baare mein batao": the target. */
-export function describeAsk(raw: string): { it: true } | { name: string } | undefined {
-  const t = words20(raw).replace(/\b(?:please|pls|plz|zara|thoda)\b/g, " ").replace(/\s+/g, " ").trim();
+export function describeAsk(raw: string): { it: true } | { name: string } | { pos: number } | undefined {
+  const t = clean20(raw).replace(/\b(?:please|pls|plz|zara|thoda)\b/g, " ").replace(/\s+/g, " ").trim();
+  // "tell me about the first one", "pehle wale ke baare mein batao", "what is the second one like": a dish on screen by place.
+  const POS = "(?:the )?(first|second|third|last|1st|2nd|3rd|pehla|pehle|pehli|doosra|doosre|dusra|dusre|doosri|dusri|teesra|teesre|tisra) ?(?:one|dish|wala|wale|wali|vala)?";
+  const pm = new RegExp(`^(?:ok |okay |and )?(?:tell me (?:more )?about ${POS}|describe ${POS}|what (?:is|s) ${POS}(?: like)?|${POS} (?:ke|ki) (?:baare|bare) (?:mein|me) (?:batao|bataiye|bata do)|${POS} kaisa hai|(?:batao|bataiye) ${POS} (?:ke|ki) (?:baare|bare) (?:mein|me))$`).exec(t);
+  if (pm) {
+    const w = pm.slice(1).find(Boolean)!;
+    const pos = /^(?:first|1st|pehla|pehle|pehli)$/.test(w) ? 1 : /^(?:second|2nd|doosra|doosre|dusra|dusre|doosri|dusri)$/.test(w) ? 2 : /^(?:third|3rd|teesra|teesre|tisra)$/.test(w) ? 3 : -1;
+    return { pos };
+  }
   if (/^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:tell me (?:a bit )?more|tell me more about (?:it|this|that|this one|that one)|tell me about (?:it|this|that|this one|that one)|describe (?:it|this|that|this one|that one)|what s it like|what is it like|what is (?:it|this|that)|what s (?:this|that)|(?:iske|uske|is ke|us ke) (?:baare|bare) (?:mein|me) (?:batao|bataiye|bata do)|(?:yeh|ye|woh|wo) kya hai|batao (?:iske|uske) (?:baare|bare) (?:mein|me))$/.test(t)) return { it: true };
   const m = /^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:tell me (?:more )?about|describe|what s the|what is the)\s+(?:the\s+)?(.{3,60}?)(?:\s+like)?$/.exec(t);
   if (m && !/^(?:price|cost|total|bill|time|eta|rating|delivery|menu|restaurant|offer|deal)s?\b/.test(m[1]!) && (m[0].startsWith("tell") || m[0].startsWith("describe") || / like$/.test(t))) return { name: m[1]!.trim() };
@@ -91,22 +103,53 @@ export function describeAsk(raw: string): { it: true } | { name: string } | unde
 
 /** "what else can I try?", "show me other options", "aur kya hai": new options, not a no to the dish on screen. */
 export function whatElse(raw: string): boolean {
-  const t = words20(raw).replace(/\b(?:please|pls|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  const t = clean20(raw).replace(/\b(?:please|pls|then|yaar|bhai|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (/^(?:ok |okay |and )?(?:any|some|koi|kuch)? ?(?:other|another|aur|different|alag|dusra|doosra) (?:options?|ideas?|choices?|types?|kind)(?: (?:hai|hain|do|dikhao|batao|please))?$/.test(t)) return true;
+  if (/^(?:ok |okay |and )?(?:aur|or) kya (?:options?|option hai|options hain|choice hai)(?: hai| hain)?$/.test(t)) return true;
+  if (/^(?:ok |okay |and )?(?:any other option|koi aur option|aur koi option|kuch aur option|what other options? (?:is|are) there|what else (?:is|do you have|have you got) (?:there|available))$/.test(t)) return true;
   return /^(?:(?:ok|okay|so|and|hmm|accha|achha)\s+)?(?:what else(?: (?:can|could|should) i (?:try|have|get|eat|order)| is there| do you have| have you got| you got| is good| can you suggest| would you suggest)?|what other options(?: do i have| are there)?|what are (?:the |my |your )?other options|what are (?:the |my )?options|something more|anything more|any more|any other (?:options|ideas|dishes)|other options|show (?:me )?(?:other|different) (?:options|ones|dishes)|show (?:me )?others|what are my other options|(?:aur|or) kya (?:hai|milega|try karu|try karun|le sakte hain|options hain)|aur kya kya hai|aur options)$/.test(t);
 }
 
 /** The dish in a person's words, from the menu only: what it is, its heat, who it serves. */
-export function describe32(ctx: PlanContext, d: Dish): string {
-  const hi = hiOf(ctx.tools.state);
-  const first = (d.description ?? "").split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/, "").trim() ?? "";
-  const desc = first.length >= 8 ? first.charAt(0).toLowerCase() + first.slice(1) : "";
-  const heat = ["not spicy", "mild", "medium spicy", "spicy", "very spicy"][d.spiceLevel] ?? "medium spicy";
-  const n = d.serves && d.serves > 1 ? d.serves : 1;
-  if (hi) {
-    const h = d.spiceLevel <= 0 ? "teekha nahi hai" : d.spiceLevel === 1 ? "halka teekha hai" : d.spiceLevel === 2 ? "medium teekha hai" : "kaafi teekha hai";
-    return `${desc ? `${cap(desc)}. ` : ""}Yeh ${h}, aur ${n > 1 ? `${n} log kha sakte hain` : "ek ke liye hai"}.`;
-  }
-  return `${desc ? `It's ${desc}. ` : ""}It's ${heat}, and serves ${n > 1 ? n : "one"}.`;
+export function describe32(ctx: PlanContext, d: Dish, room = 2): string {
+  // Part 4 (José's recipe, decision 20): the menu's own description (up to two sentences, never "It's" in front, no
+  // new facts), then one deciding fact, and an allergen heads-up once per dish per chat. At most `room` sentences.
+  const state = ctx.tools.state;
+  const hi = hiOf(state);
+  const v = state as { d34?: Record<string, number>; a34?: string[] };
+  v.d34 ??= {};
+  const seen = (v.d34[d.id] = (v.d34[d.id] ?? 0) + 1);
+  const desc = (d.description ?? "").split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.length >= 8).slice(0, 2).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`));
+  // The deciding fact: a portion (a count, a weight, serves more than one), else the heat of a main, else a rating.
+  const portion = /\((\d+\s*(?:pcs|pc|pieces?|g|gm|kg|ml|inch)[^)]*)\)/i.exec(d.name)?.[1]?.replace(/\bpcs?\b/i, "pieces");
+  const serves = d.serves && d.serves > 1 ? d.serves : 0;
+  const sweetOrDrink = d.course === "dessert" || d.course === "drink";
+  const rated = d.rating !== undefined && (d.ratingCount ?? 0) >= 50;
+  const facts: Array<{ en: string; hi: string }> = [];
+  if (portion || serves) facts.push({ en: portion ? `Comes as ${portion}${serves ? `, serves ${serves}` : ""}` : `Serves ${serves}`, hi: portion ? `${portion} aate hain${serves ? `, ${serves} log kha sakte hain` : ""}` : `${serves} log kha sakte hain` });
+  if (!sweetOrDrink) facts.push({ en: `It's ${["not spicy", "mild", "medium spicy", "spicy", "very spicy"][d.spiceLevel] ?? "medium spicy"}`, hi: `Yeh ${["bilkul teekha nahi", "halka sa teekha", "medium teekha", "kaafi teekha", "bahut teekha"][d.spiceLevel] ?? "medium teekha"} hai` });
+  if (rated) facts.push({ en: `Rated ${d.rating} by ${(d.ratingCount ?? 0).toLocaleString("en-IN")} people`, hi: `${(d.ratingCount ?? 0).toLocaleString("en-IN")} logon ne ${d.rating} rating di` });
+  // A repeat ask uses a different template (the next fact).
+  const fact = facts.length ? facts[(seen - 1) % facts.length]! : undefined;
+  // Allergens: once per dish per chat, when the customer has one of them or it is nuts, peanut, shellfish or egg.
+  const mine = bannedAllergens(ctx.tools.customer, state);
+  const WORD: Record<string, string> = { tree_nut: "nuts", peanut: "peanuts", shellfish: "shellfish", egg: "egg", dairy: "dairy", gluten: "gluten", soy: "soy", sesame: "sesame", fish: "fish", mustard: "mustard" };
+  const told = (v.a34 ??= []).includes(d.id);
+  const warn = told ? [] : (d.allergens ?? []).filter((a) => mine.has(a) || ["tree_nut", "peanut", "shellfish", "egg"].includes(a)).map((a) => WORD[a] ?? a);
+  if (warn.length) v.a34 = [...v.a34, d.id];
+  const andList = (xs: string[], and: string) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} ${and} ${xs.at(-1)}` : xs[0] ?? "");
+  const factSent = fact ? (hi ? fact.hi : fact.en) : "";
+  const warnSent = warn.length ? (hi ? `dhyan dein, isme ${andList(warn, "aur")} hai` : `heads up, it has ${andList(warn, "and")}`) : "";
+  const tail = factSent && warnSent ? `${factSent}; ${warnSent}.` : factSent ? `${factSent}.` : warnSent ? `${warnSent.charAt(0).toUpperCase()}${warnSent.slice(1)}.` : "";
+  // The second ask leads differently ("From the menu: …").
+  let lead = desc.slice();
+  if (seen > 1 && lead.length && !hi) lead[0] = `From the menu: ${lead[0]!.charAt(0).toLowerCase()}${lead[0]!.slice(1)}`;
+  // Hinglish: the menu's own words are quoted as the menu's, one sentence (never translated into new facts).
+  if (hi && lead.length) lead = [`${seen > 1 ? "Menu ke hisaab se" : "Menu mein likha hai"}: ${lead[0]!.charAt(0).toLowerCase()}${lead[0]!.slice(1)}`];
+  const out = [...lead, ...(tail ? [tail] : [])];
+  while (out.length > room && lead.length > 1) { lead = lead.slice(0, 1); out.splice(1, 1); }
+  if (out.length > room && out.length >= 2) out.splice(0, 2, `${out[0]!.replace(/[.]$/, "")}. ${out[1]}`.replace(/\. (?=[A-Za-z])/, "; ").replace(/; ([A-Z])/, (_m, c: string) => `; ${c.toLowerCase()}`));
+  return out.join(" ") || (hi ? "Menu mein iske baare mein zyada nahi likha." : "The menu doesn't say much more about it.");
 }
 
 // ---------------------------------------------------------------------------
@@ -232,7 +275,7 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   const state = tools.state;
   const s = s32(state);
   const turn = turnOf(state);
-  const lang = langOf(said);
+  const lang = langOf((s31(state) as { said34?: string }).said34 ?? said);
   if (lang) s31(state).lang = lang;
   s33(state).fresh = freshAsk(said);
   const hi = hiOf(state);
@@ -241,6 +284,82 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   // Thinking (live bug 2): wait, order nothing, no "say pay". The bill (if any) stays as it is.
   if (isThinking(said)) {
     return { reply: say(word(state, "think", hi), { wait: true, ...(pick ? { highlight: pick.optionId } : {}), suggestions: [] }), keep: true };
+  }
+
+  // Part 3 (brief 3.3): a cancel while an order is being confirmed or its bill is open: said plainly (cancelled,
+  // nothing ordered), no pitch and no question. The confirm and the bill are dropped; nothing was placed.
+  {
+    const m = (state as { m31?: { stage?: string; pending?: unknown; dishes?: unknown } }).m31;
+    const vb = (state as { voice?: { bill?: unknown } }).voice;
+    const open = (m && (m.stage === "confirm" || m.stage === "method") && m.pending) || !!vb?.bill;
+    if (open && cancelAsk(said)) {
+      if (m) { m.stage = undefined; m.pending = undefined; m.dishes = undefined; }
+      if (vb) vb.bill = undefined;
+      (s as { left?: number }).left = turn;
+      return { reply: say(word(state, "cancelled", hi), { suggestions: ["Start again"] }), keep: true };
+    }
+  }
+
+  // Part 4: "no, change it" / "badal do" with nothing being confirmed: one simple question (what to change).
+  {
+    const m = (state as { m31?: { stage?: string } }).m31;
+    const c = clean20(said).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+    if (!(m && (m.stage === "confirm" || m.stage === "method")) && /^(?:(?:no|nahi|nah)\s+)?(?:change it|change that|change this|change|badal do|badlo|ise badlo|isko badlo)$/.test(c)) {
+      return { reply: say(word(state, "changeWhat", hi), { suggestions: ["Something else", "Cheaper"] }), keep: true };
+    }
+  }
+
+  // Part 3 (brief 3.5): not ordering ("I'll skip for now", "rehne do, baad mein", "just browsing"): a warm goodbye, no
+  // question, no dish named, nothing new on screen. An order being confirmed is dropped (nothing was placed).
+  if (isNotNow(said)) {
+    const m = (state as { m31?: { stage?: string; pending?: unknown; dishes?: unknown } }).m31;
+    if (m && m.stage === "confirm") {
+      m.stage = undefined;
+      m.pending = undefined;
+      m.dishes = undefined;
+    }
+    (s as { left?: number }).left = turn;
+    return { reply: say(word(state, "bye", hi), { suggestions: ["Start again"] }), keep: true };
+  }
+
+  // Part 3 (brief 3.3): another item while an order is being confirmed (or its bill is open): from the same kitchen,
+  // and the new total confirmed. The kitchen has none: said so, and the order kept as it was.
+  const add = addAsk(said);
+  if (add) {
+    const m = (state as { m31?: { stage?: string; turn?: number; pending?: { optionId: string; conf: ConfirmationCard } } }).m31;
+    const bill = (state as { v31?: unknown; voice?: { bill?: { conf: ConfirmationCard } } }).voice?.bill;
+    const conf = m?.stage === "confirm" && m.pending ? m.pending.conf : m?.stage === "method" && bill ? bill.conf : undefined;
+    if (conf) {
+      const r = addToOrder(ctx, conf, add, hi);
+      // The kitchen has none: the order stays as it was (said, with one question). Its confirm is asked again before
+      // any yes pays (the money step says the order again on the next yes).
+      if (r) {
+        // The confirm is marked stale (not "just asked"), so the next yes hears the full order again (dish, quantity,
+        // total, address) before it can pay: a yes to "keep it as it is?" is never a yes to the final confirmation.
+        if (!r.confirmation && m && m.stage === "confirm") m.turn = turn - 2;
+        return { reply: r, keep: true };
+      }
+    }
+  }
+
+  // Part 3 (brief 3.3): another address ("send it to my office", "dost ke ghar bhej do", "address office ka kar do").
+  // Delivery goes only to the saved address: said plainly, and offered; nothing new is invented, nothing is ordered.
+  // An order being confirmed stays open (a yes still confirms it, to the saved address).
+  if (otherAddress(said)) {
+    // Part 3: said in Hinglish ("office pe bhej do"): answered in Hinglish, and the chat's language set to it.
+    const hiA = hi || langOf(said) === "hi" || /\b(?:pe|par|pr) (?:bhej\w*|deliver)|\bbhej(?:o|do|na|dena|iye|ni)\b|\bmangwa\w*|\bdost\b/.test(words20(said));
+    if (hiA) s31(state).lang = "hi";
+    const a = (tools.customer as { address?: { label?: string; area?: string } }).address;
+    const label = a?.label?.trim();
+    const own = label ? (/^(?:home|office|work|hostel|flat|pg)$/i.test(label) ? (hiA ? `aapke ${label.toLowerCase() === "home" ? "ghar" : label.toLowerCase()}` : `your ${label.toLowerCase()}`) : label) : "";
+    const where = own ? `${own}${a?.area ? (hiA ? ` (${a.area})` : ` in ${a.area}`) : ""}` : "";
+    const leadOnly = hiA ? `Abhi main sirf saved address pe deliver kar sakta hoon.` : `For now I can only deliver to your saved address.`;
+    const again = reconfirm(ctx, leadOnly);
+    if (again) return { reply: again, keep: true };
+    const text = hiA
+      ? `Abhi main sirf saved address pe deliver kar sakta hoon${where ? `: ${where}` : ""}. Wahin bhej doon?`
+      : `For now I can only deliver to your saved address${where ? `, ${where}` : ""}. Shall I send it there?`;
+    return { reply: say(text, { suggestions: ["Yes", "Cancel"] }), keep: true };
   }
 
   // "Teekha hai kya?" (live bug 1): about the dish on screen, never a new spicy search. Only the bare question (no
@@ -272,7 +391,12 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
   if (da) {
     let card: OptionCard | undefined;
     if ("it" in da) card = pick;
-    else {
+    else if ("pos" in da) {
+      // The dishes on screen, in the order shown (never an older card).
+      const screen = screenCards(state);
+      card = da.pos === -1 ? screen.at(-1) : screen[da.pos - 1];
+      if (!card) return { reply: say(hi ? "Kaunsi dish ke baare mein? Naam bata dijiye." : "Which dish do you mean? Tell me its name.", { suggestions: [] }), keep: true };
+    } else {
       const live = ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.options.has(c.optionId));
       card = live.find((c) => namesDish(da.name, mainOf(tools, c)?.name ?? c.headline));
     }
@@ -300,6 +424,13 @@ export function pre32(ctx: PlanContext, said: string, o: Pre32Opts): Pre31 | und
     if (k) return { rewrite: k.search };
   }
 
+  // Part 2 (brief 2.1): "something else?" with no dishes shown yet (only a question or kinds of food so far) is an
+  // open ask: other kinds of food, never dishes. With dishes on screen it keeps its old meaning (round 32).
+  const elseOpen = /^(?:ok |okay |and )?(?:something else|anything else|kuch aur|aur kuch|kuch aur batao|aur kuch batao|something different|kuch alag)$/.test(clean20(said).replace(/\b(?:please|pls|then|yaar|bhai|ji|maybe)\b/g, " ").replace(/\s+/g, " ").trim());
+  if (elseOpen && !(state.lastOptionIds ?? []).length && !((state.lastCards ?? []) as OptionCard[]).length) {
+    const r = exploreReply(ctx, s.explore?.meal ?? mealNow(o.now), { fresh: true });
+    if (r) return { reply: r };
+  }
   // New options: "what else can I try?".
   if (whatElse(said)) {
     // Still exploring (kinds offered, no dishes yet): other kinds.
@@ -365,7 +496,7 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
       const close = word(state, "after", hi);
       const name = shortName(d.name);
       const head = hi ? `${name}, ${card.restaurant.name} se.` : `The ${name} from ${card.restaurant.name}.`;
-      const text = `${head} ${describe32(ctx, d)} ${close}`;
+      const text = `${head} ${describe32(ctx, d, 1)} ${close}`;
       r = { ...r, text, spoken: spokenOf(text), options: [card], pick: card.optionId, runnerUps: [], ...(r.offer ? { offer: { ...r.offer, optionId: card.optionId, question: close } } : {}), suggestions: ["Order this", "Something else"] };
       state.lastOptionIds = [card.optionId];
     }
@@ -374,9 +505,13 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
   // Over the budget: said once per dish.
   const ids = r.confirm ? (((r as { confirmation?: ConfirmationCard }).confirmation?.lines ?? []).map((l) => l.dishId)) : [];
   const card = r.confirm ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === r.confirm!.optionId) : (r.options?.find((c) => c.optionId === (r.closest ?? r.pick)) ?? undefined);
-  const key = keyOf(ids.length ? ids : (card?.dishes ?? []).map((x) => x.dishId));
+  let key = keyOf(ids.length ? ids : (card?.dishes ?? []).map((x) => x.dishId));
   if (key && (OVER_TEXT.test(r.text) || OVER_HI.test(r.text))) {
     s.overSaid ??= [];
+    // The amount over and the budget are part of what was said: a new quantity, an added item or a changed budget
+    // that moves the over amount says the new one once (only the same warning again is left out).
+    const amt = (/₹([\d,]+) (?:over|above) (?:your|the) ₹([\d,]+)/.exec(r.text) ?? /aapke ₹([\d,]+) se ₹([\d,]+)/.exec(r.text) ?? []).slice(1).map((x) => x.replace(/,+$/, "").replace(/,/g, "")).sort().join("/");
+    key = `${key}@${amt}`;
     // Only the confirm leaves out a warning already said: a card over the budget always says so (the fuzz guard).
     if (s.overSaid.includes(key) && r.confirm) {
       const strip = (x: string) => x.replace(OVER_TEXT, "").replace(OVER_HI, "");
@@ -386,7 +521,7 @@ export function post32(ctx: PlanContext, reply: AgentReply, o: { said: string })
   }
 
   // "Didn't catch" lines: say what was caught (if anything) and ask one simple question.
-  if (/^(?:I missed the dish\. Which one was it\?|Sorry, I didn't catch that\.?.*|Dish ka naam sunai nahi diya\. Kaunsi thi\?)$/.test(r.text) && !r.options?.length) {
+  if (/^(?:I missed the dish\. Which one was it\?|Sorry, I didn't catch that\.?(?![^?]*, or ).*|Dish ka naam sunai nahi diya\. Kaunsi thi\?)$/.test(r.text) && !r.options?.length) {
     const text = word(state, "confused", hi);
     r = { ...r, text, spoken: spokenOf(text) };
   } else {
@@ -442,12 +577,18 @@ function suggestLead(ctx: PlanContext, r: AgentReply): AgentReply {
   const card = r.options.find((c) => c.optionId === r.pick);
   // One dish, one portion: a combo or "for 2" keeps its own words (the line names one dish).
   if (!card || card.dishes.length !== 1 || card.dishes[0]!.qty !== 1 || /over your|under the others|No |closest/.test(r.text)) return r;
-  const m = LEAD.exec(r.text);
+  // A kitchen name with a full stop in it ("Mumbai Vada Pav Co.") must not end the lead early (that left
+  // ", at the heat you asked for." behind as a sentence starting with a comma): matched with the stop masked.
+  const place = card.restaurant.name;
+  const masked = place.includes(".") ? r.text.split(place).join(place.replace(/\./g, "\u2024")) : r.text;
+  const m = LEAD.exec(masked);
   const d = mainOf(ctx.tools, card);
   if (!m || !d || !namesDish(m[1]!, d.name)) return r;
+  // A lead with its own reason (", their top seller", ", at the heat you asked for") keeps its words.
+  if (/^[^,:]*\bfrom\s+[^,:]+[,:]/.test(m[0].replace(/\s+It's ₹[\d,]+ in total\.\s*$/, "")) && place.includes(".") && !hiOf(ctx.tools.state)) return r;
   const line = suggestLine(ctx, card);
   // The new line says the total: a later "It's ₹N in total." is not said twice.
-  let rest = r.text.slice(m[0].length).replace(/\s*It's ₹[\d,]+ in total\.\s*/g, " ").trim();
+  let rest = masked.slice(m[0].length).split("\u2024").join(".").replace(/\s*It's ₹[\d,]+ in total\.\s*/g, " ").trim();
   // One question a reply: a wording that asks ("How about the X?") takes the place of the closing question.
   if (/\?/.test(line)) rest = rest.replace(/\s*[^.?!]*\?\s*$/, "");
   const text = `${line} ${rest}`.trim();
@@ -469,4 +610,87 @@ function noUnsaidTaste(ctx: PlanContext, r: AgentReply): AgentReply {
   const changed = text !== r.text || options?.some((c, i) => c !== r.options![i]);
   if (!changed) return r;
   return { ...r, text, ...(r.spoken ? { spoken: clean(r.spoken) } : {}), ...(options ? { options } : {}) };
+}
+
+/** "send it to my office", "dost ke ghar bhej do", "office pe bhej do", "address office ka kar do", "deliver to another address". */
+export function otherAddress(raw: string): boolean {
+  const t = clean20(raw);
+  const place = /\b(?:office|work|workplace|college|hostel|gym|friend s|friends|friend|dost|dost ke|parents|mummy ke|papa ke|sister s|brother s|in laws|other address|another address|different address|new address|alag address|dusre address|doosre address|naye address)\b/;
+  const send = /\b(?:send|deliver|ship|bhej|bhejo|bhejna|bhej do|bhijwa|pahuncha|pahucha|address|drop|le jao|pe|par)\b/;
+  if (!place.test(t) || !send.test(t)) return false;
+  // A question about the food or an office lunch search ("lunch for my office team") is not an address.
+  if (/\b(?:team|colleagues|party|people|log)\b/.test(t)) return false;
+  return true;
+}
+
+type AddAsk = { course?: "dessert" | "drink" | "side"; name?: string; label: string; cold?: boolean };
+/** "can you add a dessert too?", "add a side as well", "ek dessert bhi", "add a coke", "kuch meetha bhi add kar do". */
+export function addAsk(raw: string): AddAsk | undefined {
+  const t = clean20(raw).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+  if (!/\b(?:add|also|too|as well|bhi|saath mein|sath mein|saath me|sath me|plus|extra|along with|daal do|dal do|one more|ek aur)\b/.test(t) && !/^(?:and|aur|plus) (?:a|an|one|ek|some)\b/.test(t)) return undefined;
+  if (/\b(?:instead|remove|hatao|hata do|without|cancel|nahi|not|no|mat)\b/.test(t)) return undefined;
+  if (/\b(?:person|people|log|logon|friend|guest)\b/.test(t)) return undefined;
+  if (/\b(?:dessert|desserts|sweet|sweets|meetha|mitha|mithai|sweet dish)\b/.test(t)) return { course: "dessert", label: "dessert" };
+  if (/\b(?:cold drink|cold drinks|soft drink|drink|drinks|beverage|thanda)\b/.test(t)) return { course: "drink", label: /\b(?:cold|soft|thanda)\b/.test(t) ? "cold drink" : "drink", ...(/\b(?:cold|soft|thanda)\b/.test(t) ? { cold: true } : {}) };
+  if (/\b(?:side|sides|side dish)\b/.test(t)) return { course: "side", label: "side" };
+  const m = /\b(coke|pepsi|sprite|fanta|thums up|limca|juice|lassi|chaas|buttermilk|chai|tea|coffee|soda|lemonade|nimbu pani|water|raita|papad|fries|salad|naan|roti|paratha|kulcha|gulab jamun|rasmalai|kheer|halwa|brownie|ice cream|kulfi|rasgulla|jalebi|phirni)\b/.exec(t);
+  if (m) return { name: m[1]!, label: m[1]! };
+  return undefined;
+}
+
+const COURSE_OK: Record<string, string[]> = { dessert: ["dessert"], drink: ["drink"], side: ["side", "bread"] };
+/** The add-on from the kitchen of the order in progress, quoted with the order (a new bill to confirm), or the honest none. */
+function addToOrder(ctx: PlanContext, conf: ConfirmationCard, add: AddAsk, hi: boolean): AgentReply | undefined {
+  const { tools } = ctx;
+  const rid = conf.restaurant.id;
+  const menu = tools.safeKitchenMenu(rid) ?? [];
+  const w = (tools.state as { s24?: { wishes?: { avoid?: Array<{ word: string }> } } }).s24?.wishes;
+  const avoid = (w?.avoid ?? []).map((a) => a.word.toLowerCase());
+  const inOrder = new Set(conf.lines.map((l) => l.dishId));
+  const name = add.name ? new RegExp(`\\b${add.name.replace(/\s+/g, "\\s*")}`, "i") : undefined;
+  const fits = menu
+    .map((h) => h.dish)
+    .filter((d) => d.available !== false && !inOrder.has(d.id))
+    .filter((d) => (add.course ? COURSE_OK[add.course]!.includes(d.course) : true) && (!name || name.test(d.name)))
+    .filter((d) => !add.cold || !/\b(?:chai|tea|coffee|kadha|kahwa|soup|hot)\b/i.test(d.name))
+    .filter((d) => {
+      // Never an add-on that breaks a hard wish of this chat (diet, vegan, Jain, an allergy, a "no X").
+      const wl = (tools.state as { s24?: { wishes?: Wishes } }).s24?.wishes;
+      if (!wl) return true;
+      const fake = { optionId: "add34", headline: d.name, restaurant: conf.restaurant, dishes: [{ dishId: d.id, qty: 1, name: d.name }], bill: conf.bill } as unknown as OptionCard;
+      return !checkCard(ctx, wl, fake).fails.some((k) => ["diet", "vegan", "jain", "allergens"].includes(k) || k.startsWith("avoid:"));
+    })
+    .filter((d) => !avoid.some((a) => new RegExp(`\\b${a}`, "i").test(`${d.name} ${d.description ?? ""}`)));
+  const kitchen = conf.restaurant.name;
+  // The kitchen sells the kind, but none keeps the wishes said: said that way (never "doesn't have" when it does).
+  const sells = menu.some((h) => (add.course ? COURSE_OK[add.course]!.includes(h.dish.course) : true) && (!name || name.test(h.dish.name)));
+  const keepLine = () => {
+    const what = conf.lines.map((l) => `${l.qty} × ${l.name}`).join(" + ");
+    const total = `₹${Math.round(conf.bill.grandTotalPaise / 100).toLocaleString("en-IN")}`;
+    const an = /^[aeiou]/i.test(add.label) ? "an" : "a";
+    const text = hi
+      ? `${kitchen} mein ${sells ? `aapki pasand ke hisaab se koi ${add.label}` : add.label} nahi hai. Order waise hi rakhoon, ${what}, ${total}?`
+      : `${kitchen} doesn't have ${an} ${add.label}${sells ? " that fits what you asked for" : ""}. Shall I keep the order as it is, ${what} for ${total}?`;
+    return { text, spoken: spokenOf(text), suggestions: ["Yes", "Cancel"] } as AgentReply;
+  };
+  if (!fits.length) return keepLine();
+  const rating = (d: Dish) => ((d as { rating?: number }).rating ?? 0) + Math.min(((d as { ordersThisWeek?: number }).ordersThisWeek ?? 0) / 1000, 0.5);
+  const pickD = [...fits].sort((a, b) => rating(b) - rating(a))[0]!;
+  try {
+    const lines = [...conf.lines.map((l) => ({ dishId: l.dishId, qty: l.qty })), { dishId: pickD.id, qty: 1 }];
+    const q = tools.quote(tools.buildCart(rid, lines).id);
+    const next = tools.placeOrder(q.id);
+    const short = pickD.name.replace(/\s*\([^)]*\)\s*$/, "");
+    // money31 turns this bill into the confirm sentence (new total, address); the note before "Done." leads it.
+    return { text: hi ? `${short} add kar diya. Done.` : `Added ${short}. Done.`, confirmation: next } as AgentReply;
+  } catch {
+    return keepLine();
+  }
+}
+
+/** "actually cancel", "cancel it", "cancel the order", "cancel kar do", "order mat karo", "don't place it". Never "don't cancel". */
+export function cancelAsk(raw: string): boolean {
+  const t = clean20(raw).replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+  if (/\b(?:don t|dont|do not|not|mat|na) cancel\b|\bcancel (?:mat|nahi|na)\b/.test(t)) return false;
+  return /\b(?:cancel|cancel it|cancel karo|cancel kar do|cancel kardo|scrap it|scratch that order)\b/.test(t) || /\b(?:don t|dont|do not) (?:place|order|send) it\b|\border mat (?:karo|karna|kijiye)\b|\bmat (?:bhejo|mangwao|mangao)\b/.test(t);
 }

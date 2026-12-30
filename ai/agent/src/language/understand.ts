@@ -27,6 +27,8 @@ export interface LanguageContext {
   matcher?: FuzzyMatcher;
   /** Dish names the customer can order, for "masala dosa x3 and 1 filter coffee". */
   dishNames?: string[];
+  /** Every word on the menus in range ("bbq", "tandoori"), for "the bbq one" (round 35: per context, never global). */
+  menuWords?: ReadonlySet<string>;
 }
 
 export const ALLERGEN_WORDS: Array<[RegExp, Allergen[]]> = [
@@ -179,6 +181,11 @@ function negatedFood(t: string, lang: LanguageContext, words = ""): string[] {
     let skipped = 0;
     while (j < toks.length) {
       const w = toks[j]!;
+      // Round 35: "no indo-chinese" refuses the cuisine (chinese covers indo-chinese), never a food called "indo".
+      if (w === "indo" && toks[j + 1] === "chinese") {
+        j++;
+        continue;
+      }
       const two = `${w} ${toks[j + 1] ?? ""}`;
       // Round 28: "no dal makhani" refuses that dish, not every dal. Only when the second word is not a food of its own.
       if (toks[j + 1] && FOOD_ALIASES[w] && !FOOD_ALIASES[toks[j + 1]!] && menuPairs(lang).has(two)) {
@@ -676,7 +683,8 @@ export function understand(raw: string, profileSpice: SpiceLevel, lang: Language
   // A leading quantity is a head count: "ek biryani", "2 dosa".
   if (!out.people && !out.exact) {
     const q = t.match(/(?:^| )(\d{1,2}) (?:x )?([a-z]+(?: [a-z]+)?)/);
-    if (q && Number(q[1]) <= 12 && foodWordsIn(q[2]!, lang).length && !SIDE_RE.test(q[2]!) && !SIDE_RE.test(q[2]!.split(" ")[1] ?? "")) out.people = Number(q[1]);
+    // Round 35: "4 plates", "2 portions" count servings, never people (a dish called "Idli Vada Plate" makes "plate" a menu word).
+    if (q && Number(q[1]) <= 12 && !/^(?:plates?|portions?|servings?|pieces?|pcs|packs?)\b/.test(q[2]!) && foodWordsIn(q[2]!, lang).length && !SIDE_RE.test(q[2]!) && !SIDE_RE.test(q[2]!.split(" ")[1] ?? "")) out.people = Number(q[1]);
   }
 
   // "make it bigger", "thoda bada karo", "add more": grows the last order (rules.ts); with no order yet, we ask.

@@ -26,7 +26,8 @@ for (const mode of ["rules", "claude"] as const) {
     const r = await say("cus_veg", "dinner for one");
     assert.ok(r.reply.options?.length);
     assert.match(r.reply.filtered ?? "", /^Left out .*peanuts\.$/);
-    assert.ok(r.reply.text.includes(r.reply.filtered!), "the line is in the reply text");
+    // Part 4 (cuts): the saved-allergy note is folded into the pick ("…, nothing with peanuts").
+    assert.ok(r.reply.text.includes(r.reply.filtered!) || /nothing with [a-z ,]*peanuts|peanuts[a-z ]* wala kuch nahi/.test(r.reply.text), "the line is in the reply text");
     if (mode === "claude") assert.equal(logs.at(-1)!.engine, "claude");
   });
 

@@ -6,7 +6,9 @@
 // bill; nothing here confirms or pays. Every edit is re-carted and re-quoted through the guarded
 // tools, so diet, allergens and "totals only from quotes" hold exactly as for a new search.
 // Free, deterministic, offline: the same in rules mode, the Claude hybrid and the browser build.
-import { isAffirm } from "./state.ts";
+import { isAffirm, s24 } from "./state.ts";
+import { r20 } from "./r20.ts";
+import { talk } from "./page.ts";
 import type { AgentReply, Course, DishHit, OptionCard, Quote, TasteEditSignal } from "@newworld/orders/types";
 import { effectiveDiet, rupees, formatEta, spendPaise, type GuardedTools } from "./guard.ts";
 import { canonicalise } from "./language/understand.ts";
@@ -14,6 +16,9 @@ import { NONVEG_WORDS, SIDE_WORDS, SWEET_WORDS } from "./language/lexicon.ts";
 import { collectHits, headlineFor, parseRequest, priceAllIn, replyForRequest, type ParsedRequest, type PlanContext } from "./rules.ts";
 import { annotateWhy, cardFacts, spiceSpan, SPICE_WORDS } from "./why.ts";
 import { BREADS_PER_PERSON, breadQty as tableBreadQty } from "./portion.ts";
+import { addOnPair } from "./wishgate.ts";
+import { voice } from "./voice.ts";
+import { emptyWishes, type Wishes } from "./wishes.ts";
 
 type Line = { dishId: string; qty: number };
 interface Shown {
@@ -164,7 +169,9 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
       st.lastRequest = pending.kind === "alt" ? { ...req, kind: req.kind === "usual" ? req.kind : "order" } : { ...req, kind: req.kind === "usual" ? req.kind : "order", people: pending.people, budgetPaise: undefined, budgetInWords: undefined };
       st.lastOptionIds = [card.optionId];
       annotateWhy(tools, [card], { people: pending.people, spice: req.spice });
-      return { reply: { text: `Here it is: ${rupees(card.bill.grandTotalPaise)} all in. Tap to order.`, options: [card], suggestions: ["Cheaper", "Add a drink", "Something else"] } };
+      // Part 4 (and 3.9): the total always comes with what it is for.
+      const what = card.dishes.map((d) => `${d.qty > 1 ? `${d.qty} × ` : ""}${d.name}`).join(" + ");
+      return { reply: { text: `Here it is: ${what}, ${rupees(card.bill.grandTotalPaise)} all in. Tap to order.`, options: [card], suggestions: ["Cheaper", "Add a drink", "Something else"] } };
     }
   }
   // Round 28 (Steve, live): "spicy wala nahi" to an offer that is already mild: say so, and the offer stands.
@@ -200,6 +207,21 @@ export function editReply(ctx: PlanContext, text: string): EditResult | undefine
  * Applies one edit to the cards on screen (round 9: the tweak chips call this directly, with no text
  * parse). Undefined when no cards are shown.
  */
+/** The order in progress (confirm asked, or bill open), as a card with its exact dishes and quantities, freshly quoted. */
+function orderCardOf(tools: GuardedTools): OptionCard | undefined {
+  const st = tools.state as { m31?: { stage?: string; pending?: { conf?: { restaurant: { id: string }; lines: Array<{ dishId: string; qty: number }> } } } };
+  const conf = (st.m31?.stage ? st.m31.pending?.conf : undefined) ?? voice(tools.state).bill?.conf;
+  if (!conf?.lines?.length) return undefined;
+  try {
+    const q = tools.quote(tools.buildCart(conf.restaurant.id, conf.lines.map((l) => ({ dishId: l.dishId, qty: l.qty }))).id);
+    const card = tools.hydrateOption(q.id, headlineFor({ lines: q.lines }, 1), "");
+    tools.state.lastCards = [...((tools.state.lastCards ?? []) as OptionCard[]), card];
+    return card;
+  } catch {
+    return undefined;
+  }
+}
+
 export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined {
   const { tools } = ctx;
   const st = tools.state;
@@ -298,10 +320,45 @@ export function applyEdit(ctx: PlanContext, edit: Edit): EditResult | undefined 
         void again;
         st.lastOptionIds = keep.ids;
         st.lastRequest = keep.req;
+        // Overnight (Liang): before "no kitchen has both", every open kitchen in range: the same kind of food that
+        // keeps the whole wish list, plus the add-on, quoted as one card.
+        {
+          const heroMain = all[0]!.quote.lines.map((l) => tools.dish(l.dishId)).find((d) => d && !SIDE.includes(d.course));
+          const w = (st as { s24?: { wishes?: Wishes } }).s24?.wishes ?? emptyWishes();
+          // An order already confirmed or billed keeps its dish (never swapped for another kitchen's main).
+          const inProgress = !!orderCardOf(tools);
+          const sameMain = inProgress ? heroMain?.name.replace(/\s*\([^)]*\)\s*$/, "").toLowerCase() : undefined;
+          const pair = addOnPair(ctx, w, heroRid, isDrink ? "drink" : "dessert", heroMain?.kind, sameMain);
+          if (pair) {
+            const c = pair.card;
+            const names = c.dishes.map((d) => d.name.replace(/\s*\([^)]*\)/g, ""));
+            const both = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+            const w0 = (st as { s24?: { wishes?: Wishes } }).s24?.wishes;
+            const over = pair.overPaise > 0 && w0?.budget?.maxPaise ? `, ${rupees(pair.overPaise)} over your ${rupees(w0.budget.maxPaise)}` : "";
+            st.lastOptionIds = [c.optionId];
+            st.pending = undefined;
+            return { ...first!, reply: { options: [c], ...(pair.overPaise > 0 ? { closest: c.optionId } : {}), text: `${heroName} has no ${kinds}. ${c.restaurant.name} has the ${both}, ${rupees(c.bill.grandTotalPaise)} in total${over}. Want both from there?`, suggestions: ["Order this", "Something else"] } };
+          }
+        }
         // No kitchen near you has both: say so, and the first dish stays on offer (a yes still bills it).
         const hero = all[0]!;
+        const ordered = orderCardOf(tools);
         const heroCard = (tools.state as { lastCards?: OptionCard[] }).lastCards?.find((c) => c.quoteId === hero.quote.id);
         const main = hero.quote.lines.find((l) => !SIDE.includes(tools.dish(l.dishId)?.course as never))?.name ?? hero.quote.lines[0]!.name;
+        // With an order in progress the order stays exactly as confirmed (dish, quantity, kitchen); other kitchens'
+        // pairs would change the dish, so no claim about them. A yes goes on with that same order.
+        if (ordered) {
+          st.pending = undefined;
+          // The customer's own order: a limit it misses (they sized it) is said; a yes brings its confirm sentence back.
+          const w1 = (st as { s24?: { wishes?: Wishes } }).s24?.wishes;
+          const spent = spendPaise(st, ordered.bill);
+          const over = w1?.budget?.maxPaise !== undefined && spent > w1.budget.maxPaise ? `, ${rupees(spent - w1.budget.maxPaise)} over your ${rupees(w1.budget.maxPaise)}` : "";
+          const q = `Shall I place it?`;
+          r20(st).billOffer = { optionId: ordered.optionId, turn: talk(st).turns ?? 0 };
+          (s24(st) as { offer?: unknown }).offer = { kind: "bill", optionId: ordered.optionId, turn: (s24(st) as { turn?: number }).turn ?? 0 };
+          st.lastOptionIds = [ordered.optionId];
+          return { ...first!, reply: { text: `${tools.restaurantName(ordered.restaurant.id)} has no ${kinds}, so your order stays as it is, ${rupees(ordered.bill.grandTotalPaise)} in total${over}. ${q}`, options: [ordered], pick: ordered.optionId, onePick: true, offer: { kind: "bill", optionId: ordered.optionId, question: q }, suggestions: ["Yes", "Something else"] } as AgentReply };
+        }
         return {
           ...first!,
           reply: {
@@ -380,7 +437,8 @@ function showEdited(
     const over = Math.ceil((spendPaise(tools.state, c.bill) - budget!) / 100) * 100;
     return {
       reply: {
-        text: `${note}That comes to ${priceAllIn(c.bill)}, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
+        // Part 3 follow-up (9): the total always comes with the dishes it is for.
+        text: `${note}${q.lines.length ? `With ${q.lines.map((l) => `${l.qty > 1 ? `${l.qty} × ` : ""}${l.name}`).join(" and ")}, that` : "That"} comes to ${priceAllIn(c.bill)}, ${rupees(over)} over your ${rupees(budget!)}. Want it anyway?`,
         suggestions: ["Yes, show it", "No, keep it"],
       },
     };
@@ -404,16 +462,20 @@ function findItem(what: string, rm: DishHit[]): { hit?: DishHit; alt?: DishHit }
   const w = what.replace(/^(?:a|an|the|some|one|ek)\s+/, "").replace(/s$/, "");
   const byPrice = (xs: DishHit[]) => [...xs].sort((a, b) => a.dish.pricePaise - b.dish.pricePaise);
   const drinks = byPrice(rm.filter((h) => h.dish.course === "drink"));
+  // Steve (Part 3 follow-up 1): a coke or a cold drink is never swapped for a hot one (chai, coffee, kadha, soup).
+  const HOT = /\b(?:chai|tea|coffee|kadha|kahwa|kahwah|soup|hot|filter kaapi|kaapi|badam milk)\b/i;
+  const coldDrinks = drinks.filter((h) => !HOT.test(h.dish.name));
   const desserts = byPrice(rm.filter((h) => h.dish.course === "dessert"));
   const breads = byPrice(rm.filter((h) => h.dish.course === "bread"));
   const name = (h: DishHit) => h.dish.name.toLowerCase();
   if (/^(?:drink|cold drink|beverage|something to drink|thanda|soft drink)$/.test(w)) {
     // Whole words: "chocolate" has "cola" in it (a protein shake was added for "a coke").
-    return { hit: drinks.find((h) => /\b(?:cola|coke|pepsi|soda|lime)\b/.test(name(h))) ?? drinks[0] };
+    const pool = /^(?:cold drink|thanda|soft drink)$/.test(w) ? coldDrinks : drinks;
+    return { hit: pool.find((h) => /\b(?:cola|coke|pepsi|soda|lime)\b/.test(name(h))) ?? pool[0] };
   }
   if (/^(?:coke|cola|coca cola|pepsi|thums up|thumbs up|soda)$/.test(w)) {
     const hit = drinks.find((h) => (/coke|cola/.test(w) ? /\b(?:cola|coke)\b/ : /\b(?:pepsi|thums|soda)\b/).test(name(h))) ?? drinks.find((h) => /\b(?:cola|coke|pepsi|thums)\b/.test(name(h)));
-    return hit ? { hit } : { alt: drinks[0] };
+    return hit ? { hit } : { alt: coldDrinks[0] };
   }
   if (/^(?:dessert|sweet|meetha|mithai|something sweet|sweet dish)$/.test(w)) return { hit: desserts[0] };
   if (/^(?:bread|roti|naan|paratha|kulcha|chapati|chapathi)$/.test(w)) {

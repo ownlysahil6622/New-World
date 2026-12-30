@@ -105,21 +105,37 @@ export function isLightSide(d: LightDish): boolean {
 }
 
 /**
- * Why a light dish is light, from what the checks proved: its form when the name says it ("a soup", "steamed",
- * "grilled, not fried"), else "one portion, nothing fried". Never calories in copy (decision 0006): printed kcal is
- * a filter signal only.
+ * Why a light dish is light, in a few words, from what the menu states (round 35, decision 21): the form only when
+ * the name says it ("steamed", "a soup"), else "one portion". Never "not fried" or "no butter" (inferred from words
+ * missing in the description) and never calories in copy (decision 0006).
  */
 export function lightWhy(d: LightDish): string {
-  return lightForm(d) ?? "one portion, nothing fried";
+  return menuFacts(d)[0] ?? "one portion";
+}
+
+/** What the menu itself states that bears on "light": the named form, the portion, its own light or healthy tag. */
+function menuFacts(d: LightDish): string[] {
+  const facts: string[] = [];
+  const named = LIGHT_FORM.find(([re]) => re.test(d.name));
+  const word = named ? (named[0].exec(d.name)?.[0] ?? "") : "";
+  if (word && /^(?:steamed|grilled|tandoori|chargrilled)$/i.test(word)) facts.push(word.toLowerCase());
+  else if (named && /^a (?:salad|soup|sandwich|bowl)$/.test(named[1])) facts.push(named[1]);
+  if (d.portion && !/\bserves\s*[2-9]|\b[2-9]\s*portions\b/i.test(d.portion)) facts.push(`one portion (${d.portion})`);
+  else if (d.serves === 1) facts.push("one portion");
+  if (d.tags.includes("light")) facts.push("tagged light on the menu");
+  else if (d.tags.includes("healthy")) facts.push("tagged healthy on the menu");
+  return facts;
 }
 
 /**
- * The line a light list says once, true of every card by construction (the planner kept only isLight mains):
- * "Why light: it's steamed; all 3 are one portion, nothing deep-fried, no butter, cream or cheese."
+ * Round 35 (decision 21): why a light pick is light, from what the menu itself states, never from words missing in
+ * the description ("nothing deep-fried, no butter" was inferred, so it is gone). Facts: the portion note or the
+ * serves field ("one portion"), the menu's own light or healthy tag, and the form only when the dish's name says it.
+ * Said only on "Why this?" or a why question, never on the default list reply. Empty when the menu states nothing.
  */
-export function lightLine(hero: LightDish | undefined, cards: number): string {
-  const form = hero ? lightForm(hero) : undefined;
-  const it = form ? `it's ${form}; ` : "";
-  const all = cards > 1 ? `all ${cards} are one portion` : "one portion";
-  return `Why light: ${it}${all}, nothing deep-fried, no butter, cream or cheese.`;
+export function lightLine(hero: LightDish | undefined): string {
+  const facts = hero ? menuFacts(hero) : [];
+  if (!facts.length) return "";
+  const join = facts.length === 1 ? facts[0]! : `${facts.slice(0, -1).join(", ")} and ${facts[facts.length - 1]}`;
+  return `Why light: ${join}.`;
 }

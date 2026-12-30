@@ -2,6 +2,11 @@
 // Pure functions, no network, safe in the browser. See lexicon.ts for the data.
 import { DEVANAGARI_WORDS, DO_IS_TWO_BEFORE, NUMBER_WORDS, PHRASES, SOUND_ALIKES, SPELLINGS } from "./lexicon.ts";
 
+/** After the number "do": a quantity frame ("kar do", "chahiye", "plate", "wale", "aur"). */
+const DO_QTY_NEXT = /^(?:kar|karo|kardo|krdo|kariye|kijiye|chahiye|chahiyen|chaiye|de|dedo|dena|dijiye|wala|wale|wali|vale|aur|more|portion|portions|plate|plates|order|mangwa\w*|bhej\w*|piece|pieces|pcs|packet|box|boxes|glass|bottle|bottles)$/;
+/** Before the verb "do": a verb stem ("kar do", "de do", "bata do", "dikha do"). */
+const DO_VERB_BEFORE = /^(?:kar|de|bata|dikha|bhej|mangwa|la|rakh|hata|chhod|laga|bana|daal|dal|jod|badal|kardo|le|samjha|sun|bol|likh|chala|pakka|confirm|book|place|order|cancel|band|khatam|pay)$/;
+
 // ---------------------------------------------------------------------------
 // Devanagari -> Roman
 // ---------------------------------------------------------------------------
@@ -126,6 +131,9 @@ function normaliseUncached(raw: string): string {
     if (HINDI_NUMBERS[w] !== undefined) return String(HINDI_NUMBERS[w]);
     if (ENGLISH_NUMBERS[w] !== undefined) return String(ENGLISH_NUMBERS[w]);
     if (w === "do" && (DO_IS_TWO_BEFORE.includes(words[i + 1] ?? "") || words[i - 1] === "hum")) return "2";
+    // Round 35: "do kar do", "do chahiye", "do wale", "do aur" are 2, as "2 kar do" is. Never the verb "do" after a
+    // verb stem ("kar do", "de do", "bata do") or the English "do it".
+    if (w === "do" && DO_QTY_NEXT.test(words[i + 1] ?? "") && !DO_VERB_BEFORE.test(words[i - 1] ?? "")) return "2";
     return w;
   });
   t = ` ${words.join(" ")} `;

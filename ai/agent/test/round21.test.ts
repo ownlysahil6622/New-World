@@ -73,11 +73,11 @@ test("light.ts: light forms by name count even untagged; stir-fried is not fried
 
 test("light.ts: the reason says only what the checks proved, never calories", () => {
   assert.equal(lightWhy(dish({ name: "Veg Steamed Momos" })), "steamed");
-  assert.equal(lightWhy(dish({ name: "Dal Khichdi" })), "soft and simple");
-  assert.equal(lightWhy(dish({ name: "Chilli Tofu", description: "x. 400 kcal" })), "one portion, nothing fried");
-  assert.equal(lightLine(dish({ name: "Tomato Soup" }), 3), "Why light: it's a soup; all 3 are one portion, nothing deep-fried, no butter, cream or cheese.");
-  assert.equal(lightLine(dish({ name: "Chilli Tofu" }), 1), "Why light: one portion, nothing deep-fried, no butter, cream or cheese.");
-  assert.doesNotMatch(lightLine(dish({ name: "Kale Salad", description: "Kale. 300 kcal." }), 2), /kcal|calori/i);
+  assert.equal(lightWhy(dish({ name: "Dal Khichdi" })), "one portion");
+  assert.equal(lightWhy(dish({ name: "Chilli Tofu", description: "x. 400 kcal" })), "one portion");
+  assert.equal(lightLine(dish({ name: "Tomato Soup" })), "Why light: a soup and one portion.");
+  assert.equal(lightLine(dish({ name: "Chilli Tofu" })), "Why light: one portion.");
+  assert.doesNotMatch(lightLine(dish({ name: "Kale Salad", description: "Kale. 300 kcal." })), /kcal|calori/i);
 });
 
 test("light.ts on the seed: no biryani, pizza, thali or garlic bread is ever light; plenty is", () => {
@@ -106,11 +106,9 @@ for (const cus of ["cus_demo", "cus_demo2"]) {
         for (const d of mains(c)) assert.ok(isLight(d), `${cus} ${words}: ${d.name} (${heavyWord(d) ?? d.course})`);
         for (const d of dishes(c).filter((x) => SIDE.has(x.course))) assert.ok(isLightSide(d), `${cus} ${words}: side ${d.name}`);
       }
-      assert.match(r.text, /Why light: /, words);
+      // Round 35 (decision 21): the light reason is said only on "Why this?", from menu facts, never on the list.
+      assert.doesNotMatch(r.text, /Why light: |deep-fried|no butter/, words);
       assert.doesNotMatch(r.text, /These are light\.|kcal|calori/i, words);
-      const hero = mains(r.options![0]!)[0]!;
-      const form = lightForm(hero);
-      if (form) assert.match(r.text, new RegExp(`it's ${form}`), `${words}: ${hero.name}`);
       const more = await say("Show 3 more");
       for (const c of more.options ?? []) for (const d of mains(c)) assert.ok(isLight(d), `${cus} ${words} more: ${d.name}`);
     }

@@ -4,6 +4,12 @@
 // recogniser may use its vendor's service; that is the browser's, not ours).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { endOfTurnMs } from "./turnend";
+import { fillerOnly, isEcho } from "./echo.ts";
+import { speechNow } from "./speech.ts";
+import { readResults } from "./voice5.ts";
+// Round 34: speaking lives in speech.ts (tested with a fake synthesizer); re-exported for the old imports.
+export { primeSpeech, speak, speechNow, stopSpeaking } from "./speech.ts";
+import { primeSpeech } from "./speech.ts";
 
 // ---------- Minimal Web Speech types (not in lib.dom for every TS version) ----------
 interface SRAlternative {
@@ -61,11 +67,16 @@ export interface VoiceResult {
 const DENIED_KEY = "nw.mic.denied";
 // Round 19: the end-of-turn pause is endOfTurnMs (turnend.ts): 1.8 s, or 3 s after an unfinished word.
 /** Phones end an utterance on their own after a short pause; the turn is carried over this many restarts at most. */
-const MAX_CARRY = 4;
+const MAX_CARRY = 8; // Round 34: was 4; a long, slow sentence on a phone was cut at the 4th pause
 const FIRST_WORD_MS = 6000; // tap mode with no speech at all: give up quietly
 
 /** Phones and tablets: one mic user at a time, and continuous recognition is unreliable. */
 const isMobile = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+/**
+ * Round 34 (decision 0031 #24): talking over Genie works on desktop only, where the mic can stay on while it speaks
+ * and the echo guard drops its own words. Phones (and iPads, which report a desktop browser) interrupt with a tap.
+ */
+export const canBargeIn = () => !isMobile() && !(typeof navigator !== "undefined" && navigator.maxTouchPoints > 1);
 
 const vibrate = () => {
   try {
@@ -79,7 +90,14 @@ const vibrate = () => {
  * Round 16 (spec §7): `onQuiet` fires when a turn ends with no words and nobody cancelled it (silence, or the
  * browser's own no-speech stop). Conversation mode uses it to listen again, and to pause after 20 s of quiet.
  */
-export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void; onLevel?: (level: number) => void; onQuiet?: () => void }) {
+export function useVoice(opts: {
+  lang: Lang;
+  onResult: (r: VoiceResult) => void;
+  onLevel?: (level: number) => void;
+  onQuiet?: () => void;
+  /** Round 34: the customer started talking while Genie speaks (desktop, mic on during speech): stop speaking. */
+  onBargeIn?: () => void;
+}) {
   const [support, setSupport] = useState<Support>("unknown");
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
@@ -195,7 +213,13 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
         stopMeter();
         setListening(false);
         vibrate();
-        const text = heardSoFar();
+        let text = heardSoFar();
+        // Round 34: a turn that is only "umm" is no turn; nor is Genie's own last line coming back through the mic.
+        const sp = speechNow();
+        if (text && (fillerOnly(text) || isEcho(text, sp.text, sp.msSinceEnd))) {
+          text = "";
+          carried.current = finalText.current = interimText.current = "";
+        }
         if (!cancelled.current && text) {
           cb.current.onResult({ text, confidence: conf.current, offline: offline.current || !navigator.onLine });
         } else if (!cancelled.current && offline.current) {
@@ -217,22 +241,23 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
         r.interimResults = true;
         r.maxAlternatives = 1;
 
+        // Round 34 (Part 5): final results that were Genie's own voice, skipped from then on (this session only).
+        const echoFinals = new Set<number>();
         r.onresult = (e) => {
-          let fin = "";
-          let mid = "";
-          let low = carriedConf.current;
+          const list = [];
           for (let i = 0; i < e.results.length; i++) {
             const res = e.results[i]!;
             const alt = res[0];
-            if (!alt) continue;
-            if (res.isFinal) {
-              fin += alt.transcript;
-              if (alt.confidence > 0) low = low === undefined ? alt.confidence : Math.min(low, alt.confidence);
-            } else mid += alt.transcript;
+            list.push({ isFinal: res.isFinal, transcript: alt?.transcript ?? "", confidence: alt?.confidence ?? 0 });
           }
-          finalText.current = fin.trim();
-          interimText.current = mid.trim();
-          conf.current = low;
+          const got = readResults(list, speechNow(), echoFinals, carriedConf.current);
+          // Only Genie's own words so far: nothing shown, and the turn timer is not moved.
+          if (got.echo) return;
+          if (got.bargeIn) cb.current.onBargeIn?.();
+          finalText.current = got.fin;
+          interimText.current = got.mid;
+          conf.current = got.low;
+          if (!heardSoFar()) return;
           lastHeard.current = Date.now();
           setFinal([carried.current, finalText.current].filter(Boolean).join(" "));
           setInterim(interimText.current);
@@ -338,66 +363,7 @@ export function useVoice(opts: { lang: Lang; onResult: (r: VoiceResult) => void;
   return { support, listening, interim, final, start, stop, cancel, setMode, clear };
 }
 
-// ---------- Speaking (answers out loud when the customer spoke) ----------
-
-let primed = false;
-
-/**
- * Call inside a tap. Phones only let a page speak after a user gesture has started speech,
- * and our reply arrives later. A silent utterance during the tap unlocks it.
- */
-export function primeSpeech(): void {
-  if (primed || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    const u = new SpeechSynthesisUtterance(" ");
-    u.volume = 0;
-    window.speechSynthesis.speak(u);
-    primed = true;
-  } catch {
-    /* no speech on this device */
-  }
-}
-
-function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis.getVoices();
-  const base = lang.split("-")[0];
-  return (
-    voices.find((v) => v.lang.replace("_", "-") === lang) ??
-    voices.find((v) => v.lang.toLowerCase().startsWith(`${base}-`)) ??
-    undefined
-  );
-}
-
-export function speak(text: string, lang: string, onEnd: () => void): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return false;
-  const synth = window.speechSynthesis;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  const v = pickVoice(lang);
-  if (v) u.voice = v;
-  u.rate = 1;
-  let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    clearTimeout(guard);
-    onEnd();
-  };
-  u.onend = finish;
-  u.onerror = finish;
-  // Some phones never fire onend; don't leave the UI stuck in "speaking".
-  const guard = setTimeout(finish, Math.max(4000, text.length * 90));
-  const go = () => {
-    synth.resume(); // Chrome can be left paused
-    synth.speak(u);
-  };
-  if (synth.speaking || synth.pending) {
-    // Chrome drops a speak() that comes right after cancel(); give it a beat.
-    synth.cancel();
-    setTimeout(go, 80);
-  } else go();
-  return true;
-}
+// ---------- Speaking: speech.ts (round 34) ----------
 
 // ---------- What a short utterance means locally (never pays) ----------
 

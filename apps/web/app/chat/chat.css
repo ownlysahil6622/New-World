@@ -1140,6 +1140,9 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .mood__mic[data-invite] { gap: 14px; }
 .mood__mic[data-invite] .mood__miccap { color: var(--nw-ink-2); font-weight: 560; }
 .mood .home__who { padding: 24px 0 0; }
+/* Round 34: the build label ("Version 34.0 · abc1234"). Quiet caption in ink-3 (5.6:1 on the canvas). */
+.version { padding-top: 24px; font-variant-numeric: tabular-nums; }
+.you__end .version { padding-top: 16px; }
 /* The agent's own cold-start ask, later in a thread: the same 44-high mood chips. */
 .replychips[data-moods] .replychips__chip { min-height: 44px; padding: 0 16px; border-radius: var(--nw-r-pill); box-shadow: inset 0 0 0 1px var(--nw-line-strong); }
 
@@ -1263,6 +1266,9 @@ body:has(.upi__amount) .bill .testpay { visibility: hidden; }
 .vbar__small { position: relative; min-height: 36px; padding: 0 16px; font-size: var(--nw-label-size); }
 .vbar__small::before { content: ""; position: absolute; inset: -4px 0; }
 .vbar { display: flex; align-items: center; gap: 8px; min-height: 64px; margin-bottom: calc(-8px - var(--safe-bottom)); padding: 10px 8px calc(10px + var(--safe-bottom)) 12px; background: var(--nw-bg-2); border-top: 1px solid var(--nw-line); }
+/* Round 34: while Genie speaks the whole bar interrupts on a tap. */
+.vbar[data-state="speaking"] { cursor: pointer; }
+.vbar[data-state="speaking"] .vbar__word { color: var(--nw-accent-ink); }
 .vbar:focus-visible { border-radius: 0; box-shadow: inset 0 0 0 2px var(--nw-accent); }
 .vbar__orb { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; }
 .vbar__orb .orb { --size: 40px; }

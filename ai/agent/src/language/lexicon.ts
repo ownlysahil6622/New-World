@@ -114,6 +114,12 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
 
   // Round 24 (0019 #2, #3): "too expensive" on a pick is "cheaper"; "sweet craving" is something sweet.
   ["too (?:expensive|costly|pricey|pricy|steep)|(?:bahut|zyada|thoda|kaafi) (?:mehenga|mehnga|mahenga|costly|expensive)|(?:mehenga|mehnga|mahenga) hai|over (?:my |the )?budget|out of (?:my )?budget", " cheaper "],
+  // Round 35 (Steve): the Hinglish frame "kuch X (dikhao / chahiye / khana hai / mangwao)" is the English "something X"
+  // for every food type and mood ("kuch sweet", "kuch halka", "kuch teekha"). "Kuch thanda" is a cold drink (the
+  // everyday sense), "kuch garam" warm comfort food, as the "hot or cold?" answer reads them.
+  ["(?:kuch|koi) (?:thanda|thandi|thande|cold|chilled)(?: (?:sa|si|drink|peene ko|peena|pina))?(?: (?:hai|ho|kuch))?|(?:thanda|thandi) (?:peena|pina|drink) (?:hai|chahiye)|something (?:cold|chilled|thanda)(?! to drink)", " something cold to drink "],
+  ["(?:kuch|koi) (?:garam|garma garam|warm)(?: (?:sa|si))?", " comfort food "],
+  ["(?:kuch|koi) (sweet|sweets|meetha|meethi|mitha|dessert|spicy|teekha|tikha|teekhi|light|lite|halka|halki|healthy|crunchy|crispy|kurkura|cheesy|chatpata|chatpati|tangy|filling|heavy|fresh|simple|hot)(?: (?:sa|si|se))?(?= |$)", " something $1 "],
   ["sweet craving|sweet tooth|craving (?:for )?(?:some |a |something )?sweets?|meetha craving", " something sweet "],
   // Round 24 (Steve, after the holdout): "something I usually like", "one of my favourites", "my go-to", "what I always
   // get", "jo main hamesha mangata hoon": the usual (the order history's dish). Not "my favourite restaurant".
@@ -139,7 +145,8 @@ export const PHRASES: Array<[pattern: string, replacement: string]> = [
   // "we are 5", "we're 5 people": the table. "2 of us are veg" is a part of the table, not its size (the group parser reads it).
   ["(?:we are|we're|were) (\\d{1,2})\\b(?! (?:of us )?(?:is|are) )", " for $1 people "],
   ["(\\d{1,2}) of us(?! (?:is|are) (?:jain|vegan|veg|non veg)\\b)", " for $1 people "],
-  ["(\\d{1,2}) (?:log|logon|jan|jane|bande|banda|people|adults|guests|friends|members|folks|heads|plates|plate)", " for $1 people "],
+  // Round 35 (Steve): "N plates" is always a quantity, never people.
+  ["(\\d{1,2}) (?:log|logon|jan|jane|bande|banda|people|adults|guests|friends|members|folks|heads)", " for $1 people "],
   ["(?:me|i|myself) (?:and|aur|\\+|with) (?:my )?(?:wife|husband|hubby|partner|gf|bf|girlfriend|boyfriend|friend|roommate|mom|mother|dad|father|sister|brother|bro|colleague|son|daughter|kid)", " for 2 people "],
   ["(?:my )?(?:wife|husband|hubby|partner|gf|bf|girlfriend|boyfriend|friend|roommate|mom|dad) (?:and|aur|\\+) (?:me|i|myself)", " for 2 people "],
   ["(?:mummy|mumma|mom|maa|mother|ammi) (?:(?:aur|and|&|n) )?(?:papa|dad|daddy|father|pitaji|abbu)|(?:papa|dad|daddy) (?:(?:aur|and|&|n) )?(?:mummy|mumma|mom|maa)", " parents "],

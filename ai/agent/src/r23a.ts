@@ -231,7 +231,7 @@ function cardQuestion(ctx: PlanContext, raw: string, screen: OptionCard[], focus
     return { reply: { text: `${cardWords(card)} is ${rupees(total)} all in for ${n}: about ${rupees(perPersonPaise(total, n))} each.`, highlight: card.optionId, suggestions: chips } };
   }
   // Pieces and portion: the menu's own words, never a guess.
-  if (/\b(?:how many|kitne|kitni|kitna) (?:pieces?|pcs|pc|nos|piece)\b|\bpieces?\b.*\?|\bportion size\b|\bhow much (?:do i get|food|is (?:in )?(?:it|one|a plate))\b|\bkitna milega\b|\bquantity\b/.test(t)) {
+  if (/\b(?:how many|kitne|kitni|kitna) (?:pieces?|pcs|pc|nos|piece)\b|\bpieces?\b.*\?|\bportion size\b|\bhow much (?:do i get|food|is (?:in )?(?:it|one|a plate))\b|\bkitna milega\b|\bquantity\b/.test(t) && !/\b(?:quantity|qty)\s*(?:to\s*)?\d{1,2}\b|\b\d{1,2}\s*(?:quantity|qty)\b|\b(?:quantity|qty)\b.*\b(?:kar do|karo|kardo|make|change|set|badha|bana)\b/.test(t)) {
     const pcs = d.name.match(/\((\d+)\s*(?:pcs|pieces|nos|pc)?\)/i)?.[1] ?? d.name.match(/\b(\d+)\s*(?:pcs|pieces)\b/i)?.[1] ?? (/,\s*(two|three|four|six|eight)\b/i.exec(d.name)?.[1]);
     const portion = d.portion ? ` The menu says: ${d.portion}.` : "";
     const qty = card.dishes.find((x) => x.dishId === d.id)?.qty ?? 1;

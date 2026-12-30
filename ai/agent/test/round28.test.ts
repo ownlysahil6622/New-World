@@ -88,7 +88,7 @@ test("fix 3: a new dish keeps the table's head count (and its total budget)", as
   const [, b] = await chat("cus_demo", "Dinner for my husband and me, both vegetarian, within Rs 600 total.", "Something North Indian, not too spicy.");
   assert.match(b.text, /for 2\b/);
   const [, , c] = await chat("cus_demo2", "me n my bff, 2 ppl, 400 max total", "pizza", "nvm burger kar do");
-  assert.match(c.text, /for 2\b/);
+  assert.match(c.text, /for 2\b|2 logon ke liye/); // Part 4 (rule 3): "nvm burger kar do" is Hinglish
   // "for me" still means one.
   const [, d] = await chat("cus_demo2", "biryani for 2", "actually pizza just for me");
   assert.doesNotMatch(d.text, /for 2\b/);

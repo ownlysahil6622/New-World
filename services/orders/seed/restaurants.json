@@ -112074,7 +112074,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "curry",
+          "kind": "dessert_other",
           "tags": [
             "breakfast",
             "light",
@@ -133720,7 +133720,7 @@
           ],
           "serves": 1,
           "course": "main",
-          "kind": "curry",
+          "kind": "sandwich",
           "tags": [
             "breakfast"
           ],

@@ -3,6 +3,7 @@
 // the pick goes, or the reply ignored a constraint the customer just said, we search again under the Ask. If
 // nothing fits, one honest line names the one constraint that blocks, the closest value there is, and offers to
 // relax it. Every ₹ still comes from a quote, and the guards in guard.ts still run on every search.
+import { isOrderInProgress } from "./wishgate.ts";
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import { HARD, breaks, saidConstraint, checkReply, metLine, ratingOf, sayConstraint, sayValue, sayWhat, type Ask, type AskKey, type CardFacts, type Parsed } from "./ask.ts";
 import { mainOf } from "./convo.ts";
@@ -95,6 +96,8 @@ function withoutCards(ctx: PlanContext, reply: AgentReply, ids: Set<string>): Ag
  * after the first sentence, and a final sweep so no card that breaks a hard constraint leaves.
  */
 export function finishAsk(ctx: PlanContext, reply: AgentReply, p: Parsed | undefined): AgentReply {
+  // A confirm question is the customer's own order said back (dish, quantity, total): never re-searched here.
+  if (reply.confirm || (reply.options?.length === 1 && isOrderInProgress(ctx, reply.options[0]!))) return reply;
   const ask = s24(ctx.tools.state).ask;
   // The rules engine's over-budget offer ("Nothing fits under ₹650 …; the closest is X, ₹690 all in. Want that
   // instead?"): a yes next turn relaxes the cap to that total.
@@ -275,6 +278,8 @@ export function obeyAsk(ctx: PlanContext, reply: AgentReply, p: Parsed, o: { sai
     throw new Error("injected fault (test)");
   }
   const st = s24(ctx.tools.state);
+  // The customer's own order in progress, shown again as they confirmed it: never re-searched.
+  if (reply.options?.length === 1 && isOrderInProgress(ctx, reply.options[0]!)) return reply;
   // "Show the 3.9 one", "the closest is fine": relax the constraint that blocked, to the closest value there is.
   // A yes to "Closest: X. Want it?" is the same relax.
   if ((p.relaxBlocking || isAffirm(o.text)) && st.blocked && st.blocked.turn === (st.turn ?? 0) - 1 && st.ask) {

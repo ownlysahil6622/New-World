@@ -1,6 +1,7 @@
 // Deterministic fallback. Owner: Liang.
 // Runs with no key, no network, in a few milliseconds. Same tools, same hard rules,
 // same reply shape as the Claude path.
+import { wishQty35 } from "./qty35.ts";
 import { s24 } from "./state.ts";
 import type { AgentReply, Allergen, Course, Diet, DishHit, OptionCard, Quote, SpiceLevel, Usual } from "@newworld/orders/types";
 import { GuardedTools, GuardError, bannedAllergens, effectiveDiet, formatEta, isAllIn, rupees, spendPaise } from "./guard.ts";
@@ -22,6 +23,7 @@ import { priceAsk, sortAsk, timeLimit, type SortKey } from "./ask20.ts";
 import { askOf, ratingOf, type Ask } from "./ask.ts";
 import { DESSERT_KINDS, cakeFeeds, kindMatches, kindOf, kindQuery, qtyFor, readKinds, sizeOf, weightOf, type KindAsk } from "./kinds.ts";
 import { CHINESE_KINDS } from "./kinds.ts";
+import { overlay as wishOverlay, wishesOf } from "./wishes.ts";
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -30,6 +32,8 @@ import { CHINESE_KINDS } from "./kinds.ts";
 export interface ParsedRequest {
   kind: "usual" | "order" | "greeting" | "pick" | "unknown";
   people?: number;
+  /** Round 35: the number was said with the food ("2 kebab"), a quantity of it, not a head count for a meal. */
+  counted?: number;
   budgetPaise?: number;
   /** Hard spice window for the main dishes. */
   spice?: { min: SpiceLevel; max: SpiceLevel; target: SpiceLevel; source: "said" | "usual" };
@@ -130,6 +134,8 @@ export interface ParsedRequest {
   dessertLater?: boolean;
   /** Round 24 (0019 #5): words that describe the dish ("wheat bun", "soupy"): dishes carrying them rank first. */
   attrs?: Array<{ label: string; words: string[]; avoid?: string[] }>;
+  /** Round 34: built from the wish list itself (wishgate.ts): the list is not laid over it again. */
+  fromWishes?: boolean;
 }
 
 /** One group of eaters at the table with their own needs. */
@@ -151,8 +157,20 @@ export interface GroupPart {
  */
 export function parseRequest(raw: string, profileSpice: SpiceLevel, lang?: LanguageContext): ParsedRequest {
   const { canonical: _c, ...req } = understand(raw, profileSpice, lang);
-  return withAsks20(raw, req);
+  const out = withAsks20(raw, req);
+  // Round 35: "2 kebab please" / "teen dosa chahiye" is a quantity of that food, not a meal for that many people:
+  // the cards are that food times the number, never a second dish to make up the count.
+  const counted = out.people && out.people > 1 ? wishQty35(raw) : undefined;
+  const res = counted === out.people ? { ...out, counted } : out;
+  if (lang?.menuWords) MENU_OF.set(res, lang.menuWords);
+  return res;
 }
+
+/**
+ * Round 35: the menu words of the conversation that parsed a request ("the bbq one" steers, "asdf" does not). Kept with
+ * the request itself, never in a process-wide set: that grew with every chat and made one chat depend on the last.
+ */
+const MENU_OF = new WeakMap<ParsedRequest, ReadonlySet<string>>();
 
 /**
  * Round 20: time limits, price floors and ranges, and sorts, read from the same words. A floor is never a cap
@@ -307,7 +325,8 @@ function refineWithin(prev: ParsedRequest, next: ParsedRequest, raw: string): Pa
     const shaped = /\b(?:one|wala|wali|wale|vala|waala|version|style|type)\b/.test(t) || words.length === 1;
     if (!shaped || !words.length || words.length > 2 || next.kind === "pick") return undefined;
     // Only words that are on a menu: "asdf" or "lighter" is not a flavour.
-    if (!next.keywords.length && !words.every((w) => MENU_WORDS.has(w) || INGREDIENT_WORDS.includes(w))) return undefined;
+    const menu = MENU_OF.get(next);
+    if (!next.keywords.length && !words.every((w) => menu?.has(w) || INGREDIENT_WORDS.includes(w))) return undefined;
     // A word the lexicon knows ("the paneer one", "chicken wala"): the same as "paneer pizza".
     if (next.keywords.length) keywords = [...new Set([...prev.keywords, ...next.keywords])];
     // A modifier it does not ("bbq", "tandoori"): it steers by the dish name.
@@ -523,14 +542,11 @@ function buildLanguageContext(tools: GuardedTools): LanguageContext {
   for (const n of tools.menuNames(kitchens.keys())) names.add(n);
   for (const n of names) items.push({ name: n });
   const vocab = menuVocabulary(items);
-  for (const w of vocab) MENU_WORDS.add(w);
   const matcher = new FuzzyMatcher(vocab);
   matcher.setDishNames(names);
-  return { matcher, dishNames: [...names] };
+  return { matcher, dishNames: [...names], menuWords: new Set(vocab) };
 }
 
-/** Round 24: every word on the menus seen so far ("bbq", "tandoori"), so "the bbq one" steers and "asdf" does not. */
-const MENU_WORDS = new Set<string>();
 
 // ---------------------------------------------------------------------------
 // Planning
@@ -615,9 +631,11 @@ export function onlyPlainBase(dishes: DishShape[], req?: Pick<ParsedRequest, "ke
   return !food.some((d) => words.some((k) => asksBase(d, k)));
 }
 
-export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords" | "exact" | "named"> & { kindAsk?: KindAsk }): boolean {
+export function mealMissingBase(dishes: DishShape[], people: number, req?: Pick<ParsedRequest, "meal" | "keywords" | "exact" | "named"> & { kindAsk?: KindAsk; counted?: number }): boolean {
   // Round 22: a kind asked for (a cake, two pizzas, momos) is the whole order; no bread or rice is missing.
   if (req?.kindAsk) return false;
+  // Round 35: a counted food ("2 kebab") is the whole order too: that food times the number.
+  if (req?.counted && req.counted === people) return false;
   if (onlyPlainBase(dishes, req)) return true;
   if (people < 2 || req?.meal === "snack" || req?.meal === "dessert") return false;
   if (req?.keywords.some((k) => k === "chaat" || k === "street food")) return false;
@@ -1060,6 +1078,19 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
   const target = req.spice?.target ?? noted.target;
   const spiceMin = req.spice?.min ?? 0;
   const spiceMax = req.spice?.max ?? noted.max;
+  // Part 3 follow-up (Part 1 rule): a food named whose dishes on the menu are all drinks ("kokum sherbet", "masala
+  // chaas") is a drink ask. Set on the request itself, so every relaxed try and "closest" stays a drink.
+  if (!req.drinkAsk && req.keywords.length && !req.kindAsk) {
+    const kwHits = hits.filter((h) => req.keywords.every((k) => `${h.dish.name} ${h.dish.tags.join(" ")}`.toLowerCase().includes(k)));
+    // Decision 23: a named drink leads with drinks; a combo that only carries it on the side ("Matar Kulcha with
+    // Masala Chaas") does not make it a meal ask.
+    const kwRe = new RegExp(req.keywords.join(".*"), "i");
+    const onSide = (h: DishHit) => { const i = h.dish.name.search(/\s(?:with|\+|&|and)\s/i); return i > 0 && !kwRe.test(h.dish.name.slice(0, i)) && kwRe.test(h.dish.name.slice(i)); };
+    if (kwHits.some((h) => h.dish.course === "drink") && kwHits.every((h) => h.dish.course === "drink" || onSide(h))) {
+      (req as { drinkAsk?: boolean }).drinkAsk = true;
+      req.meal = undefined;
+    }
+  }
   const dessertMeal = !req.drinkAsk && (req.meal === "dessert" || (req.keywords.length > 0 && req.keywords.every((k) => k === "sweet" || k === "dessert")));
   const likes = profile.likes.map((l) => l.toLowerCase());
   const dislikes = profile.dislikes.map((l) => l.toLowerCase());
@@ -1238,10 +1269,10 @@ export function planCandidates(ctx: PlanContext, req: ParsedRequest): Plan {
         const qty = Math.ceil(people / a.dish.serves);
         combos.push([{ hit: a, qty }]);
         const curry = a.dish.course === "main" && !/bowl|pizza|noodle|salad|soup|dosa|idli|sandwich|toast|pancake|oats|poha|upma|pav|puri|chilla|pesarattu|omelette|benedict|penne|pad thai/i.test(a.dish.name) && !IN_BREAD_RE.test(a.dish.name) && !SELF_CONTAINED_RE.test(a.dish.name);
-        if (curry && breads.length) {
+        if (curry && breads.length && req.counted !== people) {
           combos.push([{ hit: a, qty }, { hit: breads[0]!, qty: breadQty(breads[0]!) }]);
         }
-        if (people >= 2 && a.dish.serves === 1 && !req.cheapest) {
+        if (people >= 2 && a.dish.serves === 1 && !req.cheapest && req.counted !== people) {
           for (const b of anchors) {
             if (b.dish.id <= a.dish.id || b.dish.serves !== 1 || b.dish.course === "combo" || a.dish.course === "combo") continue;
             // Round 28 (Steve, live): "2 log ke liye paneer butter masala" is that dish for two (with breads or rice),
@@ -2036,6 +2067,8 @@ export function clarifyReply(ctx: PlanContext, req: ParsedRequest): AgentReply {
  * (request from Haiku's intent), so both paths get the same hard rules and the same carts.
  */
 export function replyForRequest(ctx: PlanContext, parsed: ParsedRequest): AgentReply {
+  // Round 34 (decision 0031): every search obeys the whole wish list (wishes.ts), whatever an earlier layer kept.
+  parsed = wishOverlay(wishesOf(ctx.tools.state), parsed, s24(ctx.tools.state).turn ?? 0, (words) => parseRequest(words, ctx.tools.customer.tasteProfile.spiceLevel));
   const budget = parsed.kind === "order" || parsed.kind === "usual" ? parsed.budgetPaise : undefined;
   ctx.tools.state.pending = undefined;
   let reply = capToBudget(ctx.tools, replyForRequestUncapped(ctx, parsed), budget);

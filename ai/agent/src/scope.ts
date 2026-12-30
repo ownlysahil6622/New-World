@@ -3,6 +3,7 @@
 // follow-up, engine or model. Rules only, ₹0, well under 2 ms. The prompts carry the same rule, but this
 // code is the real guard: off-topic text never reaches a model.
 import { normalise } from "./language/normalise.ts";
+import { readQty35 } from "./qty35.ts";
 import { FOOD_ALIASES, DISH_FORMS, VOCAB, NONVEG_WORDS } from "./language/lexicon.ts";
 import { INGREDIENT_WORDS } from "./language/ingredients.ts";
 import { FOOD_SIGNAL_WORDS, NAME_FILLERS, SERVICE_WORDS } from "./language/food-words.ts";
@@ -135,12 +136,16 @@ export interface ScopeResult {
  * glossary, food verbs and nouns, money and delivery words. Off signal: known off-topic patterns, writing
  * asked for, maths, or a question with no food signal.
  */
+const FOLLOW_UP = / (?:options?|what else|anything else|something else|other ones?|others|more|similar|like that|like this|aur kya|koi aur|aur koi|kuch aur|dusra|doosra|suggest|recommend|which one|which is better|kaunsa|konsa|better hai|between the|first one|second one|third one|last one|pehla|pehli|iske baare|uske baare|tell me about|batao|milta julta|aise aur|same type) /;
+
 export function scope(raw: string, opts: ScopeOptions = {}): ScopeResult {
   const t = clean(raw);
   const bare = t.replace(/\?/g, " ").replace(/\s+/g, " ").trim();
   if (!bare) return { scope: "food", none: true };
   if (META_RE.test(bare)) return { scope: "food", meta: true };
   if (SMALLTALK_RE.test(bare)) return { scope: "food", smalltalk: true };
+  // Round 35: a quantity ("do kar do", "teen chahiye", "do", "2 of those") is order talk, never off-topic.
+  if (readQty35(raw, { bareDo: true }) || readQty35(bare, { bareDo: true })) return { scope: "food" };
   const food = hasFoodSignal(t, opts);
   if (isCreative(` ${bare} `)) {
     const kind = /\bjokes?\b/.test(bare) ? "joke" : /\b(?:poem|poems|poetry|haiku|limerick|sonnet|shayari)\b/.test(bare) ? "poem" : /\b(?:story|stories)\b/.test(bare) ? "story" : /\b(?:song|songs|lyrics|rap)\b/.test(bare) ? "song" : "writing";
@@ -155,6 +160,9 @@ export function scope(raw: string, opts: ScopeOptions = {}): ScopeResult {
     return rest ? { scope: "mixed", foodText: rest } : { scope: "off" };
   }
   if (food) return { scope: "food" };
+  // Follow-ups about the food already on the table ("any other option?", "what else is there?", "which one do you
+  // suggest?", "tell me about the first one", "aur kya option hai?"): part of the food chat, never off-topic.
+  if (FOLLOW_UP.test(` ${bare} `)) return { scope: "food", none: true };
   if (isQuestion(raw.toLowerCase(), bare)) return { scope: "off" };
   return { scope: "food", none: true };
 }

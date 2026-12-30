@@ -470,7 +470,9 @@ export function VoiceBar({
   pending?: { text: string; note: string; send: string; onSend: () => void; onRetry: () => void };
 }) {
   const paused = state === "paused";
-  const word = state === "listening" ? "Listening" : state === "thinking" ? "Thinking" : state === "speaking" ? "Speaking" : "Paused";
+  // Round 34 (decision 0031 #24): while Genie speaks, the whole bar is one tap target that interrupts.
+  const speaking = state === "speaking" && !pending;
+  const word = state === "listening" ? "Listening" : state === "thinking" ? "Thinking" : speaking ? "Tap to interrupt" : state === "speaking" ? "Speaking" : "Paused";
   const orbLabel = state === "listening" ? "Done talking: send what I heard" : state === "speaking" ? "Interrupt and talk" : state === "paused" ? "Resume listening" : "Working on it";
   const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === " " && e.target === e.currentTarget) {
@@ -490,7 +492,23 @@ export function VoiceBar({
           </button>
         </div>
       )}
-      <div className="vbar" role="region" aria-label="Voice conversation. Space pauses or resumes, Escape pauses." tabIndex={0} onKeyDown={onKey} data-state={state}>
+      <div
+        className="vbar"
+        role="region"
+        aria-label="Voice conversation. Space pauses or resumes, Escape pauses."
+        tabIndex={0}
+        onKeyDown={onKey}
+        data-state={state}
+        onClick={
+          speaking
+            ? (e) => {
+                // Pause and Type keep their own jobs; the orb already interrupts.
+                if ((e.target as Element).closest(".vbar__pause, .vbar__type, .vbar__orb")) return;
+                onOrb();
+              }
+            : undefined
+        }
+      >
         <button type="button" className="vbar__orb" onClick={onOrb} disabled={state === "thinking"} aria-label={orbLabel}>
           <Orb size="dock" state={paused ? "paused" : state} />
         </button>

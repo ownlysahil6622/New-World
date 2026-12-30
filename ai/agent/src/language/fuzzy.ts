@@ -44,6 +44,9 @@ export function soundKey(w: string): string {
     .replace(/(?<=.)[aeiou]+$/g, "a");
 }
 
+/** Hinglish acknowledgements and fillers: never a food word, however close a dish name is ("achha" / "lachha"). */
+const ACKS = new Set("achha achchha acchha accha acha achaa achcha haan haanji hanji theek thik theek bas chalo chal arre arey arrey are hmm hmmm umm accha okk okkk acha ji".split(" "));
+
 /** How far a typo may be from the word it means. Short words get one edit or none. */
 function allowed(len: number): number {
   if (len <= 3) return 0;
@@ -81,13 +84,14 @@ export class FuzzyMatcher {
   /** The vocabulary word a typo most likely means, or undefined when unsure. */
   match(word: string): FuzzyHit | undefined {
     if (this.set.has(word)) return { word, distance: 0 };
-    if (word.length < 4 || !/^[a-z]+$/.test(word) || COMMON_WORDS.has(word)) return undefined;
+    if (word.length < 4 || !/^[a-z]+$/.test(word) || COMMON_WORDS.has(word) || ACKS.has(word)) return undefined;
     // Round 15 (decision 0011 §2 rule a): a real English word is never corrected ("cricket" stays cricket,
     // "write" stays write, "know" stays know). Only typos outside the word list are.
     if (ENGLISH_WORDS.has(word)) return undefined;
     const sk = this.byKey.get(soundKey(word));
     // Rule b: a correction lands on a food word, never on a filler from a kitchen name ("open", "royal").
-    if (sk && Math.abs(sk.length - word.length) <= 3 && !NAME_FILLERS.has(sk)) return { word: sk, distance: 1 };
+    // Overnight (Liang): a short word (5 letters or fewer) needs a closer match: same first letter ("achha" is never "lachha").
+    if (sk && Math.abs(sk.length - word.length) <= 3 && !NAME_FILLERS.has(sk) && (word.length > 5 || sk[0] === word[0])) return { word: sk, distance: 1 };
     const max = allowed(word.length);
     let best: FuzzyHit | undefined;
     let tie = false;
@@ -98,7 +102,7 @@ export class FuzzyMatcher {
       // Two edits only when the first letter agrees ("chiken" yes, "kitchen" no).
       if (d === 2 && w[0] !== word[0]) continue;
       // One edit on a 4-letter word only when the first letter agrees ("undr" -> under).
-      if (word.length === 4 && w[0] !== word[0]) continue;
+      if (word.length <= 5 && w[0] !== word[0]) continue;
       if (!best || d < best.distance) {
         best = { word: w, distance: d };
         tie = false;
@@ -136,7 +140,7 @@ export class FuzzyMatcher {
     const ws = text.split(" ");
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i]!;
-      if (w.length < 3 || !/^[a-z]+$/.test(w) || this.set.has(w) || COMMON_WORDS.has(w) || PROTECTED.test(w)) continue;
+      if (w.length < 3 || !/^[a-z]+$/.test(w) || this.set.has(w) || COMMON_WORDS.has(w) || ACKS.has(w) || PROTECTED.test(w)) continue;
       const found = new Set<string>();
       for (const [j, side] of [[i + 1, "L"], [i - 1, "R"]] as const) {
         const n = ws[j];

@@ -178,11 +178,18 @@ export interface Money31 {
 const QTY = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-const plural = (name: string, n: number) => (n > 1 && !/s$/i.test(name) ? `${name}s` : name);
+const plural0 = (name: string, n: number) => (n > 1 && !/s$/i.test(name) ? (/(?:x|ch|sh)$/i.test(name) ? `${name}es` : `${name}s`) : name);
+// Part 3 follow-up (10): the size or portion the customer pays for stays in the confirm ("one Kokum Sherbet (Regular)").
+const SIZE = /\b(?:regular|large|small|medium|mini|half|full|single|double|family|jumbo|cup|glass|bottle|can|pint|\d+\s*(?:inch|in|ml|l|litre|liter|g|gm|kg|pcs|pc|pieces?)|\d+\s*"|kulhad|plate|bowl|box|portion|serves?\s*\d+)\b/i;
+const sizeOf = (name: string) => {
+  const b = [...name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]!.trim()).filter((x) => SIZE.test(x));
+  return b.length ? ` (${b.join(", ")})` : "";
+};
+const plural = (name: string, n: number) => plural0(name, n);
 
 /** "One Mini Veg Biryani", "Paneer Butter Masala and two Butter Naans". */
 export function orderWords(lines: Array<{ name: string; qty: number }>): string {
-  const parts = lines.map((l) => `${QTY[l.qty] ?? String(l.qty)} ${plural(plain(l.name), l.qty)}`);
+  const parts = lines.map((l) => `${QTY[l.qty] ?? String(l.qty)} ${plural(plain(l.name), l.qty)}${sizeOf(l.name)}`);
   if (parts.length > 3) return `Your ${lines.reduce((n, l) => n + l.qty, 0)} dishes`;
   const joined = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "Your order");
   return cap1(joined);
@@ -208,7 +215,9 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
   const to = whereTo(ctx, conf);
   const lead = swapped ? "Swapped. " : "";
   // Over the budget said (ordered by name, or a closest taken): said once more, plainly, before the yes.
-  const cap = (s24(ctx.tools.state).ask as Ask | undefined)?.maxTotalPaise;
+  // The budget on the wish list is the current one (a "300 is fine" after the search changed it); the ask is the fallback.
+  const wl = (ctx.tools.state as { s24?: { wishes?: { budget?: { maxPaise?: number } } } }).s24?.wishes;
+  const cap = wl ? wl.budget?.maxPaise : (s24(ctx.tools.state).ask as Ask | undefined)?.maxTotalPaise;
   const over = cap ? spendPaise(ctx.tools.state, conf.bill) - cap : 0;
   const food = isAllIn(ctx.tools.state) ? "" : " for the food";
   const overSay = (f: (p: number) => string) => (over >= 100 ? `, ${f(over)} over your ${f(cap!)}${food}` : "");
@@ -221,10 +230,10 @@ function confirmReply(ctx: PlanContext, conf: ConfirmationCard, optionId: string
     if (tpl) return tpl.replace("\u0001", p).replace("\u0002", hi ? (over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : "") : overSay(f));
     if (hi) {
       const head = `${orderWordsHi(conf.lines)}, ${p} total${over >= 100 ? `, aapke ${f(cap!)} se ${f(over)} zyada` : ""}`;
-      return to ? (swapped ? `Badal diya. ${head}, ${toHi(to)}. Theek hai?` : `${head}, ${toHi(to)}. Bhej doon?`) : `${swapped ? "Badal diya. " : ""}${head}. Kahan bhejna hai?`;
+      return to ? (swapped ? `Badal diya. ${head}, ${toHi(to)}. Order kar doon?` : `${head}, ${toHi(to)}. Order kar doon?`) : `${swapped ? "Badal diya. " : ""}${head}. Kahan bhejna hai?`;
     }
     const head = `${what}, ${p} in total${overSay(f)}`;
-    return to ? (swapped ? `${lead}${head}, ${to}. Good to go?` : `${head}, ${to}?`) : `${lead}${head}. Where should it go?`;
+    return to ? (swapped ? `${lead}${head}, ${to}. Shall I place it?` : `${head}, ${to}. Shall I place it?`) : `${lead}${head}. Where should it go?`;
   };
   const { offer: _o, close: _c, confirmation: _f, act: _a, options: _p, pick: _k, runnerUps: _r, ...rest } = base;
   const qty = conf.lines.reduce((n, l) => n + l.qty, 0);
@@ -460,7 +469,7 @@ function isHi(ctx: PlanContext): boolean {
 const QTY_HI = ["", "Ek", "Do", "Teen", "Chaar", "Paanch", "Chhe", "Saat", "Aath", "Nau", "Das"];
 function orderWordsHi(lines: Array<{ name: string; qty: number }>): string {
   if (lines.length > 3) return `Aapki ${lines.reduce((n, l) => n + l.qty, 0)} dishes`;
-  const parts = lines.map((l, i) => `${i ? (QTY_HI[l.qty] ?? String(l.qty)).toLowerCase() : (QTY_HI[l.qty] ?? String(l.qty))} ${plain(l.name)}`);
+  const parts = lines.map((l, i) => `${i ? (QTY_HI[l.qty] ?? String(l.qty)).toLowerCase() : (QTY_HI[l.qty] ?? String(l.qty))} ${plain(l.name)}${sizeOf(l.name)}`);
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} aur ${parts.at(-1)}` : (parts[0] ?? "Aapka order");
 }
 /** "to your home in Koramangala" -> "aapke Koramangala wale ghar pe"; "to Priya's address" -> "Priya ke address pe". */
@@ -673,6 +682,13 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   // is a yes with the method said: the bill and the UPI request together (the PIN is still typed). A question, laughter
   // or "yes but…" is never that yes; another way to pay gets "UPI only for now. Pay by UPI?".
   const atConfirm = st.stage === "confirm" && st.turn === turn - 1 && !!st.pending && o.textTurn;
+  // Part 3: the confirm asked a few turns ago, nothing new shown since, and now a plain yes ("theek hai, place karo"):
+  // the order being confirmed is said again (dish, quantity, total, address), so the next yes pays for exactly it.
+  const screenTurn = (ctx.tools.state as { s33?: { screen?: { turn: number } } }).s33?.screen?.turn ?? -1;
+  if (!atConfirm && st.stage === "confirm" && st.pending && o.textTurn && st.turn !== undefined && st.turn < turn - 1 && screenTurn <= st.turn && strictYes && !r.confirmation && !r.options?.length) {
+    st.turn = turn;
+    return confirmReply(ctx, st.pending.conf, st.pending.optionId, { text: "" }, false);
+  }
   const pi = atConfirm && !q && !laugh && !BUT.test(said) && !OTHER_PAY.test(said) ? (payIntent(said, true) ?? (UPI_WORD.test(said) ? {} : undefined)) : undefined;
   const payNow = pi ? (pi.app ? { app: pi.app } : {}) : st.payAsk === turn - 1 && strictYes ? {} : undefined;
   // "the paneer one" when the order being confirmed is the Jain Paneer Wrap: that one, so a yes, only when the words
@@ -688,7 +704,10 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   };
   if (atConfirm && (strictYes || payNow || namesIt(st.pending!)) && (!focus || focus.optionId === st.pending!.optionId)) {
     st.payAsk = undefined;
-    let conf = r.confirmation && r.act?.kind === "order" && r.act.optionId === st.pending!.optionId ? r.confirmation : st.pending!.conf;
+    // The bill is exactly what was confirmed: this turn's own bill only when it has the same dishes in the same
+    // quantities (a "make it 2" confirmed is never billed as the card's one).
+    const sig = (c: ConfirmationCard) => c.lines.map((l) => `${l.dishId}x${l.qty}`).sort().join("+");
+    let conf = r.confirmation && r.act?.kind === "order" && r.act.optionId === st.pending!.optionId && sig(r.confirmation) === sig(st.pending!.conf) ? r.confirmation : st.pending!.conf;
     const optionId = st.pending!.optionId;
     const now = (ctx.clock?.() ?? new Date()).getTime();
     if (Date.parse(conf.confirmBy) <= now) {
@@ -710,7 +729,10 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
   }
   // 1b. Anything else at the confirm question: never the bill. Another way to pay, another address, a question (answered
   // from the order's own data) or laughter: said, then the confirm question again.
-  if (atConfirm && !focus) {
+  // An order changed this turn (an item added, a dish swapped, a new quantity) is confirmed below, never overridden
+  // by the old confirm question.
+  const changedBill = !!r.confirmation && !!st.pending && r.confirmation.lines.map((l) => `${l.dishId}x${l.qty}`).sort().join("+") !== st.pending.conf.lines.map((l) => `${l.dishId}x${l.qty}`).sort().join("+");
+  if (atConfirm && !focus && !changedBill) {
     const p = st.pending!;
     const hi = isHi(ctx);
     const keep = (lead: string, payAsk = false): AgentReply => {
@@ -770,12 +792,27 @@ function opened(ctx: PlanContext, reply: AgentReply, o: Money31): AgentReply {
         })?.optionId ??
         // A new quantity of the open bill ("two of them"): the same card, confirmed again.
         (vs.bill?.conf && vs.bill.conf.restaurant.id === conf.restaurant.id ? vs.bill.optionId : undefined) ??
-        (st.pending && st.pending.conf.restaurant.id === conf.restaurant.id ? st.pending.optionId : undefined);
+        (st.pending && st.pending.conf.restaurant.id === conf.restaurant.id ? st.pending.optionId : undefined) ??
+        // "2 kar do" on a card: the same dishes in a new quantity, from the card shown (confirmed in one sentence first).
+        ((ctx.tools.state.lastCards ?? []) as OptionCard[]).filter((c) => c.restaurant.id === conf.restaurant.id && ctx.tools.state.options.has(c.optionId)).find((c) => {
+          const q = ctx.tools.state.quotes.get(c.quoteId);
+          const ids = (xs: string[]) => [...new Set(xs)].sort().join("+");
+          return !!q && ids(q.lines.map((l) => l.dishId)) === ids(conf.lines.map((l) => l.dishId));
+        })?.optionId;
   if (!optionId) return r;
   st.seen = [...(st.seen ?? []), conf.orderId].slice(-20);
   // "Swapped." only for another dish; a new quantity is confirmed again in plain words.
   const ids = (xs: string[]) => [...new Set(xs.map((x) => x.replace(/x\d+$/, "")))].sort().join("+");
-  const swapped = inProgress && ids(st.dishes ?? []) !== ids(dishes);
+  // An item added to the order ("add a coke") keeps every dish that was there: an addition, never "Swapped.".
+  const kept = (st.dishes ?? []).every((x) => dishes.some((y) => y.replace(/x\d+$/, "") === x.replace(/x\d+$/, "")));
+  const swapped = inProgress && ids(st.dishes ?? []) !== ids(dishes) && !kept;
+  // A plain yes ("Yes. Yes. Yes, place it.") never swaps the dish or the quantity of the order in progress: that
+  // order's own confirm is asked again (its yes then goes to payment).
+  const yesish = oneYes(said) || (!isQuestion31(said) && !BUT.test(said) && (yesWords(said) || !!payIntent(said, true)));
+  if (inProgress && st.pending && yesish && (swapped || st.dishes?.join("+") !== dishes.join("+"))) {
+    st.turn = turn;
+    return confirmReply(ctx, st.pending.conf, st.pending.optionId, { ...r, confirmation: undefined, act: undefined, options: undefined }, false);
+  }
   st.stage = "confirm";
   st.orderId = conf.orderId;
   st.dishes = dishes;
@@ -840,4 +877,16 @@ export function final31(state: object, reply: AgentReply): AgentReply {
   const ask = reply.ask && reply.ask.question ? { ...reply.ask, question: totalOnly(reply.ask.question) } : reply.ask;
   if (text === reply.text && spoken === reply.spoken && ask === reply.ask) return reply;
   return { ...reply, text, ...(spoken !== undefined ? { spoken } : {}), ...(ask ? { ask } : {}) };
+}
+
+/**
+ * Part 3: the order being confirmed, said again with a lead ("I can only deliver to your saved address."), as the
+ * confirm question of this turn (its yes pays for exactly that order). Undefined when no confirm is open.
+ */
+export function reconfirm(ctx: PlanContext, lead: string): AgentReply | undefined {
+  const st = s31(ctx);
+  if (st.stage !== "confirm" || !st.pending) return undefined;
+  st.turn = s24(ctx.tools.state).turn ?? 0;
+  const c = confirmReply(ctx, st.pending.conf, st.pending.optionId, { text: "" }, false);
+  return { ...c, text: `${lead} ${c.text}`.trim(), spoken: `${spokenPrices(lead)} ${c.spoken ?? ""}`.trim() };
 }

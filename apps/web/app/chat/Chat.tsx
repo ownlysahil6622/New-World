@@ -28,7 +28,9 @@ import { creditsByOrder, support, type IssueKind, type ReportResult } from "./su
 import { HelpSheet, UpiSheet } from "./sheets";
 import { LearnedSheet } from "./learned";
 import type { DishFacts } from "./home";
-import { isYes, ordinal, speak, useVoice, type Lang, type VoiceResult } from "./voice";
+import { canBargeIn, isYes, ordinal, speak, stopSpeaking, useVoice, type Lang, type VoiceResult } from "./voice";
+import { LOOK_AFTER_MS, againLine, answerToReadback, lookLine, mayReadBack, unclearAsk } from "./voice5.ts";
+import { voiceTurnFields } from "../../lib/voice-turn.ts";
 import { LivePill, Lock, Orb, useKeyboardInset } from "./orb";
 import { Composer, autosize } from "./composer";
 import { looksLikeQuestion, UndoToast, type AnswerState } from "./answers";
@@ -42,6 +44,7 @@ import { TWEAK_WORDS, TookSheet } from "./first";
 import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishanswer";
 import { RestaurantList } from "./restaurants";
 import { SheetVoice } from "./sheetvoice";
+import { VERSION_LABEL } from "../version";
 import { addTurnedDown, avoidIds, cardAvoided, keepCards, keepRestaurants, readTurnedDown, removeTurnedDown, turnedDownKey, turnedDownOf, withoutTurnedDown, type TurnedDown } from "./turneddown";
 import { categoryOf } from "./swatch.ts";
 import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, moodsFor, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
@@ -235,7 +238,7 @@ type SheetState =
 type Focus = null | { kind: "none" } | { kind: "hero"; msgId: string } | { kind: "card"; msgId: string; optionId: string } | { kind: "close"; msgId: string };
 
 /** What the transcript area shows besides live words. */
-type Pending = null | { text: string; why: "low" | "offline"; tries: number };
+type Pending = null | { text: string; why: "low" | "offline"; tries: number; /** Round 34: said back out loud; the next words answer it. */ asked?: boolean };
 
 const nowIso = () => new Date().toISOString();
 // Starts from the clock, so a hot reload (or a second tab) never reuses a live message id.
@@ -388,6 +391,10 @@ export default function Chat() {
   const tappedRef = useRef<string | null>(null);
   const started = useRef(false);
   const lowTries = useRef(0);
+  /** Round 34: the recogniser's confidence for the spoken turn about to be sent (lib/voice-turn.ts). */
+  const voiceConf = useRef<number | undefined>(undefined);
+  /** Round 34: how long the last text turn's reply took (decides when "Let me look." is said). */
+  const lastReplyMs = useRef(0);
   const learnedRef = useRef(learned);
   learnedRef.current = learned;
   // Usage log (lib/track.ts): when the request went out, what it was, where a card came from.
@@ -420,10 +427,12 @@ export default function Chat() {
 
   const onVoiceResultRef = useRef<(r: VoiceResult) => void>(() => {});
   const onQuietRef = useRef<() => void>(() => {});
+  const onBargeInRef = useRef<() => void>(() => {});
   const voice = useVoice({
     lang,
     onResult: (r) => onVoiceResultRef.current(r),
     onQuiet: () => onQuietRef.current(),
+    onBargeIn: () => onBargeInRef.current(),
     onLevel: (l) => {
       document.querySelector<HTMLElement>(".vbar__orb")?.style.setProperty("--level", l.toFixed(3));
     },
@@ -435,21 +444,40 @@ export default function Chat() {
   // Pause stops listening and speaking at once; 20 s of quiet, leaving the tab, or opening another surface pauses.
   // Phones restart recognition per turn (voice.ts); the bar looks the same either way.
   const QUIET_MS = 20_000;
+  /** Round 34: the mic opens this long after Genie stops speaking (was 300 ms): the room's echo dies first. */
+  const AFTER_SPEECH_MS = 400;
   const LISTEN_MS = 20_000;
   /** When the last words, reply or resume happened: quiet is counted from here. */
   const quietSince = useRef(0);
-  const sayRef = useRef<(text: string) => void>(() => {});
-  sayRef.current = (text: string) => {
+  const sayRef = useRef<(text: string, filler?: boolean) => void>(() => {});
+  /** Round 34: each line said gets a number; only the newest one's end clears "speaking" (a queued reply waits). */
+  const sayGen = useRef(0);
+  sayRef.current = (text: string, filler = false) => {
     // Round 31 (spec §6): never "₹", symbols or lists out loud; prices as words ("one sixty-five in total").
     const t = speechOf(text.trim());
     if (!t) return;
-    setSayingLine(t);
-    sayingAt.current = Date.now();
-    const ok = speak(t, "en-IN", () => {
-      setSpeaking(false);
-      quietSince.current = Date.now();
-    });
-    setSpeaking(ok);
+    if (!filler) {
+      setSayingLine(t);
+      sayingAt.current = Date.now();
+    }
+    const gen = ++sayGen.current;
+    const ok = speak(
+      t,
+      "en-IN",
+      () => {
+        if (gen !== sayGen.current) return;
+        setSpeaking(false);
+        quietSince.current = Date.now();
+      },
+      { filler },
+    );
+    if (ok) setSpeaking(true);
+  };
+  /** Round 34 (Part 5): desktop only. The customer talked over Genie: stop speaking, keep listening to them. */
+  onBargeInRef.current = () => {
+    track({ type: "tap", name: "voice_interrupt" });
+    stopSpeaking();
+    setSpeaking(false);
   };
   const pauseConvo = useCallback(
     (line = "Tap Resume or the orb to talk", keepSpeaking = false) => {
@@ -459,11 +487,7 @@ export default function Chat() {
       voice.clear();
       // Round 19: the UPI sheet stops the mic at once, but lets "Opening UPI app A…" finish.
       if (keepSpeaking) return;
-      try {
-        window.speechSynthesis?.cancel();
-      } catch {
-        /* no speech here */
-      }
+      stopSpeaking();
       setSpeaking(false);
     },
     // voice.cancel / voice.clear are stable
@@ -472,11 +496,7 @@ export default function Chat() {
   );
   /** Listen now (inside a tap where possible: phones need the gesture for the first start). */
   function listenNow() {
-    try {
-      window.speechSynthesis?.cancel();
-    } catch {
-      /* no speech here */
-    }
+    stopSpeaking();
     setSpeaking(false);
     setPaused(false);
     quietSince.current = Date.now();
@@ -496,11 +516,16 @@ export default function Chat() {
     if (trustOpen && convoLive.current.convo && !convoLive.current.paused) pauseConvo();
   }, [trustOpen, pauseConvo]);
   useEffect(() => {
-    if (!convo || paused || voice.listening || busy || speaking || pending || otherSurface || trustOpen || !voiceOk) return;
+    // Round 34 (Part 5): on desktop the mic stays on while Genie speaks (barge-in; the echo guard drops its own
+    // words). On phones it waits until speech ends, plus 400 ms. A spoken readback ("Did you say…?") listens for
+    // its answer.
+    const speakingBlocks = speaking && !canBargeIn();
+    const pendingBlocks = !!pending && !pending.asked;
+    if (!convo || paused || voice.listening || busy || speakingBlocks || pendingBlocks || otherSurface || trustOpen || !voiceOk) return;
     const t = setTimeout(() => {
       if (Date.now() - quietSince.current >= QUIET_MS) return pauseConvo("Paused after a quiet spell");
       voice.start("tap", LISTEN_MS);
-    }, 300);
+    }, AFTER_SPEECH_MS);
     return () => clearTimeout(t);
     // voice.start is stable
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -534,11 +559,7 @@ export default function Chat() {
     setConvo(false);
     setPaused(false);
     voice.cancel();
-    try {
-      window.speechSynthesis?.cancel();
-    } catch {
-      /* no speech here */
-    }
+    stopSpeaking();
     setSpeaking(false);
     setPending(null);
     typeInstead();
@@ -1449,7 +1470,10 @@ export default function Chat() {
       const billCtx = input0.type === "text" && !input0.bill ? billContextRef.current() : undefined;
       // Round 22: every text turn carries this phone's turned-down dishes (fresh on a retry too).
       const avoid = input0.type === "text" ? avoidIds(turnedDownRef.current) : undefined;
-      const input: ChatInput = input0.type === "text" ? { ...input0, ...(billCtx ? { bill: billCtx } : {}), avoidDishIds: avoid } : input0;
+      // Round 34 (item 6): a spoken turn says so, with the recogniser's confidence (names in lib/voice-turn.ts).
+      const spoken = input0.type === "text" && byVoiceNext.current ? voiceTurnFields(true, voiceConf.current) : {};
+      voiceConf.current = undefined;
+      const input: ChatInput = input0.type === "text" ? { ...input0, ...(billCtx ? { bill: billCtx } : {}), avoidDishIds: avoid, ...spoken } : input0;
       let userMsgId = retryOf;
       if (echo !== undefined && !retryOf) {
         userMsgId = mid();
@@ -1485,12 +1509,25 @@ export default function Chat() {
       setDismissStreak(0);
       setBusy(true);
       const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
+      // Round 34 (item 5): a spoken turn whose reply takes over 1 s hears one short line ("Let me look.", "Ek
+      // second."), once. The reply waits for it to finish (speech.ts). Typed turns and paused voice: nothing.
+      // A 1 s timer covers waits the page is free during (the menu or the reader still loading). The in-page agent's
+      // own work holds the page, so no timer can fire then: when the last turn took over 1 s, the line is said at once.
+      const heardNow = input.type === "text" ? input.text : "";
+      const voiceLive = byVoiceNext.current && convoLive.current.convo && !convoLive.current.paused;
+      const sayLook = () => {
+        if (convoLive.current.convo && !convoLive.current.paused) sayRef.current(lookLine(heardNow), true);
+      };
+      if (voiceLive && lastReplyMs.current > LOOK_AFTER_MS) sayLook();
+      const lookTimer = voiceLive && lastReplyMs.current <= LOOK_AFTER_MS ? setTimeout(sayLook, LOOK_AFTER_MS) : undefined;
+      const askedAt = Date.now();
       try {
         if (!navigator.onLine) throw new ApiFailure(0, "network", "Offline");
         // Round 22: a first visit's tap can come before its customer exists: think, then send (or offer Retry).
         if (!(await whenCustomerRef.current())) throw new ApiFailure(0, "network", "No customer yet");
         await tellFresh();
         const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
+        if (input.type === "text") lastReplyMs.current = Date.now() - askedAt;
         conversationId.current = res.conversationId;
         if (userMsgId) patch(userMsgId, "you", () => ({ state: "sent" }));
         // Round 16 §1: a mood chip's words echo with their answer, so the cold start held still while it loaded.
@@ -1536,6 +1573,7 @@ export default function Chat() {
         return e;
       } finally {
         clearTimeout(slowTimer);
+        clearTimeout(lookTimer);
         setBusy(false);
         setSlow(false);
         setVoiceTurn(false);
@@ -2707,10 +2745,36 @@ export default function Chat() {
     // back ("Did you say…?"): it only opens the UPI sheet, and the PIN is still typed.
     const b = actContext().bill;
     if (barePay(r.text) && b && billIsLatest(msgsRef.current, b.id)) return handleWords(r.text, true);
+    // Round 34 (Part 5, item 4): words heard after "Did you say …?". Yes sends what was heard before; a bare no
+    // asks again; anything else is the customer's new turn.
+    if (pending?.asked && pending.why === "low") {
+      const a = answerToReadback(r.text, isYes);
+      if (a === "send_heard") {
+        const heard = pending.text;
+        setPending(null);
+        voiceConf.current = undefined;
+        return handleWords(heard, true);
+      }
+      if (a === "say_again") {
+        setPending(null);
+        voice.clear();
+        return sayRef.current(againLine(pending.text));
+      }
+      setPending(null);
+    }
     if (r.confidence !== undefined && r.confidence < LOW_CONFIDENCE) {
       lowTries.current += 1;
-      return setPending({ text: r.text, why: "low", tries: lowTries.current });
+      // In voice mode it is said back with one question and the mic opens for the answer (never on the UPI sheet,
+      // never with a bill open, never a PIN: those returned above). After two tries: "It's loud there", then a tap.
+      const sayIt = mayReadBack({ convo, paused, upiOpen: false /* the UPI sheet returned above */, billOpen: !!actContext().bill, pin: looksLikePin(r.text) });
+      setPending({ text: r.text, why: "low", tries: lowTries.current, asked: sayIt && lowTries.current <= 2 });
+      if (sayIt) {
+        voice.clear();
+        sayRef.current(unclearAsk(r.text, lowTries.current));
+      }
+      return;
     }
+    voiceConf.current = r.confidence;
     handleWords(r.text, true);
   };
 
@@ -2912,15 +2976,12 @@ export default function Chat() {
     setConvo(true);
     setPaused(false);
     quietSince.current = Date.now();
-    try {
-      window.speechSynthesis?.cancel();
-    } catch {
-      /* no speech here */
-    }
+    stopSpeaking();
     setSpeaking(false);
     voice.start(mode, LISTEN_MS);
   };
-  const barState: BarState = paused ? "paused" : voice.listening ? "listening" : busy ? "thinking" : speaking ? "speaking" : "listening";
+  // Round 34: on desktop the mic listens while Genie speaks: the bar still says "Speaking" (tap to interrupt).
+  const barState: BarState = paused ? "paused" : speaking && !busy ? "speaking" : voice.listening ? "listening" : busy ? "thinking" : speaking ? "speaking" : "listening";
   const voiceBarOn = convo && voiceOk && !explore;
   // Round 20: the line on the bill's voice strip. What it said about this bill, else its newest line,
   // else an invitation (a bill opened by a tap has no line of its own).
@@ -2935,6 +2996,14 @@ export default function Chat() {
     (spokeAboutBill ? sayingLine : "") ||
     "Here's your bill. Say pay, or ask me anything about it.";
   function onBarOrb() {
+    // Round 34: on desktop the mic is already on while Genie speaks; a tap there interrupts, it does not send.
+    if (speaking) {
+      track({ type: "tap", name: "voice_interrupt" });
+      stopSpeaking();
+      setSpeaking(false);
+      if (!voice.listening) listenNow();
+      return;
+    }
     if (voice.listening) return voice.stop();
     track({ type: "tap", name: paused ? "voice_resume" : speaking ? "voice_interrupt" : "voice_listen" });
     listenNow();
@@ -3149,6 +3218,8 @@ export default function Chat() {
                   </button>
                 </p>
               )}
+              {/* Round 34: which build this is, for the founder's phone tests. Plain text: never focusable. */}
+              <p className="t-caption ink3 version">{VERSION_LABEL}</p>
             </MoodStart>
           </div>
         )}

@@ -114,7 +114,8 @@ test("yes -> one confirm sentence (no bill); yes -> bill and 'Pay by UPI'; UPI -
   assert.ok(h && h.bill.grandTotalPaise <= 20000, r1.text);
   const c = await say("yes");
   // Round 32 (decision 0029): Sahil's confirm wordings, the full total and the address, then one question.
-  assert.match(c.text, /^(?:One .+, ₹[\d,]+ in total, to your home in \w+\. (?:Shall I place it|Shall I go ahead)|So that's one .+ for ₹[\d,]+, to your home in \w+\. Good to go)\?$/, c.text);
+  // Part 4: the confirm wordings (Jony's pool) always ask a clear yes to order.
+  assert.match(c.text, /^(?:One .+|So that's one .+ for ₹[\d,]+)[^?]*\bto your home in \w+\. (?:Shall I place the order|Shall I place it|Shall I order it|Do you want me to place it|Shall I go ahead and order)\?$/, c.text);
   assert.equal(c.confirmation, undefined);
   assert.equal(c.act, undefined);
   assert.deepEqual({ optionId: c.confirm.optionId, qty: c.confirm.qty, totalPaise: c.confirm.totalPaise }, { optionId: h.optionId, qty: 1, totalPaise: h.bill.grandTotalPaise });
@@ -166,7 +167,7 @@ test("a switch at the confirm step: 'Swapped. One X, ₹N in total, to your home
   await say("veg biryani");
   await say("order it");
   const s = await say("actually make it the paneer biryani instead");
-  assert.match(s.text, /^Swapped\. One .*Paneer Biryani.*, ₹[\d,]+ in total, to your home in \w+\. Good to go\?$/, s.text);
+  assert.match(s.text, /^Swapped\. One .*Paneer Biryani.*, ₹[\d,]+ in total, to your home in \w+\. Shall I place it\?$/, s.text); // Part 4: a clear yes
   assert.equal(s.confirmation, undefined);
   const b = await say("yes");
   assert.ok(b.confirmation, b.text);
@@ -187,7 +188,7 @@ test("'pay with app B' at the confirm step opens the bill and sends the request 
 test("nothing fits both: one of each side, in totals, and 'Which matters more, rating or price?'; 'price' takes the cheap one", async () => {
   const { say } = setup();
   const r = await say("veg burger rated 4.7 or more under 130");
-  assert.match(r.text, /^Nothing rated 4\.7 or more comes in under ₹130 right now\. There's the .+, rated [\d.]+ at ₹\d+ in total, or the .+, rated [\d.]+ at ₹\d+\./, r.text);
+  assert.match(r.text, /^Nothing rated 4\.7 or more comes in under ₹130 right now\. There's the .+, rated [\d.]+ at ₹\d+ in total, or the .+, rated [\d.]+ at ₹\d+(?:, nothing with [a-z ,]+)?\./, r.text); // Part 4: the allergy note folded in
   assert.match(r.text, /Which matters more, rating or price\?$/);
   assert.equal(r.options?.length, 2);
   const cheap = r.options[1];

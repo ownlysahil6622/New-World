@@ -201,7 +201,7 @@ test("a: with the bill open, 'can you show me?' shows the order being placed aga
     assert.ok(bill, `${yes}: ${r[1].text}`);
     const last = r.at(-1);
     assert.doesNotMatch(last.text, /outside my kitchen|only help with food/i, ask);
-    assert.match(last.text, /^Here it is: .+paneer burger/i, last.text);
+    assert.match(last.text, /^(?:Here it is|Yeh raha): .+paneer burger/i, last.text); // Part 4 (rule 3): "dikhao" is Hinglish
     assert.ok(last.confirmation, `${ask}: the bill comes back`);
     assert.deepEqual(last.confirmation.lines.map((l: any) => l.dishId), bill.lines.map((l: any) => l.dishId));
     assert.equal(last.suggestions?.[0], "Pay now");
