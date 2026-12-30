@@ -970,8 +970,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
         let cmp = !done && cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
         // "Tell me about it", "teekha hai kya?", "how many people does it serve?": one card described from the menu.
-        if (!done && !cmp) cmp = describe37(tools, said, screenNow(), inp.focus?.optionId ?? itId);
-        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), highlight: cmp.optionId, suggestions: ["Order this", "Something else"] } : questionReply({ ...ctx, now: now() }, said, focus);
+        // The menu-fact answer (questionReply, with its structured answer) goes first; describe37 when it has none.
+        const qa = done || cmp ? undefined : questionReply({ ...ctx, now: now() }, said, focus);
+        if (!done && !cmp && !qa?.answer) cmp = describe37(tools, said, screenNow(), inp.focus?.optionId ?? itId);
+        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), highlight: cmp.optionId, suggestions: ["Order this", "Something else"] } : qa;
         if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
         if (a) {
           done = a;
