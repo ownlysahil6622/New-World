@@ -125,3 +125,30 @@ test("stored: a blob saved by an earlier build (v1) is dropped; v2 keeps orders,
 test("version label: round 37", () => {
   assert.equal(APP_VERSION, "37.0");
 });
+
+// ---------- Phone-only bugs (Julie's phone driver) ----------
+import { asksAlready, offerOnce, selectsCardByName } from "../app/chat/act.ts";
+
+test("a correction is a turn for Genie, never a card opened by name", () => {
+  const names = ["Full Maharashtrian Thali"];
+  const unique = ["full", "maharashtrian"];
+  assert.equal(selectsCardByName("I asked for a thali", names, unique), false);
+  assert.equal(selectsCardByName("thali", names, unique), false, "the request's own dish word");
+  assert.equal(selectsCardByName("I said thali not that", names, unique), false);
+  assert.equal(selectsCardByName("actually the maharashtrian one", names, unique), false, "a correction word");
+  assert.equal(selectsCardByName("Full Maharashtrian Thali", names, unique), true, "the whole dish name");
+  assert.equal(selectsCardByName("the full maharashtrian thali please", names, unique), true);
+  assert.equal(selectsCardByName("the maharashtrian one", names, unique), true, "a word only this card has");
+  assert.equal(selectsCardByName("open the maharashtrian", names, unique), true);
+  assert.equal(selectsCardByName("the thali one", names, unique), false, "a word other cards share");
+});
+
+test("one question per reply: no closing question after a line that asks", () => {
+  const q = "Shall I get the Veg Meals?";
+  assert.equal(offerOnce("Shall I get the Veg Meals for 228 rupees?", q), "Shall I get the Veg Meals for 228 rupees?");
+  assert.equal(offerOnce("Any of these?", "Would you like to order the Mini Meals?"), "Any of these?");
+  assert.equal(offerOnce(`Shall I get it? ${q}`, q), "Shall I get it?");
+  assert.equal(offerOnce("The Veg Meals is a good pick.", q), `The Veg Meals is a good pick. ${q}`);
+  assert.equal(asksAlready("Biryani or dosa?"), true);
+  assert.equal(asksAlready("Here they are."), false);
+});

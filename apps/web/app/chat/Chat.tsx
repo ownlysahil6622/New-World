@@ -15,7 +15,7 @@ import { nameOf, promiseLine, type DismissVia } from "./results";
 import { promiseSaidIn } from "./promise";
 import { TrustSheet } from "./trust";
 import { inDisplayOrder, isOwnAnswer } from "./display";
-import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
+import { asksAlready, barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, planAct, selectsCardByName, upiLine, type ActBill, type ActCard, type UpiApp } from "./act";
 import { askMoreLabel, otherPicksLabel, showMoreLabel } from "./counts";
 import { GREETING_ASK, greeting, greetingHello } from "./greeting";
 import { MAX_SHOWN, MORE_TEXT, shownCount, tappedTarget } from "./threecards";
@@ -1417,7 +1417,8 @@ export default function Chat() {
           host.chips = live;
           if (asked) host.moods = true;
           // In rules mode the question already ends the line on screen; with the model writing it may not: show it once.
-          if (offer?.question && !hasSentence(lineText, offer.question)) host.offerQ = offer.question;
+          // Round 37: never a second question under a line that already asks one.
+          if (offer?.question && !hasSentence(lineText, offer.question) && !asksAlready(lineText)) host.offerQ = offer.question;
         }
       }
       push(...out);
@@ -2703,7 +2704,9 @@ export default function Chat() {
       }
       // By name only when it clearly means one card on screen and is not a fresh request
       // ("the cauliflower one" opens its details; "korean food" or "paneer under 300" asks again).
-      const named = isFreshAsk(t) ? [] : open.filter(({ c }) => mentions(t, c));
+      // Round 37: only a clear select by name (the whole dish name, or "the <word> one" with a word no other card on
+      // screen has). "I asked for a thali" is a correction: it goes to Genie as a turn, never opens a card.
+      const named = isFreshAsk(t) ? [] : open.filter(({ c }) => selectsCardByName(t, c.dishes.map((d) => d.name), uniqueWordsOf(c, open.map((x) => x.c))));
       if (named.length === 1) {
         push({ kind: "you", text: t, state: "sent" });
         voice.clear();
@@ -3811,15 +3814,19 @@ function isFreshAsk(t: string): boolean {
   return /\b(why|kyun|kyon|food|something|anything|under|below|budget|for \d|for (two|three|four|five|six)|order|want|need|get me|show me|give me|craving|veg|vegan|jain|spicy|cheap|cheaper|dinner|lunch|breakfast|snack|people|recommend|suggest|top|list|options|others|another|more|\d+|two|three|four|five|six|seven)\b|₹/i.test(t);
 }
 
-function mentions(t: string, c: OptionCard): boolean {
-  const said = t.toLowerCase();
-  if (said.split(/\s+/).length > 6) return false;
-  const words = [c.restaurant.name, c.restaurant.area, c.headline, ...c.dishes.map((d) => d.name)]
+/** Name words (4+ letters) of a card. */
+function cardWords(c: OptionCard): string[] {
+  return [c.restaurant.name, c.restaurant.area, c.headline, ...c.dishes.map((d) => d.name)]
     .join(" ")
     .toLowerCase()
     .split(/[^a-z\u0900-\u097f]+/)
     .filter((w) => w.length >= 4 && !["with", "your", "usual", "from", "for", "two", "kitchen", "house", "room"].includes(w));
-  return words.some((w) => new RegExp(`\\b${w}`).test(said));
+}
+
+/** Round 37: the words of this card that no other card on screen has ("cauliflower", "chettinad"). */
+function uniqueWordsOf(c: OptionCard, all: OptionCard[]): string[] {
+  const others = new Set(all.filter((x) => x.optionId !== c.optionId).flatMap(cardWords));
+  return [...new Set(cardWords(c))].filter((w) => !others.has(w));
 }
 
 /** Fewer words: above a bill, keep the agent's first sentence only (totals live on the card). */
