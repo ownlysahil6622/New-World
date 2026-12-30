@@ -40,6 +40,7 @@ export function filtersSaid(r: Request37, m: Money, hi = false): string {
   else if (r.diet === "vrat") parts.push("fit for a fast (vrat)");
   else if (r.diet === "egg") parts.push(hi ? "egg ya veg" : "egg or veg");
   if (r.spice) parts.push(hi ? (r.spice === "mild" ? "kam teekha" : "teekha") : r.spice);
+  if (r.minPaise !== undefined) parts.push(hi ? `${m(r.minPaise)} se upar` : `over ${m(r.minPaise)}`);
   if (r.maxPaise !== undefined) parts.push(hi ? `${m(r.maxPaise)} tak` : `under ${m(r.maxPaise)}`);
   if (r.minRating !== undefined) parts.push(hi ? `${r.minRating}+ rating` : `rated ${r.minRating} plus`);
   if (r.maxMinutes !== undefined) parts.push(hi ? `${r.maxMinutes} minute mein` : `within ${r.maxMinutes} minutes`);
@@ -48,7 +49,7 @@ export function filtersSaid(r: Request37, m: Money, hi = false): string {
 }
 /** "All under 200 rupees, rated 4 plus and within 30 minutes" (the filters the customer set, never the default). */
 export function filterLead(r: Request37, hi: boolean): Line | undefined {
-  if (r.maxPaise === undefined && r.minRating === undefined && r.maxMinutes === undefined && !r.spice && !r.diet) return undefined;
+  if (r.maxPaise === undefined && r.minPaise === undefined && r.minRating === undefined && r.maxMinutes === undefined && !r.spice && !r.diet) return undefined;
   return both((m) => (hi ? `Sab ${filtersSaid(r, m, true)}` : `All ${filtersSaid(r, m)}`));
 }
 
@@ -162,7 +163,7 @@ export function sayCategories(st: State37, cats: Category[], o: { meal?: string;
 }
 
 const MISS_SAY: Record<Miss, (c: OptionCard, r: Request37, rating: number | undefined, m: Money) => string> = {
-  price: (c, r, _x, m) => `${m(c.bill.grandTotalPaise - r.maxPaise!)} over your budget`,
+  price: (c, r, _x, m) => (r.maxPaise !== undefined && c.bill.grandTotalPaise > r.maxPaise ? `${m(c.bill.grandTotalPaise - r.maxPaise)} over your budget` : `${m((r.minPaise ?? 0) - c.bill.grandTotalPaise)} under the ${m(r.minPaise ?? 0)} you said`),
   // The rating floor is said once (the lead); the miss is said in words, so only one rating is read out.
   rating: (_c, r, rating) => (rating === undefined ? "not rated yet" : r.minRating !== undefined ? "rated a little under that" : `rated ${rating}`),
   time: (c) => `about ${c.eta.maxMinutes} minutes away`,

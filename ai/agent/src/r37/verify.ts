@@ -31,6 +31,7 @@ export function breaks(ctx: PlanContext, r: Request37, card: OptionCard, o: { sh
   if (r.spice === "mild" && d.spiceLevel > 1) out.push("spice");
   if (excludedBy(d, tags, r.exclude)) out.push("excluded");
   if (r.maxPaise !== undefined && spendPaise(tools.state, card.bill) > r.maxPaise) out.push("price");
+  else if (r.minPaise !== undefined && spendPaise(tools.state, card.bill) < r.minPaise) out.push("price");
   const floor = o.floorRelaxed ? undefined : floorOf(r);
   if (floor !== undefined && !(d.rating !== undefined && d.rating >= floor)) out.push("rating");
   if (r.maxMinutes !== undefined && !etaWithin(card.eta, r.maxMinutes)) out.push("time");

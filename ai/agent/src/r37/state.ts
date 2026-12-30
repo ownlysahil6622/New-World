@@ -24,6 +24,8 @@ export interface Request37 {
   mood?: "light" | "comfort" | "quick" | "surprise" | "filling";
   /** The most the customer pays, in paise (the total payable unless they said "food price"). */
   maxPaise?: number;
+  /** "more than 250": the least the customer wants to pay, in paise (a floor, never a cap). */
+  minPaise?: number;
   /** A rating floor the customer said. Undefined: the default floor of 4. */
   minRating?: number;
   /** "any rating": no floor. */

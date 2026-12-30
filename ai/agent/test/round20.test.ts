@@ -122,15 +122,16 @@ for (const fake of [false, true]) {
 test("a real chain: we don't list it, similar places of ours, nothing invented", async () => {
   const { say } = await talk("cus_demo");
   const r = await say("Is there a McDonald's nearby?");
-  assert.match(r.text, /^We don't list McDonald's\. Here are similar burger places/);
-  assert.ok(r.restaurants?.length);
+  // Round 37 rewrite: one path shows dishes, not place lists; the chain is named and the burgers are ours.
+  assert.match(r.text, /^We don't list McDonald's\. Here are similar burgers near you/);
+  assert.ok(r.options?.length);
 });
 
 test("a floor is a floor: 'more than 250' is over ₹250, never 'Under'", async () => {
   const { say } = await talk();
   await say("burger");
   const r = await say("Can you give me something which is more than 250 rupees?");
-  assert.match(r.text, /^Over ₹250, then\./);
+  assert.match(r.text, /over ₹250/i); // round 37: the r37 filter line ("All over ₹250: ...")
   for (const o of r.options!) assert.ok(o.bill.grandTotalPaise >= 25_000, `${o.headline} ₹${o.bill.grandTotalPaise / 100}`);
 });
 

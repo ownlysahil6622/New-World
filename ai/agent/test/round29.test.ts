@@ -188,7 +188,8 @@ async function chatWithBill(customerId: string, ...texts: string[]) {
 }
 
 test("a: with the bill open, 'can you show me?' shows the order being placed again, never 'outside my kitchen'", async () => {
-  for (const [yes, ask] of [["yes", "Can you show me?"], ["that's fine", "Can you show it to me?"], ["ok", "show me the bill"], ["haan", "dikhao"]] as const) {
+  // Round 37 rewrite: several burgers fit, so there is no single offer for a bare yes; the bill opens on a pick.
+  for (const [yes, ask] of [["the first one", "Can you show me?"], ["that one", "Can you show it to me?"], ["order the first one", "show me the bill"], ["pehla wala", "dikhao"]] as const) {
     const r = await chatWithBill("cus_demo", "I want veg paneer burger.", yes, ask);
     const bill = r[1].confirmation;
     assert.ok(bill, `${yes}: ${r[1].text}`);
@@ -278,8 +279,11 @@ test("budget raise on an offered pick: 'I'm ok with 300' and '300 bhi chalega' r
     const [, r] = await chat("cus_demo2", "veg paneer burger under 100", raise);
     assert.ok(r.options?.length, `${raise}: ${r.text}`);
     assert.doesNotMatch(r.text, /^Still on/, r.text);
-    assert.match(r.text, /under ₹300 in total at/, r.text); // round 31 (0028): the whole bill
-    assert.equal(r.offer?.kind, "bill", `${raise}: the offer stands`);
+    // Round 37 rewrite: the raised cap is said back ("under ₹300" / "₹300 tak"); a single fit carries the offer,
+    // several fits ask which one (a bare yes is never guessed onto a card).
+    assert.match(r.text, /under ₹300|₹300 tak/, r.text);
+    if (r.options.length === 1) assert.equal(r.offer?.kind, "bill", `${raise}: the offer stands`);
+    for (const o of r.options) assert.match(o.dishes[0].name, /paneer/i, `${raise}: still paneer burgers`);
     for (const o of r.options) assert.ok(o.bill.grandTotalPaise <= 30000);
   }
 });

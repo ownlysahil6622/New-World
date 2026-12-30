@@ -227,6 +227,10 @@ export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> }
         misses.push("price");
         amt += (spend - r.maxPaise) / r.maxPaise;
       }
+      if (r.minPaise !== undefined && spend < r.minPaise) {
+        misses.push("price");
+        amt += (r.minPaise - spend) / r.minPaise;
+      }
       if (r.maxMinutes !== undefined && !etaWithin(k.eta, r.maxMinutes)) {
         misses.push("time");
         amt += (k.eta.maxMinutes - r.maxMinutes) / r.maxMinutes;
@@ -278,9 +282,10 @@ export function categories(ctx: PlanContext, r: Request37): Category[] {
       if (!subject(d, k.tags) || !hardOk(ctx, base, d, k.tags)) continue;
       if (floor !== undefined && !(d.rating !== undefined && d.rating >= floor)) continue;
       if (r.maxMinutes !== undefined && !etaWithin(k.eta, r.maxMinutes)) continue;
-      if (r.maxPaise !== undefined) {
+      if (r.maxPaise !== undefined || r.minPaise !== undefined) {
         const bill = computeBill({ itemTotalPaise: d.pricePaise, packagingFeePaise: k.pack, distanceKm: k.km });
-        if (spendPaise(ctx.tools.state, bill) > r.maxPaise) continue;
+        const sp = spendPaise(ctx.tools.state, bill);
+        if ((r.maxPaise !== undefined && sp > r.maxPaise) || (r.minPaise !== undefined && sp < r.minPaise)) continue;
       }
       for (const c of CUISINES) if (!r.exclude.includes(c.key) && isCuisine(d, k.tags, c)) (byCuisine.get(c.key) ?? byCuisine.set(c.key, new Set()).get(c.key)!).add(k.id);
       // No dish kind on this menu: the first food whose name test the dish passes.

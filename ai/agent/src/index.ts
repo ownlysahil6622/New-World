@@ -27,6 +27,10 @@ import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37
 import { bannedAllergens, effectiveDiet } from "./guard.ts";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
 import { pastAsk } from "./r37/usual.ts";
+import { chainIn } from "./ask20.ts";
+/** "Can you show me?", "dikhao": the cards again, with the one offered first. */
+const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+const SHOW_AGAIN = /^\s*(?:(?:can|could) you |please |pls )?(?:show|dikhao|dikha do)(?: (?:me|it|them|those|it to me|them to me))?(?: (?:the|that) [a-z' ]+)?(?: again| please| pls)?\s*[?.!]*\s*$/i;
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
 import { upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
@@ -496,6 +500,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const head = /delivery/i.test(said) ? `Delivery is ${rupees(b.deliveryFeePaise)}. ` : /tax|gst/i.test(said) ? `Taxes are ${rupees(b.taxesPaise)}. ` : "";
         return { text: `${head}Your bill: ${parts.join(", ")}; ${rupees(b.grandTotalPaise)} all in. Say "pay" when you're ready.`, suggestions: ["Pay now", "Make it 2"] };
       }
+      // "Can you show me?", "show me the bill", "dikhao" with the bill open: the same bill again, never a new order.
+      if (conf && (SHOW_AGAIN.test(said) || /^\s*(?:(?:can|could) you )?show (?:me )?(?:the|my) (?:bill|order)\s*[?.!]*\s*$/i.test(said))) {
+        const what = conf.lines.map((l) => `${l.qty > 1 ? `${l.qty} × ` : ""}${l.name.replace(/\s*\([^)]*\)\s*$/, "")}`).join(", ");
+        const hiLang = lang().lang === "hi" || /\bdikhao|dikha do\b/i.test(said);
+        const text = hiLang ? `Yeh raha: ${what}, ${rupees(conf.bill.grandTotalPaise)} sab milake. Pay karne ke liye "pay" boliye.` : `Here it is: ${what}, ${rupees(conf.bill.grandTotalPaise)} in total. Say "pay" when you're ready.`;
+        return { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), confirmation: conf, suggestions: ["Pay now", "Change it"] };
+      }
       // "Still good?" (the usual) or another bill offer answered yes.
       const bo = (state as { r20?: { billOffer?: { optionId: string; turn: number } } }).r20?.billOffer;
       if (bo && bo.turn === (talkState.turns ?? 0) - 1 && isAffirm(said) && !vetoYes(said)) {
@@ -646,7 +657,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // Off-topic only when nothing in it is food-world: "any other kinds?" and half-heard speech are not off-topic.
         const rm = readMessage(said, { onScreen: screenBefore.length, view: state37(state).view, dish: state37(state).req.dish });
         const halfHeard = /\b(?:uh+|um+|umm+|hmm+|erm+)\b|\.\.\.|…/i.test(said) || trailsOff35(said, heardOf(inp));
-        if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard || pastAsk(said))) sc.scope = "food";
+        if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard || pastAsk(said) || chainIn(said) || (screenBefore.length && SHOW_AGAIN.test(said)))) sc.scope = "food";
         scopeSeen = sc.scope;
         if (sc.scope === "off") {
           // Mid-thread the chips continue the thread; the cards stay where they were.
@@ -769,6 +780,28 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           done = { text: added.text, spoken: added.text, suggestions: ["Yes", "No"] };
           intent = "order";
         }
+      }
+      // A message that is only a phone number: never a yes, never an order; the offer stays open.
+      if (!done && !orderBase && phoneOnly) {
+        const s37p = state37(state);
+        if (s37p.offer) s37p.offer = { ...s37p.offer, turn: turnNo };
+        const offered = screenBefore.find((c) => c.optionId === s37p.offer?.optionId);
+        const text = offered
+          ? `I don't need your number to order: your address is on file. Shall I get the ${offered.dishes[0]?.name.replace(/\s*\([^)]*\)\s*$/, "") ?? offered.headline}?`
+          : `I don't need your number to order: your address is on file. ${screenBefore.length ? "Which one would you like?" : "What would you like to eat?"}`;
+        done = { text, spoken: text, suggestions: offered ? ["Yes", "Something else"] : screenBefore.length ? ["Order the first one", "Show me more"] : ["Something light", "Surprise me"] };
+        intent = "phone";
+      }
+      // "Can you show me?" with cards on screen: the same cards, the one on offer first, the offer kept.
+      if (!done && !orderBase && !vs.bill && !m31().stage && screenBefore.length && SHOW_AGAIN.test(said)) {
+        const s37s = state37(state);
+        const lead = screenBefore.find((c) => c.optionId === (s37s.offer?.optionId ?? s37s.aloud?.[0])) ?? screenBefore[0]!;
+        const cards = [lead, ...screenBefore.filter((c) => c !== lead)];
+        s37s.offer = { optionId: lead.optionId, turn: turnNo };
+        const nm = lead.dishes[0]?.name.replace(/\s*\([^)]*\)\s*$/, "") ?? lead.headline;
+        const text = `Here it is: the ${nm} from ${lead.restaurant.name.replace(/\.$/, "")}, ${rsOf(lead.bill.grandTotalPaise)}. Shall I get it?`;
+        done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), options: cards, pick: lead.optionId, runnerUps: cards.slice(1).map((c) => c.optionId), offer: { kind: "bill", optionId: lead.optionId, question: "Shall I get it?" }, suggestions: ["Order this", "Something else"] };
+        intent = "show";
       }
       if (!done && !orderBase) {
         orderBase = voiceTurn(said, focusId);

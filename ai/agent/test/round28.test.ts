@@ -364,10 +364,11 @@ test("live: the same flow with a sweet and 'spicy wala nahi' keeps the masala, a
 
 test("Carmack 1: a message that is only a phone number is never a yes; the offer stays open", async () => {
   for (const num of ["9876543210", "+91 98765 43210", "098765-43210"]) {
-    const [, b, c] = await chat("cus_demo2", "chicken biryani for one", num, "yes");
+    // Round 37 rewrite: two cards said aloud have no single offer, so the pick after the number is by position.
+    const [, b, c] = await chat("cus_demo2", "chicken biryani for one", num, "the first one");
     assert.ok(!b.confirmation, `${num} opened the bill`);
     assert.match(b.text, /don't need your number/);
-    assert.ok(c.confirmation, "a yes after it still bills the pick");
+    assert.ok(c.confirmation, "a pick after it still bills the card");
   }
 });
 

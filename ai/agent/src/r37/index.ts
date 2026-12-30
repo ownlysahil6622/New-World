@@ -3,7 +3,7 @@
 // comes from the menu data or the quote. Deterministic: the same state and the same message give the same result.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
-import { categories, kitchens, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
+import { categories, hardOk, kitchens, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
 import { food, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
@@ -12,6 +12,7 @@ import { isAffirm, vetoYes } from "../state.ts";
 import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
 import { breaks, type Break } from "./verify.ts";
 import { exactCards, exactItems } from "./exact.ts";
+import { chainIn } from "../ask20.ts";
 import { pastAsk, pastReply } from "./usual.ts";
 
 export { readMessage, type Read37 } from "./understand.ts";
@@ -127,7 +128,14 @@ function subjectWords(r: Request37): string {
 /** Apply the filters a message mentions; everything else stays. */
 function applyFilters(r: Request37, m: Read37): void {
   if (m.cheapest) r.cheapest = true;
-  if (m.maxPaise !== undefined) r.maxPaise = m.maxPaise;
+  if (m.maxPaise !== undefined) {
+    r.maxPaise = m.maxPaise;
+    if (r.minPaise !== undefined && r.minPaise > m.maxPaise) r.minPaise = undefined;
+  }
+  if (m.minPaise !== undefined) {
+    r.minPaise = m.minPaise;
+    if (r.maxPaise !== undefined && r.maxPaise < m.minPaise && m.maxPaise === undefined) r.maxPaise = undefined;
+  }
   if (m.minRating !== undefined) {
     r.minRating = m.minRating;
     r.anyRating = undefined;
@@ -137,7 +145,7 @@ function applyFilters(r: Request37, m: Read37): void {
     r.minRating = undefined;
   }
   if (m.maxMinutes !== undefined) r.maxMinutes = m.maxMinutes;
-  if (m.clear.includes("price")) r.maxPaise = undefined;
+  if (m.clear.includes("price")) r.maxPaise = r.minPaise = undefined;
   if (m.clear.includes("time")) r.maxMinutes = undefined;
   if (m.diet) r.diet = m.diet;
   if (m.spice) r.spice = m.spice;
@@ -331,6 +339,30 @@ function blockedWord(ctx: PlanContext, said: string): { word: string; allergen: 
 }
 
 export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37 {
+  // A chain we don't list ("McDonald's"): said plainly, then the same kind of food from our kitchens.
+  const chain = chainIn(said);
+  if (chain) {
+    const t = turn37(ctx, chain.form, o);
+    const head = `We don't list ${chain.name}. Here are similar ${pluralOf(chain.form)} near you`;
+    const body = t.reply.text.replace(/^[^:]*:\s*/, "");
+    const text = t.reply.options?.length ? `${head}: ${body.charAt(0).toLowerCase()}${body.slice(1)}` : `We don't list ${chain.name}, and I can't find ${pluralOf(chain.form)} near you right now.`;
+    const reply = { ...t.reply, text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees") };
+    state37(ctx.tools.state).lastReply = text;
+    return { reply, intent: "find" };
+  }
+  // "How many pizza places?": a count of kitchens near you with that food open now, no cards.
+  const howMany = /\bhow many\s+(.+?)\s+(?:places|restaurants|kitchens|shops|outlets|joints)\b/i.exec(said);
+  if (howMany) {
+    const m0 = readMessage(howMany[1]!);
+    const key = m0.foods[0];
+    if (key) {
+      const subject = subjectTest({ dish: key, exclude: [] });
+      const n = kitchens(ctx).filter((k) => ctx.tools.kitchenMenu(k.id).some((d) => subject(d, k.tags) && hardOk(ctx, emptyRequest(), d, k.tags))).length;
+      const text = n ? `${n} places near you have ${pluralOf(key)} you can order right now. Want to see the best ones?` : `No places near you have ${pluralOf(key)} right now. Want something else?`;
+      state37(ctx.tools.state).lastReply = text;
+      return { reply: { text, spoken: text, suggestions: n ? [`Show me ${pluralOf(key)}`, "Something else"] : ["Something else"] }, intent: "count" };
+    }
+  }
   // A dish the customer's allergy rules out ("prawns ghee roast", shellfish): said plainly, then the closest safe dish
   // of the rest of the request as one card ("Chicken Ghee Roast"), or a question when nothing is left.
   const blocked = blockedWord(ctx, said);
@@ -576,11 +608,17 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         if (q.phrase.split(" ").every(covered)) q.phrase = undefined;
       }
       // Words before the dish that name no dish on the menu ("arre thali", "rehne do, pizza") are not a kind of it.
+      // A diet word is a filter, not a name word ("veg paneer burger": paneer burgers, veg).
+      // ("veg biryani" alone keeps "veg": the menu names those dishes that way.)
+      const dietWord = (w: string) => /^(?:veg|vegetarian|non ?veg|nonveg|eggetarian|vegan|jain)$/.test(w);
+      if (q.sub?.length && m.diet && q.sub.some((w) => !dietWord(w))) q.sub = q.sub.filter((w) => !dietWord(w));
       if (q.sub?.length) {
-        const p = search(ctx, q);
-        if (!p.fits.length && !p.near.length && !p.belowFloor.length) {
-          const p2 = search(ctx, { ...q, sub: undefined });
-          if (p2.fits.length || p2.near.length || p2.belowFloor.length) q.sub = undefined;
+        const any = (p: ReturnType<typeof search>) => p.fits.length + p.near.length + p.belowFloor.length > 0;
+        if (!any(search(ctx, q))) {
+          // Keep the words that name a dish of this kind on the menu; drop only the ones that don't.
+          const kept = q.sub.filter((w) => any(search(ctx, { ...q, sub: [w] })));
+          if (kept.length && kept.length < q.sub.length && any(search(ctx, { ...q, sub: kept }))) q.sub = kept;
+          else if (any(search(ctx, { ...q, sub: undefined }))) q.sub = undefined;
         }
       }
       // A meat word from a veg, Jain or vegan profile: said plainly, and the veg ones of that dish instead.

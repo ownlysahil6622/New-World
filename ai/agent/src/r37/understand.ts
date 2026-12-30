@@ -27,6 +27,8 @@ export interface Read37 {
   spice?: Request37["spice"];
   exclude: string[];
   allergens: Allergen[];
+  /** "more than 250", "250 se upar": a price floor. */
+  minPaise?: number;
   /** "the cheapest burger", "sabse sasta": the lowest total first. */
   cheapest?: boolean;
   /** "food price under 150": the budget is the food only. */
@@ -205,8 +207,14 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     /\b(?:under|below|less than|within|upto|up to|max|maximum|budget(?: of| is)?|not more than|cheaper than|around|about|for)\s*(?:rs|inr)?\s*(\d{2,5})\b(?!\s*(?:people|persons|log|km|plates?))/.exec(t3) ??
     /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget)\b/.exec(t3) ??
     /\brs\s*(\d{2,5})\b/.exec(t3);
-  const pv = priceM ? num(priceM[1]!) : undefined;
+  // A floor: "more than 250", "over 300", "250 se upar" (never "not more than").
+  const floorM = /(?<!\bnot )\b(?:more than|over|above|at least|minimum of|min)\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|or more|plus)\b/.exec(t3);
+  // A raised cap said as acceptance: "I'm ok with 300", "300 bhi chalega", "300 is fine".
+  const okM = /\b(?:ok|okay|fine|good|alright) with\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:bhi )?(?:chalega|chal jayega|is fine|is ok|works)\b/.exec(t3);
+  const pv = floorM ? undefined : priceM ? num(priceM[1]!) : okM ? num(okM[1]!) : undefined;
   if (pv !== undefined && pv >= 20) out.maxPaise = pv * 100;
+  const fv = floorM ? num(floorM[1]!) : undefined;
+  if (fv !== undefined && fv >= 20) out.minPaise = fv * 100;
   if (/\b(?:food|item|dish) price\b/.test(t)) out.foodPrice = true;
   if (/\b(?:any price|no budget|budget doesnt matter|forget the budget|drop the budget|price doesnt matter)\b/.test(t)) out.clear.push("price");
   if (/\b(?:no time limit|forget the time|drop the time|time doesnt matter|any time)\b/.test(t)) out.clear.push("time");
@@ -254,7 +262,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   out.open = /\b(?:something|anything|kuch|koi)\b/.test(t);
 
   if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
-  const hasFilter = out.maxPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
+  const hasFilter = out.maxPaise !== undefined || out.minPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
   const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest;
   const hasFood = out.foods.length > 0;
 
