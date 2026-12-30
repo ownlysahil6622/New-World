@@ -96,7 +96,7 @@ function fixHeard(ctx: PlanContext, said: string): string | undefined {
   const text = ` ${clean(said)} `;
   const v = vocab(ctx);
   const out = text.trim().split(" ").map((w) => {
-    if (w.length < 5 || v.has(w) || COMMON.test(w) || /\d/.test(w)) return w;
+    if (w.length < 5 || v.has(w) || COMMON.test(w) || ENGLISH.test(w) || /\d/.test(w)) return w;
     const near = [...v].filter((x) => x.length >= 5 && editDistance1(w, x) && !NEVER_FIX_TO.test(x));
     return near.length === 1 ? near[0]! : w;
   });
@@ -108,6 +108,8 @@ function fixHeard(ctx: PlanContext, said: string): string | undefined {
   return after.length > before.length ? fixed : undefined;
 }
 
+// Everyday English words a one-letter guess must never turn into a dish ("makes" is not "cakes").
+const ENGLISH = /^(?:makes|make|made|bakes|takes|does|serve|serves|served|sells|sell|selling|gets|wants|needs|likes|loves|place|places|restaurant|restaurants|kitchen|kitchens|great|nearby|where|there|which|these|those|their|about|after|before|still|again|maybe|really|would|could|should|right|light|night|today|order|orders|tasty|taste|tastes|fresh|cheap|price|prices|deliver|delivery|quick|quickly|lunch|dinner|snack|snacks|craving|hungry|spicy|sweet|sweets|plain|bread|other|thing|things|something|anything|everything|please|thanks|thank|great|nice|good|better|best|worst|famous|popular)$/;
 const FLAVOUR_SKIP = /^(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|pehla|pehli|doosra|dusra|teesra|other|same|this|that|cheap|cheaper|cheapest|costly|expensive|spicy|spicier|less|mild|milder|hot|hotter|plain|classic|simple|regular|normal|small|smaller|big|bigger|half|full|large|quick|quicker|fast|faster|best|top|new|next|previous|right|good|nice|popular|veg|non|nonveg|another|only|just|one|ek|aur|any|some|it|more|which|what|this|that|these|those|my|your|his|her|same|healthy|healthier|light|lighter|protein)$/;
 
 // The add-on over the budget asks "Add it anyway?" (index.ts, safety 10); a no keeps the main dish alone.
@@ -130,6 +132,9 @@ function numbersInWords(said: string): string {
     const tail = b && UNITS[b.toLowerCase()]! >= 10 ? UNITS[b.toLowerCase()]! : b ? UNITS[b.toLowerCase()]! : 0;
     return String(UNITS[a.toLowerCase()]! * 100 + tail);
   });
+  // "undr 1k", "under 1.5k": a budget in thousands, said as the figure.
+  out = out.replace(/\b(?:undr|unde|udner)\b/gi, "under");
+  out = out.replace(/\b(under|below|within|upto|up to|max|budget|tak|se kam)\s*(?:rs\.?\s*|₹\s*)?(\d{1,2}(?:\.\d)?)\s*k\b/gi, (_m, w: string, n: string) => `${w} ${Math.round(Number(n) * 1000)}`);
   // "under 200 4+" reads as two limits only with a word between them.
   out = out.replace(/\b(\d{2,5}) (\d(?:\.\d)?\+)/g, "$1, rated $2");
   return out;
@@ -139,6 +144,20 @@ export function talkWords37(ctx: PlanContext, said: string): string | undefined 
   const st = state37(ctx.tools.state);
   const t = clean(said);
   if (!t) return undefined;
+  // The kitchen in play before this turn ("from that place" refers to it; talkAfter37 reads it).
+  {
+    const cards = ((ctx.tools.state.lastCards ?? []) as OptionCard[]);
+    const id = st.offer?.optionId ?? st.aloud?.[0] ?? st.screen[0];
+    (st as State37 & { talkKitchen?: string }).talkKitchen = st.view === "dishes" ? cards.find((c) => c.optionId === id)?.restaurant.id : undefined;
+    (st as State37 & { talkKind?: string }).talkKind = st.view === "dishes" ? st.req.dish : undefined;
+  }
+  // "Which restaurant makes good momos?", "best place for biryani": the dish, best first (place lists stay as dishes,
+  // Steve's ruling); the kitchen of the lead is "that place" next.
+  const placeQ = /^(?:which|what) (?:restaurant|place|kitchen|shop|joint)s? (?:makes|make|does|do|has|have|serves|serve|sells|is best for|is good for)(?: the| a| really)? (?:best|good|great|nice|tasty|decent)? ?([a-z ]{3,25}?)(?: near me| around here| nearby| here)?$|^(?:the )?best (?:place|restaurant|kitchen) (?:for|to get) ([a-z ]{3,25}?)(?: near me| around here| nearby)?$/.exec(t);
+  if (placeQ) {
+    const dish = (placeQ[1] ?? placeQ[2] ?? "").trim();
+    if (readMessage(dish).foods.length) return `best ${dish}`;
+  }
   // "…, can you recommend me more?", "recommend me other": more of the same request (after a refusal too).
   const RECO = /\b(?:(?:so |ok |okay )?(?:can|could) you |please )?(?:recommend|suggest|show)(?: me)? (?:more|other|others|another|another one|some more|something else|other options|more options)\b(?!\s*(?:\d|two|three|four|five))(?: please)?\s*\??/i;
   if (RECO.test(said) && st.view === "dishes") {
@@ -185,7 +204,7 @@ export function talkWords37(ctx: PlanContext, said: string): string | undefined 
   const milega = /^(?:kya )?(.+?) (?:milega|milegi|milenge|mil jayega|mil jaayega|hai kya|available hai)$/.exec(t);
   if (milega && !milega[1]!.split(" ").every((w) => COMMON.test(w)) && !/\b(?:jain|veg|wala|wali|isme|ismein|it|this|that|yeh|ye|wo|woh|usme|is|mein|me)\b/.test(milega[1]!) && milega[1]!.split(" ").length <= 4) return milega[1]!;
   // "make it bigger" with a card on screen: the larger size of that dish.
-  if (st.view === "dishes" && /^(?:can you )?(?:make it|make that|i want it|get it) (?:bigger|larger|large|a bigger one)$|^(?:a )?bigger (?:one|portion|size)$/.test(t)) return "bada wala";
+  if (st.view === "dishes" && /^(?:can you )?(?:make it|make that|i want it|get it) (?:bigger|larger|large|a bigger one)$|^(?:a )?bigger (?:one|portion|size)$/.test(t)) return readMessage(said).hi ? "bada wala" : "a bigger one";
   // "chocolate", then "cake": the flavour carries into the kind, when that flavour of that kind is on screen
   // ("Chocolate Overload Jar Cake"). A different kind with none on screen starts fresh ("chocolate", then "biryani").
   const fw = st.view === "dishes" && !st.req.dish ? (st.req.words ?? []).join(" ") : "";
@@ -211,6 +230,12 @@ export function talkWords37(ctx: PlanContext, said: string): string | undefined 
       return st.screen.length >= 2 && !offered ? "yes" : "order it";
     }
   }
+  // "Kuch accha sa khana hai", "kuch accha khilao", "kuch tasty batao": hungry, said in Hinglish (and answered so).
+  if (/^(?:mujhe |humko |hume )?kuch (?:accha|achha|acha|badhiya|tasty|mast|bhi)(?: sa| si)? (?:khana|khaana|khilao|khila do|batao|bataiye|suggest karo|order karna)(?: hai| chahiye| tha)?(?: yaar| bhai| please)?$/.test(t)) return "kuch khana chahiye";
+  // "Sweet craving", "craving something sweet": a sweet, said plainly ("craving" is never a dish word).
+  if (/^(?:i'?m |i am |i have a |having a )?(?:sweet|dessert|meetha) craving$|^(?:i'?m |i am )?craving (?:something |some |a )?(?:sweet|sweets|dessert|desserts|meetha)$/.test(t)) return "something sweet";
+  // "Jo main hamesha mangata hoon", "mera usual": the usual, as the English ask the usual reader knows.
+  if (/\b(?:jo|joh) (?:main|mai|mein|hum) (?:hamesha|humesha|aksar|roz|usually) (?:mangata|mangati|mangate|mangwata|mangwati|order karta|order karti|order karte|khata|khati|khate|leta|leti|lete) (?:hoon|hu|hun|hai|hain|hoo)\b|^(?:mera|meri|apna) (?:usual|regular|hamesha wala|roz wala)(?: wala)?(?: dikhao| chahiye| mangwa do| please)?$/.test(t)) return "whatever I normally get";
   // "same but 2", "same, 2 of them": the card in play at that count.
   const same = /^(?:the )?same(?: one| thing)?(?: but| with|,)? (\d|two|three|four|five|do|teen) ?(?:of them|plates?|please)?$/.exec(t);
   if (same) return `make it ${same[1]}`;
@@ -602,6 +627,29 @@ function sweetDinner(ctx: PlanContext, st: State37): OptionCard | undefined {
       } catch {
         // not cartable now: the next
       }
+    }
+  }
+  return undefined;
+}
+
+/** The best dish from one kitchen under every filter in force, of the kind asked (or the thread's kind), as a card. */
+function fromKitchen(ctx: PlanContext, st: State37, rid: string, said: string): OptionCard | undefined {
+  const tools = ctx.tools;
+  const rm = readMessage(said);
+  const kind = rm.foods[0] ?? (st as State37 & { talkKind?: string }).talkKind ?? st.req.dish;
+  const r = st.req;
+  const menu = tools.kitchenMenu(rid).filter((d) => d.available && isSafe(d, tools.customer, tools.state) && chatOk(tools.state, d) && !["drink", "side"].includes(d.course));
+  const ofKind = kind ? menu.filter((d) => (d.kind ?? "") === kind || clean(d.name).includes(kind.replace(/_/g, " ").replace(/s$/, ""))) : menu;
+  const pool = (ofKind.length ? ofKind : menu).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.ordersThisWeek ?? 0) - (a.ordersThisWeek ?? 0) || a.id.localeCompare(b.id));
+  for (const d of pool.slice(0, 10)) {
+    try {
+      if (!tools.searchMenu({ text: d.name.replace(/\s*\([^)]*\)\s*$/, ""), limit: 50 }).some((h) => h.dish.id === d.id)) continue;
+      const c = tools.hydrateOption(tools.quote(tools.buildCart(rid, [{ dishId: d.id, qty: 1 }]).id).id, d.name, "");
+      const why = breaks(ctx, { exclude: r.exclude, diet: r.diet, ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}), ...(r.spice ? { spice: r.spice } : {}) }, c).filter((b) => b !== "subject" && b !== "rating" && b !== "shown");
+      if (why.length) continue;
+      return c;
+    } catch {
+      // not cartable now: the next
     }
   }
   return undefined;
@@ -1061,6 +1109,32 @@ export function talkAfter37(ctx: PlanContext, said: string, reply: AgentReply): 
       st.aloud = [best.optionId];
       st.lastReply = text;
       reply = { ...reply, text, spoken: spoken(text), options: [best], pick: best.optionId, suggestions: ["Order this", "Something else"] };
+    }
+  }
+  // The rating note replaces the filter lead; the budget the customer set is still said back with it.
+  const cap0 = st.req.maxPaise;
+  if (cap0 !== undefined && reply.options?.length && /^None of the [a-z ,'-]+ here are rated 4 plus/i.test(reply.text) && !/under ₹|rupees/.test(reply.text.split(/[.;:]/)[0]!)) {
+    const fix = (x: string) => x.replace(/^(None of the [a-z ,'-]+?) here are rated 4 plus/i, `$1 under ${RS(cap0)} here are rated 4 plus`);
+    reply = { ...reply, text: fix(reply.text), spoken: spoken(fix(reply.text)) };
+    st.lastReply = reply.text;
+  }
+  // "Something veg from that place", "the spicy one from there": the kitchen in play before the turn, under every filter
+  // now in force (a diet said this turn was applied by the one path first); never an order, one card offered.
+  const kid = (st as State37 & { talkKitchen?: string }).talkKitchen;
+  if (kid && !reply.confirmation && !reply.confirm && !reply.act && /\b(?:from|at) (?:there|that place|that restaurant|that kitchen|the same place|same place|the same restaurant)\b|\b(?:wahan|wahaan|usi jagah) se\b/.test(clean(said))) {
+    const card = fromKitchen(ctx, st, kid, said);
+    if (card) {
+      const s = ctx.tools.state;
+      s.lastCards = [...((s.lastCards ?? []) as OptionCard[]), card];
+      s.lastOptionIds = [card.optionId];
+      st.screen = [card.optionId];
+      st.view = "dishes";
+      st.offer = { optionId: card.optionId, turn: st.turn };
+      st.aloud = [card.optionId];
+      const hi = readMessage(said).hi;
+      const text = hi ? `${placeName(card)} se: ${dishName(card)}, ${RS(card.bill.grandTotalPaise)}. Mangwa doon?` : `From ${placeName(card)}: the ${dishName(card)}, ${RS(card.bill.grandTotalPaise)}. Shall I get it?`;
+      st.lastReply = text;
+      reply = { text, spoken: spoken(text), options: [card], pick: card.optionId, offer: { kind: "bill", optionId: card.optionId, question: hi ? "Mangwa doon?" : "Shall I get it?" }, suggestions: ["Order this", "Something else"] };
     }
   }
   const opts = reply.options;

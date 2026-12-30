@@ -473,12 +473,13 @@ test("last pass #1: answers and moods end with cards and a lead pick; 'order' wi
 
 test("last pass #1: 'from there' / 'that place' is the kitchen just named or shown; a qualifier picks the dish there", async () => {
   const { say, orders } = await talk("cus_demo2");
+  // r37 (Steve's ruling): place lists stay as dishes, so "that place" is the lead card's kitchen.
   const p = await say("which restaurant makes good momos");
-  const first = p.restaurants?.[0];
+  const first = heroOf(p)?.restaurant;
   assert.ok(first, p.text);
   const v = await say("something veg from that place");
   const lead = heroOf(v)!;
-  assert.equal(lead.restaurant.id, first!.restaurantId, v.text);
+  assert.equal(lead.restaurant.id, first!.id, v.text);
   assert.ok(lead.dishes.every((d) => orders.getDish(d.dishId)!.diet === "veg"), "the veg qualifier");
   assert.ok((await say("go ahead")).confirmation);
   const b = await talk("cus_demo");

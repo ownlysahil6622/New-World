@@ -265,6 +265,21 @@ export function sizeAsk37(tools: GuardedTools, kind: "small" | "large", screen: 
     const text = hi ? `${nm} pehle se ${word} size mein hai, ${RS(lead.bill.grandTotalPaise)}. Yahi mangwa doon?` : `That's already the ${kind === "small" ? "smaller" : "larger"} size: the ${d.name} from ${kn}, ${RS(lead.bill.grandTotalPaise)}. Shall I get it?`;
     return { text, optionId: lead.optionId };
   }
+  // Larger, with no larger size on the menu: one more plate of the same dish (more food, the same kitchen), said so.
+  if (kind === "large") {
+    try {
+      const lines = lead.dishes.map((x, i) => ({ dishId: x.dishId, qty: x.qty + (i === 0 ? 1 : 0) }));
+      const q = tools.quote(tools.buildCart(lead.restaurant.id, lines).id);
+      const n = lines[0]!.qty;
+      const card = tools.hydrateOption(q.id, `${n} × ${nm}`, "");
+      const text = hi
+        ? `${kn} ka ${nm} menu pe bade size mein nahi aata, toh ${n} plate kar deta hoon: ${RS(card.bill.grandTotalPaise)}. Yeh mangwa doon?`
+        : `The ${nm} from ${kn} has no larger size on the menu, so here are ${n} plates instead, ${RS(card.bill.grandTotalPaise)} in all. Shall I get them?`;
+      return { card, text, optionId: card.optionId };
+    } catch {
+      // the kitchen can't take more now: said below
+    }
+  }
   {
     const text = hi
       ? `${kn} ka ${nm} menu pe ${word} portion mein nahi aata; ${kind === "small" ? "poora" : "yeh wala"} ${RS(lead.bill.grandTotalPaise)} ka hai. Wahi chalega, ya kuch aur?`
