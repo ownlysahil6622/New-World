@@ -37,7 +37,7 @@ export function moodsFor(customer: Customer | null, ready: ReadyReorder | null):
   list.push({ label: "Spicy", text: "Something spicy" });
   list.push({ label: "Quick, under 25 min", text: "Something quick, under 25 min" });
   // Diet-aware: a vegan profile never sees a chip it cannot meet (most treats here are dairy).
-  if (!tp?.vegan) list.push({ label: "A treat", text: "A treat" });
+  if (!tp?.vegan) list.push({ label: "A treat", text: "A sweet treat" });
   return list.slice(0, 6);
 }
 

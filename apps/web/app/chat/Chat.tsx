@@ -621,17 +621,18 @@ export default function Chat() {
     setFresh(null);
     // Round 37 (decision 0033 #9): "Start fresh" is a brand-new Genie conversation: nothing of the old request,
     // filters, exclusions or "more" pages can leak into it. One exception, for safety: allergies said in this chat
-    // live only in the agent's conversation, so then the old conversation is reset with start_fresh instead (the agent
-    // clears the whole request and keeps the allergies).
-    if (!chatAllergiesRef.current.length) {
-      conversationId.current = undefined;
-      return;
-    }
+    // live only in the agent's conversation, so then the new conversation is opened with start_fresh and carries them
+    // (r37 start_fresh `allergens`): a clean request, the same allergies.
+    const old = conversationId.current;
+    conversationId.current = undefined;
+    const allergens = chatAllergiesRef.current;
+    if (!allergens.length) return;
     try {
-      const res = await api.chat(customerId.current, conversationId.current, { type: "start_fresh" }, GIVE_UP_MS);
+      const res = await api.chat(customerId.current, undefined, { type: "start_fresh", allergens } as ChatInput, GIVE_UP_MS);
       conversationId.current = res.conversationId;
     } catch {
-      /* the next request still says what it wants */
+      // Never lose an allergy: without the new conversation, stay on the old one (it still holds them).
+      if (conversationId.current === undefined) conversationId.current = old;
     }
   }, []);
 
@@ -3042,7 +3043,7 @@ export default function Chat() {
     { label: "Too pricey", tweak: "cheaper" },
     { label: "Too heavy", tweak: "lighter" },
     { label: "Wrong cuisine", tweak: "different_cuisine" },
-    { label: "Too slow", text: "Something faster" },
+    { label: "Too slow", text: "Under 25 min" },
   ];
   function renderAnswer(m: OptionsMsg, i: number) {
     const isLive = liveIdx.has(i) && !explore;
