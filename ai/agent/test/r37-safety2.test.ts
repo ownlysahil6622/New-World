@@ -51,7 +51,7 @@ test("1: a new restriction takes broken cards off, drops their offer, and no lat
   await say("tell me about the first one");
   const n = await say("no rice");
   // Said, and new picks under it when any fit (Carmack R3-4); else the broken cards are said to be taken off.
-  assert.match(n.text, /^No rice, noted(?:\. Here are dishes without it\.|: .* taken (?:it|them) off\.)/, n.text);
+  assert.match(n.text, /^No rice, noted(?:; here are dishes without it\.|: .* taken (?:it|them) off\.)/, n.text);
   if (n.options?.length) for (const o of n.options) assert.doesNotMatch(o.headline ?? "", /biryani|rice|pulao/i);
   for (const yes of ["ok order it", "yes"]) {
     const r = await say(yes);

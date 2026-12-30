@@ -146,6 +146,7 @@ function subjectTest0(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tag
     if (r.mood === "light" && !isLight(d)) return false;
     if (r.mood === "comfort" && !d.tags.includes("comfort")) return false;
     if ((r.mood === "fibre" || r.mood === "fibre_fv") && !d.tags.includes("high_fibre")) return false;
+    if (r.mood === "rice" && !((d.madeFrom ?? []).includes("rice") || (!(d.madeFrom ?? []).length && /\b(?:rice|biryani|pulao|chawal|khichdi|bisi bele|curd rice|meals)\b/i.test(d.name)))) return false;
     if (r.mood === "fibre_fv" && !(d.madeFrom ?? []).some((x) => x === "fruit" || x === "vegetable")) return false;
     // Filling: a main dish that is not on the light list.
     if (r.mood === "filling" && (d.course !== "main" || isLight(d))) return false;
@@ -161,6 +162,7 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
   if (!d.available || !isSafe(d, tools.customer, tools.state) || tools.avoided(d.id)) return false;
   // The chat's no list (rice, wheat) and dishes refused by name hold for the whole conversation.
   if (!chatOk(tools.state, d)) return false;
+  if (r.nameIs && d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim() !== r.nameIs) return false;
   if (r.notTried && tools.customer.orderHistory.some((o) => o.lines.some((l) => l.dishId === d.id))) return false;
   // "Not this" holds for the whole conversation (undo brings it back).
   if ((tools.state as { d37?: { dismissed: string[] } }).d37?.dismissed.includes(d.id)) return false;
@@ -199,7 +201,11 @@ function fitOf(r: Request37, d: Dish): number {
   // meals is the closer fit.
   if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
   // "Classic wala": the plain version of the same dish first.
-  if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 1;
+  if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 2;
+  // The plain version is the dish by its own name, nothing before it ("Masala Dosa", not "Ghee Roast Mushroom Masala Dosa").
+  const plainBase = r.phrase ?? (r.dish ? [...(r.sub ?? []), (f?.en ?? r.dish).toLowerCase()].join(" ") : undefined);
+  const plainNm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim();
+  if (r.prefer && plainBase && !/\bjain\b/i.test(d.name)) fit += plainNm === plainBase ? 3 : plainNm.startsWith(plainBase) ? 1 : 0;
   if (r.phrase) {
     const nm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     if (nm === r.phrase) fit += 5;
@@ -218,7 +224,7 @@ function fitOf(r: Request37, d: Dish): number {
   if ((d.serves ?? 1) <= 1) fit += 1;
   // Single dishes first, never a set with sides ("+ 2 × Butter Naan", "+ Badam Milk"), unless a combo or meal was asked.
   const setAsked = r.dish === "thali" || r.dish === "combo";
-  if (r.combo && (/ \+ | with /i.test(d.name) || d.kind === "combo")) fit += 2;
+  if (r.combo && (/ \+ | with /i.test(d.name) || d.kind === "combo" || d.course === "combo")) fit += 2;
   else if (!setAsked && (/ \+ |\bcombo\b/i.test(d.name) || d.kind === "combo")) fit -= 2;
   else if (!f && / with /i.test(d.name)) fit -= 2;
   // Proper vrat food (sabudana, kuttu, singhara) before dishes that merely suit a fast.

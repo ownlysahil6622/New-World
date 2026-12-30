@@ -4,7 +4,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
 import { categories, hardOk, kitchenIn, kitchens, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
-import { food, labelOf, pluralOf } from "./foods.ts";
+import { INGREDIENT_KEYS, food, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
 import { lightLine } from "../light.ts";
@@ -165,7 +165,7 @@ function applyFilters(r: Request37, m: Read37): void {
   if (m.diet === "jain") r.notJain = undefined;
   if (m.spice) {
     r.spice = m.spice;
-    r.maxSpice = undefined;
+    r.maxSpice = m.noSpice ? 0 : undefined;
   }
   if (m.prefer) r.prefer = true;
   for (const x of m.exclude) if (!r.exclude.includes(x)) r.exclude.push(x);
@@ -214,6 +214,12 @@ function closedNow(ctx: PlanContext, r: Request37): string | undefined {
     if (!best || wait < best.wait) best = { wait, at: hours.open };
   }
   return best?.at;
+}
+
+/** A meat asked by a veg, vegan or Jain profile: said plainly by the find path, never a silent swap. */
+function vegProfileMeat(ctx: PlanContext, key: string): boolean {
+  const prof = ctx.tools.customer.tasteProfile as { diet?: string; vegan?: boolean; jain?: boolean };
+  return (prof.diet === "veg" || !!prof.vegan || !!prof.jain) && /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(key);
 }
 
 /** Words that are never a dish name (fillers, meals, taste and filter words), for the honest no-match line. */
@@ -283,6 +289,19 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
       relaxed = true;
     } else if (cards.length) {
       const say = o.hi ? `4+ rating wale ${words} nahi mile, toh yeh sabse acche hain` : `None of the ${words} here are rated 4 plus, so these are the best rated below that`;
+      lead = { text: say, spoken: say };
+      relaxed = true;
+    }
+  }
+  // Spicy asked and none of the dish is hot (round13 anchor): the hottest there is, with its heat said honestly.
+  if (!cards.length && r.spice === "spicy" && !o.more) {
+    const loose = search(ctx, { ...r, spice: undefined }, { skip: shown });
+    const byHeat = [...loose.fits].sort((a, b) => b.d.spiceLevel - a.d.spiceLevel);
+    cards = cardsOf(ctx, { ...r, spice: undefined }, byHeat, SHOW, { shown });
+    const top = cards[0] ? ctx.tools.dish(cards[0].dishes[0]!.dishId)?.spiceLevel : undefined;
+    if (top !== undefined) {
+      const HEAT = ["no heat", "mild", "medium", "hot", "very hot"];
+      const say = o.hi ? `Koi teekha ${words} nahi hai; sabse teekhe yeh hain, ${HEAT[top] ?? top}` : `None of the ${words} here are hot; the spiciest are ${HEAT[top] ?? top}`;
       lead = { text: say, spoken: say };
       relaxed = true;
     }
@@ -614,7 +633,11 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     vegNote = m.hi ? "Aap egg aur veg pe set hain, toh egg wale" : "You're set to egg and veg, so here are egg dishes";
     pendingNote = vegNote;
   }
-  const hi = m.hi;
+  // A word that is neither English nor Hinglish ("veg", "chawal" alone) keeps the chat's language (R4-7).
+  const english = /\b(?:i|im|want|something|please|show|the|me|some|give|can|you|what|for|with|and|is|any|get|order|more|options|like|need|have|no|not|yes|ok|okay)\b/i.test(said);
+  const stH = st as { hiChat?: boolean };
+  const hi = m.hi || (!english && !!stH.hiChat);
+  stH.hiChat = hi;
   const r = st.req;
   // "Spicy wala nahi", "the less spicy one": no hotter than one step under the card said aloud, the same dish kept. When
   // no version of the dish is that mild, the mildest there is, said plainly.
@@ -627,13 +650,17 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     if (base !== undefined) {
       r.spice = undefined;
       r.maxSpice = Math.max(0, base - 1);
+      // The dish named exactly is the dish (R4-4): "chicken 65" milder is a milder Chicken 65, never a Chicken 65 Biryani.
+      const leadName = lead ? (ctx.tools.dish(lead.dishes[0]?.dishId ?? "")?.name ?? "").toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim() : "";
+      if (r.phrase && leadName === r.phrase) r.nameIs = r.phrase;
       if (!search(ctx, r).fits.length) {
         const all = search(ctx, { ...r, maxSpice: undefined }).fits.map((c) => c.d.spiceLevel);
         const low = all.length ? Math.min(...all) : undefined;
         if (low !== undefined) {
           const kind = pluralOf(r.dish);
           r.maxSpice = low;
-          const t = hi ? `Isse kam teekha koi ${kind} nahi hai; sabse kam teekhe yeh hain, ${low} of 4.` : `No ${kind} here are milder than that; these are the mildest, ${low} of 4.`;
+          const named = r.nameIs ? r.nameIs.replace(/\b\w/g, (c) => c.toUpperCase()) : undefined;
+          const t = hi ? `Isse kam teekha koi ${named ?? kind} nahi hai; sabse kam teekhe yeh hain, ${low} of 4.` : named ? `Every ${named} here is hotter than mild; the mildest is ${low} of 4.` : `No ${kind} here are milder than that; these are the mildest, ${low} of 4.`;
           milderNote = { text: t, spoken: t };
         } else r.maxSpice = undefined;
       }
@@ -697,10 +724,22 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   let reply: AgentReply;
   // "Mini meals kar do" with thalis on screen: a narrower kind of the same dish, the filters kept (a refine).
   if (m.intent === "find" && st.view === "dishes" && m.foods[0] === r.dish && m.sub?.length) m.intent = "refine";
+  // "No not chicken, mutton", "the paneer one" with a dish on screen: the filling changes, the dish stays (R4-8,
+  // holdout #2). A bare ingredient without "not" or "one" is still a new ask ("paneer" alone).
+  if (m.intent === "find" && st.view === "dishes" && r.dish && !INGREDIENT_KEYS.has(r.dish) && m.foods.length === 1 && INGREDIENT_KEYS.has(m.foods[0]!) && !m.sub?.length && /\b(?:no|not|nahi|one|ones|wala|wali|vala|version)\b/i.test(said) && !vegProfileMeat(ctx, m.foods[0]!)) {
+    const ing = (food(m.foods[0]!)?.en ?? m.foods[0]!).toLowerCase();
+    m.foods = [r.dish];
+    m.sub = [ing];
+    m.exclude = m.exclude.filter((x) => !INGREDIENT_KEYS.has(x));
+    m.intent = "refine";
+    // "No not veg, chicken": the veg said in this chat is lifted (a veg profile still holds: said below).
+    if (/\b(?:not|nahi) (?:the )?veg\b/i.test(said) && r.diet === "veg") r.diet = undefined;
+    if (r.sub) r.sub = r.sub.filter((w) => w !== "veg");
+  }
   // "Rajma chawal chahiye dinner ke liye": a meal word with a dish the food list doesn't know is that dish, by name.
   // A dish word inside a no list ("chawal aur roti nahi, breakfast me kya hai?") is never that dish.
   if (m.intent === "broad" && m.meal && !noListOf(said).length && !noListAll(said).length) {
-    const restB = said.replace(/\b(?:breakfast|lunch|dinner|supper|snack|nashta|for|ke liye|ke lie|chahiye|chaiye|want|i|some|please|pls|me|mein|mai|ko|tonight|today|aaj|raat|ka|khana)\b/gi, " ").replace(/\s+/g, " ").trim();
+    const restB = said.replace(/\b(?:breakfasty|morning|subah|tiffin|the|something|anything|stuff|type|style|kind|of|thing|actually|no|breakfast|lunch|dinner|supper|snack|nashta|for|ke liye|ke lie|chahiye|chaiye|want|i|some|please|pls|me|mein|mai|ko|tonight|today|aaj|raat|ka|khana)\b/gi, " ").replace(/\s+/g, " ").trim();
     if (contentWords(restB).length) {
       const hitB = menuHit(ctx, restB);
       if (hitB) {
@@ -822,10 +861,17 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       const sameDish = q.dish === key;
       q.dish = key;
       q.words = q.tag = undefined;
-      if (m.intent !== "correct" && m.intent !== "refine") q.combo = /\bwith\b|\+|\bcombo\b|\bmeal\b|\bsaath\b/i.test(said) || undefined;
+      // "Pay with GPay" is never a combo.
+      if (m.intent !== "correct" && m.intent !== "refine") q.combo = /\bwith\b|\+|\bcombo\b|\bmeal\b|\bsaath\b/i.test(said.replace(/\b(?:and )?(?:pay|paying)\s+(?:with|by|via|through|using)\s+\w+/gi, " ")) || undefined;
       q.sub = m.sub ?? (m.intent === "correct" && sameDish ? q.sub : undefined);
       // Qualifiers rank one dish ask; a new ask starts without them (set again below when words fall back).
       if (!(m.intent === "correct" && sameDish)) q.quals = undefined;
+      // Every other word said with the dish ranks ("dal makhani with rice": the Dal Makhani Rice Box first).
+      if (m.intent === "find" && !q.quals) {
+        const dishW = new Set((food(key)?.en ?? key).toLowerCase().split(/\s+/).flatMap((w) => [w, w.replace(/s$/, ""), `${w}s`]));
+        const qs = contentWords(norm(said)).filter((w) => w.length > 2 && !dishW.has(w) && !PLAIN.has(w) && !STOP37.has(w) && !/^\d+$/.test(w));
+        if (qs.length) q.quals = [...new Set(qs)];
+      }
       q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(said);
       // A dish named by its exact menu name ("neer dosa with chicken curry, no dairy"): that name ranks first when it fits.
       if (m.intent !== "correct" || !sameDish) {
@@ -887,7 +933,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       }
       q.category = undefined;
       q.mood = undefined;
-      if (m.intent === "find" && !sameDish) q.cheapest = q.maxSpice = q.prefer = undefined;
+      if (m.intent === "find" && !sameDish) q.cheapest = q.maxSpice = q.prefer = q.nameIs = undefined;
       if (m.intent === "find" && !sameDish && !keepKitchen) q.kitchen = undefined;
       applyFilters(q, m);
       st.closestShown = m.intent === "correct" ? st.closestShown : [];
@@ -939,7 +985,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         r.dish = r.phrase = r.words = r.tag = r.sub = r.category = undefined;
         r.mood = m.mood;
       } else if (m.mood) r.mood = m.mood;
-      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling" || m.mood === "fibre" || m.mood === "fibre_fv") r.mood = m.mood;
+      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling" || m.mood === "fibre" || m.mood === "fibre_fv" || m.mood === "rice") r.mood = m.mood;
       if (r.mood === "fibre" || r.mood === "fibre_fv") pendingNote = hi ? "Sab fibre wale" : r.mood === "fibre_fv" ? "All fruit or vegetable, and high in fibre" : "All high in fibre";
       if (/\bsomething sweet\b|\bdesserts?\b/.test(said.toLowerCase())) r.dish = "dessert";
       applyFilters(r, m);
@@ -1035,7 +1081,11 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     reply = { ...reply, text: `${pre} ${reply.text}`, spoken: `${pre} ${reply.spoken ?? reply.text}` };
   }
   // The heat cap said first when no version was milder than the one on screen.
-  if (milderNote && reply.options?.length) reply = { ...reply, text: `${milderNote.text} ${reply.text}`, spoken: `${milderNote.spoken} ${reply.spoken ?? reply.text}` };
+  if (milderNote && reply.options?.length) {
+    // The note says the heat; a filter lead calling them "milder" would contradict it.
+    const drop = (t: string) => t.replace(/^(?:All|Keeping it) milder[^:]*:\s*/i, "").replace(/^(?:I'd start with|try)/, (w) => w[0]!.toUpperCase() + w.slice(1));
+    reply = { ...reply, text: `${milderNote.text} ${drop(reply.text)}`, spoken: `${milderNote.spoken} ${drop(reply.spoken ?? reply.text)}` };
+  }
   // Never the same reply twice in a row: the next wording.
   if (reply.text === st.lastReply) {
     st.turn++;

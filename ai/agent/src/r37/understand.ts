@@ -34,6 +34,8 @@ export interface Read37 {
   /** "the cheapest burger", "sabse sasta": the lowest total first. */
   /** "Spicy wala nahi", "not the hot one", "the less spicy one": milder than the card said aloud. */
   milder?: boolean;
+  /** "Zero spice", "mirchi bilkul nahi": no heat at all (spice level 0). */
+  noSpice?: boolean;
   /** "Classic wala", "the plain one", "normal wala": the plain version of the dish. */
   prefer?: boolean;
   cheapest?: boolean;
@@ -61,6 +63,10 @@ export function norm(raw: string): string {
     .replace(/[^a-z0-9. ]+/g, " ")
     .replace(/(?<!\d)\.|\.(?!\d)/g, " ")
     .replace(/\s+/g, " ")
+    // "mo mos" heard split.
+    .replace(/\bmo mos?\b/g, "momos")
+    // "Hot and soupy": a soup (R4-2).
+    .replace(/\bsoupy\b/g, "soup")
     // Misheard grain before bread words ("weed bun burger" is a wheat bun burger).
     .replace(/\b(?:weed|wheet|wheel)(?= (?:bun|bread|roti|pasta|base)\b)/g, "wheat")
     .trim()} `;
@@ -98,7 +104,7 @@ export const PLAIN = new Set(
     "lunch dinner breakfast snack dopahar dopeher dupahar raat nashta kuch kuchh mujhe hume humko hamein khana khaana khane hai hain chahiye chaiye chahie dikhao dikha dikhaiye do de dedo dena milega " +
     "sakta sakte bhai yaar ji na toh to ka ki ke aaj abhi wala wali wale achha accha acha theek thik hi kya mein me se tak dekh dekho lo lao bata batao " +
     "more one ones also eat try order that this it its of with and or bring send see look at food dish dishes options option " +
-    "because cause since coz doesnt dont didnt isnt all who which where whose place places restaurant restaurants kitchen kitchens shop makes serves sells has does tastiest famous popular top " +
+    "recommend recommended recommendation suggest suggestion tell details detail about help describe absolutely zero spice heat mirchi mirch bilkul he she they him her his son daughter kid kids child bachche bachcha bachon beta beti wants wanted ordering keep liye lie log logon because cause since coz doesnt dont didnt isnt all who which where whose place places restaurant restaurants kitchen kitchens shop makes serves sells has does tastiest famous popular top " +
     "then so well right alright fine cool but actually make change instead rather forget scrap never mind asked said wanted told tha bola kaha " +
     "veg vegetarian nonveg non spicy mild hot teekha tikha rated rating plus under below within minutes mins min rs rupees star stars").split(" "),
 );
@@ -116,7 +122,7 @@ export function dishPhrase(raw: string): string | undefined {
 const UNCLEAR_SOUND = /\b(?:um+|uh+|uhh+|ehh*|hmm+|erm|er|ah+|matlab|you know)\b/;
 
 const MEALS: Array<[RegExp, Meal]> = [
-  [/\b(?:breakfast|nashta|nasta)\b/, "breakfast"],
+  [/\b(?:breakfast|breakfasty|breakfast[- ]?(?:type|style|wala|items?)|nashta|nasta|subah ka|(?:for|in) the morning|morning (?:food|meal|snack)|tiffin)\b/, "breakfast"],
   [/\b(?:lunch|dopahar|dopahar ka khana|dopeher|dupahar)\b/, "lunch"],
   [/\b(?:dinner|supper|raat ka khana)\b/, "dinner"],
   [/\b(?:snacks?|nibble|evening bite)\b/, "snack"],
@@ -219,7 +225,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     // Typos heard by voice ("undr", "bellow", "les than") and the all-in words ("final price 150", "sab mila ke 120",
     // "total 300"): a cap on the total.
     /\b(?:under|undr|undar|undder|unde|below|bellow|blow|less than|les than|lesser than|within|upto|up to|max|maximum|budget(?: of| is)?|not more than|cheaper than|around|about|for|final price(?: of| is)?|total(?: of| is)?|all in|in total|sab mila ke|sab milake|sab mila kar|kul|total mein)\s*(?:rs|inr)?\s*(\d{2,5})\b(?!\s*(?:people|persons|log|km|plates?))/.exec(t3) ??
-    /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget|all inclusive|all in|in total|total|sab mila ke|sab milake|final)\b/.exec(t3) ??
+    /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget|all inclusive|all in|in total|total|sab mila ke|sab milake|final|(?:mein|me|main|mai) (?:sab kuch|sab|sabkuch|total|ho jaye|hona chahiye))\b/.exec(t3) ??
     /\brs\s*(\d{2,5})\b/.exec(t3);
   // A floor: "more than 250", "over 300", "250 se upar" (never "not more than").
   const floorM = /(?<!\bnot )\b(?:more than|over|above|at least|minimum of|min)\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|or more|plus)\b(?!\s*(?:nahi|nai|mat|na)\b)/.exec(t3);
@@ -239,7 +245,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   // Vrat, upvas, Navratri fasting: a diet, applied like veg (Steve, round 37).
   // Jain (the menu's own Jain flag): a diet, never a search word.
   // "With onion", "onion wala", "not Jain": the Jain preference ends (Steve, R3-3).
-  const notJain = /\bjain (?:nahi|nahin|mat|not|nai)\b|\b(?:not|no|non) jain\b|\b(?:with|add|plus|want|like|need)(?: some| more| extra| the)? (?:onions?|garlic|pyaa?z|lehsun|lahsun)\b|\b(?:onions?|garlic|pyaa?z|lehsun|lahsun) (?:wala|wali|wale|chalega|is fine|is ok|ok|bhi)\b/.test(t);
+  const notJain = /\bjain (?:nahi|nahin|mat|not|nai)\b|\b(?:not|no|non) jain\b|\b(?:with|add|plus|want|like|need)(?: some| more| extra| the)? (?:onions?|garlic|pyaa?z|lehsun|lahsun)\b(?! (?:bread|breadsticks|naan|chicken|prawns?|rice|noodles|toast|sauce|dip|knots|rings?|pakoda|pakora|bhajji?|kulcha|paratha|mushroom|butter|fried))|\b(?:onions?|garlic|pyaa?z|lehsun|lahsun) (?:wala|wali|wale|chalega|is fine|is ok|ok|bhi)\b/.test(t);
   if (notJain) out.clear.push("jain");
   if (notJain && /\bjain\b/.test(t)) out.jainSaid = true;
   if (/\bjain\b/.test(t) && !notJain) out.diet = "jain";
@@ -247,17 +253,28 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b|\bveg (?:nahi|nahin|mat|na|not)\b|\bnot (?:a )?vegetarian\b/.test(t)) out.diet = "veg";
   // Relative: milder than the one on screen ("spicy wala nahi", "not the hot one", "the less spicy one", "milder").
-  if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
+  if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?mild (?:one|wala|wali|vala|version)\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
   else if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
   if (/\b(?:classic|plain|regular|original|normal|simple|sada|saada)\s+(?:wala|wali|vala|one|version)\b|\bthe (?:plain|classic|normal|regular|original) one\b/.test(t)) out.prefer = true;
+  // No heat at all (R4-3): "zero spice", "no spice at all", "mirchi bilkul nahi", "bilkul teekha nahi".
+  if (/\b(?:zero|0) (?:spice|spicy|heat|mirchi|mirch)\b|\bno spice at all\b|\bwithout any spice\b|\bnot spicy at all\b|\b(?:mirchi|mirch|teekha|tikha|spice) bilkul (?:nahi|nahin|mat|na)\b|\bbilkul (?:teekha|tikha|mirchi) (?:nahi|nahin|mat)\b|\bbina mirchi\b/.test(t)) {
+    out.noSpice = true;
+    out.spice = "mild";
+    out.milder = undefined;
+  }
   if (out.milder || out.spice === "mild") {
     // nothing more: a negated or relative heat word ("not too spicy", "spicy wala nahi") is never read as spicy
-  } else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|dog)|piping hot|served hot)\b/.test(t)) out.spice = "spicy";
+  } else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|soupy|dog|food|meal|and soupy|and soup|and comforting|and fresh)|piping hot|served hot|warm and|soupy and hot|garam)\b/.test(t)) out.spice = "spicy";
 
   // Allergies said in chat: the safety reader (language/understand) is asked by the caller; here only the word list.
   // Exclusions first, so the foods inside them are never read as the request.
   // Read with the commas kept ("besides fried rice, thali and pizza" is three foods); the rest goes on without them.
-  const exc = exclusionSpans(norm(raw.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "));
+  // A negated heat word ("chicken biryani, zyada teekha nahi") negates only the heat (read above), never the foods
+  // before it (R4-1).
+  const heatFree = norm(raw.replace(/,/g, " zcommaz "))
+    .replace(/\b(?:(?:zyada|jyada|bahut|itna|thoda|kam|zara|bilkul)\s+)?(?:teekha|teekhi|tikha|tikhi|spicy|mirchi|mirch|spice|hot)\s+(?:(?:bilkul|zyada|bhi|wala|wali|vala|one|version)\s+)?(?:nahi|nahin|nai|mat|na|not)\b/g, " ")
+    .replace(/ zcommaz /g, " , ");
+  const exc = exclusionSpans(heatFree);
   const ex = { spans: exc.spans.map((x) => x.replace(/\s*,\s*/g, " , ").replace(/\s+/g, " ").trim()), rest: exc.rest.replace(/ , /g, " ").replace(/,/g, " ") };
   for (const span of ex.spans) {
     const s = ` ${span} `;
@@ -284,11 +301,18 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     if (out.clear.includes("jain") && out.sub) out.sub = out.sub.filter((w) => w !== "jain");
     if (out.sub && !out.sub.length) out.sub = undefined;
   } else out.foods = ings.map((f) => f.key);
+  // Tea-time and tangy street-snack words: chaat, never a cup of chai.
+  if (!out.foods.length && /\b(?:with (?:my |evening |the )?(?:tea|chai)|tea ?time|chai ke saath|chai ke sath|tangy|chatpata|chatpati|khatta meetha)\b/.test(t) && food("chaat")) {
+    out.foods = ["chaat"];
+    out.sub = undefined;
+  }
   for (const c of CUISINES) if (c.said.test(ex.rest)) out.cuisine = c.key;
   for (const [re, m] of MEALS) if (re.test(t)) out.meal = m;
   if (/\b(?:something light|light food|kuch halka|halka|light|lighter|healthy|healthier|not (?:too )?heavy|nothing heavy|zyada heavy nahi|heavy nahi)\b/.test(t) && !out.foods.length) out.mood = "light";
   // "Lots of fibre", "fibre rich" (the menu's high_fibre tag); with fruit or vegetables said, made from them too.
   else if (/\b(?:fib(?:re|er)s?|roughage)\b/.test(t) && !out.foods.length) out.mood = /\b(?:fruits?|vegetables?|veggies?|sabzi|phal)\b/.test(t) ? "fibre_fv" : "fibre";
+  // A base said alone ("rice", "chawal wala", "something with rice"): dishes made from it (never with a no before it).
+  else if (!out.foods.length && /\b(?:rice|chawal)\b/.test(t) && !/\b(?:no|not|without|bina|nahi|nahin|free)\b/.test(t) && t.trim().split(/\s+/).every((w) => PLAIN.has(w) || /^(?:rice|chawal|based|dishes|dish|wala|wali|something|kuch|item|items)$/.test(w))) out.mood = "rice";
   else if (/\bcomfort(?: food)?\b/.test(t)) out.mood = "comfort";
   else if (/\b(?:filling|hearty|pet bhar|bhar pet|pet bharne|heavy meal|something heavy|kuch heavy)\b/.test(t) && !out.foods.length) out.mood = "filling";
   else if (/\b(?:something quick|quick|fast|jaldi)\b/.test(t) && !out.maxMinutes) out.mood = "quick";

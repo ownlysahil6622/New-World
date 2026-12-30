@@ -764,7 +764,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (!done && screenBefore.length && NEG_PICK.test(said)) {
         const card = ordinalCard(said, screenNow());
         if (card) {
-          done = dismiss37(ctx, card.optionId);
+          // The refused dish comes back in rejected (Sahil's round 22 rule, R4-5).
+          done = { ...dismiss37(ctx, card.optionId), rejected: card.dishes.map((d) => d.dishId) };
           intent = "dismiss";
         }
       }
@@ -864,8 +865,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // Mirrored where the older readers and tests look for the no list (read-only for them; r37 keeps its own).
       (state as { notMadeFrom?: string[] }).notMadeFrom = safeNow.noMade.length ? [...safeNow.noMade] : undefined;
-      const allNo = noListAll(said);
-      const avoidNews = [...new Set([...readNo(said, refused ? [refused.name] : []).foods, ...allNo])].filter((w) => AVOID_WORDS[w] && !lifted.includes(w) && !(safeNow.avoid ?? []).includes(w));
+      // "No not egg, chicken": a swap of the filling on screen (R4-8), never a dislike of egg for the chat.
+      const swapLike = screenBefore.length > 0 && /^\s*(?:no[,.!]?\s+)?(?:not|nahi)\s+(?:the\s+)?[a-z]+(?:\s+(?:one|wala))?\s*,\s*[a-z]+/i.test(said) && readMessage(said).foods.length > 0;
+      const allNo = swapLike ? [] : noListAll(said);
+      const avoidNews = [...new Set([...(swapLike ? [] : readNo(said, refused ? [refused.name] : []).foods), ...allNo])].filter((w) => AVOID_WORDS[w] && !lifted.includes(w) && !(safeNow.avoid ?? []).includes(w));
       if (avoidNews.length) safeNow.avoid = [...(safeNow.avoid ?? []), ...avoidNews];
       // Only a dislike or a lift said ("no onion please", "onion is fine now"): noted, and the request on the table again.
       if (!done && (avoidNews.length || lifted.some((w) => AVOID_WORDS[w])) && !noListOf(said).length) {
@@ -956,7 +959,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         orderBase = voiceTurn(said, focusId);
         // 3. A pick from the screen: "order the first one", "the second", "that one", a dish named, a yes to the offer.
         const st = state37(state);
-        if (!orderBase && st.view === "dishes" && screenBefore.length && !m31().stage) {
+        // A yes to a card offered last turn while a bill is open (the usual, R4-6) picks that card: its own bill, never pay.
+        const offerYes = !!st.offer && st.offer.turn === turnNo - 1 && st.offer.optionId !== vs.bill?.optionId && m31().stage !== "confirm" && isAffirm(said) && !vetoYes(said) && !/\b(?:pay|upi|gpay)\b/i.test(said);
+        // A position pick of the cards shown after the bill opened ("the first one") is a new pick: its own bill.
+        const posPick = m31().stage !== "confirm" && !!vs.bill && !screenBefore.some((c) => c.optionId === vs.bill!.optionId) && readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish }).intent === "select";
+        if (!orderBase && st.view === "dishes" && screenBefore.length && (!m31().stage || offerYes || posPick)) {
           const m = readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish });
           let card: OptionCard | undefined;
           // A question about a card ("is the first one spicy?", "which is cheaper") is answered, never a pick.
@@ -995,16 +1002,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
               if (card && log26) log26.pick = PICK[rd.intent];
             }
           }
+          // The answer to "Which one: the A or the B?" by its name ("the rice box"): that card, when exactly one fits.
+          if (!card && screenBefore.length >= 2 && /^(?:Which one|Kaunsa)\b/.test((st as { lastSaid?: string }).lastSaid ?? "")) {
+            const ws = said.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(?:the|one|please|pls|i|ill|take|want|get|me|that|wala|wali|ok|okay|yes|haan)$/.test(w));
+            const hits = ws.length ? screenBefore.filter((c) => { const n = (c.dishes[0]?.name ?? c.headline).toLowerCase(); return ws.every((w) => n.includes(w.replace(/s$/, ""))); }) : [];
+            if (hits.length === 1) card = hits[0];
+          }
           if (card) {
             orderBase = orderCard(card);
             intent = "select";
-          } else if (!st.offer && screenBefore.length >= 2 && isAffirm(said) && !vetoYes(said) && m.intent === "unclear") {
+          } else if (!st.offer && screenBefore.length >= 2 && ((isAffirm(said) && !vetoYes(said)) || /\b(?:between the two|which of the two|of the two|dono mein se|in dono)\b/i.test(said)) && m.intent === "unclear") {
             // A yes to "Which one do you like?": which one, asked back with the two said aloud.
             const nm = (c: OptionCard) => `the ${(c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "")} from ${c.restaurant.name}`;
             const byId = (id?: string) => screenBefore.find((c) => c.optionId === id);
             const a = byId(st.aloud?.[0]) ?? screenBefore[0];
             const b = byId(st.aloud?.[1]) ?? screenBefore[1];
-            const text = lang().lang === "hi" ? `Kaunsa: ${nm(a!).replace(/^the /, "")}, ya ${nm(b!).replace(/^the /, "")}?` : `Which one: ${nm(a!)}, or ${nm(b!)}?`;
+            const text = lang().lang === "hi" || readMessage(said).hi || (state37(state) as { hiChat?: boolean }).hiChat ? `Kaunsa: ${nm(a!).replace(/^the /, "")}, ya ${nm(b!).replace(/^the /, "")}?` : `Which one: ${nm(a!)}, or ${nm(b!)}?`;
             done = { text, spoken: text, suggestions: ["The first one", "The second one", "Show me more"] };
             intent = "which_one";
           }
@@ -1031,7 +1044,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // An add-on with dishes on screen ("aur ek gulab jamun bhi"): the main dish stays, the add-on joins it, offered.
       // "With onion" ends Jain (R3-3); it is never an onion add-on.
       if (!done && !orderBase && !m31().stage && !vs.bill && screenBefore.length && !readMessage(said).clear.includes("jain")) {
-        const ad = addOnOf(said);
+        // "Add garlic bread": any dish named after "add" (the add-on reader knows sweets, drinks and a set list).
+        const addW = /^\s*(?:(?:and|also|ok|okay)\s+)?(?:please\s+)?(?:add|also add|plus)\s+(?:a |an |some |one )?([a-z][a-z ]{2,40}?)(?:\s+(?:too|also|bhi|as well|please|pls))?\s*[.!]*$/i.exec(said);
+        const ad = addOnOf(said) ?? (addW && !readMessage(said).exclude.length ? { kind: "add" as const, what: addW[1]!.trim(), qty: 1 } : undefined);
         if (ad?.kind === "add") {
           const s37a = state37(state);
           const got = addOnCard37(tools, ad.what, ad.qty, screenBefore, s37a.offer?.optionId ?? s37a.aloud?.[0], lang().lang === "hi" || readMessage(said).hi);
@@ -1112,7 +1127,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // 4. Allergies said in chat: kept for the whole chat; the request on the table is searched again without them.
       let allergyNews: Allergen[] = [];
       if (!done) {
-        const al = understand(said, customer.tasteProfile.spiceLevel).allergens.filter((a) => !state.extraAllergens.has(a));
+        // A filling swap ("no not egg, chicken") is not an allergy unless one is said ("allergic", "can't eat").
+        const swapOnly = swapLike && !/\b(?:allerg\w*|intoleran\w*|cant (?:eat|have)|can't (?:eat|have)|se allergy)\b/i.test(said);
+        const al = swapOnly ? [] : understand(said, customer.tasteProfile.spiceLevel).allergens.filter((a) => !state.extraAllergens.has(a));
         if (al.length && (/\b(?:allerg\w*|no|without|free|avoid|cant (?:eat|have)|can't (?:eat|have)|vegan|intoleran\w*|se allergy)\b/i.test(said) || /एलर्जी|ऐलर्जी|बिना|नहीं|मत/.test(said))) {
           for (const a of al) state.extraAllergens.add(a);
           allergyNews = al;
@@ -1298,7 +1315,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           } else if (nl && safetyAsk(said, customer.tasteProfile.spiceLevel)) {
             // A safety question (Steve, safety 6): what the menu lists and "check with the restaurant", never a push to
             // order. The card stays on screen to look at; no offer.
-            const line = /check with the restaurant/i.test(nl.line) ? nl.line : `${nl.line} Please check with the restaurant too.`;
+            // The spec's ask, unconditionally (round31-talk ex 11): never only "if your allergy is severe".
+            const base = nl.line.replace(/,?\s*but (?:please )?check with the restaurant[^.]*\./i, ".").replace(/\s*Please check with the restaurant[^.]*\./i, "").trim();
+            const line = `${base} Please check with the restaurant before you order.`;
             done = { text: line, spoken: line, ...(done.options?.length ? { options: done.options, highlight: done.options[0]!.optionId } : {}), suggestions: ["Something else"] };
             const s37q = state37(state);
             s37q.offer = undefined;
@@ -1330,13 +1349,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             if (fresh.options?.length) {
               const strip = (t: string) => t.replace(/^(?:Still no [^.]+\.|All [^:.]+[:.])\s*/, "");
               done = { ...fresh, text: strip(fresh.text), spoken: strip(fresh.spoken ?? fresh.text) };
-              note37 = `No ${w}, noted. Here are dishes without ${newWords.length === 1 ? "it" : "them"}.`;
+              note37 = `No ${w}, noted; here are dishes without ${newWords.length === 1 ? "it" : "them"}.`;
             } else {
               const text = `${lead} What would you like instead?`;
               done = { text, spoken: text, suggestions: ["Something light", "Surprise me"] };
             }
           }
         }
+      }
+      // A restriction said with kinds shown (no cards yet): said back once, before the question ("No gluten, noted.").
+      if (!note37 && done && newWords.length && !done.options?.length && !done.confirm && !done.confirmation && !/\blisted\b|doesn't list/i.test(done.text) && !new RegExp(`\\bno ${newWords[0]}\\b`, "i").test(done.text)) {
+        const w = newWords.length === 1 ? newWords[0]! : `${newWords.slice(0, -1).join(", ")} or ${newWords.at(-1)}`;
+        note37 = lang().lang === "hi" || readMessage(said).hi ? `Theek hai, no ${w}.` : `No ${w}, noted.`;
       }
       // Nothing shown for a food word: say the real reason (the allergy, the no list, or a veg profile), never just "can't find".
       if (!note37 && done && !done.options?.length && !done.confirm && !done.confirmation && /^(?:I can't find any|Abhi paas mein koi)/.test(done.text)) {
@@ -1364,6 +1388,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       if (note37 && !done.text.startsWith(note37)) {
         const rest = done.text.replace(/^(?:I can't find any [^.?]+ near you right now\.\s*)/, "");
         done = { ...done, text: `${note37} ${rest}`.trim(), spoken: `${note37} ${(done.spoken ?? rest).replace(/^(?:I can't find any [^.?]+ near you right now\.\s*)/, "")}`.trim() };
+      }
+      // A safety question answered from the menu always ends with the spec's ask (round31-talk ex 11), whichever path
+      // answered it.
+      if (done && !done.confirm && !done.confirmation && safetyAsk(said, customer.tasteProfile.spiceLevel) && /\blisted\b|doesn't list|\bcontains?\b/i.test(done.text) && !/check with the restaurant before you order\.$/i.test(done.text)) {
+        const fix = (t: string) => `${t.replace(/\s*Tell me if it's severe\.?/i, "").replace(/,?\s*but (?:please )?check with the restaurant[^.]*\./i, ".").replace(/\s*Please check with the restaurant[^.]*\./i, "").trim()} Please check with the restaurant before you order.`;
+        done = { ...done, text: fix(done.text), spoken: fix(done.spoken ?? done.text) };
+      }
+      // Never the same sentence twice in a row (bench R5): the ask said again in other words.
+      const ASK_RE = /Please check with the restaurant before you order\./;
+      if (done && ASK_RE.test(done.text) && ASK_RE.test((state37(state) as { lastSaid?: string }).lastSaid ?? "")) {
+        const alt = (t: string) => t.replace(ASK_RE, "Again, check with the restaurant before you order.");
+        done = { ...done, text: alt(done.text), spoken: alt(done.spoken ?? done.text) };
       }
       if (rejectedNow) done = { ...done, rejected: rejectedNow };
       reply = done;
@@ -1567,6 +1603,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       ...(inp0.type === "text" ? { text: inp0.text.slice(0, 500), ...(typeof inp0.rawText === "string" ? { rawText: inp0.rawText.slice(0, 500) } : {}) } : {}),
       intent,
     });
+    (state37(state) as { lastSaid?: string }).lastSaid = reply.text;
     return { conversationId: state.id, reply, mode: turnMode };
   }
 
