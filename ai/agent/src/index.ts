@@ -24,8 +24,9 @@ import { PIN_LINES, currentCard, orderAsk, orderTarget, payIntent, pinSaid, voic
 import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37 } from "./r37/dismiss.ts";
-import { bannedAllergens } from "./guard.ts";
+import { bannedAllergens, effectiveDiet } from "./guard.ts";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
+import { pastAsk } from "./r37/usual.ts";
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
 import { upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
@@ -636,7 +637,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // Off-topic only when nothing in it is food-world: "any other kinds?" and half-heard speech are not off-topic.
         const rm = readMessage(said, { onScreen: screenBefore.length, view: state37(state).view, dish: state37(state).req.dish });
         const halfHeard = /\b(?:uh+|um+|umm+|hmm+|erm+)\b|\.\.\.|…/i.test(said) || trailsOff35(said, heardOf(inp));
-        if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard)) sc.scope = "food";
+        if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard || pastAsk(said))) sc.scope = "food";
         scopeSeen = sc.scope;
         if (sc.scope === "off") {
           done = { text: rotate(sc.creative ? creativeLines(sc.creative) : REFUSAL_LINES, talkState.lastText, turnNo), suggestions: ["Something light", "Surprise me"] };
@@ -834,7 +835,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
         if (q35.q35) q35.q35.wishN = undefined;
       }
-      if (!done) {
+      // Past orders and the usual are r37's (from the real order history), unless an order is already in progress.
+      const pastNow = !orderBase && !m31().stage && !vs.bill && !!pastAsk(said);
+      if (!done && !pastNow) {
         if (orderBase) intent = intent === "select" ? "select" : "order";
         // money31 (kept): the confirm sentence, the yes to it, how to pay, UPI, "my usual", "rating or price?".
         const base = orderBase ?? { text: "" };
@@ -916,7 +919,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             done = money31(ctx, orderDish(tools, state.lastAsked.dishId), { said, textTurn: true, order: orderCard });
             intent = "order";
           } catch {
-            /* a dish they can't eat: the search below answers */
+            // A dish they can't eat: a plain no, with the reason from the dish's own allergens or the diet.
+            const d = tools.dish(state.lastAsked.dishId);
+            if (d) {
+              const banned = bannedAllergens(customer, state);
+              const al = d.allergens.filter((a) => banned.has(a)).map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a));
+              const nm = d.name.replace(/\s*\([^)]*\)\s*$/, "");
+              const why = al.length ? `it has ${al.join(" and ")}` : d.diet !== "veg" && effectiveDiet(customer, state) === "veg" ? "it isn't veg" : "it doesn't fit what you can eat";
+              const text = `I can't order ${nm}: ${why}. Want something like it without that?`;
+              done = { text, spoken: text, suggestions: ["Something else"] };
+              intent = "order";
+            }
           }
         }
       }

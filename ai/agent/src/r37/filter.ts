@@ -147,6 +147,7 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
   if (!d.available || !isSafe(d, tools.customer, tools.state) || tools.avoided(d.id)) return false;
   // The chat's no list (rice, wheat) and dishes refused by name hold for the whole conversation.
   if (!chatOk(tools.state, d)) return false;
+  if (r.notTried && tools.customer.orderHistory.some((o) => o.lines.some((l) => l.dishId === d.id))) return false;
   // "Not this" holds for the whole conversation (undo brings it back).
   if ((tools.state as { d37?: { dismissed: string[] } }).d37?.dismissed.includes(d.id)) return false;
   if (r.diet === "veg" && d.diet !== "veg") return false;

@@ -217,14 +217,15 @@ test("#4 food first: a food word gets cards, never the scope refusal", async () 
 test("#6 past orders: 'the biryani I had last time' is that dish (sample data); 'the usual' then 'yes' opens it", async () => {
   const a = await talk("cus_demo2");
   const r = await a.say("the biryani I had last time");
-  assert.match(r.text, /^You had the .*biryani.* on .*\(sample data\)/i);
+  // Round 37 rewrite: the r37 wording ("That was the X from Y on 12 Dec ... Want it again?"); no "(sample data)" tag.
+  assert.match(r.text, /^That was the .*biryani.* on \d+ \w+/i);
   assert.ok((await a.say("yes")).confirmation);
   const b = await talk("cus_demo2");
   await b.say("the usual");
   assert.ok((await b.say("yes")).confirmation);
   const c = await talk("cus_demo2");
   const none = await c.say("the sushi I had last time");
-  assert.match(none.text, /in your past orders \(sample data\)/);
+  assert.match(none.text, /in your past orders/);
 });
 
 

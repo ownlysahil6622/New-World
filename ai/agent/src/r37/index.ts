@@ -12,6 +12,7 @@ import { isAffirm, vetoYes } from "../state.ts";
 import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
 import { breaks, type Break } from "./verify.ts";
 import { exactCards, exactItems } from "./exact.ts";
+import { pastAsk, pastReply } from "./usual.ts";
 
 export { readMessage, type Read37 } from "./understand.ts";
 export { state37, type State37 } from "./state.ts";
@@ -377,6 +378,32 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       stx.lastReply = text;
       return { reply: { text, spoken: text, suggestions: ["Something else"] }, intent: "exact" };
     }
+  }
+  // Past orders and the usual, from the real order history.
+  const past = pastAsk(said);
+  if (past && past !== "new") {
+    const rep = pastReply(ctx, past, said);
+    if (rep) {
+      const stp = state37(ctx.tools.state);
+      stp.turn++;
+      if (rep.options?.length) {
+        stp.req = { ...emptyRequest(), exclude: stp.req.exclude };
+        stp.shownDishes = [];
+        screen(ctx, stp, rep.options, false);
+        stp.aloud = [rep.options[0]!.optionId];
+      }
+      stp.lastReply = rep.text;
+      return { reply: rep, intent: "past" };
+    }
+  }
+  if (past === "new") {
+    const stn = state37(ctx.tools.state);
+    stn.turn++;
+    stn.req = { exclude: stn.req.exclude, meal: stn.req.meal ?? mealAt(o.now), notTried: true };
+    const lead = "Here are dishes you haven't ordered before";
+    const reply = dishesReply(ctx, stn, { hi: false, lead: { text: lead, spoken: lead }, lead2: lead });
+    stn.lastReply = reply.text;
+    return { reply, intent: "find" };
   }
   const st = state37(ctx.tools.state);
   st.turn++;

@@ -264,7 +264,8 @@ test("review: 'order it' after an answer about a dish the customer can't eat is 
 
 test("review: 'a cheaper pick' with cards on screen keeps the budget and goes cheaper", async () => {
   const { say } = setup();
-  const first = await say("cus_demo2", "dinner for two under 900");
+  // Round 37 rewrite: a broad ask ("dinner for two") shows kinds of food first now, so the cards come from a dish ask.
+  const first = await say("cus_demo2", "biryani under 900");
   assert.ok(first.options?.length);
   const top = Math.max(first.options![0]!.bill.grandTotalPaise, first.options![1]?.bill.grandTotalPaise ?? 0);
   const r = await say("cus_demo2", "a cheaper pick");
