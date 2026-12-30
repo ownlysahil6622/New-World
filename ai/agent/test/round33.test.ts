@@ -105,10 +105,11 @@ test("no order without a clear yes to the confirm sentence", async () => {
 test("a new open ask explores again even after dishes were shown; a follow-up never does", async () => {
   const ask = "I'd like something for lunch, can you recommend something?";
   const { out } = await L.chat("cus_demo2", "dal makhani with rice", ask, "Which one do you suggest and why?");
-  assert.match(out[1].text, /^Lunch, nice\. A wrap, a thali or a rice bowl\?$/);
+  // Round 36 (Sahil, fix 4): three lunch kinds from the menu data, most ordered first.
+  assert.match(out[1].text, /^Lunch, nice\. (?:A |An )?[a-z ]+, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?$/i);
   assert.ok(!out[1].options?.length, "no dishes yet");
   const fresh = await L.chat("cus_demo2", ask);
-  assert.match(fresh.out[0].text, /A wrap, a thali or a rice bowl\?/);
+  assert.equal(fresh.out[0].text.replace(/^.*?\. /, ""), out[1].text.replace(/^.*?\. /, ""), "the same kinds for the same data");
   const follow = await L.chat("cus_demo2", "dal makhani with rice", "Which one do you suggest and why?");
-  assert.doesNotMatch(follow.out[1].text, /wrap, a thali/);
+  assert.doesNotMatch(follow.out[1].text, /, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?$/i);
 });

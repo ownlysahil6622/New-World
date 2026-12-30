@@ -146,7 +146,8 @@ test("more of the same, a counted list with ratings, and yes to 'the other 4'", 
   await say("paneer burger");
   const m = await say("Is there any other option?");
   assert.doesNotMatch(m.text, /Still on/);
-  assert.ok(m.options?.length);
+  // Round 36 (Sahil, fix 3): "other options" is a food request that shows other kinds of food, built from the menu.
+  assert.ok((m.ask?.options.length ?? 0) >= 6 || m.options?.length, JSON.stringify(m.ask));
   const l = await say("List down 5 burgers with ratings");
   assert.equal(l.options!.length, 5);
   const rs = l.options!.map((o) => main(o).rating ?? 0);

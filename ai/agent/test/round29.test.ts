@@ -118,7 +118,8 @@ test("budget: 'under ₹X' is the food price; the reply shows both prices", () =
 test("D: nothing fits shows the closest as a card with one line, and 'that's fine' orders it", async () => {
   const [, b, c] = await chat("cus_demo", "paneer wrap chahiye", "4.5 plus rating and under 60", "ok thats fine");
   assert.ok(b.options?.length, `no card: ${b.text}`);
-  assert.match(b.text, /the closest is .+ Want it\?$/i);
+  // Round 36 (Sahil, fix 2): "No X under 60 right now. The closest is Y at ₹N. Want that, or ...?" One question.
+  assert.match(b.text, /the closest is .+ Want that, or .+\?$/i, b.text);
   assert.match(b.text, /over your ₹60/);
   assert.deepEqual(b.suggestions.slice(0, 2), ["Order this", "Something else"]);
   assert.ok(c.confirmation, c.text);

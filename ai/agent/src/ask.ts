@@ -103,9 +103,11 @@ export function tokens(raw: string): string[] {
     .replace(new RegExp(`\\b(${Object.keys(HINDI).join("|")})(?= (?:${HINDI_UNIT})\\b)`, "g"), (w) => String(HINDI[w]))
     .replace(new RegExp(`\\b(${NUMWORD}|\\d+) (?:hundred|sau)\\b`, "g"), (_, w) => String((UNITS[w] ?? Number(w)) * 100))
     .replace(/\b(\d+) (?:hazaar|hazar|thousand)\b/g, (_, w) => String(Number(w) * 1000))
-    .replace(/\b(?:half an hour|half hour|aadha ghanta|adha ghanta)\b/g, "30 min")
-    .replace(/\b(?:an|one|1|ek) (?:hour|hr|ghanta)\b/g, "60 min")
-    .replace(/\b(\d) (?:hours?|hrs?)\b/g, (_, n) => `${Number(n) * 60} min`)
+    .replace(/\b(?:half an hour|half hour|aadha ghanta|adha ghanta|aadhe ghante|adhe ghante|aadha ghante|aadhe ghanta)\b/g, "30 min")
+    // Round 36: "dedh ghante", "ek ghante mein": Hindi hours are minutes too.
+    .replace(/\b(?:dedh|deedh) (?:hour|ghanta|ghante)\b/g, "90 min")
+    .replace(/\b(?:an|one|1|ek) (?:hour|hr|ghanta|ghante)\b/g, "60 min")
+    .replace(/\b(\d) (?:hours?|hrs?|ghante|ghanta)\b/g, (_, n) => `${Number(n) * 60} min`)
     .replace(/\bone (?=(?:person|people|guest|star|plate)\b)/g, "1 ")
     .replace(new RegExp(`\\b(${NUMWORD})\\b`, "g"), (w) => String(UNITS[w]));
   return t.split(/\s+/).filter(Boolean);
@@ -279,6 +281,9 @@ const RELAX: Array<{ key: AskKey; names: string }> = [
 
 function relaxed(t: string, names: string): boolean {
   const n = `(?:the )?(?:${names})`;
+  // Round 36: Hinglish too ("rating chhodo", "koi bhi rating chalega", "time ki tension nahi").
+  if (new RegExp(`\\b(?:${n} (?:chhodo|chodo|chhod do|hatao|hata do|ki zarurat nahi|matter nahi karta|se farak nahi padta|ki tension nahi)|koi bhi ${n}(?: chalega| chalegi| theek)?|${n} kuch bhi(?: chalega)?)\\b`).test(t)) return true;
+  if (/\btime\b/.test(names) && /\b(?:jitna (?:bhi )?time lage|kitna bhi time|koi jaldi nahi|jaldi nahi hai)\b/.test(t)) return true;
   return new RegExp(`\\b(?:any ${n}|whatever ${n}|${n} (?:doesnt|does not|dont|don t) matter|${n} is not important|forget (?:about )?${n}|ignore ${n}|drop ${n}|skip ${n}|remove ${n}|no ${n} (?:limit|filter|bar)|(?:dont|do not) care (?:about )?${n}|without (?:the )?${n} (?:limit|filter)|${n} (?:is )?not a problem|(?:a bit |a little |slightly )?(?:over|above) (?:the |your |my )?${n}|no rush)\\b`).test(t);
 }
 

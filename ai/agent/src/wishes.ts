@@ -51,6 +51,29 @@ export interface Wishes {
   onionTurn?: number;
   /** Words whose "the menu doesn't say" line was said already. */
   told?: string[];
+  // Round 36 (decision 0032 #1): the rest of the one order state. Kept here, never in a second store.
+  /** The dish or category asked for, as a key of r36.ts's food list ("thali", "paneer", "south indian"). */
+  dish?: string;
+  /** Round 36: the customer's own word for the dish ("wrap" where the menu says roll), said back. */
+  dishWord?: string;
+  /** Dish ids shown on screen in this chat: "more" never shows one again. */
+  shown?: string[];
+  /** The card the customer picked (option id), once they pick one. */
+  selected?: string;
+  /** Food types the customer set aside while browsing ("apart from wrap, thali or rice bowl"). */
+  noKinds?: string[];
+  /** Category labels already offered while browsing: "more" offers new ones. */
+  cats?: string[];
+  /** What the last turn was read as (find, filter, correct, browse, more, switch, keep, unclear ...). */
+  lastIntent?: string;
+  /** The last reply's cards and words without its question: never the same reply twice in a row. */
+  lastReplyKey?: string;
+  /** A dish switch asked "keep the old filters?" on this turn. */
+  keepAsk?: number;
+  /** Which wording variant each reply family used last (rotated, never the same twice in a row). */
+  vary?: Record<string, number>;
+  /** The turn round 36 last answered itself (its follow-ups, "more", "under 200", "I asked for X", go to it too). */
+  own36?: number;
 }
 
 export type WishKey = "meal" | "kinds" | "cuisines" | "noCuisines" | "diet" | "vegan" | "jain" | "allergens" | "budget" | "spice" | "minRating" | "people" | "maxMinutes" | "light" | "want" | "avoid";
@@ -526,7 +549,8 @@ export function readOps(input: ReadInput, prev: Wishes): WishOp[] {
   const t = wordsOf(text);
   // "Price matters more" / "rating" in answer to "which matters more": the side named stays, the other one goes. The
   // readers may take the word as the limit itself, so their budget and rating ops give way here.
-  const torn = prev.minRating !== undefined && !!prev.budget?.maxPaise && !/\d/.test(t);
+  // Round 36: "rating doesn't matter", "price is not important" lift that limit; they never pick a side.
+  const torn = prev.minRating !== undefined && !!prev.budget?.maxPaise && !/\d/.test(t) && !/\b(?:doesnt|does not|dont|do not|not|nahi|nahin) (?:really )?(?:matters?|important|zaruri)\b|\bmatter nahi\b/.test(t);
   const side = !torn ? undefined : /\b(?:price|budget|cost|cheap(?:er|est)?|sasta|paisa)\b[^.?]{0,20}\b(?:matters?|more|important|zyada|first|pehle)\b|^ *(?:the )?(?:price|cheap(?:er)?(?: one)?|budget)[ .!]*$/.test(t) ? "price"
     : /\b(?:rating|rated|quality|taste)\b[^.?]{0,20}\b(?:matters?|more|important|zyada|first|pehle)\b|^ *(?:the )?(?:rating|better rated(?: one)?|higher rated(?: one)?)[ .!]*$/.test(t) ? "rating" : undefined;
   const pOps: AskOp[] = (parsed?.ops ?? []).filter((o) => !side || (o.key !== "maxTotalPaise" && o.key !== "maxItemPaise" && o.key !== "minRating"));

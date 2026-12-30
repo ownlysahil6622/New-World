@@ -37,13 +37,20 @@ import { PIN_LINES, currentCard, detailsText, explainAsk, explainText, namedCard
 import { cardKey } from "./dismiss.ts";
 import { COMPLAINT_RE, INSIST_RE, dishKey } from "./answer.ts";
 import { noteOffer, r20, turn20, type Turn20 } from "./r20.ts";
-import { askedForAvoided, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "./r22.ts";
+import { askedForAvoided, r22, rejectedIdsFor, sizeLine, turn22, type Turn22 } from "./r22.ts";
 import { after23a, billName, isAddEdit, turn23a, type Turn23a } from "./r23a.ts";
 import { finish23b, plainError, turn23b, type Turn23 } from "./r23b.ts";
 import { goAhead, isBareYes, isUnfinished, likesPick, words20 } from "./ask20.ts";
 import { parseAsk, saidConstraint } from "./ask.ts";
 import { finishAsk, obeyAsk } from "./obey.ts";
-import { emptyWishes, mergeTurn, wishesOf, type WishOp } from "./wishes.ts";
+import { emptyWishes, mergeTurn, wishesOf, type WishOp, type Wishes } from "./wishes.ts";
+import { browseClear36, declines36, dishOf36, plainFind36, readIntent36, requestOf36, syncDish36, turn36, type Intent36, type Pre36 } from "./r36.ts";
+import { langOf } from "./r31talk.ts";
+import { allergyNote36, split34 } from "./r34voice.ts";
+
+/** Round 36: the intents r36.ts answers itself (everything else goes to the older layers, as before). */
+const FILTER_KEYS36 = ["budget", "minRating", "maxMinutes", "diet", "vegan", "jain"] as const;
+const OWN36 = new Set<Intent36>(["find", "filter", "correct", "more", "switch", "keep", "drop", "browse", "unclear"]);
 import { gate as wishGate, moreAsk, type GateOptions } from "./wishgate.ts";
 import { final31, money31 } from "./r31money.ts";
 import { buyWords, clean20 as clean34, moreLike, s33 } from "./r33.ts";
@@ -122,6 +129,10 @@ export interface TurnLog {
   latencyMs: number;
   usage: UsageTotals;
   costInr: number;
+  /** Round 36 (decision 0032 #10): the words as read and as heard, and the intent read from them. On device only. */
+  text?: string;
+  rawText?: string;
+  intent?: string;
   options: number;
   confirmation: boolean;
 }
@@ -213,7 +224,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     opts.onTurn ??
     ((log: TurnLog) => {
       if (log.escalated) console.info("[agent] escalated to", MODELS.escalation, log.escalated);
-      if (log.mode === "llm" || log.fellBack) console.info("[agent]", JSON.stringify(log));
+      // Round 36: the customer's words (text, rawText) stay on the device; a server print carries the intent only.
+      if (log.mode === "llm" || log.fellBack) console.info("[agent]", JSON.stringify({ ...log, text: undefined, rawText: undefined }));
     });
 
   function getState(customerId: string, conversationId?: string): ConversationState {
@@ -348,6 +360,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     }
     const customer = orders.getCustomer(input.customerId);
+    const customer0 = customer;
     if (!customer) throw new AgentError("not_found", `customer ${input.customerId}`);
     const state = getState(customer.id, input.conversationId);
     // Round 28: the "order as said, over budget for the table" mark lives one turn only.
@@ -405,6 +418,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     /** Part 2: "move", "something similar", "aise aur dikhao" read as "show me 3 more" this turn. */
     let moreSaid34 = false;
+    /** Round 36: a dish on screen picked by its full name (the order flow answers, never a new search). */
+    let namePick36 = false;
     // Part 2 (brief 2.2, 5.3): "move", "something similar", "aise aur dikhao" right after cards = "show me 3 more";
     // "quantity 3 kar do" = "3 kar do". Read before anything else (the model reader included) sees the words.
     if (inp.type === "text" && !inp.focus && allergiesConfirmed(customer)) {
@@ -412,6 +427,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const busy = !!voice(state).bill || (m?.stage === "confirm" && m.turn === (s24(state).turn ?? 0) - 1) || m?.stage === "method";
       const qm = /^(?:(?:ok|okay|achha|haan)\s+)?(?:(?:change|make|set|update)\s+(?:the\s+)?)?(?:quantity|qty)\s*(?:to\s*|ko\s*)?(\d{1,2})\b\s*(kar do|karo|kardo|please|pls)?\s*[.!]?$/i.exec(inp.text.trim());
       if (qm && screenBefore.length) inp = { ...inp, text: `${qm[1]} kar do` };
+      // Round 36: after Genie's own list, the full name of a dish on screen ("Paneer Biryani", "the Jain Paneer Roll
+      // please") picks that card, as "order the X" would. A name that is not on screen stays a search.
+      if (wishesOf(state).own36 === (s24(state).turn ?? 0) - 1 && screenBefore.length) {
+        const key = (x: string) => x.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+        const core = key(inp.text).replace(/^(?:(?:ok|okay|yes|haan|han|fine|then|the|a)\s+)+/, "").replace(/(?:\s+(?:please|pls|then|wala|wali|chahiye|de do|dedo|it is))+$/, "").trim();
+        const hit = core.split(" ").length >= 2 ? screenBefore.find((c) => state.lastOptionIds.includes(c.optionId) && key(mainOf(tools, c)?.name ?? c.headline) === core) : undefined;
+        if (hit) {
+          inp = { ...inp, text: `order the ${mainOf(tools, hit)?.name ?? hit.headline}` };
+          namePick36 = true;
+        }
+      }
       // Part 2 step 6: the same line said again (Genie missed it) right after cards: act again, the dishes shown left
       // out. Never a yes, an order, a pause, a goodbye, a question or a change of address.
       const s34 = state as { said34?: string };
@@ -497,14 +523,49 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     // back to the Ask, the "no" bases, the diet and the allergens, and laid over every search (rules.ts).
     let wishOps34: WishOp[] = [];
     const shown34 = [...(s32(state).shown ?? [])];
+    // Round 36: the order state as it was before this message (a new filter never removes the dish: r36.ts decides).
+    const wishesBefore36: Wishes = JSON.parse(JSON.stringify(wishesOf(state)));
+    let req36: ParsedRequest | undefined;
     if (inp.type === "text") {
       try {
         const req34 = parseRequest(text25, customer.tasteProfile.spiceLevel, languageContext(tools, now()));
+        req36 = req34;
         wishOps34 = mergeTurn(state, { text: text25, req: req34, parsed: parsed25, bases: state.notMadeFrom, basesChanged: !!base30Note?.changed, names: [...((state.lastCards ?? []) as OptionCard[]).flatMap((c) => c.dishes.map((d) => d.name)), ...(s32(state).shownNames ?? [])], fresh: isStartFresh(text25), askBefore: askBefore29, blocked: st25.blocked && st25.blocked.turn >= (st25.turn ?? 0) - 1 ? st25.blocked : undefined });
       } catch (e) {
         askFault("wishes", e);
       }
     }
+    // Round 36 (decision 0032 #10): what this message asks, read in code, logged with the raw words every turn.
+    const turnNow36 = s24(state).turn ?? 0;
+    const rawSaid36 = input.input.type === "text" ? input.input.text : "";
+    const read36 = inp.type === "text" ? readIntent36(rawSaid36, { dish: dishOf36(wishesBefore36)?.f.key, keepAsk: wishesBefore36.keepAsk === turnNow36 - 1, moreSaid: moreSaid34, fresh: isStartFresh(rawSaid36), filterChanged: FILTER_KEYS36.some((k) => JSON.stringify(wishesBefore36[k] ?? null) !== JSON.stringify(wishesOf(state)[k] ?? null)) }) : undefined;
+    if (read36?.intent === "start_over") {
+      const w36 = wishesOf(state);
+      for (const k of ["dish", "noKinds", "cats", "keepAsk", "lastReplyKey", "selected"] as const) delete w36[k];
+    }
+    let own36 = false;
+    const filterChanged36 = FILTER_KEYS36.some((k) => JSON.stringify(wishesBefore36[k] ?? null) !== JSON.stringify(wishesOf(state)[k] ?? null));
+    /**
+     * Round 36 takes a turn only where it is the right answer and the older flows are not: the built-in engine only
+     * (the Claude and model paths keep theirs), a plain food request, browsing in category words, and the follow-ups
+     * to its own replies ("under 200", "I asked for a thali", "more", "forget that, dosa", "keep them").
+     */
+    const gate36 = (intent: Intent36, said: string): boolean => {
+      if (setting !== "rules" || namePick36 || declines36(said, intent)) return false;
+      const prevOwn = wishesBefore36.own36 === turnNow36 - 1;
+      // The answer to an older flow's own question ("Chocolate what?" -> "cake", the party's "veg or not?") is theirs.
+      const r22s = r22(state) as { amb?: { turn: number }; party?: { turn: number } };
+      const talkTurn = talk(state).turns ?? 0;
+      if (r22s.amb?.turn === talkTurn - 1 || r22s.party?.turn === talkTurn - 1) return false;
+      const onScreen = ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId));
+      const nothingShown = !onScreen.length;
+      switch (intent) {
+        case "find": return plainFind36(said, filterChanged36) && (prevOwn || nothingShown || !!wishesBefore36.own36);
+        case "browse": return browseClear36(said) || prevOwn || nothingShown;
+        case "unclear": return prevOwn || nothingShown;
+        default: return prevOwn;
+      }
+    };
     if (parsed25?.spiceNum) st25.spiceNum = true;
     // A reader fill is a constraint the reply must act on, like one the rules read.
     const said25 = !!parsed25 && (saidConstraint(parsed25) || added26 > 0);
@@ -1051,7 +1112,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (inp.type === "text" && allergiesConfirmed(customer) && !isStartFresh(inp.text)) {
       const g0 = performance.now();
       let raw = inp.text.slice(0, 1000);
-      let said = (fixed35 ?? (input.input.type === "text" ? input.input.text : raw)).slice(0, 1000);
+      let said = (namePick36 ? raw : fixed35 ?? (input.input.type === "text" ? input.input.text : raw)).slice(0, 1000);
       const focusId = input.input.type === "text" ? input.input.focus?.optionId : undefined;
       // Round 31 (B): the spec's situations and the vague ask, before anything reads the words as a yes or a search.
       if (!isInjection(said)) {
@@ -1064,8 +1125,30 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           // Round 35: a quantity said while an order is in progress (confirm or open bill): a fresh confirm, same dishes.
           const qty35 = phoneOnly || low35 ? undefined : (pending35(said) ?? (inProgress35() ? qtyTurn35(said) : buyTurn35(said)));
           if (qty35) { p31 = { reply: qty35 }; qtyHandled35 = true; }
-          const unclear35 = !qty35 && !phoneOnly && !isThinking34(said) && !isNotNow34(said) && (trailsOff35(said, h35) || low35);
-          const count35 = !unclear35 && !phoneOnly ? countAsk35(said, h35, s31(state).lang === "hi") : undefined;
+          // Round 36 (decision 0032): the search family, browsing and unclear speech, answered from the order state.
+          // Never with an order in progress (confirm or bill), a dish sheet open, or a line the recogniser was unsure of.
+          let t36: Pre36 | undefined;
+          if (!qty35 && !phoneOnly && !low35 && read36 && OWN36.has(read36.intent) && gate36(read36.intent, said) && !ctx35.confirmOpen && !ctx35.billOpen && !vs.bill && !focusId && !isThinking34(said) && !isNotNow34(said)) {
+            const w36 = wishesOf(state);
+            const snap36 = JSON.stringify(w36);
+            const lang36 = langOf(said);
+            if (lang36) s31(state).lang = lang36;
+            try {
+              t36 = turn36(ctx, { said, before: wishesBefore36, w: w36, intent: read36.intent, foods: read36.foods, hi: s31(state).lang === "hi", turn: turnNow36, screen: screenBefore, prevText: talkState.lastText });
+            } catch (e) {
+              askFault("turn36", e);
+              Object.assign(w36, JSON.parse(snap36));
+              t36 = undefined;
+            }
+            if (t36) {
+              p31 = { reply: t36.reply };
+              own36 = true;
+              w36.own36 = turnNow36;
+              clearTurn35(state);
+            }
+          }
+          const unclear35 = !t36 && !qty35 && !phoneOnly && !isThinking34(said) && !isNotNow34(said) && (trailsOff35(said, h35) || low35);
+          const count35 = !t36 && !unclear35 && !phoneOnly ? countAsk35(said, h35, s31(state).lang === "hi") : undefined;
           if (count35 || unclear35) held35 = true;
           if (count35) p31 = { reply: { text: count35, spoken: spokenOf34(count35), suggestions: ["For two", "For four"] }, keep: true };
           else if (unclear35) {
@@ -1081,7 +1164,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             // At a confirm, the question said back asks the same yes ("Shall I place it, or change something?"):
             // the confirm stays open for the next clear answer (nothing was placed on this turn).
             if (ctx35.confirmOpen && m35) (m35 as { turn?: number }).turn = s24(state).turn ?? 0;
-          } else clearTurn35(state);
+          } else if (!t36) clearTurn35(state);
           if (!p31 && !qty35) p31 = (phoneOnly ? undefined : pre32(ctx, said, { billOpen: !!vs.bill, billCard, focusId, now: now() })) ?? pre31(ctx, said, { askBefore: askBefore29, baseNote: base30Note, billOpen: !!vs.bill, phoneOnly, focusId, now: now() });
           if (p31?.rewrite) {
             raw = said = p31.rewrite;
@@ -1091,6 +1174,79 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           askFault("pre31", e);
           p31 = undefined;
         }
+      }
+      // Round 36: its replies are already short, true and from the order state; the older rewriting layers would
+      // change the cards (three, not six) or the words. Only the bookkeeping every turn needs runs for them.
+      if (own36 && p31?.reply) {
+        let r36 = p31.reply;
+        scopeSeen = "food";
+        // The saved-allergy note, once a chat, folded into the sentence that names the pick (Part 4.2).
+        if (r36.options?.length && !r36.closest) {
+          const top = r36.options[0]!;
+          const name = (top.dishes[0]?.name ?? top.headline).replace(/\s*\([^)]*\)\s*$/, "");
+          const xs = split34(r36.text);
+          const at = xs.findIndex((x) => x.includes(name) && /\.$/.test(x));
+          const note = at >= 0 ? allergyNote36(state, [...customer.tasteProfile.allergens, ...wishesOf(state).allergens], s31(state).lang === "hi") : undefined;
+          if (note) {
+            xs[at] = `${xs[at]!.replace(/\.$/, "")}, ${note}.`;
+            const text = xs.join(" ");
+            r36 = { ...r36, text, spoken: spokenOf34(text) };
+          }
+        }
+        if (r36.options?.length) {
+          const todo = r36.options.filter((o) => !o.match);
+          if (todo.length) {
+            const w = wishesOf(state);
+            annotateTrust(tools, todo, { budgetPaise: w.budget?.maxPaise, people: 1, jain: w.jain, vegan: w.vegan });
+            refreshReasons(r36.options);
+          }
+          state.lastCards = r36.more ? [...screenBefore, ...r36.options] : r36.options;
+          recordShown(tools, r36.options);
+          // An advisor answer on screen (decision 0013): hero first, so "Not this", "why this?" and "the second one" read it.
+          if (!r36.closest) {
+            const a = adv(state);
+            a.list = true;
+            // Reasons from data on every card (the "Why this?" answer and the reason row read them).
+            if (r36.more) reasonsOnBatch(ctx, r36);
+            else reasonsOnly(ctx, r36.options);
+            a.heroStreak = 0;
+            a.why = undefined;
+            a.onePickId = undefined;
+            a.count = undefined;
+            a.chips = r36.suggestions;
+          }
+          const s = s32(state);
+          s.shown = [...new Set([...(s.shown ?? []), ...r36.options.flatMap((c) => c.dishes.map((d) => d.dishId))])].slice(-200);
+          s.shownNames = [...new Set([...(s.shownNames ?? []), ...r36.options.map((c) => (c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "").toLowerCase())])].slice(-100);
+          // The request the older layers refine next ("the less spicy one", "cheaper"): this message's own parse
+          // for a new food, else the one before with the limits of the order state.
+          const w = wishesOf(state);
+          const base = (read36?.intent === "find" || read36?.intent === "switch") && req36?.kind === "order" ? req36 : ((state.lastRequest as ParsedRequest | undefined) ?? requestOf36(w));
+          if (base) state.lastRequest = { ...base, ...(w.budget?.maxPaise ? { budgetPaise: w.budget.maxPaise } : { budgetPaise: undefined }) };
+        }
+        trackPage(state, r36);
+        // The total said ("₹265 in total"): the fee promise is kept (decision 0011 R6), never said again as a line.
+        if (/₹[\d,]+ (?:in total|total)|total ₹/.test(r36.text)) (talk(state) as { feeSaid?: boolean }).feeSaid = true;
+        // The closing question said (round 31): the next reply, of any layer, does not ask it again.
+        {
+          const q = /[^.?!]*\?\s*$/.exec(r36.text)?.[0]?.trim();
+          s31(state).close = q ? { line: q, turn: s24(state).turn ?? 0 } : undefined;
+        }
+        // The thread (decision 0010) follows these cards too: "the second one", "Not this", "why this?" work on them.
+        try {
+          syncThread(ctx, inp.type, r36, requestBefore);
+          const th = state.thread as Thread | undefined;
+          if (th) r36 = { ...r36, thread: anchorOf(th) };
+        } catch (e) {
+          askFault("syncThread36", e);
+        }
+        noteOffer(state, r36);
+        try {
+          noteNamed(ctx, r36, []);
+        } catch (e) {
+          askFault("noteNamed", e);
+        }
+        return endTurn36(r36);
       }
       // Round 24 (0019 #1): every offer waits for its answer. A yes ("yeah sure", "go ahead", "that one", "haan
       // order kar do") right after a reply with a clear pick opens the bill for it (never pays: only a typed PIN does).
@@ -2247,42 +2403,63 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } catch (e) {
       askFault("voice34", e);
     }
-    // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).
-    if (reply.options?.length && (s33(state).screen?.ids.length ?? 0) >= 2) s33(state).prevScreen = s33(state).screen;
-    if (reply.options?.length) s33(state).screen = { ids: (reply.more || reply.count ? reply.options : reply.options.slice(0, 3)).map((c) => c.optionId), turn: s24(state).turn ?? 0 };
-    talkState.lastText = reply.text;
-    talkState.turns = (talkState.turns ?? 0) + 1;
-    endTurn(state, talkState.turns);
+    return endTurn36(reply);
 
-    state.usage.calls += usage.calls;
-    state.usage.inputTokens += usage.inputTokens;
-    state.usage.outputTokens += usage.outputTokens;
-    state.usage.cacheReadTokens += usage.cacheReadTokens;
-    state.usage.cacheWriteTokens += usage.cacheWriteTokens;
-    state.usage.costUsd += usage.costUsd;
+    /** The end of every turn: the order state's memory, the screen record, the turn log. */
+    function endTurn36(reply: AgentReply): ChatResponse {
+      const customer = customer0!;
+    // Round 36: the order state remembers every card shown (more never repeats), the pick, and the food in plain terms.
+    if (allergiesConfirmed(customer)) {
+      const w36 = wishesOf(state);
+      if (reply.options?.length && !reply.confirmation) w36.shown = [...new Set([...(w36.shown ?? []), ...reply.options.slice(0, reply.more || reply.count ? reply.options.length : 6).flatMap((c) => c.dishes.map((d) => d.dishId))])].slice(-300);
+      if (reply.confirmation && reply.act?.kind === "order") w36.selected = reply.act.optionId;
+      if (!own36) {
+        syncDish36(w36, wishesBefore36);
+        if (inp.type === "text") w36.lastIntent = read36?.intent ?? "other";
+        w36.lastReplyKey = undefined;
+      }
+    }
+      // Part 2: one screen record, the cards the app shows this turn (a "more" block whole, otherwise up to 3).
+      if (reply.options?.length && (s33(state).screen?.ids.length ?? 0) >= 2) s33(state).prevScreen = s33(state).screen;
+      if (reply.options?.length) s33(state).screen = { ids: (reply.more || reply.count ? reply.options : reply.options.slice(0, 6)).map((c) => c.optionId), turn: s24(state).turn ?? 0 };
+      talkState.lastText = reply.text;
+      talkState.turns = (talkState.turns ?? 0) + 1;
+      endTurn(state, talkState.turns);
 
-    onTurn({
-      conversationId: state.id,
-      customerId: customer.id,
-      input: inp.type,
-      mode: turnMode,
-      engine,
-      escalated,
-      calls: calls?.map((c) => ({ ...c, costInr: c.costUsd * USD_TO_INR })),
-      writer,
-      tasteSignal: signal?.type,
-      ...(scopeSeen ? { scope: scopeSeen } : {}),
-      ...(gateMs !== undefined ? { gateMs } : {}),
-      fellBack,
-      fallbackReason,
-      ...(log26 ? { reader: log26 } : {}),
-      latencyMs: Math.round(performance.now() - started),
-      usage,
-      costInr: usage.costUsd * USD_TO_INR,
-      options: reply.options?.length ?? 0,
-      confirmation: !!reply.confirmation,
-    });
-    return { conversationId: state.id, reply, mode: turnMode };
+      state.usage.calls += usage.calls;
+      state.usage.inputTokens += usage.inputTokens;
+      state.usage.outputTokens += usage.outputTokens;
+      state.usage.cacheReadTokens += usage.cacheReadTokens;
+      state.usage.cacheWriteTokens += usage.cacheWriteTokens;
+      state.usage.costUsd += usage.costUsd;
+
+      onTurn({
+        conversationId: state.id,
+        customerId: customer.id,
+        input: inp.type,
+        mode: turnMode,
+        engine,
+        escalated,
+        calls: calls?.map((c) => ({ ...c, costInr: c.costUsd * USD_TO_INR })),
+        writer,
+        tasteSignal: signal?.type,
+        ...(scopeSeen ? { scope: scopeSeen } : {}),
+        ...(gateMs !== undefined ? { gateMs } : {}),
+        fellBack,
+        fallbackReason,
+        ...(log26 ? { reader: log26 } : {}),
+        latencyMs: Math.round(performance.now() - started),
+        usage,
+        costInr: usage.costUsd * USD_TO_INR,
+        options: reply.options?.length ?? 0,
+        confirmation: !!reply.confirmation,
+        // Round 36 (decision 0032 #10): the words as typed or heard, and what they were read as. On the device only:
+        // the default logger below never prints them.
+        ...(input.input.type === "text" ? { text: input.input.text.slice(0, 500), ...(typeof input.input.rawText === "string" ? { rawText: input.input.rawText.slice(0, 500) } : {}) } : {}),
+        intent: namePick36 ? "select" : read36?.intent ?? inp.type,
+      });
+      return { conversationId: state.id, reply, mode: turnMode };
+    }
   }
 
   function lastOrderCuisine(restaurantId: string | undefined): string | undefined {

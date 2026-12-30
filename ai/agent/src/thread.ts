@@ -1205,7 +1205,8 @@ export function targetCard(tools: GuardedTools): OptionCard | undefined {
 export { getThread, onScreen, liveCard, mainDish, nameAt };
 
 /** Typed "start fresh" / "start over" / "new search": the same as the ✕ on the anchor. */
-export const START_FRESH = /^(?:start (?:fresh|over|again)|fresh start|new search|start a new search|reset|clear(?: (?:it|this|all|everything))?|naye se|shuru se|phir se shuru)$/;
+// Round 36: "let's start again", "reset everything", "sab reset karo" start over too.
+export const START_FRESH = /^(?:(?:lets |let s |let us )?start (?:fresh|over|again|from scratch)|fresh start|new search|start a new search|reset(?: (?:it|this|all|everything))?|clear(?: (?:it|this|all|everything))?|forget everything|sab (?:reset|clear) (?:karo|kar do)|naye se|shuru se|phir se shuru)$/;
 
 export function isStartFresh(raw: string): boolean {
   return START_FRESH.test(core(clean(raw)));

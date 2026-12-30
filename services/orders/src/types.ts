@@ -1110,6 +1110,8 @@ export type ChatInput =
       viaVoice?: boolean;
       /** Round 35: the recogniser's confidence for this line, 0 to 1. Only meaningful with viaVoice. Never trusted for an order on its own. */
       voiceConfidence?: number;
+      /** Round 36: the recogniser's words before any fixing, for the on-device turn log (speech error or intent error?). */
+      rawText?: string;
     }
   /** Customer tapped an option card. Handled without the LLM. */
   | { type: "choose_option"; optionId: string }
