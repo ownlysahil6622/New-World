@@ -22,7 +22,9 @@ export interface Read37 {
   anyRating?: boolean;
   maxMinutes?: number;
   /** Filters said to go ("any price", "forget the time limit"). */
-  clear: Array<"price" | "rating" | "time">;
+  clear: Array<"price" | "rating" | "time" | "jain">;
+  /** Jain named in a message that ends it ("Jain burger doesn't have onion"): said back. */
+  jainSaid?: boolean;
   diet?: Request37["diet"];
   spice?: Request37["spice"];
   exclude: string[];
@@ -59,6 +61,8 @@ export function norm(raw: string): string {
     .replace(/[^a-z0-9. ]+/g, " ")
     .replace(/(?<!\d)\.|\.(?!\d)/g, " ")
     .replace(/\s+/g, " ")
+    // Misheard grain before bread words ("weed bun burger" is a wheat bun burger).
+    .replace(/\b(?:weed|wheet|wheel)(?= (?:bun|bread|roti|pasta|base)\b)/g, "wheat")
     .trim()} `;
 }
 
@@ -88,12 +92,13 @@ const ORDINAL: Array<[RegExp, number]> = [
 const ORDER_VERB = /\b(?:order|get|book|place|take|i ?ll have|ill take|ill have|i will have|go with|le lo|le lunga|mangwa do|mangwao|chahiye)\b/;
 
 /** Words that carry no request of their own (fillers, asking words), English and Hinglish. */
-const PLAIN = new Set(
+export const PLAIN = new Set(
   ("i im me my we us want wanna would like love need needs some a an the any please pls plz show get give find have got do you can could there is are " +
     "something anything in mood for craving feel feeling lets let go maybe how about what ok okay sure hmm umm yeah oh just only good nice best great today tonight now " +
     "lunch dinner breakfast snack dopahar dopeher dupahar raat nashta kuch kuchh mujhe hume humko hamein khana khaana khane hai hain chahiye chaiye chahie dikhao dikha dikhaiye do de dedo dena milega " +
     "sakta sakte bhai yaar ji na toh to ka ki ke aaj abhi wala wali wale achha accha acha theek thik hi kya mein me se tak dekh dekho lo lao bata batao " +
     "more one ones also eat try order that this it its of with and or bring send see look at food dish dishes options option " +
+    "because cause since coz doesnt dont didnt isnt all who which where whose place places restaurant restaurants kitchen kitchens shop makes serves sells has does tastiest famous popular top " +
     "then so well right alright fine cool but actually make change instead rather forget scrap never mind asked said wanted told tha bola kaha " +
     "veg vegetarian nonveg non spicy mild hot teekha tikha rated rating plus under below within minutes mins min rs rupees star stars").split(" "),
 );
@@ -233,7 +238,11 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   // Diet and taste.
   // Vrat, upvas, Navratri fasting: a diet, applied like veg (Steve, round 37).
   // Jain (the menu's own Jain flag): a diet, never a search word.
-  if (/\bjain\b/.test(t) && !/\bjain (?:nahi|nahin|mat|not)\b|\bnot jain\b|\bno jain\b/.test(t)) out.diet = "jain";
+  // "With onion", "onion wala", "not Jain": the Jain preference ends (Steve, R3-3).
+  const notJain = /\bjain (?:nahi|nahin|mat|not|nai)\b|\b(?:not|no|non) jain\b|\b(?:with|add|plus|want|like|need)(?: some| more| extra| the)? (?:onions?|garlic|pyaa?z|lehsun|lahsun)\b|\b(?:onions?|garlic|pyaa?z|lehsun|lahsun) (?:wala|wali|wale|chalega|is fine|is ok|ok|bhi)\b/.test(t);
+  if (notJain) out.clear.push("jain");
+  if (notJain && /\bjain\b/.test(t)) out.jainSaid = true;
+  if (/\bjain\b/.test(t) && !notJain) out.diet = "jain";
   else if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
   else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b|\bveg (?:nahi|nahin|mat|na|not)\b|\bnot (?:a )?vegetarian\b/.test(t)) out.diet = "veg";
@@ -271,11 +280,15 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     if (d.key === "noodles" && /\bhakka\b/.test(ex.rest)) out.sub = ["hakka"];
     // "non-veg burger": the diet, never a "Veg ..." name.
     if (/\bnon\s*veg\b/.test(ex.rest) && out.sub) out.sub = out.sub.filter((w) => w !== "veg" && w !== "non");
+    // "Not Jain" / "with onion": jain is never a name word then.
+    if (out.clear.includes("jain") && out.sub) out.sub = out.sub.filter((w) => w !== "jain");
     if (out.sub && !out.sub.length) out.sub = undefined;
   } else out.foods = ings.map((f) => f.key);
   for (const c of CUISINES) if (c.said.test(ex.rest)) out.cuisine = c.key;
   for (const [re, m] of MEALS) if (re.test(t)) out.meal = m;
   if (/\b(?:something light|light food|kuch halka|halka|light|lighter|healthy|healthier|not (?:too )?heavy|nothing heavy|zyada heavy nahi|heavy nahi)\b/.test(t) && !out.foods.length) out.mood = "light";
+  // "Lots of fibre", "fibre rich" (the menu's high_fibre tag); with fruit or vegetables said, made from them too.
+  else if (/\b(?:fib(?:re|er)s?|roughage)\b/.test(t) && !out.foods.length) out.mood = /\b(?:fruits?|vegetables?|veggies?|sabzi|phal)\b/.test(t) ? "fibre_fv" : "fibre";
   else if (/\bcomfort(?: food)?\b/.test(t)) out.mood = "comfort";
   else if (/\b(?:filling|hearty|pet bhar|bhar pet|pet bharne|heavy meal|something heavy|kuch heavy)\b/.test(t) && !out.foods.length) out.mood = "filling";
   else if (/\b(?:something quick|quick|fast|jaldi)\b/.test(t) && !out.maxMinutes) out.mood = "quick";
@@ -320,7 +333,12 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (out.meal || BROAD.test(t)) out.intent = "broad";
   else if (GREET.test(t)) out.intent = "greet";
   else if (CORRECT.test(t) && o.dish) out.intent = "correct";
-  else out.intent = "unclear";
+  // "Something which is not having wheat or rice, can you suggest?": a no list with an open ask is a search under it
+  // (the list itself is held by the caller), never "say that again".
+  else if (out.open && /\b(?:not|no|without|bina|nahi|free)\b/.test(t) && /\b(?:wheat|rice|flour|atta|maida|gluten|dairy|milk|sugar|chawal|roti|oats|millet|corn|meat|egg|eggs|onion|garlic)\b/.test(t)) {
+    out.intent = "browse";
+    out.open = true;
+  } else out.intent = "unclear";
   void noFood;
   return out;
 }

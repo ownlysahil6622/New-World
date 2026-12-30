@@ -166,11 +166,17 @@ export const AVOID_WORDS: Record<string, RegExp> = {
   cabbage: /\bcabbage\b/,
   cauliflower: /\b(?:cauliflower|gobi)\b/,
   okra: /\b(?:okra|bhindi)\b/,
+  sabudana: /\b(?:sabudana|sago|tapioca pearls?)\b/,
+  fruit: /\b(?:fruits?|phal)\b/,
+  vegetable: /\b(?:vegetables?|veggies|sabzi|sabziyan)\b/,
 };
+/** Avoid words the menu's made-from list names: a dish made from it has it even when the name doesn't say so. */
+const MADE_FROM_WORDS = new Set(["potato", "corn", "millet", "oats", "sabudana", "fruit", "vegetable", "egg"]);
 /** Does the dish obviously have it? Name and description, minus mentions that say it is absent ("no cheese", "vegan cheese"). */
 export function avoidHit(d: Dish, word: string): boolean {
   const re = AVOID_WORDS[word];
   if (!re) return false;
+  if (MADE_FROM_WORDS.has(word) && ((d as { madeFrom?: string[] }).madeFrom ?? []).includes(word)) return true;
   const text = `${d.name} ${d.description ?? ""}`.toLowerCase().replace(/\b(?:vegan|plant[- ]based|cashew|no|without|zero)\s+\w+(?:\s+\w+)?|\b\w+[- ]free\b/g, " ");
   return re.test(text);
 }

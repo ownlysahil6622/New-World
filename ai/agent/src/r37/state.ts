@@ -21,7 +21,7 @@ export interface Request37 {
   /** A kitchen cuisine tag the food list doesn't know ("korean"). */
   tag?: string;
   /** A mood with no dish: light, comfort, quick, any meal dish. */
-  mood?: "light" | "comfort" | "quick" | "surprise" | "filling";
+  mood?: "light" | "comfort" | "quick" | "surprise" | "filling" | "fibre" | "fibre_fv";
   /** The most the customer pays, in paise (the total payable unless they said "food price"). */
   maxPaise?: number;
   /** "more than 250": the least the customer wants to pay, in paise (a floor, never a cap). */
@@ -36,6 +36,10 @@ export interface Request37 {
   spice?: "spicy" | "mild";
   /** "Spicy wala nahi", "the less spicy one": no hotter than this (0-4), set from the card said aloud. */
   maxSpice?: number;
+  /** Every qualifier word said with the dish ("wheat" in "wheat bun burger"), kept for ranking even when the filter drops it. */
+  quals?: string[];
+  /** "Not Jain", "with onion": Jain-named dishes no longer lead. */
+  notJain?: boolean;
   /** "Classic wala", "the plain one": the plain version of the same dish ranks first. */
   prefer?: boolean;
   /** A kitchen named ("burger from Smash & Bun", "from there"): only its dishes. */

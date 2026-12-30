@@ -3,16 +3,16 @@
 // comes from the menu data or the quote. Deterministic: the same state and the same message give the same result.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
-import { categories, hardOk, kitchenIn, kitchens, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
+import { categories, hardOk, kitchenIn, kitchens, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
 import { food, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
 import { lightLine } from "../light.ts";
 import { isAffirm, vetoYes } from "../state.ts";
-import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
+import { contentWords, dishPhrase, norm, PLAIN, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
 import { breaks, type Break } from "./verify.ts";
 import { exactCards, exactItems } from "./exact.ts";
-import { namedDish37, noListOf, safe37 } from "./safety37.ts";
+import { namedDish37, noListAll, noListOf, safe37 } from "./safety37.ts";
 import { chainIn } from "../ask20.ts";
 import { pastAsk, pastReply } from "./usual.ts";
 
@@ -148,7 +148,21 @@ function applyFilters(r: Request37, m: Read37): void {
   if (m.maxMinutes !== undefined) r.maxMinutes = m.maxMinutes;
   if (m.clear.includes("price")) r.maxPaise = r.minPaise = undefined;
   if (m.clear.includes("time")) r.maxMinutes = undefined;
+  if (m.clear.includes("jain")) {
+    // The Jain words go with it: no "jain" in the name words, and Jain-named dishes stop leading.
+    const strip = (ws?: string[]) => (ws ? ws.filter((w) => w !== "jain") : ws);
+    // Said back only when Jain was in force (a diet or the dish words): "with onion" on a plain dosa just searches.
+    const hadJain = !!m.jainSaid || r.diet === "jain" || !!r.sub?.includes("jain") || !!r.quals?.includes("jain") || /\bjain\b/.test(r.phrase ?? "");
+    r.sub = strip(r.sub);
+    if (r.sub && !r.sub.length) r.sub = undefined;
+    r.quals = strip(r.quals);
+    if (r.phrase) r.phrase = r.phrase.replace(/\bjain\s*/g, "").trim() || undefined;
+    jainCleared = hadJain;
+    if (r.diet === "jain") r.diet = undefined;
+    r.notJain = true;
+  }
   if (m.diet) r.diet = m.diet;
+  if (m.diet === "jain") r.notJain = undefined;
   if (m.spice) {
     r.spice = m.spice;
     r.maxSpice = undefined;
@@ -171,6 +185,8 @@ function screen(ctx: PlanContext, st: State37, cards: OptionCard[], more: boolea
 
 /** Dishes for the request: fits, else (default floor only) the best below 4 said so, else the true closest. */
 let pendingNote: string | undefined;
+/** Set by applyFilters when "with onion" / "not Jain" ends the Jain preference; said once on the next dishes reply. */
+let jainCleared = false;
 const ALL_COURSES = ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"] as const;
 /** The earliest opening time ("11:00") of a closed kitchen near the customer that has the dish asked for. */
 function closedNow(ctx: PlanContext, r: Request37): string | undefined {
@@ -201,10 +217,15 @@ function closedNow(ctx: PlanContext, r: Request37): string | undefined {
 }
 
 /** Words that are never a dish name (fillers, meals, taste and filter words), for the honest no-match line. */
-const STOP37 = new Set("want would like please something some have give show find order need with without from near under below rupees rated rating minutes mins spicy mild veg vegetarian chahiye mujhe dikhao kuch bhi wala wali chalega dinner lunch breakfast snack tonight today good best nice quick fast cheap cheaper cheapest just only also more other another instead actually maybe really very hello thanks thank there that this these those what which where your mine plus less than about around".split(" "));
+const STOP37 = new Set("want would like please something some have give show find order need with without from near under below rupees rated rating minutes mins spicy mild veg vegetarian chahiye mujhe dikhao kuch bhi wala wali chalega dinner lunch breakfast snack tonight today good best nice quick fast cheap cheaper cheapest just only also more other another instead actually maybe really very hello thanks thank there that this these those what which where who whose makes make serves sells place places restaurant restaurants kitchen kitchens your mine plus less than about around".split(" "));
 
 function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string; n?: number }): AgentReply {
   const r = st.req;
+  if (jainCleared) {
+    jainCleared = false;
+    const j = o.hi ? "Theek hai, ab Jain nahi" : "Okay, not Jain any more";
+    pendingNote = pendingNote ? `${j}. ${pendingNote}` : j;
+  }
   if (pendingNote) {
     const n = pendingNote;
     pendingNote = undefined;
@@ -579,6 +600,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   st.turn++;
   const m = readMessage(said, { onScreen: st.view === "dishes" ? st.screen.length : 0, view: st.view, dish: st.req.dish });
   pendingNote = undefined;
+  jainCleared = false;
   // Non-veg asked by a veg, Jain or vegan profile: said plainly, and the veg ones instead (the profile is the floor).
   const prof = ctx.tools.customer.tasteProfile as { diet?: string; vegan?: boolean; jain?: boolean };
   let vegNote: string | undefined;
@@ -676,7 +698,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   // "Mini meals kar do" with thalis on screen: a narrower kind of the same dish, the filters kept (a refine).
   if (m.intent === "find" && st.view === "dishes" && m.foods[0] === r.dish && m.sub?.length) m.intent = "refine";
   // "Rajma chawal chahiye dinner ke liye": a meal word with a dish the food list doesn't know is that dish, by name.
-  if (m.intent === "broad" && m.meal) {
+  // A dish word inside a no list ("chawal aur roti nahi, breakfast me kya hai?") is never that dish.
+  if (m.intent === "broad" && m.meal && !noListOf(said).length && !noListAll(said).length) {
     const restB = said.replace(/\b(?:breakfast|lunch|dinner|supper|snack|nashta|for|ke liye|ke lie|chahiye|chaiye|want|i|some|please|pls|me|mein|mai|ko|tonight|today|aaj|raat|ka|khana)\b/gi, " ").replace(/\s+/g, " ").trim();
     if (contentWords(restB).length) {
       const hitB = menuHit(ctx, restB);
@@ -801,6 +824,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       q.words = q.tag = undefined;
       if (m.intent !== "correct" && m.intent !== "refine") q.combo = /\bwith\b|\+|\bcombo\b|\bmeal\b|\bsaath\b/i.test(said) || undefined;
       q.sub = m.sub ?? (m.intent === "correct" && sameDish ? q.sub : undefined);
+      // Qualifiers rank one dish ask; a new ask starts without them (set again below when words fall back).
+      if (!(m.intent === "correct" && sameDish)) q.quals = undefined;
       q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(said);
       // A dish named by its exact menu name ("neer dosa with chicken curry, no dairy"): that name ranks first when it fits.
       if (m.intent !== "correct" || !sameDish) {
@@ -825,21 +850,26 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
           // Keep the words that name a dish of this kind on the menu; drop only the ones that don't.
           const kept = q.sub.filter((w) => any(search(ctx, { ...q, sub: [w] })));
           const before = q.sub;
-          if (kept.length && kept.length < q.sub.length && any(search(ctx, { ...q, sub: kept }))) q.sub = kept;
+          q.quals = before;
+          // Some words name nothing in a dish name: the dish alone is the filter and every word said ranks (a synonym or
+          // the description counts: "wheat bun burger" finds the whole-wheat bun burgers, "cheesy pizza" the cheese ones).
+          if (kept.length && kept.length < q.sub.length && any(search(ctx, { ...q, sub: undefined }))) q.sub = undefined;
+          else if (kept.length && kept.length < q.sub.length && any(search(ctx, { ...q, sub: kept }))) q.sub = kept;
           // Every word finds something alone but not together: the first (the ingredient or the style said first).
           else if (kept.length) q.sub = [kept[0]!];
           else if (any(search(ctx, { ...q, sub: undefined }))) q.sub = undefined;
           // Never a silent swap (Steve, safety 9): the dish as said isn't on the menu, said first; the closest of the
           // same dish follow.
           const asked = [...before, ...(food(key)?.en ? [food(key)!.en] : [])].join(" ");
-          if (q.sub !== before) pendingNote = hi ? `${asked} paas mein nahi hai; sabse milte-julte ${pluralOf(key)} yeh hain` : `There's no ${asked} near you, so here are the closest ${pluralOf(key)}`;
+          const metSomewhere = search(ctx, q).fits.some((c) => qualsMet(before, c.d));
+          if (q.sub !== before && !metSomewhere) pendingNote = hi ? `${asked} paas mein nahi hai; sabse milte-julte ${pluralOf(key)} yeh hain` : `There's no ${asked} near you, so here are the closest ${pluralOf(key)}`;
         }
       }
       // A word said with the dish that no menu near you has at all ("dragon fruit smoothie", "durian"): the same honest
       // line, never a silent swap to the nearest name ("Dry Fruit").
       if (!pendingNote && m.intent === "find") {
         const dishWords = new Set((food(key)?.en ?? key).toLowerCase().split(/\s+/).flatMap((w) => [w, w.replace(/s$/, ""), `${w}s`]));
-        const unknown = said.toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter((w) => w.length > 3 && !dishWords.has(w) && !STOP37.has(w) && !(q.sub ?? []).includes(w) && !ctx.tools.lookupDish(w, { openNow: false, limit: 1 }).length);
+        const unknown = norm(said).replace(/[^a-z ]+/g, " ").split(/\s+/).filter((w) => w.length > 3 && !dishWords.has(w) && !(q.quals ?? []).includes(w) && !STOP37.has(w) && !PLAIN.has(w) && !/^(?:doesn|don|didn|isn|wasn|won|can|couldn|wouldn|shouldn)$/.test(w) && !(q.sub ?? []).includes(w) && !ctx.tools.lookupDish(w, { openNow: false, limit: 1 }).length);
         if (unknown.length) {
           const asked = [...unknown, ...(q.sub ?? []), (food(key)?.en ?? key).toLowerCase()].join(" ");
           pendingNote = hi ? `${asked} paas mein nahi hai; sabse milte-julte ${pluralOf(key)} yeh hain` : `There's no ${asked} near you, so here are the closest ${pluralOf(key)}`;
@@ -909,7 +939,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         r.dish = r.phrase = r.words = r.tag = r.sub = r.category = undefined;
         r.mood = m.mood;
       } else if (m.mood) r.mood = m.mood;
-      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling") r.mood = m.mood;
+      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling" || m.mood === "fibre" || m.mood === "fibre_fv") r.mood = m.mood;
+      if (r.mood === "fibre" || r.mood === "fibre_fv") pendingNote = hi ? "Sab fibre wale" : r.mood === "fibre_fv" ? "All fruit or vegetable, and high in fibre" : "All high in fibre";
       if (/\bsomething sweet\b|\bdesserts?\b/.test(said.toLowerCase())) r.dish = "dessert";
       applyFilters(r, m);
       const fl = m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined ? filterLead(r, hi) : undefined;
@@ -978,7 +1009,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         // (Steve, safety 9), and the closest by name follow.
         if ("words" in hit) {
           const got = new Set(hit.words);
-          const dropped = contentWords(said).filter((w) => w.length >= 3 && !got.has(w) && !got.has(w.replace(/s$/, "")) && !STOP37.has(w));
+          const dropped = contentWords(said).filter((w) => w.length >= 3 && !got.has(w) && !got.has(w.replace(/s$/, "")) && !STOP37.has(w) && !PLAIN.has(w) && !/^(?:doesn|don|didn|isn|wasn|won|can|couldn|wouldn|shouldn)$/.test(w));
           if (dropped.length) {
             const asked = said.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
             pendingNote = hi ? `${asked} paas mein nahi hai; naam se sabse milte-julte yeh hain` : `There's no ${asked} near you, so here are the closest by name`;

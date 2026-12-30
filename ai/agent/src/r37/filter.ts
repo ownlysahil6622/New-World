@@ -145,6 +145,8 @@ function subjectTest0(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tag
     // A mood narrows whatever is on the table ("not heavy" after Korean: light Korean dishes).
     if (r.mood === "light" && !isLight(d)) return false;
     if (r.mood === "comfort" && !d.tags.includes("comfort")) return false;
+    if ((r.mood === "fibre" || r.mood === "fibre_fv") && !d.tags.includes("high_fibre")) return false;
+    if (r.mood === "fibre_fv" && !(d.madeFrom ?? []).some((x) => x === "fruit" || x === "vegetable")) return false;
     // Filling: a main dish that is not on the light list.
     if (r.mood === "filling" && (d.course !== "main" || isLight(d))) return false;
     return true;
@@ -165,6 +167,8 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
   if (r.diet === "veg" && d.diet !== "veg") return false;
   if (r.diet === "vrat" && !fastOk(d)) return false;
   if (r.diet === "jain" && !jainOk(d)) return false;
+  // "With onion", "not Jain": Jain dishes (no onion or garlic) are not what was asked.
+  if (r.notJain && (d.jain === true || /\bjain\b/i.test(d.name))) return false;
   if (r.diet === "egg" && d.diet === "non_veg") return false;
   if (r.diet === "non_veg" && d.diet !== "non_veg") return false;
   if (r.spice === "spicy" && !isSpicy(d)) return false;
@@ -176,6 +180,16 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
 }
 
 /** How a dish fits the words: the dish's own word in its name, the meal, one serving, not a set with sides. */
+/** Qualifier synonyms: "wheat" is whole wheat, multigrain, millet or atta; "cheesy" any cheese. */
+const QUAL_SYN: Record<string, RegExp> = {
+  wheat: /\b(?:wheat|whole ?wheat|multigrain|multi-grain|whole ?grain|millet|atta)\b/i,
+  cheesy: /\bchees/i,
+  cheese: /\bchees/i,
+  plain: /\b(?:plain|sada|classic)\b/i,
+  rice: /\b(?:rice|chawal|pulao)\b/i,
+  bbq: /\b(?:bbq|barbecue|barbeque)\b/i,
+};
+
 function fitOf(r: Request37, d: Dish): number {
   const f = food(r.dish);
   let fit = 0;
@@ -192,6 +206,12 @@ function fitOf(r: Request37, d: Dish): number {
     else if (` ${nm} `.includes(` ${r.phrase} `)) fit += 3;
     // Every word of the name said, in any order ("neer dosa with chicken curry" -> "Chicken Curry with Neer Dosa").
     else if (r.phrase.split(" ").filter((w) => !/^(?:with|and|aur|the|a)$/.test(w)).every((w) => ` ${nm} `.includes(` ${w} `) || ` ${nm} `.includes(` ${w}s `))) fit += 2;
+  }
+  // Each qualifier said that the dish name or description carries: +1, a synonym counts (Steve, R3-2). It only lifts
+  // the score; it never sets the dish ("the plain one" after masala dosa stays masala dosa).
+  for (const w of new Set([...(r.quals ?? []), ...(r.sub ?? [])])) {
+    const re = QUAL_SYN[w] ?? new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
+    if (re.test(`${d.name} ${d.description ?? ""}`)) fit += 1;
   }
   // The meal only shapes a broad ask: a dish named for lunch is that dish, not whatever suits lunch best.
   if (r.meal && !f) fit += fitMeal(d, r.meal);
@@ -354,4 +374,10 @@ export function kitchenIn(ctx: PlanContext, said: string): { id: string; name: s
 /** A Jain dish, by the menu's own flag (the service sets it on every dish). */
 export function jainOk(d: Dish): boolean {
   return d.jain === true;
+}
+
+/** Does the dish carry every qualifier said (name or description, synonyms count)? */
+export function qualsMet(quals: string[], d: Dish): boolean {
+  const text = `${d.name} ${d.description ?? ""}`;
+  return quals.every((w) => (QUAL_SYN[w] ?? new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i")).test(text));
 }

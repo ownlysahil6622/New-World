@@ -678,7 +678,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const tw = talkWords37(ctx, said);
       // A rewrite never drops a restriction (Steve, safety): every exclusion, diet, no-list item and allergen in the
       // words said must still be read from the rewrite, else the words said stand ("burger, kebab ke alawa" stays).
-      if (tw && keepsLimits(said, tw, customer.tasteProfile.spiceLevel)) said = tw;
+      // Nor does it add a dish to words that already name one ("who makes good momos" is never "who cakes good momos").
+      const foodsKept = (a: string, b: string) => {
+        const fa = readMessage(a).foods ?? [];
+        return !fa.length || (readMessage(b).foods ?? []).every((f) => fa.includes(f));
+      };
+      if (tw && keepsLimits(said, tw, customer.tasteProfile.spiceLevel) && foodsKept(said, tw)) said = tw;
       // A diet, exclusion or no-list item new to this chat (one already in force is not new: "mini veg biryani" in a veg
       // chat, Steve round 2). With allergens and dislikes too unless only the request limits are asked for.
       const newLimit = (w: string, o: { requestOnly?: boolean } = {}): boolean => {
@@ -687,7 +692,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         if (o.requestOnly && (/^\s*(?:(?:and|so|ok|hmm)\s+)?(?:is|are|does|do|did|can|kya|has|have)\b/i.test(w) || /\?\s*$/.test(w)) && !/\b(?:only|sirf|please|pls|show|give|i want|chahiye)\b/i.test(w)) return false;
         const rm = readMessage(w);
         const req = state37(state).req;
-        if ((!!rm.diet && rm.diet !== req.diet) || rm.exclude.some((x) => !req.exclude.includes(x)) || noListOf(w).length > 0) return true;
+        if ((!!rm.diet && rm.diet !== req.diet) || rm.clear.includes("jain") || rm.exclude.some((x) => !req.exclude.includes(x)) || noListOf(w).length > 0) return true;
         return !o.requestOnly && (readNo(w).foods.length > 0 || understand(w, customer.tasteProfile.spiceLevel).allergens.length > 0);
       };
       if (/^\s*do\s*[.!]*\s*$/i.test(said)) said = "2";
@@ -846,7 +851,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // The chat's no list ("no rice", "chawal aur roti nahi") and dishes refused by name: held for the whole chat.
       const safeNow = safe37(state);
-      const noNews = noListOf(said).filter((x) => !safeNow.noMade.includes(x));
+      const noNews = saidOrder(said, noListOf(said).filter((x) => !safeNow.noMade.includes(x)));
       safeNow.noMade.push(...noNews);
       const refused = !done ? refusedIn(tools, said) : undefined;
       let rejectedNow: string[] | undefined;
@@ -857,6 +862,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         safeNow.avoid = (safeNow.avoid ?? []).filter((w) => !lifted.includes(w));
         safeNow.noMade = safeNow.noMade.filter((w) => !lifted.includes(w));
       }
+      // Mirrored where the older readers and tests look for the no list (read-only for them; r37 keeps its own).
+      (state as { notMadeFrom?: string[] }).notMadeFrom = safeNow.noMade.length ? [...safeNow.noMade] : undefined;
       const allNo = noListAll(said);
       const avoidNews = [...new Set([...readNo(said, refused ? [refused.name] : []).foods, ...allNo])].filter((w) => AVOID_WORDS[w] && !lifted.includes(w) && !(safeNow.avoid ?? []).includes(w));
       if (avoidNews.length) safeNow.avoid = [...(safeNow.avoid ?? []), ...avoidNews];
@@ -1022,7 +1029,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       // An add-on with dishes on screen ("aur ek gulab jamun bhi"): the main dish stays, the add-on joins it, offered.
-      if (!done && !orderBase && !m31().stage && !vs.bill && screenBefore.length) {
+      // "With onion" ends Jain (R3-3); it is never an onion add-on.
+      if (!done && !orderBase && !m31().stage && !vs.bill && screenBefore.length && !readMessage(said).clear.includes("jain")) {
         const ad = addOnOf(said);
         if (ad?.kind === "add") {
           const s37a = state37(state);
@@ -1130,7 +1138,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const r37read = readMessage(said, { onScreen: screenNow().length, view: state37(state).view, dish: state37(state).req.dish });
       const asks = /^\s*(?:is|does|do|can|has|have|are|will|what|how|which|kya)\b/i.test(said) || /\?\s*$/.test(said) && !/\b(?:more|else|other)\b/i.test(said);
       const cardAsk = cardQuestion37(said) && screenNow().length > 0;
-      const searchTurn = (["exclude", "more", "broad", "correct", "switch", "refine", "select"].includes(r37read.intent) && !(cardAsk && r37read.intent === "select")) || (!asks && ["browse", "filter"].includes(r37read.intent));
+      // "Which restaurant makes good momos?", "who has the best biryani": a search for that dish, the kitchens on the cards.
+      const whereAsk = r37read.intent === "find" && !!r37read.foods?.length && /^\s*(?:which|what|who|where)\b[^?]*\b(?:restaurants?|places?|kitchens?|shops?|makes?|serves?|sells?|has|have|best|good|tastiest)\b/i.test(said) && !/\b(?:in it|inside|contain|allerg|safe)\b/i.test(said);
+      const searchTurn = whereAsk || (["exclude", "more", "broad", "correct", "switch", "refine", "select"].includes(r37read.intent) && !(cardAsk && r37read.intent === "select")) || (!asks && ["browse", "filter"].includes(r37read.intent));
       // "For 4 people" with no dish: the party size is heard and the question is what to eat. Cards stay one dish each;
       // the number of plates is asked or said at the order ("4 kar do").
       const ppl = !done && r37read.intent === "unclear" && !contentWords(said).some((w) => !/^(?:people|persons?|person|log|logon|logo|us|hum|of|all)$/.test(w)) ? readQty35(said) : undefined;
@@ -1299,7 +1309,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // A restriction said with dishes on screen (Steve, safety 1): the ones it rules out are taken off and that is said;
       // the offer and the bill on them are dropped (the restriction gate below also refuses any later yes to them).
-      const newWords = [...noNews, ...avoidNews, ...allergyNews.map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a))];
+      // In the order said ("not made of flour or rice": wheat, then rice).
+      const newWords = saidOrder(said, [...new Set([...noNews, ...avoidNews, ...allergyNews.map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a))])]);
       if (!note37 && done && newWords.length && screenBefore.length && !done.confirm && !done.confirmation) {
         const broken = screenBefore.filter((c) => gateBreak(tools, customer, state, c.dishes.map((d) => d.dishId)));
         if (broken.length) {
@@ -1312,8 +1323,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const lead = `No ${w}, noted: ${what}, so I've taken ${broken.length === 1 ? "it" : "them"} off.`;
           if (done.options?.length) note37 = lead;
           else {
-            const text = `${lead} What would you like instead?`;
-            done = { text, spoken: text, suggestions: ["Something light", "Surprise me"] };
+            // New picks under the filter (Carmack R3-4: round30 p3, SF5, SF6, round31-talk): the same dish when any
+            // still fits, else something for this meal; every limit in force holds. Only when nothing fits, the question.
+            const again = turn37(ctx, "show me more options", { now: now() }).reply;
+            const fresh = again.options?.length ? again : turn37(ctx, "anything is fine", { now: now() }).reply;
+            if (fresh.options?.length) {
+              const strip = (t: string) => t.replace(/^(?:Still no [^.]+\.|All [^:.]+[:.])\s*/, "");
+              done = { ...fresh, text: strip(fresh.text), spoken: strip(fresh.spoken ?? fresh.text) };
+              note37 = `No ${w}, noted. Here are dishes without ${newWords.length === 1 ? "it" : "them"}.`;
+            } else {
+              const text = `${lead} What would you like instead?`;
+              done = { text, spoken: text, suggestions: ["Something light", "Surprise me"] };
+            }
           }
         }
       }
@@ -1334,6 +1355,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           const made = safe37(state).noMade.find((m) => hits.every((d) => !chatOk({ safe37: { noMade: [m], refused: [] } } as never, d)));
           if (made) {
             note37 = `Every ${w} dish is made with ${made}, so I've left them out.`;
+            // One way forward that lifts it in words (round30 SF6), never a budget chip without a budget.
+            done = { ...done, suggestions: [`${made[0]!.toUpperCase()}${made.slice(1)} is fine`, "Something else"] };
             break;
           }
         }
@@ -1582,6 +1605,16 @@ export { SYSTEM_PROMPT } from "./llm.ts";
 export { TOOL_DEFS } from "./tools.ts";
 
 /** The first dish of these that breaks a live restriction, with the reason in a few words. */
+/** Words in the order the customer said them ("not made of flour or rice": wheat, then rice); synonyms count. */
+function saidOrder<T extends string>(said: string, words: T[]): T[] {
+  const SAID_AS: Record<string, RegExp> = { wheat: /\b(?:wheat|flour|atta|maida|roti|gehun|gluten)\b/i, rice: /\b(?:rice|chawal)\b/i, peanuts: /\bpeanut|moongphali/i, nuts: /\bnut/i };
+  const at = (w: T) => {
+    const i = said.toLowerCase().search(SAID_AS[w] ?? new RegExp(`\\b${w.replace(/[^a-z ]/gi, "")}`, "i"));
+    return i < 0 ? 1e9 : i;
+  };
+  return [...words].sort((a, b) => at(a) - at(b));
+}
+
 function gateBreak(tools: GuardedTools, customer: Customer, state: ConversationState, ids: string[]): { name: string; why: string } | undefined {
   const banned = bannedAllergens(customer, state);
   const diet = effectiveDiet(customer, state);
