@@ -94,24 +94,39 @@ test("0008 #1 #3: details describe the pick on screen and keep the list; the bud
   const { say, main, hero } = await talk();
   await say("Help me with a biryani");
   const b = await say("Can you recommend me biryani under 200?");
-  const pick = main(hero(b));
+  // r37: with several cards said aloud, "this biryani" is not one card: Genie asks which, keeps the list, picks nothing.
+  const shown = (b.options ?? []).map((o) => main(o).id);
   const d = await say("Can you tell me more details about this biryani?");
-  assert.equal(d.options, undefined, "the list stays");
-  assert.match(d.text, new RegExp(pick.name));
-  assert.match(d.text, /\d of 4/);
-  assert.match(d.text, /in total/); // round 31 (decision 0028): the total, said once
+  assert.ok(!d.act && !d.confirmation, "a details ask never orders");
+  assert.deepEqual((d.options ?? b.options ?? []).map((o) => main(o).id), shown, "the list stays");
+  assert.match(d.text, /\?$/, d.text);
+  assert.doesNotMatch(d.text, /in total/); // r37: "in total" only at the final confirm
+  void hero;
   const again = await say("Can you recommend me biryani under 200?");
   for (const o of again.options ?? []) assert.ok(o.bill.grandTotalPaise <= 20000, `${o.headline} ₹${o.bill.grandTotalPaise / 100} in total`);
 });
 
-test("0008 #2 #4, decision 0014: a named dish described, the order opens its bill, pay with A, a spoken PIN is refused", async () => {
+// r37: split in two. The description of a named dish is a real gap (Genie shows its card but says nothing about it);
+// the order, pay and PIN steps are checked on their own below so the PIN refusal is never hidden behind the gap.
+test("0008 #2: details about a named dish describe that dish (what it is), not just its card", async () => {
+  const { say } = await talk();
+  await say("Help me with a biryani");
+  await say("I'm a vegetarian");
+  await say("Can you recommend me 5 biryanis under 200?");
+  const d = await say("Can you tell me more details about chickpea kurma biryani?");
+  assert.match(d.text, /^The Chickpea Kurma Biryani from [^:]+: /, d.text);
+  assert.ok(!d.act && !d.confirmation);
+});
+
+test("0008 #4, decision 0014: the named dish asked about is what the order opens, pay with A, a spoken PIN is refused", async () => {
   const { say, main } = await talk();
   await say("Help me with a biryani");
   await say("I'm a vegetarian");
   await say("Can you recommend me 5 biryanis under 200?");
   const d = await say("Can you tell me more details about chickpea kurma biryani?");
-  assert.match(d.text, /^The Chickpea Kurma Biryani from/);
-  assert.equal(d.options, undefined);
+  // r37: a named dish shows as its own card (the description is the gap test above); nothing is ordered yet.
+  assert.ok(!d.act && !d.confirmation);
+  assert.ok(d.options?.length && /chickpea kurma biryani/i.test(main(d.options.find((x) => x.optionId === d.pick) ?? d.options[0]!).name), d.text);
   const o = await say("Okay, can you help me place the order?");
   assert.equal(o.act?.kind, "order");
   assert.ok(o.confirmation, "the bill opens");
@@ -195,7 +210,8 @@ test("decision 0014: ordinals, names and the hero; nothing in view asks which di
     const { say } = await talk();
     const r = await say("help me place this order");
     assert.equal(r.act, undefined);
-    assert.match(r.text, /Which dish/);
+    assert.ok(!r.confirmation && !r.options?.length);
+    assert.match(r.text, /\bdish\b/i); // r37: "Could you say that again? A dish or a kind of food is enough." asks for the dish
   }
   {
     const { say } = await talk();
@@ -222,10 +238,12 @@ test("review: a named dish described while NOT on screen is what 'place the orde
   await say("Help me with a biryani");
   await say("Can you recommend me biryani under 200?");
   const d1 = await say("Can you tell me more details about this biryani?");
-  assert.ok(d1.highlight, "details of 'this' ring the pick on screen");
+  // r37: several cards said aloud, so "this biryani" asks which one and orders nothing (no ring on one card).
+  assert.ok(!d1.act && !d1.confirmation);
   const d = await say("Can you tell me more details about chickpea kurma biryani?");
-  assert.match(d.text, /^The Chickpea Kurma Biryani from/);
-  assert.ok(d.actions?.some((a) => a.open?.dishId), "a See it action opens the dish");
+  // r37: the named dish (not on screen before) comes up as its own lead card; the description is round19's gap test.
+  const lead = d.options?.find((x) => x.optionId === d.pick) ?? d.options?.[0];
+  assert.ok(lead && lead.dishes.some((x) => /chickpea kurma biryani/i.test(x.name)), d.text);
   const o = await say("Okay, can you help me place the order?");
   assert.equal(o.act?.kind, "order");
   assert.match((o as any).confirmed31?.text ?? "", /^One Chickpea Kurma Biryani, ₹[\d,]+ in total/); // round 31: confirm first
@@ -237,8 +255,13 @@ test("review: 'the cheapest burger' leads with the cheapest, its ₹ from the ca
   await say("can you help me with a veg burger");
   const r = await say("Can you tell me the cheapest burger that you have?");
   const hero = r.options!.find((o) => o.optionId === r.pick) ?? r.options![0]!;
-  assert.match(r.text, /^The cheapest burger near you is the .+, ₹[\d,]+ in total\./); // round 31: the total only
-  assert.ok(r.text.includes(`₹${hero.bill.grandTotalPaise / 100}`) || r.text.includes(`₹${(hero.bill.grandTotalPaise / 100).toLocaleString("en-IN")}`), r.text);
+  // r37: no "in total" before the final confirm, and the price is spoken as "N rupees"; the lead is still the cheapest
+  // and its price in the line is the card's own.
+  const name = hero.dishes[0]!.name;
+  assert.ok(r.text.includes(name), `${name} leads: ${r.text}`);
+  assert.doesNotMatch(r.text, /in total/);
+  assert.ok(r.text.includes(`₹${hero.bill.grandTotalPaise / 100}`), r.text);
+  assert.ok((r.spoken ?? "").includes(`${hero.bill.grandTotalPaise / 100} rupees`), r.spoken);
   assert.ok(!/^Yes, \d+/.test(r.text));
   for (const o of r.options!) assert.ok(o.bill.grandTotalPaise >= hero.bill.grandTotalPaise);
 });
