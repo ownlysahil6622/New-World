@@ -551,10 +551,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // The tweak chips run as the words they stand for on the one path ("cheaper", "less spicy", "something light",
       // "something else"). A reason chip right after two dismissals re-ranks only; a regular tweak still teaches taste.
       const words: Record<string, string> = { cheaper: "cheaper", milder: "less spicy", lighter: "lighter", different_cuisine: "something else" };
-      const t = turn37(ctx, words[inp.tweak]!, { now: now() });
-      reply = t.reply;
+      const s37 = state37(state);
+      const r37Screen = s37.view === "dishes" && screenBefore.some((c) => s37.screen.includes(c.optionId));
+      if (!r37Screen && screenBefore.length) {
+        // The first-timer picks (first_picks) are not an r37 search: their tweak keeps those picks' own rules.
+        const t = tweakReply(ctx, inp.tweak, screenBefore);
+        reply = t.reply;
+        signal = t.signal;
+      } else {
+        const t = turn37(ctx, words[inp.tweak]!, { now: now() });
+        reply = t.reply;
+        if (streakBefore < REASON_AFTER37 && screenBefore.length) signal = inp.tweak === "cheaper" ? { type: "cheaper" } : inp.tweak === "milder" ? { type: "less_spicy" } : undefined;
+      }
       intent = `tweak_${inp.tweak}`;
-      if (streakBefore < REASON_AFTER37 && screenBefore.length) signal = inp.tweak === "cheaper" ? { type: "cheaper" } : inp.tweak === "milder" ? { type: "less_spicy" } : undefined;
     } else if (inp.type === "took") {
       reply = tookReply(ctx, inp.fields);
       state.tookShown = true;
