@@ -65,7 +65,7 @@ const MORE =
   /^\s*(?:(?:ok|okay|haan|achha|acha|and|so|hmm|yes|yeah)\s+)*(?:what else (?:can|could|should|do) (?:i|we) (?:try|have|get|order|eat)|what else (?:do you have|is there|have you got)|(?:do|can) you (?:have|show(?: me)?) (?:any |some )?more(?: options?| dishes| ones| choices| categories)?|(?:do you have|have you got|is there|are there) (?:any(?:thing)? )?(?:more|other) (?:options?|dishes|choices|categories|ones)|(?:show|give|tell)(?: me| us)? (?:\d+ |a few |some |any )?more(?: options?| dishes| ones| choices| categories)?|(?:\d{1,2} |two |three |four |five |six )more(?: options?| dishes| ones| please)?|(?:some |any |few |a few )?more(?: options?| please| dishes| ones| choices| categories| of (?:these|those|them))*|other options|any(?:thing)? else|what else(?: do you have| is there|)|next(?: ones?)?|kuch aur(?: dikhao| batao| options?| type| types| kism| hai| hain)?|aur (?:dikhao|batao|options?|kya hai|kya kya hai|kya milega|kuch hai)(?: hain| hai)?(?: na)?|aur kuch(?: dikhao| hai)?|aur bhi(?: hai| kuch)?|(?:koi|kuch) aur (?:option|options|dish|cheez)(?: hai| hain)?|what else (?:is there|you got|have you got)|anything more|(?:any )?other (?:kinds?|types?|cuisines?|categories)(?: of food)?|(?:any|some) more (?:kinds?|types?)|different (?:kinds?|types?|options?))\s*(?:please|pls|na|yaar|bhai)?\s*$/;
 const CORRECT = /\b(?:i (?:asked|said|wanted|told you|ordered)(?: for)?|no,? i said|thats not what i|that is not what i|not what i (?:asked|wanted|said)|(?:bola|kaha|maanga|manga|mangaya) tha|chahiye tha|chaiye tha)\b/;
 const SWITCH = /\b(?:forget (?:that|it|this|about (?:it|that)|the [a-z]+)|scrap (?:that|it|this)|never ?mind|cancel that|rehne do|chhodo|chodo|chhod do|jaane do|leave (?:that|it))\b/;
-const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na)[,.\s]+)*(?:something else|try something else|kuch alag|something different|anything different|show me options|show options|not (?:this|these|that)|none of (?:these|them|those)|dont like (?:these|them|any)|i dont like these|nothing here|doosra kuch)(?:\s+(?:please|pls|then|instead|yaar|bhai|dikhao))*\s*[.?!]*\s*$/;
+const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na|actually|acha|achha|so)[,.\s]+)*(?:something else|try something else|kuch alag|something different|anything different|show me options|show options|not (?:this|these|that)|none of (?:these|them|those)|dont like (?:these|them|any)|i dont like these|nothing here|doosra kuch)(?:\s+(?:please|pls|then|instead|yaar|bhai|dikhao))*\s*[.?!]*\s*$/;
 const FASTER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|thoda|aur)\s+)*(?:faster|quicker|sooner|too slow|takes too long|jaldi wala|jaldi aane wala|kam time)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao|delivery))*\s*[.!]*\s*$/;
 const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|bit|thoda|aur)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
@@ -124,9 +124,12 @@ function exclusionSpans(t: string): { spans: string[]; rest: string } {
   let rest = t;
   const W = "(?!(?:or|and|nor|ya|aur)\\b)[a-z]+";
   const LIST = `((?:${W}(?: ${W})?)(?:(?: ?, ?(?:or |and )?| or| and| nor| ya| aur) ?(?:${W}(?: ${W})?))*)`;
+  const I = `${W}(?: ${W})?`;
+  const LIST_NO = `((?:${I})(?: ?, ?(?:${I}))*(?:(?: ?, ?(?:or |and )| or| and| nor| ya| aur) ?(?:${I}))+|(?:${I}))`;
   const res = [
     new RegExp(`\\b(?:other than|apart from|except(?: for)?|besides|aside from|but not|anything but|instead of)\\s+${LIST}`, "g"),
-    new RegExp(`\\b(?:no more|no|not|without|skip|avoid|dont want(?: any)?|dont give me|bina)\\s+${LIST}`, "g"),
+    // After "no"/"not" a bare comma ends the list ("no paneer, north indian dinner"); "or"/"and" carry it on.
+    new RegExp(`\\b(?:no more|no|not|without|skip|avoid|dont want(?: any)?|dont give me|bina)\\s+${LIST_NO}`, "g"),
     new RegExp(`${LIST}\\s+(?:ke alawa|ke alava|ke siva|ke ilawa|ke ilava|ke bina|nahi chahiye|nahin chahiye|mat dikhao|nahi)\\b`, "g"),
   ];
   // "pasta, noodles, pizza ke alawa": everything before the Hindi postposition in that clause.

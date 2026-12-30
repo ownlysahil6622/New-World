@@ -8,6 +8,8 @@ import { bannedAllergens, type ConversationState, type GuardedTools } from "../g
 
 export type NoMade = "rice" | "wheat";
 interface Safe37 {
+  /** Ingredients the customer doesn't want ("no cheese", "pyaz nahi"; decision 0023): kept until lifted in words. */
+  avoid?: string[];
   noMade: NoMade[];
   refused: string[];
 }
@@ -42,6 +44,7 @@ export function chatOk(s: ConversationState, d: Dish): boolean {
   const x = (s as { safe37?: Safe37 }).safe37;
   if (!x) return true;
   if (x.refused.includes(d.id)) return false;
+  if (x.avoid?.length && x.avoid.some((w) => avoidHit(d, w))) return false;
   if (x.noMade.length) {
     const made = d.madeFrom ?? [];
     if (x.noMade.some((m) => made.includes(m))) return false;
@@ -138,4 +141,33 @@ export function namedAllergyLine(tools: GuardedTools, said: string): { line: str
   const ws = [...new Set([...banned].map(label))];
   const mine = [ws.length > 1 ? `${ws.slice(0, -1).join(", ")} or ${ws.at(-1)}` : ws[0]!];
   return { line: `The ${hit.name} doesn't list ${mine.join(" or ")} on the menu, but check with the restaurant if your allergy is severe.`, blocked: false, dish: ok };
+}
+
+/** The ingredients an "avoid" can name, and the menu words that show a dish has it (name or description). */
+export const AVOID_WORDS: Record<string, RegExp> = {
+  cheese: /\b(?:cheese|cheesy|mozzarella|margherita|cheddar|parmesan|burrata|feta|ricotta|gouda)\b/,
+  onion: /\b(?:onions?|pyaa?z|kanda)\b/,
+  garlic: /\b(?:garlic|lahsun)\b/,
+  mushroom: /\bmushrooms?\b/,
+  paneer: /\bpaneer\b/,
+  egg: /\b(?:eggs?|anda|ande|omelette|omelet|bhurji)\b/,
+  potato: /\b(?:potato(?:es)?|aloo|alu)\b/,
+  brinjal: /\b(?:brinjal|baingan|eggplant|aubergine)\b/,
+  capsicum: /\b(?:capsicum|bell peppers?|shimla mirch)\b/,
+  tomato: /\b(?:tomato(?:es)?|tamatar)\b/,
+  coriander: /\b(?:coriander|dhania|cilantro)\b/,
+  coconut: /\b(?:coconut|nariyal)\b/,
+  peas: /\b(?:peas|matar|mutter)\b/,
+  corn: /\b(?:corn|makai|bhutta)\b/,
+  cabbage: /\bcabbage\b/,
+  cauliflower: /\b(?:cauliflower|gobi)\b/,
+  okra: /\b(?:okra|bhindi)\b/,
+  chicken: /\bchicken\b/,
+};
+/** Does the dish obviously have it? Name and description, minus mentions that say it is absent ("no cheese", "vegan cheese"). */
+export function avoidHit(d: Dish, word: string): boolean {
+  const re = AVOID_WORDS[word];
+  if (!re) return false;
+  const text = `${d.name} ${d.description ?? ""}`.toLowerCase().replace(/\b(?:vegan|plant[- ]based|cashew|no|without|zero)\s+\w+(?:\s+\w+)?|\b\w+[- ]free\b/g, " ");
+  return re.test(text);
 }

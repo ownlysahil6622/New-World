@@ -328,7 +328,9 @@ export function kitchenIn(ctx: PlanContext, said: string): { id: string; name: s
       const head = ws.slice(0, n);
       if (head.filter((w) => !GENERIC.test(w)).length < 1 || (n < ws.length && head.every((w) => GENERIC.test(w)))) continue;
       const span = head.join(" ");
-      if (t.includes(` ${span} `) && (!best || span.length > best.len)) best = { id: k.id, name: k.name, span, len: span.length };
+      // Said as a place ("from Smash & Bun", "at Griddle and Grind", "Thali in a Box se"), or the whole long name.
+      const asPlace = [` from ${span} `, ` at ${span} `, ` by ${span} `, ` ${span} se `, ` ${span} wala `, ` ${span} wale `].some((x) => t.includes(x)) || (n === ws.length && n >= 3 && t.includes(` ${span} `));
+      if (asPlace && (!best || span.length > best.len)) best = { id: k.id, name: k.name, span, len: span.length };
       if (best?.id === k.id) break;
     }
   }

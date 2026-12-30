@@ -27,6 +27,8 @@ import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37
 import { bannedAllergens, effectiveDiet } from "./guard.ts";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
 import { pastAsk } from "./r37/usual.ts";
+import { readLift, readNo } from "./wishes.ts";
+import { AVOID_WORDS } from "./r37/safety37.ts";
 import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
@@ -761,6 +763,25 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const refused = !done ? refusedIn(tools, said) : undefined;
       let rejectedNow: string[] | undefined;
       let note37: string | undefined;
+      // Disliked ingredients (0023): "pizza, no cheese", "pyaz nahi". Lifted only in words ("onion is fine now").
+      const lifted = readLift(said).foods;
+      if (lifted.length) {
+        safeNow.avoid = (safeNow.avoid ?? []).filter((w) => !lifted.includes(w));
+        safeNow.noMade = safeNow.noMade.filter((w) => !lifted.includes(w));
+      }
+      const avoidNews = readNo(said, refused ? [refused.name] : []).foods.filter((w) => AVOID_WORDS[w] && !lifted.includes(w) && !(safeNow.avoid ?? []).includes(w));
+      if (avoidNews.length) safeNow.avoid = [...(safeNow.avoid ?? []), ...avoidNews];
+      // Only a dislike or a lift said ("no onion please", "onion is fine now"): noted, and the request on the table again.
+      if (!done && (avoidNews.length || lifted.some((w) => AVOID_WORDS[w])) && !noListOf(said).length) {
+        const restA = said.replace(/\b(?:no|not|without|bina|avoid|skip|hold the|please|pls|now|is|are|fine|ok|okay|chalega|nahi|mat|daalna|dalna|chahiye|actually|also|bilkul|koi bhi)\b/gi, " ");
+        const leftover = contentWords(restA).filter((w) => !AVOID_WORDS[w] && !Object.values(AVOID_WORDS).some((re) => re.test(w)));
+        if (!leftover.length) {
+          const back = lifted.filter((w) => AVOID_WORDS[w]);
+          const t = again37(ctx, avoidNews, { now: now(), ...(avoidNews.length ? {} : { lead: `Sure, ${back.join(" and ")} is fine again` }) });
+          done = t.reply;
+          intent = "avoid";
+        }
+      }
       if (refused) {
         for (const id of refused.ids) if (!safeNow.refused.includes(id)) safeNow.refused.push(id);
         rejectedNow = refused.ids;

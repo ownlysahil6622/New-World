@@ -842,7 +842,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         intent = "find";
         st.unclear = 0;
         // A cuisine keeps the mood on the table ("something light" > "Indian": light Indian dishes); a dish name doesn't.
-        st.req = { exclude: r.exclude, ...(r.meal ? { meal: r.meal } : {}), ...("tag" in hit && r.mood ? { mood: r.mood } : {}), ...hit };
+        // The limits said earlier stay (a message changes only what it mentions).
+        st.req = { exclude: r.exclude, ...(r.meal ? { meal: r.meal } : {}), ...("tag" in hit && r.mood ? { mood: r.mood } : {}), ...(r.diet ? { diet: r.diet } : {}), ...(r.spice ? { spice: r.spice } : {}), ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}), ...(r.minPaise !== undefined ? { minPaise: r.minPaise } : {}), ...(r.minRating !== undefined ? { minRating: r.minRating } : {}), ...(r.maxMinutes !== undefined ? { maxMinutes: r.maxMinutes } : {}), ...hit };
         applyFilters(st.req, m);
         st.closestShown = [];
         const fl = m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined || m.spice || m.diet ? filterLead(st.req, hi) : undefined;
@@ -918,13 +919,13 @@ function menuHit(ctx: PlanContext, said: string): { words: string[] } | { tag: s
 }
 
 /** An allergy said on its own: the request on the table, searched again without it (the allergy line says so). */
-export function again37(ctx: PlanContext, allergens: string[], o: { now: Date }): Turn37 {
+export function again37(ctx: PlanContext, allergens: string[], o: { now: Date; lead?: string }): Turn37 {
   const st = state37(ctx.tools.state);
   st.turn++;
   const lab = (a: string) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a.replace(/_/g, " "));
   const ws = [...new Set(allergens.map(lab))];
   const words = ws.length > 1 ? `${ws.slice(0, -1).join(", ")} or ${ws.at(-1)}` : ws[0] ?? "";
-  const lead = `No ${words}, noted`;
+  const lead = o.lead ?? `No ${words}, noted`;
   const reply =
     st.view === "dishes"
       ? dishesReply(ctx, st, { hi: false, lead: { text: lead, spoken: lead }, lead2: lead })
