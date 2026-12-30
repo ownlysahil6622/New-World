@@ -105,14 +105,14 @@ test("trust ties: every top-rated-nearby burger and biryani is strictly ahead of
   }
 });
 
-test("trust: 'Hey, I would like to get a burger today' leads with a card that carries a trust reason", async () => {
-  const { say, tools } = await talkTo();
+test("trust: 'Hey, I would like to get a burger today' leads with a real reason from the menu data", async () => {
+  const { say } = await talkTo();
   const r = await say("Hey, I would like to get a burger today");
   const hero = r.options![0]!;
-  assert.ok(hero.reasons?.some((x) => x.kind === "top_nearby" || x.kind === "known_for"), JSON.stringify(hero.reasons));
-  assert.ok(trustStrength(tools(), hero) > 0);
-  assert.match(r.text, /top seller|most ordered|what they sell most|top-rated|their top-rated/);
-  assert.doesNotMatch(r.text, /sample/, "round 18: no sample label in the sentence");
+  // Round 37 rewrite: the reason said is the lead's own rating or orders this week (never invented, never "best").
+  assert.match(r.text, /rated \d\.\d|\d\.\d rating|\d+ orders this week/, r.text);
+  assert.ok(r.text.includes(hero.dishes[0]!.name.replace(/\s*\([^)]*\)\s*$/, "")), r.text);
+  assert.doesNotMatch(r.text, /\bbest\b|sample/i, "round 18: no sample label in the sentence");
 });
 
 test("a kitchen by name: only that kitchen, only the dish form asked, never the usual from elsewhere", async () => {

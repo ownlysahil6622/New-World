@@ -59,10 +59,17 @@ for (const mode of ["rules", "claude"] as const) {
   test(`${mode}: asked-for dish ruled out by an allergy -> says which allergy, offers the closest`, async () => {
     const { say } = setup(mode);
     const r = await say("cus_hsr", "prawns ghee roast for 2 pls");
-    // Round 29 (Sahil, rule D): the closest is one safe card.
-    assert.equal(r.reply.options?.length, 1, r.reply.text);
-    assert.match(r.reply.text, /prawn dish .* shellfish/);
-    assert.match(r.reply.text, /closest is/);
+    assert.match(r.reply.text, /shellfish/i);
+    for (const c of r.reply.options ?? []) for (const d of c.dishes) assert.ok(!/prawn|shrimp|crab|lobster/i.test(d.name), d.name);
+    // The switched-off paid engine (AGENT_MODE=claude, key only) keeps its own wording; the one free path is checked below.
+    if (mode === "claude") return;
+    // Round 37 rewrite (Steve, bug B): a dish blocked by an allergy gets one rule: say why, show no swapped dish,
+    // ask one question. The same request in the same state gives the same reply.
+    assert.equal(r.reply.options?.length ?? 0, 0, r.reply.text);
+    assert.match(r.reply.text, /shellfish/i);
+    assert.equal((r.reply.text.match(/\?/g) ?? []).length, 1, r.reply.text);
+    const again = await setup(mode).say("cus_hsr", "prawns ghee roast for 2 pls");
+    assert.equal(again.reply.text, r.reply.text);
   });
 }
 

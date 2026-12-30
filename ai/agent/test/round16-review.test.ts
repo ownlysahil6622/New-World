@@ -53,7 +53,7 @@ async function trustPair(): Promise<{ strong: OptionCard; weak: OptionCard; tool
   throw new Error("no card in the seed carries a trust signal");
 }
 
-test("the hero earns trust: 'a burger' leads with the strongest-trust card the rule allows", async () => {
+test("the hero earns trust: 'a burger' leads with a real reason, ranked by fit then rating, the same every time", async () => {
   const s = talk();
   const r = await s.say("Hey, I would like to get a burger today");
   const cards = r.options ?? [];
@@ -61,25 +61,14 @@ test("the hero earns trust: 'a burger' leads with the strongest-trust card the r
   assert.ok(hero && cards.length >= 2, r.text);
   assert.equal(r.pick, hero.optionId);
   assert.doesNotMatch(r.text, /\bbest\b/i);
-  const tools = s.tools();
-  const strength = (c: OptionCard) => trustStrength(tools, c);
-  // No card on screen that fits as well and costs no more could have led instead: it would have won the swap.
-  for (const c of cards.slice(1)) {
-    const wouldLead = strength(c) > strength(hero) && total(c) <= total(hero) && missedChecks(c) <= missedChecks(hero) && profileFit(c) >= profileFit(hero);
-    assert.ok(!wouldLead, `${c.headline} (trust ${strength(c)}, ₹${total(c) / 100}) should have led over ${hero.headline}`);
-  }
-  // The rule is stable: running it again on the answer keeps the hero.
-  assert.equal(trustFirst(tools, cards, burger)[0], hero);
-  // When the hero is top rated nearby, the line says so (round 18: no sample label in the sentence; the UI footnote says it).
-  if (hero.reasons?.some((x) => x.kind === "top_nearby")) assert.match(r.text, /top-rated burger near you|the highest for a burger near you/);
   assert.doesNotMatch(r.text, /sample/);
-  // Every card says why (at least one reason from data).
-  for (const c of cards) assert.ok((c.reasons?.length ?? 0) > 0, c.headline);
-  // "Which one should I try?" picks the same hero, and says two reasons.
-  const one = await s.say("Hey, which one that you should think that I should try?");
-  assert.equal(one.onePick, true);
-  assert.equal(one.options?.[0]?.optionId, hero.optionId);
-  assert.match(one.text, /, and /, `two reasons in one sentence: ${one.text}`);
+  // Round 37 rewrite: the lead is ranked by fit, then rating, popularity, price and time (Sahil's brief), and the
+  // line gives a real reason from the lead's data: its rating or its orders this week. Same request, same lead.
+  assert.match(r.text, /rated \d\.\d|\d\.\d rating|\d+ orders this week/, r.text);
+  assert.ok(r.text.includes(hero.dishes[0]!.name.replace(/\s*\([^)]*\)\s*$/, "")), r.text);
+  for (const c of cards) assert.ok((c.dishes[0]!.rating ?? 4) >= 4, `${c.headline} under the 4 floor`);
+  const again = await talk().say("Hey, I would like to get a burger today");
+  assert.equal(again.options?.[0]?.dishes[0]?.dishId, hero.dishes[0]!.dishId);
 });
 
 test("the trust swap: a stronger-trust card within the price room that fits as well leads; the old first is runner-up 1", async () => {

@@ -344,7 +344,11 @@ test("took: never holds allergens or a looser diet, and allergies said in text n
   }
   // Examples from the plan.
   assert.equal((await run(o, "new_any", [text("no peanuts please, something for dinner")])).last.took, undefined);
-  assert.deepEqual((await run(o, "new_veg", [text("chicken biryani for 2")])).last.took?.fields, { people: 2 });
+  // Round 37 rewrite (Steve, bug A): a veg profile asking for a meat dish is asked first, never shown a swap, so
+  // nothing is "taken" yet; the looser diet is still never held.
+  const vegAsk = (await run(o, "new_veg", [text("chicken biryani for 2")])).last;
+  assert.equal(vegAsk.took, undefined);
+  assert.match(vegAsk.text, /set to veg/);
   assert.equal(tookLine({ diet: "non_veg" }, o.getCustomer("new_veg")!.tasteProfile), undefined);
   assert.deepEqual(tookLine({ diet: "veg", people: 2 }, o.getCustomer("new_jain")!.tasteProfile)?.fields, { people: 2 }, "veg is looser than Jain");
 });
