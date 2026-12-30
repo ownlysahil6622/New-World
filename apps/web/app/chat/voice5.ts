@@ -24,11 +24,11 @@ export function rotate(list: readonly string[], key: string, lastUsed: Map<strin
   return list[i]!;
 }
 
-/** Item 5: said once per turn when a reply takes over 1 s (voice mode only). */
+/** Item 5: said once per turn when a reply takes over LOOK_AFTER_MS (voice mode only). */
 export const LOOK_EN = ["Let me look.", "One sec.", "Checking.", "Just a moment.", "Looking now."] as const;
 export const LOOK_HI = ["Ek second.", "Dekh raha hoon.", "Ruko, dekhta hoon.", "Bas ek second.", "Abhi dekhta hoon."] as const;
-/** How long a reply may take before Genie says one of the lines above. */
-export const LOOK_AFTER_MS = 1000;
+/** How long a reply may take before Genie says one of the lines above. Round 37 (Sahil): only past 2 s. */
+export const LOOK_AFTER_MS = 2000;
 
 const used = new Map<string, number>();
 

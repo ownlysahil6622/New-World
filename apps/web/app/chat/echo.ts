@@ -16,15 +16,23 @@ export function wordsOf(text: string): string[] {
     .filter(Boolean);
 }
 
+/** Small words every line and every answer share; they never make a turn an echo on their own. */
+const SMALL = new Set("i me my we a an the to for of in on at and or but is it its this that that's what with you your can could would will do did does no not yes ok okay please one some any".split(" "));
+
 /**
  * True when what was heard is Genie's own line coming back through the mic: 70% or more of the heard words are in
- * the line it is saying (msSinceEnd 0) or said less than 3 s ago. Nothing heard is never an echo.
+ * the line it is saying (msSinceEnd 0) or said less than 3 s ago, AND every word that carries meaning is in it.
+ * Round 37 (Sahil: "I asked for a thali" went unanswered): a quick answer re-uses Genie's small words ("I", "for",
+ * "a") and the dish it just named, which made 4 of 5 words an "echo" and the turn was dropped in silence. A word of
+ * the customer's own ("asked") now always keeps the turn. Nothing heard is never an echo.
  */
 export function isEcho(heard: string, lastSpoken: string, msSinceEnd: number): boolean {
   if (msSinceEnd > ECHO_WINDOW_MS || msSinceEnd < 0) return false;
   const h = wordsOf(heard);
   const said = new Set(wordsOf(lastSpoken));
   if (!h.length || !said.size) return false;
+  const meaning = h.filter((w) => !SMALL.has(w));
+  if (!meaning.length || meaning.some((w) => !said.has(w))) return false;
   const hits = h.filter((w) => said.has(w)).length;
   return hits / h.length >= ECHO_SHARE;
 }

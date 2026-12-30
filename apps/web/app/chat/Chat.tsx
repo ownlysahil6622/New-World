@@ -19,7 +19,8 @@ import { barePay, hasSentence, looksLikePin, maskPin, offerOnce, payIntent, plan
 import { askMoreLabel, otherPicksLabel, showMoreLabel } from "./counts";
 import { GREETING_ASK, greeting, greetingHello } from "./greeting";
 import { MAX_SHOWN, MORE_TEXT, shownCount, tappedTarget } from "./threecards";
-import { RECIPIENT_KEY, answersPayMethod, billAsksPayMethod, billIsLatest, budgetTotal, isConfirmAsk, oneTotal, speechOf, spokenFirst, waitsForCustomer, type Reply31 } from "./round31";
+import { RECIPIENT_KEY, answersPayMethod, billAsksPayMethod, billIsLatest, budgetTotal, isConfirmAsk, oneTotal, waitsForCustomer, type Reply31 } from "./round31";
+import { fallbackLine, heardMoney, spokenLine, spokenOr } from "./say";
 import type { CatalogueRestaurant } from "../../lib/shop";
 import { CartBar, Explore, cartCount, loadCatalogue, type Cart, type ExploreView } from "./explore";
 import { TRACK_STEPS, Tracker, progressOf, stepOf } from "./tracker";
@@ -45,6 +46,8 @@ import { DishAnswerCard, type DishCardInfo, type DishCardQuote } from "./dishans
 import { RestaurantList } from "./restaurants";
 import { SheetVoice } from "./sheetvoice";
 import { VERSION_LABEL } from "../version";
+import { DebugPanel, debugFromUrl } from "./debug";
+import { markChatStarted } from "../pwa";
 import { addTurnedDown, avoidIds, cardAvoided, keepCards, keepRestaurants, readTurnedDown, removeTurnedDown, turnedDownKey, turnedDownOf, withoutTurnedDown, type TurnedDown } from "./turneddown";
 import { categoryOf } from "./swatch.ts";
 import { AdvisorLine, HeroCard, MoodStart, RunnerRow, VoiceBar, advisorLine, moodsFor, useFocusOnce, type AdvisorLive, type BarState, type Mood } from "./advisor";
@@ -208,15 +211,8 @@ type NewMsg = Msg extends infer M ? (M extends Msg ? Omit<M, "id" | "at"> & { id
 
 interface SavedUi {
   customerId: string;
-  conversationId?: string;
-  msgs: Msg[];
-  chips: Action[];
   activeOrders: string[];
   tracked: [string, { group: number; delivered: boolean }][];
-  /** Round 13 (optional: older saves load without them). */
-  thread?: ThreadView | null;
-  focus?: Focus;
-  pastBefore?: string | null;
 }
 
 type SheetState =
@@ -279,6 +275,8 @@ export default function Chat() {
   /** Round 23: allergies said in this chat (questions too: "is it safe for a nut allergy?"). Cards on screen that
    *  conflict are blocked at once, before (and whether or not) the profile save comes back. */
   const [chatAllergies, setChatAllergies] = useState<Allergen[]>([]);
+  const chatAllergiesRef = useRef(chatAllergies);
+  chatAllergiesRef.current = chatAllergies;
   const [usuals, setUsuals] = useState<Usual[]>([]);
   const [activeOrders, setActiveOrders] = useState<string[]>([]);
   const [learned, setLearned] = useState<LearnedProfile | null>(null);
@@ -395,8 +393,6 @@ export default function Chat() {
   const voiceConf = useRef<number | undefined>(undefined);
   /** Round 36 (0032 #10): the recogniser's raw transcript for that turn, logged by the agent apart from typed text. */
   const voiceRaw = useRef<string | undefined>(undefined);
-  /** Round 34: how long the last text turn's reply took (decides when "Let me look." is said). */
-  const lastReplyMs = useRef(0);
   const learnedRef = useRef(learned);
   learnedRef.current = learned;
   // Usage log (lib/track.ts): when the request went out, what it was, where a card came from.
@@ -408,6 +404,11 @@ export default function Chat() {
   const restoreVoice = useRef(false);
   const alertOn = useRef(false);
   useKeyboardInset();
+  // Round 37: the debug view (?debug=1, or a tap on the version label).
+  const [debugOn, setDebugOn] = useState(false);
+  useEffect(() => {
+    if (debugFromUrl(window.location.search)) setDebugOn(true);
+  }, []);
   /** The live pill's clock: ticks only while an order is on its way (or the tracker is open). */
   const [pillNow, setPillNow] = useState(() => Date.now());
   const pillLive = activeOrders.length > 0 || !!trackerId;
@@ -451,12 +452,14 @@ export default function Chat() {
   const LISTEN_MS = 20_000;
   /** When the last words, reply or resume happened: quiet is counted from here. */
   const quietSince = useRef(0);
-  const sayRef = useRef<(text: string, filler?: boolean) => void>(() => {});
+  const sayRef = useRef<(text: string, filler?: boolean, opts?: { bill?: boolean }) => void>(() => {});
   /** Round 34: each line said gets a number; only the newest one's end clears "speaking" (a queued reply waits). */
   const sayGen = useRef(0);
-  sayRef.current = (text: string, filler = false) => {
-    // Round 31 (spec §6): never "₹", symbols or lists out loud; prices as words ("one sixty-five in total").
-    const t = speechOf(text.trim());
+  // Round 37 (decision 0033 #11): THE one place Genie speaks. Every line goes through spokenLine() (say.ts): never "₹",
+  // "$", symbols or lists out loud, prices as "144 rupees", and an empty line is never spoken. The bill line alone
+  // ({ bill: true }) keeps its round 31 words byte for byte.
+  sayRef.current = (text: string, filler = false, opts: { bill?: boolean } = {}) => {
+    const t = spokenLine(text.trim(), opts);
     if (!t) return;
     if (!filler) {
       setSayingLine(t);
@@ -616,6 +619,14 @@ export default function Chat() {
     if (!freshPending.current) return;
     freshPending.current = false;
     setFresh(null);
+    // Round 37 (decision 0033 #9): "Start fresh" is a brand-new Genie conversation: nothing of the old request,
+    // filters, exclusions or "more" pages can leak into it. One exception, for safety: allergies said in this chat
+    // live only in the agent's conversation, so then the old conversation is reset with start_fresh instead (the agent
+    // clears the whole request and keeps the allergies).
+    if (!chatAllergiesRef.current.length) {
+      conversationId.current = undefined;
+      return;
+    }
     try {
       const res = await api.chat(customerId.current, conversationId.current, { type: "start_fresh" }, GIVE_UP_MS);
       conversationId.current = res.conversationId;
@@ -624,55 +635,30 @@ export default function Chat() {
     }
   }, []);
 
-  // ---------- Browser-only build: keep the transcript across reloads ----------
-  function restoreUi(): boolean {
+  // ---------- Browser-only build: what survives a reload ----------
+  // Round 37 (decision 0033 #9): every app session starts a fresh Genie conversation. A reload no longer brings back
+  // the transcript, the thread or the conversation id (a chat from an older build could carry state into this one);
+  // only orders still on their way come back, so the live pill and the tracker keep working.
+  function restoreUi(): void {
     try {
       const saved = JSON.parse(localStorage.getItem(UI_KEY) ?? "null") as SavedUi | null;
-      if (!saved || saved.customerId !== customerId.current || !saved.msgs?.length) return false;
-      // Anything mid-flight when the page died settles back to a tappable state.
-      // Round 31 review: delivery to someone else is cut; its form never comes back from an older transcript.
-      const list = saved.msgs.filter((m) => m.kind !== "recipient").map((m): Msg => {
-        if (m.kind === "you" && m.state === "sending") return { ...m, state: "failed" };
-        // A bill from an earlier visit never opens itself: it stays folded ("Tap to open"),
-        // and opening it re-prices the lines before Pay is live. Only a bill tapped this session opens the sheet.
-        if (m.kind === "confirm" && m.state !== "paid") return { ...m, state: m.state === "paying" ? "default" : m.state, dismissed: true, expanded: false, pulse: undefined };
-        return m;
-      });
-      seq = Math.max(seq, ...list.map((m) => Number(m.id.slice(1)) || 0));
-      seen.current = list.length;
-      conversationId.current = saved.conversationId;
-      tracked.current = new Map(saved.tracked);
-      setMsgs(list);
-      setThread(saved.thread ?? null);
-      setFocus(saved.focus ?? null);
-      setPastBefore(saved.pastBefore ?? null);
+      if (!saved || saved.customerId !== customerId.current) return;
+      tracked.current = new Map(saved.tracked ?? []);
       setActiveOrders(saved.activeOrders ?? []);
-      // Back where they left off: the newest turn, not the top of the transcript.
-      setTimeout(() => stageRef.current?.scrollTo({ top: stageRef.current.scrollHeight }), 50);
-      return true;
     } catch {
-      return false;
+      /* nothing to bring back */
     }
   }
   useEffect(() => {
     if (!BROWSER_BACKEND || !started.current) return;
-    const saved: SavedUi = {
-      customerId: customerId.current,
-      conversationId: conversationId.current,
-      msgs,
-      chips: [],
-      activeOrders,
-      tracked: [...tracked.current.entries()],
-      thread,
-      focus,
-      pastBefore,
-    };
+    // Round 37: only the orders on their way are kept (see restoreUi); the chat itself never outlives the session.
+    const saved: SavedUi = { customerId: customerId.current, activeOrders, tracked: [...tracked.current.entries()] };
     try {
       localStorage.setItem(UI_KEY, JSON.stringify(saved));
     } catch {
-      /* storage full: the transcript just won't survive a reload */
+      /* storage full: the live pill just won't survive a reload */
     }
-  }, [msgs, activeOrders, thread, focus, pastBefore]);
+  }, [msgs, activeOrders]);
 
   // ---------- Open: who is this? Then their profile + one proactive guess, in parallel ----------
   useEffect(() => {
@@ -702,8 +688,8 @@ export default function Chat() {
     } catch {
       /* no saved cart */
     }
-    const restored = BROWSER_BACKEND && restoreUi();
-    // Round 22: this customer's turned-down dishes; a restored transcript loses any card they refused.
+    if (BROWSER_BACKEND) restoreUi();
+    // Round 22: this customer's turned-down dishes (they stay hidden across sessions).
     let td: TurnedDown[] = [];
     try {
       td = readTurnedDown(localStorage.getItem(turnedDownKey(id)));
@@ -1228,6 +1214,9 @@ export default function Chat() {
       const offer = reply.offer?.kind === "bill" && !reply.confirmation && reply.act?.kind !== "pay" ? reply.offer : undefined;
       // Steve: if the customer spoke, the agent answers out loud (short line only; payment is still a tap).
       const spokeToUs = byVoiceNext.current;
+      // Round 37: which line was said last before this reply (sayGen moves only when a line is really spoken).
+      const saidBefore = sayGen.current;
+      let voiceLater = false;
       // At most one agent line above a card set.
       const hasCards = !!(reply.options?.length || reply.confirmation);
       // The agent's "Left out anything with peanuts." line is shown as the allergy line, not in the bubble.
@@ -1271,7 +1260,7 @@ export default function Chat() {
           }));
           const others: Chip[] = src.onePick && (src.shown ?? 1) < 2 ? [SHOW_MORE_CHIP] : [];
           if (words) push({ kind: "agent", text: words, rid, request: requestLabel.current, chips: others.length ? others : undefined });
-          if (spokeToUs) sayRef.current(reply.spoken ?? firstSentence(words, false));
+          if (spokeToUs) sayRef.current(spokenOr(reply.spoken, firstSentence(words, false)) || fallbackLine(words));
           byVoiceNext.current = false;
           return;
         }
@@ -1383,7 +1372,7 @@ export default function Chat() {
         if (spokeToUs || learnedRef.current?.readTotalsAloud) {
           // Round 19: opened by words ("help me place this order"): the total, then what's next in the agent's words.
           const say = total === 0 ? "Your credit covers it. Say place the order, or tap it." : next ? `${rupees(total)} in total. ${next}` : `${rupees(total)} in total. Say pay, or tap Pay.`;
-          sayRef.current(`${reply.confirmation.restaurant.name.replace(/\.$/, "")}. ${say}`);
+          sayRef.current(`${reply.confirmation.restaurant.name.replace(/\.$/, "")}. ${say}`, false, { bill: true });
         }
       } else if (confirmAsk) {
         // Round 31 (spec §3.5): after a yes the agent asks one confirm sentence. Follow it: no bill until the reply
@@ -1391,16 +1380,21 @@ export default function Chat() {
         // Round 31 review (Carmack): a confirm ask means any bill on screen is no longer the order ("make it the egg
         // biryani instead"). Every unpaid bill folds for good: its Pay is gone, and "pay" cannot reach it.
         replaceBills();
-        if (spokeToUs) sayRef.current(spokenFirst(reply.spoken, lineText || words));
+        if (spokeToUs) sayRef.current(spokenOr(reply.spoken, lineText || words));
       } else if (reply.act && actRef.current(reply, spokeToUs)) {
         // Round 19: the act took over the voice line (said when the bill opens, or replaced by the re-price line).
+        voiceLater = true;
       } else if (spokeToUs && (reply.spoken || lineText)) {
         // Round 16 §7: the agent's own voice reply (≤ 2 sentences: the pick, one reason, a question). Never a count.
         // Round 30: a line that names the other picks ("Also Y and Z.") is said whole, all three names.
         // Round 31 (0028 #2): the agent's `spoken` line wins when present (it names two at most; the screen keeps three).
-        const say = spokenFirst(reply.spoken, `${dietNote && words !== said ? dietNote : ""}${lineText}`);
-        sayRef.current(offer ? offerOnce(say, speechOf(offer.question)) : say);
+        const say = spokenOr(reply.spoken, `${dietNote && words !== said ? dietNote : ""}${lineText}`);
+        sayRef.current(offer ? offerOnce(say, offer.question) : say);
       }
+      // Round 37 (Sahil: "I asked for a thali" got no audible reply): a spoken turn is never answered in silence. When
+      // none of the branches above said anything (an empty spoken line, a line that cleaned up to nothing), the
+      // reply's first sentence is said; else a plain pointer to the screen.
+      if (spokeToUs && !voiceLater && sayGen.current === saidBefore) sayRef.current(fallbackLine(words || reply.text));
       compareNext.current = undefined;
       expectTotal.current = undefined;
       byVoiceNext.current = false;
@@ -1468,6 +1462,8 @@ export default function Chat() {
 
   const send = useCallback(
     async (input0: ChatInput, echo?: string, retryOf?: string): Promise<ApiFailure | null> => {
+      // Round 37: a newer build found from now on waits for the next open (a reload would wipe this chat).
+      markChatStarted();
       // Round 20: words said while a bill is on screen carry that bill, so the agent reads them against it.
       const billCtx = input0.type === "text" && !input0.bill ? billContextRef.current() : undefined;
       // Round 22: every text turn carries this phone's turned-down dishes (fresh on a retry too).
@@ -1521,16 +1517,15 @@ export default function Chat() {
       const sayLook = () => {
         if (convoLive.current.convo && !convoLive.current.paused) sayRef.current(lookLine(heardNow), true);
       };
-      if (voiceLive && lastReplyMs.current > LOOK_AFTER_MS) sayLook();
-      const lookTimer = voiceLive && lastReplyMs.current <= LOOK_AFTER_MS ? setTimeout(sayLook, LOOK_AFTER_MS) : undefined;
-      const askedAt = Date.now();
+      // Round 37 (Sahil): only when the wait really passes 2 s (the first turn while the menu loads), never guessed
+      // from how long the last turn took: a filler said before a fast reply is a filler for nothing.
+      const lookTimer = voiceLive ? setTimeout(sayLook, LOOK_AFTER_MS) : undefined;
       try {
         if (!navigator.onLine) throw new ApiFailure(0, "network", "Offline");
         // Round 22: a first visit's tap can come before its customer exists: think, then send (or offer Retry).
         if (!(await whenCustomerRef.current())) throw new ApiFailure(0, "network", "No customer yet");
         await tellFresh();
         const res = await api.chat(customerId.current, conversationId.current, input, GIVE_UP_MS);
-        if (input.type === "text") lastReplyMs.current = Date.now() - askedAt;
         conversationId.current = res.conversationId;
         if (userMsgId) patch(userMsgId, "you", () => ({ state: "sent" }));
         // Round 16 §1: a mood chip's words echo with their answer, so the cold start held still while it loaded.
@@ -2733,7 +2728,10 @@ export default function Chat() {
     void send({ type: "text", text: t, focus: { optionId } }, t);
   }
 
-  onVoiceResultRef.current = (r: VoiceResult) => {
+  onVoiceResultRef.current = (r0: VoiceResult) => {
+    // Round 37: the recogniser writes a spoken amount as "$200"; here it is rupees ("under ₹200"), on screen, in the
+    // readback and for the agent.
+    const r: VoiceResult = r0.text ? { ...r0, text: heardMoney(r0.text) } : r0;
     quietSince.current = Date.now();
     // Round 36: a raw transcript belongs to the one turn it was heard for; never carried over to a later turn.
     voiceRaw.current = undefined;
@@ -3180,6 +3178,7 @@ export default function Chat() {
 
   return (
     <div ref={appRef} className="app" data-home={home || undefined} data-pick={(live && !explore) || undefined} data-results={resultsLive || !!liveDish || closeLive || undefined}>
+      {debugOn && <DebugPanel tick={msgs.length} onClose={() => setDebugOn(false)} />}
       <header className="top">
         {thread && thread.facets.length > 0 && !home ? (
           <ThreadAnchor thread={thread} disabled={busy} onEdit={() => setSheet({ type: "thread" })} onClear={startFresh} />
@@ -3229,7 +3228,10 @@ export default function Chat() {
                 </p>
               )}
               {/* Round 34: which build this is, for the founder's phone tests. Plain text: never focusable. */}
-              <p className="t-caption ink3 version">{VERSION_LABEL}</p>
+              {/* Round 37: a tap on it opens the debug view (build, menu, reader, last turn). */}
+              <p className="t-caption ink3 version" onClick={() => setDebugOn((v) => !v)}>
+                {VERSION_LABEL}
+              </p>
             </MoodStart>
           </div>
         )}

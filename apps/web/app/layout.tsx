@@ -47,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN">
       <body>
         {children}
-        {pwa && <RegisterServiceWorker path={`${base}/sw.js`} scope={`${base}/`} />}
+        {pwa && <RegisterServiceWorker path={`${base}/sw.js`} scope={`${base}/`} versionUrl={`${base}/version.json`} />}
       </body>
     </html>
   );

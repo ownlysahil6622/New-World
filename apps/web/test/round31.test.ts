@@ -187,7 +187,8 @@ test("review 3: delivery to someone else is cut: no form, no 'Delivering to …'
   const src = chatSrc();
   assert.doesNotMatch(src, /RecipientForm|asksRecipient|saveRecipient|recipientOn/);
   assert.match(src, /localStorage\.removeItem\(RECIPIENT_KEY\)/, "wiped on open");
-  assert.match(src, /saved\.msgs\.filter\(\(m\) => m\.kind !== "recipient"\)/, "an old form never comes back from a saved transcript");
+  // Round 37: no saved transcript comes back at all (every session starts fresh), so neither can an old form.
+  assert.doesNotMatch(src, /saved\.msgs/, "an old form never comes back from a saved transcript");
   const parts = readFileSync(new URL("../app/chat/parts.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(parts, /Delivering to|billDeliverTo|recipient/);
   assert.match(parts, /bill__to">to \{card\.deliverTo\.area\}/);

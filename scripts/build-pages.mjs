@@ -239,7 +239,20 @@ const files = walk(out)
 // page is still loading); it is cached the first time it passes through, and once more after activate.
 // Round 26: the reader (about 29 MB) is never precached: it is fetched only when chat opens.
 const urls = files.filter((f) => f !== menuFile && f !== genFile && !f.startsWith("model/")).map((f) => `${base}/${f}`.replace(/index\.html$/, ""));
-const version = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 12);
+// Round 37 (decision 0033 #10): the release id is a hash of every file's name AND bytes (the menu and the reader are
+// already named by their own hashes), so any change to the site is a new release, committed or not. It names the
+// service worker's cache, is written into every page (<meta name="nw-release">), and is served as version.json,
+// which the page fetches with cache: "no-store" on open to see whether it is the latest build (app/pwa.tsx).
+const releaseHash = createHash("sha256").update(files.join("\n"));
+for (const f of files) if (f !== menuFile && f !== genFile && !f.startsWith("model/")) releaseHash.update(f).update(readFileSync(join(out, f)));
+const version = releaseHash.digest("hex").slice(0, 12);
+for (const f of files.filter((x) => x.endsWith(".html"))) {
+  const html = readFileSync(join(out, f), "utf8");
+  if (!html.includes("<head>")) throw new Error(`${f}: no <head> to carry the release id`);
+  writeFileSync(join(out, f), html.replace("<head>", `<head><meta name="nw-release" content="${version}"/>`));
+}
+const appVersion = /APP_VERSION = "([^"]+)"/.exec(readFileSync(join(web, "app/version.ts"), "utf8"))?.[1] ?? "?";
+writeFileSync(join(out, "version.json"), JSON.stringify({ release: version, build: buildId, app: appVersion }));
 
 // Secret scan: nothing that looks like a key ships in the static site.
 const SECRET = /sk-ant-[a-z0-9_-]{8,}|ANTHROPIC_API_KEY\s*[=:]\s*["']?[a-z0-9_-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}/i;
@@ -260,6 +273,8 @@ const MODEL = ${JSON.stringify(`${base}/model/`)};
 const MODEL_NOW = ${JSON.stringify(`${base}/${modelDir}/`)};
 // The reader keeps its own cache across app versions (its URLs are hashed); only other model folders are pruned.
 const MODEL_CACHE = "nwm-1";
+// Round 37: always from the network, never cached here (the page asks it with cache: "no-store").
+const VERSION_URL = ${JSON.stringify(`${base}/version.json`)};
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -278,9 +293,16 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  if (new URL(req.url).pathname === VERSION_URL) return;
   if (req.mode === "navigate") {
-    // Fresh page when online, the cached shell when not.
-    e.respondWith(fetch(req).catch(() => caches.match(START)));
+    // Fresh page when online, the cached shell when not. Round 37: revalidated with the server ("no-cache"), so the
+    // HTTP cache (GitHub Pages keeps pages up to 10 minutes) never hands back an older build's page.
+    e.respondWith(
+      fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
+        .then((res) => (res.redirected || !res.ok ? fetch(req) : res))
+        .catch(() => fetch(req))
+        .catch(() => caches.match(START)),
+    );
     return;
   }
   // Round 26: the on-phone reader, cache-first under its hashed folder (a new model is a new URL).
