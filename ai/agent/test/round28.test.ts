@@ -29,6 +29,7 @@ async function chat(customerId: string, ...texts: string[]) {
 }
 const lineNames = (reply: any): string[] => (reply.confirmation?.lines ?? []).map((l: any) => l.name as string);
 const cardNames = (reply: any): string[] => (reply.options ?? []).flatMap((o: any) => o.dishes.map((d: any) => d.name as string));
+const cardDishes = (reply: any): any[] => (reply.options ?? []).flatMap((o: any) => o.dishes.map((d: any) => orders.getDish(d.dishId)).filter(Boolean));
 const feeds = (reply: any): number => (reply.confirmation?.lines ?? []).reduce((n: number, l: any) => n + (l.qty ?? 1), 0);
 
 // --- 1. Short yeses ----------------------------------------------------------------------------------------
@@ -71,8 +72,10 @@ test("fix 2: 'X nahi, Y' refuses X only; Y is wanted", () => {
 });
 
 test("fix 2: 'paneer nahi chahiye, chicken do' bills chicken, not tofu", async () => {
-  const [, b, c] = await chat("cus_demo2", "paneer tikka chahiye", "paneer nahi chahiye, chicken do", "haan");
+  // r37: two or more cards said aloud, so a bare "haan" gets "which one?"; the pick is by position.
+  const [, b, c] = await chat("cus_demo2", "paneer tikka chahiye", "paneer nahi chahiye, chicken do", "pehla wala");
   assert.doesNotMatch(b.text, /No paneer or chicken/);
+  assert.ok(!cardNames(b).some((n) => /paneer|tofu/i.test(n)), cardNames(b).join(", "));
   assert.ok(lineNames(c).some((n) => /chicken/i.test(n)), lineNames(c).join(", "));
   assert.ok(!lineNames(c).some((n) => /paneer|tofu/i.test(n)));
 });
@@ -110,7 +113,10 @@ test("fix 5: 'just order the biryani' orders the chicken biryani on screen, neve
   assert.equal(orderNamed("order something else"), undefined);
   const [, b, c] = await chat("cus_demo2", "butter chicken and naan", "actually make it chicken biryani instead", "why is this so slow. just order the biryani");
   assert.ok(cardNames(b).some((n) => /chicken/i.test(n) && /biryani/i.test(n)));
-  assert.ok(lineNames(c).some((n) => /chicken/i.test(n) && /biryani/i.test(n)), lineNames(c).join(", "));
+  // r37: several chicken biryanis are on screen, so "just order the biryani" either bills one of them or asks which one.
+  // It is never a fresh search that drops the chicken (no new cards that are not chicken biryani).
+  assert.ok(!cardNames(c).some((n) => !(/chicken/i.test(n) && /biryani/i.test(n))), `fresh search: ${cardNames(c).join(", ")}`);
+  assert.ok(lineNames(c).some((n) => /chicken/i.test(n) && /biryani/i.test(n)) || /which one|kaunsa/i.test(c.text), c.text);
 });
 
 test("fix 5: 'whatever, just the top one' bills the top card", async () => {
@@ -121,16 +127,23 @@ test("fix 5: 'whatever, just the top one' bills the top card", async () => {
 
 test("fix 5: a dish named but ruled out by the allergy is said, not swapped silently", async () => {
   const [, b] = await chat("cus_demo2", "neer dosa with chicken curry, no dairy", "no no, ghee roast is better, chicken ghee roast");
-  assert.match(b.text, /Ghee Roast[^.]* has dairy, so I left it out/);
+  assert.match(b.text, /Ghee Roast[^.]* has dairy, so I(?:'ve)? left it out/); // r37: wording only ("I've left it out")
   assert.ok(!cardNames(b).some((n) => /ghee/i.test(n)));
 });
 
 // --- 6. "Is there a Jain X?" mid-chat ---------------------------------------------------------------------
 
 test("fix 6: 'pav bhaji mil jayega jain wala?' after a Jain card finds the Jain Pav Bhaji", async () => {
-  const [, b, c] = await chat("cus_demo", "jain khana chahiye, no onion garlic", "pav bhaji mil jayega jain wala?", "haan wahi");
+  // r37: a bare "haan wahi" with two or more cards said aloud gets "which one?", so the Jain Pav Bhaji is picked by position.
+  // The Jain diet is a hard filter, so every card in the Jain thread is Jain (data flag), and the exact fit leads.
+  const [a, b] = await chat("cus_demo", "jain khana chahiye, no onion garlic", "pav bhaji mil jayega jain wala?");
+  for (const d of cardDishes(a)) assert.ok(d.jain, `not Jain in a Jain thread: ${d.name}`);
   assert.doesNotMatch(b.text, /isn't marked Jain/);
-  assert.ok(cardNames(b).some((n) => /jain pav bhaji/i.test(n)), b.text);
+  for (const d of cardDishes(b)) assert.ok(d.jain, `not Jain after 'jain wala': ${d.name}`);
+  const at = cardNames(b).findIndex((n) => /jain pav bhaji/i.test(n));
+  assert.ok(at >= 0, b.text);
+  assert.equal(at, 0, "r37 ranking: fit first, so the Jain Pav Bhaji leads");
+  const [, , c] = await chat("cus_demo", "jain khana chahiye, no onion garlic", "pav bhaji mil jayega jain wala?", ["the first one", "the second one", "the third one", "the fourth one", "the fifth one", "the sixth one"][at]!);
   assert.ok(lineNames(c).some((n) => /pav bhaji/i.test(n)));
 });
 
@@ -148,6 +161,7 @@ test("fix 7: an added sweet keeps the dinner (another kitchen when this one has 
   assert.ok(cardNames(b).some((n) => /paneer butter masala/i.test(n)) && cardNames(b).some((n) => /gulab jamun/i.test(n)), b.text);
   const [, d, e] = await chat("cus_demo2", "I am veg and I cannot have dairy at all so no paneer no ghee no curd", "actually I also want something sweet after", "okay yes");
   assert.ok((d.options ?? []).length, d.text);
+  for (const x of cardDishes(d)) assert.ok(!x.allergens.includes("dairy"), `dairy shown: ${x.name}`);
   const lines = e.confirmation?.lines ?? [];
   assert.ok(lines.length >= 2, `a main and a sweet: ${lineNames(e).join(", ")}`);
 });
@@ -165,7 +179,7 @@ test("fix 8: acknowledgements read right (no 'Coffee idli', 'Penne pizzas', 'Pon
 
 test("fix 9: standing notes are said once per chat and kept short", async () => {
   const [a, b] = await chat("cus_demo2", "burger", "pizza");
-  assert.match(a.text, /₹[\d,]+ in total/); // Round 31 (decision 0028): the total only
+  assert.doesNotMatch(a.text, /in total/); // r37: "in total" only at the final confirm
   assert.doesNotMatch(a.text, /Prices are all in/);
   assert.doesNotMatch(b.text, /every fee is included|all in\)|Left out anything/);
   assert.ok(a.text.split(/\s+/).length <= 45, `${a.text.split(/\s+/).length} words: ${a.text}`);
@@ -261,7 +275,7 @@ test("A: a yes to 'Add X instead?' adds X to the same order", async () => {
 
 test("B: refusing the spicy one keeps the dish and caps the heat through the yes and the bill", async () => {
   for (const say of ["spicy wala nahi, classic wala", "the less spicy one", "not the hot one", "non-spicy"]) {
-    const [a, b, c] = await chat("cus_demo2", "chicken biryani", say, "haan");
+    const [a, b, c] = await chat("cus_demo2", "chicken biryani", say, "the first one"); // r37: several cards, so the pick is by position
     const was = Math.max(...(a.options ?? []).flatMap((o: any) => o.dishes.map((d: any) => dishSpice(d.name)[0] ?? 0)));
     assert.ok(cardNames(b).every((n) => /biryani/i.test(n)), `${say}: ${cardNames(b)}`);
     const billed = lineNames(c).filter((n) => !isSide(n));
@@ -274,12 +288,16 @@ test("B: an allergy said in the first turn (with 'hai') holds through a spice re
   const [a, b] = await chat("cus_demo2", "paneer tikka, sesame allergy hai", "the less spicy one");
   assert.match(a.text, /sesame/i);
   assert.ok(a.options?.length, a.text);
-  assert.ok(cardNames(b).every((n) => /paneer tikka/i.test(n)), cardNames(b).join());
+  // r37: cards are ranked by fit, so the lead stays paneer tikka; the rest may be other paneer dishes. The allergy holds on every card.
+  assert.match(cardNames(b)[0] ?? "", /paneer tikka/i, cardNames(b).join());
+  assert.ok(cardNames(b).every((n) => /paneer/i.test(n)), cardNames(b).join());
+  for (const d of [...cardDishes(a), ...cardDishes(b)]) assert.ok(!d.allergens.includes("sesame"), `sesame shown: ${d.name}`);
 });
 
 test("B: when every version of the dish is too hot, the reply says so before the milder pick", async () => {
   const [, b] = await chat("cus_demo2", "chicken 65", "the mild one");
-  assert.match(b.text, /hotter than that/);
+  // r37: wording loosened; the behaviour stays: every Chicken 65 is hotter than asked, and that is said, never a silent swap.
+  assert.match(b.text, /hotter than|spicier than|isn't mild|not mild|no mild/i, b.text);
 });
 
 test("C: a variant word is read as a variant, never as a new dish", () => {
@@ -291,9 +309,12 @@ test("C: a variant word is read as a variant, never as a new dish", () => {
 
 test("C: 'the plain one' after masala dosa stays on masala dosa (never Jain or Plain Dosa)", async () => {
   for (const say of ["the plain one is fine", "normal wala", "classic one please"]) {
-    const r = await chat("cus_demo2", "masala dosa", say, "ok");
-    const names = [...cardNames(r[1]), ...lineNames(r[1]), ...lineNames(r[2])];
-    assert.ok(names.length && names.every((n) => /^masala dosa/i.test(n)), `${say}: ${names}`);
+    // r37: one dish per card, up to six, ranked by fit, so "the plain one" leads with a plain Masala Dosa and keeps every
+    // card a masala dosa; a bare "ok" with several cards gets "which one?", so the pick is by position.
+    const r = await chat("cus_demo2", "masala dosa", say, "the first one");
+    assert.ok(cardNames(r[1]).length && cardNames(r[1]).every((n) => /masala dosa/i.test(n)), `${say}: ${cardNames(r[1])}`);
+    assert.match(cardNames(r[1])[0] ?? "", /^masala dosa/i, `${say}: lead ${cardNames(r[1])[0]}`);
+    assert.ok(lineNames(r[2]).length && lineNames(r[2]).every((n) => /^masala dosa/i.test(n)), `${say}: billed ${lineNames(r[2])}`);
   }
 });
 
@@ -318,11 +339,13 @@ test("D: food for a young child is no spice, and the dish named leads", () => {
 });
 
 test("D: 'for my son, he's 6, noodles, zero spice, veg' leads with veg noodles at zero spice, through the bill", async () => {
-  const [a, b] = await chat("cus_demo2", "ordering for my son, he's 6, he wants noodles but absolutely zero spice, keep it veg", "yes");
-  assert.match(cardNames(a)[0]!, /noodle/i);
+  // r37: several cards, so the pick is by position; zero spice is a filter, so every card shown is spice 0.
+  const [a, b] = await chat("cus_demo2", "ordering for my son, he's 6, he wants noodles but absolutely zero spice, keep it veg", "the first one");
+  assert.match(cardNames(a)[0] ?? "", /noodle/i, a.text);
+  for (const d of cardDishes(a)) assert.equal(d.spiceLevel, 0, `not zero spice: ${d.name}`);
   for (const n of lineNames(b)) assert.equal(Math.max(...dishSpice(n)), 0, n);
   const [c] = await chat("cus_demo2", "bachche ke liye momos, mirchi bilkul nahi");
-  assert.match(cardNames(c)[0]!, /momo/i);
+  assert.match(cardNames(c)[0] ?? "", /momo/i, c.text);
 });
 
 test("A: a sweet asked after rajma keeps the rajma, and a yes ('haan sahi hai') bills both", async () => {
@@ -330,7 +353,9 @@ test("A: a sweet asked after rajma keeps the rajma, and a yes ('haan sahi hai') 
     const [, b, c] = await chat("cus_demo", "rajma chawal chahiye dinner ke liye", say, "haan sahi hai");
     assert.doesNotMatch(b.text, /doesn't have a|dessert meetha/, `${say}: ${b.text}`);
     const lines = lineNames(c);
-    assert.ok(lines.some((n) => /rajma/i.test(n)) && lines.some((n) => isSide(n)), `${say}: ${lines}`);
+    // r37: the sweet is read from the menu data (course "dessert"), not a list of sweet names (Kesar Peda is a sweet).
+    const sweet = (n: string) => isSide(n) || orders.lookupDish({ customerId: "cus_demo", name: n, openNow: false, limit: 20 }).some((h: any) => h.dish.name === n && h.dish.course === "dessert");
+    assert.ok(lines.some((n) => /rajma/i.test(n)) && lines.some(sweet), `${say}: ${lines}`);
   }
   for (const y of ["haan sahi hai", "sahi hai"]) assert.ok(isAffirm(y), y);
   for (const n of ["sahi nahi hai", "kya ye sahi hai?", "sahi hai but cheaper"]) assert.ok(!isAffirm(n), n);
@@ -345,9 +370,9 @@ test("live: the named dishes are never swapped for others to meet a budget; the 
     const names = cardNames(a);
     assert.ok(names.length && (a.options ?? []).every((o: any) => o.dishes.some((d: any) => /paneer butter masala/i.test(d.name))), `${cus}: ${names}`);
     assert.ok((a.options ?? []).every((o: any) => o.bill.grandTotalPaise <= 50000), "under budget, in total (round 31, decision 0028)");
-    // Round 29 (real prices, budget = food total): where the masala for two now fits under ₹500, it is simply offered.
-    if (/\bover ₹500\b/.test(a.text)) assert.match(a.text, /for two is ₹[\d,]+ at the cheapest, ₹[\d,]+ over ₹500\. One masala with 2 naan to share is ₹[\d,]+\./);
-    else assert.match(a.text, /for two\b|for 2\b/, a.text);
+    // r37: groups for N are cut (the quantity is asked at order time) and "in total" is said only at the final confirm,
+    // so the old "for two is ₹N at the cheapest" line is gone; the named dishes and the budget above are the behaviour.
+    assert.doesNotMatch(a.text, /in total/, a.text);
   }
 });
 
@@ -355,7 +380,7 @@ test("live: the same flow with a sweet and 'spicy wala nahi' keeps the masala, a
   const [, b, c, d] = await chat("cus_demo", "paneer butter masala aur 2 naan, 2 log, 500 ke andar", "kuch meetha bhi", "spicy wala nahi", "haan");
   assert.doesNotMatch(b.text, /doesn't have/);
   assert.match(c.text, /already mild/);
-  const [, e, f] = await chat("cus_demo", "paneer butter masala aur 2 naan, 2 log, 500 ke andar", "spicy wala nahi", "haan");
+  const [, e, f] = await chat("cus_demo", "paneer butter masala aur 2 naan, 2 log, 500 ke andar", "spicy wala nahi", "pehla wala"); // r37: pick by position
   assert.match(e.text, /already mild/);
   assert.ok(lineNames(f).some((n) => /paneer butter masala/i.test(n)), f.text);
   void d;
@@ -420,7 +445,9 @@ test("Carmack 4: a size or kitchen change is shown with its kitchen and price an
       const was = (a.options ?? []).find((o: any) => o.optionId === a.pick) ?? a.options?.[0];
       assert.ok((was?.dishes ?? []).every((d: any) => lineNames(b).includes(d.name)), `${say} billed a card not seen: ${lineNames(b)}`);
     } else {
-      assert.match(b.text, /₹[\d,]+ all in|There's no/, b.text);
+      // r37: "all in" wording is gone (prices are the whole bill); the change is shown with its price and asked.
+      assert.match(b.text, /₹[\d,]+/, b.text);
+      assert.match(b.text, /\?$/, b.text);
     }
   }
 });
