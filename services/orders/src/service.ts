@@ -22,7 +22,7 @@ import {
   preCreditTotalPaise,
   SERVICE_RADIUS_KM,
   computeBill,
-  computeEta,
+  etaFor,
   distanceKm,
   formatRupees,
   travelMinutes,
@@ -30,6 +30,7 @@ import {
 import { ALLERGENS, DIETS, DISH_KINDS, loadCatalogue, type Catalogue } from "./seed.ts";
 import { TopK, deepFreeze, intersectSorted, tokens, unionSorted, type Postings } from "./menu-index.ts";
 import { checkGroupAssignments } from "./group.ts";
+import { menuVersion } from "./genie.ts";
 import { TASTE_NOTE, emptyTasteMemory, forgetLearned, learnTaste, watchingNotes, type LearnSignal, type TasteMemory } from "./taste.ts";
 import type {
   GroupAssignment,
@@ -163,6 +164,11 @@ export interface OrdersServiceImpl extends OrdersService {
   extendMenu(menu: SeedRestaurantsFile): void;
   /** Identity of the menu now in use, for per-menu caches (changes on extendMenu and reset). */
   menuScope(): object;
+  /**
+   * Round 37 (decision 0033): a short stable hash of the menu now in use (see menuVersion in genie.ts), for the
+   * debug view and tests: which menu a reply came from. Equals menuVersion(seedFile) for the seed it runs on.
+   */
+  menuVersion(): string;
   /**
    * "Something wrong?" on a delivered order: instant wallet credit (rules in pricing.ts).
    * Only the order's own customer (else not_found), only once it is delivered (not_delivered),
@@ -445,6 +451,9 @@ function trackingSpeedFromEnv(): number {
 // ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------
+
+/** menuVersion per catalogue index (one per loaded menu; shared by services on the same seed). */
+const MENU_VERSIONS = new WeakMap<object, string>();
 
 export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServiceImpl {
   const now = opts.now ?? Date.now;
@@ -1273,7 +1282,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           name: r.name,
           cuisines: [...r.cuisines],
           distanceKm: km,
-          eta: computeEta(r.prepTimeMinutes, km),
+          eta: etaFor(r, km, t),
           ...(r.rating !== undefined ? { rating: r.rating } : {}),
           ...(r.ratingCount !== undefined ? { ratingCount: r.ratingCount } : {}),
           topDishes: fits.slice(0, 3).map(({ d }) => ({
@@ -1456,7 +1465,7 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
           computeBill({ itemTotalPaise: itemTotal, packagingFeePaise: r.packagingFeePaise, distanceKm: km }),
           availableCredit(c.id),
         ),
-        eta: computeEta(r.prepTimeMinutes, km),
+        eta: etaFor(r, km, t),
         deliverTo: structuredClone(c.address),
         createdAt: iso(t),
         expiresAt: iso(t + QUOTE_TTL_MS),
@@ -1884,6 +1893,13 @@ export function createOrdersServiceFrom(opts: OrdersServiceOptions): OrdersServi
 
     menuScope() {
       return s.cat.index;
+    },
+
+    menuVersion() {
+      const ix = s.cat.index;
+      let v = MENU_VERSIONS.get(ix);
+      if (v === undefined) MENU_VERSIONS.set(ix, (v = menuVersion(s.cat.dishes.values(), s.cat.restaurants.values())));
+      return v;
     },
   };
   return service;
