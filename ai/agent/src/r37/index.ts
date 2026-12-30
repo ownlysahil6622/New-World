@@ -863,6 +863,25 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     case "select":
     case "unclear":
     default: {
+      // "Why are these in this order?": the real ranking in one line (fit, then rating, orders this week, price, time; or
+      // the cheapest first when asked), with the lead's own facts.
+      if (/\b(?:why|kyun|kyon)\b.*\b(?:order|ordered|sorted|sort|ranked|ranking|first|sequence|arranged|upar)\b|\bhow (?:did|do) you (?:sort|rank|order)\b|\bwhat order\b/i.test(said) && st.view === "dishes" && st.screen.length) {
+        const card = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.screen[0]);
+        const d = card ? ctx.tools.dish(card.dishes[0]!.dishId) : undefined;
+        if (card && d) {
+          intent = "why_order";
+          const nm = d.name.replace(/\s*\([^)]*\)\s*$/, "");
+          const facts: string[] = [];
+          if (d.rating !== undefined) facts.push(hi ? `${d.rating} rating` : `rated ${d.rating}`);
+          if ((d.ordersThisWeek ?? 0) > 0) facts.push(hi ? `is hafte ${d.ordersThisWeek} orders` : `${d.ordersThisWeek} orders this week`);
+          const how = r.cheapest
+            ? hi ? "Sabse sasta pehle, jaisa aapne kaha; phir jo aapke ask se sabse mel khaye, rating aur orders." : "Cheapest first, as you asked; then the closest fit, rating and orders this week."
+            : hi ? "Jo aapke ask se sabse mel khaye woh pehle, phir rating, is hafte ke orders, daam aur delivery time." : "Closest fit to what you asked comes first, then rating, orders this week, price and delivery time.";
+          const text = `${how} ${hi ? `${nm} sabse upar hai: ${facts.join(", ")}.` : `The ${nm} leads: ${facts.join(", ")}.`}`;
+          reply = { text, spoken: text, suggestions: ["Order the first one", "Show me more"] };
+          break;
+        }
+      }
       // "Why this?": what the menu says about the first dish said aloud, never a guess.
       if (/^\s*(?:why|kyun|kyon|why this|why that|why these|ye kyun|yeh kyun)\b[^.]*\??\s*$/i.test(said) && st.view === "dishes" && st.aloud?.length) {
         const card = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.aloud![0]);
