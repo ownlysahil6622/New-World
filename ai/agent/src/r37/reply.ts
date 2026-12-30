@@ -39,6 +39,7 @@ export function filtersSaid(r: Request37, m: Money, hi = false): string {
   if (r.diet === "veg") parts.push("veg");
   else if (r.diet === "vrat") parts.push("fit for a fast (vrat)");
   else if (r.diet === "egg") parts.push(hi ? "egg ya veg" : "egg or veg");
+  else if (r.diet === "non_veg") parts.push("non-veg");
   if (r.spice) parts.push(hi ? (r.spice === "mild" ? "kam teekha" : "teekha") : r.spice);
   if (r.minPaise !== undefined) parts.push(hi ? `${m(r.minPaise)} se upar` : `over ${m(r.minPaise)}`);
   if (r.maxPaise !== undefined) parts.push(hi ? `${m(r.maxPaise)} tak` : `under ${m(r.maxPaise)}`);
@@ -50,6 +51,8 @@ export function filtersSaid(r: Request37, m: Money, hi = false): string {
 /** "All under 200 rupees, rated 4 plus and within 30 minutes" (the filters the customer set, never the default). */
 export function filterLead(r: Request37, hi: boolean): Line | undefined {
   if (r.maxPaise === undefined && r.minPaise === undefined && r.minRating === undefined && r.maxMinutes === undefined && !r.spice && !r.diet) return undefined;
+  // Nothing sayable (a diet with no spoken form): no lead, never an empty "All :".
+  if (!filtersSaid(r, (p) => String(p))) return undefined;
   return both((m) => (hi ? `Sab ${filtersSaid(r, m, true)}` : `All ${filtersSaid(r, m)}`));
 }
 

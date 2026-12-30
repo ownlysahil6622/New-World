@@ -248,13 +248,16 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   const ings = foods.filter((f) => INGREDIENT_KEYS.has(f.key));
   if (dishes.length >= 1) {
     const d = dishes[0]!;
-    const ing = ings.find((i) => new RegExp(`${i.said.source}\\s+(?:[a-z]+\\s+)?${d.said.source}`).test(ex.rest));
+    // "paneer burger", or "burger with paneer" / "burger veg with paneer" / "paneer wala burger".
+    const ing = ings.find((i) => new RegExp(`${i.said.source}\\s+(?:[a-z]+\\s+)?${d.said.source}`).test(ex.rest)) ?? ings.find((i) => new RegExp(`${d.said.source}\\s+(?:[a-z]+\\s+){0,2}(?:with|plus|ke saath|ke sath|wala|wali)\\s+(?:some\\s+|extra\\s+)?${i.said.source}`).test(ex.rest));
     out.foods = dishes.map((f) => f.key);
     out.sub = subOf(ex.rest, d, ing);
     // "veg biryani", "veg momos": the menu's own "Veg ..." dishes (and veg as the diet too).
     if (new RegExp(`\\b(?:veg|vegetable)\\s+(?:[a-z]+\\s+)?${d.said.source}`).test(ex.rest)) out.sub = ["veg", ...(out.sub ?? []).filter((w) => w !== "veg")];
     // A style word inside the dish word itself ("hakka noodles").
     if (d.key === "noodles" && /\bhakka\b/.test(ex.rest)) out.sub = ["hakka"];
+    // "non-veg burger": the diet, never a "Veg ..." name.
+    if (/\bnon\s*veg\b/.test(ex.rest) && out.sub) out.sub = out.sub.filter((w) => w !== "veg" && w !== "non");
     if (out.sub && !out.sub.length) out.sub = undefined;
   } else out.foods = ings.map((f) => f.key);
   for (const c of CUISINES) if (c.said.test(ex.rest)) out.cuisine = c.key;
@@ -266,7 +269,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\bsurprise me\b|\b(?:kuch bhi|koi bhi|anything) (?:chalega|chal jayega|is fine|works|is ok|will do)\b|\b(?:you|aap) (?:choose|pick|decide)\b|\baap hi (?:chuno|bata do|batao)\b/.test(t)) out.mood = "surprise";
   out.open = /\b(?:something|anything|kuch|koi)\b/.test(t);
 
-  if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
+  if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti|very cheap|super cheap|really cheap|bahut sasta|ekdum sasta)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
   const hasFilter = out.maxPaise !== undefined || out.minPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
   const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest;
   const hasFood = out.foods.length > 0;

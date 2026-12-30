@@ -32,6 +32,8 @@ import { AVOID_WORDS } from "./r37/safety37.ts";
 import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+/** "What do you mean by milder?", "milder matlab?": a heat word asked about. */
+const HEAT_MEAN = /\b(?:what (?:do|does) (?:you|it|that) mean by|what(?:'s| is) (?:meant by )?|meaning of|matlab)\b.*\b(?:milder|mild|spicier|spicy|hot|teekha)\b|\b(?:milder|spicier|teekha)\b.*\b(?:matlab|meaning|means)\b/i;
 const SHOW_AGAIN = /^\s*(?:(?:can|could) you |please |pls )?(?:show|dikhao|dikha do)(?: (?:me|it|them|those|it to me|them to me))?(?: (?:the|that) [a-z' ]+)?(?: again| please| pls)?\s*[?.!]*\s*$/i;
 import { addOnCard37, describe37 } from "./r37/cardask.ts";
 import { addOnOf } from "./edit.ts";
@@ -661,7 +663,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // Off-topic only when nothing in it is food-world: "any other kinds?" and half-heard speech are not off-topic.
         const rm = readMessage(said, { onScreen: screenBefore.length, view: state37(state).view, dish: state37(state).req.dish });
         const halfHeard = /\b(?:uh+|um+|umm+|hmm+|erm+)\b|\.\.\.|…/i.test(said) || trailsOff35(said, heardOf(inp));
-        if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard || pastAsk(said) || chainIn(said) || (screenBefore.length && SHOW_AGAIN.test(said)))) sc.scope = "food";
+        if (sc.scope === "off" && !sc.creative && (rm.intent !== "unclear" || halfHeard || pastAsk(said) || chainIn(said) || (screenBefore.length && (SHOW_AGAIN.test(said) || HEAT_MEAN.test(said))))) sc.scope = "food";
         scopeSeen = sc.scope;
         if (sc.scope === "off") {
           // Mid-thread the chips continue the thread; the cards stay where they were.
@@ -676,6 +678,23 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         } else if (sc.scope === "mixed" && sc.foodText) said = sc.foodText;
       }
 
+      // "What do you mean by milder?" with dishes on screen: the heat word explained from the lead card's own spice level.
+      if (!done && screenBefore.length && HEAT_MEAN.test(said)) {
+        const s37h = state37(state);
+        const leadId = s37h.offer?.optionId ?? s37h.aloud?.[0] ?? s37h.screen[0];
+        const card = screenBefore.find((c) => c.optionId === leadId) ?? screenBefore[0]!;
+        const d = tools.dish(card.dishes[0]!.dishId);
+        if (d) {
+          const nm = d.name.replace(/\s*\([^)]*\)\s*$/, "");
+          const word = /spic|hot|teekh/i.test(said) && !/mild/i.test(said) ? "spicier" : "milder";
+          const lines = word === "milder"
+            ? [`Milder means less heat. The ${nm} is ${d.spiceLevel} of 4 on our spice scale.`, `Less chilli, so it's gentler. On our scale of 4, the ${nm} sits at ${d.spiceLevel}.`]
+            : [`Spicier means more chilli heat. The ${nm} is ${d.spiceLevel} of 4 on our spice scale.`, `More chilli, so it bites more. On our scale of 4, the ${nm} sits at ${d.spiceLevel}.`];
+          const text = lines.find((l) => l !== talkState.lastText) ?? lines[0]!;
+          done = { text, spoken: text, suggestions: ["Order this", "Show me more"] };
+          intent = "explain";
+        }
+      }
       // The on-phone reader (when loaded): one read per text turn, awaited up to a fixed limit. Over the limit the
       // read is not used ("slow", logged) and the turn is rules only; three slow turns turn it off for this chat.
       // It never decides a search: only a yes or a pick (step 3), when the rules see neither.
