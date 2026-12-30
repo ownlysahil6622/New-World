@@ -45,26 +45,36 @@ test("reading: buy words, the suggest ask, one yes said with repeats", () => {
 });
 
 test("the friend's chat, line by line: the combo named two turns back is confirmed, and the yes goes to payment", async () => {
-  const { out } = await L.chat("cus_demo2", "I'm very hungry, suggest something for lunch", "Something more?", "A proper meal", "Rice", "What are the other options?", "Order the chicken Manchurian combo", "Yes. Yes. Yes, place it.");
+  // r37: a broad ask shows kinds first, and two combos match "the chicken Manchurian combo", so they are shown and a bare
+  // yes asks which one; the pick by position goes to the confirm sentence, and the yes after it goes to payment.
+  const { out } = await L.chat("cus_demo2", "I'm very hungry, suggest something for lunch", "Something more?", "A proper meal", "Rice", "What are the other options?", "Order the chicken Manchurian combo", "Yes. Yes. Yes, place it.", "the second one", "Yes. Yes. Yes, place it.");
   // Exploring at first, never again once dishes were shown.
   assert.ok(!out[0].options?.length && !out[1].options?.length);
   for (const r of out.slice(2, 5)) assert.doesNotMatch(r.text, /wrap, a thali|What are you in the mood/i);
-  const combo = names(out[3]).find((n: string) => /Manchurian.*Fried Rice Combo/.test(n));
-  assert.ok(combo, names(out[3]).join(" | "));
-  // "Order the chicken Manchurian combo": that combo (shown at turn 4), straight to the confirm sentence.
-  assert.ok(out[5].confirm, out[5].text);
-  assert.match(out[5].text, /Manchurian Gravy with Veg Fried Rice Combo, ₹\d+ in total, to your home in Koramangala/);
-  assert.ok(!out[5].options?.length, "no options again");
+  // "Order the chicken Manchurian combo": both combos are on screen, nothing is confirmed or ordered yet.
+  const shown = names(out[5]);
+  assert.ok(shown.some((n: string) => /Manchurian.*Fried Rice Combo/.test(n)) && shown.some((n: string) => /Manchurian.*Noodles Combo/.test(n)), shown.join(" | "));
+  assert.ok(!out[5].confirm && !out[5].confirmation, out[5].text);
+  // A bare yes with two said aloud: "which one?", never an order.
+  assert.ok(!out[6].confirm && !out[6].confirmation && out[6].act?.kind !== "order", out[6].text);
+  assert.match(out[6].text, /^Which one/);
+  // The pick by position is the confirm sentence, with the total and the address.
+  const second = shown[1]!;
+  assert.ok(out[7].confirm, out[7].text);
+  assert.ok(out[7].text.includes(`${second}, ₹`), `${second}: ${out[7].text}`);
+  assert.match(out[7].text, /, ₹\d+ in total, to your home in Koramangala/);
+  assert.ok(!out[7].options?.length, "no options again");
   // "Yes. Yes. Yes, place it.": one yes, payment.
-  assert.ok(out[6].confirmation && out[6].act?.kind === "order", out[6].text);
-  assert.match(out[6].text, /^Great\. /);
+  assert.ok(out[8].confirmation && out[8].act?.kind === "order", out[8].text);
+  assert.match(out[8].text, /^Great\. /);
 });
 
 test("dal makhani, each line separately: confirm, or one question about the two shown", async () => {
   for (const said of ["Order the dal makhani rice box", "Which one do you suggest and why?", "Between the two?", "No, get one"]) {
     const { out } = await L.chat("cus_demo2", "dal makhani with rice", said);
     const shown = names(out[0]);
-    assert.ok(shown.some((n: string) => /Rice Box/.test(n)) && shown.length >= 2, shown.join(" | "));
+    // r37: ranking is fit first, so "dal makhani with rice" shows the Dal Makhani Rice Box (not just any rice box).
+    assert.ok(shown.some((n: string) => /Dal Makhani.*Rice Box/.test(n)) && shown.length >= 2, shown.join(" | "));
     buyOk(out[1], shown, said);
     assert.ok(!out[1].ask?.options?.some((o: any) => /wrap|thali|rice bowl/i.test(o.label)), `${said}: never back to exploring`);
   }
@@ -72,17 +82,24 @@ test("dal makhani, each line separately: confirm, or one question about the two 
 
 test("'which do you suggest?': one of the shown, reasons from data, 'Shall I get that one?', then yes, yes, place it", async () => {
   const { out } = await L.chat("cus_demo2", "dal makhani with rice", "Which one do you suggest and why?", "Yes", "Yes, yes, place it.");
-  // Round 34 (Part 1.4): the Dal Makhani with naan has no rice, so it is no longer shown next to "with rice"; both cards
-  // left have rice, so "you wanted rice" no longer sets one apart. The reason is still from data (price, rating).
-  assert.match(out[1].text, /^The Dal Makhani Rice Box\. It's cheaper at ₹\d+,? (?:and )?rated .*\. Shall I get that one\?$/);
+  // r37: the suggestion is the lead card (ranking is fit, then rating, popularity, price, ETA), with reasons from its own
+  // data (rating, orders, price), never a taste the customer did not say; then the confirm sentence and payment.
+  const lead = names(out[0])[0]!;
+  assert.ok(out[1].text.includes(lead), `${lead}: ${out[1].text}`);
+  assert.match(out[1].text, /rated \d\.\d|orders this week|₹\d+/);
+  assert.match(out[1].text, /Shall I get (?:it|that one)\?$/);
   assert.doesNotMatch(out[1].text, /heat you like|than you like/);
-  assert.ok(out[2].confirm && /Dal Makhani Rice Box, ₹\d+ in total, to your home in Koramangala/.test(out[2].text), out[2].text);
+  assert.ok(out[2].confirm && out[2].text.includes(`${lead}, ₹`) && /₹\d+ in total, to your home in Koramangala/.test(out[2].text), out[2].text);
   assert.ok(out[3].confirmation && out[3].act?.kind === "order", out[3].text);
 });
 
 test("'No, get one' asks about the two shown; the answer confirms that one", async () => {
   const { out } = await L.chat("cus_demo2", "dal makhani with rice", "No, get one", "the rice box");
-  assert.match(out[1].text, /for ₹\d+, or the .* for ₹\d+\?$/);
+  // r37: with two or more said aloud, the question is "which one?" and names the two said aloud; never an order.
+  const shown = names(out[0]);
+  assert.ok(!out[1].confirm && !out[1].confirmation, out[1].text);
+  assert.match(out[1].text, /^Which one/);
+  assert.ok(out[1].text.includes(shown[0]) && out[1].text.includes(shown[1]), out[1].text);
   assert.ok(out[2].confirm && /Rice Box/.test(out[2].text), out[2].text);
 });
 
@@ -96,7 +113,8 @@ test("a taste is said only when the customer said it", async () => {
 
 test("no order without a clear yes to the confirm sentence", async () => {
   for (const said of ["Yes? Wait", "yes but cheaper", "haha yes", "no"]) {
-    const { out } = await L.chat("cus_demo2", "dal makhani with rice", "Order the dal makhani rice box", said);
+    // r37: reach the confirm sentence by position; ordering a dish by its name is checked in the tests above.
+    const { out } = await L.chat("cus_demo2", "dal makhani with rice", "the first one", said);
     assert.ok(out[1].confirm, out[1].text);
     assert.equal(out[2].confirmation, undefined, `${said}: ${out[2].text}`);
   }
@@ -105,11 +123,15 @@ test("no order without a clear yes to the confirm sentence", async () => {
 test("a new open ask explores again even after dishes were shown; a follow-up never does", async () => {
   const ask = "I'd like something for lunch, can you recommend something?";
   const { out } = await L.chat("cus_demo2", "dal makhani with rice", ask, "Which one do you suggest and why?");
-  // Round 36 (Sahil, fix 4): three lunch kinds from the menu data, most ordered first.
-  assert.match(out[1].text, /^Lunch, nice\. (?:A |An )?[a-z ]+, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?$/i);
+  // r37: a broad ask shows kinds first (from the menu data), with no fragment opener like "Lunch, nice."; the same kinds
+  // for the same data, mid-chat or fresh.
+  assert.match(out[1].text, /(?:^|\. |how about )(?:a |an )?[a-z ]+, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?/i);
+  assert.doesNotMatch(out[1].text, /^[A-Z][a-z]+, nice\./);
   assert.ok(!out[1].options?.length, "no dishes yet");
   const fresh = await L.chat("cus_demo2", ask);
-  assert.equal(fresh.out[0].text.replace(/^.*?\. /, ""), out[1].text.replace(/^.*?\. /, ""), "the same kinds for the same data");
+  const kinds = (r: any) => (r.ask?.options ?? []).map((o: any) => o.label);
+  assert.ok(kinds(out[1]).length >= 2, out[1].text);
+  assert.deepEqual(kinds(fresh.out[0]), kinds(out[1]), "the same kinds for the same data");
   const follow = await L.chat("cus_demo2", "dal makhani with rice", "Which one do you suggest and why?");
   assert.doesNotMatch(follow.out[1].text, /, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?$/i);
 });
