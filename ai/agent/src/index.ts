@@ -27,6 +27,8 @@ import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37
 import { bannedAllergens, effectiveDiet } from "./guard.ts";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
 import { pastAsk } from "./r37/usual.ts";
+import { talk37, talkAfter37, talkWords37 } from "./r37/talk.ts";
+import { breaks } from "./r37/verify.ts";
 import { readLift, readNo } from "./wishes.ts";
 import { AVOID_WORDS } from "./r37/safety37.ts";
 import { chainIn } from "./ask20.ts";
@@ -644,6 +646,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       let said = inp.text.slice(0, 1000);
       const fixed = fixHearing35(said, ctx35);
       if (fixed) said = fixed;
+      // H0 (Carmack, talk.ts): words rewritten into ones the r37 path reads; nothing when talk.ts has no match.
+      const tw = talkWords37(ctx, said);
+      if (tw) said = tw;
       if (/^\s*do\s*[.!]*\s*$/i.test(said)) said = "2";
       if (/\b(?:chahiye|dikhao|kuch|hai|karo|kar do|wala|mujhe|aur|nahi|khana|batao|mangwa)\b/i.test(said)) lang().lang = "hi";
       else if (/[a-z]{3,}/i.test(said) && !/\b(?:haan|achha|theek|ji)\b/i.test(said)) lang().lang = undefined;
@@ -1011,6 +1016,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           allergyNews = al;
         }
       }
+      // H1 (Carmack, talk.ts): screen talk ("you pick", "sort by rating"). Never ahead of a restriction said this turn
+      // (diet, allergy, exclusion, no list, disliked ingredient): those win. An order from it must pass every filter.
+      if (!done && !allergyNews.length) {
+        const rmH = readMessage(said);
+        const restricts = !!rmH.diet || rmH.exclude.length > 0 || noListOf(said).length > 0 || readNo(said).foods.length > 0 || understand(said, customer.tasteProfile.spiceLevel).allergens.length > 0;
+        if (!restricts) {
+          const tk = talk37(ctx, said, { now: now(), turn: turnNo, screen: screenNow(), focus: inp.focus?.optionId, hi: lang().lang === "hi", busy: !!vs.bill || !!m31().stage });
+          if (tk?.order && !breaks(ctx, state37(state).req, tk.order, { floorRelaxed: true }).filter((b) => b !== "shown").length) {
+            done = money31(ctx, orderCard(tk.order), { said, textTurn: true, order: orderCard, focus: tk.order.optionId });
+            intent = "select";
+          } else if (tk?.reply) {
+            done = tk.reply;
+            intent = tk.intent;
+          }
+        }
+      }
       // 5. A question about one dish (the answers the safety evals hold).
       // Only a turn r37 does not read as a search, browse, "more", filter or correction is a question about a dish.
       const r37read = readMessage(said, { onScreen: screenNow().length, view: state37(state).view, dish: state37(state).req.dish });
@@ -1135,6 +1156,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const t = allergyNews.length && onlyAllergy ? again37(ctx, allergyNews, { now: now() }) : turn37(ctx, said37, { now: now() });
         done = t.reply;
         intent = allergyNews.length ? "allergy" : t.intent;
+        // H2 (Carmack, talk.ts): a count asked for, "why this?" with nothing on screen; the reply unchanged otherwise.
+        done = talkAfter37(ctx, said37, done);
         // "4 non-veg burgers for us": the lead dish at that count, one card on one bill, offered.
         const qn = t.intent === "find" && done.options?.length ? qtyAsk37(said37) : undefined;
         if (qn) {
