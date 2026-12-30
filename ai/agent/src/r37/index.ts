@@ -638,7 +638,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     pendingNote = vegNote;
   }
   // A word that is neither English nor Hinglish ("veg", "chawal" alone) keeps the chat's language (R4-7).
-  const english = /\b(?:i|im|want|something|please|show|the|me|some|give|can|you|what|for|with|and|is|any|get|order|more|options|like|need|have|no|not|yes|ok|okay)\b/i.test(said);
+  // English filter words ("masala dosa under 90", "rated 4 plus", "within 30 minutes") are English signals too (Carmack).
+  const english = /\b(?:i|im|want|something|please|show|the|me|some|give|can|you|what|for|with|and|is|any|get|order|more|options|like|need|have|no|not|yes|ok|okay|under|below|within|less than|max|maximum|budget|cheaper|cheapest|rated|rating|stars?|plus|minutes?|mins|rupees|only|instead|actually|make it|than|above|over)\b/i.test(said);
   const stH = st as { hiChat?: boolean };
   const hi = m.hi || (!english && !!stH.hiChat);
   stH.hiChat = hi;

@@ -1569,6 +1569,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     } catch {
       /* the reply as it is */
     }
+    // The allergy line in the reply's own language (Carmack): a Hinglish reply says "Peanuts wali cheezein hata di
+    // hain." Done last, so every English-line helper before it works unchanged.
+    reply = leftOutHi(reply, !!(state37(state) as { hiChat?: boolean }).hiChat || lang().lang === "hi");
     // Round 35 (Steve): a confirm over 10 plates, or over 3x the confirm before it, is said as a check. Still the
     // confirm: a yes takes that number.
     {
@@ -1690,4 +1693,17 @@ function gateBreak(tools: GuardedTools, customer: Customer, state: ConversationS
     }
   }
   return undefined;
+}
+
+/** "Left out anything with peanuts." -> "Peanuts wali cheezein hata di hain." when the reply itself is Hinglish. */
+const HI_REPLY = /\b(?:hai|hain|kaunsa|chalega|dekho|bhi|ya|mein|aapke|yeh|ye|baaki|accha|rahega|kijiye|dikhaun|mangwa)\b/i;
+export function leftOutHi<R extends { text: string; spoken?: string; filtered?: string }>(reply: R, hiChat: boolean): R {
+  const LINE = /Left out anything with ([^.]+)\./g;
+  if (!hiChat || !LINE.test(reply.text) || !HI_REPLY.test(reply.text.replace(LINE, " "))) return reply;
+  const hi = (t?: string) =>
+    t?.replace(/Left out anything with ([^.]+)\./g, (_m, w: string) => {
+      const ws = w.replace(/\band\b/g, "aur").replace(/\btree nuts\b/g, "nuts");
+      return `${ws.charAt(0).toUpperCase()}${ws.slice(1)} wali cheezein hata di hain.`;
+    });
+  return { ...reply, text: hi(reply.text)!, ...(reply.spoken ? { spoken: hi(reply.spoken) } : {}), ...(reply.filtered ? { filtered: hi(reply.filtered) } : {}) };
 }
