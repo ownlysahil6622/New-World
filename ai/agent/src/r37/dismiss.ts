@@ -41,6 +41,11 @@ export function dismissedIds(ctx: PlanContext): string[] {
   return ds(ctx).dismissed;
 }
 
+/** Dismissals in a row so far (the reason row shows from REASON_AFTER). */
+export function streakOf(ctx: PlanContext): number {
+  return ds(ctx).streak;
+}
+
 /** Any other input ends the undo window and the streak. */
 export function otherInput(ctx: PlanContext): void {
   const d = ds(ctx);

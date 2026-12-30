@@ -23,7 +23,7 @@ import { talk, trackPage } from "./page.ts";
 import { PIN_LINES, currentCard, orderAsk, orderTarget, payIntent, pinSaid, voice } from "./voice.ts";
 import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
-import { dismiss37, otherInput, undo37 } from "./r37/dismiss.ts";
+import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37 } from "./r37/dismiss.ts";
 import { bannedAllergens } from "./guard.ts";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
@@ -295,6 +295,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const screenNow = (): OptionCard[] => ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId) && state.options.has(c.optionId));
     const screenBefore = screenNow();
     // Undo and the reason row last only until another input.
+    const streakBefore = streakOf(ctx);
     if (inp0.type !== "dismiss" && inp0.type !== "undo_dismiss") otherInput(ctx);
     const m31 = (): { stage?: string; turn?: number; pending?: { optionId: string; conf: ConfirmationCard } } => ((state as { m31?: object }).m31 ??= {}) as never;
     const lang = (): { lang?: string } => ((state as { s31?: object }).s31 ??= {}) as never;
@@ -546,9 +547,13 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       intent = "start_over";
     } else if (inp.type === "tweak") {
       if (!TWEAKS.includes(inp.tweak)) throw new AgentError("bad_request", "unknown tweak");
-      const r = tweakReply(ctx, inp.tweak, state.lastCards as OptionCard[] | undefined);
-      reply = r.reply;
-      signal = r.signal;
+      // The tweak chips run as the words they stand for on the one path ("cheaper", "less spicy", "something light",
+      // "something else"). A reason chip right after two dismissals re-ranks only; a regular tweak still teaches taste.
+      const words: Record<string, string> = { cheaper: "cheaper", milder: "less spicy", lighter: "lighter", different_cuisine: "something else" };
+      const t = turn37(ctx, words[inp.tweak]!, { now: now() });
+      reply = t.reply;
+      intent = `tweak_${inp.tweak}`;
+      if (streakBefore < REASON_AFTER37 && screenBefore.length) signal = inp.tweak === "cheaper" ? { type: "cheaper" } : inp.tweak === "milder" ? { type: "less_spicy" } : undefined;
     } else if (inp.type === "took") {
       reply = tookReply(ctx, inp.fields);
       state.tookShown = true;
@@ -764,6 +769,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           // A question about a card ("is the first one spicy?", "which is cheaper") is answered, never a pick.
           const question = cardQuestion37(said);
           if (m.intent === "select" && m.pick && !question) card = m.pick === -1 ? screenBefore.at(-1) : screenBefore[m.pick - 1];
+          // "Order this" right after Genie named one card (an answer or a comparison): that card, not the first.
+          if (card && st.offer && st.offer.turn === turnNo - 1 && !/\b(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|pehla|pehli|doosra|dusra|teesra)\b/i.test(said)) card = screenBefore.find((c) => c.optionId === st.offer!.optionId) ?? card;
           // "I want 3" with dishes on screen: 3 of the card on offer (else the first said aloud).
           const bare = !card && !question ? readQty35(said) : undefined;
           if (bare?.kind === "abs" && contentWords(said).every((w) => /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|plates?|of|them|it|this|that|these|those|make|want|give|take|order|get)$/.test(w))) {
@@ -898,7 +905,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           intent = "question";
         }
         const cmp = !done && cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
-        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Order this", "Show me more"] } : questionReply({ ...ctx, now: now() }, said, focus);
+        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Order this", "Something else"] } : questionReply({ ...ctx, now: now() }, said, focus);
         if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
         if (a) {
           done = a;

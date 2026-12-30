@@ -6,7 +6,7 @@ import { CUISINES, FOODS, INGREDIENT_KEYS, food, type Food } from "./foods.ts";
 import type { Meal, Request37 } from "./state.ts";
 
 export type Intent37 =
-  | "start_over" | "more" | "else" | "cheaper" | "correct" | "switch" | "refine" | "exclude" | "select" | "find" | "browse" | "filter" | "broad" | "greet" | "unclear";
+  | "start_over" | "more" | "else" | "cheaper" | "faster" | "correct" | "switch" | "refine" | "exclude" | "select" | "find" | "browse" | "filter" | "broad" | "greet" | "unclear";
 
 export interface Read37 {
   intent: Intent37;
@@ -62,7 +62,8 @@ const MORE =
 const CORRECT = /\b(?:i (?:asked|said|wanted|told you|ordered)(?: for)?|no,? i said|thats not what i|that is not what i|not what i (?:asked|wanted|said)|(?:bola|kaha|maanga|manga|mangaya) tha|chahiye tha|chaiye tha)\b/;
 const SWITCH = /\b(?:forget (?:that|it|this|about (?:it|that)|the [a-z]+)|scrap (?:that|it|this)|never ?mind|cancel that|rehne do|chhodo|chodo|chhod do|jaane do|leave (?:that|it))\b/;
 const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na)[,.\s]+)*(?:something else|anything else|kuch aur|kuch alag|something different|anything different|different options?|other options?|show me options|show options|any other options?|not (?:this|these|that)|none of (?:these|them|those)|dont like (?:these|them|any)|i dont like these|nothing here|kuch aur dikhao|doosra kuch|aur kuch)(?:\s+(?:please|pls|then|instead|yaar|bhai|dikhao))*\s*[.?!]*\s*$/;
-const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
+const FASTER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|thoda|aur)\s+)*(?:faster|quicker|sooner|too slow|takes too long|jaldi wala|jaldi aane wala|kam time)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao|delivery))*\s*[.!]*\s*$/;
+const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|bit|thoda|aur)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
 const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me)\b/;
 const GREET = /^\s*(?:hi+|hello+|hey+|hii+|namaste|good (?:morning|afternoon|evening)|yo|hola)(?:\s+(?:there|genie|ji))?\s*[!.]*\s*$/;
@@ -278,6 +279,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     const nm = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+more\b/.exec(t);
     if (nm) out.moreN = num(nm[1]!);
   } else if (CHEAPER.test(t) && !hasFood && !hasFilter && o.view === "dishes") out.intent = "cheaper";
+  else if (FASTER.test(t) && !hasFood && !hasFilter && o.view === "dishes") out.intent = "faster";
   else if (hasFood) out.intent = "find";
   else if (out.cuisine) out.intent = "browse";
   else if (hasTaste && (out.open || o.view !== "dishes" || !o.dish)) out.intent = "browse";

@@ -427,6 +427,29 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       reply = categoriesReply(ctx, st, { hi, more: true });
       break;
     }
+    case "faster": {
+      // "Something faster", "too slow": sooner than the first card, every other filter kept.
+      const top = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.screen[0]);
+      const fastest = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).filter((c) => st.screen.includes(c.optionId)).reduce((m, c) => Math.min(m, c.eta.maxMinutes), 999);
+      if (!top) {
+        reply = dishesReply(ctx, st, { hi });
+        break;
+      }
+      const keep = r.maxMinutes;
+      void fastest;
+      const cap = Math.max(10, top.eta.maxMinutes - 1);
+      r.maxMinutes = keep !== undefined ? Math.min(keep, cap) : cap;
+      const p = search(ctx, r);
+      if (!p.fits.length) {
+        r.maxMinutes = keep;
+        const text = hi ? `Isse jaldi aane wale ${subjectWords(r)} nahi hain.` : `Nothing quicker fits, so these are the fastest ${subjectWords(r)} for what you asked.`;
+        reply = { text, spoken: text, suggestions: ["Order the first one", "Something else"] };
+        break;
+      }
+      const l = filterLead(r, hi);
+      reply = dishesReply(ctx, st, { hi, lead: l, lead2: l?.text });
+      break;
+    }
     case "cheaper": {
       // A bare "cheaper" with dishes on screen: cheaper than the first card, every other filter kept.
       const top = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.screen[0]);
