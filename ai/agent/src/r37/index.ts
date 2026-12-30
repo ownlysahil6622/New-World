@@ -213,6 +213,30 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   const want = o.more && o.n ? Math.max(1, Math.min(o.n, SHOW)) : SHOW;
   let cards = cardsOf(ctx, r, pool.fits, want, { shown });
   let lead = o.lead;
+  // The dish named exactly, rated under the usual 4 (Steve, bug C): shown first, since it fits every other filter, and
+  // its rating said. Only for the default floor; a floor the customer set is a filter like any other.
+  const normName0 = (n: string) => n.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  // The name said exactly: the phrase, or the words read (style words and the dish word) making up the whole name.
+  const saidSet = !r.phrase && r.sub?.length && r.dish ? new Set([...r.sub, r.dish].map((w) => w.replace(/s$/, ""))) : undefined;
+  const sayName = saidSet ? `\u0000${[...saidSet].sort().join(" ")}` : r.phrase;
+  const normName = (n: string) => {
+    const nn = normName0(n);
+    if (!saidSet) return nn;
+    const ws = nn.split(" ").map((w) => w.replace(/s$/, ""));
+    return ws.length === saidSet.size && ws.every((w) => saidSet.has(w)) ? sayName! : nn;
+  };
+  const exactLow = !o.more && sayName && r.minRating === undefined && !r.anyRating ? pool.belowFloor.find((c) => normName(c.d.name) === sayName) : undefined;
+  let exactNote: Line | undefined;
+  // Only when no copy of the named dish fits at 4 plus (another kitchen's copy rated 4.1 leads on its own).
+  if (exactLow && cards.length && !cards.some((c) => normName(c.dishes[0]?.name ?? "") === sayName) && !pool.fits.some((c) => normName(c.d.name) === sayName)) {
+    const ex = cardsOf(ctx, r, [exactLow], 1, { shown, floorRelaxed: true })[0];
+    if (ex) {
+      cards = [ex, ...cards].slice(0, want);
+      const nm = exactLow.d.name.replace(/\s*\([^)]*\)\s*$/, "");
+      const t = o.hi ? `${nm} ki rating ${exactLow.d.rating} hai, 4 se kam, par aapne yahi naam liya` : `The ${nm} is rated ${exactLow.d.rating}, under our usual 4, but it's the one you named`;
+      exactNote = { text: t, spoken: t };
+    }
+  }
   if (!cards.length && o.more) {
     st.offer = undefined;
     const drop = r.maxPaise !== undefined ? "raise the budget" : r.maxMinutes !== undefined ? "allow a little more time" : r.minRating !== undefined ? "lower the rating a little" : "try another kind of food";
@@ -222,7 +246,14 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   let relaxed = false;
   if (!cards.length && pool.belowFloor.length && r.minRating === undefined && !r.anyRating) {
     cards = cardsOf(ctx, r, pool.belowFloor, SHOW, { shown, floorRelaxed: true });
-    if (cards.length) {
+    const first = cards[0] ? ctx.tools.dish(cards[0].dishes[0]!.dishId) : undefined;
+    if (first && sayName && normName(first.name) === sayName) {
+      // The dish named exactly, and nothing of it at 4 plus: its rating said, the one named first.
+      const nm = first.name.replace(/\s*\([^)]*\)\s*$/, "");
+      const t = o.hi ? `${nm} ki rating ${first.rating} hai, 4 se kam, par aapne yahi naam liya` : `The ${nm} is rated ${first.rating}, under our usual 4, but it's the one you named`;
+      exactNote = { text: t, spoken: t };
+      relaxed = true;
+    } else if (cards.length) {
       const say = o.hi ? `4+ rating wale ${words} nahi mile, toh yeh sabse acche hain` : `None of the ${words} here are rated 4 plus, so these are the best rated below that`;
       lead = { text: say, spoken: say };
       relaxed = true;
@@ -234,6 +265,17 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
     st.aloud = aloud.slice(0, 2).map((c) => c.optionId);
     const reasons = reasonsFor(aloud, (c) => ratingOf(ctx, c), (c) => ordersOf(ctx, c), r, o.hi);
     let line = sayDishes(st, aloud, reasons, { lead, hi: o.hi, subject: r.dish, more: o.more });
+    if (exactNote) {
+      // The named dish leads aloud too, with its rating said first.
+      const ex = cards[0]!;
+      st.aloud = [ex.optionId, ...st.aloud.filter((x) => x !== ex.optionId)].slice(0, 2);
+      const kn = ex.restaurant.name.replace(/\.$/, "");
+      const solo = cards.length === 1;
+      const price = `₹${Math.round(ex.bill.grandTotalPaise / 100)}`;
+      const tail = o.hi ? `${kn} se, ${price}. ${solo ? "Mangwa doon?" : "Yeh chalega, ya baaki screen pe dekhein?"}` : `It's from ${kn}, ${price}. ${solo ? "Shall I get it?" : "Want it, or one of the others on your screen?"}`;
+      line = { text: `${exactNote.text}. ${tail}`, spoken: `${exactNote.spoken}. ${tail.replace(/₹(\d[\d,]*)/g, "$1 rupees")}` };
+      return { text: line.text, spoken: line.spoken, options: cards, pick: ex.optionId, runnerUps: cards.slice(1).map((c) => c.optionId), ...(solo ? { offer: { kind: "bill" as const, optionId: ex.optionId, question: o.hi ? "Mangwa doon?" : "Shall I get it?" } } : {}), suggestions: o.hi ? ["Order the first one", "Aur dikhao"] : ["Order the first one", "Show me more"] };
+    }
     // Fewer than six real matches: said, never padded.
     // Counted from the real matches, never from the cards that could be quoted.
     if (cards.length > 1 && cards.length < SHOW && pool.fits.length < SHOW && !o.more && !relaxed) {

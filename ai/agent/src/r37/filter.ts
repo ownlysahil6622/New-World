@@ -103,6 +103,12 @@ function fitMeal(d: Dish, meal: Meal): number {
 }
 
 export function subjectTest(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tags: string[]) => boolean {
+  const inner = subjectTest0(r, o);
+  // The dish named exactly is always the subject ("neer dosa with chicken curry" is "Neer Dosa with Chicken Curry").
+  if (!r.phrase) return inner;
+  return (d, tags) => inner(d, tags) || d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim() === r.phrase;
+}
+function subjectTest0(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tags: string[]) => boolean {
   const f = food(r.dish);
   const c = cuisine(r.category);
   const sub = subTest(r.sub, f);

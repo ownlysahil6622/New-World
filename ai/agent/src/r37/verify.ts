@@ -29,6 +29,7 @@ export function breaks(ctx: PlanContext, r: Request37, card: OptionCard, o: { sh
   if (r.diet === "non_veg" && d.diet !== "non_veg") out.push("diet");
   if (r.spice === "spicy" && !isSpicy(d)) out.push("spice");
   if (r.spice === "mild" && d.spiceLevel > 1) out.push("spice");
+  if (r.maxSpice !== undefined && d.spiceLevel > r.maxSpice) out.push("spice");
   if (excludedBy(d, tags, r.exclude)) out.push("excluded");
   if (r.maxPaise !== undefined && spendPaise(tools.state, card.bill) > r.maxPaise) out.push("price");
   else if (r.minPaise !== undefined && spendPaise(tools.state, card.bill) < r.minPaise) out.push("price");
