@@ -4,6 +4,7 @@
 // - Allergen answers about the cards on screen, each from the dish's own allergens, never "safe".
 // - An allergy and a named dish together: "X has dairy, so I've left it out", or "check with the restaurant".
 import type { Allergen, Dish, OptionCard } from "@newworld/orders/types";
+import { readMessage } from "./understand.ts";
 import { bannedAllergens, type ConversationState, type GuardedTools } from "../guard.ts";
 
 export type NoMade = "rice" | "wheat";
@@ -79,6 +80,8 @@ export function refusedIn(tools: GuardedTools, said: string): { name: string; id
     /\b(?:dont want|do not want|dont like|don t want|not the|not that|no more|remove|i hate|skip the|anything but|other than|except|not)\s+(?:the |a |an |that |this )?([a-z0-9 ]+?)(?=\s+(?:some|something|give|show|another|any|i want|instead|but|please|pls|anymore)\b|\s*$)/.exec(t) ??
     /^(?:no |nahi )?([a-z0-9 ]+?)\s+(?:nahi chahiye|mat dikhao|nahi|hata do|hatao)\b/.exec(t);
   if (!m) return undefined;
+  // A no-list of kinds ("anything but paneer, burger or kebab") is never one dish ("Paneer Burger").
+  if (readMessage(said).exclude.length >= 2) return undefined;
   const hit = namedDish37(tools, m[1]!.trim());
   if (!hit) return undefined;
   return { name: hit.name, ids: hit.hits.map((d) => d.id) };

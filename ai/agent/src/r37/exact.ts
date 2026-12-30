@@ -1,6 +1,7 @@
 // Round 37 (Steve's KEEP list): an exact order of several items ("2 butter naan and dal makhani", "one dal makhani and
 // 3 roti"), searched across the full menu near the customer. One card per kitchen that has every item, best first.
 // The quantities are the customer's own; nothing is added, nothing swapped.
+import { readMessage } from "./understand.ts";
 import type { Dish, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
 import { understand } from "../language/understand.ts";
@@ -20,6 +21,8 @@ const words = (s: string) =>
 export function exactItems(ctx: PlanContext, said: string): ExactItem[] | undefined {
   // Only when two dish names are joined ("and", "+", a comma): a single dish is a search.
   if (!/\b(?:and|aur|plus)\b|[+,&]/i.test(said)) return undefined;
+  // A no-list ("no paneer, fried rice or idli please, what else?") is never an order.
+  if (readMessage(said).exclude.length) return undefined;
   let ex: Array<{ name: string; qty?: number; partial?: boolean }> | undefined;
   try {
     const lang = languageContext(ctx.tools, ctx.clock?.() ?? new Date());

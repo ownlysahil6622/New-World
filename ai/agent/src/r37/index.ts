@@ -274,7 +274,9 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   if (!cards.length && o.more) {
     st.offer = undefined;
     const drop = r.maxPaise !== undefined ? "raise the budget" : r.maxMinutes !== undefined ? "allow a little more time" : r.minRating !== undefined ? "lower the rating a little" : "try another kind of food";
-    const text = o.hi ? `Bas, itne hi ${words} hain jo fit hote hain. Koi filter badlein?` : `That's every one of the ${words} that fits right now. Shall I ${drop}?`;
+    let text = o.hi ? `Bas, itne hi ${words} hain jo fit hote hain. Koi filter badlein?` : `That's every one of the ${words} that fits right now. Shall I ${drop}?`;
+    // Asked again: never the same answer twice.
+    if (text === st.lastReply) text = o.hi ? "Abhi bhi aur koi nahi hai. Koi aur khana dekhein, ya ek filter hatayein?" : "Still no more for that, sorry. Shall I drop a filter, or try another kind of food?";
     return { text, spoken: text, suggestions: ["Something else"], more: { requested: want, added: 0, totalNearby: st.shownDishes.length } };
   }
   let relaxed = false;
@@ -397,10 +399,12 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   return { text, spoken: text, suggestions: ["Something else"] };
 }
 
-function categoriesReply(ctx: PlanContext, st: State37, o: { hi: boolean; more?: boolean; lead?: string }): AgentReply {
+function categoriesReply(ctx: PlanContext, st: State37, o: { hi: boolean; more?: boolean; lead?: string; keep?: boolean }): AgentReply {
   const all = categories(ctx, st.req);
-  if (!o.more) st.shownCats = [];
-  const fresh = all.filter((c) => !st.shownCats.includes(c.label));
+  // keep: a no-list on the categories view lists the kinds again without the ruled-out ones, and remembers every kind
+  // already shown, so a "more" after it gives only new ones.
+  if (!o.more && !o.keep) st.shownCats = [];
+  const fresh = o.keep ? all : all.filter((c) => !st.shownCats.includes(c.label));
   st.view = "categories";
   st.screen = [];
   st.offer = undefined;
@@ -413,7 +417,7 @@ function categoriesReply(ctx: PlanContext, st: State37, o: { hi: boolean; more?:
     return { text, spoken: text, suggestions: ["Surprise me"] };
   }
   const shown: Category[] = fresh.slice(0, SHOW);
-  st.shownCats.push(...shown.map((c) => c.label));
+  for (const c of shown) if (!st.shownCats.includes(c.label)) st.shownCats.push(c.label);
   const line = sayCategories(st, shown, { meal: st.req.meal, hi: o.hi, lead: o.lead, more: o.more });
   return { text: line.text, spoken: line.spoken, ask: { question: line.text, options: shown.map((c) => ({ label: c.label, text: c.label })) } };
 }
@@ -837,7 +841,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         if (!r.meal) r.meal = mealAt(o.now);
         const names = m.exclude.map((k) => (food(k) ? food(k)!.en : labelOf(k)));
         const lead = hi ? `Theek hai, ${names.join(", ")} nahi.` : `Sure, no ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]}.`;
-        reply = categoriesReply(ctx, st, { hi, lead });
+        reply = categoriesReply(ctx, st, { hi, lead, keep: st.view === "categories" });
       }
       break;
     }

@@ -1,5 +1,6 @@
 // Round 37 (decision 0033): what one message asks, read in code (no model, no key). Deterministic.
 // Intents: start_over, more, correct, switch, refine, exclude, select, find, browse, filter, broad, greet, unclear.
+import { CAP_AFTER, CAP_BEFORE, CORRECT_MARK, CORRECT_WORDS, EXCL_AFTER, navMarker, stripOnly, tasteOf } from "./markers.ts";
 import { DEVANAGARI_WORDS } from "../language/lexicon.ts";
 import type { Allergen } from "@newworld/orders/types";
 import { CUISINES, FOODS, INGREDIENT_KEYS, food, type Food } from "./foods.ts";
@@ -36,6 +37,8 @@ export interface Read37 {
   milder?: boolean;
   /** "Zero spice", "mirchi bilkul nahi": no heat at all (spice level 0). */
   noSpice?: boolean;
+  /** "Show me other kinds", "inke alawa", "ye nahi, aur kya hai": different ones, never the same again. */
+  otherKinds?: boolean;
   /** "Classic wala", "the plain one", "normal wala": the plain version of the dish. */
   prefer?: boolean;
   cheapest?: boolean;
@@ -72,18 +75,20 @@ export function norm(raw: string): string {
     .trim()} `;
 }
 
-const HI = /\b(?:chahiye|chaiye|dikhao|dikha|kuch|kuchh|hai|hain|karo|kar do|wala|wali|mujhe|aur|nahi|nahin|kya|khana|khaana|bhook|batao|mangwa|mangwao|chalega|theek|accha|achha|haan|bhai|yaar|sasta|teekha|tikha|ke alawa|se kam|tak)\b/;
+const HI = /\b(?:lao|neeche|niche|dikhana|khayein|mangwaun|alawa|doosre|aage|chahiye|chaiye|dikhao|dikha|kuch|kuchh|hai|hain|karo|kar do|wala|wali|mujhe|aur|nahi|nahin|kya|khana|khaana|bhook|batao|mangwa|mangwao|chalega|theek|accha|achha|haan|bhai|yaar|sasta|teekha|tikha|ke alawa|se kam|tak)\b/;
 
 const START_OVER = /\b(?:start (?:over|again|fresh|afresh)|from scratch|new order|reset(?: everything)?|clear (?:everything|all)|begin again|shuru se|naye sire se)\b/;
 const MORE =
   /^\s*(?:(?:ok|okay|haan|achha|acha|and|so|hmm|yes|yeah)\s+)*(?:what else (?:can|could|should|do) (?:i|we) (?:try|have|get|order|eat)|what else (?:do you have|is there|have you got)|(?:do|can) you (?:have|show(?: me)?) (?:any |some )?more(?: options?| dishes| ones| choices| categories)?|(?:do you have|have you got|is there|are there) (?:any(?:thing)? )?(?:more|other) (?:options?|dishes|choices|categories|ones)|(?:show|give|tell)(?: me| us)? (?:\d+ |a few |some |any )?more(?: options?| dishes| ones| choices| categories)?|(?:\d{1,2} |two |three |four |five |six )more(?: options?| dishes| ones| please)?|(?:some |any |few |a few )?more(?: options?| please| dishes| ones| choices| categories| of (?:these|those|them))*|other options|any(?:thing)? else|what else(?: do you have| is there|)|next(?: ones?)?|kuch aur(?: dikhao| batao| options?| type| types| kism| hai| hain)?|aur (?:dikhao|batao|options?|kya hai|kya kya hai|kya milega|kuch hai)(?: hain| hai)?(?: na)?|aur kuch(?: dikhao| hai)?|aur bhi(?: hai| kuch)?|(?:koi|kuch) aur (?:option|options|dish|cheez)(?: hai| hain)?|what else (?:is there|you got|have you got)|anything more|(?:any )?other (?:kinds?|types?|cuisines?|categories)(?: of food)?|(?:any|some) more (?:kinds?|types?)|different (?:kinds?|types?|options?))\s*(?:please|pls|na|yaar|bhai)?\s*$/;
-const CORRECT = /\b(?:i (?:asked|said|wanted|told you|ordered)(?: for)?|no,? i said|thats not what i|that is not what i|not what i (?:asked|wanted|said)|(?:bola|kaha|maanga|manga|mangaya) tha|chahiye tha|chaiye tha)\b/;
+const PRICE_BEFORE = new RegExp(`\\b(?:${CAP_BEFORE.join("|")})\\s*(?:rs|inr)?\\s*(\\d{2,5})\\b(?!\\s*(?:people|persons|log|km|plates?))`);
+const PRICE_AFTER = new RegExp(`\\b(\\d{2,5})\\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\\s*(?:${CAP_AFTER.join("|")})\\b`);
+const CORRECT = CORRECT_MARK;
 const SWITCH = /\b(?:forget (?:that|it|this|about (?:it|that)|the [a-z]+)|scrap (?:that|it|this)|never ?mind|cancel that|rehne do|chhodo|chodo|chhod do|jaane do|leave (?:that|it))\b/;
 const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na|actually|acha|achha|so)[,.\s]+)*(?:something else|try something else|kuch alag|something different|anything different|show me options|show options|not (?:this|these|that)|none of (?:these|them|those)|dont like (?:these|them|any)|i dont like these|nothing here|doosra kuch)(?:\s+(?:please|pls|then|instead|yaar|bhai|dikhao))*\s*[.?!]*\s*$/;
 const FASTER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|thoda|aur)\s+)*(?:faster|quicker|sooner|too slow|takes too long|jaldi wala|jaldi aane wala|kam time)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao|delivery))*\s*[.!]*\s*$/;
 const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|bit|thoda|aur)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
-const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me)\b/;
+const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me|khayein|khayen|khaun|khaaun|khaye|mangwaun|mangaun|mangwayein|mangwayen)\b/;
 const GREET = /^\s*(?:hi+|hello+|hey+|hii+|namaste|good (?:morning|afternoon|evening)|yo|hola)(?:\s+(?:there|genie|ji))?\s*[!.]*\s*$/;
 const SELECT_WORD = /\b(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri)\b/;
 const ORDINAL: Array<[RegExp, number]> = [
@@ -98,8 +103,9 @@ const ORDINAL: Array<[RegExp, number]> = [
 const ORDER_VERB = /\b(?:order|get|book|place|take|i ?ll have|ill take|ill have|i will have|go with|le lo|le lunga|mangwa do|mangwao|chahiye)\b/;
 
 /** Words that carry no request of their own (fillers, asking words), English and Hinglish. */
-export const PLAIN = new Set(
-  ("i im me my we us want wanna would like love need needs some a an the any please pls plz show get give find have got do you can could there is are " +
+export const PLAIN = new Set([
+  ...CORRECT_WORDS,
+  ...("i im me my we us want wanna would like love need needs some a an the any please pls plz show get give find have got do you can could there is are " +
     "something anything in mood for craving feel feeling lets let go maybe how about what ok okay sure hmm umm yeah oh just only good nice best great today tonight now " +
     "lunch dinner breakfast snack dopahar dopeher dupahar raat nashta kuch kuchh mujhe hume humko hamein khana khaana khane hai hain chahiye chaiye chahie dikhao dikha dikhaiye do de dedo dena milega " +
     "sakta sakte bhai yaar ji na toh to ka ki ke aaj abhi wala wali wale achha accha acha theek thik hi kya mein me se tak dekh dekho lo lao bata batao " +
@@ -107,7 +113,7 @@ export const PLAIN = new Set(
     "recommend recommended recommendation suggest suggestion tell details detail about help describe absolutely zero spice heat mirchi mirch bilkul he she they him her his son daughter kid kids child bachche bachcha bachon beta beti wants wanted ordering keep liye lie log logon because cause since coz doesnt dont didnt isnt all who which where whose place places restaurant restaurants kitchen kitchens shop makes serves sells has does tastiest famous popular top " +
     "then so well right alright fine cool but actually make change instead rather forget scrap never mind asked said wanted told tha bola kaha " +
     "veg vegetarian nonveg non spicy mild hot teekha tikha rated rating plus under below within minutes mins min rs rupees star stars").split(" "),
-);
+]);
 /** The words left once fillers and filter words are out ("soya chaap" from "kuch soya chaap chahiye"). */
 export function contentWords(raw: string): string[] {
   return norm(raw).replace(/\b(?:under|below|within|less than|max|upto|up to)\s+\S+/g, " ").trim().split(/\s+/).filter((w) => w && !PLAIN.has(w) && !/\d/.test(w));
@@ -124,7 +130,7 @@ const UNCLEAR_SOUND = /\b(?:um+|uh+|uhh+|ehh*|hmm+|erm|er|ah+|matlab|you know)\b
 const MEALS: Array<[RegExp, Meal]> = [
   [/\b(?:breakfast|breakfasty|breakfast[- ]?(?:type|style|wala|items?)|nashta|nasta|subah ka|(?:for|in) the morning|morning (?:food|meal|snack)|tiffin)\b/, "breakfast"],
   [/\b(?:lunch|dopahar|dopahar ka khana|dopeher|dupahar)\b/, "lunch"],
-  [/\b(?:dinner|supper|raat ka khana)\b/, "dinner"],
+  [/\b(?:dinner|supper|raat ka khana|raat ke khane|raat ko|raat ke liye|raat mein|aaj raat|tonight)\b/, "dinner"],
   [/\b(?:snacks?|nibble|evening bite)\b/, "snack"],
 ];
 
@@ -145,7 +151,7 @@ function exclusionSpans(t: string): { spans: string[]; rest: string } {
     new RegExp(`\\b(?:other than|apart from|except(?: for)?|besides|aside from|but not|anything but|instead of)\\s+${LIST}`, "g"),
     // After "no"/"not" a bare comma ends the list ("no paneer, north indian dinner"); "or"/"and" carry it on.
     new RegExp(`\\b(?:no more|no|not|without|skip|avoid|dont want(?: any)?|dont give me|bina)\\s+${LIST_NO}`, "g"),
-    new RegExp(`${LIST}\\s+(?:ke alawa|ke alava|ke siva|ke ilawa|ke ilava|ke bina|nahi chahiye|nahin chahiye|mat dikhao|nahi)\\b`, "g"),
+    new RegExp(`${LIST}\\s+(?:${EXCL_AFTER.join("|")})\\b`, "g"),
   ];
   // "pasta, noodles, pizza ke alawa": everything before the Hindi postposition in that clause.
   rest = rest.replace(/(^|[.?!;] ?)([a-z ,]+?)\s+(?:ke alawa|ke alava|ke siva|ke siwa|ke ilawa|ke ilava|ko chhodke|ko chhod ke|chhodke|chhod ke|ke bina)\b/g, (m, pre: string, list: string) => {
@@ -224,8 +230,8 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   const priceM =
     // Typos heard by voice ("undr", "bellow", "les than") and the all-in words ("final price 150", "sab mila ke 120",
     // "total 300"): a cap on the total.
-    /\b(?:under|undr|undar|undder|unde|below|bellow|blow|less than|les than|lesser than|within|upto|up to|max|maximum|budget(?: of| is)?|not more than|cheaper than|around|about|for|final price(?: of| is)?|total(?: of| is)?|all in|in total|sab mila ke|sab milake|sab mila kar|kul|total mein)\s*(?:rs|inr)?\s*(\d{2,5})\b(?!\s*(?:people|persons|log|km|plates?))/.exec(t3) ??
-    /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget|all inclusive|all in|in total|total|sab mila ke|sab milake|final|(?:mein|me|main|mai) (?:sab kuch|sab|sabkuch|total|ho jaye|hona chahiye))\b/.exec(t3) ??
+    PRICE_BEFORE.exec(t3) ??
+    PRICE_AFTER.exec(t3) ??
     /\brs\s*(\d{2,5})\b/.exec(t3);
   // A floor: "more than 250", "over 300", "250 se upar" (never "not more than").
   const floorM = /(?<!\bnot )\b(?:more than|over|above|at least|minimum of|min)\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|or more|plus)\b(?!\s*(?:nahi|nai|mat|na)\b)/.exec(t3);
@@ -254,7 +260,12 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b|\bveg (?:nahi|nahin|mat|na|not)\b|\bnot (?:a )?vegetarian\b/.test(t)) out.diet = "veg";
   // Relative: milder than the one on screen ("spicy wala nahi", "not the hot one", "the less spicy one", "milder").
   if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?mild (?:one|wala|wali|vala|version)\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
-  else if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
+  // Taste by word class (markers.ts): heat words, negators, mild words, intensifiers.
+  const taste = tasteOf(t);
+  if (!out.milder && taste.spice === "mild") {
+    out.spice = "mild";
+    if (taste.noSpice) out.noSpice = true;
+  }
   if (/\b(?:classic|plain|regular|original|normal|simple|sada|saada)\s+(?:wala|wali|vala|one|version)\b|\bthe (?:plain|classic|normal|regular|original) one\b/.test(t)) out.prefer = true;
   // No heat at all (R4-3): "zero spice", "no spice at all", "mirchi bilkul nahi", "bilkul teekha nahi".
   if (/\b(?:zero|0) (?:spice|spicy|heat|mirchi|mirch)\b|\bno spice at all\b|\bwithout any spice\b|\bnot spicy at all\b|\b(?:mirchi|mirch|teekha|tikha|spice) bilkul (?:nahi|nahin|mat|na)\b|\bbilkul (?:teekha|tikha|mirchi) (?:nahi|nahin|mat)\b|\bbina mirchi\b/.test(t)) {
@@ -264,14 +275,14 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   }
   if (out.milder || out.spice === "mild") {
     // nothing more: a negated or relative heat word ("not too spicy", "spicy wala nahi") is never read as spicy
-  } else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|soupy|dog|food|meal|and soupy|and soup|and comforting|and fresh)|piping hot|served hot|warm and|soupy and hot|garam)\b/.test(t)) out.spice = "spicy";
+  } else if (taste.spice === "spicy") out.spice = "spicy";
 
   // Allergies said in chat: the safety reader (language/understand) is asked by the caller; here only the word list.
   // Exclusions first, so the foods inside them are never read as the request.
   // Read with the commas kept ("besides fried rice, thali and pizza" is three foods); the rest goes on without them.
   // A negated heat word ("chicken biryani, zyada teekha nahi") negates only the heat (read above), never the foods
   // before it (R4-1).
-  const heatFree = norm(raw.replace(/,/g, " zcommaz "))
+  const heatFree = stripOnly(norm(raw.replace(/,/g, " zcommaz ")).replace(/ zcommaz (?=(?:extra|extras|no|nothing|side|sides|without|koi)\b)/g, " ")).text
     .replace(/\b(?:(?:zyada|jyada|bahut|itna|thoda|kam|zara|bilkul)\s+)?(?:teekha|teekhi|tikha|tikhi|spicy|mirchi|mirch|spice|hot)\s+(?:(?:bilkul|zyada|bhi|wala|wali|vala|one|version)\s+)?(?:nahi|nahin|nai|mat|na|not)\b/g, " ")
     .replace(/ zcommaz /g, " , ");
   const exc = exclusionSpans(heatFree);
@@ -348,6 +359,11 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     out.intent = "more";
     const nm = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+more\b/.exec(t);
     if (nm) out.moreN = num(nm[1]!);
+  } else if (!hasFood && !out.cuisine && !hasFilter && !hasTaste && !out.exclude.length && navMarker(t)) {
+    // Word classes (markers.ts): "got any others", "keep going", "aage dikhao", "inke alawa kuch aur", "show me other
+    // kinds". On categories: new categories; on dishes: new dishes for the same request.
+    out.intent = "more";
+    if (navMarker(t) === "other") out.otherKinds = true;
   } else if (CHEAPER.test(t) && !hasFood && !hasFilter && o.view === "dishes") out.intent = "cheaper";
   else if (FASTER.test(t) && !hasFood && !hasFilter && o.view === "dishes") out.intent = "faster";
   else if (hasFood) out.intent = "find";

@@ -961,8 +961,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const st = state37(state);
         // A yes to a card offered last turn while a bill is open (the usual, R4-6) picks that card: its own bill, never pay.
         const offerYes = !!st.offer && st.offer.turn === turnNo - 1 && st.offer.optionId !== vs.bill?.optionId && m31().stage !== "confirm" && isAffirm(said) && !vetoYes(said) && !/\b(?:pay|upi|gpay)\b/i.test(said);
-        // A position pick of the cards shown after the bill opened ("the first one") is a new pick: its own bill.
-        const posPick = m31().stage !== "confirm" && !!vs.bill && !screenBefore.some((c) => c.optionId === vs.bill!.optionId) && readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish }).intent === "select";
+        // A position pick of the cards shown after the bill opened, or after it was dropped (SF5), is a new pick: its own bill.
+        const posPick = m31().stage !== "confirm" && (!vs.bill || !screenBefore.some((c) => c.optionId === vs.bill!.optionId)) && readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish }).intent === "select";
         if (!orderBase && st.view === "dishes" && screenBefore.length && (!m31().stage || offerYes || posPick)) {
           const m = readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish });
           let card: OptionCard | undefined;
