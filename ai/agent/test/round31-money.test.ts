@@ -138,10 +138,11 @@ test("yes -> one confirm sentence (no bill); yes -> bill and 'Pay by UPI'; UPI -
 });
 
 test("false yes at the confirm question: laughter, 'ok?' and a question do not open the bill", async () => {
+  // r37 (Steve's ruling): a bare "order it" with two or more cards asks "which one?", so the order names a position.
   for (const said of ["haha", "ok?", "is it spicy?"]) {
     const { say } = setup();
     await say("veg biryani");
-    const c = await say("order it");
+    const c = await say("order the first one");
     assert.ok(c.confirm, c.text);
     const r = await say(said);
     assert.equal(r.confirmation, undefined, `${said}: ${r.text}`);
@@ -186,9 +187,10 @@ test("a switch at the confirm step: 'Swapped. One X, ₹N in total, to your home
 });
 
 test("'pay with app B' at the confirm step opens the bill and sends the request together", async () => {
+  // r37 (Steve's ruling): a bare "order it" with two or more cards asks "which one?", so the order names a position.
   const { say } = setup();
   await say("veg biryani");
-  await say("order it");
+  await say("order the first one");
   const p = await say("pay with app B");
   assert.ok(p.confirmation, p.text);
   assert.match(p.text, /^I've sent the request to UPI app B/);

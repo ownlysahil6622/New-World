@@ -149,7 +149,7 @@ test("#1 'haan order kar do' after a pick opens the bill; with nothing picked it
   let r = await a.say("haan order kar do");
   // r37: with two or more cards a bare yes gets "which one?"; a position then opens that card's bill.
   if (q.options!.length >= 2) {
-    assert.ok(!r.confirmation && /which one/i.test(r.text), r.text);
+    assert.ok(!r.confirmation && /which one|kaunsa/i.test(r.text), r.text); // r37: Hinglish in, Hinglish out ("Kaunsa: …?")
     r = await a.say("pehla wala");
   }
   assert.ok(r.confirmation, r.text);
@@ -455,7 +455,12 @@ test("last pass #1: answers and moods end with cards and a lead pick; 'order' wi
       // is no single offer, so only the lead pick is checked.
       if (!r.options?.length && (r.ask?.options?.length ?? 0) >= 2) r = await say(r.ask!.options[0]!.text);
       assert.ok(r.options?.length && r.pick === r.options[0]!.optionId, `${cus} ${ask}: ${r.text}`);
-      const o = await say(then);
+      let o = await say(then);
+      // r37 (Steve's ruling): a bare "order" with two or more cards gets "which one?"; the position then orders it.
+      if (r.options!.length >= 2 && !/\b(?:first|second|third|last)\b/.test(then)) {
+        assert.ok(!o.confirmation && /^(?:Which one|Kaunsa)/.test(o.text), `${cus} ${ask} / ${then}: ${o.text}`);
+        o = await say("the first one");
+      }
       assert.ok(o.confirmation && o.act?.kind === "order", `${cus} ${ask} / ${then}: ${o.text}`);
       if (/second/.test(then)) assert.equal(o.act?.kind === "order" ? o.act.optionId : "", r.options![1]!.optionId, "the second card");
     }

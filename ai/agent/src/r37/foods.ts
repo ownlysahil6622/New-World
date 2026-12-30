@@ -127,11 +127,19 @@ export function enOf(key: string): string {
 }
 
 /** Is this dish excluded by a food or cuisine key? */
+// A cuisine ruled out ("bored of chinese") also rules out its signature kinds from any kitchen: fried rice from a
+// Tibetan kitchen is still Chinese food to the customer. (Kinds shared with other cuisines are not here.)
+const SIGNATURE: Record<string, readonly string[]> = {
+  chinese: ["noodles", "fried_rice", "chinese_other", "manchurian"],
+  south_indian: ["dosa", "idli", "uttapam"],
+  italian: ["pizza", "pasta"],
+};
 export function excludedBy(d: Dish, kitchenTags: readonly string[], keys: readonly string[]): string | undefined {
   for (const k of keys) {
     const c = cuisine(k);
     const f = food(k);
     if (c ? isCuisine(d, kitchenTags, c) : f ? isFood(d, f) : false) return k;
+    if (c && d.kind && SIGNATURE[k]?.includes(d.kind) && !SIDE_COURSES.has(d.course)) return k;
     // Ruled out means anywhere in the dish: a box or combo that holds it ("Schezwan Chicken with … Noodles Box").
     if (f?.name && f.name.test(d.name)) return k;
   }

@@ -154,8 +154,9 @@ test("g: a full match is never called the closest", async () => {
 // --- c: a spoken pay with the bill open pays; never without one -----------------------------------------------
 
 test("c: 'Pay.', 'Pay. Pay.', 'pay pay', 'haan pay karo' with the bill open: the UPI step", async () => {
+  // r37 (Steve's ruling): a bare "order it" with two or more cards asks "which one?", so the order names a position.
   for (const said of ["Pay.", "Pay. Pay.", "Pay. Pay. Pay.", "pay pay", "pay now", "ok pay", "haan pay karo", "payment kar do"]) {
-    const r = await E.chat("cus_demo2", "veg biryani", "order it", said);
+    const r = await E.chat("cus_demo2", "veg biryani", "order the first one", said);
     assert.equal(r[1].act?.kind, "order");
     assert.equal(r[2].act?.kind, "pay", `${said}: ${r[2].text}`);
   }

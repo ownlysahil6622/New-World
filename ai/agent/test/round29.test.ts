@@ -373,7 +373,8 @@ test("all in: Hinglish and 'inclusive' phrasings cap the whole bill; a bare rais
 });
 
 test("with the bill open: 'show me burgers' / 'show me paneer' are new asks; only the bill dish's full name shows the bill; drinks show drinks", async () => {
-  const head = ["veg paneer burger under 200", "ok order it"];
+  // r37 (Steve's ruling): a bare "order it" with two or more cards asks "which one?", so the order names a position.
+  const head = ["veg paneer burger under 200", "ok order the first one"];
   for (const t of ["show me burgers", "show me paneer"]) {
     const r = (await chatWithBill("cus_demo2", ...head, t))[2];
     assert.doesNotMatch(r.text, /^(?:Here it is|Still open)/, `${t}: ${r.text}`);

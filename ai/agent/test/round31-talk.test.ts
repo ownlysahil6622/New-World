@@ -133,7 +133,8 @@ test("example 6: vague: two either-or questions at most, then one clear suggesti
 });
 
 test("example 7: 'let me think' is 'Take your time.' with no new card; wait for the web; the pick still orders", async () => {
-  const { out } = await E.chat("cus_demo2", "paneer burger", "let me think", "ok order it");
+  // r37 (Steve's ruling): a bare "order it" with two or more cards asks "which one?", so the order names a position.
+  const { out } = await E.chat("cus_demo2", "paneer burger", "let me think", "ok order the first one");
   assert.equal(out[1].text, "Take your time.");
   assert.equal(out[1].wait, true);
   assert.ok(!out[1].options?.length);
