@@ -24,7 +24,7 @@ import { PIN_LINES, currentCard, orderAsk, orderTarget, payIntent, pinSaid, voic
 import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
 import { dismiss37, otherInput, REASON_AFTER as REASON_AFTER37, streakOf, undo37 } from "./r37/dismiss.ts";
-import { bannedAllergens, effectiveDiet } from "./guard.ts";
+import { bannedAllergens, effectiveDiet, spendPaise } from "./guard.ts";
 import { jainOk } from "./r37/filter.ts";
 import type { Customer } from "@newworld/orders/types";
 import { allergenAnswer37, chatOk, namedAllergyLine, noListOf, refusedIn, safe37 } from "./r37/safety37.ts";
@@ -704,6 +704,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           intent = "explain";
         }
       }
+      // UPI already sent for the bill on screen (Steve, safety 13): a bare yes stays on that bill (the same sheet, the
+      // same ₹), never the cards from before.
+      const pay37 = (state as { pay37?: { optionId?: string } }).pay37;
+      if (!done && pay37 && vs.bill && isAffirm(said) && !vetoYes(said)) {
+        const tot = vs.bill.conf?.bill.grandTotalPaise;
+        const hiP = lang().lang === "hi";
+        const text = hiP
+          ? `UPI request${tot ? ` ${rupees(tot)} ka` : ""} aapke phone pe hai: apne PIN se approve kijiye. PIN ke bina kuch charge nahi hoga.`
+          : `The UPI request${tot ? ` for ${rupees(tot)}` : ""} is on your phone: approve it with your PIN. Nothing is charged until you do.`;
+        done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), act: { kind: "pay" }, suggestions: ["Pay now"] };
+        intent = "pay";
+      }
       // "I don't want the first one", "not the second one", "pehla wala nahi": Not this on that card, never a pick
       // (Steve, safety 5).
       if (!done && screenBefore.length && NEG_PICK.test(said)) {
@@ -842,8 +854,26 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       let wantBare: number | undefined;
       // "Add a coke" at the confirm question: the same kitchen's dish added to the order, confirmed again.
       if (!done && m31().stage === "confirm" && m31().pending) {
-        const added = addAtConfirm37(tools, said, m31().pending!.conf);
-        if (added?.card) {
+        // "Add dessert", "kuch meetha bhi" at the confirm: a sweet or a drink from the same kitchen (the card asked).
+        const adC = addOnOf(said);
+        const pendCard = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === m31().pending!.optionId);
+        const viaKind = adC?.kind === "add" && (adC.what === "sweet" || adC.what === "drink") && pendCard ? addOnCard37(tools, adC.what, adC.qty, [pendCard], pendCard.optionId, lang().lang === "hi") : undefined;
+        const added: { card?: OptionCard; text?: string } | undefined = viaKind ? { card: viaKind.card } : addAtConfirm37(tools, said, m31().pending!.conf);
+        // Over the budget set (Steve, safety 10): said before any bill, and asked.
+        const capA = state37(state).req.maxPaise;
+        if (added?.card && capA !== undefined && spendPaise(state, added.card.bill) > capA) {
+          const mm = m31() as { stage?: string; pending?: unknown };
+          mm.stage = undefined;
+          mm.pending = undefined;
+          state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), added.card];
+          const s37a = state37(state);
+          s37a.screen = [added.card.optionId];
+          s37a.aloud = [added.card.optionId];
+          s37a.offer = { optionId: added.card.optionId, turn: turnNo };
+          const text = `With that it comes to ${rupees(added.card.bill.grandTotalPaise)}, over your ${rupees(capA)} budget. Add it anyway?`;
+          done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), options: [added.card], pick: added.card.optionId, suggestions: ["Yes", "No, keep it as it is"] };
+          intent = "add_on";
+        } else if (added?.card) {
           const mm = m31() as { stage?: string; pending?: unknown };
           mm.stage = undefined;
           mm.pending = undefined;
@@ -964,6 +994,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             s37a.screen = [got.card.optionId];
             s37a.aloud = [got.card.optionId];
             s37a.offer = { optionId: got.card.optionId, turn: turnNo };
+            // Over the budget set (Steve, safety 10): said first, before any bill.
+            const capB = s37a.req.maxPaise;
+            if (capB !== undefined && spendPaise(state, got.card.bill) > capB) {
+              const hiB = /Dono mangwa doon\?\s*$/.test(got.text);
+              got.text = `${got.text.replace(/\s*(?:Shall I get both\?|Dono mangwa doon\?)\s*$/, "")} ${hiB ? `Yeh aapke ${rupees(capB)} budget se zyada hai. Phir bhi add karun?` : `That's over your ${rupees(capB)} budget. Add it anyway?`}`;
+            }
             done = { text: got.text, spoken: got.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), options: [got.card], pick: got.card.optionId, offer: { kind: "bill", optionId: got.card.optionId, question: "Shall I get both?" }, suggestions: ["Yes", "Something else"] };
             intent = "add_on";
           }
@@ -1310,6 +1346,12 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         s37g.aloud = [];
         vs.bill = undefined;
       }
+    }
+    // UPI sent for the open bill: held until a new bill or new cards (safety 13).
+    {
+      const ps = state as { pay37?: { optionId?: string } };
+      if (reply.act?.kind === "pay" && vs.bill) ps.pay37 = { optionId: vs.bill.optionId };
+      else if (reply.act?.kind === "order" || reply.confirmation || reply.options?.length || !vs.bill) ps.pay37 = undefined;
     }
     if (signal) {
       try {
