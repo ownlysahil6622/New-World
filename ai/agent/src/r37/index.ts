@@ -1,0 +1,643 @@
+// Round 37 (decision 0033): Genie's one path for every request: understand -> update state -> filter -> rank ->
+// reply -> verify. Free, offline, code only. Every card is a real quote; every price, rating, order count and time
+// comes from the menu data or the quote. Deterministic: the same state and the same message give the same result.
+import type { AgentReply, OptionCard } from "@newworld/orders/types";
+import type { PlanContext } from "../rules.ts";
+import { categories, kitchens, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
+import { food, labelOf, pluralOf } from "./foods.ts";
+import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
+import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
+import { lightLine } from "../light.ts";
+import { isAffirm, vetoYes } from "../state.ts";
+import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
+import { breaks, type Break } from "./verify.ts";
+
+export { readMessage, type Read37 } from "./understand.ts";
+export { state37, type State37 } from "./state.ts";
+export { breaks, oldTemplate, OLD_TEMPLATES } from "./verify.ts";
+
+const SHOW = 6;
+export const MOOD_QUESTION = "What are you in the mood for?";
+const MOODS = [
+  { label: "Something light", text: "something light" },
+  { label: "Comfort food", text: "comfort food" },
+  { label: "Spicy", text: "something spicy" },
+  { label: "Something quick", text: "something quick" },
+  { label: "A treat", text: "something sweet" },
+  { label: "Surprise me", text: "surprise me" },
+];
+
+export interface Turn37 {
+  reply: AgentReply;
+  intent: string;
+}
+
+/** The meal for "something to eat" with no meal said: from the agent's own clock (India time). */
+export function mealAt(now: Date): Meal {
+  const h = (now.getUTCHours() + 5 + Math.floor((now.getUTCMinutes() + 30) / 60)) % 24;
+  return h < 11 ? "breakfast" : h < 16 ? "lunch" : h < 19 ? "snack" : "dinner";
+}
+
+/** The mood question (the opening choices, unchanged this round). */
+export function moodReply(lead?: string): AgentReply {
+  const text = lead ? `${lead} ${MOOD_QUESTION}` : MOOD_QUESTION;
+  return { text, spoken: text, ask: { question: MOOD_QUESTION, options: MOODS } };
+}
+
+/** Up to n cards from the ranked list: different kitchens first, then different names, each quoted and re-checked. */
+const RS = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
+
+function cardsOf(ctx: PlanContext, r: Request37, cands: Cand[], n: number, o: { shown: Set<string>; allow?: Break[]; floorRelaxed?: boolean }): OptionCard[] {
+  const tools = ctx.tools;
+  const out: OptionCard[] = [];
+  const kitchenCount = new Map<string, number>();
+  const names = new Set<string>();
+  const tried = new Set<string>();
+  const seenKitchen = new Set<string>();
+  const kindCount = new Map<string, number>();
+  const at = new Map<string, number>();
+  let quotes = 0;
+  for (const pass of [0, 1, 2]) {
+    for (const c of cands) {
+      if (out.length >= n || quotes > n + 24) break;
+      if (tried.has(c.d.id)) continue;
+      const nm = c.d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "");
+      const kc = kitchenCount.get(c.rid) ?? 0;
+      const kk = c.d.kind ?? c.d.course;
+      // First pass: one per kitchen, no repeated name, and (for a cuisine, taste or mood) at most two of one kind.
+      // A name that is, or sits inside, one already on screen can't be told apart by voice ("Set Dosa" and "Set Dosa
+      // with Sagu"): only on the last pass.
+      const clash = [...names].some((x) => x === nm || x.includes(nm) || nm.includes(x));
+      if (pass === 0 && (kc >= 1 || clash || (!r.dish && (kindCount.get(kk) ?? 0) >= 2))) continue;
+      if (pass === 1 && (kc >= 2 || names.has(nm))) continue;
+      tried.add(c.d.id);
+      try {
+        if (!seenKitchen.has(c.rid)) {
+          tools.safeKitchenMenu(c.rid, {});
+          seenKitchen.add(c.rid);
+        }
+        if (!tools.state.seenDishIds.has(c.d.id)) tools.allowDish(c.d);
+        quotes++;
+        const q = tools.quote(tools.buildCart(c.rid, [{ dishId: c.d.id, qty: 1 }]).id);
+        const card = tools.hydrateOption(q.id, c.d.name.replace(/\s*\([^)]*\)\s*$/, ""), "");
+        if (breaks(ctx, r, card, o).length) {
+          tools.state.options.delete(card.optionId);
+          continue;
+        }
+        out.push(card);
+        at.set(card.optionId, cands.indexOf(c));
+        kindCount.set(kk, (kindCount.get(kk) ?? 0) + 1);
+        names.add(nm);
+        kitchenCount.set(c.rid, kc + 1);
+      } catch (e) {
+        // closed, sold out or not allowed: the next one
+      }
+    }
+    if (out.length >= n) break;
+  }
+  // Shown best first, in the ranking's order (the passes only choose which ones).
+  return out.sort((a, b) => at.get(a.optionId)! - at.get(b.optionId)!);
+}
+
+function ratingOf(ctx: PlanContext, c: OptionCard): number | undefined {
+  return ctx.tools.dish(c.dishes[0]?.dishId ?? "")?.rating;
+}
+function ordersOf(ctx: PlanContext, c: OptionCard): number {
+  return ctx.tools.dish(c.dishes[0]?.dishId ?? "")?.ordersThisWeek ?? 0;
+}
+
+/** What the request is about, for the words ("thali", "north_indian", or none). */
+function subjectOf(r: Request37): string | undefined {
+  return r.dish ?? r.category ?? r.words?.join(" ") ?? r.tag;
+}
+function subjectWords(r: Request37): string {
+  if (r.dish && r.sub?.length) return `${r.sub.join(" ")} ${pluralOf(r.dish)}`;
+  if (r.dish || r.category) return pluralOf((r.dish ?? r.category)!);
+  if (r.words?.length) return `${r.words.join(" ")} dishes`;
+  if (r.tag) return `${r.tag.replace(/\b[a-z]/g, (x) => x.toUpperCase())} dishes`;
+  if (r.spice === "spicy" && r.diet === "veg") return "spicy veg dishes";
+  if (r.spice === "spicy") return "spicy dishes";
+  if (r.diet === "veg") return "veg dishes";
+  return "dishes";
+}
+
+/** Apply the filters a message mentions; everything else stays. */
+function applyFilters(r: Request37, m: Read37): void {
+  if (m.maxPaise !== undefined) r.maxPaise = m.maxPaise;
+  if (m.minRating !== undefined) {
+    r.minRating = m.minRating;
+    r.anyRating = undefined;
+  }
+  if (m.anyRating) {
+    r.anyRating = true;
+    r.minRating = undefined;
+  }
+  if (m.maxMinutes !== undefined) r.maxMinutes = m.maxMinutes;
+  if (m.clear.includes("price")) r.maxPaise = undefined;
+  if (m.clear.includes("time")) r.maxMinutes = undefined;
+  if (m.diet) r.diet = m.diet;
+  if (m.spice) r.spice = m.spice;
+  for (const x of m.exclude) if (!r.exclude.includes(x)) r.exclude.push(x);
+}
+
+function screen(ctx: PlanContext, st: State37, cards: OptionCard[], more: boolean): void {
+  const s = ctx.tools.state;
+  st.screen = cards.map((c) => c.optionId);
+  st.view = "dishes";
+  for (const c of cards) for (const d of c.dishes) if (!st.shownDishes.includes(d.dishId)) st.shownDishes.push(d.dishId);
+  // An offer only when one card is asked about ("Shall I get it?"). "Which one do you like?" has none: a bare yes to it
+  // is asked back, never guessed onto a card.
+  st.offer = cards.length === 1 ? { optionId: cards[0]!.optionId, turn: st.turn } : undefined;
+  s.lastCards = more ? [...((s.lastCards ?? []) as OptionCard[]), ...cards] : cards;
+  s.lastOptionIds = cards.map((c) => c.optionId);
+}
+
+/** Dishes for the request: fits, else (default floor only) the best below 4 said so, else the true closest. */
+let pendingNote: string | undefined;
+const ALL_COURSES = ["main", "combo", "rice", "bread", "side", "starter", "dessert", "drink"] as const;
+/** The earliest opening time ("11:00") of a closed kitchen near the customer that has the dish asked for. */
+function closedNow(ctx: PlanContext, r: Request37): string | undefined {
+  const f = food(r.dish);
+  const text = r.words?.join(" ") ?? (f ? f.en : undefined);
+  if (!text) return undefined;
+  const now = ctx.clock?.() ?? new Date();
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  const nowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+  const test = subjectTest(r);
+  let best: { wait: number; at: string } | undefined;
+  for (const h of ctx.tools.searchByCourse({ text, openNow: false } as never, ALL_COURSES as never, false)) {
+    const k = ctx.tools.restaurant(h.restaurant.id);
+    const hours = k?.openHours;
+    if (!k || !hours || hours.open === hours.close) continue;
+    if (!test(h.dish, k.cuisines.map((c) => c.toLowerCase()))) continue;
+    const o = toMin(hours.open), c = toMin(hours.close);
+    const open = o < c ? nowMin >= o && nowMin < c : nowMin >= o || nowMin < c;
+    if (open) continue;
+    const wait = (o - nowMin + 1440) % 1440;
+    if (!best || wait < best.wait) best = { wait, at: hours.open };
+  }
+  return best?.at;
+}
+
+function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string }): AgentReply {
+  const r = st.req;
+  if (pendingNote) {
+    const n = pendingNote;
+    pendingNote = undefined;
+    o = { ...o, lead: o.lead ? { text: `${n}. ${o.lead.text}`, spoken: `${n}. ${o.lead.spoken}` } : { text: n, spoken: n }, lead2: o.lead2 ? `${n}. ${o.lead2}` : n };
+  }
+  const shown = new Set(o.more ? st.shownDishes : []);
+  if (!o.more) st.shownDishes = [];
+  const pool = search(ctx, r, { skip: shown });
+  const subject = subjectOf(r);
+  const words = subjectWords(r);
+  let cards = cardsOf(ctx, r, pool.fits, SHOW, { shown });
+  let lead = o.lead;
+  if (!cards.length && o.more) {
+    st.offer = undefined;
+    const drop = r.maxPaise !== undefined ? "raise the budget" : r.maxMinutes !== undefined ? "allow a little more time" : r.minRating !== undefined ? "lower the rating a little" : "try another kind of food";
+    const text = o.hi ? `Bas, itne hi ${words} hain jo fit hote hain. Koi filter badlein?` : `That's every one of the ${words} that fits right now. Shall I ${drop}?`;
+    return { text, spoken: text, suggestions: ["Something else"], more: { requested: SHOW, added: 0, totalNearby: st.shownDishes.length } };
+  }
+  let relaxed = false;
+  if (!cards.length && pool.belowFloor.length && r.minRating === undefined && !r.anyRating) {
+    cards = cardsOf(ctx, r, pool.belowFloor, SHOW, { shown, floorRelaxed: true });
+    if (cards.length) {
+      const say = o.hi ? `4+ rating wale ${words} nahi mile, toh yeh sabse acche hain` : `None of the ${words} here are rated 4 plus, so these are the best rated below that`;
+      lead = { text: say, spoken: say };
+      relaxed = true;
+    }
+  }
+  if (cards.length) {
+    screen(ctx, st, cards, !!o.more);
+    const aloud = aloudOrder(cards);
+    st.aloud = aloud.slice(0, 2).map((c) => c.optionId);
+    const reasons = reasonsFor(aloud, (c) => ratingOf(ctx, c), (c) => ordersOf(ctx, c), r, o.hi);
+    let line = sayDishes(st, aloud, reasons, { lead, hi: o.hi, subject: r.dish, more: o.more });
+    // Fewer than six real matches: said, never padded.
+    // Counted from the real matches, never from the cards that could be quoted.
+    if (cards.length > 1 && cards.length < SHOW && pool.fits.length < SHOW && !o.more && !relaxed) {
+      const n = o.hi ? `Bas ${cards.length} ${words} fit hote hain` : `only ${cards.length} ${words} fit`;
+      const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+      const l: Line = lead ? { text: `${lead.text}, and ${n}`, spoken: `${lead.spoken}, and ${n}` } : { text: cap(n), spoken: cap(n) };
+      line = sayDishes(st, aloud, reasons, { lead: l, hi: o.hi, subject: r.dish });
+    }
+    const one = cards.length === 1;
+    return {
+      text: line.text,
+      spoken: line.spoken,
+      options: cards,
+      pick: cards[0]!.optionId,
+      runnerUps: cards.slice(1).map((c) => c.optionId),
+      ...(one ? { offer: { kind: "bill" as const, optionId: cards[0]!.optionId, question: o.hi ? "Mangwa doon?" : "Shall I get it?" } } : {}),
+      ...(o.more ? { more: { requested: SHOW, added: cards.length, totalNearby: pool.fits.length + shown.size } } : {}),
+      suggestions: o.hi ? ["Order the first one", "Aur dikhao"] : ["Order the first one", "Show me more"],
+    };
+  }
+  // Nothing fits: the true closest of the same request (never another dish), with what it misses.
+  // The true closest is one stable rule (fewest filters missed, then the smallest miss, then rank), so a correction
+  // offers the same one again in new words, never a worse "next closest".
+  const near = pool.near;
+  const next = false;
+  const list = (near.length ? near : pool.near);
+  for (const c of list.slice(0, 8)) {
+    const allow = c.misses as Break[];
+    const got = cardsOf(ctx, r, [c], 1, { shown: new Set(), allow });
+    const card = got[0];
+    if (!card) continue;
+    const real = breaks(ctx, r, card).filter((b): b is Miss => b === "price" || b === "rating" || b === "time");
+    if (!real.length) continue;
+    screen(ctx, st, [card], false);
+    st.closestShown.push(c.d.id);
+    const floorOnly = real.length === 1 && real[0] === "rating" && r.minRating === undefined;
+    const line = sayNoMatch(st, r, subject ?? "dish", card, real, ratingOf(ctx, card), { hi: o.hi, lead: o.lead2, next, floorOnly });
+    // The one way forward as a chip too: "Under ₹218" when the price is what it misses.
+    const fwdChip = real.includes("price") ? [`Under ${RS(card.bill.grandTotalPaise)}`] : [];
+    return { text: line.text, spoken: line.spoken, options: [card], closest: card.optionId, pick: card.optionId, offer: { kind: "bill", optionId: card.optionId, question: "" }, suggestions: ["Order this", "Something else", ...fwdChip] };
+  }
+  // "Mild" with nothing mild of that dish: said in the same word, and the mildest one there is (never called mild).
+  if (r.spice === "mild") {
+    const loose: Request37 = { ...r, spice: undefined };
+    const p2 = search(ctx, loose);
+    const pool2 = [...p2.fits, ...p2.belowFloor, ...p2.near].sort((a, b) => a.d.spiceLevel - b.d.spiceLevel || rank(loose)(a, b));
+    const card = cardsOf(ctx, loose, pool2.slice(0, 8), 1, { shown: new Set(), floorRelaxed: true, allow: ["price", "time", "rating"] as Break[] })[0];
+    if (card) {
+      screen(ctx, st, [card], false);
+      const lvl = ctx.tools.dish(card.dishes[0]!.dishId)?.spiceLevel ?? 2;
+      const rt = ctx.tools.dish(card.dishes[0]!.dishId)?.rating;
+      const heat = `${lvl >= 3 ? "spicy" : "medium spicy"}${rt !== undefined && rt < 4 ? `, rated ${rt}` : ""}`;
+      const nm = `the ${(card.dishes[0]?.name ?? card.headline).replace(/\s*\([^)]*\)\s*$/, "")} from ${card.restaurant.name.replace(/\.$/, "")}`;
+      const lead = o.lead2 ? `${o.lead2}, but` : "";
+      const text = o.hi ? `${lead ? `${lead} ` : ""}koi kam teekha ${words} nahi hai (nothing mild fits). Sabse kam teekha ${nm.replace(/^the /, "")} hai, ${heat}. Chalega?` : `${lead ? `${lead} ` : ""}${lead ? "nothing" : "Nothing"} mild fits in ${words} right now. The mildest is ${nm}, ${heat}, ${RS(card.bill.grandTotalPaise)}. Want it?`;
+      return { text, spoken: text.replace(/₹(\d+)/g, "$1 rupees"), options: [card], closest: card.optionId, pick: card.optionId, offer: { kind: "bill", optionId: card.optionId, question: o.hi ? "Chalega?" : "Want it?" }, suggestions: ["Order this", "Something else"] };
+    }
+  }
+  st.offer = undefined;
+  st.screen = [];
+  st.view = "dishes";
+  // The dish is on the menu, its kitchens are only closed: say so, with the earliest opening time.
+  const opens = closedNow(ctx, st.req);
+  if (opens) {
+    const cap = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+    const text = o.hi ? `${cap} wale kitchens abhi band hain. Sabse pehle ${opens} pe khulega. Tab tak kuch aur dekhein?` : `${cap} kitchens near you are closed now. The earliest opens at ${opens}. Want something else meanwhile?`;
+    return { text, spoken: text, suggestions: ["Something else"] };
+  }
+  const text = o.hi ? `Abhi paas mein koi ${words} nahi mil rahe. Kuch aur try karein?` : `I can't find any ${words} near you right now. Want to try something else?`;
+  return { text, spoken: text, suggestions: ["Something else"] };
+}
+
+function categoriesReply(ctx: PlanContext, st: State37, o: { hi: boolean; more?: boolean; lead?: string }): AgentReply {
+  const all = categories(ctx, st.req);
+  if (!o.more) st.shownCats = [];
+  const fresh = all.filter((c) => !st.shownCats.includes(c.label));
+  st.view = "categories";
+  st.screen = [];
+  st.offer = undefined;
+  // Nothing under the budget or time at all: the dish no-match line (the true closest and one way forward), not an
+  // empty list of kinds.
+  if (!all.length && (st.req.maxPaise !== undefined || st.req.maxMinutes !== undefined || st.req.minRating !== undefined)) return dishesReply(ctx, st, { hi: o.hi, lead2: o.lead?.replace(/[.,]\s*$/, "") });
+  if (!fresh.length) {
+    const text = o.hi ? "Yahi saare options hain abhi. Kisi ek ke dishes dikhaun?" : "That's every kind of food I have near you right now. Shall I pick a few dishes for you?";
+    return { text, spoken: text, suggestions: ["Surprise me"] };
+  }
+  const shown: Category[] = fresh.slice(0, SHOW);
+  st.shownCats.push(...shown.map((c) => c.label));
+  const line = sayCategories(st, shown, { meal: st.req.meal, hi: o.hi, lead: o.lead, more: o.more });
+  return { text: line.text, spoken: line.spoken, ask: { question: line.text, options: shown.map((c) => ({ label: c.label, text: c.label })) } };
+}
+
+/** One turn of the search family. The caller has already answered safety, scope and anything about an order. */
+/** Dish words an allergy rules out ("prawns" for shellfish): the word, the allergen as said, and its pattern. */
+const BLOCKED: Array<{ allergen: string; said: string; re: RegExp; word: (w: string) => string }> = [
+  { allergen: "shellfish", said: "shellfish", re: /\b(prawns?|shrimps?|crabs?|lobsters?|jhinga|jheenga|kekda|squid|calamari)\b/i, word: (w) => (/^(?:jhinga|jheenga)$/i.test(w) ? "prawn" : /^kekda$/i.test(w) ? "crab" : w.toLowerCase().replace(/s$/, "")) },
+  { allergen: "fish", said: "fish", re: /\b(fish|machli|machhi|surmai|pomfret|bangda)\b/i, word: (w) => w.toLowerCase() },
+  { allergen: "egg", said: "egg", re: /\b(eggs?|anda|omelette?)\b/i, word: (w) => w.toLowerCase().replace(/s$/, "") },
+];
+function blockedWord(ctx: PlanContext, said: string): { word: string; allergen: string; re: RegExp } | undefined {
+  const al = new Set<string>([...ctx.tools.customer.tasteProfile.allergens, ...((ctx.tools.state as { extraAllergens?: Set<string> }).extraAllergens ?? [])]);
+  for (const b of BLOCKED) {
+    if (!al.has(b.allergen)) continue;
+    const m = b.re.exec(said);
+    if (m) return { word: b.word(m[1]!), allergen: b.said, re: b.re };
+  }
+  return undefined;
+}
+
+export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37 {
+  // A dish the customer's allergy rules out ("prawns ghee roast", shellfish): said plainly, then the closest safe dish
+  // of the rest of the request as one card ("Chicken Ghee Roast"), or a question when nothing is left.
+  const blocked = blockedWord(ctx, said);
+  if (blocked) {
+    const rest = said.replace(blocked.re, " ").replace(/\s+/g, " ").trim();
+    const inner = contentWords(rest).length ? turn37(ctx, rest, o) : undefined;
+    const st0 = state37(ctx.tools.state);
+    const head = `Every ${blocked.word} dish has ${blocked.allergen}, so I've left them out`;
+    const card = inner?.reply.options?.[0];
+    if (card) {
+      screen(ctx, st0, [card], false);
+      st0.aloud = [card.optionId];
+      const nm = `${(card.dishes[0]?.name ?? card.headline).replace(/\s*\([^)]*\)\s*$/, "")} from ${card.restaurant.name.replace(/\.$/, "")}`;
+      const text = `${head}. The closest is the ${nm}, ${RS(card.bill.grandTotalPaise)}. Want it?`;
+      const reply: AgentReply = { text, spoken: text.replace(/₹(\d+)/g, "$1 rupees"), options: [card], closest: card.optionId, pick: card.optionId, offer: { kind: "bill", optionId: card.optionId, question: "Want it?" }, suggestions: ["Order this", "Something else"] };
+      st0.lastReply = text;
+      return { reply, intent: "find" };
+    }
+    const text = `${head}. What else would you like?`;
+    st0.lastReply = text;
+    return { reply: { text, spoken: text, suggestions: ["Something light", "Surprise me"] }, intent: "find" };
+  }
+  const st = state37(ctx.tools.state);
+  st.turn++;
+  const m = readMessage(said, { onScreen: st.view === "dishes" ? st.screen.length : 0, view: st.view, dish: st.req.dish });
+  pendingNote = undefined;
+  // Non-veg asked by a veg, Jain or vegan profile: said plainly, and the veg ones instead (the profile is the floor).
+  const prof = ctx.tools.customer.tasteProfile as { diet?: string; vegan?: boolean; jain?: boolean };
+  let vegNote: string | undefined;
+  if ((m.diet === "non_veg" || m.diet === "egg") && (prof.diet === "veg" || prof.vegan || prof.jain)) {
+    m.diet = undefined;
+    vegNote = m.hi ? "Aap veg pe set hain, toh veg wale" : "You're set to veg, so here are veg ones";
+    pendingNote = vegNote;
+  } else if (m.diet === "non_veg" && prof.diet === "egg") {
+    // An egg-and-veg profile asking for non-veg: said plainly, and the egg dishes (the closest it allows).
+    m.diet = "egg";
+    vegNote = m.hi ? "Aap egg aur veg pe set hain, toh egg wale" : "You're set to egg and veg, so here are egg dishes";
+    pendingNote = vegNote;
+  }
+  const hi = m.hi;
+  const r = st.req;
+  // A diet the profile doesn't allow: said plainly with one question, never other dishes swapped in unasked. A yes shows
+  // the ones the profile allows, with the rest of the request kept.
+  if (vegNote && ["browse", "find", "filter", "refine"].includes(m.intent)) {
+    const allowed: "veg" | "egg" = prof.diet === "egg" ? "egg" : "veg";
+    const keep = st.req;
+    st.req = { exclude: keep.exclude, ...(keep.meal ? { meal: keep.meal } : {}) };
+    if (m.foods[0] && food(m.foods[0])) st.req.dish = m.foods[0];
+    applyFilters(st.req, m);
+    st.req.diet = "non_veg";
+    st.dietAsk = { turn: st.turn, diet: allowed };
+    st.view = "dishes";
+    st.screen = [];
+    st.offer = undefined;
+    pendingNote = undefined;
+    const what = `${st.req.spice === "spicy" ? (hi ? "teekhe " : "spicy ") : ""}${allowed === "egg" ? (hi ? "egg wale" : "egg dishes") : hi ? "veg wale" : "veg dishes"}`;
+    const text = hi
+      ? `Aap ${allowed === "egg" ? "egg aur veg" : "veg"} pe set hain, isliye non-veg nahi dikha sakti. ${what.charAt(0).toUpperCase()}${what.slice(1)} dikhaun?`
+      : `You're set to ${allowed === "egg" ? "egg and veg" : "veg"}, so I can't show non-veg. Want ${what} instead?`;
+    st.lastReply = text;
+    return { reply: { text, spoken: text, suggestions: [hi ? "Haan" : "Yes", "Something else"] }, intent: "diet_ask" };
+  }
+  if (st.dietAsk && st.dietAsk.turn === st.turn - 1 && isAffirm(said) && !vetoYes(said)) {
+    st.req.diet = st.dietAsk.diet === "egg" ? "egg" : "veg";
+    st.dietAsk = undefined;
+    const reply = dishesReply(ctx, st, { hi, lead: filterLead(st.req, hi), lead2: filterLead(st.req, hi)?.text });
+    st.lastReply = reply.text;
+    return { reply, intent: "find" };
+  }
+  if (m.foodPrice) ctx.tools.state.budgetAllIn = false;
+  else if (m.maxPaise !== undefined) ctx.tools.state.budgetAllIn = undefined;
+  let reply: AgentReply;
+  // "Mini meals kar do" with thalis on screen: a narrower kind of the same dish, the filters kept (a refine).
+  if (m.intent === "find" && st.view === "dishes" && m.foods[0] === r.dish && m.sub?.length) m.intent = "refine";
+  let intent: string = m.intent;
+  if (m.intent !== "unclear") st.unclear = 0;
+  switch (m.intent) {
+    case "greet":
+    case "start_over":
+      reply = moodReply(m.intent === "start_over" ? "Sure, starting fresh." : undefined);
+      break;
+    case "more":
+      if (st.view === "dishes" && (r.dish || r.category || r.mood || r.spice || r.diet || r.meal)) reply = dishesReply(ctx, st, { hi, more: true });
+      else {
+        if (!r.meal) r.meal = mealAt(o.now);
+        reply = categoriesReply(ctx, st, { hi, more: st.view === "categories" });
+      }
+      break;
+    case "exclude": {
+      applyFilters(r, m);
+      if (r.dish && r.exclude.includes(r.dish)) r.dish = r.phrase = r.words = r.tag = r.sub = undefined;
+      if (r.category && r.exclude.includes(r.category)) r.category = undefined;
+      if (st.view === "dishes" && (r.dish || r.category)) reply = dishesReply(ctx, st, { hi, lead: { text: `Sure, no ${m.exclude.map(labelOf).join(", ").toLowerCase()}`, spoken: `Sure, no ${m.exclude.map(labelOf).join(", ").toLowerCase()}` } });
+      else {
+        if (!r.meal) r.meal = mealAt(o.now);
+        const names = m.exclude.map((k) => (food(k) ? food(k)!.en : labelOf(k)));
+        const lead = hi ? `Theek hai, ${names.join(", ")} nahi.` : `Sure, no ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]}.`;
+        reply = categoriesReply(ctx, st, { hi, lead });
+      }
+      break;
+    }
+    case "broad":
+      r.meal = m.meal ?? r.meal ?? mealAt(o.now);
+      r.dish = r.phrase = r.words = r.tag = r.sub = r.category = r.mood = undefined;
+      applyFilters(r, m);
+      if (m.mood === "surprise") {
+        r.mood = "surprise";
+        reply = dishesReply(ctx, st, { hi });
+      } else reply = categoriesReply(ctx, st, { hi });
+      break;
+    case "find":
+    case "refine":
+    case "switch":
+    case "correct": {
+      if (m.intent === "switch") st.req = { exclude: [], ...(r.meal ? { meal: r.meal } : {}) };
+      const q = st.req;
+      const key = m.foods[0]!;
+      if (q.exclude.includes(key)) q.exclude = q.exclude.filter((x) => x !== key);
+      const sameDish = q.dish === key;
+      q.dish = key;
+      q.words = q.tag = undefined;
+      if (m.intent !== "correct" && m.intent !== "refine") q.combo = /\bwith\b|\+|\bcombo\b|\bmeal\b|\bsaath\b/i.test(said) || undefined;
+      q.sub = m.sub ?? (m.intent === "correct" && sameDish ? q.sub : undefined);
+      q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(said);
+      // The phrase ranks a named dish first only when it says more than the dish and its kind ("butter chicken"),
+      // never when it is just them ("chicken momos": the best rated of those first).
+      if (q.phrase) {
+        const f = food(key);
+        const covered = (w: string) => (m.sub ?? []).includes(w) || (!!f && (f.said.test(w) || (!!f.name && f.name.test(w))));
+        if (q.phrase.split(" ").every(covered)) q.phrase = undefined;
+      }
+      // Words before the dish that name no dish on the menu ("arre thali", "rehne do, pizza") are not a kind of it.
+      if (q.sub?.length) {
+        const p = search(ctx, q);
+        if (!p.fits.length && !p.near.length && !p.belowFloor.length) {
+          const p2 = search(ctx, { ...q, sub: undefined });
+          if (p2.fits.length || p2.near.length || p2.belowFloor.length) q.sub = undefined;
+        }
+      }
+      // A meat word from a veg, Jain or vegan profile: said plainly, and the veg ones of that dish instead.
+      let dietNote: string | undefined;
+      const prof = ctx.tools.customer.tasteProfile;
+      const strict = prof.diet === "veg" || (prof as { vegan?: boolean }).vegan || (prof as { jain?: boolean }).jain;
+      const meat = q.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(w));
+      if (strict && meat) {
+        q.sub = q.sub!.filter((w) => w !== meat);
+        if (!q.sub.length) q.sub = undefined;
+        dietNote = `You're set to veg, so no ${meat}. Here are veg ${pluralOf(key)} instead`;
+      }
+      q.category = undefined;
+      q.mood = undefined;
+      applyFilters(q, m);
+      st.closestShown = m.intent === "correct" ? st.closestShown : [];
+      const name = (m.sub?.length ? `${m.sub.join(" ")} ${pluralOf(key)}` : pluralOf(key));
+      let lead: Line | undefined;
+      let lead2: string | undefined;
+      if (m.intent === "correct") {
+        const fl = filterLead(q, hi);
+        lead2 = hi ? `Sorry, ${name} hi` : `Sorry about that, ${name} it is`;
+        lead = { text: `${lead2}${fl ? `, ${fl.text.replace(/^All /, "all ")}` : ""}`, spoken: `${lead2}${fl ? `, ${fl.spoken.replace(/^All /, "all ")}` : ""}` };
+      } else if (m.intent === "switch") {
+        lead2 = hi ? `Theek hai, ${name}` : `Starting fresh with ${name}`;
+        lead = { text: lead2, spoken: lead2 };
+      } else if (m.intent === "refine") {
+        const fl = filterLead(q, hi);
+        lead2 = hi ? `${name.charAt(0).toUpperCase()}${name.slice(1)}${fl ? `, abhi bhi ${fl.text.replace(/^Sab /, "")}` : ""}` : `${name.charAt(0).toUpperCase()}${name.slice(1)}${fl ? `, still ${fl.text.replace(/^All /, "")}` : ""}`;
+        lead = { text: lead2, spoken: fl ? `${name.charAt(0).toUpperCase()}${name.slice(1)}, ${hi ? `abhi bhi ${fl.spoken.replace(/^Sab /, "")}` : `still ${fl.spoken.replace(/^All /, "")}`}` : lead2 };
+      } else if (m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined || m.spice || m.diet) lead = filterLead(q, hi);
+      if (dietNote && !hi) lead = { text: dietNote, spoken: dietNote };
+      reply = dishesReply(ctx, st, { hi, lead, lead2: lead2 ?? (lead ? lead.text : undefined), correcting: m.intent === "correct" });
+      break;
+    }
+    case "browse": {
+      if (m.cuisine) {
+        r.category = m.cuisine;
+        r.dish = r.phrase = r.words = r.tag = r.sub = r.mood = undefined;
+      } else if (m.open) {
+        r.dish = r.phrase = r.words = r.tag = r.sub = r.category = undefined;
+        r.mood = m.mood;
+      } else if (m.mood) r.mood = m.mood;
+      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling") r.mood = m.mood;
+      if (/\bsomething sweet\b|\bdesserts?\b/.test(said.toLowerCase())) r.dish = "dessert";
+      applyFilters(r, m);
+      const fl = m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined ? filterLead(r, hi) : undefined;
+      reply = dishesReply(ctx, st, { hi, lead: fl });
+      break;
+    }
+    case "filter": {
+      applyFilters(r, m);
+      if (r.dish || r.category || r.mood || r.spice || r.diet || st.view === "dishes") reply = dishesReply(ctx, st, { hi, lead: filterLead(r, hi), lead2: filterLead(r, hi)?.text.replace(/^All /, "Keeping it ") });
+      else {
+        if (!r.meal) r.meal = mealAt(o.now);
+        const fl = filterLead(r, hi);
+        reply = categoriesReply(ctx, st, { hi, lead: fl ? `${fl.text}.` : undefined });
+      }
+      break;
+    }
+    case "select":
+    case "unclear":
+    default: {
+      // "Why this?": what the menu says about the first dish said aloud, never a guess.
+      if (/^\s*(?:why|kyun|kyon|why this|why that|why these|ye kyun|yeh kyun)\b[^.]*\??\s*$/i.test(said) && st.view === "dishes" && st.aloud?.length) {
+        const card = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.aloud![0]);
+        const d = card ? ctx.tools.dish(card.dishes[0]!.dishId) : undefined;
+        if (card && d) {
+          intent = "why";
+          const facts: string[] = [];
+          if (d.rating !== undefined) facts.push(hi ? `${d.rating} rating` : `rated ${d.rating}`);
+          if ((d.ordersThisWeek ?? 0) > 0) facts.push(hi ? `is hafte ${d.ordersThisWeek} ${d.ordersThisWeek === 1 ? "order" : "orders"}` : `${d.ordersThisWeek} ${d.ordersThisWeek === 1 ? "order" : "orders"} this week`);
+          facts.push(`₹${Math.round(card.bill.grandTotalPaise / 100)}`);
+          const light = r.mood === "light" ? lightLine(d) : "";
+          const nm = `${d.name.replace(/\s*\([^)]*\)\s*$/, "")} from ${card.restaurant.name}`;
+          const text = `${hi ? `${nm}: ` : `The ${nm}: `}${facts.join(", ")}.${light ? ` ${light}` : ""}`;
+          reply = { text, spoken: text, pick: card.optionId, suggestions: ["Order this", "Show me more"] };
+          break;
+        }
+      }
+      // A dish or cuisine the food list doesn't know, but the menu does ("soya chaap", "korean food"): search it by name.
+      const hit = m.intent === "unclear" ? menuHit(ctx, said) : undefined;
+      if (hit) {
+        intent = "find";
+        st.unclear = 0;
+        // A cuisine keeps the mood on the table ("something light" > "Indian": light Indian dishes); a dish name doesn't.
+        st.req = { exclude: r.exclude, ...(r.meal ? { meal: r.meal } : {}), ...("tag" in hit && r.mood ? { mood: r.mood } : {}), ...hit };
+        applyFilters(st.req, m);
+        st.closestShown = [];
+        const fl = m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined || m.spice || m.diet ? filterLead(st.req, hi) : undefined;
+        reply = dishesReply(ctx, st, { hi, lead: fl, lead2: fl?.text });
+        break;
+      }
+      intent = soundsGarbled(said) || m.intent === "unclear" ? "unclear" : m.intent;
+      st.unclear++;
+      const line = sayUnclear(st, { hi, subject: st.view === "dishes" ? subjectOf(r) : undefined });
+      reply = { text: line.text, spoken: line.spoken, suggestions: hi ? ["Kuch halka", "Biryani"] : ["Something light", "Surprise me"] };
+    }
+  }
+  // Never the same reply twice in a row: the next wording.
+  if (reply.text === st.lastReply) {
+    st.turn++;
+    const again = turn37Words(st, reply);
+    reply = again;
+  }
+  if (!reply.text.trim()) reply = { ...reply, text: "What would you like to eat?", spoken: "What would you like to eat?" };
+  st.lastReply = reply.text;
+  st.lastIntent = intent;
+  if (r.dish) st.lastDish = r.dish;
+  return { reply, intent };
+}
+
+/**
+ * The two dishes said aloud: the first card, then the next one whose name can't be heard as another card's
+ * ("Set Dosa" beside "Set Dosa with Sagu" is ambiguous by voice). The screen order never changes.
+ */
+function aloudOrder(cards: OptionCard[]): OptionCard[] {
+  if (cards.length < 3) return cards;
+  const nm = (c: OptionCard) => (c.dishes[0]?.name ?? c.headline).toLowerCase().replace(/\s*\([^)]*\)\s*$/, "");
+  const clash = (c: OptionCard) => cards.some((x) => x !== c && (nm(x).includes(nm(c)) || nm(c).includes(nm(x))));
+  // The second said aloud: from another kitchen, with a name no other card shares; failing that, another kitchen.
+  const other = (c: OptionCard) => c.restaurant.id !== cards[0]!.restaurant.id;
+  const b = cards.slice(1).find((c) => other(c) && !clash(c)) ?? cards.slice(1).find(other) ?? cards[1]!;
+  return [cards[0]!, b, ...cards.slice(1).filter((c) => c !== b)];
+}
+
+/** Words of the message that name dishes on this menu, or a kitchen cuisine tag. Longest run of words first. */
+function menuHit(ctx: PlanContext, said: string): { words: string[] } | { tag: string } | undefined {
+  const ws = contentWords(said).filter((w) => w.length >= 3 && !/^(?:not|no|nahi|nothing|heavy|wala|wali|thing|stuff|item|items|dishes)$/.test(w));
+  if (!ws.length || ws.length > 5) return undefined;
+  const ks = kitchens(ctx);
+  const names: string[] = [];
+  for (const k of ks) for (const d of ctx.tools.kitchenMenu(k.id)) if (d.available) names.push(d.name.toLowerCase());
+  const has = (run: string[]) => {
+    const res = run.map((w) => new RegExp(`\\b${w}(?:s|es)?\\b`));
+    return names.some((n) => res.every((re) => re.test(n)));
+  };
+  // A cuisine a kitchen lists ("korean food"): that kitchen's dishes, before any dish that only has the word in its name.
+  const tags = new Set(ks.flatMap((k) => k.tags.flatMap((t) => [t, ...t.split(/[\s-]+/)])));
+  const tag = ws.find((w) => tags.has(w));
+  if (tag && ws.length <= 2) return { tag };
+  for (let n = Math.min(ws.length, 4); n >= 1; n--) {
+    for (let i = 0; i + n <= ws.length; i++) {
+      const run = ws.slice(i, i + n).map((w) => (w.length > 4 ? w.replace(/s$/, "") : w));
+      if (n === 1 && run[0]!.length < 4) continue;
+      // One word of several: only the last, the head of the dish name ("ghee roast" is a roast, never a ghee sweet).
+      if (n === 1 && ws.length > 1 && i !== ws.length - 1) continue;
+      if (has(run)) return { words: run };
+    }
+  }
+  return undefined;
+}
+
+/** An allergy said on its own: the request on the table, searched again without it (the allergy line says so). */
+export function again37(ctx: PlanContext, allergens: string[], o: { now: Date }): Turn37 {
+  const st = state37(ctx.tools.state);
+  st.turn++;
+  const words = allergens.map((a) => a.replace(/_/g, " ")).join(" and ");
+  const lead = `No ${words}, noted`;
+  const reply =
+    st.view === "dishes"
+      ? dishesReply(ctx, st, { hi: false, lead: { text: lead, spoken: lead }, lead2: lead })
+      : st.view === "categories"
+        ? categoriesReply(ctx, st, { hi: false, lead: `${lead}.` })
+        : { text: `${lead}. What would you like to eat?`, spoken: `${lead}. What would you like to eat?`, suggestions: ["Something light", "Surprise me"] };
+  void o;
+  st.lastReply = reply.text;
+  st.lastIntent = "allergy";
+  return { reply, intent: "allergy" };
+}
+
+/** A different wording of the same reply (used only when it would repeat word for word). */
+function turn37Words(st: State37, reply: AgentReply): AgentReply {
+  const leads = ["Here's what I have.", "Still the same picks.", "Nothing new has turned up."];
+  const lead = leads[st.turn % leads.length]!;
+  return { ...reply, text: `${lead} ${reply.text}`, spoken: `${lead} ${reply.spoken ?? reply.text}` };
+}
+
+export { emptyRequest, rank };

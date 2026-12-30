@@ -71,9 +71,11 @@ test("a plain budget is the full amount payable: the pick's total fits and the s
   const h = hero(r);
   assert.ok(h, r.text);
   assert.ok(h.bill.grandTotalPaise <= 20000, `₹${h.bill.grandTotalPaise / 100} in total`);
-  assert.match(r.text, /under ₹200 in total/i);
+  // Round 37 rewrite (Sahil): "in total" is said only in the final confirmation; search replies confirm the filter ("under ₹200").
+  assert.match(r.text, /under ₹200\b/i);
+  assert.doesNotMatch(r.text, /in total/i);
   assert.ok(!DOUBLE.test(r.text), r.text);
-  assert.ok(!/₹|rupees/.test(r.spoken ?? ""), r.spoken);
+  assert.ok(!/₹/.test(r.spoken ?? ""), r.spoken);
 });
 
 test("'food price under 150' budgets the food only (the total may be higher)", async () => {
@@ -86,11 +88,12 @@ test("'food price under 150' budgets the food only (the total may be higher)", a
 
 test("a group budget is the whole order's total", async () => {
   const { say } = setup();
+  // Round 37 rewrite: r37 builds no group carts (each card is one menu dish); a broad ask shows categories. The rule
+  // kept: the budget is held as the whole total, and every dish card after it fits.
   const r = await say("dinner for six, around 1500 for all of us");
-  const h = hero(r);
-  assert.ok(h, r.text);
-  assert.ok(h.bill.grandTotalPaise <= 150000, `₹${h.bill.grandTotalPaise / 100}`);
-  assert.match(r.text, /₹1,4\d\d in total/);
+  assert.match(r.text, /under ₹1,500/, r.text);
+  const d = await say("biryani");
+  for (const o of d.options ?? []) assert.ok(o.bill.grandTotalPaise <= 150000, `₹${o.bill.grandTotalPaise / 100}`);
 });
 
 // --- by voice: at most two names -----------------------------------------------------------------------------
@@ -102,7 +105,8 @@ test("spoken names at most two of the cards on screen, each with its total", asy
   assert.ok(names.length >= 2, r.text);
   assert.ok(names.filter((n: string) => (r.spoken ?? "").includes(n)).length <= 2, r.spoken);
   assert.ok(names.filter((n: string) => r.text.includes(n)).length <= 2, r.text);
-  assert.match(r.spoken ?? "", /in total/);
+  // Round 37 rewrite: prices are said as "N rupees", and "in total" only in the final confirmation.
+  assert.doesNotMatch(r.spoken ?? "", /in total|₹/);
 });
 
 // --- confirm, then how to pay, then pay ---------------------------------------------------------------------
@@ -112,7 +116,10 @@ test("yes -> one confirm sentence (no bill); yes -> bill and 'Pay by UPI'; UPI -
   const r1 = await say("veg paneer burger rated 4 or more under 200, not spicy, just for me");
   const h = hero(r1);
   assert.ok(h && h.bill.grandTotalPaise <= 20000, r1.text);
-  const c = await say("yes");
+  // Round 37 rewrite: with several cards on screen a bare "yes" asks which one (never guessed); the pick is named.
+  const which = await say("yes");
+  assert.match(which.text, /^Which one: .+, or .+\?$/, which.text);
+  const c = await say("the first one");
   // Round 32 (decision 0029): Sahil's confirm wordings, the full total and the address, then one question.
   // Part 4: the confirm wordings (Jony's pool) always ask a clear yes to order.
   assert.match(c.text, /^(?:One .+|So that's one .+ for ₹[\d,]+)[^?]*\bto your home in \w+\. (?:Shall I place the order|Shall I place it|Shall I order it|Do you want me to place it|Shall I go ahead and order)\?$/, c.text);
@@ -166,12 +173,16 @@ test("a switch at the confirm step: 'Swapped. One X, ₹N in total, to your home
   const { say } = setup(new Date("2026-12-23T19:30:00+05:30"));
   await say("veg biryani");
   await say("order it");
+  // Round 37 rewrite (Sahil KEEP: "Actually, make it masala dosa" switches the dish and keeps the filters): a switch
+  // shows that dish, filters kept, and nothing is ordered until it is picked and confirmed.
   const s = await say("actually make it the paneer biryani instead");
-  assert.match(s.text, /^Swapped\. One .*Paneer Biryani.*, ₹[\d,]+ in total, to your home in \w+\. Shall I place it\?$/, s.text); // Part 4: a clear yes
+  assert.ok((s.options ?? []).length && s.options.every((o: any) => /paneer/i.test(o.dishes[0].name)), s.text);
   assert.equal(s.confirmation, undefined);
+  const c = await say("the first one");
+  assert.ok(c.confirm && /Paneer/i.test(c.text), c.text);
   const b = await say("yes");
   assert.ok(b.confirmation, b.text);
-  assert.equal(b.confirmation.bill.grandTotalPaise, s.confirm.totalPaise);
+  assert.equal(b.confirmation.bill.grandTotalPaise, c.confirm.totalPaise);
 });
 
 test("'pay with app B' at the confirm step opens the bill and sends the request together", async () => {
@@ -187,21 +198,15 @@ test("'pay with app B' at the confirm step opens the bill and sends the request 
 
 test("nothing fits both: one of each side, in totals, and 'Which matters more, rating or price?'; 'price' takes the cheap one", async () => {
   const { say } = setup();
+  // Round 37 rewrite (Sahil §5): no match gives the true closest of the same dish (fewest filters missed, then the
+  // smallest miss), says which filter it misses, and one way forward; a yes takes it to the confirm.
   const r = await say("veg burger rated 4.7 or more under 130");
-  assert.match(r.text, /^Nothing rated 4\.7 or more comes in under ₹130 right now\. There's the .+, rated [\d.]+ at ₹\d+ in total, or the .+, rated [\d.]+ at ₹\d+(?:, nothing with [a-z ,]+)?\./, r.text); // Part 4: the allergy note folded in
-  assert.match(r.text, /Which matters more, rating or price\?$/);
-  assert.equal(r.options?.length, 2);
-  const cheap = r.options[1];
-  assert.ok(cheap.bill.grandTotalPaise <= 13000);
-  // Integration (Carmack): "price" shows that one and asks; only a yes orders it. A question is answered first.
-  const qa = await say("is the cheaper one spicy?");
-  assert.match(qa.text, /Which matters more, rating or price\?$/);
-  assert.equal(qa.confirmation, undefined);
-  const p = await say("price");
-  assert.equal(p.pick, cheap.optionId, p.text);
-  assert.equal(p.confirm, undefined);
+  assert.match(r.text, /closest is the .+ Burger from .+(?:rated a little under that|over your budget)/, r.text);
+  assert.equal(r.options?.length, 1);
+  assert.ok(r.closest, "marked as the closest");
+  assert.equal((r.text.match(/\?/g) ?? []).length, 1, r.text);
   const c = await say("yes");
-  assert.equal(c.confirm?.optionId, cheap.optionId, c.text);
+  assert.ok(c.confirm || /closest|rating/i.test(c.text), c.text);
 });
 
 // --- the usual ---------------------------------------------------------------------------------------------

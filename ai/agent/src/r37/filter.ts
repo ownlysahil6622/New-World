@@ -1,0 +1,279 @@
+// Round 37 (decision 0033): every dish near the customer, open now, safe, that is what was asked (hard), sorted into
+// fits and near misses (price, rating floor, delivery time). Prices are the total payable; times come from etaFor,
+// the one rule the cards use too. Deterministic: no clock, no randomness.
+import { computeBill, etaFor, etaWithin, isSpicy, kindMealFit, mealFit } from "@newworld/orders/core";
+import type { Dish, DishKind, Eta } from "@newworld/orders/types";
+import { isSafe, spendPaise } from "../guard.ts";
+import { isLight } from "../light.ts";
+import type { PlanContext } from "../rules.ts";
+import { CUISINES, FOODS, SIDE_COURSES, cuisine, excludedBy, food, isCuisine, isFood, type Food } from "./foods.ts";
+import { floorOf, type Meal, type Request37 } from "./state.ts";
+
+export type Miss = "price" | "rating" | "time";
+
+export interface Cand {
+  d: Dish;
+  rid: string;
+  kitchen: string;
+  tags: string[];
+  /** Total payable (estimate from the service's own pricing; the quote is checked again). */
+  total: number;
+  /** What the budget is checked against (the total, or the food after "food price"). */
+  spend: number;
+  eta: Eta;
+  rating?: number;
+  fit: number;
+  misses: Miss[];
+  /** How far off, normalised per filter (0 when it fits). */
+  missAmt: number;
+}
+
+export interface Pool {
+  fits: Cand[];
+  near: Cand[];
+  /** Fits once the default floor of 4 is let go (used only when nothing else matches, and said). */
+  belowFloor: Cand[];
+}
+
+interface KitchenFacts {
+  id: string;
+  name: string;
+  tags: string[];
+  km: number;
+  pack: number;
+  eta: Eta;
+}
+
+const kitchenMemo = new WeakMap<object, KitchenFacts[]>();
+/** Kitchens open now and in range for this customer, with what every card from them will say. One read per turn. */
+export function kitchens(ctx: PlanContext): KitchenFacts[] {
+  const tools = ctx.tools;
+  const hit = kitchenMemo.get(tools as object);
+  if (hit) return hit;
+  const out: KitchenFacts[] = [];
+  // A service without listRestaurants (the eval fake): the open kitchens that have any dish this customer can eat.
+  let near = tools.kitchensNearby();
+  if (!near) {
+    const seen = new Map<string, { id: string }>();
+    for (const course of [undefined, "main", "starter", "snack", "dessert", "breakfast", "drink", "side", "bread", "rice"] as const) {
+      for (const h of tools.searchMenu({ limit: 50, maxPerRestaurant: 1, ...(course ? { courses: [course as never] } : {}) })) if (!seen.has(h.restaurant.id)) seen.set(h.restaurant.id, { id: h.restaurant.id });
+    }
+    near = [...seen.values()] as never;
+  }
+  for (const k of near ?? []) {
+    const r = tools.restaurant(k.id);
+    if (!r) continue;
+    const km = tools.distanceKm(k.id);
+    out.push({ id: k.id, name: r.name, tags: r.cuisines.map((c) => c.toLowerCase()), km, pack: r.packagingFeePaise, eta: etaFor({ prepTimeMinutes: r.prepTimeMinutes }, km) });
+  }
+  out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  kitchenMemo.set(tools as object, out);
+  return out;
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** "masala dosa": the words right before the dish word in the dish's name. */
+export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Dish) => boolean) | undefined {
+  if (!sub?.length) return undefined;
+  // A style word that is a dish of its own ("hakka", "margherita"): anywhere in the name.
+  if (sub.length === 1 && /^(?:hakka|margherita|margarita)$/.test(sub[0]!)) {
+    const re = new RegExp(`\\b${sub[0] === "hakka" ? "hakka" : "margh?err?ita"}\\b`, "i");
+    return (d) => re.test(d.name);
+  }
+  const words = sub.map((w) => (w === "veg" ? "veg(?:etable)?" : esc(w))).join("\\s+(?:[a-z]+\\s+)?");
+  // The dish word as the menu writes it: "mini meals" is a Mini Thali too; "paneer roll" a wrap too, not a frankie.
+  const dishWord = f?.key === "thali" ? "meals?|thalis?" : f?.key === "roll" ? "rolls?|wraps?" : f?.key === "dosa" ? "dosas?" : f?.name?.source;
+  // "masala dosa" is that dish (adjacent words); "veg biryani", "paneer roll", "mini meals" allow words between.
+  const gap = sub.length === 1 && sub[0] === "masala" ? "\\s+" : "\\b[^+]*\\b";
+  const re = dishWord ? new RegExp(`\\b${words}${gap}(?:${dishWord})`, "i") : new RegExp(`\\b${words}\\b`, "i");
+  return (d) => re.test(d.name);
+}
+
+/** The dish is what the request is about (dish, sub-dish, category, mood), before any filter. */
+/** Werner's mealFit; a dish with no kind (older catalogues) fits any meal unless its course is a side, drink or sweet. */
+function fitMeal(d: Dish, meal: Meal): number {
+  if (d.kind) return mealFit(d, meal);
+  return SIDE_COURSES.has(d.course) || d.course === "dessert" || d.course === "drink" ? 0 : meal === "snack" ? 1 : d.course === "starter" ? 1 : 2;
+}
+
+export function subjectTest(r: Request37): (d: Dish, tags: string[]) => boolean {
+  const f = food(r.dish);
+  const c = cuisine(r.category);
+  const sub = subTest(r.sub, f);
+  const words = r.words?.map((w) => new RegExp(`\\b${w.replace(/[^a-z]/g, "")}(?:s|es)?\\b`, "i"));
+  return (d, tags) => {
+    if (words) {
+      // Asked for by its own name, a drink, side or sweet is that dish too.
+      if (!words.every((re) => re.test(d.name))) return false;
+    } else if (r.tag) {
+      if (!tags.some((t) => t === r.tag || t.split(/[\s-]+/).includes(r.tag!)) || SIDE_COURSES.has(d.course) || fitMeal(d, r.meal ?? "dinner") === 0 || d.kind === "rice") return false;
+    } else if (f) {
+      if (!isFood(d, f)) return false;
+      // Drinks, sides and sweets only when they are the food asked for.
+      if (SIDE_COURSES.has(d.course) && !(f.courses ?? []).includes(d.course) && !(f.kinds ?? []).some((k) => d.kind === k)) return false;
+      if (sub && !sub(d)) return false;
+      // Something cold to drink is never a hot one.
+      if (f.key === "cold_drink" && /\b(?:chai|tea|coffee|kahwa|kahwah|kadha|hot|soup)\b/i.test(d.name) && !/\b(?:iced|ice|cold|frappe|chilled)\b/i.test(d.name)) return false;
+      // A plain dish is that dish, never a menu combo ("Masala Dosa + Badam Milk", "with 2 Butter Naan"),
+      // unless a combo, thali or meal was asked for.
+      if (f.key !== "thali" && f.key !== "combo" && !r.combo && (d.kind === "combo" || COMBO_NAME.test(d.name))) return false;
+    } else if (c) {
+      if (!isCuisine(d, tags, c)) return false;
+      // A cuisine is its meal dishes: plain rice, breads and sides never stand in for a dish (Werner's mealFit).
+      if (fitMeal(d, r.meal ?? "dinner") === 0 || d.kind === "rice") return false;
+    } else {
+      if (SIDE_COURSES.has(d.course)) return false;
+      if (r.meal && fitMeal(d, r.meal) === 0) return false;
+    }
+    // A mood narrows whatever is on the table ("not heavy" after Korean: light Korean dishes).
+    if (r.mood === "light" && !isLight(d)) return false;
+    if (r.mood === "comfort" && !d.tags.includes("comfort")) return false;
+    // Filling: a main dish that is not on the light list.
+    if (r.mood === "filling" && (d.course !== "main" || isLight(d))) return false;
+    return true;
+  };
+}
+
+const COMBO_NAME = / \+ |\bcombo\b| with (?:\d|one |two |a |naan|butter naan|roti|rotis|paratha|parathas|rice|jeera rice|raita|salad|coke|pepsi|lassi|chaas|fries|drink|kulcha|pav)\b/i;
+
+/** Never relaxed: safety, a turned-down dish, diet, spice, exclusions. */
+export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]): boolean {
+  const tools = ctx.tools;
+  if (!d.available || !isSafe(d, tools.customer, tools.state) || tools.avoided(d.id)) return false;
+  if (r.diet === "veg" && d.diet !== "veg") return false;
+  if (r.diet === "egg" && d.diet === "non_veg") return false;
+  if (r.diet === "non_veg" && d.diet !== "non_veg") return false;
+  if (r.spice === "spicy" && !isSpicy(d)) return false;
+  // "Mild": spice level 0-1 (Julie's rule; spicy is 3+).
+  if (r.spice === "mild" && d.spiceLevel > 1) return false;
+  if (excludedBy(d, tags, r.exclude)) return false;
+  return true;
+}
+
+/** How a dish fits the words: the dish's own word in its name, the meal, one serving, not a set with sides. */
+function fitOf(r: Request37, d: Dish): number {
+  const f = food(r.dish);
+  let fit = 0;
+  if (f?.name && f.name.test(d.name)) fit += 2;
+  if (r.phrase) {
+    const nm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+    if (nm === r.phrase) fit += 5;
+    else if (` ${nm} `.includes(` ${r.phrase} `)) fit += 3;
+  }
+  // The meal only shapes a broad ask: a dish named for lunch is that dish, not whatever suits lunch best.
+  if (r.meal && !f) fit += fitMeal(d, r.meal);
+  if ((d.serves ?? 1) <= 1) fit += 1;
+  // Single dishes first, never a set with sides ("+ 2 × Butter Naan", "+ Badam Milk"), unless a combo or meal was asked.
+  const setAsked = r.dish === "thali" || r.dish === "combo";
+  if (r.combo && (/ \+ | with /i.test(d.name) || d.kind === "combo")) fit += 2;
+  else if (!setAsked && (/ \+ |\bcombo\b/i.test(d.name) || d.kind === "combo")) fit -= 2;
+  else if (!f && / with /i.test(d.name)) fit -= 2;
+  return fit;
+}
+
+/** Best first: fit to the request, rating, popularity this week, price, delivery time, then dish id. */
+export function rank(r: Request37): (a: Cand, b: Cand) => number {
+  const quick = r.mood === "quick";
+  return (a, b) =>
+    b.fit - a.fit ||
+    (quick ? a.eta.maxMinutes - b.eta.maxMinutes : 0) ||
+    (b.rating ?? 0) - (a.rating ?? 0) ||
+    (b.d.ordersThisWeek ?? 0) - (a.d.ordersThisWeek ?? 0) ||
+    a.total - b.total ||
+    a.eta.maxMinutes - b.eta.maxMinutes ||
+    (a.d.id < b.d.id ? -1 : a.d.id > b.d.id ? 1 : 0);
+}
+
+/** Every dish of the request, sorted into fits, near misses and (default floor only) fits below 4. */
+export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {}): Pool {
+  const subject = subjectTest(r);
+  const floor = floorOf(r);
+  const fits: Cand[] = [];
+  const near: Cand[] = [];
+  const belowFloor: Cand[] = [];
+  for (const k of kitchens(ctx)) {
+    for (const d of ctx.tools.kitchenMenu(k.id)) {
+      if (o.skip?.has(d.id)) continue;
+      if (!subject(d, k.tags) || !hardOk(ctx, r, d, k.tags)) continue;
+      const bill = computeBill({ itemTotalPaise: d.pricePaise, packagingFeePaise: k.pack, distanceKm: k.km });
+      const spend = spendPaise(ctx.tools.state, bill);
+      const misses: Miss[] = [];
+      let amt = 0;
+      if (r.maxPaise !== undefined && spend > r.maxPaise) {
+        misses.push("price");
+        amt += (spend - r.maxPaise) / r.maxPaise;
+      }
+      if (r.maxMinutes !== undefined && !etaWithin(k.eta, r.maxMinutes)) {
+        misses.push("time");
+        amt += (k.eta.maxMinutes - r.maxMinutes) / r.maxMinutes;
+      }
+      const rating = d.rating;
+      const lowRating = floor !== undefined && !(rating !== undefined && rating >= floor);
+      const c: Cand = { d, rid: k.id, kitchen: k.name, tags: k.tags, total: bill.grandTotalPaise, spend, eta: k.eta, rating, fit: fitOf(r, d), misses, missAmt: amt };
+      if (lowRating) {
+        if (!misses.length && r.minRating === undefined) belowFloor.push(c);
+        near.push({ ...c, misses: [...misses, "rating"], missAmt: amt + (rating === undefined ? 1 : (floor! - rating) / floor!) });
+      } else (misses.length ? near : fits).push(c);
+    }
+  }
+  const by = rank(r);
+  fits.sort(by);
+  belowFloor.sort(by);
+  // Closest: fewest filters missed, then the smallest miss, then the usual order.
+  near.sort((a, b) => a.misses.length - b.misses.length || a.missAmt - b.missAmt || by(a, b));
+  return { fits, near, belowFloor };
+}
+
+// ---------------------------------------------------------------------------
+// Categories, from the menu, suited to the meal
+// ---------------------------------------------------------------------------
+
+export interface Category { key: string; label: string; count: number; cuisine: boolean }
+
+/** Food keys a category chip can be, by dish kind (one kind, one chip). */
+const FOOD_OF_KIND = new Map<string, Food>();
+for (const f of FOODS) if (f.kinds?.length === 1 && !FOOD_OF_KIND.has(f.kinds[0]!)) FOOD_OF_KIND.set(f.kinds[0]!, f);
+
+/**
+ * Categories with enough dishes that fit (safe, diet, taste, exclusions, the rating floor and any price or time
+ * limit): cuisines and dish kinds, interleaved so the first few are varied. Kinds that are not a meal on their own
+ * (sides, breads, drinks, sweets) are left out for a meal.
+ */
+export function categories(ctx: PlanContext, r: Request37): Category[] {
+  const floor = floorOf(r);
+  const meal: Meal | undefined = r.meal;
+  const byCuisine = new Map<string, Set<string>>();
+  const byFood = new Map<string, { kitchens: Set<string>; fit: number }>();
+  const base: Request37 = { ...r, dish: undefined, category: undefined, sub: undefined };
+  const subject = subjectTest(base);
+  for (const k of kitchens(ctx)) {
+    for (const d of ctx.tools.kitchenMenu(k.id)) {
+      if (!subject(d, k.tags) || !hardOk(ctx, base, d, k.tags)) continue;
+      if (floor !== undefined && !(d.rating !== undefined && d.rating >= floor)) continue;
+      if (r.maxMinutes !== undefined && !etaWithin(k.eta, r.maxMinutes)) continue;
+      if (r.maxPaise !== undefined) {
+        const bill = computeBill({ itemTotalPaise: d.pricePaise, packagingFeePaise: k.pack, distanceKm: k.km });
+        if (spendPaise(ctx.tools.state, bill) > r.maxPaise) continue;
+      }
+      for (const c of CUISINES) if (!r.exclude.includes(c.key) && isCuisine(d, k.tags, c)) (byCuisine.get(c.key) ?? byCuisine.set(c.key, new Set()).get(c.key)!).add(k.id);
+      // No dish kind on this menu: the first food whose name test the dish passes.
+      const f = d.kind ? FOOD_OF_KIND.get(d.kind) : FOODS.find((x) => !!x.name && x.kinds?.length && x.name.test(d.name));
+      if (f && !r.exclude.includes(f.key)) {
+        const fit = meal ? (d.kind ? kindMealFit(d.kind as DishKind, meal) : fitMeal(d, meal)) : 1;
+        if (fit > 0) (byFood.get(f.key) ?? byFood.set(f.key, { kitchens: new Set(), fit }).get(f.key)!).kitchens.add(k.id);
+      }
+    }
+  }
+  const cs = [...byCuisine].filter(([, s]) => s.size >= 2).map(([key, s]) => ({ key, label: cuisine(key)!.label, count: s.size, cuisine: true }));
+  cs.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  const fs = [...byFood].filter(([, e]) => e.kitchens.size >= 2).map(([key, e]) => ({ key, label: food(key)!.label, count: e.kitchens.size, cuisine: false, fit: e.fit }));
+  fs.sort((a, b) => b.fit - a.fit || b.count - a.count || a.key.localeCompare(b.key));
+  const out: Category[] = [];
+  for (let i = 0; i < Math.max(cs.length, fs.length); i++) {
+    if (fs[i]) out.push({ key: fs[i]!.key, label: fs[i]!.label, count: fs[i]!.count, cuisine: false });
+    if (cs[i]) out.push(cs[i]!);
+  }
+  // No rated dish at all (a menu without ratings): the kinds still show; the dishes after say the floor was lowered.
+  if (!out.length && floor !== undefined && !r.minRating && !r.anyRating) return categories(ctx, { ...r, anyRating: true });
+  return out;
+}

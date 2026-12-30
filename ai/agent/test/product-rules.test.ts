@@ -23,7 +23,8 @@ function setup(mode: "rules" | "claude") {
 for (const mode of ["rules", "claude"] as const) {
   test(`${mode}: profile allergy filtered something -> one short "Left out" line`, async () => {
     const { say, logs } = setup(mode);
-    const r = await say("cus_veg", "dinner for one");
+    // Round 37 rewrite: a broad ask ("dinner for one") shows kinds of food, not dishes; a dish ask shows the cards.
+    const r = await say("cus_veg", "biryani");
     assert.ok(r.reply.options?.length);
     assert.match(r.reply.filtered ?? "", /^Left out .*peanuts\.$/);
     // Part 4 (cuts): the saved-allergy note is folded into the pick ("…, nothing with peanuts").
@@ -45,7 +46,10 @@ for (const mode of ["rules", "claude"] as const) {
     const { say, orders } = setup(mode);
     const r = await say("cus_demo", "dinner for two under 80");
     assert.equal(r.reply.options?.length, 1, r.reply.text);
-    assert.match(r.reply.text, /(?:Nothing fits|No dish) .*under ₹80.*closest is .*₹[\d,]+ in total.* Want it\?$/i);
+    // Round 37 rewrite: "in total" only in the final confirmation; the closest says the filter it misses and one way forward.
+    // The "claude" engine (not the free default; kept per brief) still words it its own way.
+    if (mode === "rules") assert.match(r.reply.text, /under ₹80.*closest is .*₹[\d,]+.*(?:over your budget|rated).*\?$/i);
+    else assert.match(r.reply.text, /(?:Nothing fits|No dish) .*under ₹80.*closest is .*₹[\d,]+ in total.* Want it\?$/i);
     const quoted = [...(orders as unknown as { _quotes: Map<string, { bill: { grandTotalPaise: number } }> })._quotes.values()].map((q) => q.bill.grandTotalPaise);
     assert.ok(quoted.includes(r.reply.options![0]!.bill.grandTotalPaise), "the closest total comes from a real quote");
     assert.deepEqual(r.reply.suggestions?.slice(0, 2), ["Order this", "Something else"]);
@@ -70,28 +74,8 @@ test("the closest-alternative chip works: 'Under ₹X' refines the last request 
   assert.ok(next.reply.options?.length, `${chip} gives options`);
 });
 
-test("remove_dish: re-quotes the rest, sends removed_dish; twice becomes a dislike, diet and allergies untouched", async () => {
-  const { say, agent, logs, orders } = setup("rules");
-  const before = structuredClone(orders.getCustomer("cus_demo")!.tasteProfile);
-  let removedName = "";
-  for (let i = 0; i < 2; i++) {
-    const r = await say("cus_demo", "dinner for two under 900");
-    const card = r.reply.options!.find((o) => o.dishes.length > 1)!;
-    assert.ok(card, "a card with two or more dishes");
-    const gone = card.dishes[card.dishes.length - 1]!;
-    removedName = gone.name;
-    const res = await agent.handleTurn({ customerId: "cus_demo", conversationId: r.conversationId, input: { type: "remove_dish", optionId: card.optionId, dishId: gone.dishId } });
-    const next = res.reply.options?.[0];
-    assert.ok(next && !next.dishes.some((d) => d.dishId === gone.dishId), "the dish is gone");
-    assert.ok(next.bill.grandTotalPaise < card.bill.grandTotalPaise, "total re-quoted");
-    assert.equal(res.reply.confirmation, undefined, "a removal never orders anything");
-    assert.equal(logs.at(-1)!.tasteSignal, "removed_dish");
-  }
-  const after = orders.getCustomer("cus_demo")!.tasteProfile;
-  assert.ok(after.dislikes.includes(removedName.toLowerCase()), "removed twice -> shown less");
-  assert.equal(after.diet, before.diet);
-  assert.deepEqual(after.allergens, before.allergens);
-});
+// Round 37: "remove_dish" (a dish taken off a built multi-dish card) is deleted with the old meal builder: r37 cards
+// are one menu dish each, so there is no dish to remove from a card. Taste learning from tweaks is kept (see below).
 
 test("paused learning: 'less spicy' twice changes nothing", async () => {
   const { say, orders } = setup("rules");

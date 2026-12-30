@@ -1,0 +1,84 @@
+// Round 37 (decision 0033): the one order state. A message changes only what it mentions.
+import type { ConversationState } from "../guard.ts";
+
+export type Meal = "breakfast" | "lunch" | "dinner" | "snack";
+export type View = "categories" | "dishes" | "none";
+
+export interface Request37 {
+  meal?: Meal;
+  /** A cuisine key ("north_indian") chosen as the category. */
+  category?: string;
+  /** A food key ("thali", "dosa", "paneer"). */
+  dish?: string;
+  /** Words that narrow the dish ("masala" in "masala dosa"); the dish name must say them. */
+  sub?: string[];
+  /** The customer's own dish words, for ranking a dish of that name first ("butter chicken"). */
+  phrase?: string;
+  /** A combo was asked for ("paneer curry with naan"): menu combos of the dish may show. */
+  combo?: boolean;
+  /** Dish-name words for a dish the food list doesn't know ("soya chaap"): every card's name says them. */
+  words?: string[];
+  /** A kitchen cuisine tag the food list doesn't know ("korean"). */
+  tag?: string;
+  /** A mood with no dish: light, comfort, quick, any meal dish. */
+  mood?: "light" | "comfort" | "quick" | "surprise" | "filling";
+  /** The most the customer pays, in paise (the total payable unless they said "food price"). */
+  maxPaise?: number;
+  /** A rating floor the customer said. Undefined: the default floor of 4. */
+  minRating?: number;
+  /** "any rating": no floor. */
+  anyRating?: boolean;
+  maxMinutes?: number;
+  diet?: "veg" | "non_veg" | "egg";
+  spice?: "spicy" | "mild";
+  /** Food and cuisine keys ruled out. Kept until start over or asked for again. */
+  exclude: string[];
+}
+
+export interface State37 {
+  req: Request37;
+  /** A diet the profile does not allow was asked ("non-veg" from a veg profile): the turn asked, and what is allowed. */
+  dietAsk?: { turn: number; diet: "veg" | "egg" };
+  /** The two cards said aloud on the last dish turn (a bare yes asks "which one" with these). */
+  aloud?: string[];
+  view: View;
+  /** Category labels shown since the last broad request. */
+  shownCats: string[];
+  /** Dish ids shown for the current request ("more" never repeats them). */
+  shownDishes: string[];
+  /** The cards on screen, in order. */
+  screen: string[];
+  /** The card a plain yes takes (the first one said aloud). */
+  offer?: { optionId: string; turn: number };
+  /** Closest cards offered for this request, so a correction offers the next one. */
+  closestShown: string[];
+  /** The request as it was before the last filter change ("I asked for a thali" restores the dish from here). */
+  lastDish?: string;
+  lastReply?: string;
+  /** How many unclear lines in a row. */
+  unclear: number;
+  /** Turn counter for wording (deterministic). */
+  turn: number;
+  /** The last intent read (debug view). */
+  lastIntent?: string;
+}
+
+export function emptyRequest(): Request37 {
+  return { exclude: [] };
+}
+
+export function state37(s: ConversationState): State37 {
+  const c = s as ConversationState & { r37?: State37 };
+  c.r37 ??= { req: emptyRequest(), view: "none", shownCats: [], shownDishes: [], screen: [], closestShown: [], unclear: 0, turn: 0 };
+  return c.r37;
+}
+
+/** The rating floor in force: what the customer said, else 4; none after "any rating". */
+export function floorOf(r: Request37): number | undefined {
+  if (r.anyRating) return undefined;
+  return r.minRating ?? 4;
+}
+
+export function hasFilters(r: Request37): boolean {
+  return r.maxPaise !== undefined || r.minRating !== undefined || r.maxMinutes !== undefined || !!r.anyRating;
+}
