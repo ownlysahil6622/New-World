@@ -88,7 +88,11 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
   // "masala dosa" is that dish (adjacent words); "veg biryani", "paneer roll", "mini meals" allow words between.
   const gap = sub.length === 1 && sub[0] === "masala" ? "\\s+" : "\\b[^+]*\\b";
   const re = dishWord ? new RegExp(`\\b${words}${gap}(?:${dishWord})`, "i") : new RegExp(`\\b${words}\\b`, "i");
-  return (d) => re.test(d.name);
+  if (sub.length === 1) return (d) => re.test(d.name);
+  // Two or more words: every word before the dish word, in any order ("andhra paneer biryani" is "Andhra Paneer
+  // Biryani" whichever order the words were read in).
+  const each = sub.map((w) => new RegExp(`\\b${w === "veg" ? "veg(?:etable)?" : esc(w)}\\b[^+]*${dishWord ? `(?:${dishWord})` : ""}`, "i"));
+  return (d) => re.test(d.name) || each.every((x) => x.test(d.name));
 }
 
 /** The dish is what the request is about (dish, sub-dish, category, mood), before any filter. */
@@ -159,6 +163,7 @@ export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]):
   if (r.spice === "spicy" && !isSpicy(d)) return false;
   // "Mild": spice level 0-1 (Julie's rule; spicy is 3+).
   if (r.spice === "mild" && d.spiceLevel > 1) return false;
+  if (r.maxSpice !== undefined && d.spiceLevel > r.maxSpice) return false;
   if (excludedBy(d, tags, r.exclude)) return false;
   return true;
 }
@@ -172,6 +177,8 @@ function fitOf(r: Request37, d: Dish): number {
   // Thali is the exception: the menu files many sets as "thali" ("Veg Thakali Set for One"); one called a thali or
   // meals is the closer fit.
   if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
+  // "Classic wala": the plain version of the same dish first.
+  if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 1;
   if (r.phrase) {
     const nm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     if (nm === r.phrase) fit += 5;

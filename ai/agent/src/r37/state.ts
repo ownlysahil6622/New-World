@@ -34,6 +34,10 @@ export interface Request37 {
   /** "vrat": fasting food (Navratri, upvas), applied like veg: proper vrat dishes, or Jain and grain-free. */
   diet?: "veg" | "non_veg" | "egg" | "vrat";
   spice?: "spicy" | "mild";
+  /** "Spicy wala nahi", "the less spicy one": no hotter than this (0-4), set from the card said aloud. */
+  maxSpice?: number;
+  /** "Classic wala", "the plain one": the plain version of the same dish ranks first. */
+  prefer?: boolean;
   /** A kitchen named ("burger from Smash & Bun", "from there"): only its dishes. */
   kitchen?: { id: string; name: string };
   /** "the cheapest burger": the lowest total first among the dishes that fit. */

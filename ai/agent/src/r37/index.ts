@@ -149,7 +149,11 @@ function applyFilters(r: Request37, m: Read37): void {
   if (m.clear.includes("price")) r.maxPaise = r.minPaise = undefined;
   if (m.clear.includes("time")) r.maxMinutes = undefined;
   if (m.diet) r.diet = m.diet;
-  if (m.spice) r.spice = m.spice;
+  if (m.spice) {
+    r.spice = m.spice;
+    r.maxSpice = undefined;
+  }
+  if (m.prefer) r.prefer = true;
   for (const x of m.exclude) if (!r.exclude.includes(x)) r.exclude.push(x);
 }
 
@@ -539,6 +543,30 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   }
   const hi = m.hi;
   const r = st.req;
+  // "Spicy wala nahi", "the less spicy one": no hotter than one step under the card said aloud, the same dish kept. When
+  // no version of the dish is that mild, the mildest there is, said plainly.
+  let milderNote: Line | undefined;
+  if (m.milder && st.view === "dishes" && r.dish) {
+    const cards = (ctx.tools.state.lastCards ?? []) as OptionCard[];
+    const leadId = st.offer?.optionId ?? st.aloud?.[0] ?? st.screen[0];
+    const lead = cards.find((c) => c.optionId === leadId) ?? cards.find((c) => st.screen.includes(c.optionId));
+    const base = lead ? ctx.tools.dish(lead.dishes[0]?.dishId ?? "")?.spiceLevel : undefined;
+    if (base !== undefined) {
+      r.spice = undefined;
+      r.maxSpice = Math.max(0, base - 1);
+      if (!search(ctx, r).fits.length) {
+        const all = search(ctx, { ...r, maxSpice: undefined }).fits.map((c) => c.d.spiceLevel);
+        const low = all.length ? Math.min(...all) : undefined;
+        if (low !== undefined) {
+          const kind = pluralOf(r.dish);
+          r.maxSpice = low;
+          const t = hi ? `Isse kam teekha koi ${kind} nahi hai; sabse kam teekhe yeh hain, ${low} of 4.` : `No ${kind} here are milder than that; these are the mildest, ${low} of 4.`;
+          milderNote = { text: t, spoken: t };
+        } else r.maxSpice = undefined;
+      }
+      if (m.intent === "unclear") m.intent = "filter";
+    }
+  }
   // A diet the profile doesn't allow: said plainly with one question, never other dishes swapped in unasked. A yes shows
   // the ones the profile allows, with the rest of the request kept.
   if (vegNote && ["browse", "find", "filter", "refine"].includes(m.intent)) {
@@ -746,6 +774,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
           // Keep the words that name a dish of this kind on the menu; drop only the ones that don't.
           const kept = q.sub.filter((w) => any(search(ctx, { ...q, sub: [w] })));
           if (kept.length && kept.length < q.sub.length && any(search(ctx, { ...q, sub: kept }))) q.sub = kept;
+          // Every word finds something alone but not together: the first (the ingredient or the style said first).
+          else if (kept.length) q.sub = [kept[0]!];
           else if (any(search(ctx, { ...q, sub: undefined }))) q.sub = undefined;
         }
       }
@@ -761,7 +791,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       }
       q.category = undefined;
       q.mood = undefined;
-      if (m.intent === "find" && !sameDish) q.cheapest = undefined;
+      if (m.intent === "find" && !sameDish) q.cheapest = q.maxSpice = q.prefer = undefined;
       if (m.intent === "find" && !sameDish && !keepKitchen) q.kitchen = undefined;
       applyFilters(q, m);
       st.closestShown = m.intent === "correct" ? st.closestShown : [];
@@ -878,6 +908,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     const pre = fresh ? (hi ? `Theek hai, no ${w}.` : `No ${w}, noted.`) : hi ? `Abhi bhi no ${w}.` : `Still no ${w}.`;
     reply = { ...reply, text: `${pre} ${reply.text}`, spoken: `${pre} ${reply.spoken ?? reply.text}` };
   }
+  // The heat cap said first when no version was milder than the one on screen.
+  if (milderNote && reply.options?.length) reply = { ...reply, text: `${milderNote.text} ${reply.text}`, spoken: `${milderNote.spoken} ${reply.spoken ?? reply.text}` };
   // Never the same reply twice in a row: the next wording.
   if (reply.text === st.lastReply) {
     st.turn++;

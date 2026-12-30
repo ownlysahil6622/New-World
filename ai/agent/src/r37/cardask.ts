@@ -192,3 +192,83 @@ export function addOnCard37(tools: GuardedTools, what: string, qty: number, scre
   }
   return undefined;
 }
+
+const QTY_WORD: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5 };
+/**
+ * "4 non-veg burgers for us", "get me 3 masala dosas", "do chicken biryani": how many of the one dish asked, 2 to 10.
+ * Never people ("for 2", "2 log"), money, minutes or ratings.
+ */
+export function qtyAsk37(raw: string): number | undefined {
+  const t = raw.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const m = /^(?:(?:ok|okay|so|hi|hey|please|i want|i d like|i would like|get me|get us|order|give me|send|send me|we want|we ll have|i ll have|bhejo|mangwa do|chahiye)\s+)*(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|do|teen|chaar|char|paanch|panch)\s+(?!log\b|logon\b|people\b|persons?\b|min\w*\b|rs\b|rupees?\b|stars?\b|plus\b|baje\b|pm\b|am\b|ke\b|se\b|or\b|of us\b)([a-z]+)/.exec(t);
+  if (!m) return undefined;
+  const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : QTY_WORD[m[1]!];
+  // "do" is also English ("do you have…"): only a count when a food word follows it as a plain noun.
+  if (m[1] === "do" && /^(?:you|u|we|i|they|not|it|this|that)$/.test(m[2]!)) return undefined;
+  return n && n >= 2 && n <= 10 ? n : undefined;
+}
+
+/** The lead card again at that many of its dish: one card, its own quote. */
+export function qtyCard37(tools: GuardedTools, card: OptionCard, qty: number, hi = false): { card: OptionCard; text: string } | undefined {
+  const main = card.dishes[0];
+  if (!main) return undefined;
+  try {
+    const lines = card.dishes.map((x, i) => ({ dishId: x.dishId, qty: i === 0 ? qty : x.qty }));
+    const q = tools.quote(tools.buildCart(card.restaurant.id, lines).id);
+    const nm = main.name.replace(/\s*\([^)]*\)\s*$/, "");
+    const out = tools.hydrateOption(q.id, `${qty} × ${nm}`, "");
+    const kn = card.restaurant.name.replace(/\.$/, "");
+    const total = RS(out.bill.grandTotalPaise);
+    return { card: out, text: hi ? `${qty} ${nm}, ${kn} se, sab milake ${total}. Mangwa doon?` : `${qty} × ${nm} from ${kn}, ${total} together. Shall I get them?` };
+  } catch {
+    return undefined;
+  }
+}
+
+const SMALL = /\b(?:half|small|mini|quarter|single|regular|7 inch|personal)\b/i;
+const LARGE = /\b(?:full|large|family|jumbo|double|12 inch|10 inch|big)\b/i;
+const baseName = (n: string) => n.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\b(?:half|full|small|mini|large|regular|quarter|family|jumbo|single|double|personal)\b/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * "Half portion is enough", "bada wala": the same dish from the same kitchen in that size, when its menu has one (one
+ * card, offered). When it doesn't, said honestly, with the size on screen and its price. Never another dish.
+ */
+export function sizeAsk37(tools: GuardedTools, kind: "small" | "large", screen: OptionCard[], leadId?: string, hi = false): { card?: OptionCard; text: string; optionId: string } | undefined {
+  const lead = screen.find((c) => c.optionId === leadId) ?? screen[0];
+  const d = lead ? tools.dish(lead.dishes[0]?.dishId ?? "") : undefined;
+  if (!lead || !d) return undefined;
+  const want = kind === "small" ? SMALL : LARGE;
+  const base = baseName(d.name);
+  const nm = d.name.replace(/\s*\([^)]*\)\s*$/, "");
+  const kn = lead.restaurant.name.replace(/\.$/, "");
+  const word = kind === "small" ? (hi ? "half ya chhota" : "half or small") : hi ? "bada" : "larger";
+  const sameBase = tools
+    .kitchenMenu(lead.restaurant.id)
+    .filter((x) => x.id !== d.id && x.available && isSafe(x, tools.customer, tools.state) && baseName(x.name) === base);
+  // A truly smaller (half, mini) or larger (full, family) version first; "Regular" counts as small only when nothing is.
+  const strict = kind === "small" ? /\b(?:half|small|mini|quarter)\b/i : LARGE;
+  const strictHit = sameBase.filter((x) => strict.test(x.name) && (kind === "small" ? x.pricePaise < d.pricePaise : x.pricePaise > d.pricePaise));
+  if (strictHit.length) {
+    const hit = strictHit.sort((a, b) => (kind === "small" ? a.pricePaise - b.pricePaise : b.pricePaise - a.pricePaise))[0]!;
+    try {
+      const q = tools.quote(tools.buildCart(lead.restaurant.id, [{ dishId: hit.id, qty: lead.dishes[0]!.qty }]).id);
+      const card = tools.hydrateOption(q.id, hit.name, "");
+      // Under the floor of 4: said, never shown silently.
+      const low = (hit.rating ?? 4) < 4 ? (hi ? `, rating ${hit.rating}` : `, rated ${hit.rating}`) : "";
+      const text = hi ? `${hit.name}, ${kn} se${low}, ${RS(card.bill.grandTotalPaise)}. Yeh mangwa doon?` : `The ${hit.name} from ${kn}${low}, is ${RS(card.bill.grandTotalPaise)} in all. Shall I get it?`;
+      return { card, text, optionId: card.optionId };
+    } catch {
+      return undefined;
+    }
+  }
+  if (want.test(d.name) && sameBase.some((x) => (kind === "small" ? x.pricePaise > d.pricePaise : x.pricePaise < d.pricePaise))) {
+    const text = hi ? `${nm} pehle se ${word} size mein hai, ${RS(lead.bill.grandTotalPaise)}. Yahi mangwa doon?` : `That's already the ${kind === "small" ? "smaller" : "larger"} size: the ${d.name} from ${kn}, ${RS(lead.bill.grandTotalPaise)}. Shall I get it?`;
+    return { text, optionId: lead.optionId };
+  }
+  {
+    const text = hi
+      ? `${kn} ka ${nm} menu pe ${word} portion mein nahi aata; ${kind === "small" ? "poora" : "yeh wala"} ${RS(lead.bill.grandTotalPaise)} ka hai. Wahi chalega, ya kuch aur?`
+      : `The ${nm} from ${kn} doesn't come in a ${word} portion on the menu. ${kind === "small" ? "The full one" : "The one on screen"} is ${RS(lead.bill.grandTotalPaise)}. Want it, or something else?`;
+    return { text, optionId: lead.optionId };
+  }
+}

@@ -35,12 +35,12 @@ const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 /** "What do you mean by milder?", "milder matlab?": a heat word asked about. */
 const HEAT_MEAN = /\b(?:what (?:do|does) (?:you|it|that) mean by|what(?:'s| is) (?:meant by )?|meaning of|matlab)\b.*\b(?:milder|mild|spicier|spicy|hot|teekha)\b|\b(?:milder|spicier|teekha)\b.*\b(?:matlab|meaning|means)\b/i;
 const SHOW_AGAIN = /^\s*(?:(?:can|could) you |please |pls )?(?:show|dikhao|dikha do)(?: (?:me|it|them|those|it to me|them to me))?(?: (?:the|that) [a-z' ]+)?(?: again| please| pls)?\s*[?.!]*\s*$/i;
-import { addOnCard37, describe37 } from "./r37/cardask.ts";
+import { addOnCard37, describe37, qtyAsk37, qtyCard37, sizeAsk37 } from "./r37/cardask.ts";
 import { addOnOf } from "./edit.ts";
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
 import { isThinking, upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
-import { isAffirm, s24, vetoYes, endTurn } from "./state.ts";
+import { isAffirm, s24, vetoYes, endTurn, variantAsk } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, availableTweaks, firstPicksReply, firstPlate, hasOrdered, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 import { understand } from "./language/understand.ts";
 import { bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
@@ -914,6 +914,24 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           }
         }
       }
+      // "Half portion is enough", "bada wala": the same dish in that size from the same kitchen, or said honestly.
+      if (!done && !m31().stage && !vs.bill && screenBefore.length) {
+        const va = variantAsk(said);
+        if (va && va.kind !== "plain") {
+          const s37v = state37(state);
+          const got = sizeAsk37(tools, va.kind, screenBefore, s37v.offer?.optionId ?? s37v.aloud?.[0] ?? s37v.screen[0], lang().lang === "hi" || readMessage(said).hi);
+          if (got) {
+            if (got.card) {
+              state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), got.card];
+              s37v.screen = [got.card.optionId];
+            }
+            s37v.aloud = [got.optionId];
+            s37v.offer = { optionId: got.optionId, turn: turnNo };
+            done = { text: got.text, spoken: got.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), ...(got.card ? { options: [got.card], pick: got.card.optionId } : { highlight: got.optionId }), suggestions: ["Yes", "Something else"] };
+            intent = "size";
+          }
+        }
+      }
       // An add-on with dishes on screen ("aur ek gulab jamun bhi"): the main dish stays, the add-on joins it, offered.
       if (!done && !orderBase && !m31().stage && !vs.bill && screenBefore.length) {
         const ad = addOnOf(said);
@@ -1040,7 +1058,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         // "Tell me about it", "teekha hai kya?", "how many people does it serve?": one card described from the menu.
         // The menu-fact answer (questionReply, with its structured answer) goes first; describe37 when it has none.
         const qa = done || cmp ? undefined : questionReply({ ...ctx, now: now() }, said, focus);
-        if (!done && !cmp && !qa?.answer) cmp = describe37(tools, said, screenNow(), inp.focus?.optionId ?? itId);
+        if (!done && !cmp && !qa?.answer) cmp = describe37(tools, said, screenNow(), inp.focus?.optionId ?? byPos?.optionId ?? ordinalCard(said, screenNow())?.optionId ?? itId);
         const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), highlight: cmp.optionId, suggestions: ["Order this", "Something else"] } : qa;
         if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
         if (a) {
@@ -1117,6 +1135,20 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const t = allergyNews.length && onlyAllergy ? again37(ctx, allergyNews, { now: now() }) : turn37(ctx, said37, { now: now() });
         done = t.reply;
         intent = allergyNews.length ? "allergy" : t.intent;
+        // "4 non-veg burgers for us": the lead dish at that count, one card on one bill, offered.
+        const qn = t.intent === "find" && done.options?.length ? qtyAsk37(said37) : undefined;
+        if (qn) {
+          const s37q = state37(state);
+          const leadQ = done.options!.find((c) => c.optionId === done!.pick) ?? done.options![0]!;
+          const got = qtyCard37(tools, leadQ, qn, lang().lang === "hi" || readMessage(said37).hi);
+          if (got) {
+            s37q.screen = [got.card.optionId];
+            s37q.aloud = [got.card.optionId];
+            s37q.offer = { optionId: got.card.optionId, turn: turnNo };
+            done = { text: got.text, spoken: got.text.replace(/₹(\d[\d,]*)/g, "$1 rupees").replace(/ × /g, " "), options: [got.card], pick: got.card.optionId, suggestions: ["Yes", "Show me more"] };
+            intent = "find";
+          }
+        }
         // "Tell me about the paneer biryani" with nothing on screen: the search, then the lead card described.
         if (/^\s*(?:(?:ok|so|can you)\s+)?(?:tell me (?:more )?about|describe|details? (?:of|about))\b/i.test(said) && done.options?.length) {
           const dsc = describe37(tools, `tell me about it`, done.options, done.options[0]!.optionId);

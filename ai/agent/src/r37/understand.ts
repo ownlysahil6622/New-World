@@ -30,6 +30,10 @@ export interface Read37 {
   /** "more than 250", "250 se upar": a price floor. */
   minPaise?: number;
   /** "the cheapest burger", "sabse sasta": the lowest total first. */
+  /** "Spicy wala nahi", "not the hot one", "the less spicy one": milder than the card said aloud. */
+  milder?: boolean;
+  /** "Classic wala", "the plain one", "normal wala": the plain version of the dish. */
+  prefer?: boolean;
   cheapest?: boolean;
   /** "food price under 150": the budget is the food only. */
   foodPrice?: boolean;
@@ -229,8 +233,13 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
   else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b/.test(t)) out.diet = "veg";
-  if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
-  else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|dog)|piping hot|served hot)\b/.test(t)) out.spice = "spicy";
+  // Relative: milder than the one on screen ("spicy wala nahi", "not the hot one", "the less spicy one", "milder").
+  if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
+  else if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
+  if (/\b(?:classic|plain|regular|original|normal|simple|sada|saada)\s+(?:wala|wali|vala|one|version)\b|\bthe (?:plain|classic|normal|regular|original) one\b/.test(t)) out.prefer = true;
+  if (out.milder) {
+    // nothing more: the relative ask wins over any heat word inside it
+  } else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|dog)|piping hot|served hot)\b/.test(t)) out.spice = "spicy";
 
   // Allergies said in chat: the safety reader (language/understand) is asked by the caller; here only the word list.
   // Exclusions first, so the foods inside them are never read as the request.
@@ -271,12 +280,13 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
 
   if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti|very cheap|super cheap|really cheap|bahut sasta|ekdum sasta)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
   const hasFilter = out.maxPaise !== undefined || out.minPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
-  const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest;
+  const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest || !!out.milder || !!out.prefer;
   const hasFood = out.foods.length > 0;
 
   // Picks: "order the first one", "the second", "pehla wala".
   for (const [re, n] of ORDINAL) {
-    if (re.test(t) && (SELECT_WORD.test(t)) && o.onScreen > 0 && !hasFood) {
+    // "Tell me about the first one" is a question about that card, never an order.
+    if (re.test(t) && (SELECT_WORD.test(t)) && o.onScreen > 0 && !hasFood && !/\b(?:tell me|describe|details?|what(?:s| is) in|more about|kya hai|is it|how spicy|how many)\b/.test(t)) {
       out.pick = n;
       out.intent = "select";
       return out;
