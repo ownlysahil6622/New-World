@@ -95,6 +95,13 @@ export function compare37(tools: GuardedTools, raw: string, screen: OptionCard[]
     const c = pickBy((c) => -(dish(c)?.spiceLevel ?? -1));
     return { text: `${cap(nameOf(c))} is the spiciest here.`, optionId: c.optionId };
   }
+  if (/\b(?:suggest|recommend|should i (?:get|order|have)|would you (?:get|pick|choose)|you pick)\b/.test(t)) {
+    // The lead card is the ranked best fit: said with its own facts.
+    const c = screen[0]!;
+    const d = dish(c);
+    const facts = [d?.rating !== undefined ? `rated ${d.rating}` : "", d?.ordersThisWeek ? `${d.ordersThisWeek} orders this week` : "", RS(c.bill.grandTotalPaise)].filter(Boolean).join(", ");
+    return { text: `I'd go with ${nameOf(c)}: ${facts}. Shall I get it?`, optionId: c.optionId };
+  }
   if (/\b(?:rated|rating|best|top|popular)\b/.test(t)) {
     const c = pickBy((c) => -(dish(c)?.rating ?? 0));
     const r = dish(c)?.rating;

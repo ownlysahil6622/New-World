@@ -126,6 +126,7 @@ function subjectWords(r: Request37): string {
 
 /** Apply the filters a message mentions; everything else stays. */
 function applyFilters(r: Request37, m: Read37): void {
+  if (m.cheapest) r.cheapest = true;
   if (m.maxPaise !== undefined) r.maxPaise = m.maxPaise;
   if (m.minRating !== undefined) {
     r.minRating = m.minRating;
@@ -594,6 +595,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       }
       q.category = undefined;
       q.mood = undefined;
+      if (m.intent === "find" && !sameDish) q.cheapest = undefined;
       applyFilters(q, m);
       st.closestShown = m.intent === "correct" ? st.closestShown : [];
       const name = (m.sub?.length ? `${m.sub.join(" ")} ${pluralOf(key)}` : pluralOf(key));

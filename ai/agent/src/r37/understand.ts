@@ -27,6 +27,8 @@ export interface Read37 {
   spice?: Request37["spice"];
   exclude: string[];
   allergens: Allergen[];
+  /** "the cheapest burger", "sabse sasta": the lowest total first. */
+  cheapest?: boolean;
   /** "food price under 150": the budget is the food only. */
   foodPrice?: boolean;
   /** "show me 5 more": how many (capped by the caller). */
@@ -251,8 +253,9 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\bsurprise me\b/.test(t)) out.mood = "surprise";
   out.open = /\b(?:something|anything|kuch|koi)\b/.test(t);
 
+  if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
   const hasFilter = out.maxPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
-  const hasTaste = !!out.diet || !!out.spice || !!out.mood;
+  const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest;
   const hasFood = out.foods.length > 0;
 
   // Picks: "order the first one", "the second", "pehla wala".
@@ -263,7 +266,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
       return out;
     }
   }
-  if (o.onScreen > 0 && !hasFood && /^\s*(?:(?:ok|okay|yes|haan)\s+)?(?:(?:i ?ll )?(?:order|take|get) (?:that|this|it)(?: one)?|that one|this one|(?:yes |haan )?(?:this|that) one please)\s*(?:please)?\s*$/.test(t)) {
+  if (o.onScreen > 0 && !hasFood && /^\s*(?:(?:ok|okay|yes|haan|ugh|fine|whatever|alright|chalo|just|then|so)\s+)*(?:(?:i ?ll )?(?:order|take|get) (?:that|this|it|the top)(?: one)?|(?:the )?top one|that one|this one|(?:yes |haan )?(?:this|that) one please)\s*(?:please|then|i guess)?\s*$/.test(t)) {
     out.pick = 1;
     out.intent = "select";
     return out;

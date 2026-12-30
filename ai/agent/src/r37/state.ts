@@ -32,6 +32,8 @@ export interface Request37 {
   /** "vrat": fasting food (Navratri, upvas), applied like veg: proper vrat dishes, or Jain and grain-free. */
   diet?: "veg" | "non_veg" | "egg" | "vrat";
   spice?: "spicy" | "mild";
+  /** "the cheapest burger": the lowest total first among the dishes that fit. */
+  cheapest?: boolean;
   /** "Something new I haven't tried": dishes from the order history are left out. */
   notTried?: boolean;
   /** Food and cuisine keys ruled out. Kept until start over or asked for again. */

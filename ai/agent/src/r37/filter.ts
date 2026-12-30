@@ -192,6 +192,7 @@ function fitOf(r: Request37, d: Dish): number {
 export function rank(r: Request37): (a: Cand, b: Cand) => number {
   const quick = r.mood === "quick";
   return (a, b) =>
+    (r.cheapest ? a.total - b.total : 0) ||
     b.fit - a.fit ||
     (quick ? a.eta.maxMinutes - b.eta.maxMinutes : 0) ||
     (b.rating ?? 0) - (a.rating ?? 0) ||
