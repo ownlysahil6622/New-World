@@ -45,7 +45,8 @@ export const FOODS: Food[] = [
   F("noodles", "noodl?e?l?s?|noodels|chow ?mein|hakka", { kinds: ["noodles"], name: N("noodles?|chow ?mein|hakka"), en: "noodles", plural: "noodles", label: "Noodles" }),
   F("momos", "momos?", { kinds: ["momos"], name: N("momos?"), en: "momos", plural: "momos", label: "Momos" }),
   F("dumpling", "dumplings?", { kinds: ["dumpling"], name: N("dumplings?"), en: "dumpling", label: "Dumplings" }),
-  F("pasta", "pastaa?|penne|spaghetti|fusilli|macaroni", { kinds: ["pasta"], name: N("pasta|penne|spaghetti|fusilli|macaroni"), en: "pasta", plural: "pasta", label: "Pasta" }),
+  // Ravioli and mac count as pasta (Steve).
+  F("pasta", "pastaa?|penne|spaghetti|fusilli|macaroni|ravioli|mac and cheese|mac n cheese|mac", { kinds: ["pasta"], name: N("pasta|penne|spaghetti|fusilli|macaroni|ravioli|mac"), en: "pasta", plural: "pasta", label: "Pasta" }),
   F("sandwich", "sandwi?t?ch(?:es)?", { kinds: ["sandwich"], name: N("sandwich(?:es)?"), en: "sandwich", plural: "sandwiches", label: "Sandwiches" }),
   F("kebab", "kebabs?|kababs?|kabab|seekh", { kinds: ["kebab"], name: N("kebabs?|kababs?|seekh"), en: "kebab", label: "Kebabs" }),
   F("roll", "rolls?|wraps?|kathi rolls?|frankies?", { kinds: ["roll"], name: N("rolls?|wraps?|kathi|frankies?"), en: "roll", label: "Rolls" }),

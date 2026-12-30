@@ -123,6 +123,11 @@ function subjectTest0(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tag
       // A set that comes with the dish ("Chilli Baby Corn Gravy with Veg Fried Rice Combo") is a match only as a combo.
       const comboOf = !!o.combos && !!f.name && (d.kind === "combo" || d.course === "combo" || COMBO_NAME.test(d.name)) && f.name.test(d.name);
       if (!isFood(d, f) && !comboOf) return false;
+      // The asked dish is the main part of the name, before any "with", "+" or "combo" (Steve): on a plain-dish ask,
+      // "…Gravy with Veg Fried Rice Combo" is an added side, never fried rice.
+      if (f.name && f.key !== "thali" && f.key !== "combo" && !r.combo && !o.combos && f.name.test(d.name) && !f.name.test(mainPart(d.name)) && !(d.kind && (f.kinds ?? []).includes(d.kind) && !/ with | \+ |\bcombo\b/i.test(d.name))) return false;
+      // Not every roll is a roll (Julie's bench): rice paper, spring, sushi, swiss and cinnamon rolls are other dishes.
+      if (f.key === "roll" && /\b(?:rice paper|spring|summer|sushi|swiss|cinnamon|maki|california|bread) rolls?\b/i.test(d.name)) return false;
       // Drinks, sides and sweets only when they are the food asked for.
       if (SIDE_COURSES.has(d.course) && !(f.courses ?? []).includes(d.course) && !(f.kinds ?? []).some((k) => d.kind === k)) return false;
       if (sub && !sub(d)) return false;
@@ -152,6 +157,11 @@ function subjectTest0(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tag
     if (r.mood === "filling" && (d.course !== "main" || isLight(d))) return false;
     return true;
   };
+}
+
+/** The main part of a dish name: before any "with", "+" or "combo". */
+export function mainPart(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").split(/ with | \+ |\bcombo\b/i)[0]!.trim();
 }
 
 const COMBO_NAME = / \+ |\bcombo\b| with (?:\d|one |two |a |naan|butter naan|roti|rotis|paratha|parathas|rice|jeera rice|raita|salad|coke|pepsi|lassi|chaas|fries|drink|kulcha|pav)\b/i;
@@ -202,7 +212,7 @@ function fitOf(r: Request37, d: Dish): number {
   if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
   // Of the same kind, the one called what was asked fits better (Steve's ruling): "noodles" leads with a dish named
   // noodles, "kebab" with a kebab; then rating, popularity, price and time.
-  else if (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(d.name)) fit += 1;
+  else if (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(mainPart(d.name))) fit += 1;
   // "Classic wala": the plain version of the same dish first.
   if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 2;
   // The plain version is the dish by its own name, nothing before it ("Masala Dosa", not "Ghee Roast Mushroom Masala Dosa").

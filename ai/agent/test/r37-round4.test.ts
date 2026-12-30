@@ -76,7 +76,16 @@ test("SF5 (Steve): a new restriction that drops the open bill names the dish and
     assert.match(r.text, re, r.text);
     assert.ok(!r.act && !r.confirmation, "never pays or bills");
     assert.ok(r.options?.length, r.text);
-    for (const d of dishes(r, dish)) assert.ok(!d.madeFrom.includes("rice"), d.name);
+    for (const d of dishes(r, dish)) assert.ok(!(d.madeFrom ?? []).includes("rice"), d.name);
     assert.doesNotMatch(r.text, /\b(?:Still|Abhi bhi) no\b/);
   }
+});
+
+test("Steve: the asked dish is the main part of the name; rice paper rolls are not rolls; ravioli and mac are pasta", async () => {
+  const { say, dish } = chat();
+  for (const d of dishes(await say("paneer roll"), dish)) assert.doesNotMatch(d.name, /rice paper|spring roll/i, d.name);
+  const b = chat();
+  for (const d of dishes(await b.say("fried rice"), b.dish)) assert.match(d.name.split(/ with | \+ |\bcombo\b/i)[0]!, /fried rice/i, d.name);
+  assert.deepEqual(readMessage("spinach ravioli").foods, ["pasta"]);
+  assert.deepEqual(readMessage("mac and cheese").foods, ["pasta"]);
 });
