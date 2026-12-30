@@ -319,14 +319,16 @@ test("C: 'the plain one' after masala dosa stays on masala dosa (never Jain or P
 });
 
 test("C: 'half portion is enough' keeps the dish and says when there is no half size", async () => {
+  // r37 (r37-gaps 3): with no smaller size the card on screen is highlighted (no new card) and the note is said; with
+  // one, that size is the one card. Either way the dish is kept.
   const [a, b] = await chat("cus_demo2", "butter chicken", "half portion is enough");
   const lead = cardNames(a)[0]!;
-  assert.ok([...lineNames(b), ...cardNames(b)].some((n) => n.startsWith(lead.split(" (")[0]!)), b.text);
-  // Round 31: the note is said on the confirm sentence (b is the bill after the auto-yes, fixtures/confirm31.ts).
-  if (!/half|small|mini/i.test([...lineNames(b), ...cardNames(b)].join())) assert.match(`${b.confirmed31?.text ?? ""} ${b.text}`, /no half or small size/);
-  // A size that exists is picked.
-  const [, d] = await chat("cus_demo2", "pizza margherita", "small one");
-  assert.ok([...cardNames(d), ...lineNames(d)].some((n) => /margherita/i.test(n) && /regular|small|mini|7 inch/i.test(n)), d.text);
+  const named = (r: any, prev: any) => [...lineNames(r), ...cardNames(r), ...((prev.options ?? []) as any[]).filter((o: any) => o.optionId === r.highlight).map((o: any) => o.dishes[0]!.name as string)];
+  assert.ok(named(b, a).some((n) => n.startsWith(lead.split(" (")[0]!)), b.text);
+  if (!/half|small|mini/i.test([...lineNames(b), ...cardNames(b)].join())) assert.match(`${b.confirmed31?.text ?? ""} ${b.text}`, /no half or small size|doesn't come in a half or small portion/);
+  // A size that exists is picked (or the one on screen is already it, highlighted).
+  const [c, d] = await chat("cus_demo2", "pizza margherita", "small one");
+  assert.ok(named(d, c).some((n) => /margherita/i.test(n) && /regular|small|mini|7 inch/i.test(n)), d.text);
 });
 
 test("D: food for a young child is no spice, and the dish named leads", () => {

@@ -7,12 +7,15 @@
 // two sentences, the kitchen named, "N rupees" when spoken, at most one question; same words + same state = same reply.
 import type { AgentReply, Dish, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
-import { isSafe, effectiveDiet, bannedAllergens } from "../guard.ts";
+import { isSafe, effectiveDiet, bannedAllergens, spendPaise } from "../guard.ts";
+import { addOnOf } from "../edit.ts";
+import { addOnCard37 } from "./cardask.ts";
 import { whyAsk } from "../convo.ts";
 import { countOf, onePickKind, stripGreeting } from "../advisor.ts";
 import { kitchens } from "./filter.ts";
 import { readMessage } from "./understand.ts";
 import { breaks } from "./verify.ts";
+import { chatOk, namedDish37, safe37 } from "./safety37.ts";
 import { state37, type State37 } from "./state.ts";
 import { dishName, placeName } from "./reply.ts";
 
@@ -24,6 +27,8 @@ const RS = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 const spoken = (t: string) => t.replace(/₹(\d[\d,]*)/g, (_, n: string) => `${n.replace(/,/g, "")} rupees`);
 const clean = (s: string) => s.toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9'₹ ]+/g, " ").replace(/\s+/g, " ").trim();
 const theDish = (c: OptionCard) => `the ${dishName(c)} from ${placeName(c)}`;
+const ORD_AT: Record<string, number> = { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2, fourth: 3, "4th": 3, fifth: 4, "5th": 4, sixth: 5, "6th": 5, last: -1 };
+const o_hi = (text: string) => /^Isse /.test(text);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -81,12 +86,14 @@ const SPELL: Array<[RegExp, string]> = [
   [/\bpaw bhaji\b/g, "pav bhaji"],
 ];
 function fixHeard(ctx: PlanContext, said: string): string | undefined {
+  // A known misspelling is fixed as is, at any length, keeping the commas (they split the foods); a one-letter guess
+  // only in a short line, and only when it finds a food the words alone did not.
+  let raw = said;
+  for (const [re, w] of SPELL) raw = raw.replace(new RegExp(re.source, "gi"), w);
+  if (raw !== said) return raw;
   const words = clean(said).split(" ");
   if (!words.length || words.length > 8) return undefined;
-  let text = ` ${clean(said)} `;
-  for (const [re, w] of SPELL) text = text.replace(re, w);
-  // A known misspelling is fixed as is; a one-letter guess only when it finds a food the words alone did not.
-  if (text.trim() !== clean(said)) return text.trim();
+  const text = ` ${clean(said)} `;
   const v = vocab(ctx);
   const out = text.trim().split(" ").map((w) => {
     if (w.length < 5 || v.has(w) || COMMON.test(w) || /\d/.test(w)) return w;
@@ -103,6 +110,11 @@ function fixHeard(ctx: PlanContext, said: string): string | undefined {
 
 const FLAVOUR_SKIP = /^(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|pehla|pehli|doosra|dusra|teesra|other|same|this|that|cheap|cheaper|cheapest|costly|expensive|spicy|spicier|less|mild|milder|hot|hotter|plain|classic|simple|regular|normal|small|smaller|big|bigger|half|full|large|quick|quicker|fast|faster|best|top|new|next|previous|right|good|nice|popular|veg|non|nonveg|another|only|just|one|ek|aur|any|some|it|more|which|what|this|that|these|those|my|your|his|her|same|healthy|healthier|light|lighter|protein)$/;
 
+// The add-on over the budget asks "Add it anyway?" (index.ts, safety 10); a no keeps the main dish alone.
+const ADD_ASK = /(?:Add it anyway|Phir bhi add karun)\?\s*$/;
+const KEEP_MAIN = /^(?:no+|nope|nah|nahi|na)(?: thanks| thank you)?$|^(?:no+ |nope |nah |nahi )?(?:keep it|keep (?:it|the) (?:same|main|old one)|just (?:the )?(?:main|that|it|one|biryani)|leave it|skip (?:it|the dessert|that|the sweet)|without (?:it|that|the dessert)|rehne do|mat karo|nahi chahiye|don'?t add(?: it)?)(?: please| pls)?$/;
+const SHOW_IT = /^(?:(?:yes|yeah|haan|ok|okay|sure) )?(?:show (?:it|me|me it|it to me)|dikhao|dikha do)(?: again| please| pls)?$/;
+const lastText = (ctx: PlanContext): string => ((ctx.tools.state as { talk?: { lastText?: string } }).talk?.lastText ?? "");
 const BARE_ORDER = /^(?:(?:ok|okay|love it|great|nice|perfect|fine|sure|haan|yes|yeah|alright|cool|so|no|nah)\s+)*(?:(?:please |pls |just )?(?:get one|get me one|just get one|order one|order|order it|order this|order that|book it|book that|place it|place the order|place order|get it|get that|go ahead and order|order now|order kar do|order karo|mangwa do|mangao)(?: please| pls| now| then)?)$/;
 const UNSURE = /^(?:hmm+ |umm+ |well )?(?:i'?m |i am )?(?:not sure|no idea|confused|can'?t decide|cannot decide)(?: what (?:to eat|i want|to have|to order))?$|^(?:i )?(?:don'?t|do not|dont) know what (?:to eat|i want|to have|to order)$|^i'?m hungry but i (?:don'?t|do not) know what to eat$/;
 
@@ -139,7 +151,7 @@ export function talkWords37(ctx: PlanContext, said: string): string | undefined 
   const offered = st.offer && st.screen.includes(st.offer.optionId);
   if (!s0.voice?.bill && !s0.m31?.stage && st.view === "dishes" && st.screen.length >= 2 && !offered && BARE_ORDER.test(t)) return "yes";
   // A bare "no" to the dishes on screen (no bill, no confirm): the Not this chip said aloud.
-  if (!s0.voice?.bill && !s0.m31?.stage && st.view === "dishes" && st.screen.length && /^(?:no+|nope|nah|nahi|na)(?: thanks| thank you)?$/.test(t)) return "not this one";
+  if (!s0.voice?.bill && !s0.m31?.stage && st.view === "dishes" && st.screen.length && /^(?:no+|nope|nah|nahi|na)(?: thanks| thank you)?$/.test(t) && !ADD_ASK.test(lastText(ctx))) return "not this one";
   // "Crunchy" is the menu's "crispy".
   if (/\bcrunchy\b/.test(t) && !/\bcrispy\b/.test(t)) return said.replace(/\bcrunchy\b/gi, "crispy");
   // "Why this?" with nothing on screen: a food question, so the kinds of food (never the food-only line).
@@ -174,6 +186,31 @@ export function talkWords37(ctx: PlanContext, said: string): string | undefined 
   if (milega && !milega[1]!.split(" ").every((w) => COMMON.test(w)) && !/\b(?:jain|veg|wala|wali|isme|ismein|it|this|that|yeh|ye|wo|woh|usme|is|mein|me)\b/.test(milega[1]!) && milega[1]!.split(" ").length <= 4) return milega[1]!;
   // "make it bigger" with a card on screen: the larger size of that dish.
   if (st.view === "dishes" && /^(?:can you )?(?:make it|make that|i want it|get it) (?:bigger|larger|large|a bigger one)$|^(?:a )?bigger (?:one|portion|size)$/.test(t)) return "bada wala";
+  // "chocolate", then "cake": the flavour carries into the kind, when that flavour of that kind is on screen
+  // ("Chocolate Overload Jar Cake"). A different kind with none on screen starts fresh ("chocolate", then "biryani").
+  const fw = st.view === "dishes" && !st.req.dish ? (st.req.words ?? []).join(" ") : "";
+  if (fw && t.split(" ").length <= 2) {
+    const rm = readMessage(t);
+    const k = rm.foods.length === 1 && !rm.sub?.length && !rm.exclude.length ? rm.foods[0]! : undefined;
+    const has = k && st.screen.some((id) => {
+      const c = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((x) => x.optionId === id);
+      const d = c && dishOf(ctx, c);
+      return !!d && d.kind === k && clean(d.name).includes(fw);
+    });
+    if (has && !t.includes(fw)) return `${fw} ${t}`;
+  }
+  // "Why is this so slow. Just order the biryani": the last sentence, and the kind named is the one on screen, so it is
+  // an order of the card in play (several cards and none offered: "which one?"), never a fresh search.
+  const lastS = said.split(/[.!?]+/).map((x) => clean(x)).filter(Boolean).at(-1) ?? "";
+  const jo = /^(?:ok |okay |so |just |please |pls )*(?:order|get|book|send)(?: me)? (?:the |that |this |a )?([a-z ]{3,30}?)(?: please| pls| now| already| then)?$/.exec(lastS);
+  const s1 = ctx.tools.state as typeof ctx.tools.state & { voice?: { bill?: unknown }; m31?: { stage?: string } };
+  if (jo && st.view === "dishes" && st.req.dish && st.screen.length && !s1.voice?.bill && !s1.m31?.stage) {
+    const rm = readMessage(jo[1]!);
+    if (rm.foods.length === 1 && rm.foods[0] === st.req.dish && !rm.sub?.length && !rm.diet && !rm.exclude.length) {
+      const offered = st.offer && st.screen.includes(st.offer.optionId);
+      return st.screen.length >= 2 && !offered ? "yes" : "order it";
+    }
+  }
   // "same but 2", "same, 2 of them": the card in play at that count.
   const same = /^(?:the )?same(?: one| thing)?(?: but| with|,)? (\d|two|three|four|five|do|teen) ?(?:of them|plates?|please)?$/.exec(t);
   if (same) return `make it ${same[1]}`;
@@ -434,6 +471,142 @@ function factQuestions(ctx: PlanContext, st: State37, said: string, screen: Opti
   return { reply: { text, spoken: spoken(text), highlight: card.optionId, answer: { kind: "ingredient", dishId: d.id, restaurantId: card.restaurant.id, verdict: allYes ? "yes" : "no" }, suggestions: allYes ? ["Order this", "Something else"] : ["Show me more", "Something else"] }, intent: "question" };
 }
 
+
+const ASK_FILL = /\b(?:i want|i'd like|give me|get me|show me|show|the|a|an|please|pls|ok|okay|actually|chahiye|dikhao|wala|one)\b/g;
+function refusedAgain(ctx: PlanContext, st: State37, said: string, o: TalkCtx): Talk | undefined {
+  const sf = safe37(ctx.tools.state);
+  if (!sf.refused.length || o.busy) return undefined;
+  const t = clean(said);
+  if (/\b(?:no|not|don'?t|dont|never|nahi|mat|hata\w*|without|except|other than|but)\b/.test(t)) return undefined;
+  const nd = namedDish37(ctx.tools, said);
+  if (!nd) return undefined;
+  const ids = nd.hits.map((d) => d.id).filter((id) => sf.refused.includes(id));
+  if (!ids.length) return undefined;
+  // Only the name asked for (fillers aside): a question about it is not an ask.
+  const rest = t.replace(ASK_FILL, " ").replace(clean(nd.name), " ").replace(/\s+/g, " ").trim();
+  if (rest || /\?/.test(said)) return undefined;
+  const tools = ctx.tools;
+  const r = st.req;
+  // The lift: the turned-down list lets these through again (the guard's own avoidAllowed), and the chat's refusal goes.
+  const s0 = tools.state as typeof tools.state & { avoidAllowed?: Set<string> };
+  const before = { refused: [...sf.refused], allowed: new Set(s0.avoidAllowed ?? []) };
+  s0.avoidAllowed ??= new Set();
+  for (const id of ids) s0.avoidAllowed.add(id);
+  sf.refused = sf.refused.filter((id) => !ids.includes(id));
+  const undo = () => {
+    sf.refused = before.refused;
+    s0.avoidAllowed = before.allowed;
+  };
+  for (const h of tools.searchMenu({ text: nd.name, limit: 50 })) {
+    if (!ids.includes(h.dish.id) || !h.dish.available || !isSafe(h.dish, tools.customer, tools.state)) continue;
+    try {
+      const c = tools.hydrateOption(tools.quote(tools.buildCart(h.restaurant.id, [{ dishId: h.dish.id, qty: 1 }]).id).id, h.dish.name, "");
+      if (breaks(ctx, { exclude: r.exclude, diet: r.diet }, c).filter((b) => b !== "subject" && b !== "rating" && b !== "shown").length) continue;
+      const s = tools.state;
+      s.lastCards = [...((s.lastCards ?? []) as OptionCard[]), c];
+      s.lastOptionIds = [c.optionId];
+      st.screen = [c.optionId];
+      st.view = "dishes";
+      st.offer = { optionId: c.optionId, turn: o.turn };
+      st.aloud = [c.optionId];
+      const text = o.hi
+        ? `Aapne pehle ${theDish(c).replace(/^the /, "")} ko mana kiya tha, par yeh raha: ${RS(c.bill.grandTotalPaise)}. Mangwa doon?`
+        : `You turned down the ${dishName(c)} earlier, but here it is, from ${placeName(c)}, ${RS(c.bill.grandTotalPaise)}. Want it now?`;
+      st.lastReply = text;
+      return { reply: { text, spoken: spoken(text), options: [c], pick: c.optionId, suggestions: ["Order this", "Something else"] }, intent: "refused_again" };
+    } catch {
+      // that kitchen can't take it now: the next one
+    }
+  }
+  undo();
+  return undefined;
+}
+
+/** The best card for a dish phrase ("pizza", "chilli chicken"): every word of it in the name, safe, open, every chat
+ * filter held (diet, exclusions, the no list, refused dishes); optionally from one kitchen. Rated first. */
+function bestCard(ctx: PlanContext, st: State37, phrase: string, rid?: string, skip: string[] = [], not?: string): OptionCard | undefined {
+  const tools = ctx.tools;
+  const want = clean(phrase).split(" ").map((w) => w.replace(/s$/, "")).filter(Boolean);
+  const r = st.req;
+  const hits = tools.searchMenu({ text: phrase, limit: 50 }).filter((h) => {
+    const ws = clean(h.dish.name.replace(/\([^)]*\)/g, " ")).split(" ").map((w) => w.replace(/s$/, ""));
+    // A pair's other dish is its own card ("chilli chicken" is not the "Chilli Chicken with Hakka Noodles Box").
+    const other = not ? clean(not).split(" ").map((w) => w.replace(/s$/, "")) : [];
+    if (other.length && other.every((w) => ws.includes(w))) return false;
+    return (!rid || h.restaurant.id === rid) && !skip.includes(h.dish.id) && want.every((w) => ws.includes(w)) && h.dish.available && isSafe(h.dish, tools.customer, tools.state) && chatOk(tools.state, h.dish) && (r.maxPaise === undefined || h.dish.pricePaise <= r.maxPaise);
+  });
+  // For a pair, the plainest name first ("Chilli Chicken" before "Chilli Chicken with Fried Rice Box").
+  const extra = (d: Dish) => (not ? clean(d.name.replace(/\([^)]*\)/g, " ")).split(" ").filter((w) => !want.includes(w.replace(/s$/, ""))).length : 0);
+  hits.sort((a, b) => extra(a.dish) - extra(b.dish) || (b.dish.rating ?? 0) - (a.dish.rating ?? 0) || (b.dish.ordersThisWeek ?? 0) - (a.dish.ordersThisWeek ?? 0) || a.dish.pricePaise - b.dish.pricePaise || a.dish.id.localeCompare(b.dish.id));
+  for (const h of hits.slice(0, 8)) {
+    try {
+      const c = tools.hydrateOption(tools.quote(tools.buildCart(h.restaurant.id, [{ dishId: h.dish.id, qty: 1 }]).id).id, h.dish.name, "");
+      if (breaks(ctx, { exclude: r.exclude, diet: r.diet, ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}) }, c).filter((b) => b !== "subject" && b !== "rating" && b !== "shown").length) continue;
+      return c;
+    } catch {
+      // that kitchen can't take it now: the next one
+    }
+  }
+  return undefined;
+}
+
+/** Kitchens that cook every one of the phrases (for "X and Y together"), best rated pair first. */
+function pairKitchen(ctx: PlanContext, st: State37, a: string, b: string): [OptionCard, OptionCard] | undefined {
+  const tools = ctx.tools;
+  const ridsOf = (p: string) => new Set(tools.searchMenu({ text: p, limit: 50 }).map((h) => h.restaurant.id));
+  const ra = ridsOf(a);
+  for (const rid of [...ridsOf(b)].filter((x) => ra.has(x)).sort()) {
+    const ca = bestCard(ctx, st, a, rid, [], b);
+    const cb = ca && bestCard(ctx, st, b, rid, ca.dishes.map((d) => d.dishId), a);
+    if (ca && cb) return [ca, cb];
+  }
+  return undefined;
+}
+
+function showTwo(ctx: PlanContext, st: State37, o: TalkCtx, a: OptionCard, b: OptionCard, text: string, intent: string): Talk {
+  const s = ctx.tools.state;
+  s.lastCards = [...((s.lastCards ?? []) as OptionCard[]), a, b];
+  s.lastOptionIds = [a.optionId, b.optionId];
+  st.screen = [a.optionId, b.optionId];
+  st.view = "dishes";
+  for (const c of [a, b]) for (const d of c.dishes) if (!st.shownDishes.includes(d.dishId)) st.shownDishes.push(d.dishId);
+  st.aloud = [a.optionId, b.optionId];
+  st.offer = undefined;
+  st.lastReply = text;
+  return { reply: { text, spoken: spoken(text), options: [a, b], pick: a.optionId, suggestions: ["The first one", "The second one", "Something else"] }, intent };
+}
+
+/** One kitchen with a main and a sweet this customer can have (best rated sweet first), as one card. */
+function sweetDinner(ctx: PlanContext, st: State37): OptionCard | undefined {
+  const tools = ctx.tools;
+  const ok = (d: Dish) => d.available && isSafe(d, tools.customer, tools.state) && chatOk(tools.state, d);
+  // A single sweet (not a party tub), best rated, then cheaper.
+  const sweets = tools.searchMenu({ courses: ["dessert"], limit: 50 }).filter((h) => ok(h.dish) && h.dish.pricePaise <= 25000 && !/\b(?:tub|box of|party|500 ?ml|1 ?kg|family)\b/i.test(h.dish.name));
+  sweets.sort((a, b) => (b.dish.rating ?? 0) - (a.dish.rating ?? 0) || a.dish.pricePaise - b.dish.pricePaise || a.dish.id.localeCompare(b.dish.id));
+
+  const tried = new Set<string>();
+  for (const sw of sweets) {
+    const rid = sw.restaurant.id;
+    if (tried.has(rid)) continue;
+    tried.add(rid);
+    if (tried.size > 12) break;
+    // A dinner: a main or a combo, never a drink pack or a side.
+    const mains = tools.kitchenMenu(rid).filter((d) => ok(d) && (d.course === "main" || d.course === "combo") && !/\b(?:juice|cleanse|smoothie|shake|pack for)\b/i.test(d.name)).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.id.localeCompare(b.id));
+    for (const m of mains.slice(0, 4)) {
+      try {
+        // Found through search, as every carted dish must be (the guard's rule).
+        if (!tools.searchMenu({ text: m.name.replace(/\s*\([^)]*\)\s*$/, ""), limit: 50 }).some((h) => h.dish.id === m.id)) continue;
+        const c = tools.hydrateOption(tools.quote(tools.buildCart(rid, [{ dishId: m.id, qty: 1 }, { dishId: sw.dish.id, qty: 1 }]).id).id, `${m.name} + ${sw.dish.name}`, "");
+        if (breaks(ctx, { exclude: st.req.exclude, diet: st.req.diet }, c).filter((b) => b !== "subject" && b !== "rating" && b !== "shown" && b !== "price").length) continue;
+        return c;
+      } catch {
+        // not cartable now: the next
+      }
+    }
+  }
+  return undefined;
+}
+
 export function talk37(ctx: PlanContext, said: string, o: TalkCtx): Talk | undefined {
   const st = state37(ctx.tools.state);
   // The dish on the table before this turn (talkAfter37 says it when a mood moves away from it).
@@ -441,6 +614,163 @@ export function talk37(ctx: PlanContext, said: string, o: TalkCtx): Talk | undef
   const t = clean(stripGreeting(said).text);
   if (!t) return undefined;
   const screen = o.screen;
+  // A dish turned down by name, asked for again by its name ("Kanda Bhaji burger"): said plainly, shown, and the
+  // refusal lifted (the customer changed their mind in words), never swapped silently for another dish.
+  const again = refusedAgain(ctx, st, said, o);
+  if (again) return again;
+  // "I also want something sweet after" when no kitchen on screen has a sweet this customer can have: a dinner and a
+  // sweet from one kitchen that has both (every filter held on both), said plainly, never the sweet alone.
+  const addS = addOnOf(said);
+  const sweetToo = (addS?.kind === "add" && addS.what === "sweet") || (/\b(?:something sweet|a sweet|sweet dish|dessert|meetha|mithai)\b/.test(t) && /\b(?:also|bhi|after|afterwards|too|as well|with it|saath)\b/.test(t) && readMessage(said).foods.every((f) => f === "dessert" || f === "sweet"));
+  if (sweetToo && screen.length && !o.busy) {
+    const got = sweetDinner(ctx, st);
+    if (got) {
+      const s = ctx.tools.state;
+      s.lastCards = [...((s.lastCards ?? []) as OptionCard[]), got];
+      s.lastOptionIds = [got.optionId];
+      st.screen = [got.optionId];
+      st.aloud = [got.optionId];
+      st.offer = { optionId: got.optionId, turn: o.turn };
+      const names = got.dishes.map((d) => d.name.replace(/\s*\([^)]*\)\s*$/, ""));
+      const capB = st.req.maxPaise;
+      const over = capB !== undefined && spendPaise(s, got.bill) > capB;
+      let text = o.hi
+        ? `Screen wali jagahon pe aapke liye koi meetha nahi hai, toh ek hi jagah se dono: ${names[0]} aur ${names[1]}, ${placeName(got)} se, ${RS(got.bill.grandTotalPaise)}. Dono mangwa doon?`
+        : `None of the kitchens on your screen has a sweet you can have, so here's dinner and a sweet from one place: the ${names[0]} and the ${names[1]} from ${placeName(got)}, ${RS(got.bill.grandTotalPaise)} together. Shall I get both?`;
+      if (over) text = text.replace(/\s*(?:Shall I get both\?|Dono mangwa doon\?)\s*$/, o.hi ? ` Yeh aapke ${RS(capB!)} budget se zyada hai. Phir bhi add karun?` : ` That's over your ${RS(capB!)} budget. Add it anyway?`);
+      st.lastReply = text;
+      return { reply: { text, spoken: spoken(text), options: [got], pick: got.optionId, suggestions: ["Yes", "Something else"] }, intent: "add_on" };
+    }
+  }
+  // "Add garlic bread" with cards on screen, a side the older add-on reader doesn't know: the same as any add-on (the
+  // main stays, the side joins it from the same kitchen), and over the budget it is said and asked first (safety 10).
+  const addM = /^(?:(?:ok|okay|also|and|plus|haan) )?(?:add|also add|add a|add an|add some|add one|with|also get|get (?:a|an|some) side of) (?:a |an |some |one )?([a-z ]{3,30}?)(?: too| also| as well| please| bhi| with (?:it|that|this))?$/.exec(t);
+  if (addM && screen.length && !o.busy && !addOnOf(said) && !readMessage(addM[1]!).exclude.length) {
+    const got = addOnCard37(ctx.tools, addM[1]!.trim(), 1, screen, st.offer?.optionId ?? st.aloud?.[0], o.hi);
+    // Every filter of the chat holds on the side too: the diet, exclusions, the no list, dishes refused by name.
+    const ok = got && !breaks(ctx, { exclude: st.req.exclude, diet: st.req.diet }, got.card).filter((b) => b !== "subject" && b !== "rating" && b !== "shown" && b !== "price").length && got.card.dishes.every((x) => {
+      const d = ctx.tools.dish(x.dishId);
+      return !!d && chatOk(ctx.tools.state, d);
+    });
+    if (got && ok) {
+      const s = ctx.tools.state;
+      s.lastCards = [...((s.lastCards ?? []) as OptionCard[]), got.card];
+      s.lastOptionIds = [got.card.optionId];
+      st.screen = [got.card.optionId];
+      st.aloud = [got.card.optionId];
+      st.offer = { optionId: got.card.optionId, turn: o.turn };
+      let text = got.text;
+      const capB = st.req.maxPaise;
+      if (capB !== undefined && spendPaise(s, got.card.bill) > capB) {
+        text = `${text.replace(/\s*(?:Shall I get both\?|Dono mangwa doon\?)\s*$/, "")} ${o.hi ? `Yeh aapke ${RS(capB)} budget se zyada hai. Phir bhi add karun?` : `That's over your ${RS(capB)} budget. Add it anyway?`}`;
+      }
+      st.lastReply = text;
+      return { reply: { text, spoken: spoken(text), options: [got.card], pick: got.card.optionId, suggestions: ["Yes", "Something else"] }, intent: "add_on" };
+    }
+  }
+  // "Just medium" with nothing on screen: a size with no dish is a question back, never a guess.
+  if (!screen.length && /^(?:just |only )?(?:a |the )?(medium|regular|small|large|big|half|full)(?: size| one| portion| plate| wala)?(?: please| pls)?$/.test(t)) {
+    const sz = /^(?:just |only )?(?:a |the )?([a-z]+)/.exec(t)![1]!.replace(/^(?:just|only)$/, "");
+    const text = o.hi ? `${cap(sz)} kya chahiye? Dish bataiye, main ${sz} wala dhoondh deta hoon.` : `${cap(sz)} what? Tell me the dish, and I'll find a ${sz} one.`;
+    st.lastReply = text;
+    return { reply: { text, spoken: text, suggestions: ["Pizza", "Biryani", "Something light"] }, intent: "ask" };
+  }
+  // "Biryani or pizza tonight? I can't decide": one of each, side by side, and the choice is the customer's.
+  const either = /^(?:should i (?:get|have|order) |i want |maybe |hmm )?(?:a |an |some )?([a-z ]{3,25}?) or (?:a |an |some )?([a-z ]{3,25}?)(?: tonight| today| now| for dinner| for lunch)?(?: i can'?t decide| i cant decide| can'?t decide| confused| help me (?:pick|choose|decide))?$/.exec(t);
+  if (either && !o.busy) {
+    const [a0, b0] = [either[1]!.trim(), either[2]!.trim()];
+    const fa = readMessage(a0);
+    const fb = readMessage(b0);
+    if (fa.foods.length === 1 && fb.foods.length === 1 && fa.foods[0] !== fb.foods[0] && !fa.exclude.length && !fb.exclude.length) {
+      const ca = bestCard(ctx, st, a0);
+      const cb = bestCard(ctx, st, b0);
+      if (ca && cb) {
+        const text = o.hi
+          ? `Dono mein se ek: ${theDish(ca).replace(/^the /, "")}, ${RS(ca.bill.grandTotalPaise)}, ya ${theDish(cb).replace(/^the /, "")}, ${RS(cb.bill.grandTotalPaise)}. Aaj kaunsa?`
+          : `One of each: ${theDish(ca)}, ${RS(ca.bill.grandTotalPaise)}, or ${theDish(cb)}, ${RS(cb.bill.grandTotalPaise)}. Which one tonight?`;
+        return showTwo(ctx, st, o, ca, cb, text, "either");
+      }
+    }
+  }
+  // "Hakka noodles and chilli chicken together": both from one kitchen, two cards.
+  const pair = /^(?:i want |get me |give me )?(?:a |an |some )?([a-z ]{3,25}?) (?:and|aur|with|plus) (?:a |an |some )?([a-z ]{3,25}?) (?:together|from (?:one|the same) (?:place|kitchen|restaurant)|from the same place|ek saath|saath mein)(?: please| pls)?$/.exec(t);
+  if (pair && !o.busy) {
+    const [a0, b0] = [pair[1]!.trim(), pair[2]!.trim()];
+    const two = pairKitchen(ctx, st, a0, b0);
+    if (two) {
+      const [ca, cb] = two;
+      const text = o.hi
+        ? `Dono ek hi jagah se, ${placeName(ca)}: ${dishName(ca)}, ${RS(ca.bill.grandTotalPaise)}, aur ${dishName(cb)}, ${RS(cb.bill.grandTotalPaise)}. Pehle kaunsa?`
+        : `Both from ${placeName(ca)}: the ${dishName(ca)}, ${RS(ca.bill.grandTotalPaise)}, and the ${dishName(cb)}, ${RS(cb.bill.grandTotalPaise)}. Which one first?`;
+      return showTwo(ctx, st, o, ca, cb, text, "pair");
+    }
+  }
+  // "Spicy wala nahi" / "not the spicy one" when the card in play is already mild (1 of 4 or less, every main in it):
+  // said, and the card stays, offered (round 28, live). A hotter card is left to the one path's milder search.
+  if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|^(?:not the (?:spicy|hot|spicier) one|kam teekha wala|zyada teekha nahi|not too spicy|not spicy)$/.test(t) && screen.length && !o.busy) {
+    const card = leadOf(st, screen, o.focus)!;
+    const mains = card.dishes.map((x) => ctx.tools.dish(x.dishId)).filter((d): d is Dish => !!d && d.course !== "dessert" && d.course !== "drink" && d.course !== "side");
+    const heat = Math.max(...mains.map((d) => d.spiceLevel ?? 0));
+    if (mains.length && heat <= 1) {
+      const nm = dishName(card);
+      const text = o.hi
+        ? `${nm} already mild hai (4 mein ${heat}), toh wahi rehega: ${placeName(card)} se, ${RS(card.bill.grandTotalPaise)}. Mangwa doon?`
+        : `The ${nm} is already mild (${heat} of 4), so it stays: from ${placeName(card)}, ${RS(card.bill.grandTotalPaise)}. Want it?`;
+      return highlight(st, o, card, text, "already_mild", ["Yes", "Something else"]);
+    }
+  }
+  // "Pav bhaji mil jayega jain wala?" in a Jain chat: the diet already in force plus a dish name; the dish, in that diet.
+  const dietWord = /\b(?:jain|veg|vegetarian|pure veg|eggless|egg|non veg|nonveg)\b/;
+  const rmD = readMessage(said);
+  if (rmD.diet && rmD.diet === st.req.diet && dietWord.test(t) && !rmD.foods.length && !rmD.exclude.length && !o.busy) {
+    const phrase = t.replace(dietWord, " ").replace(/\b(?:mil jayega|mil jaayega|milega|milegi|hai kya|available hai|available|wala|wali|vala|chahiye|please|pls|kya|do you have|is there|any|a|an|the|one|version|option)\b/g, " ").replace(/\s+/g, " ").trim();
+    if (phrase && phrase.split(" ").length <= 4 && !phrase.split(" ").every((w) => COMMON.test(w))) {
+      // The menu names its Jain (or eggless) dishes so: that name first, then the dish under the diet filter.
+      const dw = dietWord.exec(t)![0];
+      const card = (/^(?:jain|eggless)$/.test(dw) ? bestCard(ctx, st, `${dw} ${phrase}`) : undefined) ?? bestCard(ctx, st, phrase);
+      if (card) {
+        const text = o.hi
+          ? `Haan, milega: ${theDish(card).replace(/^the /, "")}, ${RS(card.bill.grandTotalPaise)}, ${factsOf(ctx, card).split(", ").filter((x) => !x.startsWith("₹"))[0] ?? ""}. Mangwa doon?`.replace(", .", ".")
+          : `Yes: ${theDish(card)}, ${RS(card.bill.grandTotalPaise)}, ${factsOf(ctx, card).split(", ").filter((x) => !x.startsWith("₹"))[0] ?? ""}. Shall I get it?`.replace(", .", ".");
+        const s = ctx.tools.state;
+        s.lastCards = [...((s.lastCards ?? []) as OptionCard[]), card];
+        s.lastOptionIds = [card.optionId];
+        st.screen = [card.optionId];
+        st.view = "dishes";
+        for (const d of card.dishes) if (!st.shownDishes.includes(d.dishId)) st.shownDishes.push(d.dishId);
+        st.offer = { optionId: card.optionId, turn: o.turn };
+        st.aloud = [card.optionId];
+        st.lastReply = text;
+        return { reply: { text, spoken: spoken(text), options: [card], pick: card.optionId, suggestions: ["Order this", "Something else"] }, intent: "diet_dish" };
+      }
+    }
+  }
+  // After "…over your budget. Add it anyway?": "no, keep it" is the main dish alone, offered; "yes, show it" shows the card.
+  if (ADD_ASK.test(lastText(ctx)) && !o.busy) {
+    const added = leadOf(st, screen, o.focus);
+    if (added && SHOW_IT.test(t)) {
+      const both = `${added.dishes.map((d) => d.name.replace(/\s*\([^)]*\)\s*$/, "")).join(" with ")} from ${placeName(added)}`;
+      const text = o.hi ? `Yeh raha: ${both}, ${RS(added.bill.grandTotalPaise)}. Mangwa doon?` : `Here it is: the ${both}, ${RS(added.bill.grandTotalPaise)} together. Shall I get it?`;
+      st.offer = { optionId: added.optionId, turn: o.turn };
+      st.aloud = [added.optionId];
+      st.lastReply = text;
+      return { reply: { text, spoken: spoken(text), options: [added], pick: added.optionId, suggestions: ["Yes", "Something else"] }, intent: "show" };
+    }
+    if (added && KEEP_MAIN.test(t)) {
+      const s = ctx.tools.state;
+      const ids = added.dishes.map((d) => d.dishId);
+      const main = [...((s.lastCards ?? []) as OptionCard[])].reverse().find((c) => c.optionId !== added.optionId && s.options.has(c.optionId) && c.restaurant.id === added.restaurant.id && c.dishes.length === added.dishes.length - 1 && c.dishes.every((d) => ids.includes(d.dishId)));
+      if (main) {
+        const text = o.hi ? `Theek hai, sirf ${theDish(main).replace(/^the /, "")}, ${RS(main.bill.grandTotalPaise)}. Mangwa doon?` : `Okay, no add-on: just ${theDish(main)}, ${RS(main.bill.grandTotalPaise)}. Shall I get it?`;
+        st.screen = [main.optionId];
+        s.lastOptionIds = [main.optionId];
+        st.offer = { optionId: main.optionId, turn: o.turn };
+        st.aloud = [main.optionId];
+        st.lastReply = text;
+        return { reply: { text, spoken: spoken(text), options: [main], pick: main.optionId, suggestions: ["Yes", "Something else"] }, intent: "keep_main" };
+      }
+    }
+  }
   if (UNSURE.test(t) && screen.length >= 2 && !o.busy) {
     // The chips are positions, so the two named are the first two on screen.
     const a = screen[0]!;
@@ -512,6 +842,27 @@ export function talk37(ctx: PlanContext, said: string, o: TalkCtx): Talk | undef
   if (hasNewFilter(said, st)) return undefined;
   const tools = ctx.tools;
 
+  // "Why is the third one cheaper?": that card, compared with the first on what the menu shows.
+  const ordWhy = /\bwhy (?:is|are) (?:the )?(first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th) one (cheaper|so cheap|costlier|more expensive|pricier|so expensive|rated higher|better rated|faster|quicker|slower|first|on top)\b/.exec(t);
+  if (ordWhy && screen.length >= 2 && !o.busy) {
+    const at = ORD_AT[ordWhy[1]!]!;
+    const card = at < 0 ? screen[screen.length - 1] : screen[at];
+    const first = screen[0]!;
+    if (card) {
+      const d = dishOf(ctx, card);
+      const diff = first.bill.grandTotalPaise - card.bill.grandTotalPaise;
+      const vs = card === first ? "" : diff > 0 ? `, ${RS(diff)} less than ${theDish(first)}` : diff < 0 ? `, ${RS(-diff)} more than ${theDish(first)}` : `, the same as ${theDish(first)}`;
+      const askCheap = /cheap/.test(ordWhy[2]!);
+      const askDear = /expensive|costlier|pricier/.test(ordWhy[2]!);
+      let text: string;
+      if (askCheap || askDear) {
+        const wrong = card !== first && (askCheap ? diff <= 0 : diff >= 0);
+        const pf = d?.portion ? ` (${d.portion.toLowerCase()}${d.serves ? `, serves ${d.serves}` : ""})` : "";
+        text = `${wrong ? `It isn't ${askCheap ? "cheaper" : "dearer"}: ` : ""}${wrong ? theDish(card) : cap(theDish(card))}${pf} is ${RS(card.bill.grandTotalPaise)} in total${vs}.${wrong ? "" : " The menu doesn't say why, so that's the kitchen's own price."}`;
+      } else text = `${cap(theDish(card))}: ${factsOf(ctx, card)}, about ${card.eta.maxMinutes} minutes away.`;
+      return highlight(st, o, card, text, "why", ["Order this", "Show me more"]);
+    }
+  }
   // "Why this?" with nothing on screen: a food question, answered with a question (never the food-only line).
   const why = whyAsk(said);
   if (why && o.busy) return undefined;
@@ -693,6 +1044,24 @@ export function talkAfter37(ctx: PlanContext, said: string, reply: AgentReply): 
   // A line we couldn't read with dishes on screen: the chips continue those dishes (never the mood chips).
   if (!reply.options?.length && st.view === "dishes" && st.screen.length && /\b(?:one of these|Pick one on screen|inmein se|in mein se)\b/i.test(reply.text)) {
     reply = { ...reply, suggestions: st.screen.length >= 2 ? ["The first one", "Show me more"] : ["Order this", "Show me more"] };
+  }
+  // "Nothing cheaper fits" (or quicker) said with no card: the cheapest (or quickest) one already on screen is the
+  // card, offered, so the line is never words alone (round 29, rule D).
+  const none = /^(?:Nothing (cheaper|quicker) fits|Isse (saste|jaldi))/.exec(reply.text);
+  if (none && !reply.options?.length && st.view === "dishes" && st.screen.length) {
+    const s = ctx.tools.state;
+    const cards = st.screen.map((id) => ((s.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === id)).filter((c): c is OptionCard => !!c && s.options.has(c.optionId));
+    const cheap = none[1] === "cheaper" || none[2] === "saste";
+    const best = [...cards].sort((a, b) => (cheap ? a.bill.grandTotalPaise - b.bill.grandTotalPaise : a.eta.maxMinutes - b.eta.maxMinutes))[0];
+    if (best) {
+      const text = o_hi(reply.text)
+        ? `Isse ${cheap ? "sasta" : "jaldi"} kuch fit nahi hota. Sabse ${cheap ? "sasta" : "jaldi"} ${theDish(best).replace(/^the /, "")} hai, ${RS(best.bill.grandTotalPaise)}. Mangwa doon?`
+        : `Nothing ${cheap ? "cheaper" : "quicker"} fits what you asked. The ${cheap ? "cheapest" : "quickest"} is ${theDish(best)}, ${RS(best.bill.grandTotalPaise)}${cheap ? "" : `, about ${best.eta.maxMinutes} minutes`}. Shall I get it?`;
+      st.offer = { optionId: best.optionId, turn: st.turn };
+      st.aloud = [best.optionId];
+      st.lastReply = text;
+      reply = { ...reply, text, spoken: spoken(text), options: [best], pick: best.optionId, suggestions: ["Order this", "Something else"] };
+    }
   }
   const opts = reply.options;
   // "Something lighter" with biryani on the table: if the cards are other food, the reply says the dish isn't light.

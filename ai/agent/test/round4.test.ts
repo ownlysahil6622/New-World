@@ -68,8 +68,13 @@ test("edits: over the budget is never a card; yes shows it", async () => {
   const b = await say("add dessert");
   if (b.options?.length) assert.match(b.text, /(?:over|above|more than)[^.]*(?:₹450|450 rupees)/i, b.text);
   else assert.match(b.text, /450/);
+  // r37 (Steve, safety 10): the over-budget card is already shown with its "Add it anyway?"; the yes opens its bill
+  // (the confirm is answered by the fixture), so the customer said yes to the higher total knowingly.
   const c = await say("yes");
-  assert.equal(c.options?.length, 1);
+  if (b.options?.length) {
+    assert.ok(c.confirmation, c.text);
+    assert.equal(c.confirmation!.bill.grandTotalPaise, b.options[0]!.bill.grandTotalPaise);
+  } else assert.equal(c.options?.length, 1);
 });
 
 test("parseEdit reads English and Hinglish follow-ups", () => {
