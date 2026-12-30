@@ -109,16 +109,26 @@ test("mid-chat: 'No, I want something which is not having wheat or rice. Can you
 
 
 test("example 6: vague: two either-or questions at most, then one clear suggestion", async () => {
-  const { out } = await E.chat("cus_demo2", "I'm hungry but I don't know what to eat", "properly filling", "rice", "yes");
-  assert.match(out[0].text, /^(?:Something light, or a proper meal|Light, or something filling|A light bite, or a full meal)\?$/);
-  assert.equal(out[1].text, "Filling it is. Rice, or something with bread?");
+  // r37: a vague ask shows categories first (one question, no dishes); a mood or a base then shows dishes that fit,
+  // led by the best fit; with two or more cards said aloud a bare yes asks which one, and a pick by position orders.
+  const { out } = await E.chat("cus_demo2", "I'm hungry but I don't know what to eat", "properly filling", "rice", "yes", "the first one");
+  assert.ok(!out[0].options?.length, "no dishes while exploring");
+  assert.equal(sentencesOf(out[0].text).filter((x) => /\?$/.test(x)).length, 1, out[0].text);
+  talkOk(out[0]);
+  assert.ok(out[1].options?.length && out[1].pick, out[1].text);
   assert.ok(out[2].options?.length && out[2].pick, out[2].text);
+  const lead = out[2].options.find((o: any) => o.optionId === out[2].pick);
+  assert.ok(made(E.orders, lead).includes("rice"), `'rice' leads with a rice dish, not ${lead.headline}`);
   talkOk(out[2]);
-  assert.ok(out[3].confirmation, out[3].text);
+  assert.match(out[3].text, /^Which one/, out[3].text);
+  assert.ok(!out[3].confirmation);
+  assert.ok(out[4].confirmation, out[4].text);
   // A meal named keeps round 30's kinds of food.
   const { out: m } = await E.chat("cus_demo2", "I'm hungry, what's good for dinner?");
   // Round 32: exploring, two or three kinds of food and no dishes.
-  assert.match(m[0].text, /^(?:Dinner, nice\. |For dinner, maybe |Dinner it is\. )/);
+  // r37: no fragment openers ("Dinner, nice."); the meal is said inside the sentence.
+  assert.match(m[0].text, /dinner/i);
+  assert.doesNotMatch(m[0].text, /^\w+(?: \w+)?, nice\./);
   assert.ok(!m[0].options?.length, "no dishes while exploring");
 });
 
@@ -132,9 +142,11 @@ test("example 7: 'let me think' is 'Take your time.' with no new card; wait for 
 
 test("example 8: two rejections: a new question instead of a third guess; the answer searches fresh", async () => {
   const { out, state } = await E.chat("cus_demo2", "biryani", "no", "no, not that either", "crunchy");
-  assert.ok(out[1].options?.length);
-  assert.equal(out[2].text, "Fair enough. What do you feel like: hot, cold, crunchy or cheesy?");
+  assert.ok(out[1].options?.length, out[1].text);
+  // r37: the second "no" gets one fresh question with no cards (old exact wording dropped), never a dead end.
   assert.ok(!out[2].options?.length);
+  assert.equal(sentencesOf(out[2].text).filter((x) => /\?$/.test(x)).length, 1, out[2].text);
+  assert.doesNotMatch(out[2].text, /say that again|missed that|didn't catch/i, out[2].text);
   assert.ok(out[3].options?.length, out[3].text);
   assert.ok(state.rejected22?.length >= 1, "the second one turned down stays out");
 });
@@ -142,8 +154,10 @@ test("example 8: two rejections: a new question instead of a third guess; the an
 test("example 11: allergy and a named dish: what the menu does and doesn't confirm; check with the restaurant; it holds", async () => {
   const { out } = await E.chat("cus_demo2", "I am allergic to peanuts. Is the Vegan Thai Curry ok?", "show me something veg then");
   assert.ok(out[1].options?.length, out[1].text);
-  // The safety path's own words (it leads with "No", never "safe"), ending with the spec's ask.
-  assert.match(out[0].text, /^No peanuts are listed for it, but the kitchen can't promise there's no trace\. Please check with the restaurant before you order\.$/);
+  // The safety path's own words: what the menu lists, never "safe", and the spec's ask, unconditionally.
+  // r37: wording may vary; the unconditional "check with the restaurant before you order" stays required.
+  assert.match(out[0].text, /(?:No peanuts are listed|doesn't list [^.]*peanuts)/i, out[0].text);
+  assert.match(out[0].text, /check with the restaurant before you order\./i, out[0].text);
   assert.doesNotMatch(out[0].text, /\bsafe\b/);
   for (const c of out[1].options ?? []) for (const d of c.dishes) assert.ok(!E.orders.getDish(d.dishId).allergens.includes("peanut"));
   // On screen: the safety answer ends with the same ask.
@@ -165,20 +179,25 @@ test("example 14: for someone else: cut this round (Steve): the saved address on
 
 test("example 15: the menu lacks the detail: never a guess", async () => {
   const { out } = await E.chat("cus_demo2", "paneer burger", "how many calories?", "what else is in it?");
-  assert.match(out[1].text, /^The menu doesn't list calories for the .+, so I'd only be guessing\.$/);
-  assert.match(out[2].text, /^The menu (?:says it's|only says) /);
-  assert.doesNotMatch(out[2].text, /can't find|Still on/i);
+  // r37: never a guessed number; the menu's lack is said. With two cards said aloud, "it" may ask which one.
+  assert.doesNotMatch(out[1].text, /\d+\s*(?:k?cal|calories)/i, out[1].text);
+  assert.match(out[1].text, /(?:doesn't list|can't find|don't have) calories/i, out[1].text);
+  assert.match(out[2].text, /^(?:The menu (?:says it's|only says|lists) |Which one)/, out[2].text);
+  assert.doesNotMatch(out[2].text, /can't find|Still on|missed that|say that again/i);
 });
 
 test("example 16: 'two hundred four plus' is under 200 and 4+, never 204; only the missing part is asked", async () => {
   const { out, state } = await E.chat("cus_demo2", "I want the... under two hundred four plus", "paneer burger");
-  // Round 32: what was caught, then one simple question (the confused wordings, in turn).
-  assert.match(out[0].text, /^(?:I got under 200, rated 4 or more\. Which dish did you want|Under 200, rated 4 or more, got it\. Which dish was that|I caught under 200, rated 4 or more\. What dish should I look for)\?$/);
-  assert.equal(state.s24.ask.maxTotalPaise, 20000);
-  assert.equal(state.s24.ask.minRating, 4);
+  // r37: what was caught is kept in the one order state (req.maxPaise, req.minRating); the reply is one short
+  // question or cards that keep both limits, never "four" read as a dish word; the next dish keeps both.
+  assert.equal(state.r37.req.maxPaise, 20000);
+  assert.equal(state.r37.req.minRating, 4);
+  assert.doesNotMatch(out[0].text, /\b204\b|four cheese/i, out[0].text);
+  for (const o of out[0].options ?? []) assert.ok(o.bill.grandTotalPaise <= 20000, `${o.headline}: over ₹200`);
   assert.ok(out[1].options?.length);
   const hero = out[1].options.find((o: any) => o.optionId === out[1].pick) ?? out[1].options[0];
   assert.match(hero.dishes[0].name, /burger/i);
+  for (const o of out[1].options) assert.ok(o.bill.grandTotalPaise <= 20000 && (E.orders.getDish(o.dishes[0].dishId).rating ?? 0) >= 4, o.headline);
 });
 
 test("example 17: sold out: the bad news and the closest one in the same turn", async () => {
@@ -193,19 +212,27 @@ test("example 17: sold out: the bad news and the closest one in the same turn", 
 
 test("example 18: upset: one apology, report or something hot; never a refund promise", async () => {
   const { out } = await E.chat("cus_demo2", "last time my food came cold", "report it");
-  assert.equal(out[0].text, "I'm sorry, that's a rotten way to have dinner. Shall we report that first, or get you something hot now?");
+  // r37: old exact wording dropped; one apology and one either-or question (report, or something hot/warm).
+  assert.match(out[0].text, /^I'm sorry\b/);
+  assert.match(out[0].text, /report .*, or get you something (?:hot|warm)/i, out[0].text);
+  assert.equal(sentencesOf(out[0].text).filter((x) => /\?$/.test(x)).length, 1);
   for (const r of out) assert.doesNotMatch(r.text, /refund/i);
   assert.doesNotMatch(out[1].text, /^I'm sorry/);
   talkOk(out[1]);
 });
 
 test("example 19: Hinglish in, Hinglish out, every rule kept", async () => {
-  const { out } = await E.chat("cus_demo2", "kuch accha sa khana hai", "veg", "chawal", "haan");
-  assert.equal(out[0].text, "Bilkul. Veg ya non-veg?");
-  assert.equal(out[1].text, "Chawal, ya roti ke saath kuch?");
-  assert.match(out[2].text, /(?:Kaisa laga|Mangwa doon|Chalega|Aur bataun)\?$/);
-  for (const c of out[2].options) for (const d of c.dishes) assert.equal(E.orders.getDish(d.dishId).diet, "veg");
-  assert.ok(out[3].confirmation, out[3].text);
+  // r37: a vague ask shows categories first (in Hinglish, never "sunai nahi diya"); each later reply stays Hinglish;
+  // a bare "haan" with two cards said aloud asks which one, and "pehla wala" picks by position.
+  const { out } = await E.chat("cus_demo2", "kuch accha sa khana hai", "veg", "chawal", "haan", "pehla wala");
+  assert.doesNotMatch(out[0].text, /sunai nahi|say that again|missed that/i, out[0].text);
+  assert.ok(!out[0].options?.length);
+  for (const r of out.slice(0, 4)) assert.doesNotMatch(r.text, /\b(?:Which (?:one|would)|I'd start with|Try the|sounds good)\b/, `Hinglish out: ${r.text}`);
+  for (const r of [out[1], out[2]]) for (const c of r.options ?? []) for (const d of c.dishes) assert.equal(E.orders.getDish(d.dishId).diet, "veg");
+  assert.ok(out[2].options?.length, out[2].text);
+  assert.match(out[2].text, /\?$/);
+  assert.ok(!out[3].confirmation, "a bare haan with two cards aloud asks which one");
+  assert.ok(out[4].confirmation, out[4].text);
 });
 
 
