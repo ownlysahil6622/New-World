@@ -32,7 +32,7 @@ import { pastAsk } from "./r37/usual.ts";
 import { talk37, talkAfter37, talkWords37 } from "./r37/talk.ts";
 import { breaks } from "./r37/verify.ts";
 import { readLift, readNo } from "./wishes.ts";
-import { AVOID_WORDS } from "./r37/safety37.ts";
+import { AVOID_WORDS, noListAll } from "./r37/safety37.ts";
 import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
@@ -807,7 +807,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         safeNow.avoid = (safeNow.avoid ?? []).filter((w) => !lifted.includes(w));
         safeNow.noMade = safeNow.noMade.filter((w) => !lifted.includes(w));
       }
-      const avoidNews = readNo(said, refused ? [refused.name] : []).foods.filter((w) => AVOID_WORDS[w] && !lifted.includes(w) && !(safeNow.avoid ?? []).includes(w));
+      const allNo = noListAll(said);
+      const avoidNews = [...new Set([...readNo(said, refused ? [refused.name] : []).foods, ...allNo])].filter((w) => AVOID_WORDS[w] && !lifted.includes(w) && !(safeNow.avoid ?? []).includes(w));
       if (avoidNews.length) safeNow.avoid = [...(safeNow.avoid ?? []), ...avoidNews];
       // Only a dislike or a lift said ("no onion please", "onion is fine now"): noted, and the request on the table again.
       if (!done && (avoidNews.length || lifted.some((w) => AVOID_WORDS[w])) && !noListOf(said).length) {
@@ -830,7 +831,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const rest = said.replace(/\b(?:no|not|without|bina|avoid|skip)\s+(?:any\s+)?(?:rice|chawal|wheat|roti|rotis|atta|maida|flour|naan|chapati)(?:\s*(?:,|or|and|aur)\s*(?:rice|chawal|wheat|roti|rotis|atta|maida|flour|naan|chapati))*\b|\b(?:rice|chawal|wheat|roti|atta|maida)(?:\s*(?:,|or|and|aur)\s*(?:rice|chawal|wheat|roti|atta|maida))*\s+(?:nahi|nahin|mat|free)\b/gi, " ");
         const asksMore = readMessage(rest, { onScreen: screenBefore.length, view: state37(state).view, dish: state37(state).req.dish });
         if (!asksMore.foods.length && !asksMore.meal && !asksMore.cuisine && !asksMore.mood && !asksMore.diet && asksMore.intent !== "broad") {
-          const t = again37(ctx, [[...safeNow.noMade].sort((a, b) => (a === "wheat" ? -1 : b === "wheat" ? 1 : 0)).join(" or ")], { now: now() });
+          // Every item said back, in the order said ("No wheat, rice, millet, oats or corn, noted.").
+          const said8 = allNo.length > noNews.length ? allNo : [...safeNow.noMade].sort((a, b) => (a === "wheat" ? -1 : b === "wheat" ? 1 : 0));
+          const t = again37(ctx, [said8.length > 2 ? `${said8.slice(0, -1).join(", ")} or ${said8.at(-1)}` : said8.join(" or ")], { now: now() });
           done = t.reply;
           intent = "no_list";
         }

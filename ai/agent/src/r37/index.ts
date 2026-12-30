@@ -200,6 +200,9 @@ function closedNow(ctx: PlanContext, r: Request37): string | undefined {
   return best?.at;
 }
 
+/** Words that are never a dish name (fillers, meals, taste and filter words), for the honest no-match line. */
+const STOP37 = new Set("want would like please something some have give show find order need with without from near under below rupees rated rating minutes mins spicy mild veg vegetarian chahiye mujhe dikhao kuch bhi wala wali chalega dinner lunch breakfast snack tonight today good best nice quick fast cheap cheaper cheapest just only also more other another instead actually maybe really very hello thanks thank there that this these those what which where your mine plus less than about around".split(" "));
+
 function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string; n?: number }): AgentReply {
   const r = st.req;
   if (pendingNote) {
@@ -821,10 +824,25 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         if (!any(search(ctx, q))) {
           // Keep the words that name a dish of this kind on the menu; drop only the ones that don't.
           const kept = q.sub.filter((w) => any(search(ctx, { ...q, sub: [w] })));
+          const before = q.sub;
           if (kept.length && kept.length < q.sub.length && any(search(ctx, { ...q, sub: kept }))) q.sub = kept;
           // Every word finds something alone but not together: the first (the ingredient or the style said first).
           else if (kept.length) q.sub = [kept[0]!];
           else if (any(search(ctx, { ...q, sub: undefined }))) q.sub = undefined;
+          // Never a silent swap (Steve, safety 9): the dish as said isn't on the menu, said first; the closest of the
+          // same dish follow.
+          const asked = [...before, ...(food(key)?.en ? [food(key)!.en] : [])].join(" ");
+          if (q.sub !== before) pendingNote = hi ? `${asked} paas mein nahi hai; sabse milte-julte ${pluralOf(key)} yeh hain` : `There's no ${asked} near you, so here are the closest ${pluralOf(key)}`;
+        }
+      }
+      // A word said with the dish that no menu near you has at all ("dragon fruit smoothie", "durian"): the same honest
+      // line, never a silent swap to the nearest name ("Dry Fruit").
+      if (!pendingNote && m.intent === "find") {
+        const dishWords = new Set((food(key)?.en ?? key).toLowerCase().split(/\s+/).flatMap((w) => [w, w.replace(/s$/, ""), `${w}s`]));
+        const unknown = said.toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter((w) => w.length > 3 && !dishWords.has(w) && !STOP37.has(w) && !(q.sub ?? []).includes(w) && !ctx.tools.lookupDish(w, { openNow: false, limit: 1 }).length);
+        if (unknown.length) {
+          const asked = [...unknown, ...(q.sub ?? []), (food(key)?.en ?? key).toLowerCase()].join(" ");
+          pendingNote = hi ? `${asked} paas mein nahi hai; sabse milte-julte ${pluralOf(key)} yeh hain` : `There's no ${asked} near you, so here are the closest ${pluralOf(key)}`;
         }
       }
       // A meat word from a veg, Jain or vegan profile: said plainly, and the veg ones of that dish instead.
@@ -956,6 +974,16 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         // The limits said earlier stay (a message changes only what it mentions).
         st.req = { exclude: r.exclude, ...(r.meal ? { meal: r.meal } : {}), ...("tag" in hit && r.mood ? { mood: r.mood } : {}), ...(r.diet ? { diet: r.diet } : {}), ...(r.spice ? { spice: r.spice } : {}), ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}), ...(r.minPaise !== undefined ? { minPaise: r.minPaise } : {}), ...(r.minRating !== undefined ? { minRating: r.minRating } : {}), ...(r.maxMinutes !== undefined ? { maxMinutes: r.maxMinutes } : {}), ...hit };
         applyFilters(st.req, m);
+        // Words said that the name found doesn't carry ("dragon" in "dragon fruit smoothie"): no such dish, said first
+        // (Steve, safety 9), and the closest by name follow.
+        if ("words" in hit) {
+          const got = new Set(hit.words);
+          const dropped = contentWords(said).filter((w) => w.length >= 3 && !got.has(w) && !got.has(w.replace(/s$/, "")) && !STOP37.has(w));
+          if (dropped.length) {
+            const asked = said.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+            pendingNote = hi ? `${asked} paas mein nahi hai; naam se sabse milte-julte yeh hain` : `There's no ${asked} near you, so here are the closest by name`;
+          }
+        }
         st.closestShown = [];
         const fl = m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined || m.spice || m.diet ? filterLead(st.req, hi) : undefined;
         reply = dishesReply(ctx, st, { hi, lead: fl, lead2: fl?.text });

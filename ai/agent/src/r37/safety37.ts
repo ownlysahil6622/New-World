@@ -160,6 +160,9 @@ export const AVOID_WORDS: Record<string, RegExp> = {
   coconut: /\b(?:coconut|nariyal)\b/,
   peas: /\b(?:peas|matar|mutter)\b/,
   corn: /\b(?:corn|makai|bhutta)\b/,
+  millet: /\b(?:millets?|ragi|bajra|jowar|foxtail|kodo|nachni)\b/,
+  oats: /\b(?:oats?|oatmeal)\b/,
+  barley: /\b(?:barley|jau)\b/,
   cabbage: /\bcabbage\b/,
   cauliflower: /\b(?:cauliflower|gobi)\b/,
   okra: /\b(?:okra|bhindi)\b/,
@@ -170,4 +173,22 @@ export function avoidHit(d: Dish, word: string): boolean {
   if (!re) return false;
   const text = `${d.name} ${d.description ?? ""}`.toLowerCase().replace(/\b(?:vegan|plant[- ]based|cashew|no|without|zero)\s+\w+(?:\s+\w+)?|\b\w+[- ]free\b/g, " ");
   return re.test(text);
+}
+
+/**
+ * Every item of a no list, in the order said (Steve, safety 8): "without wheat, rice, millet, oats or corn" is all five.
+ * Rice and wheat words map to the made-from list; the rest to the ingredient words above. Unknown words are dropped.
+ */
+export function noListAll(raw: string): string[] {
+  const t = raw.toLowerCase().replace(/[^a-z, ]+/g, " ").replace(/\s+/g, " ");
+  const out: string[] = [];
+  const re = /\b(?:no|without|bina|avoid|skip|not)\s+((?:any\s+)?[a-z]+(?:\s*(?:,|\bor\b|\band\b|\baur\b|\bnor\b)\s*(?:any\s+)?[a-z]+)*)/g;
+  for (const m of t.matchAll(re)) {
+    for (const w0 of m[1]!.split(/\s*(?:,|\bor\b|\band\b|\baur\b|\bnor\b)\s*/)) {
+      const w = w0.replace(/^any\s+/, "").trim();
+      const k = /^(?:rice|chawal)$/.test(w) ? "rice" : /^(?:wheat|roti|rotis|atta|maida|chapati|gehu|gehun)$/.test(w) ? "wheat" : Object.keys(AVOID_WORDS).find((x) => AVOID_WORDS[x]!.test(w));
+      if (k && !out.includes(k)) out.push(k);
+    }
+  }
+  return out;
 }

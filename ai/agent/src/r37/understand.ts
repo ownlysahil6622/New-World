@@ -211,8 +211,10 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (/\b(?:any rating|rating doesnt matter|dont care about (?:the )?rating|rating (?:is )?fine|koi bhi rating)\b/.test(t)) out.anyRating = true;
   const t3 = ratingM ? t2.replace(ratingM[0], " ") : t2;
   const priceM =
-    /\b(?:under|below|less than|within|upto|up to|max|maximum|budget(?: of| is)?|not more than|cheaper than|around|about|for)\s*(?:rs|inr)?\s*(\d{2,5})\b(?!\s*(?:people|persons|log|km|plates?))/.exec(t3) ??
-    /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget)\b/.exec(t3) ??
+    // Typos heard by voice ("undr", "bellow", "les than") and the all-in words ("final price 150", "sab mila ke 120",
+    // "total 300"): a cap on the total.
+    /\b(?:under|undr|undar|undder|unde|below|bellow|blow|less than|les than|lesser than|within|upto|up to|max|maximum|budget(?: of| is)?|not more than|cheaper than|around|about|for|final price(?: of| is)?|total(?: of| is)?|all in|in total|sab mila ke|sab milake|sab mila kar|kul|total mein)\s*(?:rs|inr)?\s*(\d{2,5})\b(?!\s*(?:people|persons|log|km|plates?))/.exec(t3) ??
+    /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget|all inclusive|all in|in total|total|sab mila ke|sab milake|final)\b/.exec(t3) ??
     /\brs\s*(\d{2,5})\b/.exec(t3);
   // A floor: "more than 250", "over 300", "250 se upar" (never "not more than").
   const floorM = /(?<!\bnot )\b(?:more than|over|above|at least|minimum of|min)\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|or more|plus)\b(?!\s*(?:nahi|nai|mat|na)\b)/.exec(t3);
@@ -234,7 +236,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (/\bjain\b/.test(t) && !/\bjain (?:nahi|nahin|mat|not)\b|\bnot jain\b|\bno jain\b/.test(t)) out.diet = "jain";
   else if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
   else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
-  else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b/.test(t)) out.diet = "veg";
+  else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b|\bveg (?:nahi|nahin|mat|na|not)\b|\bnot (?:a )?vegetarian\b/.test(t)) out.diet = "veg";
   // Relative: milder than the one on screen ("spicy wala nahi", "not the hot one", "the less spicy one", "milder").
   if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
   else if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
