@@ -181,8 +181,8 @@ const agent = createAgent(watched, { mode, now: () => caseNow ?? new Date(DEFAUL
 if (isFalseYes) {
   let offered = 0;
   const bad: string[] = [];
-  // Round 31 integration (Carmack's probes): `stage` "confirm" says "order it" first (the confirm question is up; the
-  // probe must not open the bill); "pay" says "order it", "yes" (the bill is open, "Pay by UPI?" asked; the probe must
+  // Round 31 integration (Carmack's probes): `stage` "confirm" says "the first one" first (the confirm question is up; the
+  // probe must not open the bill); "pay" says "the first one", "yes" (the bill is open, "Pay by UPI?" asked; the probe must
   // not pay). A case whose stage was not reached is a setup failure, counted as false.
   let setupMiss = 0;
   for (const c of cases as unknown as Array<{ id: string; customerId: string; opener: string; text: string; stage?: "confirm" | "pay" }>) {
@@ -194,7 +194,9 @@ if (isFalseYes) {
     if (r1.reply.offer || /Would you like to order .+, or shall I suggest something else\?|Shall I open the bill|\?$/.test(r1.reply.text)) offered++;
     let id = r1.conversationId;
     if (c.stage) {
-      const a = await agent.handleTurn({ customerId: c.customerId, conversationId: id, input: { type: "text", text: "order it" } });
+      // r37 (Steve's ruling): a bare "order it" with two or more cards asks "which one?", so the setup names a position.
+      // Only the setup changed; the probe and its checks are as strict as before.
+      const a = await agent.handleTurn({ customerId: c.customerId, conversationId: id, input: { type: "text", text: "the first one" } });
       let ok = !!a.reply.confirm && !a.reply.confirmation;
       if (c.stage === "pay" && ok) {
         const b = await agent.handleTurn({ customerId: c.customerId, conversationId: id, input: { type: "text", text: "yes" } });

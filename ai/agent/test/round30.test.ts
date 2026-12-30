@@ -341,7 +341,8 @@ test("p3: nothing fits is said honestly and never shows a dish that breaks a no"
     const d = dishOf(M, c);
     assert.ok(!d.madeFrom.some((m: string) => ["wheat", "rice", "millet", "oats", "corn", "potato", "sabudana", "fruit", "vegetable"].includes(m)), d.name);
   }
-  assert.match(x.text, /no wheat, rice, potato, corn, oats, millet, sabudana, fruit or vegetables|Nothing/i);
+  // r37 (Steve's ruling): the no list is said back in the order the customer said it (an implied "gluten" may follow).
+  assert.match(x.text, /no wheat, rice, millet, oats, corn, potato, sabudana, fruit,? (?:or )?vegetables?\b|Nothing/i);
 });
 
 test("p3: a pizza after 'no wheat' explains the real reason (made with wheat), never an allergy", async () => {
@@ -418,7 +419,8 @@ test("review SF2-SF4: three kitchens; 'show 2 others' and '2 more' give new pick
 
 test("review SF5: a new 'no rice' with a rice dish's bill open: said, a change offered, never 'pay'; yes looks again", async () => {
   const L = at(new Date("2026-12-28T13:00:00+05:30"));
-  const r = await L.chat("cus_demo2", "veg biryani", "order it", "no rice", "yes", "ok order it");
+  // r37 (Steve's ruling): a bare "order it" with several cards asks "which one?", so both orders name a position.
+  const r = await L.chat("cus_demo2", "veg biryani", "the first one", "no rice", "yes", "ok the first one");
   assert.equal(r[1].act?.kind, "order");
   // r37: wording free, but the reply names the dish on the open bill, says it has rice, and offers a change.
   const billed = L.orders.getDish(r[1].confirmation.lines[0].dishId).name.replace(/\s*\([^)]*\)\s*$/, "");

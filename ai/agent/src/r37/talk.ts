@@ -96,7 +96,7 @@ function fixHeard(ctx: PlanContext, said: string): string | undefined {
   const text = ` ${clean(said)} `;
   const v = vocab(ctx);
   const out = text.trim().split(" ").map((w) => {
-    if (w.length < 5 || v.has(w) || COMMON.test(w) || ENGLISH.test(w) || /\d/.test(w)) return w;
+    if (w.length < 5 || v.has(w) || COMMON.test(w) || ENGLISH.test(w) || HINGLISH.test(w) || /\d/.test(w)) return w;
     const near = [...v].filter((x) => x.length >= 5 && editDistance1(w, x) && !NEVER_FIX_TO.test(x));
     return near.length === 1 ? near[0]! : w;
   });
@@ -109,6 +109,8 @@ function fixHeard(ctx: PlanContext, said: string): string | undefined {
 }
 
 // Everyday English words a one-letter guess must never turn into a dish ("makes" is not "cakes").
+// Hinglish words a one-letter guess must never touch either ("alawa" is not "talawa").
+const HINGLISH = /^(?:alawa|alaawa|alava|ilawa|siwa|siwaay|sivay|chhodke|chodke|chhod|bina|wale|waale|waali|mein|liye|saath|baad|pehle|kabhi|sirf|jaisa|jaise|waisa|zara|thoda|bilkul|zyada|jyada|matlab|accha|achha|bahut|bohot|lekin|isme|ismein|usme|wahan|yahan|abhi|kuch|kuchh|mangwa|mangwao|dikhao|batao|chahiye|chaiye|lagega|chalega|milega|milegi|hoga|hogi|karo|karna|khana|khaana|peena|wala|wali)$/;
 const ENGLISH = /^(?:makes|make|made|bakes|takes|does|serve|serves|served|sells|sell|selling|gets|wants|needs|likes|loves|place|places|restaurant|restaurants|kitchen|kitchens|great|nearby|where|there|which|these|those|their|about|after|before|still|again|maybe|really|would|could|should|right|light|night|today|order|orders|tasty|taste|tastes|fresh|cheap|price|prices|deliver|delivery|quick|quickly|lunch|dinner|snack|snacks|craving|hungry|spicy|sweet|sweets|plain|bread|other|thing|things|something|anything|everything|please|thanks|thank|great|nice|good|better|best|worst|famous|popular)$/;
 const FLAVOUR_SKIP = /^(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|pehla|pehli|doosra|dusra|teesra|other|same|this|that|cheap|cheaper|cheapest|costly|expensive|spicy|spicier|less|mild|milder|hot|hotter|plain|classic|simple|regular|normal|small|smaller|big|bigger|half|full|large|quick|quicker|fast|faster|best|top|new|next|previous|right|good|nice|popular|veg|non|nonveg|another|only|just|one|ek|aur|any|some|it|more|which|what|this|that|these|those|my|your|his|her|same|healthy|healthier|light|lighter|protein)$/;
 
