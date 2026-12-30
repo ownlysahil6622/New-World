@@ -108,8 +108,9 @@ export function sayDishes(st: State37, cards: OptionCard[], reasons: Reason[], o
   if (!B) {
     const q = hi ? "Mangwa doon?" : "Shall I get it?";
     return both((m) => {
-      const head = lead(m) ? `${lead(m)}, and only one fits: ` : hi ? `Bas ek mila: ` : `Only one ${o.subject ? food(o.subject)?.en ?? "dish" : "dish"} fits: `;
-      return `${head}${theDish(A!)}, ${ra.say(m)}. ${q}`.replace(/^the /, "The ");
+      // One language per line: the join follows the reply's language, like the lead and the question.
+      const head = lead(m) ? (hi ? `${lead(m)}, aur bas ek fit hota hai: ` : `${lead(m)}, and only one fits: `) : hi ? `Bas ek mila: ` : `Only one ${o.subject ? food(o.subject)?.en ?? "dish" : "dish"} fits: `;
+      return `${head}${hi ? theDish(A!).replace(/^the /, "") : theDish(A!)}, ${ra.say(m)}. ${q}`.replace(/^the /, "The ");
     });
   }
   const v = vary(st, o.more ? "more" : "dishes", 3);
