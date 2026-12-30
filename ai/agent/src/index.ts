@@ -872,6 +872,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           }
         }
       }
+      // "Order the veg one from there": the kitchen just shown, the qualifier picks the dish there, and the bill opens.
+      if (!done && !orderBase && !m31().stage && !vs.bill && /\b(?:order|get me|bhej\w*|mangwa\w*)\b/i.test(said) && /\b(?:from|at)\s+(?:there|that place|that restaurant|the same place|same place)\b|\b(?:wahan|wahaan) se\b/i.test(said)) {
+        const t = turn37(ctx, said, { now: now() });
+        const card = t.reply.options?.[0];
+        if (card) {
+          state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), ...t.reply.options!];
+          orderBase = orderCard(card);
+          intent = "order";
+        } else done = t.reply;
+      }
       // A quantity said with the buy ("order 2 of the first one", or "2 kebab please" before it): the bill carries it.
       if (!done && orderBase?.confirmation && orderBase.act?.kind === "order") {
         const wantN = buyQty35(said) ?? wantBare ?? q35.q35?.wishN;

@@ -3,7 +3,7 @@
 // comes from the menu data or the quote. Deterministic: the same state and the same message give the same result.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
-import { categories, hardOk, kitchens, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
+import { categories, hardOk, kitchenIn, kitchens, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
 import { food, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
@@ -358,6 +358,8 @@ export function blockedReply(ctx: PlanContext, why: string, rest: string): Turn3
 }
 
 const m0hi = (said: string) => readMessage(said).hi;
+let keepKitchen = false;
+const num37 = (w: string) => (/^\d+$/.test(w) ? Number(w) : ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(w));
 
 export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37 {
   // A chain we don't list ("McDonald's"): said plainly, then the same kind of food from our kitchens.
@@ -407,6 +409,56 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     const rm1 = readMessage(rest);
     st1.yesRuns = { reply: text, words: contentWords(rest).length || rm1.meal || rm1.foods.length || rm1.cuisine ? rest : "something to eat" };
     return { reply: { text, spoken: text, suggestions: ["Yes", "Something else"] }, intent: "someone_else" };
+  }
+  // A kitchen by name ("burger from Smash & Bun") or "from there" (the kitchen of the card said first): only its dishes.
+  const placeRef = /\b(?:from|at)\s+(?:there|that place|that restaurant|that kitchen|the same place|same place|the same restaurant|them)\b|\b(?:wahan|wahaan|usi (?:jagah|restaurant|dukaan)) se\b/i.exec(said);
+  const kin = placeRef ? undefined : kitchenIn(ctx, said);
+  if ((placeRef || kin) && !keepKitchen) {
+    const stk = state37(ctx.tools.state);
+    let k: { id: string; name: string } | undefined = kin ? { id: kin.id, name: kin.name } : undefined;
+    if (placeRef) {
+      const cards = (ctx.tools.state.lastCards ?? []) as OptionCard[];
+      const id = stk.offer?.optionId ?? stk.aloud?.[0] ?? stk.screen[0];
+      const card = cards.find((c) => c.optionId === id) ?? cards.find((c) => stk.screen.includes(c.optionId));
+      if (card) k = { id: card.restaurant.id, name: card.restaurant.name };
+      else if (stk.req.kitchen) k = stk.req.kitchen;
+    }
+    if (k) {
+      const low = ` ${said.toLowerCase().replace(/&/g, " and ").replace(/['’.]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ")} `;
+      let rest = placeRef ? said.replace(placeRef[0], " ") : low.replace(` ${kin!.span} `, " ");
+      rest = rest.replace(/\b(?:from|at|of)\s*$/i, " ").replace(/\b(?:from|at)\s+(?=\W*$)/i, " ").replace(/\s+/g, " ").trim();
+      const rm = readMessage(rest);
+      const what = rm.foods.length || rm.cuisine || rm.mood || rm.diet || rm.spice || rm.maxPaise !== undefined;
+      const isOrder = /\b(?:order|get|bhej\w*|mangwa\w*|place)\b/i.test(rest);
+      stk.req = { exclude: stk.req.exclude, ...(stk.req.meal ? { meal: stk.req.meal } : {}), kitchen: k };
+      stk.shownDishes = [];
+      keepKitchen = true;
+      let inner: Turn37;
+      try {
+        inner = turn37(ctx, what ? rest : "surprise me", o);
+      } finally {
+        keepKitchen = false;
+      }
+      stk.req.kitchen = k;
+      const n = inner.reply.options?.length ?? 0;
+      const said0 = rm.foods[0] ? pluralOf(rm.foods[0]).replace(/s$/, "") : "dish";
+      if (!n && inner.intent !== "diet_ask" && inner.intent !== "blocked") {
+        const text = `${k.name} has no ${said0} that fits you. Want to see what it does have?`;
+        stk.lastReply = text;
+        stk.yesRuns = { reply: text, words: `from ${k.name}` };
+        return { reply: { text, spoken: text, suggestions: ["Yes", "Something else"] }, intent: "kitchen" };
+      }
+      const want = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+[a-z]+/.exec(rest.toLowerCase());
+      const asked = want ? num37(want[1]!) : undefined;
+      if (asked && n < asked) {
+        const pl = rm.foods[0] ? pluralOf(rm.foods[0]) : "dishes";
+        const head = `${k.name} has only ${n} ${n === 1 ? pl.replace(/s$/, "") : pl} that ${n === 1 ? "fits" : "fit"} you.`;
+        inner = { ...inner, reply: { ...inner.reply, text: `${head} ${inner.reply.text}`, spoken: `${head} ${inner.reply.spoken ?? inner.reply.text}` } };
+        stk.lastReply = inner.reply.text;
+      }
+      void isOrder;
+      return inner;
+    }
   }
   // A dish the customer's allergy rules out ("prawns ghee roast", shellfish): one rule for every such ask. Say why it
   // is left out, show no swapped dish, and ask one question.
@@ -696,6 +748,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       q.category = undefined;
       q.mood = undefined;
       if (m.intent === "find" && !sameDish) q.cheapest = undefined;
+      if (m.intent === "find" && !sameDish && !keepKitchen) q.kitchen = undefined;
       applyFilters(q, m);
       st.closestShown = m.intent === "correct" ? st.closestShown : [];
       const name = (m.sub?.length ? `${m.sub.join(" ")} ${pluralOf(key)}` : pluralOf(key));

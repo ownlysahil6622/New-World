@@ -218,6 +218,7 @@ export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> }
   const near: Cand[] = [];
   const belowFloor: Cand[] = [];
   for (const k of kitchens(ctx)) {
+    if (r.kitchen && k.id !== r.kitchen.id) continue;
     for (const d of ctx.tools.kitchenMenu(k.id)) {
       if (o.skip?.has(d.id)) continue;
       const plain = subject(d, k.tags);
@@ -282,6 +283,7 @@ export function categories(ctx: PlanContext, r: Request37): Category[] {
   const base: Request37 = { ...r, dish: undefined, category: undefined, sub: undefined };
   const subject = subjectTest(base);
   for (const k of kitchens(ctx)) {
+    if (r.kitchen && k.id !== r.kitchen.id) continue;
     for (const d of ctx.tools.kitchenMenu(k.id)) {
       if (!subject(d, k.tags) || !hardOk(ctx, base, d, k.tags)) continue;
       if (floor !== undefined && !(d.rating !== undefined && d.rating >= floor)) continue;
@@ -312,4 +314,23 @@ export function categories(ctx: PlanContext, r: Request37): Category[] {
   // No rated dish at all (a menu without ratings): the kinds still show; the dishes after say the floor was lowered.
   if (!out.length && floor !== undefined && !r.minRating && !r.anyRating) return categories(ctx, { ...r, anyRating: true });
   return out;
+}
+
+const kname = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/['’.]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+const GENERIC = /^(?:the|and|of|a|house|kitchen|cafe|co|biryani|burgers?|pizza|tiffins?|mess|bar|room)$/;
+/** A kitchen named in the words ("from Smash & Bun", "griddle and grind"): the longest match among the open kitchens. */
+export function kitchenIn(ctx: PlanContext, said: string): { id: string; name: string; span: string } | undefined {
+  const t = ` ${kname(said)} `;
+  let best: { id: string; name: string; span: string; len: number } | undefined;
+  for (const k of kitchens(ctx)) {
+    const ws = kname(k.name).split(" ");
+    for (let n = ws.length; n >= 2; n--) {
+      const head = ws.slice(0, n);
+      if (head.filter((w) => !GENERIC.test(w)).length < 1 || (n < ws.length && head.every((w) => GENERIC.test(w)))) continue;
+      const span = head.join(" ");
+      if (t.includes(` ${span} `) && (!best || span.length > best.len)) best = { id: k.id, name: k.name, span, len: span.length };
+      if (best?.id === k.id) break;
+    }
+  }
+  return best ? { id: best.id, name: best.name, span: best.span } : undefined;
 }
