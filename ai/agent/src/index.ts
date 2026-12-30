@@ -31,8 +31,9 @@ import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 const SHOW_AGAIN = /^\s*(?:(?:can|could) you |please |pls )?(?:show|dikhao|dikha do)(?: (?:me|it|them|those|it to me|them to me))?(?: (?:the|that) [a-z' ]+)?(?: again| please| pls)?\s*[?.!]*\s*$/i;
+import { describe37 } from "./r37/cardask.ts";
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
-import { upset } from "./r31talk.ts";
+import { isThinking, upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
 import { isAffirm, s24, vetoYes, endTurn } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, availableTweaks, firstPicksReply, firstPlate, hasOrdered, tookFromRequest, tookReply, tweakReply } from "./first.ts";
@@ -692,6 +693,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
 
       // 2. An order in progress: quantity, the confirm, the bill, pay, the PIN, "order the X".
+      // "Let me think", "ek minute", "ruko": wait. Nothing new on screen, the cards and an open bill stay as they are.
+      if (!done && !phoneOnly && isThinking(said)) {
+        const hiT = lang().lang === "hi" || readMessage(said).hi;
+        const s37t = state37(state);
+        const keep = s37t.offer?.optionId ?? s37t.aloud?.[0];
+        const text = hiT ? "Aaram se, koi jaldi nahi." : "Take your time.";
+        done = { text, spoken: text, wait: true, ...(keep && screenBefore.some((c) => c.optionId === keep) ? { highlight: keep } : {}), suggestions: [] };
+        if (s37t.offer) s37t.offer = { ...s37t.offer, turn: turnNo };
+        intent = "wait";
+      }
       if (!done && !phoneOnly && !low35) {
         const qty = pending35(said) ?? (inProgress35() ? qtyTurn35(said) : buyTurn35(said));
         if (qty) {
@@ -957,8 +968,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           done = { text: al37, spoken: al37, suggestions: ["Order the first one", "Something else"] };
           intent = "question";
         }
-        const cmp = !done && cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
-        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Order this", "Something else"] } : questionReply({ ...ctx, now: now() }, said, focus);
+        let cmp = !done && cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
+        // "Tell me about it", "teekha hai kya?", "how many people does it serve?": one card described from the menu.
+        if (!done && !cmp) cmp = describe37(tools, said, screenNow(), inp.focus?.optionId ?? itId);
+        const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), highlight: cmp.optionId, suggestions: ["Order this", "Something else"] } : questionReply({ ...ctx, now: now() }, said, focus);
         if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
         if (a) {
           done = a;
@@ -1034,6 +1047,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const t = allergyNews.length && onlyAllergy ? again37(ctx, allergyNews, { now: now() }) : turn37(ctx, said37, { now: now() });
         done = t.reply;
         intent = allergyNews.length ? "allergy" : t.intent;
+        // "Tell me about the paneer biryani" with nothing on screen: the search, then the lead card described.
+        if (/^\s*(?:(?:ok|so|can you)\s+)?(?:tell me (?:more )?about|describe|details? (?:of|about))\b/i.test(said) && done.options?.length) {
+          const dsc = describe37(tools, `tell me about it`, done.options, done.options[0]!.optionId);
+          if (dsc) {
+            done = { ...done, text: dsc.text, spoken: dsc.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), pick: dsc.optionId };
+            const s37d = state37(state);
+            s37d.offer = { optionId: dsc.optionId, turn: turnNo };
+            s37d.aloud = [dsc.optionId];
+          }
+        }
         // An allergy and a named dish: the dish's own allergens say what happened ("The X has dairy, so I've left it out").
         const banned = bannedAllergens(customer, state);
         if (banned.size && !note37) {

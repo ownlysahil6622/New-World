@@ -114,3 +114,44 @@ export function compare37(tools: GuardedTools, raw: string, screen: OptionCard[]
   return undefined;
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const HEAT_EN = ["not spicy", "mild", "medium spicy", "spicy", "very spicy"];
+const HEAT_HI = ["bilkul teekha nahi", "halka teekha", "medium teekha", "teekha", "kaafi teekha"];
+
+/** The card a question is about: a position word, a dish named on screen, else the one on offer or said first. */
+export function cardOf(raw: string, screen: OptionCard[], lead?: string): OptionCard | undefined {
+  const byPos = ordinalCard(raw, screen);
+  if (byPos) return byPos;
+  const said = new Set(words(raw).map((w) => w.replace(/s$/, "")));
+  const named = screen
+    .map((c) => ({ c, ws: words(c.dishes[0]?.name ?? "").map((w) => w.replace(/s$/, "")) }))
+    .filter((x) => x.ws.length && x.ws.filter((w) => said.has(w)).length >= Math.min(2, x.ws.length))
+    .sort((a, b) => b.ws.filter((w) => said.has(w)).length / b.ws.length - a.ws.filter((w) => said.has(w)).length / a.ws.length)[0]?.c;
+  return named ?? screen.find((c) => c.optionId === lead) ?? screen[0];
+}
+
+/**
+ * "Tell me about the paneer biryani", "what's in the first one?", "details of it", "teekha hai kya?": what the menu says
+ * about one card on screen (what it is, one deciding fact, the price), with one question. Never a pick, never a bill.
+ */
+export function describe37(tools: GuardedTools, raw: string, screen: OptionCard[], lead?: string): { text: string; optionId: string } | undefined {
+  const t = raw.toLowerCase().replace(/[’']/g, "").trim();
+  if (!screen.length) return undefined;
+  const spiceHi = /\b(?:teekha|teekhi|mirchi|spicy)\b.*\b(?:hai|h)\s*(?:kya|na)?\s*\??$|^\s*kya\s+(?:ye|yeh|woh)?\s*(?:teekha|teekhi)/.test(t);
+  const spiceEn = /^\s*(?:is|how) (?:it|this|that|the [a-z ]+?) (?:spicy|hot|mild|spicy at all)\b|\bhow spicy\b/.test(t);
+  const about = /^\s*(?:(?:ok|so|and|can you)\s+)?(?:tell me (?:more )?about|describe|details? (?:of|about|on)|what(?:s| is) in|what(?:s| is) (?:it|this|that)\s*\??$|more about)/.test(t);
+  const serves = /\b(?:how many (?:people|persons)|serves?|for one or two|is it for (?:one|two|1|2)|kitne log)\b/.test(t);
+  if (!spiceHi && !spiceEn && !about && !serves) return undefined;
+  const c = cardOf(raw, screen, lead);
+  const d = c ? tools.dish(c.dishes[0]?.dishId ?? "") : undefined;
+  if (!c || !d) return undefined;
+  const name = d.name.replace(/\s*\([^)]*\)\s*$/, "");
+  const lvl = Math.max(0, Math.min(4, d.spiceLevel ?? 0));
+  if (spiceHi) return { text: `${name} ${HEAT_HI[lvl]} hai: hamare spice scale pe ${lvl} of 4. Yeh wala chahiye?`, optionId: c.optionId };
+  if (spiceEn) return { text: `The ${name} is ${HEAT_EN[lvl]}: ${lvl} of 4 on our spice scale. Shall I get it?`, optionId: c.optionId };
+  const portion = d.portion ? `, ${d.portion}` : "";
+  if (serves) return { text: `The ${name} serves ${d.serves}${portion}, ${RS(c.bill.grandTotalPaise)} in all. Shall I get it?`, optionId: c.optionId };
+  const what = (d.description ?? "").split(/(?<=\.)\s/)[0]?.replace(/\.$/, "") ?? "";
+  const fact = d.course === "main" ? HEAT_EN[lvl] : d.serves > 1 ? `serves ${d.serves}` : d.rating !== undefined ? `rated ${d.rating}` : HEAT_EN[lvl];
+  return { text: `The ${name} from ${c.restaurant.name.replace(/\.$/, "")}${what ? `: ${what.charAt(0).toLowerCase()}${what.slice(1)}` : ""}. It's ${fact}, ${RS(c.bill.grandTotalPaise)}. Shall I get it?`, optionId: c.optionId };
+}
