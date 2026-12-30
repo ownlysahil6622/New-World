@@ -1,7 +1,7 @@
 // Sahil's round 37 bench: one path, filters that hold, categories, "more" without repeats, natural voice.
 // Owner: Julie (research and testing). Free, offline, no API key: the rules agent and the seed menu only.
 //
-//   node --experimental-strip-types --no-warnings evals/sahil37.ts --set sessions|variants|unseen
+//   node --experimental-strip-types --no-warnings evals/sahil37.ts --set sessions|variants|unseen|fresh
 //        [--json out.json] [--brief] [--only S1,S2] [--runs 3]
 //
 // Sets:
@@ -9,6 +9,9 @@
 //   evals/sahil37-variants.jsonl  ~150 generated variants of the same flows over other meals, cuisines, dishes and
 //                                 diets, English and Hinglish (open). Regenerate with evals/sahil37-gen.ts.
 //   evals/sahil37-unseen.jsonl    40 more, SEALED for fixers: prints counts only.
+//   evals/sahil37-fresh.jsonl     60 OPEN chats in new wording, weighted toward what unseen catches (enough_cards,
+//                                 exclusions, categories, no_sides, honest_nomatch, short). Regenerate with
+//                                 evals/sahil37-fresh-gen.ts.
 //
 // The live speech path: every turn is sent as the phone sends a spoken turn (lib/voice-turn.ts):
 //   { type: "text", text, viaVoice: true, voiceConfidence: 0.9, rawText: text }.
@@ -87,7 +90,7 @@ import {
 const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const set = flag("set") ?? "sessions";
-if (!["sessions", "variants", "unseen"].includes(set)) { console.error("--set must be sessions, variants or unseen"); process.exit(2); }
+if (!["sessions", "variants", "unseen", "fresh"].includes(set)) { console.error("--set must be sessions, variants, unseen or fresh"); process.exit(2); }
 const sealed = set === "unseen";
 const brief = args.includes("--brief") || sealed;
 const only = flag("only")?.split(",");
