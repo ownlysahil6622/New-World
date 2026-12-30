@@ -11,6 +11,7 @@ import { lightLine } from "../light.ts";
 import { isAffirm, vetoYes } from "../state.ts";
 import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
 import { breaks, type Break } from "./verify.ts";
+import { exactCards, exactItems } from "./exact.ts";
 
 export { readMessage, type Read37 } from "./understand.ts";
 export { state37, type State37 } from "./state.ts";
@@ -349,6 +350,33 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     const text = `${head}. What else would you like?`;
     st0.lastReply = text;
     return { reply: { text, spoken: text, suggestions: ["Something light", "Surprise me"] }, intent: "find" };
+  }
+  // An exact order of several items ("2 butter naan and dal makhani"): one card per kitchen that has them all.
+  const items = exactItems(ctx, said);
+  if (items) {
+    const stx = state37(ctx.tools.state);
+    const { cards, missing } = exactCards(ctx, items);
+    const what = items.map((i) => `${i.qty > 1 ? `${i.qty} ` : ""}${i.name}`).join(" and ");
+    if (cards.length) {
+      stx.turn++;
+      stx.req = { ...emptyRequest(), exclude: stx.req.exclude };
+      stx.shownDishes = [];
+      screen(ctx, stx, cards, false);
+      stx.aloud = cards.slice(0, 2).map((c) => c.optionId);
+      const kn = (c: OptionCard) => c.restaurant.name.replace(/\.$/, "");
+      const text =
+        cards.length === 1
+          ? `${kn(cards[0]!)} has ${what}, ${RS(cards[0]!.bill.grandTotalPaise)}. Shall I get it?`
+          : `${kn(cards[0]!)} has ${what} for ${RS(cards[0]!.bill.grandTotalPaise)}, and ${kn(cards[1]!)} for ${RS(cards[1]!.bill.grandTotalPaise)}. Which one?`;
+      const reply: AgentReply = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), options: cards, pick: cards[0]!.optionId, runnerUps: cards.slice(1).map((c) => c.optionId), ...(cards.length === 1 ? { offer: { kind: "bill" as const, optionId: cards[0]!.optionId, question: "Shall I get it?" } } : {}), suggestions: ["Order the first one", "Something else"] };
+      stx.lastReply = text;
+      return { reply, intent: "exact" };
+    }
+    if (missing === undefined) {
+      const text = `No single kitchen near you has all of ${what}. Want them one at a time?`;
+      stx.lastReply = text;
+      return { reply: { text, spoken: text, suggestions: ["Something else"] }, intent: "exact" };
+    }
   }
   const st = state37(ctx.tools.state);
   st.turn++;
