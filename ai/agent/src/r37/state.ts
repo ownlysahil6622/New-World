@@ -29,7 +29,8 @@ export interface Request37 {
   /** "any rating": no floor. */
   anyRating?: boolean;
   maxMinutes?: number;
-  diet?: "veg" | "non_veg" | "egg";
+  /** "vrat": fasting food (Navratri, upvas), applied like veg: proper vrat dishes, or Jain and grain-free. */
+  diet?: "veg" | "non_veg" | "egg" | "vrat";
   spice?: "spicy" | "mild";
   /** Food and cuisine keys ruled out. Kept until start over or asked for again. */
   exclude: string[];

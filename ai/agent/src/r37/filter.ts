@@ -6,6 +6,7 @@ import type { Dish, DishKind, Eta } from "@newworld/orders/types";
 import { isSafe, spendPaise } from "../guard.ts";
 import { isLight } from "../light.ts";
 import type { PlanContext } from "../rules.ts";
+import { fastOk } from "./foods.ts";
 import { CUISINES, FOODS, SIDE_COURSES, cuisine, excludedBy, food, isCuisine, isFood, type Food } from "./foods.ts";
 import { floorOf, type Meal, type Request37 } from "./state.ts";
 
@@ -140,7 +141,10 @@ const COMBO_NAME = / \+ |\bcombo\b| with (?:\d|one |two |a |naan|butter naan|rot
 export function hardOk(ctx: PlanContext, r: Request37, d: Dish, tags: string[]): boolean {
   const tools = ctx.tools;
   if (!d.available || !isSafe(d, tools.customer, tools.state) || tools.avoided(d.id)) return false;
+  // "Not this" holds for the whole conversation (undo brings it back).
+  if ((tools.state as { d37?: { dismissed: string[] } }).d37?.dismissed.includes(d.id)) return false;
   if (r.diet === "veg" && d.diet !== "veg") return false;
+  if (r.diet === "vrat" && !fastOk(d)) return false;
   if (r.diet === "egg" && d.diet === "non_veg") return false;
   if (r.diet === "non_veg" && d.diet !== "non_veg") return false;
   if (r.spice === "spicy" && !isSpicy(d)) return false;

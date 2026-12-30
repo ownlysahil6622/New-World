@@ -23,6 +23,8 @@ import { talk, trackPage } from "./page.ts";
 import { PIN_LINES, currentCard, orderAsk, orderTarget, payIntent, pinSaid, voice } from "./voice.ts";
 import { buyQty35, platesQty35, OTHER35, readQty35, SAME35, wishQty35 } from "./qty35.ts";
 import { clearTurn35, countAsk35, fixHearing35, heardOf, trailsOff35, unclearReply35 } from "./r35voice.ts";
+import { dismiss37, otherInput, undo37 } from "./r37/dismiss.ts";
+import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
 import { upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
 import { isAffirm, s24, vetoYes, endTurn } from "./state.ts";
@@ -290,6 +292,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const turnNo = s24(state).turn ?? 0;
     const screenNow = (): OptionCard[] => ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId) && state.options.has(c.optionId));
     const screenBefore = screenNow();
+    // Undo and the reason row last only until another input.
+    if (inp0.type !== "dismiss" && inp0.type !== "undo_dismiss") otherInput(ctx);
     const m31 = (): { stage?: string; turn?: number; pending?: { optionId: string; conf: ConfirmationCard } } => ((state as { m31?: object }).m31 ??= {}) as never;
     const lang = (): { lang?: string } => ((state as { s31?: object }).s31 ??= {}) as never;
     // The app sends the newest unpaid bill with every text turn.
@@ -585,13 +589,16 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
     } else if (inp.type === "order_dish") {
       reply = orderDish(tools, inp.dishId, inp.qty);
-    } else if (inp.type === "similar" || inp.type === "dismiss" || inp.type === "undo_dismiss") {
-      // "Something like it" and "Not this": the r37 request, more of it, never the same dish again.
-      if (inp.type === "dismiss") {
-        const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === inp.optionId);
-        for (const d of card?.dishes ?? []) state.avoidDishIds!.add(d.dishId);
-      }
-      const d = inp.type === "similar" ? tools.dish(inp.dishId) : undefined;
+    } else if (inp.type === "dismiss") {
+      // "Not this" (round 37 KEEP): one fresh card in the same slot from the same request, never a repeat.
+      reply = dismiss37(ctx, inp.optionId);
+      intent = "dismiss";
+    } else if (inp.type === "undo_dismiss") {
+      reply = undo37(ctx, inp.optionId);
+      intent = "undo_dismiss";
+    } else if (inp.type === "similar") {
+      // "Something like it": the r37 request for that kind of food, never the same dish again.
+      const d = tools.dish(inp.dishId);
       const said = d ? (d.kind && food(d.kind) ? food(d.kind)!.en : d.name) : "show me more";
       const t = turn37(ctx, said, { now: now() });
       reply = t.reply;
@@ -708,14 +715,39 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       let orderBase: AgentReply | undefined;
-      if (!done) {
+      let wantBare: number | undefined;
+      // "Add a coke" at the confirm question: the same kitchen's dish added to the order, confirmed again.
+      if (!done && m31().stage === "confirm" && m31().pending) {
+        const added = addAtConfirm37(tools, said, m31().pending!.conf);
+        if (added?.card) {
+          const mm = m31() as { stage?: string; pending?: unknown };
+          mm.stage = undefined;
+          mm.pending = undefined;
+          state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), added.card];
+          orderBase = orderCard(added.card);
+          intent = "order";
+        } else if (added?.text) {
+          done = { text: added.text, spoken: added.text, suggestions: ["Yes", "No"] };
+          intent = "order";
+        }
+      }
+      if (!done && !orderBase) {
         orderBase = voiceTurn(said, focusId);
         // 3. A pick from the screen: "order the first one", "the second", "that one", a dish named, a yes to the offer.
         const st = state37(state);
         if (!orderBase && st.view === "dishes" && screenBefore.length && !m31().stage) {
           const m = readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish });
           let card: OptionCard | undefined;
-          if (m.intent === "select" && m.pick) card = m.pick === -1 ? screenBefore.at(-1) : screenBefore[m.pick - 1];
+          // A question about a card ("is the first one spicy?", "which is cheaper") is answered, never a pick.
+          const question = cardQuestion37(said);
+          if (m.intent === "select" && m.pick && !question) card = m.pick === -1 ? screenBefore.at(-1) : screenBefore[m.pick - 1];
+          // "I want 3" with dishes on screen: 3 of the card on offer (else the first said aloud).
+          const bare = !card && !question ? readQty35(said) : undefined;
+          if (bare?.kind === "abs" && contentWords(said).every((w) => /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch|plates?|of|them|it|this|that|these|those|make|want|give|take|order|get)$/.test(w))) {
+            const byId = (id?: string) => screenBefore.find((c) => c.optionId === id);
+            card = byId(st.offer?.optionId) ?? byId(st.aloud?.[0]) ?? screenBefore[0];
+            if (card && bare.n > 1) wantBare = bare.n;
+          }
           if (!card && st.offer && st.offer.turn === turnNo - 1 && isAffirm(said) && !vetoYes(said)) card = screenBefore.find((c) => c.optionId === st.offer!.optionId) ?? screenBefore[0];
           if (!card && focusId && isAffirm(said)) card = screenBefore.find((c) => c.optionId === focusId);
           // The full name of a dish on screen ("the Paneer Biryani please").
@@ -757,7 +789,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // A quantity said with the buy ("order 2 of the first one", or "2 kebab please" before it): the bill carries it.
       if (!done && orderBase?.confirmation && orderBase.act?.kind === "order") {
-        const wantN = buyQty35(said) ?? q35.q35?.wishN;
+        const wantN = buyQty35(said) ?? wantBare ?? q35.q35?.wishN;
         const actId = orderBase.act.optionId;
         const opt = state.options.get(actId);
         const q = opt ? state.quotes.get(opt.quoteId) : undefined;
@@ -803,7 +835,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // Only a turn r37 does not read as a search, browse, "more", filter or correction is a question about a dish.
       const r37read = readMessage(said, { onScreen: screenNow().length, view: state37(state).view, dish: state37(state).req.dish });
       const asks = /^\s*(?:is|does|do|can|has|have|are|will|what|how|which|kya)\b/i.test(said) || /\?\s*$/.test(said) && !/\b(?:more|else|other)\b/i.test(said);
-      const searchTurn = ["exclude", "more", "broad", "correct", "switch", "refine", "select"].includes(r37read.intent) || (!asks && ["browse", "filter"].includes(r37read.intent));
+      const cardAsk = cardQuestion37(said) && screenNow().length > 0;
+      const searchTurn = (["exclude", "more", "broad", "correct", "switch", "refine", "select"].includes(r37read.intent) && !(cardAsk && r37read.intent === "select")) || (!asks && ["browse", "filter"].includes(r37read.intent));
       // "For 4 people" with no dish: the party size is heard and the question is what to eat. Cards stay one dish each;
       // the number of plates is asked or said at the order ("4 kar do").
       const ppl = !done && r37read.intent === "unclear" && !contentWords(said).some((w) => !/^(?:people|persons?|person|log|logon|logo|us|hum|of|all)$/.test(w)) ? readQty35(said) : undefined;
@@ -834,8 +867,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const st = state37(state);
         // "Is it safe…?" after a dish search: the card asked about (the offer), else the first one said aloud.
         const itId = st.offer?.optionId ?? st.aloud?.[0];
-        const focus = inp.focus ?? (itId && state.options.has(itId) && /\b(?:it|this|that|isme|ismein|yeh|ye)\b/i.test(said) ? { optionId: itId } : undefined);
-        const a = questionReply({ ...ctx, now: now() }, said, focus);
+        const byPos = cardAsk ? ordinalCard(said, screenNow()) : undefined;
+        const focus = inp.focus ?? (byPos ? { optionId: byPos.optionId } : itId && state.options.has(itId) && /\b(?:it|this|that|isme|ismein|yeh|ye)\b/i.test(said) ? { optionId: itId } : undefined);
+        const cmp = cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
+        const a = cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Order this", "Show me more"] } : questionReply({ ...ctx, now: now() }, said, focus);
+        if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
         if (a) {
           done = a;
           intent = "question";
@@ -968,7 +1004,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     }
     if (reply.confirmation) vs.bill = { optionId: reply.act?.kind === "order" ? reply.act.optionId : vs.bill?.optionId, turn: talkState.turns ?? 0, conf: reply.confirmation };
     else if (reply.options?.length && !reply.confirm) vs.bill = undefined;
-    if (reply.options?.length && !reply.confirm && !reply.confirmation) {
+    if (reply.options?.length && !reply.confirm && !reply.confirmation && reply.replaces === undefined) {
       // New cards close a confirm question that was open: the next pick is from these.
       const mm = m31() as { stage?: string; pending?: unknown };
       if (mm.stage === "confirm") { mm.stage = undefined; mm.pending = undefined; }

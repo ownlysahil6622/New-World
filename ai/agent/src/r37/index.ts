@@ -47,7 +47,7 @@ export function moodReply(lead?: string): AgentReply {
 /** Up to n cards from the ranked list: different kitchens first, then different names, each quoted and re-checked. */
 const RS = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 
-function cardsOf(ctx: PlanContext, r: Request37, cands: Cand[], n: number, o: { shown: Set<string>; allow?: Break[]; floorRelaxed?: boolean }): OptionCard[] {
+export function cardsOf(ctx: PlanContext, r: Request37, cands: Cand[], n: number, o: { shown: Set<string>; allow?: Break[]; floorRelaxed?: boolean }): OptionCard[] {
   const tools = ctx.tools;
   const out: OptionCard[] = [];
   const kitchenCount = new Map<string, number>();
@@ -118,6 +118,7 @@ function subjectWords(r: Request37): string {
   if (r.spice === "spicy" && r.diet === "veg") return "spicy veg dishes";
   if (r.spice === "spicy") return "spicy dishes";
   if (r.diet === "veg") return "veg dishes";
+  if (r.diet === "vrat") return "vrat dishes";
   return "dishes";
 }
 
@@ -180,7 +181,7 @@ function closedNow(ctx: PlanContext, r: Request37): string | undefined {
   return best?.at;
 }
 
-function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string }): AgentReply {
+function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string; n?: number }): AgentReply {
   const r = st.req;
   if (pendingNote) {
     const n = pendingNote;
@@ -192,13 +193,15 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   const pool = search(ctx, r, { skip: shown });
   const subject = subjectOf(r);
   const words = subjectWords(r);
-  let cards = cardsOf(ctx, r, pool.fits, SHOW, { shown });
+  // "Show me 5 more": up to that many new dishes, never more than a screen (6).
+  const want = o.more && o.n ? Math.max(1, Math.min(o.n, SHOW)) : SHOW;
+  let cards = cardsOf(ctx, r, pool.fits, want, { shown });
   let lead = o.lead;
   if (!cards.length && o.more) {
     st.offer = undefined;
     const drop = r.maxPaise !== undefined ? "raise the budget" : r.maxMinutes !== undefined ? "allow a little more time" : r.minRating !== undefined ? "lower the rating a little" : "try another kind of food";
     const text = o.hi ? `Bas, itne hi ${words} hain jo fit hote hain. Koi filter badlein?` : `That's every one of the ${words} that fits right now. Shall I ${drop}?`;
-    return { text, spoken: text, suggestions: ["Something else"], more: { requested: SHOW, added: 0, totalNearby: st.shownDishes.length } };
+    return { text, spoken: text, suggestions: ["Something else"], more: { requested: want, added: 0, totalNearby: st.shownDishes.length } };
   }
   let relaxed = false;
   if (!cards.length && pool.belowFloor.length && r.minRating === undefined && !r.anyRating) {
@@ -231,7 +234,7 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
       pick: cards[0]!.optionId,
       runnerUps: cards.slice(1).map((c) => c.optionId),
       ...(one ? { offer: { kind: "bill" as const, optionId: cards[0]!.optionId, question: o.hi ? "Mangwa doon?" : "Shall I get it?" } } : {}),
-      ...(o.more ? { more: { requested: SHOW, added: cards.length, totalNearby: pool.fits.length + shown.size } } : {}),
+      ...(o.more ? { more: { requested: want, added: cards.length, totalNearby: pool.fits.length + shown.size } } : {}),
       suggestions: o.hi ? ["Order the first one", "Aur dikhao"] : ["Order the first one", "Show me more"],
     };
   }
@@ -407,12 +410,33 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       reply = moodReply(m.intent === "start_over" ? "Sure, starting fresh." : undefined);
       break;
     case "more":
-      if (st.view === "dishes" && (r.dish || r.category || r.mood || r.spice || r.diet || r.meal)) reply = dishesReply(ctx, st, { hi, more: true });
+      if (st.view === "dishes" && (r.dish || r.category || r.mood || r.spice || r.diet || r.meal || r.words || r.tag)) reply = dishesReply(ctx, st, { hi, more: true, n: m.moreN });
       else {
         if (!r.meal) r.meal = mealAt(o.now);
         reply = categoriesReply(ctx, st, { hi, more: st.view === "categories" });
       }
       break;
+    case "cheaper": {
+      // A bare "cheaper" with dishes on screen: cheaper than the first card, every other filter kept.
+      const top = ((ctx.tools.state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === st.screen[0]);
+      if (st.view !== "dishes" || !top) {
+        reply = dishesReply(ctx, st, { hi });
+        break;
+      }
+      const cap = top.bill.grandTotalPaise - 100;
+      const keep = r.maxPaise;
+      r.maxPaise = keep !== undefined ? Math.min(keep, cap) : cap;
+      const p = search(ctx, r);
+      if (!p.fits.length) {
+        r.maxPaise = keep;
+        const text = hi ? `Isse saste ${subjectWords(r)} nahi hain jo fit hon. Yeh sabse sasta hai.` : `Nothing cheaper fits, so these are the cheapest ${subjectWords(r)} for what you asked.`;
+        reply = { text, spoken: text, suggestions: ["Order the first one", "Something else"] };
+        break;
+      }
+      const l = filterLead(r, hi);
+      reply = dishesReply(ctx, st, { hi, lead: l, lead2: l?.text });
+      break;
+    }
     case "exclude": {
       applyFilters(r, m);
       if (r.dish && r.exclude.includes(r.dish)) r.dish = r.phrase = r.words = r.tag = r.sub = undefined;

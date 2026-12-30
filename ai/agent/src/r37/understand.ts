@@ -5,7 +5,7 @@ import { CUISINES, FOODS, INGREDIENT_KEYS, food, type Food } from "./foods.ts";
 import type { Meal, Request37 } from "./state.ts";
 
 export type Intent37 =
-  | "start_over" | "more" | "correct" | "switch" | "refine" | "exclude" | "select" | "find" | "browse" | "filter" | "broad" | "greet" | "unclear";
+  | "start_over" | "more" | "cheaper" | "correct" | "switch" | "refine" | "exclude" | "select" | "find" | "browse" | "filter" | "broad" | "greet" | "unclear";
 
 export interface Read37 {
   intent: Intent37;
@@ -28,6 +28,8 @@ export interface Read37 {
   allergens: Allergen[];
   /** "food price under 150": the budget is the food only. */
   foodPrice?: boolean;
+  /** "show me 5 more": how many (capped by the caller). */
+  moreN?: number;
   /** 1-based position on screen, -1 for the last. */
   pick?: number;
   /** "something spicy", "anything veg": a new open request, not a change to the dish on the table. */
@@ -56,6 +58,7 @@ const MORE =
   /^\s*(?:(?:ok|okay|haan|achha|acha|and|so|hmm|yes|yeah)\s+)*(?:(?:do|can) you (?:have|show(?: me)?) (?:any |some )?more(?: options?| dishes| ones| choices| categories)?|(?:do you have|have you got|is there|are there) (?:any(?:thing)? )?(?:more|other) (?:options?|dishes|choices|categories|ones)|(?:show|give|tell)(?: me| us)? (?:\d+ |a few |some |any )?more(?: options?| dishes| ones| choices| categories)?|(?:some |any |few |a few )?more(?: options?| please| dishes| ones| choices| categories| of (?:these|those|them))*|other options|any(?:thing)? else|what else(?: do you have| is there|)|next(?: ones?)?|kuch aur(?: dikhao| batao| options?| type| types| kism| hai| hain)?|aur (?:dikhao|batao|options?|kya hai|kya kya hai|kya milega|kuch hai)(?: hain| hai)?(?: na)?|aur kuch(?: dikhao| hai)?|aur bhi(?: hai| kuch)?|(?:koi|kuch) aur (?:option|options|dish|cheez)(?: hai| hain)?|what else (?:is there|you got|have you got)|anything more|(?:any )?other (?:kinds?|types?|cuisines?|categories)(?: of food)?|(?:any|some) more (?:kinds?|types?)|different (?:kinds?|types?|options?))\s*(?:please|pls|na|yaar|bhai)?\s*$/;
 const CORRECT = /\b(?:i (?:asked|said|wanted|told you|ordered)(?: for)?|no,? i said|thats not what i|that is not what i|not what i (?:asked|wanted|said)|(?:bola|kaha|maanga|manga|mangaya) tha|chahiye tha|chaiye tha)\b/;
 const SWITCH = /\b(?:forget (?:that|it|this|about (?:it|that)|the [a-z]+)|scrap (?:that|it|this)|never ?mind|cancel that|rehne do|chhodo|chodo|chhod do|jaane do|leave (?:that|it))\b/;
+const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
 const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me)\b/;
 const GREET = /^\s*(?:hi+|hello+|hey+|hii+|namaste|good (?:morning|afternoon|evening)|yo|hola)(?:\s+(?:there|genie|ji))?\s*[!.]*\s*$/;
@@ -202,7 +205,9 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (/\b(?:no time limit|forget the time|drop the time|time doesnt matter|any time)\b/.test(t)) out.clear.push("time");
 
   // Diet and taste.
-  if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
+  // Vrat, upvas, Navratri fasting: a diet, applied like veg (Steve, round 37).
+  if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
+  else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b/.test(t)) out.diet = "veg";
   if (/\b(?:not|non|no|less|kam|without) (?:too )?(?:spicy|spice|teekha|tikha|hot)\b|\bmild\b|\bspicy nahi\b|\bteekha nahi\b/.test(t)) out.spice = "mild";
   else if (/\b(?:spicy|spicier|teekha|tikha|fiery|masaledar|hot and spicy|extra hot|hot)\b/.test(t) && !/\b(?:hot (?:chocolate|coffee|tea|drink|soup|dog)|piping hot|served hot)\b/.test(t)) out.spice = "spicy";
@@ -263,7 +268,11 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (hasFood && SWITCH.test(t)) out.intent = "switch";
   else if (hasFood && REFINE.test(t) && o.dish) out.intent = "refine";
   else if (out.exclude.length && !hasFood && !out.cuisine && !hasTaste) out.intent = "exclude";
-  else if (MORE.test(t) && !hasFood && !out.cuisine && !hasFilter && !hasTaste) out.intent = "more";
+  else if (MORE.test(t) && !hasFood && !out.cuisine && !hasFilter && !hasTaste) {
+    out.intent = "more";
+    const nm = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+more\b/.exec(t);
+    if (nm) out.moreN = num(nm[1]!);
+  } else if (CHEAPER.test(t) && !hasFood && !hasFilter && o.view === "dishes") out.intent = "cheaper";
   else if (hasFood) out.intent = "find";
   else if (out.cuisine) out.intent = "browse";
   else if (hasTaste && (out.open || o.view !== "dishes" || !o.dish)) out.intent = "browse";
