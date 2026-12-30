@@ -33,7 +33,8 @@ import { chainIn } from "./ask20.ts";
 /** "Can you show me?", "dikhao": the cards again, with the one offered first. */
 const rsOf = (p: number) => `₹${Math.round(p / 100).toLocaleString("en-IN")}`;
 const SHOW_AGAIN = /^\s*(?:(?:can|could) you |please |pls )?(?:show|dikhao|dikha do)(?: (?:me|it|them|those|it to me|them to me))?(?: (?:the|that) [a-z' ]+)?(?: again| please| pls)?\s*[?.!]*\s*$/i;
-import { describe37 } from "./r37/cardask.ts";
+import { addOnCard37, describe37 } from "./r37/cardask.ts";
+import { addOnOf } from "./edit.ts";
 import { addAtConfirm37, cardQuestion37, compare37, ordinalCard } from "./r37/cardask.ts";
 import { isThinking, upset } from "./r31talk.ts";
 import { final31, money31 } from "./r31money.ts";
@@ -890,6 +891,22 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
             const text = lang().lang === "hi" ? `Kaunsa: ${nm(a!).replace(/^the /, "")}, ya ${nm(b!).replace(/^the /, "")}?` : `Which one: ${nm(a!)}, or ${nm(b!)}?`;
             done = { text, spoken: text, suggestions: ["The first one", "The second one", "Show me more"] };
             intent = "which_one";
+          }
+        }
+      }
+      // An add-on with dishes on screen ("aur ek gulab jamun bhi"): the main dish stays, the add-on joins it, offered.
+      if (!done && !orderBase && !m31().stage && !vs.bill && screenBefore.length) {
+        const ad = addOnOf(said);
+        if (ad?.kind === "add") {
+          const s37a = state37(state);
+          const got = addOnCard37(tools, ad.what, ad.qty, screenBefore, s37a.offer?.optionId ?? s37a.aloud?.[0], lang().lang === "hi" || readMessage(said).hi);
+          if (got) {
+            state.lastCards = [...((state.lastCards ?? []) as OptionCard[]), got.card];
+            s37a.screen = [got.card.optionId];
+            s37a.aloud = [got.card.optionId];
+            s37a.offer = { optionId: got.card.optionId, turn: turnNo };
+            done = { text: got.text, spoken: got.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), options: [got.card], pick: got.card.optionId, offer: { kind: "bill", optionId: got.card.optionId, question: "Shall I get both?" }, suggestions: ["Yes", "Something else"] };
+            intent = "add_on";
           }
         }
       }

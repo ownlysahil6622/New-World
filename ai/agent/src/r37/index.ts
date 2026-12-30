@@ -596,6 +596,20 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   let reply: AgentReply;
   // "Mini meals kar do" with thalis on screen: a narrower kind of the same dish, the filters kept (a refine).
   if (m.intent === "find" && st.view === "dishes" && m.foods[0] === r.dish && m.sub?.length) m.intent = "refine";
+  // "Rajma chawal chahiye dinner ke liye": a meal word with a dish the food list doesn't know is that dish, by name.
+  if (m.intent === "broad" && m.meal) {
+    const restB = said.replace(/\b(?:breakfast|lunch|dinner|supper|snack|nashta|for|ke liye|ke lie|chahiye|chaiye|want|i|some|please|pls|me|mein|mai|ko|tonight|today|aaj|raat|ka|khana)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (contentWords(restB).length) {
+      const hitB = menuHit(ctx, restB);
+      if (hitB) {
+        st.req = { exclude: r.exclude, meal: m.meal, ...(r.diet ? { diet: r.diet } : {}), ...(r.maxPaise !== undefined ? { maxPaise: r.maxPaise } : {}), ...hitB };
+        const replyB = dishesReply(ctx, st, { hi });
+        st.lastReply = replyB.text;
+        st.lastIntent = "find";
+        return { reply: replyB, intent: "find" };
+      }
+    }
+  }
   let intent: string = m.intent;
   if (m.intent !== "unclear") st.unclear = 0;
   switch (m.intent) {

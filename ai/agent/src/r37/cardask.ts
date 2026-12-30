@@ -155,3 +155,40 @@ export function describe37(tools: GuardedTools, raw: string, screen: OptionCard[
   const fact = d.course === "main" ? HEAT_EN[lvl] : d.serves > 1 ? `serves ${d.serves}` : d.rating !== undefined ? `rated ${d.rating}` : HEAT_EN[lvl];
   return { text: `The ${name} from ${c.restaurant.name.replace(/\.$/, "")}${what ? `: ${what.charAt(0).toLowerCase()}${what.slice(1)}` : ""}. It's ${fact}, ${RS(c.bill.grandTotalPaise)}. Shall I get it?`, optionId: c.optionId };
 }
+
+/**
+ * "Aur ek gulab jamun bhi", "kuch meetha bhi", "and a cold drink also" with dishes on screen: the card said first (else
+ * the next one whose kitchen has it) with the add-on from the same kitchen, as one card, offered. The main dish stays.
+ */
+export function addOnCard37(tools: GuardedTools, what: string, qty: number, screen: OptionCard[], leadId?: string, hi = false): { card: OptionCard; text: string } | undefined {
+  const order = [...screen.filter((c) => c.optionId === leadId), ...screen.filter((c) => c.optionId !== leadId)];
+  const want = words(what).map((w) => w.replace(/s$/, ""));
+  for (const c of order) {
+    const rid = c.restaurant.id;
+    const menu = tools.kitchenMenu(rid).filter((d) => d.available && isSafe(d, tools.customer, tools.state) && !c.dishes.some((x) => x.dishId === d.id));
+    const pick =
+      what === "sweet"
+        ? menu.filter((d) => d.course === "dessert")
+        : what === "drink"
+          ? menu.filter((d) => d.course === "drink" && !/\b(?:chai|tea|coffee|kahwa|soup)\b/i.test(d.name))
+          : menu.filter((d) => {
+              const n = words(d.name).map((w) => w.replace(/s$/, ""));
+              return want.every((w) => n.includes(w) || (w === "coke" && n.includes("cola")));
+            });
+    const hit = pick.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || words(a.name).length - words(b.name).length || a.pricePaise - b.pricePaise)[0];
+    if (!hit) continue;
+    try {
+      const lines = c.dishes.map((x) => ({ dishId: x.dishId, qty: x.qty }));
+      lines.push({ dishId: hit.id, qty });
+      const q = tools.quote(tools.buildCart(rid, lines).id);
+      const main = (c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
+      const add = `${qty > 1 ? `${qty} × ` : ""}${hit.name.replace(/\s*\([^)]*\)\s*$/, "")}`;
+      const card = tools.hydrateOption(q.id, `${main} + ${add}`, "");
+      const kn = c.restaurant.name.replace(/\.$/, "");
+      return { card, text: hi ? `${main} ke saath ${add}, ${kn} se, dono milake ${RS(card.bill.grandTotalPaise)}. Dono mangwa doon?` : `The ${main} with ${add} from ${kn}, ${RS(card.bill.grandTotalPaise)} together. Shall I get both?` };
+    } catch {
+      // that kitchen can't take it: the next card
+    }
+  }
+  return undefined;
+}
