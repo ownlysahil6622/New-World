@@ -172,12 +172,16 @@ test("13: after UPI is sent a yes stays on that bill; 'yes pay by upi' pays the 
   await say("yes");
   const sent = await say("yes");
   assert.equal(sent.act?.kind, "pay", sent.text);
+  // Later yeses stay on that bill (its ₹ said), never the old cards, and never start a second payment (R3-1).
+  let pays = 1;
   for (const y of ["yes", "ok"]) {
     const r = await say(y);
-    assert.equal(r.act?.kind, "pay", `${y}: ${r.text}`);
+    if (r.act?.kind === "pay") pays++;
+    assert.match(r.text, /UPI request for ₹\d+ is on your phone/, `${y}: ${r.text}`);
     assert.doesNotMatch(r.text, /Which one/);
     assert.equal(r.options, undefined);
   }
+  assert.equal(pays, 1, "exactly one pay act");
   // A newer bill: the pay is for it.
   const s = chat();
   const a = await s.say("burger");
@@ -224,4 +228,13 @@ test("a word rewrite never drops an exclusion ('burger, kebab, fried rice ke ala
   const r = await say("burger, kebab, fried rice ke alawa kya hai?");
   for (const d of dishes(r, dish)) assert.doesNotMatch(d.name, /burger|kebab|fried rice/i, d.name);
   assert.match(r.text, /burger, kebab, fried rice nahi|No burger/i, r.text);
+});
+
+test("R3-1: bill, pay, UPI sent, yes, yes: exactly one pay act in total", async () => {
+  const { say } = chat();
+  const turns: AgentReply[] = [];
+  for (const t of ["burger", "order the first one", "yes", "pay", "yes", "yes"]) turns.push(await say(t));
+  const pays = turns.filter((r) => r.act?.kind === "pay").length;
+  assert.equal(pays, 1, turns.map((r) => `${r.act?.kind ?? "-"}: ${r.text.slice(0, 60)}`).join(" | "));
+  assert.equal(turns[3]!.act?.kind, "pay", `"pay" starts it: ${turns[3]!.text}`);
 });

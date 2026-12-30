@@ -750,7 +750,8 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const text = hiP
           ? `UPI request${tot ? ` ${rupees(tot)} ka` : ""} aapke phone pe hai: apne PIN se approve kijiye. PIN ke bina kuch charge nahi hoga.`
           : `The UPI request${tot ? ` for ${rupees(tot)}` : ""} is on your phone: approve it with your PIN. Nothing is charged until you do.`;
-        done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), act: { kind: "pay" }, suggestions: ["Pay now"] };
+        // No act: payment starts only from the pay sheet or "pay", once per bill (Steve, R3-1). The request is already sent.
+        done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Pay now"] };
         intent = "pay";
       }
       // "I don't want the first one", "not the second one", "pehla wala nahi": Not this on that card, never a pick
