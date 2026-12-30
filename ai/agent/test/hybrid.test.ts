@@ -166,21 +166,6 @@ test("allergies from the intent hold for the whole conversation, and the model c
       }
 });
 
-test("a pick in words the regex misses ('pehla wala') still only shows a confirmation card", async () => {
-  const { say } = setup((req) => {
-    if (!isIntent(req)) return { text: "Here you go." };
-    return { text: JSON.stringify(/pehla/.test(messageOf(req)) ? { ...intentFromRules("1"), kind: "pick", pick: 1 } : intentFromRules("dinner for two under 800")) };
-  });
-  const r1 = await say("cus_demo", "dinner for two under 800");
-  const r2 = await say("cus_demo", "pehla wala bhej do", r1.conversationId);
-  assert.ok(r2.reply.confirmation, "confirmation card");
-  assert.equal(r2.reply.confirmation.restaurant.id, r1.reply.options![0]!.restaurant.id);
-  // Round 31 (decision 0028): the pick is confirmed in one sentence first; the bill comes with "how to pay".
-  // Part 4 (rule 3): "pehla wala bhej do" is Hinglish, so the confirm is too.
-  assert.match((r2.reply as any).confirmed31?.text ?? "", /^[A-Z]\w* .+, (?:₹[\d,]+ in total, to your home in |total ₹[\d,]+, aapke )/);
-  assert.match(r2.reply.text, /UPI/);
-});
-
 test("cost model: published Haiku/Sonnet 5.5 prices, cache reads at 0.1x", () => {
   assert.deepEqual(PRICES_USD_PER_MTOK["claude-haiku-5-5"], { in: 0.1, out: 0.5, cacheRead: 0.01, cacheWrite: 0.125 });
   assert.deepEqual(PRICES_USD_PER_MTOK["claude-sonnet-5-5"], { in: 2, out: 10, cacheRead: 0.1, cacheWrite: 2.5 });

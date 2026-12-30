@@ -47,6 +47,7 @@
 //   understanding-v2 | mixed diets in one order: a veg dish for the veg eater, a non-veg one for the ot | mixed diets in one order (group cart)
 //   understanding-v3 | groups: 'veg non-veg mix' feeds everyone with both; 'mom and dad' is two people | groups (veg non-veg mix, mom and dad)
 //   round13 | 0004 replay, every step (claude) | the off Claude path (the rules run is kept)
+//   hybrid | a pick in words the regex misses ('pehla wala') | off Claude path (mock model in hybrid mode); the r37 rules path picks 'pehla wala bhej do' (checked live)
 // ---------------------------------------------------------------------------------------------------------------
 // Round 37 (Sahil): one path for every request. Sessions S1-S5 from the brief, each run 3 times on a fresh chat
 // through the same entry as live speech (handleTurn, viaVoice), plus the invariants that must never break:

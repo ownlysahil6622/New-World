@@ -208,10 +208,12 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     /\b(\d{2,5})\s*(?:rs|rupees|rupaye|rupay|bucks|inr)?\s*(?:se kam|tak|ke andar|ke under|or less|max|budget)\b/.exec(t3) ??
     /\brs\s*(\d{2,5})\b/.exec(t3);
   // A floor: "more than 250", "over 300", "250 se upar" (never "not more than").
-  const floorM = /(?<!\bnot )\b(?:more than|over|above|at least|minimum of|min)\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|or more|plus)\b/.exec(t3);
+  const floorM = /(?<!\bnot )\b(?:more than|over|above|at least|minimum of|min)\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|or more|plus)\b(?!\s*(?:nahi|nai|mat|na)\b)/.exec(t3);
+  // "500 se upar nahi", "700 se zyada mat": a cap said as a negated floor.
+  const notOverM = /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:se zyada|se upar|se jyada)\s*(?:nahi|nai|mat|na)\b/.exec(t3);
   // A raised cap said as acceptance: "I'm ok with 300", "300 bhi chalega", "300 is fine".
   const okM = /\b(?:ok|okay|fine|good|alright) with\s*(?:rs|inr)?\s*(\d{2,5})\b/.exec(t3) ?? /\b(\d{2,5})\s*(?:rs|rupees)?\s*(?:bhi )?(?:chalega|chal jayega|is fine|is ok|works)\b/.exec(t3);
-  const pv = floorM ? undefined : priceM ? num(priceM[1]!) : okM ? num(okM[1]!) : undefined;
+  const pv = floorM ? undefined : notOverM ? num(notOverM[1]!) : priceM ? num(priceM[1]!) : okM ? num(okM[1]!) : undefined;
   if (pv !== undefined && pv >= 20) out.maxPaise = pv * 100;
   const fv = floorM ? num(floorM[1]!) : undefined;
   if (fv !== undefined && fv >= 20) out.minPaise = fv * 100;
@@ -258,7 +260,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\bcomfort(?: food)?\b/.test(t)) out.mood = "comfort";
   else if (/\b(?:filling|hearty|pet bhar|bhar pet|pet bharne|heavy meal|something heavy|kuch heavy)\b/.test(t) && !out.foods.length) out.mood = "filling";
   else if (/\b(?:something quick|quick|fast|jaldi)\b/.test(t) && !out.maxMinutes) out.mood = "quick";
-  else if (/\bsurprise me\b/.test(t)) out.mood = "surprise";
+  else if (/\bsurprise me\b|\b(?:kuch bhi|koi bhi|anything) (?:chalega|chal jayega|is fine|works|is ok|will do)\b|\b(?:you|aap) (?:choose|pick|decide)\b|\baap hi (?:chuno|bata do|batao)\b/.test(t)) out.mood = "surprise";
   out.open = /\b(?:something|anything|kuch|koi)\b/.test(t);
 
   if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;

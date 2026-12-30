@@ -52,7 +52,7 @@ test("the usual: first card is the usual; reorder tap returns a confirmation car
 
 test("choose_option places the order and stops at awaiting_confirmation", async () => {
   const { orders, agent, paidCalls } = setup();
-  const res = await say(agent, "cus_demo", "dinner for two under 800");
+  const res = await say(agent, "cus_demo", "biryani under 800"); // round 37: a dish ask (a broad one shows categories)
   const opt = res.reply.options![0]!;
   const tap = await agent.handleTurn({ customerId: "cus_demo", conversationId: res.conversationId, input: { type: "choose_option", optionId: opt.optionId } });
   const conf = tap.reply.confirmation!;
@@ -98,10 +98,12 @@ test("an allergy said in chat holds for the rest of the conversation", async () 
 // Round 29 (Sahil, rule D): the closest is one card with one line, never words alone.
 test("nothing fits: says so honestly, and the closest is one card", async () => {
   const { agent } = setup();
-  const res = await say(agent, "cus_demo", "dinner for 6 under 300");
+  // Round 37 rewrite: a broad ask ("dinner for 6") shows kinds of food first, so this asks for a dish; the r37 line
+  // says the filter, that nothing fits, and the true closest with how far over it is.
+  const res = await say(agent, "cus_demo", "biryani under 100");
   assert.equal(res.reply.options?.length, 1, res.reply.text);
-  assert.match(res.reply.text, /Nothing fits .*under ₹300/);
-  assert.match(res.reply.text, /closest is .*₹[\d,]+ in total/, "says why and offers the nearest real option"); // round 31: totals
+  assert.match(res.reply.text, /under ₹100, but no biryanis fit/);
+  assert.match(res.reply.text, /closest is .*₹[\d,]+, ₹[\d,]+ over your budget/, "says why and offers the nearest real option");
 });
 
 test("parser: budget, people, spice, diet, usual, light", () => {

@@ -127,6 +127,8 @@ export function subjectTest(r: Request37, o: { combos?: boolean } = {}): (d: Dis
       if (fitMeal(d, r.meal ?? "dinner") === 0 || d.kind === "rice") return false;
     } else {
       if (SIDE_COURSES.has(d.course)) return false;
+      // Plain rice or a bread alone is never a meal unless it is named.
+      if (d.kind === "rice" || d.kind === "bread" || /^(?:plain |steamed |boiled |white |brown |jeera |ghee )*rice$|^(?:butter |plain |tandoori |garlic )?(?:naan|roti|chapati|phulka|kulcha)s?\b/i.test(d.name.replace(/\s*\([^)]*\)\s*$/, ""))) return false;
       // Fasting food is whatever suits the fast, at any meal.
       if (r.meal && r.diet !== "vrat" && fitMeal(d, r.meal) === 0) return false;
     }
