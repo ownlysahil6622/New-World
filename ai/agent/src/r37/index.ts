@@ -12,7 +12,7 @@ import { isAffirm, vetoYes } from "../state.ts";
 import { contentWords, dishPhrase, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
 import { breaks, type Break } from "./verify.ts";
 import { exactCards, exactItems } from "./exact.ts";
-import { namedDish37 } from "./safety37.ts";
+import { namedDish37, noListOf, safe37 } from "./safety37.ts";
 import { chainIn } from "../ask20.ts";
 import { pastAsk, pastReply } from "./usual.ts";
 
@@ -357,6 +357,8 @@ export function blockedReply(ctx: PlanContext, why: string, rest: string): Turn3
   return { reply: { text, spoken: text, options: [], suggestions: kind ? ["Yes", "Something else"] : ["Something light", "Surprise me"] }, intent: "blocked" };
 }
 
+const m0hi = (said: string) => readMessage(said).hi;
+
 export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37 {
   // A chain we don't list ("McDonald's"): said plainly, then the same kind of food from our kitchens.
   const chain = chainIn(said);
@@ -392,6 +394,20 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     return turn37(ctx, words, o);
   }
   st00.yesRuns = undefined;
+  // For someone else ("send lunch to my dad"): that feature is cut. One honest line; a yes goes on to the saved address
+  // with the food that was said.
+  const other = /\b(?:to|for)\s+(?:my\s+)?(dad|father|papa|mom|mum|mother|mummy|maa|parents|friend|wife|husband|brother|sister|bhai|didi|boss|colleague|grandma|grandpa|nani|dadi|someone else|my office)\b/i.exec(said);
+  if (other && /\b(?:send|deliver|order|get|bhej|bhejo|mangwa)\w*\b/i.test(said)) {
+    const rest = said.replace(other[0], " ").replace(/\b(?:send|deliver|order|get|bhej\w*|mangwa\w*)\b/gi, " ").replace(/\s+/g, " ").trim();
+    const st1 = state37(ctx.tools.state);
+    const text = m0hi(said)
+      ? "Abhi sirf aapke saved address pe delivery hoti hai. Wahin bhej doon?"
+      : "I can only deliver to your saved address for now. Shall I go ahead with that?";
+    st1.lastReply = text;
+    const rm1 = readMessage(rest);
+    st1.yesRuns = { reply: text, words: contentWords(rest).length || rm1.meal || rm1.foods.length || rm1.cuisine ? rest : "something to eat" };
+    return { reply: { text, spoken: text, suggestions: ["Yes", "Something else"] }, intent: "someone_else" };
+  }
   // A dish the customer's allergy rules out ("prawns ghee roast", shellfish): one rule for every such ask. Say why it
   // is left out, show no swapped dish, and ask one question.
   const blocked = blockedWord(ctx, said);
@@ -698,6 +714,27 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         lead = { text: lead2, spoken: fl ? `${name.charAt(0).toUpperCase()}${name.slice(1)}, ${hi ? `abhi bhi ${fl.spoken.replace(/^Sab /, "")}` : `still ${fl.spoken.replace(/^All /, "")}`}` : lead2 };
       } else if (m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined || m.spice || m.diet) lead = filterLead(q, hi);
       if (dietNote && !hi) lead = { text: dietNote, spoken: dietNote };
+      // The dish named is sold out: the bad news and the closest one in the same turn, offered.
+      const named = namedDish37(ctx.tools, said);
+      const soldOut = named && named.hits.every((d) => ctx.tools.dish(d.id)?.available === false) ? named.name : undefined;
+      if (soldOut) {
+        q.phrase = undefined;
+        const all = dishesReply(ctx, st, { hi });
+        const c = all.options?.find((x) => !named!.hits.some((d) => d.id === x.dishes[0]?.dishId));
+        if (c) {
+          screen(ctx, st, [c], false);
+          st.aloud = [c.optionId];
+          const nm = (c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "");
+          const text = hi
+            ? `Sorry, ${soldOut} abhi sold out hai. Sabse kareeb ${nm} from ${c.restaurant.name.replace(/\.$/, "")} hai. Woh mangwa doon?`
+            : `Sorry, the ${soldOut} is sold out right now. The closest is the ${nm} from ${c.restaurant.name.replace(/\.$/, "")}. Shall I get that instead?`;
+          reply = { text, spoken: text, options: [c], pick: c.optionId, closest: c.optionId, offer: { kind: "bill", optionId: c.optionId, question: "Shall I get that instead?" }, suggestions: ["Order this", "Something else"] };
+          break;
+        }
+        const text = `Sorry, the ${soldOut} is sold out right now, and nothing close is open. Want something else?`;
+        reply = { text, spoken: text, suggestions: ["Something else"] };
+        break;
+      }
       reply = dishesReply(ctx, st, { hi, lead, lead2: lead2 ?? (lead ? lead.text : undefined), correcting: m.intent === "correct" });
       break;
     }
@@ -764,6 +801,14 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       const line = sayUnclear(st, { hi, subject: st.view === "dishes" ? subjectOf(r) : undefined });
       reply = { text: line.text, spoken: line.spoken, suggestions: hi ? ["Kuch halka", "Biryani"] : ["Something light", "Surprise me"] };
     }
+  }
+  // The no list ("no wheat or rice") is said back on every search reply while it holds.
+  const noMade = safe37(ctx.tools.state).noMade;
+  if (noMade.length && (reply.options?.length || reply.ask) && !/\bno (?:wheat|rice)\b/i.test(reply.text)) {
+    const w = [...noMade].sort((a, b) => (a === "wheat" ? -1 : b === "wheat" ? 1 : 0)).join(" or ");
+    const fresh = noListOf(said).length > 0;
+    const pre = fresh ? (hi ? `Theek hai, no ${w}.` : `No ${w}, noted.`) : hi ? `Abhi bhi no ${w}.` : `Still no ${w}.`;
+    reply = { ...reply, text: `${pre} ${reply.text}`, spoken: `${pre} ${reply.spoken ?? reply.text}` };
   }
   // Never the same reply twice in a row: the next wording.
   if (reply.text === st.lastReply) {

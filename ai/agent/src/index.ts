@@ -770,7 +770,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const rest = said.replace(/\b(?:no|not|without|bina|avoid|skip)\s+(?:any\s+)?(?:rice|chawal|wheat|roti|rotis|atta|maida|flour|naan|chapati)(?:\s*(?:,|or|and|aur)\s*(?:rice|chawal|wheat|roti|rotis|atta|maida|flour|naan|chapati))*\b|\b(?:rice|chawal|wheat|roti|atta|maida)(?:\s*(?:,|or|and|aur)\s*(?:rice|chawal|wheat|roti|atta|maida))*\s+(?:nahi|nahin|mat|free)\b/gi, " ");
         const asksMore = readMessage(rest, { onScreen: screenBefore.length, view: state37(state).view, dish: state37(state).req.dish });
         if (!asksMore.foods.length && !asksMore.meal && !asksMore.cuisine && !asksMore.mood && !asksMore.diet && asksMore.intent !== "broad") {
-          const t = again37(ctx, [safeNow.noMade.join(" or ")], { now: now() });
+          const t = again37(ctx, [[...safeNow.noMade].sort((a, b) => (a === "wheat" ? -1 : b === "wheat" ? 1 : 0)).join(" or ")], { now: now() });
           done = t.reply;
           intent = "no_list";
         }
