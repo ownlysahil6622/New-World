@@ -419,17 +419,18 @@ test("review SF2-SF4: three kitchens; 'show 2 others' and '2 more' give new pick
 
 test("review SF5: a new 'no rice' with a rice dish's bill open: said, a change offered, never 'pay'; yes looks again", async () => {
   const L = at(new Date("2026-12-28T13:00:00+05:30"));
-  // r37 (Steve's ruling): a bare "order it" with several cards asks "which one?", so both orders name a position.
-  const r = await L.chat("cus_demo2", "veg biryani", "the first one", "no rice", "yes", "ok the first one");
+  // r37 (Steve's rulings): a bare "order it" with several cards asks "which one?", so orders name a position; and a new
+  // "no rice" with the bill open names the dropped dish and why, and shows rice-free picks in the same reply.
+  const r = await L.chat("cus_demo2", "veg biryani", "the first one", "no rice", "the first one");
   assert.equal(r[1].act?.kind, "order");
-  // r37: wording free, but the reply names the dish on the open bill, says it has rice, and offers a change.
   const billed = L.orders.getDish(r[1].confirmation.lines[0].dishId).name.replace(/\s*\([^)]*\)\s*$/, "");
-  assert.ok(r[2].text.includes(billed) && /rice/i.test(r[2].text) && /\?$/.test(r[2].text), r[2].text);
-  assert.ok(!r[2].suggestions.some((s: string) => /pay/i.test(s)));
-  assert.ok(r[3].options.length, r[3].text);
-  for (const c of r[3].options) assert.ok(!madeFromHit(dishOf(L, c), ["rice"]));
-  assert.equal(r[4].act?.kind, "order");
-  for (const l of r[4].confirmation.lines) assert.ok(!madeFromHit(L.orders.getDish(l.dishId), ["rice"]));
+  assert.ok(r[2].text.includes(billed) && /rice/i.test(r[2].text), r[2].text);
+  assert.ok(!(r[2].suggestions ?? []).some((s: string) => /pay/i.test(s)));
+  assert.ok(!r[2].act && !r[2].confirmation, "the dropped bill is never paid or reopened");
+  assert.ok(r[2].options?.length, r[2].text);
+  for (const c of r[2].options) assert.ok(!madeFromHit(dishOf(L, c), ["rice"]));
+  assert.equal(r[3].act?.kind, "order", r[3].text);
+  for (const l of r[3].confirmation.lines) assert.ok(!madeFromHit(L.orders.getDish(l.dishId), ["rice"]));
 });
 
 test("review SF6: nothing fits under a no: a 'Wheat is fine' chip, no 'bigger budget' without a budget", async () => {
