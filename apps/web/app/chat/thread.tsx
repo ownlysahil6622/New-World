@@ -167,7 +167,7 @@ export function MentionCard({
         className="mention__open"
         onClick={onOpen}
         aria-haspopup="dialog"
-        aria-label={`${name} from ${card.restaurant.name}.${allergy ? ` ${allergy}.` : ""}${food ? ` ${food}.` : ""} ${rupees(total)} in total, ${eta.minMinutes} to ${eta.maxMinutes} minutes. Opens details and checks.`}
+        aria-label={`${name} from ${card.restaurant.name}.${allergy ? ` ${allergy}.` : ""}${food ? ` ${food}.` : ""} ${rupees(total)}, ${eta.minMinutes} to ${eta.maxMinutes} minutes. Opens details and checks.`}
       >
         <span className="res-row__art">{first && <DishTile name={first.name} id={first.dishId} family={familyFor(first.name, card.headline)} diet={first.diet} photo={first.photo} size="small" />}</span>
         <span className="res-row__mid">
@@ -179,7 +179,7 @@ export function MentionCard({
           <span className="fact-line fact-line--row num">
             <b>{rupees(total)}</b>
             <span>
-              {" "}in total · <span className="res-nowrap">{etaRange(eta)}</span>
+              {" · "}<span className="res-nowrap">{etaRange(eta)}</span>
             </span>
           </span>
         </span>

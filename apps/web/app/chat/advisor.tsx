@@ -221,7 +221,7 @@ function OrderButton({ card, total, small, chosen, disabled, onOrder }: { card: 
       className={small ? "adv-order adv-order--small" : "adv-order"}
       disabled={disabled}
       onClick={onOrder}
-      aria-label={`Order ${nameOf(card)} from ${card.restaurant.name}, ${rupees(total)} in total. You'll see the bill before paying.`}
+      aria-label={`Order ${nameOf(card)} from ${card.restaurant.name}, ${rupees(total)}. You'll see the bill before paying.`}
     >
       {chosen ? (
         <>
@@ -359,7 +359,7 @@ export function HeroCard({
           <p className="adv-hero__fact num">
             <b>{quote?.state === "loading" ? "…" : rupees(total)}</b>
             <span>
-              {group ? `for ${group.size} · ` : ""}in total · {etaRange(eta)}
+              {group ? ` for ${group.size}` : ""} · {etaRange(eta)}
               {rating !== undefined && <> · ★ {rating.toFixed(1)}</>}
             </span>
           </p>
