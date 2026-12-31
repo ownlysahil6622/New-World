@@ -367,21 +367,54 @@ function search0(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {})
   // Closest (Steve, fresh4): the true nearest. Each near miss is a vector of how far it misses price (rupees), rating
   // (stars) and time (minutes). Only the Pareto front comes first, none of which another beats on every filter,
   // smallest total relative miss first; the rest after it in the same order.
-  const vec = (c: Cand) => [
-    r.maxPaise !== undefined ? Math.max(0, (c.total - r.maxPaise) / 100) : r.minPaise !== undefined ? Math.max(0, (r.minPaise - c.total) / 100) : 0,
-    floor !== undefined ? (c.rating === undefined ? 5 : Math.max(0, floor - c.rating)) : 0,
-    r.maxMinutes !== undefined ? Math.max(0, c.eta.maxMinutes - r.maxMinutes) : 0,
-  ];
-  const cap = (r.maxPaise ?? r.minPaise ?? 100) / 100;
-  const score = (v: number[]) => v[0]! / Math.max(1, cap) + v[1]! + v[2]! / Math.max(1, r.maxMinutes ?? 1);
-  const vs = new Map(near.map((c) => [c, vec(c)] as const));
-  near.sort((a, b) => score(vs.get(a)!) - score(vs.get(b)!) || a.total - b.total || by(a, b));
-  const dom = (a: number[], b: number[]) => a.every((x, i) => x <= b[i]!) && a.some((x, i) => x < b[i]!);
-  const front: Cand[] = [];
-  const rest: Cand[] = [];
-  for (const c of near) (front.some((f) => dom(vs.get(f)!, vs.get(c)!)) ? rest : front).push(c);
-  near.splice(0, near.length, ...front, ...rest);
-  return { fits, near, belowFloor };
+  // The near misses are ordered only when read (the closest): a broad ask with plenty that fits never pays for
+  // ordering tens of thousands of misses (Steve, perf: "cheapest thing you have").
+  let nearDone = false;
+  // The request as it was at search time: a later change to it never changes this search's order.
+  const rSnap: Request37 = { ...r, exclude: [...r.exclude] };
+  const bySnap = rank(rSnap);
+  const orderNear = (): Cand[] => {
+    if (nearDone) return near;
+    nearDone = true;
+    const r = rSnap;
+    const by = bySnap;
+    const vec = (c: Cand) => [
+      r.maxPaise !== undefined ? Math.max(0, (c.total - r.maxPaise) / 100) : r.minPaise !== undefined ? Math.max(0, (r.minPaise - c.total) / 100) : 0,
+      floor !== undefined ? (c.rating === undefined ? 5 : Math.max(0, floor - c.rating)) : 0,
+      r.maxMinutes !== undefined ? Math.max(0, c.eta.maxMinutes - r.maxMinutes) : 0,
+    ];
+    const cap = (r.maxPaise ?? r.minPaise ?? 100) / 100;
+    const score = (v: number[]) => v[0]! / Math.max(1, cap) + v[1]! + v[2]! / Math.max(1, r.maxMinutes ?? 1);
+    const vs = new Map(near.map((c) => [c, vec(c)] as const));
+    near.sort((a, b) => score(vs.get(a)!) - score(vs.get(b)!) || a.total - b.total || by(a, b));
+    const dom = (a: number[], b: number[]) => a.every((x, i) => x <= b[i]!) && a.some((x, i) => x < b[i]!);
+    const front: Cand[] = [];
+    const rest: Cand[] = [];
+    // Dominance depends only on the miss vector, so each distinct vector on the front is checked once (equal vectors
+    // never dominate each other): the same split, without an n-squared scan when nothing is limited (all [0,0,0]).
+    const frontVecs = new Map<string, number[]>();
+    for (const c of near) {
+      const v = vs.get(c)!;
+      if ([...frontVecs.values()].some((f) => dom(f, v))) rest.push(c);
+      else {
+        front.push(c);
+        frontVecs.set(v.join(","), v);
+      }
+    }
+    near.splice(0, near.length, ...front, ...rest);
+    return near;
+  };
+  return {
+    fits,
+    get near() {
+      return orderNear();
+    },
+    set near(v: Cand[]) {
+      nearDone = true;
+      near.splice(0, near.length, ...v);
+    },
+    belowFloor,
+  };
 }
 
 // ---------------------------------------------------------------------------
