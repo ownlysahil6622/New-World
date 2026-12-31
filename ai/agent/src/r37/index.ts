@@ -241,7 +241,19 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   }
   const shown = new Set(o.more ? st.shownDishes : []);
   if (!o.more) st.shownDishes = [];
-  const pool = search(ctx, r, { skip: shown });
+  let pool = search(ctx, r, { skip: shown });
+  // "More" when the kind asked is used up ("plain dosa" after every plain dosa): said, then the same dish, any kind.
+  if (o.more && r.dish && (r.sub?.length || r.phrase) && pool.fits.length < SHOW) {
+    const wide = { ...r, sub: undefined, phrase: undefined, quals: undefined };
+    const p2 = search(ctx, wide, { skip: shown });
+    if (p2.fits.length > pool.fits.length) {
+      const was = r.sub?.length ? `${r.sub.join(" ")} ${pluralOf(r.dish)}` : pluralOf(r.dish);
+      r.sub = r.phrase = r.quals = undefined;
+      pool = p2;
+      const n = o.hi ? `Itne hi ${was} the; ab baaki ${pluralOf(r.dish)}` : `That's all the ${was}; here are other ${pluralOf(r.dish)}`;
+      o = { ...o, lead: o.lead ? { text: `${n}. ${o.lead.text}`, spoken: `${n}. ${o.lead.spoken}` } : { text: n, spoken: n } };
+    }
+  }
   const subject = subjectOf(r);
   const words = subjectWords(r);
   // "Show me 5 more": up to that many new dishes, never more than a screen (6).
@@ -698,21 +710,24 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   // A meat dish from a veg, Jain or vegan profile ("chicken biryani"): said plainly with one question, never veg
   // biryanis swapped in silently. A yes shows the veg ones of that dish.
   const strictVeg = prof.diet === "veg" || (prof as { vegan?: boolean }).vegan || (prof as { jain?: boolean }).jain;
-  const meatWord = strictVeg && m.foods[0] && food(m.foods[0]) && !INGREDIENT_KEYS.has(m.foods[0]) && ["find", "refine", "switch", "correct"].includes(m.intent) ? (m.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(w)) ?? meatAsked(said)) : undefined;
+  // The dish asked, if any: "chicken momos" is momos; "something with chicken, nice and spicy" names none.
+  const dishKey = m.foods.find((k) => !!food(k) && !INGREDIENT_KEYS.has(k));
+  const meatAsk = ["find", "refine", "switch", "correct", "browse", "filter"].includes(m.intent) && (m.intent !== "filter" || !!dishKey);
+  const meatWord = strictVeg && meatAsk ? (m.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(w)) ?? meatAsked(said)) : undefined;
   if (meatWord) {
-    const key = m.foods[0]!;
+    const key = dishKey;
     const keep = st.req;
     // A new dish clears the filters; the same dish said again ("maine egg roll bola") keeps them.
     const same = keep.dish === key;
-    st.req = { exclude: keep.exclude, ...(keep.meal ? { meal: keep.meal } : {}), ...(same ? { maxPaise: keep.maxPaise, minRating: keep.minRating, maxMinutes: keep.maxMinutes } : {}), dish: key };
-    applyFilters(st.req, { ...m, diet: undefined });
+    st.req = { exclude: keep.exclude, ...(keep.meal ? { meal: keep.meal } : {}), ...(same ? { maxPaise: keep.maxPaise, minRating: keep.minRating, maxMinutes: keep.maxMinutes } : {}), ...(key ? { dish: key } : {}) };
+    applyFilters(st.req, { ...m, diet: undefined, foods: m.foods.filter((k) => !INGREDIENT_KEYS.has(k)) });
     st.dietAsk = { turn: st.turn, diet: "veg" };
-    st.vegBlock = { dish: key, meat: meatWord };
+    st.vegBlock = { dish: key ?? "", meat: meatWord };
     st.view = "dishes";
     st.screen = [];
     st.offer = undefined;
     pendingNote = undefined;
-    const many = pluralOf(key);
+    const many = key ? pluralOf(key) : hi ? "dishes" : "dishes";
     const text = hi
       ? `${vegHead(st.req, hi, m.ack || CORRECT_MARK.test(norm(said)))}veg pe set hain, isliye ${meatWord} ${many} jaisa non-veg nahi dikha sakti. Veg ${many} dikhaun?`
       : `${vegHead(st.req, hi, m.ack || CORRECT_MARK.test(norm(said)))}set to veg, so I can't show non-veg like ${meatWord} ${many}. Want veg ${many} instead?`;
@@ -909,7 +924,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
           if (bind) q.sub = [bind];
         }
       }
-      q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(said);
+      // The phrase is what names the dish, never the "only"/"no sides" words or a no-list ("kebab roll, koi side nahi").
+      q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(m.only ? stripOnly(norm(said)).text : said);
       // A dish named by its exact menu name ("neer dosa with chicken curry, no dairy"): that name ranks first when it fits.
       if (m.intent !== "correct" || !sameDish) {
         const nd = namedDish37(ctx.tools, said);
@@ -1234,29 +1250,19 @@ function outputInvariants(ctx: PlanContext, st: State37, said: string, m: Read37
   const hi = o.hi;
   const dishOf = (c: OptionCard) => ctx.tools.dish(c.dishes[0]?.dishId ?? "");
   // 1. Excluded words: a food word next to a negator in the raw message is ruled out for this request too.
-  const raw = rawExcluded(norm(said.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "), keysIn, [r.dish ?? "", ...m.foods].filter(Boolean));
-  // A kind ruled out stays out for the request; an ingredient ("no not chicken, mutton") is a swap the parser made,
-  // checked on this turn's cards only.
-  for (const k of raw) if (!r.exclude.includes(k) && !INGREDIENT_KEYS.has(k)) r.exclude.push(k);
-  const noNow = [...new Set([...r.exclude, ...raw])];
-  if (noNow.length && reply.options?.length) {
-    const keep = reply.options.filter((c) => !c.dishes.some((x) => {
-      const d = ctx.tools.dish(x.dishId);
-      return !!d && !!excludedBy(d, (ctx.tools.restaurant(c.restaurant.id)?.cuisines ?? []).map((t) => t.toLowerCase()), noNow);
-    }));
-    if (keep.length !== reply.options.length) {
-      if (!r.meal) r.meal = mealAt(o.now);
-      reply = keep.length ? { ...reply, options: keep, pick: keep.some((c) => c.optionId === reply.pick) ? reply.pick : keep[0]!.optionId } : r.dish || r.category || r.diet || r.spice || r.mood ? dishesReply(ctx, st, { hi }) : categoriesReply(ctx, st, { hi });
-    }
-  }
+  reply = exclusionRebuild(ctx, st, said, reply, { hi, now: o.now });
   // 2. Veg profile: a meat dish asked stays asked; no veg card until the customer says yes to the veg ones.
-  if (st.vegBlock && (r.dish !== st.vegBlock.dish || st.req.diet === "veg")) st.vegBlock = undefined;
-  if (st.vegBlock && reply.options?.length) {
-    const many = pluralOf(st.vegBlock.dish);
-    // The filters said are heard back (Steve: confirm active filters), then the one question.
+  if (st.vegBlock && ((r.dish ?? "") !== st.vegBlock.dish || st.req.diet === "veg")) st.vegBlock = undefined;
+  if (st.vegBlock && (reply.options?.length || m.intent === "more")) {
+    const many = st.vegBlock.dish ? pluralOf(st.vegBlock.dish) : "dishes";
+    // The filters said are heard back (Steve: confirm active filters), then the one question. A "more" is told
+    // plainly there is no more to show, in new words each time.
+    const more = m.intent === "more";
+    const again = more && /^(?:No more|Aur koi nahi)/.test(st.lastReply ?? "");
+    const head = more ? (hi ? (again ? "Abhi bhi aur koi nahi, kyunki aap " : "Aur koi nahi dikha sakti: aap ") : again ? "Still no more, since you're " : "No more to show: you're ") : vegHead(r, hi, !!m.ack || CORRECT_MARK.test(norm(said)));
     const text = hi
-      ? `${vegHead(r, hi, !!m.ack || CORRECT_MARK.test(norm(said)))}veg pe set hain, toh ${st.vegBlock.meat} ${many} jaisa non-veg nahi dikha sakti. Veg ${many} dikhaun?`
-      : `${vegHead(r, hi, !!m.ack || CORRECT_MARK.test(norm(said)))}set to veg, so I can't show non-veg like ${st.vegBlock.meat} ${many}. Want veg ${many} instead?`;
+      ? `${head}veg pe set hain, toh ${st.vegBlock.meat} ${many} jaisa non-veg nahi dikha sakti. Veg ${many} dikhaun?`
+      : `${head}set to veg, so I can't show non-veg like ${st.vegBlock.meat} ${many}. Want veg ${many} instead?`;
     st.dietAsk = { turn: st.turn, diet: "veg" };
     st.screen = [];
     st.offer = undefined;
@@ -1294,4 +1300,37 @@ function vegHead(r: Request37, hi: boolean, sorry: boolean): string {
   const low1 = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
   if (hi) return `${sorry ? "Maaf kijiye, " : ""}${lead ? `${sorry ? low1(lead) : lead}, noted, par aap ` : sorry ? "aap " : "Aap "}`;
   return `${sorry ? "Sorry, " : ""}${lead ? `${sorry ? low1(lead) : lead}, noted, but you're ` : sorry ? "you're " : "You're "}`;
+}
+
+/**
+ * The exclusion invariant (Steve, fresh4: absolute). No card may be a food the customer ruled out in this request:
+ * the request's no-list, plus any food word next to a negator in this message, whatever the parser read. A reply
+ * that breaks it is rebuilt from the request (never trimmed, so the words always match the cards): without the
+ * ruled-out dish if that was the dish, and the kinds of food if nothing else is left to search.
+ */
+export function exclusionRebuild(ctx: PlanContext, st: State37, said: string, reply: AgentReply, o: { hi: boolean; now: Date }): AgentReply {
+  const r = st.req;
+  const raw = rawExcluded(norm(said.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "), keysIn);
+  // A kind ruled out stays out for the request; an ingredient ("no not chicken, mutton") is a swap the parser made,
+  // checked on this turn's cards only.
+  for (const k of raw) if (!r.exclude.includes(k) && !INGREDIENT_KEYS.has(k)) r.exclude.push(k);
+  const noNow = [...new Set([...r.exclude, ...raw])];
+  if (!noNow.length || !reply.options?.length) return reply;
+  const broken = reply.options.some((c) => c.dishes.some((x) => {
+    const d = ctx.tools.dish(x.dishId);
+    return !!d && !!excludedBy(d, (ctx.tools.restaurant(c.restaurant.id)?.cuisines ?? []).map((t) => t.toLowerCase()), noNow);
+  }));
+  if (!broken) return reply;
+  if (r.dish && noNow.includes(r.dish)) {
+    r.dish = r.sub = r.phrase = r.words = r.quals = r.combo = r.plain = undefined;
+  }
+  if (!r.meal) r.meal = mealAt(o.now);
+  const added = raw.filter((k) => !r.exclude.includes(k));
+  r.exclude.push(...added);
+  const shownBefore = st.shownDishes.length;
+  void shownBefore;
+  const again = r.dish || r.category || r.diet || r.spice || r.mood ? dishesReply(ctx, st, { hi: o.hi }) : categoriesReply(ctx, st, { hi: o.hi, keep: true });
+  r.exclude = r.exclude.filter((k) => !added.includes(k));
+  st.lastReply = again.text;
+  return again;
 }

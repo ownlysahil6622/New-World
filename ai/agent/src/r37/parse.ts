@@ -109,6 +109,9 @@ const PRE_STRONG: string[][] = [
   ["everything", "except"], ["everything", "but"], ["anything", "but"], ["anything", "except"], ["except", "for"], ["except"],
   ["other", "than"], ["apart", "from"], ["besides"], ["rule", "out"], ["ruling", "out"], ["exclude"], ["excluding"], ["minus"],
   ["nothing", "with"], ["none", "of"], ["bina"],
+  ["not", "in", "the", "mood", "for"], ["not", "in", "mood", "for"], ["no", "mood", "for"], ["not", "feeling"], ["not", "craving"],
+  ["dont", "feel", "like"], ["leave", "out"], ["leave", "off"], ["keep", "out"], ["take", "out"], ["get", "rid", "of"],
+  ["no", "thanks", "to"], ["sick", "of"], ["tired", "of"], ["bored", "of"], ["had", "enough", "of"],
 ];
 const PRE_WEAK: string[][] = [
   ["dont", "want"], ["do", "not", "want"], ["dont", "give", "me"], ["no", "more"], ["without"], ["skip"], ["avoid"], ["drop"],
@@ -258,6 +261,7 @@ const PRICE_CUE = new Set(["rs", "inr", "rupees", "rupaye", "rupay", "bucks", "b
 const RATING_CUE = new Set(["star", "stars", "rated", "rating", "ratings", "up", "upar", "plus", "above", "atleast", "least", "minimum", "min_rating"]);
 const TIME_CUE = new Set(["min", "mins", "minute", "minutes", "deliver", "delivery", "delivered", "pahuche", "pahunche", "pahunch", "arrive", "arrives", "eta", "ghante"]);
 
+const CORRECT_NUM = /\b(?:bola|boli|bole|said|say|kaha|meant|mean|bataya|told)\b/;
 const PRICE_ANY = /\b(?:cheaper|cheap|sasta|saste|sasti|budget|price|rs|rupees|under|tak|max|kam)\b/;
 const TIME_ANY = /\b(?:min|mins|minute|minutes|deliver|delivery|eta)\b/;
 
@@ -272,6 +276,8 @@ export function slotsOf(t: string): Slots {
     for (let i = 0; i < tok.length; i++) {
       if (!/^\d+(?:\.\d)?$/.test(tok[i]!)) continue;
       const n = Number(tok[i]);
+      // The number corrected away ("600 not 60", "400 bola tha 40 nahi") is never the filter.
+      if (/^(?:not|na|nahi|nahin)$/.test(tok[i - 1] ?? "") || /^(?:nahi|nahin)$/.test(tok[i + 1] ?? "")) continue;
       const near = (d: number) => tok.slice(Math.max(0, i - d), i).concat(tok.slice(i + 1, i + 1 + d));
       const after1 = tok[i + 1];
       const w = near(3);
@@ -286,6 +292,8 @@ export function slotsOf(t: string): Slots {
       else if (n >= 20 && after1 && /^(?:me|mein|main|mai)$/.test(after1) && !tok.some((x) => TIME_CUE.has(x))) kind = "price";
       // A bare number in its own clause ("even cheaper then, 70"): a price when the message says price anywhere.
       else if (n >= 20 && tok.length <= 2 && PRICE_ANY.test(t) && !TIME_ANY.test(t)) kind = "price";
+      // A number said as a correction with no unit ("arre 120 bola tha", "I said 600"): a budget.
+      else if (n >= 20 && CORRECT_NUM.test(t) && !TIME_ANY.test(t)) kind = "price";
       if (kind === "time" && out.maxMinutes === undefined) out.maxMinutes = n;
       else if (kind === "rating" && out.minRating === undefined && n >= 1 && n <= 5) out.minRating = n;
       else if (kind === "price" && out.maxPaise === undefined && n >= 20) out.maxPaise = n * 100;

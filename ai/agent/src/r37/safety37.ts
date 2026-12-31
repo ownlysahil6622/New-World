@@ -77,7 +77,21 @@ export function namedDish37(tools: GuardedTools, said: string): { name: string; 
 
 /** "No, I don't want the Kanda Bhaji Burger": the dish refused by its full name in this message (kept for the chat). */
 export function refusedIn(tools: GuardedTools, said: string): { name: string; ids: string[] } | undefined {
-  const t = clean(said);
+  // One clause at a time: a refusal never reaches across a comma ("bas chicken momos, combo wombo nahi" refuses the
+  // combo, not the momos).
+  const clauses = said.split(/[,.;!?]+/).map((x) => x.trim()).filter(Boolean);
+  if (clauses.length > 1) {
+    for (const c of clauses) {
+      const hit = refusedIn1(tools, c, said);
+      if (hit) return hit;
+    }
+    return undefined;
+  }
+  return refusedIn1(tools, said, said);
+}
+
+function refusedIn1(tools: GuardedTools, clause: string, said: string): { name: string; ids: string[] } | undefined {
+  const t = clean(clause);
   const m =
     /\b(?:dont want|do not want|dont like|don t want|not the|not that|no more|remove|i hate|skip the|anything but|other than|except|not)\s+(?:the |a |an |that |this )?([a-z0-9 ]+?)(?=\s+(?:some|something|give|show|another|any|i want|instead|but|please|pls|anymore)\b|\s*$)/.exec(t) ??
     /^(?:no |nahi )?([a-z0-9 ]+?)\s+(?:nahi chahiye|mat dikhao|nahi|hata do|hatao)\b/.exec(t);

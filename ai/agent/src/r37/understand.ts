@@ -111,7 +111,7 @@ const ORDER_VERB = /\b(?:order|get|book|place|take|i ?ll have|ill take|ill have|
 /** Words that carry no request of their own (fillers, asking words), English and Hinglish. */
 export const PLAIN = new Set([
   ...CORRECT_WORDS,
-  ...("i im me my we us want wanna would like love need needs some a an the any please pls plz show get give find have got do you can could there is are " +
+  ...("ya yaa yah wait hold on uh uhh um erm well actually hey hi hello i im me my we us want wanna would like love need needs some a an the any please pls plz show get give find have got do you can could there is are " +
     "something anything in mood for craving feel feeling lets let go maybe how about what ok okay sure hmm umm yeah oh just only good nice best great today tonight now " +
     "lunch dinner breakfast snack dopahar dopeher dupahar raat nashta kuch kuchh mujhe hume humko hamein khana khaana khane hai hain chahiye chaiye chahie dikhao dikha dikhaiye do de dedo dena milega " +
     "sakta sakte bhai yaar ji na toh to ka ki ke aaj abhi wala wali wale achha accha acha theek thik hi kya mein me se tak dekh dekho lo lao bata batao " +
@@ -201,6 +201,9 @@ function foodsOf(t: string): { foods: Food[]; text: string } {
 }
 
 /** "masala dosa", "chicken biryani", "paneer burger": the words just before the dish word that are not fillers. */
+/** Dishes the menu names after another food ("Kebab Roll", "Pizza Burger", "Paneer Tikka Biryani", "Momo Bowl"). */
+const COMPOUND_HEADS = new Set(["roll", "burger", "sandwich", "pizza", "biryani", "bowl", "salad", "thali", "momos", "combo"]);
+
 function subOf(t: string, dish: Food, ingredient?: Food): string[] | undefined {
   const m = new RegExp(`((?:\\b[a-z]+\\s+){1,2})(?=${dish.said.source})`).exec(t);
   const words = (m?.[1] ?? "").trim().split(/\s+/).filter((w) => w && !PLAIN.has(w) && !/^(?:no|not|nahi|nahin|abe|oye)$/.test(w) && !/^\d/.test(w) && !FOODS.some((f) => new RegExp(f.said.source).test(` ${w} `)));
@@ -353,6 +356,28 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     out.diet = "non_veg";
     out.open = true;
   }
+  // Two dish words side by side ("kebab roll", "pizza burger", "chicken momos" aside) name one dish: the last is the
+  // dish, the one before it the kind of it (a "kebab roll" is a roll). A list has a joint between ("pizza, burger").
+  if (out.foods.length >= 2) {
+    const at = out.foods.map((k) => {
+      const m = new RegExp(food(k)!.said.source).exec(` ${t} `);
+      return m ? { k, a: m.index, b: m.index + m[0].length, w: m[0].trim() } : undefined;
+    });
+    if (at.every(Boolean)) {
+      const xs = (at as Array<{ k: string; a: number; b: number; w: string }>).sort((p, q) => p.a - q.a);
+      for (let i = 0; i + 1 < xs.length; i++) {
+        const gap = ` ${t} `.slice(xs[i]!.b, xs[i + 1]!.a);
+        const joined = new RegExp(`${xs[i]!.w}\\s*[,/&+]`).test(raw.toLowerCase());
+        if (/^\s*$/.test(gap) && !joined && COMPOUND_HEADS.has(xs[i + 1]!.k)) {
+          const head = xs[i + 1]!.k;
+          out.foods = out.foods.filter((k) => k !== xs[i]!.k);
+          if (out.foods[0] !== head) out.foods = [head, ...out.foods.filter((k) => k !== head)];
+          out.sub = [...(out.sub ?? []), xs[i]!.w.replace(/s$/, "")];
+          break;
+        }
+      }
+    }
+  }
   // "Momos only, soup coke kuch mat jodna", "just biryani, no raita": with the dish alone asked, the first food is the
   // dish and any other food said is a side ruled out.
   if (out.only && out.foods.length > 1) {
@@ -398,12 +423,21 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (hasFood) out.intent = "find";
   else if (out.cuisine) out.intent = "browse";
   // "Something to eat, quick", "kuch bhi chalega bas jaldi": a broad ask, the kinds first (Steve).
+  // Hunger or an open "anything" with nothing else said ("bahut bhook lagi hai kuch bhi chalega", "bhookh lagi hai kuch
+  // batao", "kuch tasty sa batao"): a broad ask, the kinds of food first (Steve, fresh4).
+  else if (!out.foods.length && !out.diet && !out.spice && !hasFilter && !out.cuisine && (!out.mood || out.mood === "surprise") && o.view !== "dishes" && !/\bsurprise\b/.test(t) && (/\b(?:bhook|bhookh|bhuk|bhukh|hungry|starving|famished)\b/.test(t)  || /\bkuch(?:h)?\b(?: [a-z]+){0,3} (?:batao|bata|suggest|bolo|dikhao|dikha)\b/.test(t))) {
+    out.intent = "broad";
+    // "Kuch bhi chalega" is open to every kind, not "surprise me": the kinds are shown, nothing picked.
+    if (out.mood === "surprise") out.mood = undefined;
+  }
   // An arrival asked for ("jaldi aana chahiye", "deliver fast") is a delivery-time ask: the fastest dishes, not kinds.
   else if (out.mood === "quick" && !out.diet && !out.spice && !hasFilter && o.view !== "dishes" && !/\b(?:aana|aaye|aa jaye|aajaye|pahunch\w*|deliver\w*|arrive\w*|reach\w*)\b/.test(t) && (out.meal || BROAD.test(t) || broadAsk(t) || /\b(?:kuch bhi|kuchh bhi|anything|eat|food|khana|khaana|chalega)\b/.test(t))) out.intent = "broad";
   else if (hasTaste && (out.open || o.view !== "dishes" || !o.dish)) out.intent = "browse";
   else if (hasFilter || hasTaste) out.intent = "filter";
   else if (out.meal || BROAD.test(t) || broadAsk(t)) out.intent = "broad";
   else if (GREET.test(t)) out.intent = "greet";
+  // A correction that names only a number ("i said 600 not 60", "arre 120 bola tha") changes that filter; the dish stays.
+  else if (CORRECT.test(t) && o.dish && (out.maxPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined)) out.intent = "filter";
   else if (CORRECT.test(t) && o.dish) out.intent = "correct";
   // "Something which is not having wheat or rice, can you suggest?": a no list with an open ask is a search under it
   // (the list itself is held by the caller), never "say that again".

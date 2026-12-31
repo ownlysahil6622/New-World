@@ -38,6 +38,7 @@ const MORE_PHRASES = [
   "keep going|go on|carry on|keep (?:them |em |em )?coming|continue|aage badho|aur aage|load more",
   "(?:a few|few|some|any|kuch|aur|thode|thoda|couple of|2|3|two|three|four|five|six) more",
   "(?:any|some|koi) others?",
+  "(?:the )?other (?:ones?|options?|dishes|picks)",
   "few more|next few|thode aur|thoda aur|ek do aur|(?:the )?rest|more|others|another|next|aage|aagey|aur|baaki|baki|bacha|bache",
 ];
 const OTHER_RE = rx(OTHER_PHRASES);

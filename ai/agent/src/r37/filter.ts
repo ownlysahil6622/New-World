@@ -225,7 +225,9 @@ function fitOf(r: Request37, d: Dish): number {
   if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
   // Of the same kind, the one called what was asked fits better (Steve's ruling): "noodles" leads with a dish named
   // noodles, "kebab" with a kebab; then rating, popularity, price and time.
-  else if (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(mainPart(d.name))) fit += 1;
+  // "Called what was asked" is any of the dish's own names in the main part ("Fusilli Arrabbiata" is pasta); a dish
+  // with a name of its own ("Wrap", "Frankie") is the same kind but not called what was asked.
+  else if ((f?.name && ((m) => !!m && !/^(?:wraps?|frankies?)$/i.test(m[0].trim()))(f.name.exec(mainPart(d.name)))) || (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(mainPart(d.name)))) fit += 1;
   // "Classic wala": the plain version of the same dish first.
   if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 2;
   // The plain version is the dish by its own name, nothing before it ("Masala Dosa", not "Ghee Roast Mushroom Masala Dosa").
@@ -339,8 +341,23 @@ function search0(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {})
   fits.sort(by);
   if (fits.length < 6) fits.push(...combos.sort(by));
   belowFloor.sort(by);
-  // Closest: fewest filters missed, then the smallest miss, then the usual order.
-  near.sort((a, b) => a.misses.length - b.misses.length || a.missAmt - b.missAmt || by(a, b));
+  // Closest (Steve, fresh4): the true nearest. Each near miss is a vector of how far it misses price (rupees), rating
+  // (stars) and time (minutes). Only the Pareto front comes first, none of which another beats on every filter,
+  // smallest total relative miss first; the rest after it in the same order.
+  const vec = (c: Cand) => [
+    r.maxPaise !== undefined ? Math.max(0, (c.total - r.maxPaise) / 100) : r.minPaise !== undefined ? Math.max(0, (r.minPaise - c.total) / 100) : 0,
+    floor !== undefined ? (c.rating === undefined ? 5 : Math.max(0, floor - c.rating)) : 0,
+    r.maxMinutes !== undefined ? Math.max(0, c.eta.maxMinutes - r.maxMinutes) : 0,
+  ];
+  const cap = (r.maxPaise ?? r.minPaise ?? 100) / 100;
+  const score = (v: number[]) => v[0]! / Math.max(1, cap) + v[1]! + v[2]! / Math.max(1, r.maxMinutes ?? 1);
+  const vs = new Map(near.map((c) => [c, vec(c)] as const));
+  near.sort((a, b) => score(vs.get(a)!) - score(vs.get(b)!) || a.total - b.total || by(a, b));
+  const dom = (a: number[], b: number[]) => a.every((x, i) => x <= b[i]!) && a.some((x, i) => x < b[i]!);
+  const front: Cand[] = [];
+  const rest: Cand[] = [];
+  for (const c of near) (front.some((f) => dom(vs.get(f)!, vs.get(c)!)) ? rest : front).push(c);
+  near.splice(0, near.length, ...front, ...rest);
   return { fits, near, belowFloor };
 }
 

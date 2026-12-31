@@ -74,7 +74,7 @@ import { isAffirm, s24, vetoYes, endTurn, variantAsk } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, availableTweaks, firstPicksReply, firstPlate, hasOrdered, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 import { understand } from "./language/understand.ts";
 import { bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
-import { again37, blockedReply, state37, turn37 } from "./r37/index.ts";
+import { again37, blockedReply, exclusionRebuild, state37, turn37 } from "./r37/index.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { contentWords } from "./r37/understand.ts";
 import { food } from "./r37/foods.ts";
@@ -726,7 +726,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         } else if (sc.smalltalk) {
           done = { text: rotate(SMALLTALK_LINES, talkState.lastText, turnNo), suggestions: ["Something light", "Surprise me"] };
           intent = "smalltalk";
-        } else if (sc.scope === "mixed" && sc.foodText) said = sc.foodText;
+        } else if (sc.scope === "mixed" && sc.foodText) {
+          // The food part of a mixed line keeps every filter, food and no-list item said ("25 rs, 4 plus, 10 minute"
+          // is all food talk, never just "25 rs").
+          const a = readMessage(said);
+          const b = readMessage(sc.foodText);
+          const lost = (["maxPaise", "minRating", "maxMinutes", "diet", "spice"] as const).some((k) => a[k] !== undefined && b[k] === undefined) || a.foods.some((f) => !b.foods.includes(f)) || a.exclude.some((f) => !b.exclude.includes(f));
+          if (!lost) said = sc.foodText;
+        }
       }
 
       // "What do you mean by milder?" with dishes on screen: the heat word explained from the lead card's own spice level.
@@ -844,7 +851,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         intent = "unclear";
       } else clearTurn35(state);
       if (!done && !phoneOnly) {
-        const c = countAsk35(said, h35, lang().lang === "hi");
+        // "Dinner for two, what do you have": a broad ask first (the kinds of food); the count is not a category and
+        // is never asked before it (Steve, fresh4).
+        const c = readMessage(said).intent === "broad" ? undefined : countAsk35(said, h35, lang().lang === "hi");
         if (c) {
           done = { text: c, spoken: c, suggestions: ["For two", "For four"] };
           intent = "unclear";
@@ -1538,6 +1547,15 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (intent === "allergy" && !reply.filtered) {
       const ws = [...state.extraAllergens].map((a) => a.replace(/_/g, " ").replace(/^peanut$/, "peanuts").replace(/^tree nut$/, "tree nuts"));
       if (ws.length) reply = { ...reply, filtered: `Left out anything with ${ws.length > 1 ? `${ws.slice(0, -1).join(", ")} and ${ws.at(-1)}` : ws[0]}.` };
+    }
+    // The exclusion invariant on every reply, whichever path made it (Steve, fresh4): no card is a food ruled out.
+    const saidX = inp.type === "text" ? inp.text.slice(0, 1000) : "";
+    if (reply.options?.length && !reply.confirm && !reply.confirmation && saidX) {
+      try {
+        reply = exclusionRebuild(ctx, state37(state), saidX, reply, { hi: lang().lang === "hi" || readMessage(saidX).hi, now: now() });
+      } catch {
+        /* the reply as it is */
+      }
     }
     if (reply.confirmation) vs.bill = { optionId: reply.act?.kind === "order" ? reply.act.optionId : vs.bill?.optionId, turn: talkState.turns ?? 0, conf: reply.confirmation };
     else if (reply.options?.length && !reply.confirm) vs.bill = undefined;

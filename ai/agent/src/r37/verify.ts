@@ -61,8 +61,9 @@ export function oldTemplate(text: string): RegExp | undefined {
 // Output invariants (Steve, fresh3): they hold whatever the parser understood, read from the raw words too.
 // ---------------------------------------------------------------------------------------------------------------
 
-const NEGATOR = /^(?:mat|nahi|nahin|nai|chhodo|chodo|hatao|hata|no|not|without|bina|except|skip|drop|nope|nako|exclude|minus)$/;
+const NEGATOR = /^(?:mat|nahi|nahin|nai|chhodo|chodo|chhod|hatao|hata|no|not|without|bina|except|besides|skip|drop|avoid|nope|nako|exclude|excluding|minus)$/;
 const NEG_PAIR = [["rule", "out"], ["not", "in"], ["chhod", "do"], ["rehne", "do"]];
+const POST_NEG = /^(?:rehne|mat|nahi|nahin|nai|chhodo|chodo|chhod|hatao|hata|nako|nope)$/;
 const LIST_FILL = /^(?:ye|yeh|sab|sabhi|saare|sare|these|those|all|wagera|vagera|etc|aur|and|or|ya|dikhao|dikhana|ke|the)$/;
 const POSITIVE = /^(?:chahiye|chaiye|want|bola|said|asked|please|pls|dikhao|do|de|dena|order|mangwa|mangwao|mangao|i|but)$/;
 
@@ -71,32 +72,51 @@ const POSITIVE = /^(?:chahiye|chaiye|want|bola|said|asked|please|pls|dikhao|do|d
  * comma or a word that asks for something ("chahiye", "want", "bola"). The parser may miss a wording; this does not.
  * `keep` is the dish asked for, which a correction may name next to a negator ("I said paneer tikka, not ...").
  */
+/** Many-word negators said as one ("not in the mood for", "leave out"): read as "no". */
+const NEG_PHRASES = /\b(?:not in the mood for|not in mood for|no mood for|not feeling|not craving|dont feel like|don t feel like|leave out|leave off|keep out|get rid of|sick of|tired of|bored of|had enough of|rule out|other than|anything but|everything but|apart from|none of)\b/g;
 export function rawExcluded(raw: string, foodKeysIn: (span: string) => string[], keep: string[] = []): string[] {
-  const tok = raw.toLowerCase().replace(/[’']/g, "").replace(/,/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
+  const tok = raw.toLowerCase().replace(/[’']/g, "").replace(NEG_PHRASES, " no ").replace(/[,.;!?]/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
   const neg = tok.map((w, i) => NEGATOR.test(w) || NEG_PAIR.some(([a, b]) => w === a && tok[i + 1] === b));
+  // An English negator rules out what follows it ("not chicken"); a Hindi one what comes before it ("chicken nahi").
+  const pre = (w: string) => !POST_NEG.test(w);
   const out = new Set<string>();
+  const inWindow = new Array<boolean>(tok.length).fill(false);
   for (let i = 0; i < tok.length; i++) {
     if (!neg[i]) continue;
-    // After the negator ("no pizza or pasta", "bina noodles").
+    inWindow[i] = true;
+    // After the negator ("no pizza or pasta", "bina noodles"). A comma carries the list on only when a joining word
+    // ("or", "and", "aur") closes it later ("not in the mood for momos, noodles or fried rice"); otherwise it ends it
+    // ("no onion, paneer tikka please").
     const after: string[] = [];
-    for (let j = i + 1; j < tok.length && j <= i + 4; j++) {
-      if (tok[j] === ",") break;
-      if (POSITIVE.test(tok[j]!)) break;
+    for (let j = i + 1, n = 0; pre(tok[i]!) && j < tok.length && n < 4; j++) {
+      if (POSITIVE.test(tok[j]!) || neg[j]) break;
+      if (tok[j] === ",") {
+        const rest = tok.slice(j + 1, j + 8);
+        const stop = rest.findIndex((w) => POSITIVE.test(w) || w === ".");
+        if (!rest.slice(0, stop < 0 ? undefined : stop).some((w) => /^(?:or|and|aur|ya|nor|n)$/.test(w))) break;
+        n = 0;
+        continue;
+      }
       after.push(tok[j]!);
+      inWindow[j] = true;
+      if (!LIST_FILL.test(tok[j]!)) n++;
     }
     // Before it ("chaat aur pizza chhodo", "biryani kebab rolls ye sab mat dikhao").
     // Fillers ("ye sab", "these all", "wagera") don't count toward the four words.
     const before: string[] = [];
-    for (let j = i - 1, n = 0; j >= 0 && n < 4; j--) {
+    for (let j = i - 1, n = 0; !pre(tok[i]!) && j >= 0 && n < 4; j--) {
       if (tok[j] === ",") break;
       if (POSITIVE.test(tok[j]!) || neg[j]) break;
       before.unshift(tok[j]!);
+      inWindow[j] = true;
       if (!LIST_FILL.test(tok[j]!)) n++;
     }
-    // "No no, rolls" and "nahi, X chahiye" are corrections, not a no-list: only words next to the negator count.
-    for (const k of [...foodKeysIn(` ${after.join(" ")} `), ...foodKeysIn(` ${before.join(" ")} `)]) if (!keep.includes(k)) out.add(k);
+    for (const k of [...foodKeysIn(` ${after.join(" ")} `), ...foodKeysIn(` ${before.join(" ")} `)]) out.add(k);
   }
-  return [...out];
+  // A food also asked for outside every no-window ("noodles chahiye, fried rice nahi"; "I said paneer tikka, not
+  // paneer butter masala") is wanted, not ruled out; so is the dish the caller names.
+  const wanted = new Set([...keep, ...foodKeysIn(` ${tok.filter((_, i) => !inWindow[i]).join(" ")} `)]);
+  return [...out].filter((k) => !wanted.has(k));
 }
 
 /** Every word said next to a negator (the same window as rawExcluded): never a word that ranks or names a dish. */
