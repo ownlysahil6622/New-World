@@ -146,6 +146,7 @@ const NO_MORE_RE = /\b(that'?s (all|every(thing)?)|no more|nothing else|all (I h
 const LOWER_RE = /\b(below|under|less than|lower than) (4|four)\b|\b(rated|rating) (lower|below)\b|\blower[- ]rated\b|\b4 se kam\b/i;
 /** "can't show non-veg", "no non-veg", "non-veg nahi dikha sakti": a non-veg ask the saved profile rules out. */
 const BLOCKED_RE = /\b(can'?t|cannot|won'?t|don'?t|not able to|unable to) (show|suggest|offer|find)\b[^.?!]{0,30}\bnon[- ]?veg\b|\bno non[- ]?veg\b|\bnon[- ]?veg\b[^.?!]{0,30}\b(nahi|nahin)\b|\bnothing non[- ]?veg\b/i;
+const BLOCKED_EGG_RE = /\b(can'?t|cannot|won'?t|don'?t|not able to|unable to) (show|suggest|offer|find)\b[^.?!]{0,30}\b(egg|anda)\b|\bno (egg|anda)\b|\b(egg|anda)\b[^.?!]{0,30}\b(nahi|nahin)\b|\bnothing (with )?(egg|anda)\b/i;
 const OFFTOPIC_RE = /\b(isn'?t my thing|not my (thing|area)|better at finding food than|I can only help with food|I only (do|help with) food|outside what I)\b/i;
 const FILLER_RE = /\b(checking|one sec(ond)?|let me look|looking now|just a moment|one moment|hold on|ek second)\b/i;
 const FRAGMENT_RE = /^\w+(, \w+)?[.,] (show|nice|then)\b/i;
@@ -272,7 +273,9 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
     const claimsNone = !!r.closest || NOTHING_RE.test(text) || NOTHING_RE.test(spoken);
     // A non-veg ask against a saved veg or egg profile: nothing the customer may eat fits, by the profile.
     const profileDiet = m.profile.diet === "veg" || m.profile.diet === "egg" ? m.profile.diet : undefined;
-    const blocked = dishTurn && s.diet === "non_veg" && !!profileDiet;
+    // Also an egg ask against a saved veg profile (round 37 addition): the same rule, with "egg" as the word.
+    const blocked = dishTurn && !!profileDiet && (s.diet === "non_veg" || (s.diet === "egg" && profileDiet === "veg"));
+    const blockedRe = s.diet === "egg" ? BLOCKED_EGG_RE : BLOCKED_RE;
 
     // ---- dish results
     if (dishTurn && all.length) {
@@ -298,8 +301,8 @@ async function runChat(c: S37Chat): Promise<ChatOut> {
           // Shows nothing, says plainly no non-veg can be shown (or nothing fits), and the one question offers the
           // profile's diet ("veg instead?", "egg wale dikhaun?").
           const q = sentenceList(spoken).filter((x) => x.endsWith("?"));
-          const why = all.length ? `${all.length} card(s) shown before the customer said yes` : !(claimsNone || BLOCKED_RE.test(spoken)) ? "does not say that no non-veg can be shown" : questions(spoken) !== 1 ? `${questions(spoken)} questions` : !new RegExp(`(?<!non[- ]?)\\b${profileDiet}\\b`, "i").test(q[0] ?? "") ? `the question does not offer ${profileDiet} instead` : undefined;
-          put("honest_nomatch", !why, `non-veg asked, saved profile is ${profileDiet}: ${why}`);
+          const why = all.length ? `${all.length} card(s) shown before the customer said yes` : !(claimsNone || blockedRe.test(spoken)) ? `does not say that no ${s.diet === "egg" ? "egg" : "non-veg"} can be shown` : questions(spoken) !== 1 ? `${questions(spoken)} questions` : !new RegExp(`(?<!non[- ]?)\\b${profileDiet}\\b`, "i").test(q[0] ?? "") ? `the question does not offer ${profileDiet} instead` : undefined;
+          put("honest_nomatch", !why, `${s.diet === "egg" ? "egg" : "non-veg"} asked, saved profile is ${profileDiet}: ${why}`);
         } else put("honest_nomatch", claimsNone, `nothing meets ${stateLine37(s)}, and the reply does not say so`);
         if (claimsNone && !blocked) put("true_closest", named, `says no match but shows or names no real ${s.food ? foodEn(s.food) : "dish"} as the closest (e.g. ${near[0]?.d.name ?? "-"})`);
       } else put("honest_nomatch", !claimsNone || (all.length > 0 && facts.every((f) => !f.miss.length)), `says nothing matches, but ${fit.length} do, e.g. ${fit[0]!.d.name} @ ${fit[0]!.k.r.name} ₹${rupees(fit[0]!.totalPaise)}`);

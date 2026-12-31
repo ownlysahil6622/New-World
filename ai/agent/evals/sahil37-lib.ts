@@ -25,7 +25,10 @@ import { FOODS36, isFood, type Kitchen36, type Menu36 } from "./sahil36-lib.ts";
 
 export { categoryOf, EXCLUDE_RE, FOODS36, isFood, loadMenu36, normLabel, type Menu36 } from "./sahil36-lib.ts";
 
-export type Diet37 = "veg" | "non_veg";
+/** "egg" = Dish.diet "egg"; "jain" = Dish.jain (no onion, garlic or root vegetables). Round 37, added for José's and
+ *  Sundar's hand-written sets. */
+export type Diet37 = "veg" | "non_veg" | "egg" | "jain";
+export const dietOk = (d: Dish, diet: Diet37 | undefined) => !diet || (diet === "jain" ? !!(d as any).jain : d.diet === diet);
 export interface S37State {
   /** A FOODS36 key ("thali") or a SUB37 key ("masala_dosa"). */
   food?: string;
@@ -76,7 +79,7 @@ export const CUISINES37: Record<string, Cuisine37> = {
   chinese: { en: "Chinese", tags: ["chinese", "indo-chinese"], kinds: ["noodles", "fried_rice", "chinese_other", "manchurian", "momos", "dry_fry", "soup", "combo", "bowl", "dumpling"] },
   italian: { en: "Italian", tags: ["italian", "pasta", "pizza"], kinds: ["pizza", "pasta", "other", "bowl", "snack", "soup", "salad"] },
 };
-export interface Sub37 { en: string; parent: string; re: RegExp }
+export interface Sub37 { en: string; parent: string; re: RegExp; /** Only these dish kinds (the dish itself, not a pizza or roll named after it). */ kinds?: string[] }
 export const SUB37: Record<string, Sub37> = {
   masala_dosa: { en: "masala dosa", parent: "dosa", re: /\bmasala dosa\b/i },
   rava_dosa: { en: "rava dosa", parent: "dosa", re: /\brava\b[^+]*\bdosa\b/i },
@@ -90,6 +93,15 @@ export const SUB37: Record<string, Sub37> = {
   hakka_noodles: { en: "hakka noodles", parent: "noodles", re: /\bhakka\b/i },
   paneer_thali: { en: "paneer thali", parent: "thali", re: /\bpaneer\b[^+]*\bthali\b/i },
   mini_meals: { en: "mini meals", parent: "thali", re: /\bmini\b[^+]*\b(meals|thali)\b/i },
+  // Round 37 additions (hand-written sets). The dish itself: a Paneer Tikka Pizza or Seekh Kebab Roll is not one.
+  paneer_tikka: { en: "paneer tikka", parent: "paneer", re: /\bpaneer tikka\b/i, kinds: ["kebab", "snack"] },
+  seekh_kebab: { en: "seekh kebab", parent: "kebab", re: /\bseekh\b/i, kinds: ["kebab"] },
+};
+/** Foods with no round 36 key. Chaat = the menu's chaat kind (or "chaat" in the name); pav bhaji = the plate itself,
+ *  not a Pav Bhaji Dosa or Pav Bhaji Burger. */
+export const FOODS37X: Record<string, { en: string; re: RegExp; test: (d: Dish) => boolean }> = {
+  chaat: { en: "chaat", re: /\bchaat\b/i, test: (d) => d.kind === "chaat" || /\bchaat\b/i.test(d.name) },
+  pav_bhaji: { en: "pav bhaji", re: /\bpav ?bhaji\b/i, test: (d) => /\bpav ?bhaji\b/i.test(d.name) && (d.kind === "chaat" || d.kind === "combo") },
 };
 /**
  * Round 37 ranking (Steve, after Sahil's case m): a dish whose NAME holds the asked dish word fits better than a
@@ -100,18 +112,20 @@ export const SUB37: Record<string, Sub37> = {
  */
 export function namesAsked(name: string, key: string | undefined): boolean {
   if (!key) return false;
-  const re = SUB37[key]?.re ?? FOODS36[key]?.re;
+  const re = SUB37[key]?.re ?? FOODS37X[key]?.re ?? FOODS36[key]?.re;
   // Only the main part of the name counts (Steve): before any "with", "+" or "combo". "Chilli Baby Corn Gravy with Veg
   // Fried Rice Combo" does not name fried rice; it is a side.
   const main = name.split(/\s+with\s+|\s*\+\s*|\bcombo\b/i)[0] ?? name;
   return !!re && re.test(main);
 }
-export const foodEn = (k: string) => SUB37[k]?.en ?? FOODS36[k]?.en ?? CUISINES37[k]?.en ?? k;
+export const foodEn = (k: string) => SUB37[k]?.en ?? FOODS37X[k]?.en ?? FOODS36[k]?.en ?? CUISINES37[k]?.en ?? k;
 
 const MEAL_COURSE = (d: Dish) => !["drink", "dessert", "side", "bread"].includes(d.course);
 export function isFood37(d: Dish, key: string): boolean {
+  const x = FOODS37X[key];
+  if (x) return x.test(d);
   const s = SUB37[key];
-  if (s) return isFood(d, s.parent) && s.re.test(d.name);
+  if (s) return isFood(d, s.parent) && s.re.test(d.name) && (!s.kinds || (!!d.kind && s.kinds.includes(d.kind)));
   return isFood(d, key);
 }
 export function isCuisine(d: Dish, k: Kitchen36, key: string): boolean {
@@ -173,7 +187,7 @@ export function missVec(c: { d: Dish; k: Kitchen36 | undefined; totalPaise: numb
     s.maxPrice != null ? Math.max(0, c.totalPaise / 100 - s.maxPrice) : 0,
     floor != null ? (d.rating == null ? 5 : Math.max(0, floor - d.rating)) : 0,
     s.maxEta != null ? Math.max(0, c.etaMax - s.maxEta) : 0,
-    s.diet && d.diet !== s.diet ? 1 : 0,
+    dietOk(d, s.diet) ? 0 : 1,
     s.spice === "spicy" && !isSpicy(d) ? 1 : s.spice === "mild" && !isMild(d) ? 1 : 0,
     excludedBy(d, c.k, s.exclude) ? 1 : 0,
   ];
@@ -200,7 +214,7 @@ export function stateLine37(s?: S37State): string {
   if (!s) return "(none)";
   const bits = [
     s.food ? foodEn(s.food) : s.cuisine ? CUISINES37[s.cuisine]!.en : "",
-    s.diet === "veg" ? "veg" : s.diet === "non_veg" ? "non-veg" : "",
+    s.diet === "veg" ? "veg" : s.diet === "non_veg" ? "non-veg" : s.diet ?? "",
     s.spice ?? "",
     s.maxPrice != null ? `≤₹${s.maxPrice}` : "",
     s.anyRating ? "any rating" : `★${s.minRating ?? 4}+${s.minRating == null ? "(default)" : ""}`,
