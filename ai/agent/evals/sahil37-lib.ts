@@ -79,7 +79,7 @@ export const CUISINES37: Record<string, Cuisine37> = {
   chinese: { en: "Chinese", tags: ["chinese", "indo-chinese"], kinds: ["noodles", "fried_rice", "chinese_other", "manchurian", "momos", "dry_fry", "soup", "combo", "bowl", "dumpling"] },
   italian: { en: "Italian", tags: ["italian", "pasta", "pizza"], kinds: ["pizza", "pasta", "other", "bowl", "snack", "soup", "salad"] },
 };
-export interface Sub37 { en: string; parent: string; re: RegExp; /** Only these dish kinds (the dish itself, not a pizza or roll named after it). */ kinds?: string[] }
+export interface Sub37 { en: string; parent: string; re: RegExp; /** Only these dish kinds (the dish itself, not a pizza or roll named after it). */ kinds?: string[]; /** The dish alone: no "with", "+" or "combo" in the name (Liang, round 37). */ alone?: boolean }
 export const SUB37: Record<string, Sub37> = {
   masala_dosa: { en: "masala dosa", parent: "dosa", re: /\bmasala dosa\b/i },
   rava_dosa: { en: "rava dosa", parent: "dosa", re: /\brava\b[^+]*\bdosa\b/i },
@@ -99,8 +99,8 @@ export const SUB37: Record<string, Sub37> = {
   // Steve's ruling (Jony's set): a kind the customer names is its own dish.
   kathi_roll: { en: "kathi roll", parent: "roll", re: /\bkathi\b/i },
   grilled_sandwich: { en: "grilled sandwich", parent: "sandwich", re: /\bgrill(?:ed)?\b[^+]*\bsandwich|\bsandwich\b[^+]*\bgrill(?:ed)?\b/i },
-  plain_dosa: { en: "plain dosa", parent: "dosa", re: /\bplain\b[^+]*\bdos(?:a|e|ai)\b/i },
-  paneer_butter_masala: { en: "paneer butter masala", parent: "paneer", re: /\bpaneer butter masala\b|\bbutter paneer masala\b/i, kinds: ["curry", "combo"] },
+  plain_dosa: { en: "plain dosa", parent: "dosa", re: /\bplain\b[^+]*\bdos(?:a|e|ai)\b/i, alone: true },
+  paneer_butter_masala: { en: "paneer butter masala", parent: "paneer", re: /\bpaneer butter masala\b|\bbutter paneer masala\b/i, kinds: ["curry"], alone: true },
 };
 /** Foods with no round 36 key. Chaat = the menu's chaat kind (or "chaat" in the name); pav bhaji = the plate itself,
  *  not a Pav Bhaji Dosa or Pav Bhaji Burger. */
@@ -126,11 +126,13 @@ export function namesAsked(name: string, key: string | undefined): boolean {
 export const foodEn = (k: string) => SUB37[k]?.en ?? FOODS37X[k]?.en ?? FOODS36[k]?.en ?? CUISINES37[k]?.en ?? k;
 
 const MEAL_COURSE = (d: Dish) => !["drink", "dessert", "side", "bread"].includes(d.course);
+/** A name that adds something to the dish: "Plain Dosa + Vada", "PBM with 2 Butter Naan", "... Combo". */
+const COMBO_NAME = /\s+with\s+|\+|\bcombo\b/i;
 export function isFood37(d: Dish, key: string): boolean {
   const x = FOODS37X[key];
   if (x) return x.test(d);
   const s = SUB37[key];
-  if (s) return isFood(d, s.parent) && s.re.test(d.name) && (!s.kinds || (!!d.kind && s.kinds.includes(d.kind)));
+  if (s) return isFood(d, s.parent) && s.re.test(d.name) && (!s.kinds || (!!d.kind && s.kinds.includes(d.kind))) && (!s.alone || !COMBO_NAME.test(d.name));
   return isFood(d, key);
 }
 export function isCuisine(d: Dish, k: Kitchen36, key: string): boolean {
