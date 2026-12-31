@@ -235,6 +235,19 @@ function vegProfileMeat(ctx: PlanContext, key: string): boolean {
 /** Words that are never a dish name (fillers, meals, taste and filter words), for the honest no-match line. */
 const STOP37 = new Set("mangwa mangwao mangwana mangao manga dila dilao bhej bhejo want would like please something some have give show find order need with without from near under below rupees rated rating minutes mins spicy mild veg vegetarian chahiye mujhe dikhao kuch bhi wala wali chalega dinner lunch breakfast snack tonight today good best nice quick fast cheap cheaper cheapest just only also more other another instead actually maybe really very hello thanks thank there that this these those what which where who whose makes make serves sells place places restaurant restaurants kitchen kitchens your mine plus less than about around".split(" "));
 
+/** A dish asked alone ("sirf paneer butter masala", "just a plain dosa") with every one shown: said, and one way
+ * forward offered, never widened unasked. A yes, or "more" again, widens (the next dishes reply sees widenOk). */
+function askWiden(st: State37, was: string, wider: string, hi: boolean): AgentReply {
+  st.widenOk = true;
+  // Nothing on screen is asked about now, so a yes answers this question, never "which one" of the old cards.
+  st.aloud = [];
+  st.offer = undefined;
+  const text = hi ? `Paas mein itne hi ${was} the, sab dikha diye. Baaki ${wider} bhi dikhaun?` : `That's every ${was.replace(/s$/, "")} near you on screen now. Shall I show other ${wider} too?`;
+  st.yesRuns = { reply: text, words: hi ? "aur dikhao" : "more" };
+  st.lastReply = text;
+  return { text, spoken: text, suggestions: [hi ? "Haan, dikhao" : `Other ${wider}`, hi ? "Kuch aur" : "Something else"], more: { requested: SHOW, added: 0, totalNearby: st.shownDishes.length } };
+}
+
 function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string; n?: number }): AgentReply {
   const r = st.req;
   if (jainCleared) {
@@ -248,7 +261,10 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
     o = { ...o, lead: o.lead ? { text: `${n}. ${o.lead.text}`, spoken: `${n}. ${o.lead.spoken}` } : { text: n, spoken: n }, lead2: o.lead2 ? `${n}. ${o.lead2}` : n };
   }
   const shown = new Set(o.more ? [...st.shownDishes, ...(st.seenAll ?? [])] : []);
-  if (!o.more) st.shownDishes = [];
+  if (!o.more) {
+    st.shownDishes = [];
+    st.widenOk = undefined;
+  }
   let pool = search(ctx, r, { skip: shown });
   // "More" when the kind asked is used up ("plain dosa" after every plain dosa): said, then the same dish, any kind.
   // A dish named by its phrase on top of a broader food, asked alone ("sirf paneer butter masala"): only that dish while
@@ -256,7 +272,9 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   if (r.phrase && r.dish && r.plain) {
     const ph = pool.fits.filter((c) => phraseHit(r.phrase!, c.d.name));
     if (ph.length) pool = { ...pool, fits: ph };
+    else if (o.more && pool.fits.length && !st.widenOk) return askWiden(st, r.phrase, pluralOf(r.dish), o.hi);
     else if (o.more && pool.fits.length) {
+      st.widenOk = undefined;
       const nm = r.phrase;
       const n = o.hi ? `Itne hi ${nm} the; ab baaki ${pluralOf(r.dish)}` : `That's all the ${nm}; here are other ${pluralOf(r.dish)}`;
       r.phrase = undefined;
@@ -268,7 +286,9 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   if (o.more && r.dish && (r.sub?.length || r.phrase) && pool.fits.length === 0) {
     const wide = { ...r, sub: undefined, phrase: undefined, quals: undefined };
     const p2 = search(ctx, wide, { skip: shown });
+    if (p2.fits.length > pool.fits.length && r.plain && !st.widenOk) return askWiden(st, r.sub?.length ? `${r.sub.join(" ")} ${pluralOf(r.dish)}` : r.phrase ?? pluralOf(r.dish), pluralOf(r.dish), o.hi);
     if (p2.fits.length > pool.fits.length) {
+      st.widenOk = undefined;
       const was = r.sub?.length ? `${r.sub.join(" ")} ${pluralOf(r.dish)}` : pluralOf(r.dish);
       r.sub = r.phrase = r.quals = undefined;
       pool = p2;
@@ -293,7 +313,9 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   // "More" that shows the last of the kind asked: said, so the next "more" is no surprise.
   if (o.more && cards.length && cards.length < want && pool.fits.length <= cards.length && r.dish && (r.sub?.length || r.phrase)) {
     const was = r.sub?.length ? `${r.sub.join(" ")} ${pluralOf(r.dish)}` : r.phrase ?? pluralOf(r.dish);
-    const n = o.hi ? `Yeh aakhri ${was} hain` : `These are the last ${was}`;
+    // Never the dish name again in the lead: the cards said aloud are the only dishes named (at most two).
+    void was;
+    const n = o.hi ? "Bas yahi aakhri bache hain" : "These are the last ones";
     lead = lead ? { text: `${lead.text}. ${n}`, spoken: `${lead.spoken}. ${n}` } : { text: n, spoken: n };
   }
   // The dish named exactly, rated under the usual 4 (Steve, bug C): shown first, since it fits every other filter, and
@@ -366,7 +388,7 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
     const reasons = reasonsFor(aloud, (c) => ratingOf(ctx, c), (c) => ordersOf(ctx, c), r.mood === "quick" && r.maxMinutes === undefined ? { ...r, maxMinutes: 999 } : r, o.hi);
     let line = sayDishes(st, aloud, reasons, { lead, hi: o.hi, subject: r.dish, more: o.more });
     // "These are the last plain dosas: the …", not "…: a few more: the …".
-    const lastFix = (t: string) => t.replace(/^((?:These are the last|Yeh aakhri) [^:]+): (?:a few more: |here are new ones: |next up, )/, "$1: ");
+    const lastFix = (t: string) => t.replace(/^((?:These are the last ones|Bas yahi aakhri bache hain|.*here are other [a-z ]+|.*ab baaki [a-z ]+)): (?:a few more: |here are new ones: |next up, )/, "$1: ");
     line = { ...line, text: lastFix(line.text), spoken: lastFix(line.spoken) };
     if (exactNote) {
       // The named dish leads aloud too, with its rating said first.
@@ -597,10 +619,11 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         const text = hiP
           ? `Screen pe ${RS(n * 100)} ka koi nahi hai. Sabse paas ${nm(near)} from ${kn(near)}, ${RS(near.bill.grandTotalPaise)}. Yeh mangwa doon?`
           : `Nothing on your screen is ${RS(n * 100)}. The nearest is the ${nm(near)} from ${kn(near)} at ${RS(near.bill.grandTotalPaise)}. Shall I get it?`;
+        // The nearest is the one card offered, so a yes opens its bill on every path (Steve, s1 rules mode).
+        screen(ctx, st00, [near], false);
         st00.aloud = [near.optionId];
-        st00.offer = { optionId: near.optionId, turn: st00.turn };
         st00.lastReply = text;
-        return { reply: { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), highlight: near.optionId, pick: near.optionId, offer: { kind: "bill", optionId: near.optionId, question: hiP ? "Yeh mangwa doon?" : "Shall I get it?" }, suggestions: ["Order this", "Something else"] }, intent: "which_one" };
+        return { reply: { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), options: [near], highlight: near.optionId, pick: near.optionId, offer: { kind: "bill", optionId: near.optionId, question: hiP ? "Yeh mangwa doon?" : "Shall I get it?" }, suggestions: ["Order this", "Something else"] }, intent: "which_one" };
       }
     }
   }
@@ -1458,7 +1481,7 @@ function outputInvariants(ctx: PlanContext, st: State37, said: string, m: Read37
     if (keep.length && keep.length !== reply.options.length) reply = { ...reply, options: keep, pick: keep.some((c) => c.optionId === reply.pick) ? reply.pick : keep[0]!.optionId };
   }
   // 4. The dish alone ("just X", "koi combo nahi") never ends in no cards while that dish is on the menu.
-  if (r.plain && r.dish && !reply.options?.length && !st.vegBlock && (r.sub?.length || r.words?.length || r.phrase)) {
+  if (r.plain && r.dish && !reply.options?.length && !st.vegBlock && !st.widenOk && (r.sub?.length || r.words?.length || r.phrase)) {
     const keepSub = { sub: r.sub, words: r.words, phrase: r.phrase };
     r.sub = r.words = r.phrase = undefined;
     const again = dishesReply(ctx, st, { hi });

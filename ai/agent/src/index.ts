@@ -335,6 +335,17 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     const turnNo = s24(state).turn ?? 0;
     const screenNow = (): OptionCard[] => ((state.lastCards ?? []) as OptionCard[]).filter((c) => state.lastOptionIds.includes(c.optionId) && state.options.has(c.optionId));
     const screenBefore = screenNow();
+    // How many are eating ("dinner for six", "4 log", "for all 5 of us"), kept for the chat; "just for me" sets one.
+    if (inp0.type === "text") {
+      const NUM: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, chhe: 6, che: 6, saat: 7, aath: 8 };
+      const t = inp0.text.toLowerCase();
+      const pm = /\bfor (?:all )?(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twelve)\b(?! (?:rupees|rs|minutes?|mins?|pm|am|o'?clock))|\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twelve|do|teen|char|chaar|paanch|chhe|saat|aath) (?:people|persons|log|of us|adults|guests)\b/.exec(t);
+      const n = pm ? (pm[1] ?? pm[2])! : undefined;
+      const v = n ? (/^\d+$/.test(n) ? Number(n) : NUM[n]) : undefined;
+      const s37x = state37(state) as { party?: number };
+      if (v && v >= 2 && v <= 20) s37x.party = v;
+      else if (/\b(?:just|only) (?:for )?(?:me|myself)\b|\bfor myself\b|\bsirf mere liye\b/.test(t)) s37x.party = undefined;
+    }
     // Undo and the reason row last only until another input.
     const streakBefore = streakOf(ctx);
     if (inp0.type !== "dismiss" && inp0.type !== "undo_dismiss") otherInput(ctx);
@@ -766,6 +777,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         done = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: ["Pay now"] };
         intent = "pay";
       }
+      // A bare "no" to Genie's own confirm ("Shall I place it?"): nothing is placed, said so, and the cards stay to pick
+      // from, never "I missed that" (Steve).
+      if (!done && m31().stage === "confirm" && m31().turn === turnNo - 1 && /^\s*(?:no|nope|nah|na|nahi|nahin|not now|no thanks|no thank you|mat karo|rehne do)\s*[.!]?\s*$/i.test(said)) {
+        const hiN = lang().lang === "hi" || readMessage(said).hi;
+        const text = hiN ? "Theek hai, order nahi kiya. Screen se koi aur chunein, ya kuch aur dekhein?" : "Okay, I won't place it. Want another one on your screen, or something else?";
+        done = { text, spoken: text, suggestions: hiN ? ["Doosra wala", "Kuch aur"] : ["The second one", "Something else"] };
+        intent = "no";
+      }
       // "I don't want the first one", "not the second one", "pehla wala nahi": Not this on that card, never a pick
       // (Steve, safety 5).
       if (!done && screenBefore.length && NEG_PICK.test(said)) {
@@ -972,7 +991,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const offerYes = !!st.offer && st.offer.turn === turnNo - 1 && st.offer.optionId !== vs.bill?.optionId && m31().stage !== "confirm" && isAffirm(said) && !vetoYes(said) && !/\b(?:pay|upi|gpay)\b/i.test(said);
         // A position pick of the cards shown after the bill opened, or after it was dropped (SF5), is a new pick: its own bill.
         const posPick = m31().stage !== "confirm" && (!vs.bill || !screenBefore.some((c) => c.optionId === vs.bill!.optionId)) && readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish }).intent === "select";
-        if (!orderBase && st.view === "dishes" && screenBefore.length && (!m31().stage || offerYes || posPick)) {
+        // A position pick a turn or more after the confirm was answered ("no", then "the second one"): a new pick, never
+        // "didn't catch" (Steve). The confirm asked on the turn just before is r31money's to handle.
+        const posAfterConfirm = m31().stage === "confirm" && m31().turn !== undefined && m31().turn! < turnNo - 1 && !NEG_PICK.test(said) && readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish }).intent === "select";
+        if (!orderBase && st.view === "dishes" && screenBefore.length && (!m31().stage || offerYes || posPick || posAfterConfirm)) {
           const m = readMessage(said, { onScreen: screenBefore.length, view: st.view, dish: st.req.dish });
           let card: OptionCard | undefined;
           // A question about a card ("is the first one spicy?", "which is cheaper") is answered, never a pick.
@@ -1020,7 +1042,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
           if (card) {
             orderBase = orderCard(card);
             intent = "select";
-          } else if (!st.offer && screenBefore.length >= 2 && ((isAffirm(said) && !vetoYes(said)) || /\b(?:between the two|which of the two|of the two|dono mein se|in dono)\b/i.test(said)) && m.intent === "unclear") {
+          } else if (!st.offer && !(st.yesRuns && (st.lastReply ?? "").includes(st.yesRuns.reply)) && screenBefore.length >= 2 && ((isAffirm(said) && !vetoYes(said)) || /\b(?:between the two|which of the two|of the two|dono mein se|in dono)\b/i.test(said)) && m.intent === "unclear") {
             // A yes to "Which one do you like?": which one, asked back with the two said aloud.
             const nm = (c: OptionCard) => `the ${(c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "")} from ${c.restaurant.name}`;
             const byId = (id?: string) => screenBefore.find((c) => c.optionId === id);
@@ -1091,7 +1113,19 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       }
       // A quantity said with the buy ("order 2 of the first one", or "2 kebab please" before it): the bill carries it.
       if (!done && orderBase?.confirmation && orderBase.act?.kind === "order") {
-        const wantN = buyQty35(said) ?? wantBare ?? q35.q35?.wishN;
+        // The party said earlier ("dinner for six") carries through chips and picks: enough portions to feed them, from
+        // the menu's own "serves" (Steve, e13). Never guessed when the menu doesn't say how many one portion feeds.
+        const party = (state37(state) as { party?: number }).party;
+        let partyN: number | undefined;
+        if (party && party > 1) {
+          const opt0 = state.options.get(orderBase.act.optionId);
+          const q0 = opt0 ? state.quotes.get(opt0.quoteId) : undefined;
+          // A card already sized for the party, or a built set (a dish plus its add-on), is left as it was shown.
+          const sized = !!q0 && (q0.lines.length > 1 || q0.lines.some((l) => l.qty > 1));
+          const serves = q0 ? Math.max(0, ...q0.lines.map((l) => tools.dish(l.dishId)?.serves ?? 0)) : 0;
+          if (!sized && serves > 0 && serves < party) partyN = Math.ceil(party / serves);
+        }
+        const wantN = buyQty35(said) ?? wantBare ?? q35.q35?.wishN ?? partyN;
         const actId = orderBase.act.optionId;
         const opt = state.options.get(actId);
         const q = opt ? state.quotes.get(opt.quoteId) : undefined;
@@ -1570,6 +1604,21 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       } catch {
         /* the reply as it is */
       }
+    }
+    // The closing question never repeats the one just asked, on any path (Steve, m2): a "which one" question is
+    // said in other words when the turn before ended with the same one.
+    {
+      const sq = state37(state) as { prevQ?: string };
+      const EN = ["Which one sounds good?", "Which would you like?", "Which one do you like?", "Which one shall I get?", "Any of these you'd like?"];
+      const HI = ["Kaunsa chalega?", "Inmein se kaunsa?", "Kaunsa pasand aaya?", "Kaunsa lena hai?"];
+      const q = /([^.?!]*\?)\s*$/.exec(reply.text)?.[1]?.trim();
+      const set = q && EN.includes(q) ? EN : q && HI.includes(q) ? HI : undefined;
+      if (q && set && sq.prevQ === q) {
+        const alt = set[(set.indexOf(q) + 1) % set.length]!;
+        const swap = (t: string) => t.replace(/[^.?!]*\?\s*$/, (m0) => m0.replace(q, alt));
+        reply = { ...reply, text: swap(reply.text), ...(reply.spoken ? { spoken: swap(reply.spoken) } : {}) };
+      }
+      sq.prevQ = /([^.?!]*\?)\s*$/.exec(reply.text)?.[1]?.trim();
     }
     // Every spoken price says "N rupees" (Steve, journeys e10): a line whose spoken copy reads prices as words
     // ("three forty-nine") is spoken from its text instead, with each ₹N said as "N rupees".

@@ -112,7 +112,9 @@ test("s1: a pick by price takes the card at that price; two at it ask which; non
   await say2("veg paneer burger, 4 plus, under 200");
   const n = await say2("Okay, the 272 burger is fine.");
   assert.match(n.text, /^Nothing on your screen is ₹272\. The nearest is the .*paneer.* at ₹\d+\. Shall I get it\?$/i, n.text);
-  assert.equal(n.options?.length ?? 0, 0);
+  assert.equal(n.options?.length, 1);
+  const y = await say2("yes");
+  assert.ok(y.confirm, y.text);
   // A budget said with a number is never read as a pick.
   const { say: say3 } = chat("cus_demo");
   await say3("veg paneer burger, 4 plus, under 200");
@@ -145,4 +147,52 @@ test("t2/t4: no paneer biryani under 200: the closest beside the in-budget mini 
   assert.ok(m.confirm, m.text);
   assert.match(m.text, /Mini/);
   assert.ok(m.confirm!.totalPaise <= 20000, m.text);
+});
+
+test("a 'no' to the confirm is said back, and 'the second one' then picks the second card on screen, never 'didn't catch'", async () => {
+  const { say } = chat("cus_demo2");
+  const a = await say("veg biryani");
+  const second = a.options![1]!.dishes[0]!.name;
+  const c = await say("the first one");
+  assert.ok(c.confirm, c.text);
+  const n = await say("no");
+  assert.doesNotMatch(n.text, DEAD, n.text);
+  assert.ok(!n.confirmation && n.act?.kind !== "order", n.text);
+  const p = await say("the second one");
+  assert.doesNotMatch(p.text, DEAD, p.text);
+  assert.ok(p.confirm, p.text);
+  assert.ok(p.text.includes(second), p.text);
+});
+
+test("e13: the party said with a meal ('dinner for six') carries through the chips: the bill feeds six within the budget", async () => {
+  const { say, orders } = chat("cus_demo2");
+  await say("dinner for six, around 1500 for all of us");
+  await say("ok order it");
+  const p = await say("the first one");
+  assert.ok(p.confirm, p.text);
+  const y = await say("yes");
+  const lines = y.confirmation!.lines;
+  const feeds = lines.reduce((n, l) => n + l.qty * (orders.getDish(l.dishId)?.serves ?? 1), 0);
+  assert.ok(feeds >= 6, `feeds ${feeds}`);
+  assert.ok(y.confirmation!.bill.grandTotalPaise <= 150000);
+});
+
+test("m2: consecutive turns never close with the same question, whatever path made them", async () => {
+  const { say } = chat("cus_demo2");
+  const q = (t: string) => /([^.?!]*\?)\s*$/.exec(t)?.[1]?.trim();
+  const a = await say("veg donne biryani");
+  const b = await say("No, I want something which is not having wheat or rice. Can you suggest me?");
+  assert.notEqual(q(a.text), q(b.text), `${a.text} | ${b.text}`);
+});
+
+test("sirf / just a dish: every one shown, said, and other kinds only after a yes", async () => {
+  const { say } = chat("cus_demo2", new Date("2026-12-28T20:30:00+05:30"));
+  await say("sirf paneer butter masala, roti vagera nahi chahiye");
+  let r = await say("aur dikha");
+  for (let i = 0; i < 4 && r.options?.length; i++) r = await say("aur");
+  assert.ok(!r.options?.length, r.text);
+  assert.match(r.text, /\?$/);
+  const y = await say("haan");
+  assert.ok(y.options?.length, y.text);
+  assert.doesNotMatch(y.text, /^Kaunsa:/);
 });

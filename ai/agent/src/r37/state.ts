@@ -69,6 +69,8 @@ export interface State37 {
   shownCats: string[];
   /** The kinds on screen now, in order ("pehla wala" is the first). */
   catScreen?: string[];
+  /** Set once "that's every plain dosa; other dosas too?" was asked: the next "more" or yes widens. */
+  widenOk?: boolean;
   /** Dish ids shown for the current request ("more" never repeats them). */
   shownDishes: string[];
   /** Every dish shown in the chat (capped): never repeated by "more". */
