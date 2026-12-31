@@ -61,9 +61,9 @@ export function oldTemplate(text: string): RegExp | undefined {
 // Output invariants (Steve, fresh3): they hold whatever the parser understood, read from the raw words too.
 // ---------------------------------------------------------------------------------------------------------------
 
-const NEGATOR = /^(?:mat|nahi|nahin|nai|chhodo|chodo|chhod|hatao|hata|no|not|without|bina|except|besides|skip|drop|avoid|nope|nako|exclude|excluding|minus)$/;
+const NEGATOR = /^(?:kyun|kyon|kyu|zhadz|zkhayaz|dont|dnt|nhi|nhin|nahi+|nahee|mat|nahi|nahin|nai|chhodo|chodo|chhod|hatao|hata|no|not|without|bina|except|besides|skip|drop|avoid|nope|nako|exclude|excluding|minus)$/;
 const NEG_PAIR = [["rule", "out"], ["not", "in"], ["chhod", "do"], ["rehne", "do"]];
-const POST_NEG = /^(?:rehne|mat|nahi|nahin|nai|chhodo|chodo|chhod|hatao|hata|nako|nope)$/;
+const POST_NEG = /^(?:kyun|kyon|kyu|zkhayaz|nhi|nhin|nahi+|nahee|rehne|mat|nahi|nahin|nai|chhodo|chodo|chhod|hatao|hata|nako|nope)$/;
 const LIST_FILL = /^(?:ye|yeh|sab|sabhi|saare|sare|these|those|all|wagera|vagera|etc|aur|and|or|ya|dikhao|dikhana|ke|the)$/;
 const POSITIVE = /^(?:chahiye|chaiye|want|bola|said|asked|please|pls|dikhao|do|de|dena|order|mangwa|mangwao|mangao|i|but)$/;
 
@@ -73,9 +73,15 @@ const POSITIVE = /^(?:chahiye|chaiye|want|bola|said|asked|please|pls|dikhao|do|d
  * `keep` is the dish asked for, which a correction may name next to a negator ("I said paneer tikka, not ...").
  */
 /** Many-word negators said as one ("not in the mood for", "leave out"): read as "no". */
-const NEG_PHRASES = /\b(?:not in the mood for|not in mood for|no mood for|not feeling|not craving|dont feel like|don t feel like|leave out|leave off|keep out|get rid of|sick of|tired of|bored of|had enough of|rule out|other than|anything but|everything but|apart from|none of)\b/g;
+const NEG_PHRASES = /\b(?:why is there|why are there|why is this|why the|why show|why showing|why do i see|not in the mood for|not in mood for|no mood for|not feeling|not craving|dont feel like|don t feel like|leave out|leave off|keep out|get rid of|sick of|tired of|bored of|had enough of|rule out|other than|anything but|everything but|apart from|none of)\b/g;
+// Already eaten ("we had biryani yesterday", "too much chinese this week", "kal pizza khaya tha"): not wanted again.
+const PAST_PRE = /\b(?:we had|i had|had|ate|eaten|too much|enough of|had too much)\b/g;
+const PAST_POST = /\b(?:khaya|khaaya|khaye|khayi|kha liya|kha liye|kha li|kha chuke|kha chuka|kha chuki|kha ke)\b/g;
+// "skip those", "ye sab nahi": the ruled-out words came earlier in the message, whatever the clause.
+const BACK_REF = /^(?:those|these|them|both|it|that|em|ye|yeh|woh|wo|sab|dono)$/;
+
 export function rawExcluded(raw: string, foodKeysIn: (span: string) => string[], keep: string[] = []): string[] {
-  const tok = raw.toLowerCase().replace(/[’']/g, "").replace(NEG_PHRASES, " no ").replace(/[,.;!?]/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
+  const tok = raw.toLowerCase().replace(/[’']/g, "").replace(NEG_PHRASES, " no ").replace(PAST_PRE, " zhadz ").replace(PAST_POST, " zkhayaz ").replace(/[,.;!?]/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
   const neg = tok.map((w, i) => NEGATOR.test(w) || NEG_PAIR.some(([a, b]) => w === a && tok[i + 1] === b));
   // An English negator rules out what follows it ("not chicken"); a Hindi one what comes before it ("chicken nahi").
   const pre = (w: string) => !POST_NEG.test(w);
@@ -88,6 +94,11 @@ export function rawExcluded(raw: string, foodKeysIn: (span: string) => string[],
     // ("or", "and", "aur") closes it later ("not in the mood for momos, noodles or fried rice"); otherwise it ends it
     // ("no onion, paneer tikka please").
     const after: string[] = [];
+    // "skip those": everything said before, back to an ask word.
+    if (pre(tok[i]!) && BACK_REF.test(tok[i + 1] ?? "")) {
+      for (let j = i - 1; j >= 0 && !POSITIVE.test(tok[j]!); j--) if (tok[j] !== ",") { inWindow[j] = true; for (const k of foodKeysIn(` ${tok[j]} `)) out.add(k); }
+      for (let j = i - 2; j >= 0 && !POSITIVE.test(tok[j]!); j--) if (tok[j] !== ",") for (const k of foodKeysIn(` ${tok[j]} ${tok[j + 1]} `)) out.add(k);
+    }
     for (let j = i + 1, n = 0; pre(tok[i]!) && j < tok.length && n < 4; j++) {
       if (POSITIVE.test(tok[j]!) || neg[j]) break;
       if (tok[j] === ",") {
@@ -104,7 +115,7 @@ export function rawExcluded(raw: string, foodKeysIn: (span: string) => string[],
     // Before it ("chaat aur pizza chhodo", "biryani kebab rolls ye sab mat dikhao").
     // Fillers ("ye sab", "these all", "wagera") don't count toward the four words.
     const before: string[] = [];
-    for (let j = i - 1, n = 0; !pre(tok[i]!) && j >= 0 && n < 4; j--) {
+    for (let j = i - 1, n = 0; !pre(tok[i]!) && j >= 0 && n < 8; j--) {
       if (tok[j] === ",") break;
       if (POSITIVE.test(tok[j]!) || neg[j]) break;
       before.unshift(tok[j]!);
@@ -123,12 +134,13 @@ export function rawExcluded(raw: string, foodKeysIn: (span: string) => string[],
 export function negatedWords(raw: string): Set<string> {
   const tok = raw.toLowerCase().replace(/[’']/g, "").replace(/[,.;!?]/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
   const neg = tok.map((w, i) => NEGATOR.test(w) || NEG_PAIR.some(([a, b]) => w === a && tok[i + 1] === b) || /^(?:jodna|jodo|nothing)$/.test(w));
+  const post = (w: string) => POST_NEG.test(w);
   const out = new Set<string>();
   for (let i = 0; i < tok.length; i++) {
     if (!neg[i]) continue;
     out.add(tok[i]!);
     for (let j = i + 1; j < tok.length && j <= i + 4 && tok[j] !== "," && !POSITIVE.test(tok[j]!); j++) out.add(tok[j]!);
-    for (let j = i - 1; j >= 0 && j >= i - 4 && tok[j] !== "," && !POSITIVE.test(tok[j]!) && !neg[j]; j--) out.add(tok[j]!);
+    for (let j = i - 1; j >= 0 && j >= i - (post(tok[i]!) ? 8 : 4) && tok[j] !== "," && !POSITIVE.test(tok[j]!) && !neg[j]; j--) out.add(tok[j]!);
   }
   return out;
 }

@@ -270,7 +270,9 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (notJain && /\bjain\b/.test(t)) out.jainSaid = true;
   if (/\bjain\b/.test(t) && !notJain) out.diet = "jain";
   else if (/\b(?:vrat|vrath|upvas|upvaas|upavas|fasting|navratri|navaratri|ekadashi|farali|falahari|falahar)\b/.test(t) || /व्रत|उपवास|नवरात्र|फलाहार/.test(raw)) out.diet = "vrat";
-  else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi) (?:non ?veg|meat)\b/.test(t)) out.diet = "non_veg";
+  // "My friend doesn't eat meat", "no meat please", "meat nahi": a veg ask, never non-veg.
+  else if (/\bnon ?veg(?:etarian)?\b|\bmeat\b/.test(t) && !/\b(?:no|not|without|nahi|dont|doesnt|didnt|don t|doesn t|do not|does not|cant|can t|cannot|never|avoid|avoids|skip|zero)\b(?: [a-z]+){0,2} (?:non ?veg|meat)\b|\b(?:non ?veg|meat)(?: [a-z]+){0,2} (?:nahi|nahin|nhi|mat|nai|nako)\b/.test(t)) out.diet = "non_veg";
+  else if (/\b(?:no|not|without|nahi|dont|doesnt|don t|doesn t|do not|does not|cant|can t|cannot|never|avoid|avoids)\b(?: [a-z]+){0,2} (?:non ?veg|meat)\b|\b(?:non ?veg|meat)(?: [a-z]+){0,2} (?:nahi|nahin|nhi|mat|nai|nako)\b/.test(t)) out.diet = "veg";
   else if (/\b(?:veg|vegetarian|veggie|pure veg|shakahari)\b/.test(t) && !/\b(?:no|not) veg\b|\bveg (?:nahi|nahin|mat|na|not)\b|\bnot (?:a )?vegetarian\b/.test(t)) out.diet = "veg";
   // Relative: milder than the one on screen ("spicy wala nahi", "not the hot one", "the less spicy one", "milder").
   if (/\b(?:spicy|teekha|teekhi|tikha|hot) (?:wala|wali|vala|one|version) (?:nahi|nahin|mat|not)\b|\bnot the (?:spicy|hot|spicier) one\b|\b(?:the )?mild (?:one|wala|wali|vala|version)\b|\b(?:the )?less spicy (?:one|version|wala)\b|\bmilder(?: one| version| wala)?\b|\bkam teekha wala\b/.test(t)) out.milder = true;
@@ -425,11 +427,14 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   // "Something to eat, quick", "kuch bhi chalega bas jaldi": a broad ask, the kinds first (Steve).
   // Hunger or an open "anything" with nothing else said ("bahut bhook lagi hai kuch bhi chalega", "bhookh lagi hai kuch
   // batao", "kuch tasty sa batao"): a broad ask, the kinds of food first (Steve, fresh4).
-  else if (!out.foods.length && !out.diet && !out.spice && !hasFilter && !out.cuisine && (!out.mood || out.mood === "surprise") && o.view !== "dishes" && !/\bsurprise\b/.test(t) && (/\b(?:bhook|bhookh|bhuk|bhukh|hungry|starving|famished)\b/.test(t)  || /\bkuch(?:h)?\b(?: [a-z]+){0,3} (?:batao|bata|suggest|bolo|dikhao|dikha)\b/.test(t))) {
+  else if (!out.foods.length && !out.diet && !out.spice && !hasFilter && !out.cuisine && (!out.mood || out.mood === "surprise") && o.view !== "dishes" && !/\bsurprise\b/.test(t) && (/\b(?:bho+kh?[aei]?|bhukh?[aei]?|hungry|starving|famished)\b/.test(t) || /\bkuch(?:h)? (?:order|mangwana|mangana|mangaana) (?:karna|karte|karein|karen|karo)\b/.test(t) || /\bkuch(?:h)?\b(?: [a-z]+){0,3} (?:batao|bata|suggest|bolo|dikhao|dikha)\b/.test(t))) {
     out.intent = "broad";
     // "Kuch bhi chalega" is open to every kind, not "surprise me": the kinds are shown, nothing picked.
     if (out.mood === "surprise") out.mood = undefined;
   }
+  // "Raat ke liye kuch halka", "something light for dinner": a broad ask for light food, its kinds first (Steve, fresh5).
+  // The mood alone ("Something light", the chip) is still the dishes.
+  else if (out.mood === "light" && !out.foods.length && !out.diet && !out.spice && !hasFilter && !out.cuisine && o.view !== "dishes" && out.open && out.meal !== undefined) out.intent = "broad";
   // An arrival asked for ("jaldi aana chahiye", "deliver fast") is a delivery-time ask: the fastest dishes, not kinds.
   else if (out.mood === "quick" && !out.diet && !out.spice && !hasFilter && o.view !== "dishes" && !/\b(?:aana|aaye|aa jaye|aajaye|pahunch\w*|deliver\w*|arrive\w*|reach\w*)\b/.test(t) && (out.meal || BROAD.test(t) || broadAsk(t) || /\b(?:kuch bhi|kuchh bhi|anything|eat|food|khana|khaana|chalega)\b/.test(t))) out.intent = "broad";
   else if (hasTaste && (out.open || o.view !== "dishes" || !o.dish)) out.intent = "browse";

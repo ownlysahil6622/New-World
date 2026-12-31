@@ -74,7 +74,7 @@ import { isAffirm, s24, vetoYes, endTurn, variantAsk } from "./state.ts";
 import { ALLERGY_QUESTION, TWEAKS, availableTweaks, firstPicksReply, firstPlate, hasOrdered, tookFromRequest, tookReply, tweakReply } from "./first.ts";
 import { understand } from "./language/understand.ts";
 import { bar as readerBar, type AskModel, type ModelRead } from "./model/index.ts";
-import { again37, blockedReply, exclusionRebuild, state37, turn37 } from "./r37/index.ts";
+import { again37, blockedReply, cardGuard, exclusionRebuild, state37, turn37 } from "./r37/index.ts";
 import { annotateTrust, refreshReasons } from "./trust.ts";
 import { contentWords } from "./r37/understand.ts";
 import { food } from "./r37/foods.ts";
@@ -1553,6 +1553,14 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
     if (reply.options?.length && !reply.confirm && !reply.confirmation && saidX) {
       try {
         reply = exclusionRebuild(ctx, state37(state), saidX, reply, { hi: lang().lang === "hi" || readMessage(saidX).hi, now: now() });
+      } catch {
+        /* the reply as it is */
+      }
+    }
+    // Every card passes every filter in force (diet, spice, price, time, a rating set), whichever path made it.
+    if (reply.options?.length && !reply.confirm && !reply.confirmation) {
+      try {
+        reply = cardGuard(ctx, state37(state), reply, { hi: lang().lang === "hi" || (!!saidX && readMessage(saidX).hi), now: now() });
       } catch {
         /* the reply as it is */
       }

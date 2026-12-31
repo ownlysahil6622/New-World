@@ -4,7 +4,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
 import { categories, hardOk, kitchenIn, kitchens, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
-import { FOODS, INGREDIENT_KEYS, excludedBy, food, isFood, labelOf, pluralOf } from "./foods.ts";
+import { CUISINES, FOODS, INGREDIENT_KEYS, excludedBy, food, isFood, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
 import { lightLine } from "../light.ts";
@@ -178,6 +178,10 @@ function screen(ctx: PlanContext, st: State37, cards: OptionCard[], more: boolea
   st.screen = cards.map((c) => c.optionId);
   st.view = "dishes";
   for (const c of cards) for (const d of c.dishes) if (!st.shownDishes.includes(d.dishId)) st.shownDishes.push(d.dishId);
+  // Every dish shown in this chat: "more" never brings one back, whatever search showed it (Steve, fresh5).
+  st.seenAll ??= [];
+  for (const c of cards) for (const d of c.dishes) if (!st.seenAll.includes(d.dishId)) st.seenAll.push(d.dishId);
+  if (st.seenAll.length > 400) st.seenAll.splice(0, st.seenAll.length - 400);
   // An offer only when one card is asked about ("Shall I get it?"). "Which one do you like?" has none: a bare yes to it
   // is asked back, never guessed onto a card.
   st.offer = cards.length === 1 ? { optionId: cards[0]!.optionId, turn: st.turn } : undefined;
@@ -239,7 +243,7 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
     pendingNote = undefined;
     o = { ...o, lead: o.lead ? { text: `${n}. ${o.lead.text}`, spoken: `${n}. ${o.lead.spoken}` } : { text: n, spoken: n }, lead2: o.lead2 ? `${n}. ${o.lead2}` : n };
   }
-  const shown = new Set(o.more ? st.shownDishes : []);
+  const shown = new Set(o.more ? [...st.shownDishes, ...(st.seenAll ?? [])] : []);
   if (!o.more) st.shownDishes = [];
   let pool = search(ctx, r, { skip: shown });
   // "More" when the kind asked is used up ("plain dosa" after every plain dosa): said, then the same dish, any kind.
@@ -254,6 +258,8 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
       o = { ...o, lead: o.lead ? { text: `${n}. ${o.lead.text}`, spoken: `${n}. ${o.lead.spoken}` } : { text: n, spoken: n } };
     }
   }
+  // A kind named ("hakka noodles", "grilled sandwich", "seekh kebab") is the dish asked (Steve, fresh4): with none
+  // inside the filters, the closest of that kind is said, never another kind of the dish.
   const subject = subjectOf(r);
   const words = subjectWords(r);
   // "Show me 5 more": up to that many new dishes, never more than a screen (6).
@@ -344,9 +350,10 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
     // Fewer than six real matches: said, never padded.
     // Counted from the real matches, never from the cards that could be quoted.
     if (cards.length > 1 && cards.length < SHOW && pool.fits.length < SHOW && !o.more && !relaxed) {
-      const n = o.hi ? `Bas ${cards.length} ${words} fit hote hain` : `only ${cards.length} ${words} fit`;
+      const n = o.hi ? `bas ${cards.length} ${words} fit hote hain` : `only ${cards.length} ${words} fit`;
       const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-      const l: Line = lead ? { text: `${lead.text}, and ${n}`, spoken: `${lead.spoken}, and ${n}` } : { text: cap(n), spoken: cap(n) };
+      const and = o.hi ? "aur" : "and";
+      const l: Line = lead ? { text: `${lead.text}, ${and} ${n}`, spoken: `${lead.spoken}, ${and} ${n}` } : { text: cap(n), spoken: cap(n) };
       line = sayDishes(st, aloud, reasons, { lead: l, hi: o.hi, subject: r.dish });
     }
     const one = cards.length === 1;
@@ -525,7 +532,10 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   }
   // A kitchen by name ("burger from Smash & Bun") or "from there" (the kitchen of the card said first): only its dishes.
   const placeRef = /\b(?:from|at)\s+(?:there|that place|that restaurant|that kitchen|the same place|same place|the same restaurant|them)\b|\b(?:wahan|wahaan|usi (?:jagah|restaurant|dukaan)) se\b/i.exec(said);
-  const kin = placeRef ? undefined : kitchenIn(ctx, said);
+  // A kitchen whose name is only words ruled out ("noodles fried rice wala kuch nhi" is not Fried Rice Cart).
+  const kin0 = placeRef ? undefined : kitchenIn(ctx, said);
+  const negW = kin0 ? negatedWords(said) : undefined;
+  const kin = kin0 && !kin0.span.toLowerCase().split(/\s+/).filter(Boolean).every((w) => negW!.has(w)) ? kin0 : undefined;
   if ((placeRef || kin) && !keepKitchen) {
     const stk = state37(ctx.tools.state);
     let k: { id: string; name: string } | undefined = kin ? { id: kin.id, name: kin.name } : undefined;
@@ -581,7 +591,10 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     return blockedReply(ctx, `Every ${blocked.word} dish has ${blocked.allergen}, so I've left them out.`, rest);
   }
   // An exact order of several items ("2 butter naan and dal makhani"): one card per kitchen that has them all.
-  const items = exactItems(ctx, said);
+  // Never from a complaint ("I said dosa, why is there idli here") or an item ruled out.
+  const items0 = /\b(?:why|kyun|kyon|kyu)\b/i.test(said) ? undefined : exactItems(ctx, said);
+  const negX = items0 ? negatedWords(said) : undefined;
+  const items = items0 && !items0.some((i) => i.name.toLowerCase().split(/\s+/).some((w) => negX!.has(w))) ? items0 : undefined;
   if (items) {
     const stx = state37(ctx.tools.state);
     const { cards, missing } = exactCards(ctx, items);
@@ -873,6 +886,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       r.meal = m.meal ?? r.meal ?? mealAt(o.now);
       r.dish = r.phrase = r.words = r.tag = r.sub = r.category = r.mood = undefined;
       applyFilters(r, m);
+      // "Kuch halka": the kinds of light food.
+      if (m.mood === "light") r.mood = "light";
       if (m.mood === "surprise") {
         r.mood = "surprise";
         reply = dishesReply(ctx, st, { hi });
@@ -1246,6 +1261,8 @@ export { emptyRequest, rank };
 // ---------------------------------------------------------------------------------------------------------------
 const ACK_WORDS = /\b(?:sorry|my mistake|my bad|got it|of course|maaf|galti|haan)\b/i;
 const keysIn = (s: string) => FOODS.filter((f) => f.said.test(s)).map((f) => f.key);
+/** Foods and cuisines ("too much chinese this week" rules out Chinese). */
+const keysInAll = (s: string) => [...keysIn(s), ...CUISINES.filter((c) => c.said.test(s)).map((c) => c.key)];
 function outputInvariants(ctx: PlanContext, st: State37, said: string, m: Read37, reply0: AgentReply, o: { hi: boolean; now: Date }): AgentReply {
   let reply = reply0;
   const r = st.req;
@@ -1312,7 +1329,10 @@ function vegHead(r: Request37, hi: boolean, sorry: boolean): string {
  */
 export function exclusionRebuild(ctx: PlanContext, st: State37, said: string, reply: AgentReply, o: { hi: boolean; now: Date }): AgentReply {
   const r = st.req;
-  const raw = rawExcluded(norm(said.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "), keysIn);
+  // A word that would rule out the dish asked itself ("pav bhaji ... ye chaat kyun", pav bhaji being chaat on the menu)
+  // is a complaint about the other cards, not the dish.
+  const own = food(r.dish);
+  const raw = rawExcluded(norm(said.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "), keysInAll).filter((k) => !own || k === r.dish || !(food(k)?.kinds ?? []).some((x) => (own.kinds ?? []).includes(x)));
   // A kind ruled out stays out for the request; an ingredient ("no not chicken, mutton") is a swap the parser made,
   // checked on this turn's cards only.
   for (const k of raw) if (!r.exclude.includes(k) && !INGREDIENT_KEYS.has(k)) r.exclude.push(k);
@@ -1326,13 +1346,51 @@ export function exclusionRebuild(ctx: PlanContext, st: State37, said: string, re
   if (r.dish && noNow.includes(r.dish)) {
     r.dish = r.sub = r.phrase = r.words = r.quals = r.combo = r.plain = undefined;
   }
+  if (r.category && noNow.includes(r.category)) r.category = undefined;
   if (!r.meal) r.meal = mealAt(o.now);
   const added = raw.filter((k) => !r.exclude.includes(k));
   r.exclude.push(...added);
   const shownBefore = st.shownDishes.length;
   void shownBefore;
-  const again = r.dish || r.category || r.diet || r.spice || r.mood ? dishesReply(ctx, st, { hi: o.hi }) : categoriesReply(ctx, st, { hi: o.hi, keep: true });
+  // Say what was ruled out, so the reply is never the same as the one before.
+  const names = raw.map((k) => (food(k) ? food(k)!.en : labelOf(k)));
+  const lead = !names.length ? undefined : o.hi ? `Theek hai, ${names.join(", ")} nahi.` : `Sure, no ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]}.`;
+  const again = r.dish || r.category || r.diet || r.spice || r.mood
+    ? dishesReply(ctx, st, { hi: o.hi, ...(lead ? { lead: { text: lead.replace(/\.$/, ""), spoken: lead.replace(/\.$/, "") } } : {}) })
+    : categoriesReply(ctx, st, { hi: o.hi, keep: true, ...(lead ? { lead } : {}) });
   r.exclude = r.exclude.filter((k) => !added.includes(k));
+  st.lastReply = again.text;
+  return again;
+}
+
+/**
+ * The last check on every reply with cards (Steve, round 37 fresh5): every card passes the diet, spice, exclusions and
+ * safety, and the price, time and a rating the customer set, whatever path built it. The one closest card of a
+ * no-match reply may miss price, time or rating (that is what it says aloud). A card that breaks: the reply is built
+ * again from the request; never padded with a card that breaks.
+ */
+export function cardGuard(ctx: PlanContext, st: State37, reply: AgentReply, o: { hi: boolean; now: Date }): AgentReply {
+  if (!reply.options?.length || reply.confirm || reply.confirmation) return reply;
+  const r = st.req;
+  const HARD = new Set<Break>(["diet", "excluded", "unsafe", "gone"]);
+  // The heat too, unless the line says the heat it shows ("nothing mild fits, these are medium").
+  const spiceSaid = /\b(?:medium|mild|spicy|hot|heat|teekha|tikha|teekhe|spice)\b/i.test(reply.text);
+  const soft = new Set<Break>(["price", "time", ...(r.minRating !== undefined ? (["rating"] as Break[]) : []), ...(spiceSaid ? [] : (["spice"] as Break[]))]);
+  // Price and time: not on a reply that says what it misses (the closest, an over-budget offer), nor on a group order
+  // (its budget is the whole bill, checked where it is built).
+  const softOn = !reply.closest && !reply.offer && reply.options.every((c) => c.dishes.every((x) => x.qty === 1)) && !/\b(?:closest|kareeb|over|budget|instead)\b/i.test(reply.text);
+  const bad = (c: OptionCard) => {
+    const b = breaks(ctx, r, c);
+    return b.some((x) => HARD.has(x)) || (softOn && b.some((x) => soft.has(x)));
+  };
+  if (!reply.options.some(bad)) return reply;
+  if (!r.meal) r.meal = mealAt(o.now);
+  const again = r.dish || r.category || r.diet || r.spice || r.mood || r.words || r.tag ? dishesReply(ctx, st, { hi: o.hi }) : categoriesReply(ctx, st, { hi: o.hi, keep: true });
+  if (again.options?.length && again.options.some(bad)) {
+    const keep = again.options.filter((c) => !bad(c));
+    if (keep.length) return { ...again, options: keep };
+    return categoriesReply(ctx, st, { hi: o.hi, keep: true });
+  }
   st.lastReply = again.text;
   return again;
 }

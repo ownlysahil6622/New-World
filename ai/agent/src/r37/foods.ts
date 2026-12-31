@@ -69,7 +69,7 @@ export const FOODS: Food[] = [
   F("waffle", "waff?el?s?", { kinds: ["waffle"], name: N("waffles?"), en: "waffle", label: "Waffles" }),
   F("shake", "milk ?shakes?|shakes?", { kinds: ["shake"], name: N("shakes?"), en: "shake", label: "Shakes" }),
   F("kulfi", "kulfis?", { kinds: ["kulfi"], name: N("kulfis?"), en: "kulfi", label: "Kulfi" }),
-  F("dessert", "desserts?|sweets?|meetha|something sweet|treats?", { courses: ["dessert"], en: "dessert", label: "Desserts" }),
+  F("dessert", "desserts?|sweets?|meetha|something sweet|(?<!\\bmy )(?<!\\bmy little )treats?(?! (?:for|on me|you|u)\\b)", { courses: ["dessert"], en: "dessert", label: "Desserts" }),
   F("paneer", "paneer|panner|paner|panir", { ing: "paneer", name: N("paneer"), en: "paneer", plural: "paneer dishes", label: "Paneer" }),
   F("chicken", "chicken|murgh|murga", { ing: "chicken", name: N("chicken|murgh"), en: "chicken", plural: "chicken dishes", label: "Chicken" }),
   F("mutton", "mutton|gosht", { ing: "mutton", name: N("mutton|gosht|lamb"), en: "mutton", plural: "mutton dishes", label: "Mutton" }),

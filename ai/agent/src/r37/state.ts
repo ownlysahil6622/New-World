@@ -69,6 +69,8 @@ export interface State37 {
   shownCats: string[];
   /** Dish ids shown for the current request ("more" never repeats them). */
   shownDishes: string[];
+  /** Every dish shown in the chat (capped): never repeated by "more". */
+  seenAll?: string[];
   /** The cards on screen, in order. */
   screen: string[];
   /** The card a plain yes takes (the first one said aloud). */

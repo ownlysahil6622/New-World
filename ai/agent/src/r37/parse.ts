@@ -261,7 +261,7 @@ const PRICE_CUE = new Set(["rs", "inr", "rupees", "rupaye", "rupay", "bucks", "b
 const RATING_CUE = new Set(["star", "stars", "rated", "rating", "ratings", "up", "upar", "plus", "above", "atleast", "least", "minimum", "min_rating"]);
 const TIME_CUE = new Set(["min", "mins", "minute", "minutes", "deliver", "delivery", "delivered", "pahuche", "pahunche", "pahunch", "arrive", "arrives", "eta", "ghante"]);
 
-const CORRECT_NUM = /\b(?:bola|boli|bole|said|say|kaha|meant|mean|bataya|told)\b/;
+const CORRECT_NUM = /\b(?:bola|boli|bole|said|say|kaha|meant|mean|bataya|told|typo|typed|likha|tha)\b/;
 const PRICE_ANY = /\b(?:cheaper|cheap|sasta|saste|sasti|budget|price|rs|rupees|under|tak|max|kam)\b/;
 const TIME_ANY = /\b(?:min|mins|minute|minutes|deliver|delivery|eta)\b/;
 
