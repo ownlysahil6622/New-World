@@ -103,3 +103,26 @@ test("FRESH4: compound dish words, number-only corrections, hunger asks, pav bha
   // Fillers never become a dish qualifier.
   assert.ok(!(readMessage("arre maine pav bhaji bola tha", dishes).sub ?? []).includes("arre"));
 });
+
+test("FRESH5: eaten already, 'skip those', 'kuch nhi' and cuisines are ruled out; negated meat is veg; typo corrections", async () => {
+  const { CUISINES } = await import("../src/r37/foods.ts");
+  const all = (s: string) => [...keysIn(s), ...CUISINES.filter((c) => c.said.test(s)).map((c) => c.key)];
+  assert.deepEqual(rawExcluded("we had biryani and rolls yesterday so skip those", all).sort(), ["biryani", "roll"]);
+  assert.deepEqual(rawExcluded("noodles fried rice wala kuch nhi", all).sort(), ["fried_rice", "noodles"]);
+  assert.ok(rawExcluded("no momos no noodles no fried rice . too much chinese this week", all).includes("chinese"));
+  assert.ok(rawExcluded("not pizza or pasta , had italian for lunch", all).includes("italian"));
+  assert.deepEqual(rawExcluded("I said dosa , why is there idli here", all), ["idli"]);
+  // Wanted words stay wanted.
+  assert.deepEqual(rawExcluded("paneer nahi , chicken chahiye", all), ["paneer"]);
+  assert.equal(readMessage("veg only please, my friend doesnt eat meat").diet, "veg");
+  assert.equal(readMessage("no meat please").diet, "veg");
+  assert.equal(readMessage("meat lover pizza").diet, "non_veg");
+  // "My treat" is paying, not a dessert.
+  assert.ok(!readMessage("need dinner, my treat for two of us").foods.includes("dessert"));
+  assert.ok(readMessage("i want a sweet treat").foods.includes("dessert"));
+  const t = readMessage("250 tha yaar typo ho gaya", { ...dishes, dish: "fried_rice" });
+  assert.equal(t.maxPaise, 25000);
+  assert.ok(t.ack);
+  for (const s of ["ghar pe sab bhookhe hai kuch order karna hai", "raat ke liye kuch halka"]) assert.equal(readMessage(s).intent, "broad", s);
+  assert.notEqual(readMessage("light dinner").intent, "broad");
+});

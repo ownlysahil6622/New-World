@@ -227,9 +227,9 @@ function fitOf(r: Request37, d: Dish): number {
   if (f?.name && f.name.test(d.name) && (f.key === "thali" || !(d.kind && (f.kinds ?? []).includes(d.kind)))) fit += 2;
   // Of the same kind, the one called what was asked fits better (Steve's ruling): "noodles" leads with a dish named
   // noodles, "kebab" with a kebab; then rating, popularity, price and time.
-  // "Called what was asked" is any of the dish's own names in the main part ("Fusilli Arrabbiata" is pasta); a dish
-  // with a name of its own ("Wrap", "Frankie") is the same kind but not called what was asked.
-  else if ((f?.name && ((m) => !!m && !/^(?:wraps?|frankies?)$/i.test(m[0].trim()))(f.name.exec(mainPart(d.name)))) || (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(mainPart(d.name)))) fit += 1;
+  // "Called what was asked" is any of the dish's own names in the main part ("Fusilli Arrabbiata" is pasta). A wrap is
+  // called a roll (Steve, fresh4), ranked with the rolls by rating; a frankie is a roll by kind, not by name.
+  else if ((f?.name && ((m) => !!m && !/^frankies?$/i.test(m[0].trim()))(f.name.exec(mainPart(d.name)))) || (f?.en && new RegExp(`\\b${f.en.toLowerCase().replace(/s$/, "")}s?\\b`, "i").test(mainPart(d.name)))) fit += 1;
   // "Classic wala": the plain version of the same dish first.
   if (r.prefer && /\b(?:classic|plain|regular|original|simple|traditional|sada)\b/i.test(d.name)) fit += 2;
   // The plain version is the dish by its own name, nothing before it ("Masala Dosa", not "Ghee Roast Mushroom Masala Dosa").

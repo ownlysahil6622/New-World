@@ -342,7 +342,8 @@ test("holdout #3: 'not X, Y' edits work for all three demo customers (veg, non-v
   await n.say("chicken biryani");
   assert.match(mainName(n.orders, await n.say("no not chicken, mutton")), /mutton/i);
   await n.say("egg roll");
-  assert.match(mainName(n.orders, await n.say("no not egg, chicken")), /chicken.*roll|roll.*chicken/i);
+  // r37: a wrap counts as a roll, ranked by rating (Steve, fresh4): the chicken one, called a roll or a wrap.
+  assert.match(mainName(n.orders, await n.say("no not egg, chicken")), /chicken.*(?:roll|wrap|frankie)|(?:roll|wrap|frankie).*chicken/i);
   await n.say("veg burger");
   const nv = await n.say("no not veg, chicken");
   assert.match(mainName(n.orders, nv), /chicken/i, `a veg choice made in chat is lifted for a non-veg profile: ${nv.text}`);
