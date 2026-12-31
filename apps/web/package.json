@@ -10,8 +10,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/instrument-sans": "^5.3.1",
-    "@fontsource-variable/newsreader": "^5.3.1",
     "@newworld/agent": "*",
     "@newworld/orders": "*",
     "next": "^16.5.3",
