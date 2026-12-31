@@ -276,6 +276,22 @@ export function rank(r: Request37): (a: Cand, b: Cand) => number {
 
 /** Every dish of the request, sorted into fits, near misses and (default floor only) fits below 4. */
 export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {}): Pool {
+  const p = search0(ctx, r, o);
+  // "Veg biryani": the menu names those dishes that way, so the name says veg (Steve). When fewer than a screen of
+  // named ones fit ("veg burger under 150"), every veg dish of the kind counts: the diet filter already holds.
+  if (r.sub?.includes("veg") && r.diet && r.diet !== "non_veg" && p.fits.length < 6) {
+    const rest = r.sub.filter((w) => w !== "veg");
+    const wide = search0(ctx, { ...r, sub: rest.length ? rest : undefined }, o);
+    if (wide.fits.length > p.fits.length) {
+      // The request itself widens, so the cards' own check (verify) and "more" agree with this search.
+      r.sub = rest.length ? rest : undefined;
+      return wide;
+    }
+  }
+  return p;
+}
+
+function search0(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {}): Pool {
   const subject = subjectTest(r);
   // A menu combo of the dish asked ("... with Veg Fried Rice Combo"): shown only after every plain one, and only when
   // fewer than a screen of plain ones fit, so every real match is shown and none is padded.
