@@ -74,7 +74,9 @@ export function cardsOf(ctx: PlanContext, r: Request37, cands: Cand[], n: number
       // A name that is, or sits inside, one already on screen can't be told apart by voice ("Set Dosa" and "Set Dosa
       // with Sagu"): only on the last pass.
       // The exact dish named ("paneer butter masala"): that dish from several kitchens, told apart by the kitchen.
-      const named = !!r.phrase && !!r.plain && nm.replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim() === r.phrase;
+      const said0 = r.phrase ?? (r.sub?.length && r.dish ? `${r.sub.join(" ")} ${r.dish}` : undefined);
+      const nmN = nm.replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().replace(/^jain /, "");
+      const named = !!said0 && !!r.plain && nmN === said0;
       const clash = !named && [...names].some((x) => x === nm || x.includes(nm) || nm.includes(x));
       if (pass === 0 && (kc >= 1 || clash || (!r.dish && (kindCount.get(kk) ?? 0) >= 2))) continue;
       if (pass === 1 && (kc >= 2 || (!named && names.has(nm)))) continue;
@@ -242,7 +244,7 @@ function askWiden(st: State37, was: string, wider: string, hi: boolean): AgentRe
   // Nothing on screen is asked about now, so a yes answers this question, never "which one" of the old cards.
   st.aloud = [];
   st.offer = undefined;
-  const text = hi ? `Paas mein itne hi ${was} the, sab dikha diye. Baaki ${wider} bhi dikhaun?` : `That's every ${was.replace(/s$/, "")} near you on screen now. Shall I show other ${wider} too?`;
+  const text = hi ? `Bas, itne hi ${was} the, sab dikha diye. Baaki ${wider} bhi dikhaun?` : `That's every ${was.replace(/s$/, "")} near you on screen now. Shall I show other ${wider} too?`;
   st.yesRuns = { reply: text, words: hi ? "aur dikhao" : "more" };
   st.lastReply = text;
   return { text, spoken: text, suggestions: [hi ? "Haan, dikhao" : `Other ${wider}`, hi ? "Kuch aur" : "Something else"], more: { requested: SHOW, added: 0, totalNearby: st.shownDishes.length } };
@@ -272,6 +274,8 @@ function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Lin
   if (r.phrase && r.dish && r.plain) {
     const ph = pool.fits.filter((c) => phraseHit(r.phrase!, c.d.name));
     if (ph.length) pool = { ...pool, fits: ph };
+    // A phrase no dish on the menu carries ("pizza koi combo", "roll daalna side") is not a dish: dropped quietly.
+    else if (o.more && pool.fits.length && !search(ctx, r).fits.some((c) => phraseHit(r.phrase!, c.d.name))) r.phrase = undefined;
     else if (o.more && pool.fits.length && !st.widenOk) return askWiden(st, r.phrase, pluralOf(r.dish), o.hi);
     else if (o.more && pool.fits.length) {
       st.widenOk = undefined;

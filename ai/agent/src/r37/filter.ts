@@ -96,7 +96,7 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
   const wordRe = (w: string) => (w === "veg" ? "veg(?:etable)?" : food(w)?.name && w !== f?.key ? `(?:${food(w)!.name!.source.replace(/^\\b|\\b$/g, "")})` : esc(w));
   const words = sub.map(wordRe).join("\\s+(?:[a-z]+\\s+)?");
   // The dish word as the menu writes it: "mini meals" is a Mini Thali too; "paneer roll" a wrap too, not a frankie.
-  const dishWord = f?.key === "thali" ? "meals?|thalis?" : f?.key === "roll" ? "rolls?|wraps?" : f?.key === "dosa" ? "dosas?" : f?.name?.source;
+  const dishWord = f?.key === "thali" ? "meals?|thalis?" : f?.key === "roll" ? "rolls?|wraps?" : f?.key === "dosa" ? (sub.length === 1 && sub[0] === "plain" ? "dosas?|dose|dosai" : "dosas?") : f?.name?.source;
   // "masala dosa" is that dish (adjacent words); "veg biryani", "paneer roll", "mini meals" allow words between.
   const gap = sub.length === 1 && sub[0] === "masala" ? "\\s+" : "\\b[^+]*\\b";
   const re = dishWord ? new RegExp(`\\b${words}${gap}(?:${dishWord})`, "i") : new RegExp(`\\b${words}\\b`, "i");
