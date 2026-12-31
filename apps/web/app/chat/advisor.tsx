@@ -5,7 +5,7 @@
 // Rules: every number and every reason comes from the reply (no reasons: no reasons block, never invented);
 // Order opens the bill, only Pay pays.
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { Customer, OptionCard, ReadyReorder, Reason } from "@newworld/orders/types";
+import type { OptionCard, Reason } from "@newworld/orders/types";
 import { etaRange, rupees } from "../../lib/format";
 import { DishTile, familyFor } from "./foodtile";
 import { DietMark, Spinner, type CardQuote } from "./parts";
@@ -22,24 +22,8 @@ import { keepQuestion } from "./threecards";
 
 export const MOOD_QUESTION = "What are you in the mood to eat?";
 
-export interface Mood {
-  label: string;
-  text: string;
-}
-
-/** §1.4: five moods (six with the usual), words a person would say. The agent's `ask.options` win when sent. */
-export function moodsFor(customer: Customer | null, ready: ReadyReorder | null): Mood[] {
-  const tp = customer?.tasteProfile;
-  const list: Mood[] = [];
-  if (ready) list.push({ label: `The usual · ${rupees(ready.bill.grandTotalPaise)}`, text: "The usual" });
-  list.push({ label: "Something light", text: "Something light" });
-  list.push({ label: "Comfort food", text: "Comfort food" });
-  list.push({ label: "Spicy", text: "Something spicy" });
-  list.push({ label: "Quick, under 25 min", text: "Something quick, under 25 min" });
-  // Diet-aware: a vegan profile never sees a chip it cannot meet (most treats here are dairy).
-  if (!tp?.vegan) list.push({ label: "A treat", text: "A sweet treat" });
-  return list.slice(0, 6);
-}
+import type { Mood } from "./moods";
+export { moodsFor, type Mood } from "./moods";
 
 const COUNT_COPY = /^\s*(?:\d+|one|two|three|four|five|six|seven)\s+(?:fit|fits|picks?|options?|good ones|dishes)\b|\boptions? on screen\b|^\s*(?:here are|found|showing)\s+\d+/i;
 
