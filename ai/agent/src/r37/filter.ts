@@ -76,13 +76,19 @@ export function kitchens(ctx: PlanContext): KitchenFacts[] {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** "masala dosa": the words right before the dish word in the dish's name. */
 /** Dishes of their own: a name with one of these is that dish, whatever it is made with. */
-const DISH_NOUNS = ["pizza", "burger", "sandwich", "roll", "biryani", "salad", "noodles", "momos", "pasta", "dosa", "fried_rice", "idli", "uttapam", "soup", "thali", "hot_dog", "cake", "shake", "waffle"];
+export const DISH_NOUNS = ["pizza", "burger", "sandwich", "roll", "biryani", "salad", "noodles", "momos", "pasta", "dosa", "fried_rice", "idli", "uttapam", "soup", "thali", "hot_dog", "cake", "shake", "waffle"];
 
 export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Dish) => boolean) | undefined {
   if (!sub?.length) return undefined;
   // A style word that is a dish of its own ("hakka", "margherita"): anywhere in the name.
   if (sub.length === 1 && /^(?:hakka|margherita|margarita)$/.test(sub[0]!)) {
     const re = new RegExp(`\\b${sub[0] === "hakka" ? "hakka" : "margh?err?ita"}\\b`, "i");
+    return (d) => re.test(d.name);
+  }
+  // A size word ("mini", "half", "family") sits anywhere in the name: "Veg Biryani Mini", "Dindigul Veg Biryani (Mini
+  // Handi)" are mini biryanis as much as "Mini Veg Biryani" (journeys t2/t4).
+  if (sub.length === 1 && /^(?:mini|half|full|small|large|regular|family|jumbo|single|double)$/.test(sub[0]!)) {
+    const re = new RegExp(`\\b${sub[0]}\\b`, "i");
     return (d) => re.test(d.name);
   }
   // A sub word that is a dish of its own ("kebab" in "kebab roll") is any of that dish's names ("Seekh ... Roll").
@@ -106,6 +112,16 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
   // Biryani" whichever order the words were read in).
   const each = sub.map((w) => new RegExp(`\\b${wordRe(w)}\\b[^+]*${dishWord ? `(?:${dishWord})` : ""}`, "i"));
   return (d) => re.test(d.name) || each.every((x) => x.test(d.name));
+}
+
+/** The dish named by its phrase ("paneer butter masala"): the name holds the phrase and is not another dish holding it
+ *  ("… Pizza", "… Rice Bowl", "… Chawal"). */
+export function phraseHit(phrase: string, name: string): boolean {
+  const nm = name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!` ${nm} `.includes(` ${phrase} `)) return false;
+  const rest = nm.replace(phrase, " ");
+  if (/\b(?:bowls?|chawal|rice|wraps?|rolls?|combo)\b/.test(rest)) return false;
+  return !DISH_NOUNS.some((k) => { const g = food(k); return !!g?.name && g.name.test(rest) && !g.said.test(phrase); });
 }
 
 /** The dish is what the request is about (dish, sub-dish, category, mood), before any filter. */
@@ -239,9 +255,11 @@ function fitOf(r: Request37, d: Dish): number {
   if (r.phrase) {
     const nm = d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
     if (nm === r.phrase) fit += 5;
-    else if (` ${nm} `.includes(` ${r.phrase} `)) fit += 3;
+    else if (` ${nm} `.includes(` ${r.phrase} `) && (!r.plain || phraseHit(r.phrase, d.name))) fit += 3;
     // Every word of the name said, in any order ("neer dosa with chicken curry" -> "Chicken Curry with Neer Dosa").
-    else if (r.phrase.split(" ").filter((w) => !/^(?:with|and|aur|the|a)$/.test(w)).every((w) => ` ${nm} `.includes(` ${w} `) || ` ${nm} `.includes(` ${w}s `))) fit += 2;
+    // Never a dish of another kind that holds the words ("Paneer Tikka Butter Masala Pizza" is a pizza, not paneer
+    // butter masala): its name says another dish the phrase does not (Steve, fresh5 final).
+    else if (!DISH_NOUNS.some((k) => { const g = food(k); return !!g?.name && g.name.test(nm) && !g.said.test(r.phrase!); }) && r.phrase.split(" ").filter((w) => !/^(?:with|and|aur|the|a)$/.test(w)).every((w) => ` ${nm} `.includes(` ${w} `) || ` ${nm} `.includes(` ${w}s `))) fit += 2;
   }
   // Each qualifier said that the dish name or description carries: +1, a synonym counts (Steve, R3-2). It only lifts
   // the score; it never sets the dish ("the plain one" after masala dosa stays masala dosa).
@@ -269,6 +287,8 @@ export function rank(r: Request37): (a: Cand, b: Cand) => number {
   const quick = r.mood === "quick";
   return (a, b) =>
     (r.cheapest ? a.total - b.total : 0) ||
+    // "Need something quick" with no dish named: the fastest first (spec example 4).
+    (quick && !r.dish ? a.eta.maxMinutes - b.eta.maxMinutes : 0) ||
     b.fit - a.fit ||
     (quick ? a.eta.maxMinutes - b.eta.maxMinutes : 0) ||
     (b.rating ?? 0) - (a.rating ?? 0) ||

@@ -67,6 +67,8 @@ export interface State37 {
   view: View;
   /** Category labels shown since the last broad request. */
   shownCats: string[];
+  /** The kinds on screen now, in order ("pehla wala" is the first). */
+  catScreen?: string[];
   /** Dish ids shown for the current request ("more" never repeats them). */
   shownDishes: string[];
   /** Every dish shown in the chat (capped): never repeated by "more". */

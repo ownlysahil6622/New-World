@@ -1,3 +1,4 @@
+import { madeFromHit } from "../made.ts";
 // Round 37 (Steve's safety list): what the customer rules out for the whole chat, held in code on every path.
 // - The "no" list: "no rice", "no wheat", "chawal aur roti nahi", "not made of flour or rice" (by what a dish is made from).
 // - Dishes refused by name ("I don't want the Kanda Bhaji Burger"): never shown again (decision 0033 rule 8).
@@ -52,7 +53,9 @@ export function chatOk(s: ConversationState, d: Dish): boolean {
     const made = d.madeFrom ?? [];
     if (x.noMade.some((m) => made.includes(m))) return false;
     // The name decides too ("Veg Fried Rice", "Butter Naan"), for dishes the menu doesn't break down.
-    if (x.noMade.includes("rice") && /\b(?:rice|biryani|pulao|pulav|khichdi|dosa|idli|idly|appam|puttu|pongal|neer|onigiri|don|risotto|sushi|chawal)\b/i.test(d.name)) return false;
+    // A grain dish the menu breaks down is judged by that ("Millet Chicken Biryani" is made with millet, not rice);
+    // batters (dosa, idli) keep the name rule.
+    if (x.noMade.includes("rice") && !(made.length && !madeFromHit(d, ["rice"]) && /\b(?:biryani|pulao|pulav|khichdi)\b/i.test(d.name)) && /\b(?:rice|biryani|pulao|pulav|khichdi|dosa|idli|idly|appam|puttu|pongal|neer|onigiri|don|risotto|sushi|chawal)\b/i.test(d.name)) return false;
     // "No wheat": the menu's own gluten declaration decides too (a "Corn and Cheese Slice" made with maida declares it).
     if (x.noMade.includes("wheat") && (d.allergens.includes("gluten") || /\b(?:slices?|crust|loaf|toast|garlic bread|focaccia|bagel|croissant|cookie|cake|biscuit|rusk|khari|puff)\b/i.test(d.name))) return false;
     if (x.noMade.includes("wheat") && /\b(?:roti|naan|paratha|chapati|kulcha|puri|poori|bhatura|pav|bun|burger|pizza|pasta|noodles?|bread|sandwich|wrap|momos?|samosa|kachori|baati|wheat|atta|maida)\b/i.test(d.name)) return false;
