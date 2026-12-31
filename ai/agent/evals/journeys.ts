@@ -124,7 +124,7 @@ export interface JourneyCase {
 
 /**
  * Round 31 (decision 0028). Always, when `spec31` is set: no double prices ("₹119 (₹165 all in)", "all in", "before
- * fees") on screen; no "₹" or "rupees" by voice; at most two of the cards named by voice; every pick that is not an
+ * fees") on screen; no "₹" by voice (r37: "N rupees" is spoken); at most two of the cards named by voice; every pick that is not an
  * honest closest fits the budget in total; the bill came after a one-sentence confirm question ("…, ₹N in total, to
  * your home in X?") that carried no bill.
  */
@@ -430,7 +430,10 @@ async function spec31Check(c: JourneyCase, replies: AgentReply[], byTurn: AgentR
   const bad: string[] = [];
   for (const [i, r] of replies.entries()) {
     if (/\ball in\b|before fees|\(₹[\d,]+ (?:all in|in total)\)/.test(r.text)) bad.push(`reply ${i + 1} has a double price: ${r.text.slice(0, 120)}`);
-    if (r.spoken && /₹|\brupees\b/.test(r.spoken)) bad.push(`reply ${i + 1} reads a symbol or "rupees" aloud: ${r.spoken.slice(0, 120)}`);
+    // r37 (Sahil's round 37 brief): prices are spoken as "144 rupees"; only the symbol read aloud is wrong, and a spoken
+    // price must say "rupees" (never a bare number).
+    if (r.spoken && /₹/.test(r.spoken)) bad.push(`reply ${i + 1} reads the ₹ symbol aloud: ${r.spoken.slice(0, 120)}`);
+    if (r.spoken && /₹\d/.test(r.text) && !/\brupees\b/.test(r.spoken)) bad.push(`reply ${i + 1} speaks a price without "rupees": ${r.spoken.slice(0, 120)}`);
     const names = (r.options ?? []).map((o) => (o.dishes[0]?.name ?? "").replace(/\s*\([^)]*\)\s*$/, "")).filter(Boolean);
     if (r.spoken && names.filter((n) => r.spoken!.includes(n)).length > 2) bad.push(`reply ${i + 1} names more than two by voice`);
   }
