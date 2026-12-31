@@ -96,6 +96,11 @@ export const SUB37: Record<string, Sub37> = {
   // Round 37 additions (hand-written sets). The dish itself: a Paneer Tikka Pizza or Seekh Kebab Roll is not one.
   paneer_tikka: { en: "paneer tikka", parent: "paneer", re: /\bpaneer tikka\b/i, kinds: ["kebab", "snack"] },
   seekh_kebab: { en: "seekh kebab", parent: "kebab", re: /\bseekh\b/i, kinds: ["kebab"] },
+  // Steve's ruling (Jony's set): a kind the customer names is its own dish.
+  kathi_roll: { en: "kathi roll", parent: "roll", re: /\bkathi\b/i },
+  grilled_sandwich: { en: "grilled sandwich", parent: "sandwich", re: /\bgrill(?:ed)?\b[^+]*\bsandwich|\bsandwich\b[^+]*\bgrill(?:ed)?\b/i },
+  plain_dosa: { en: "plain dosa", parent: "dosa", re: /\bplain\b[^+]*\bdos(?:a|e|ai)\b/i },
+  paneer_butter_masala: { en: "paneer butter masala", parent: "paneer", re: /\bpaneer butter masala\b|\bbutter paneer masala\b/i, kinds: ["curry", "combo"] },
 };
 /** Foods with no round 36 key. Chaat = the menu's chaat kind (or "chaat" in the name); pav bhaji = the plate itself,
  *  not a Pav Bhaji Dosa or Pav Bhaji Burger. */
