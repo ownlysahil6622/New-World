@@ -784,6 +784,23 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         const text = hiN ? "Theek hai, order nahi kiya. Screen se koi aur chunein, ya kuch aur dekhein?" : "Okay, I won't place it. Want another one on your screen, or something else?";
         done = { text, spoken: text, suggestions: hiN ? ["Doosra wala", "Kuch aur"] : ["The second one", "Something else"] };
         intent = "no";
+        (state37(state) as { declined?: { turn: number; optionId?: string } }).declined = { turn: turnNo, optionId: m31().pending?.optionId };
+      }
+      // A bare yes to "Want another one on your screen?": which one, asked with two other cards named, never the confirm
+      // of the dish just declined (Steve).
+      {
+        const dc = (state37(state) as { declined?: { turn: number; optionId?: string } }).declined;
+        if (!done && dc && dc.turn === turnNo - 1 && isAffirm(said) && !vetoYes(said)) {
+          const others = screenBefore.filter((c) => c.optionId !== dc.optionId);
+          const nm = (c: OptionCard) => `${(c.dishes[0]?.name ?? c.headline).replace(/\s*\([^)]*\)\s*$/, "")} from ${c.restaurant.name.replace(/\.$/, "")}`;
+          const hiY = lang().lang === "hi" || readMessage(said).hi;
+          const [a, b] = others;
+          const text = a && b
+            ? hiY ? `Kaunsa: ${nm(a)}, ya ${nm(b)}?` : `Which one: the ${nm(a)}, or the ${nm(b)}?`
+            : hiY ? "Kaunsa chahiye? Dish ka naam boliye." : "Which one would you like? Tell me the dish.";
+          done = { text, spoken: text, suggestions: a && b ? [nm(a).split(" from ")[0]!, nm(b).split(" from ")[0]!] : ["Something else"] };
+          intent = "which_one";
+        }
       }
       // "I don't want the first one", "not the second one", "pehla wala nahi": Not this on that card, never a pick
       // (Steve, safety 5).

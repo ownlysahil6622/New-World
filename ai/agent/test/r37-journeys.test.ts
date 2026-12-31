@@ -196,3 +196,15 @@ test("sirf / just a dish: every one shown, said, and other kinds only after a ye
   assert.ok(y.options?.length, y.text);
   assert.doesNotMatch(y.text, /^Kaunsa:/);
 });
+
+test("a bare yes after 'Okay, I won't place it. Want another one…?' asks which one, never the declined dish's confirm", async () => {
+  const { say } = chat("cus_demo2");
+  const a = await say("veg biryani");
+  const first = a.options![0]!.dishes[0]!.name;
+  await say("the first one");
+  await say("no");
+  const y = await say("yes");
+  assert.ok(!y.confirm && !y.confirmation && y.act?.kind !== "order", y.text);
+  assert.match(y.text, /^Which one/);
+  assert.ok(!y.text.includes(`the ${first} from`), y.text);
+});
