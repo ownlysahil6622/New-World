@@ -57,10 +57,12 @@ test("slots: price, rating and time from units and cues, in any order", () => {
     assert.equal(m.maxMinutes, mi, s);
     assert.equal(m.minPaise, undefined, s);
   }
-  for (const [s, p] of [["thoda sasta, 240 tak", 240], ["240 se zyada nahi", 240], ["200 max now", 200], ["drop it to 60", 60], ["cheaper, under 300", 300]] as const) {
+  for (const [s, p] of [["thoda sasta, 240 tak", 240], ["240 se zyada nahi", 240], ["200 max now", 200], ["drop it to 60", 60], ["cheaper, under 300", 300], ["100 se kam mein dikhao", 100]] as const) {
     const m = readMessage(s, { onScreen: 6, view: "dishes", dish: "pizza" });
     assert.equal(m.maxPaise, p * 100, s);
     assert.equal(m.foods.length, 0, s);
+    // "mein" alone is never a delivery time ("100 se kam mein": a price).
+    assert.equal(m.maxMinutes, undefined, s);
   }
 });
 

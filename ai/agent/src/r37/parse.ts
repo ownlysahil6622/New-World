@@ -256,7 +256,7 @@ export function negationScope(t: string): NegScope {
 
 const PRICE_CUE = new Set(["rs", "inr", "rupees", "rupaye", "rupay", "bucks", "budget", "tops", "max", "maximum", "tak", "under", "below", "upto", "within", "sasta", "cheaper", "drop", "down", "price", "cost", "kam", "less", "zyada", "atmost", "most", "lower"]);
 const RATING_CUE = new Set(["star", "stars", "rated", "rating", "ratings", "up", "upar", "plus", "above", "atleast", "least", "minimum", "min_rating"]);
-const TIME_CUE = new Set(["min", "mins", "minute", "minutes", "deliver", "delivery", "delivered", "pahuche", "pahunche", "pahunch", "aa", "aaye", "arrive", "arrives", "eta", "mein", "ghante"]);
+const TIME_CUE = new Set(["min", "mins", "minute", "minutes", "deliver", "delivery", "delivered", "pahuche", "pahunche", "pahunch", "arrive", "arrives", "eta", "ghante"]);
 
 export interface Slots { maxPaise?: number; minRating?: number; maxMinutes?: number }
 
@@ -278,7 +278,7 @@ export function slotsOf(t: string): Slots {
       else if (after1 && /^(?:star|stars|plus|rated|rating)$/.test(after1) && n <= 5) kind = "rating";
       else if (after1 && /^(?:rs|rupees|rupaye|rupay|bucks|inr)$/.test(after1)) kind = "price";
       else if (n <= 5 && w.some((x) => RATING_CUE.has(x))) kind = "rating";
-      else if (w.some((x) => TIME_CUE.has(x)) && !w.some((x) => /^(?:rs|rupees|budget|tops|tak|sasta|cheaper)$/.test(x)) && n <= 120) kind = "time";
+      else if (w.some((x) => TIME_CUE.has(x)) && !w.some((x) => /^(?:rs|rupees|budget|tops|tak|sasta|cheaper|kam|less|under|below|max|price)$/.test(x)) && n <= 120) kind = "time";
       else if (n >= 20 && w.some((x) => PRICE_CUE.has(x))) kind = "price";
       if (kind === "time" && out.maxMinutes === undefined) out.maxMinutes = n;
       else if (kind === "rating" && out.minRating === undefined && n >= 1 && n <= 5) out.minRating = n;
