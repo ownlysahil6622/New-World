@@ -22,8 +22,12 @@ export interface Request37 {
   words?: string[];
   /** A kitchen cuisine tag the food list doesn't know ("korean"). */
   tag?: string;
-  /** A mood with no dish: light, comfort, quick, any meal dish. */
-  mood?: "light" | "comfort" | "quick" | "surprise" | "filling" | "fibre" | "fibre_fv" | "rice";
+  /** A mood with no dish: light, comfort, quick, any meal dish. Set A chips (r38, José's rules in filter.ts moodFits):
+   * hungry (a proper meal), bite (something small), fresh (light and fresh), sweet (a dessert), comfort, surprise. */
+  mood?: "light" | "comfort" | "quick" | "surprise" | "filling" | "fibre" | "fibre_fv" | "rice" | "hungry" | "bite" | "fresh" | "sweet";
+  /** The mood came from a Set A chip said on its own: José's exact rule (for "Surprise me": rated 4.5 plus, a main,
+   * rice, combo or starter, most ordered first). */
+  setA?: boolean;
   /** The most the customer pays, in paise (the total payable unless they said "food price"). */
   maxPaise?: number;
   /** "more than 250": the least the customer wants to pay, in paise (a floor, never a cap). */

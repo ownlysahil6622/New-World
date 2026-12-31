@@ -19,6 +19,8 @@ export interface Read37 {
   cuisine?: string;
   meal?: Meal;
   mood?: Request37["mood"];
+  /** The mood is a Set A chip said on its own ("Surprise me", "Just a bite"): José's exact rule applies (r38). */
+  setA?: boolean;
   maxPaise?: number;
   minRating?: number;
   anyRating?: boolean;
@@ -350,6 +352,25 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\b(?:something quick|quick|fast|jaldi)\b/.test(t) && !out.maxMinutes) out.mood = "quick";
   else if (/\bsurprise me\b|\b(?:kuch bhi|koi bhi|anything) (?:chalega|chal jayega|is fine|works|is ok|will do)\b|\b(?:you|aap) (?:choose|pick|decide)\b|\baap hi (?:chuno|bata do|batao)\b/.test(t)) out.mood = "surprise";
   out.open = /\b(?:something|anything|kuch|koi)\b/.test(t);
+  // A Set A mood said on its own (the chips, or typed: "really hungry", "just a bite", "light and fresh", "something
+  // sweet"): that mood, as a new ask. With anything else said ("im really hungry and broke", "I'm hungry, what's good
+  // for dinner?") the sentence is read as before.
+  const a = setAMood(t);
+  if (a === "surprise" && out.mood === "surprise") out.setA = true;
+  else if (a && (!out.foods.length || (a === "sweet" && out.foods.every((k) => k === "dessert") && !out.sub))) {
+    out.mood = a;
+    out.setA = true;
+    // "Something sweet" still names the food (dessert); it is read as the mood, every dessert (below).
+    if (a !== "sweet") out.foods = [];
+    out.sub = undefined;
+    out.open = true;
+  }
+  // "Kuch sweet dikhao", "mujhe peanut allergy hai, kuch sweet chahiye": the sweet word alone is the same mood.
+  else if (!a && out.foods.length === 1 && out.foods[0] === "dessert" && !out.sub && !out.exclude.length && /\b(?:sweet|sweets|meetha|mitha|meethi)\b/.test(t) && !/\b(?:dessert|desserts|treat)\b/.test(t) && contentWords(raw).every((w) => /^(?:sweet|sweets|meetha|mitha|meethi|sa|si|kuch|something|dikhao|chahiye|batao|mangwao|khana|hai|show|want|need|please|me|mujhe|peanut|allergy|allergic|nut|dairy|gluten)$/.test(w))) {
+    out.mood = "sweet";
+    out.setA = true;
+    out.open = true;
+  }
 
   if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti|very cheap|super cheap|really cheap|bahut sasta|ekdum sasta)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
   // "Chicken or mutton, anything", "chicken ya fish kuch bhi": meat of any kind, a diet (non-veg), not one dish.
@@ -450,9 +471,31 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     out.intent = "browse";
     out.open = true;
   } else out.intent = "unclear";
+  // "Something sweet" (the chip): the sweet mood, every dessert, a new ask, never a search for "sweet" in names.
+  if (out.setA && out.mood === "sweet" && (out.intent === "find" || out.intent === "refine" || out.intent === "switch" || out.intent === "correct")) out.intent = "browse";
   if ((out.intent === "filter" || out.intent === "correct") && CORRECT.test(t)) out.ack = true;
   void noFood;
   return out;
+}
+
+const LEAD_IN = String.raw`(?:(?:i ?m|i am|am|i|we re|we are|just|only|maybe|feeling|feel like|i (?:just )?(?:want|need)|i ?d like|need|want|give me|show me|get me|craving|in the mood for|mood for|ok|okay|hmm)\s+)*`;
+const TAIL = String.raw`(?:\s+(?:please|pls|plz|now|yaar|bro|na|today|tonight))*`;
+const SET_A: Array<[RegExp, NonNullable<Read37["mood"]>]> = [
+  [new RegExp(`^${LEAD_IN}(?:(?:so|very|really|realy|super|too|extremely|seriously|properly|bahut|bohot|bahot)\\s+)+(?:hungry|starving|famished|bhooka|bhookha|bhukha)(?:\\s+(?:i\\s+)?(?:need|want)\\s+(?:a\\s+)?(?:proper|full|big|real|heavy|hearty|filling)\\s+(?:meal|khana|dinner|lunch|food))?${TAIL}$`), "hungry"],
+  [new RegExp(`^${LEAD_IN}(?:i ?m\\s+|i am\\s+)?(?:starving|famished)${TAIL}$`), "hungry"],
+  [new RegExp(`^${LEAD_IN}(?:a\\s+)?(?:(?:small|little|light)\\s+)?(?:bite|nibble|munchies)${TAIL}$`), "bite"],
+  [new RegExp(`^${LEAD_IN}(?:something|kuch|anything)\\s+(?:small|chhota|chota|chhota sa|chota sa|small and light)(?:\\s+(?:sa|to|ko)?\\s*(?:munch|nibble|eat|snack on|khane ko|khaane ko))?${TAIL}$`), "bite"],
+  [new RegExp(`^${LEAD_IN}(?:something\\s+)?(?:to\\s+)?(?:munch|nibble)(?:\\s+on)?${TAIL}$`), "bite"],
+  [new RegExp(`^${LEAD_IN}(?:something|kuch|anything)?\\s*(?:light\\s+(?:and\\s+|n\\s+)?fresh|fresh\\s+(?:and\\s+|n\\s+)?light|fresh)(?:\\s+(?:sa|food|khana))?${TAIL}$`), "fresh"],
+  [new RegExp(`^${LEAD_IN}(?:something sweet|kuch meetha(?: sa)?|kuch mitha(?: sa)?|meetha|sweet tooth|my sweet tooth|something sweet to eat)${TAIL}$`), "sweet"],
+  [new RegExp(`^${LEAD_IN}(?:just\\s+)?surprise me${TAIL}$`), "surprise"],
+];
+
+/** The Set A mood a message is, said on its own (nothing else in it), or none. */
+export function setAMood(t: string): Read37["mood"] | undefined {
+  const s = t.trim();
+  for (const [re, m] of SET_A) if (re.test(s)) return m;
+  return undefined;
 }
 
 /** Garbled or trailing speech ("the uh can you um", "hmm what about the"). */

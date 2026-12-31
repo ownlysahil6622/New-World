@@ -130,13 +130,14 @@ test("the mood chips on the landing still come up, light included, and lead to r
     const { say } = await talk(cus);
     const r = await say("hi");
     const labels = r.ask?.options.map((o) => o.label) ?? [];
-    assert.ok(labels.includes("Something light"), `${cus}: ${labels.join(" | ")}`);
+    // r38: Set A chips (Sahil's pick); the light chip is now "Light & fresh".
+    assert.ok(labels.includes("Light & fresh"), `${cus}: ${labels.join(" | ")}`);
     for (const o of r.ask!.options) {
-      if (o.text === "the usual" || o.text === "surprise me") continue;
+      if (/^(?:the usual|surprise me)$/i.test(o.text)) continue;
       const t = await talk(cus);
       const rr = await t.say(o.text);
       assert.ok(rr.options?.length, `${cus} ${o.label}: ${rr.text}`);
-      assert.doesNotMatch(rr.options![0]!.headline, o.text === "something light" ? /biryani/i : /^$/, `${cus} ${o.label}`);
+      assert.doesNotMatch(rr.options![0]!.headline, /^something light/i.test(o.text) ? /biryani/i : /^$/, `${cus} ${o.label}`);
     }
   }
 });

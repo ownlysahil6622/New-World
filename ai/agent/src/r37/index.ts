@@ -3,7 +3,7 @@
 // comes from the menu data or the quote. Deterministic: the same state and the same message give the same result.
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
-import { categories, hardOk, kitchenIn, kitchens, phraseHit, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
+import { SET_A_MOODS, categories, hardOk, kitchenIn, kitchens, phraseHit, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
 import { CUISINES, FOODS, INGREDIENT_KEYS, excludedBy, food, isFood, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
@@ -24,13 +24,14 @@ export { breaks, oldTemplate, OLD_TEMPLATES } from "./verify.ts";
 
 const SHOW = 6;
 export const MOOD_QUESTION = "What are you in the mood for?";
+// Set A, "How hungry are you?" (Sahil's pick, r38): the same labels and words as the app's chips.
 const MOODS = [
-  { label: "Something light", text: "something light" },
-  { label: "Comfort food", text: "comfort food" },
-  { label: "Spicy", text: "something spicy" },
-  { label: "Something quick", text: "something quick" },
-  { label: "A treat", text: "something sweet" },
-  { label: "Surprise me", text: "surprise me" },
+  { label: "Really hungry", text: "I'm really hungry" },
+  { label: "Just a bite", text: "Just a bite" },
+  { label: "Light & fresh", text: "Something light and fresh" },
+  { label: "Comfort", text: "Comfort food" },
+  { label: "Something sweet", text: "Something sweet" },
+  { label: "Surprise me", text: "Surprise me" },
 ];
 
 export interface Turn37 {
@@ -45,9 +46,11 @@ export function mealAt(now: Date): Meal {
 }
 
 /** The mood question (the opening choices, unchanged this round). */
-export function moodReply(lead?: string): AgentReply {
+export function moodReply(lead?: string, o: { vegan?: boolean } = {}): AgentReply {
   const text = lead ? `${lead} ${MOOD_QUESTION}` : MOOD_QUESTION;
-  return { text, spoken: text, ask: { question: MOOD_QUESTION, options: MOODS } };
+  // A vegan profile never sees "Something sweet" (most sweets here are dairy).
+  const options = o.vegan ? MOODS.filter((m) => m.label !== "Something sweet") : MOODS;
+  return { text, spoken: text, ask: { question: MOOD_QUESTION, options } };
 }
 
 /** Up to n cards from the ranked list: different kitchens first, then different names, each quoted and re-checked. */
@@ -62,6 +65,7 @@ export function cardsOf(ctx: PlanContext, r: Request37, cands: Cand[], n: number
   const seenKitchen = new Set<string>();
   const kindCount = new Map<string, number>();
   const at = new Map<string, number>();
+  const setA = !r.dish && !!r.mood && SET_A_MOODS.has(r.mood) && (r.mood !== "surprise" || !!r.setA);
   let quotes = 0;
   for (const pass of [0, 1, 2]) {
     for (const c of cands) {
@@ -80,6 +84,8 @@ export function cardsOf(ctx: PlanContext, r: Request37, cands: Cand[], n: number
       const clash = !named && [...names].some((x) => x === nm || x.includes(nm) || nm.includes(x));
       if (pass === 0 && (kc >= 1 || clash || (!r.dish && (kindCount.get(kk) ?? 0) >= 2))) continue;
       if (pass === 1 && (kc >= 2 || (!named && names.has(nm)))) continue;
+      // A Set A mood chip keeps its mix one pass longer (José's food-truth watch: "Just a bite" never reads as momos).
+      if (pass === 1 && setA && (kindCount.get(kk) ?? 0) >= 2) continue;
       tried.add(c.d.id);
       try {
         if (!seenKitchen.has(c.rid)) {
@@ -978,7 +984,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   switch (m.intent) {
     case "greet":
     case "start_over":
-      reply = moodReply(m.intent === "start_over" ? "Sure, starting fresh." : undefined);
+      reply = moodReply(m.intent === "start_over" ? "Sure, starting fresh." : undefined, { vegan: !!(ctx.tools.customer.tasteProfile as { vegan?: boolean }).vegan });
       break;
     case "more":
       if (st.view === "dishes" && (r.dish || r.category || r.mood || r.spice || r.diet || r.meal || r.words || r.tag)) reply = dishesReply(ctx, st, { hi, more: true, n: m.moreN });
@@ -1065,7 +1071,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     }
     case "broad":
       r.meal = m.meal ?? r.meal ?? mealAt(o.now);
-      r.dish = r.phrase = r.words = r.tag = r.sub = r.category = r.mood = undefined;
+      r.dish = r.phrase = r.words = r.tag = r.sub = r.category = r.mood = r.setA = undefined;
       applyFilters(r, m);
       // "Kuch halka": the kinds of light food.
       if (m.mood === "light") r.mood = "light";
@@ -1243,9 +1249,10 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
         r.dish = r.phrase = r.words = r.tag = r.sub = r.category = undefined;
         r.mood = m.mood;
       } else if (m.mood) r.mood = m.mood;
-      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling" || m.mood === "fibre" || m.mood === "fibre_fv" || m.mood === "rice") r.mood = m.mood;
+      if (m.mood === "light" || m.mood === "comfort" || m.mood === "quick" || m.mood === "surprise" || m.mood === "filling" || m.mood === "fibre" || m.mood === "fibre_fv" || m.mood === "rice" || m.mood === "hungry" || m.mood === "bite" || m.mood === "fresh" || m.mood === "sweet") r.mood = m.mood;
+      r.setA = m.mood ? m.setA : r.setA;
       if (r.mood === "fibre" || r.mood === "fibre_fv") pendingNote = hi ? "Sab fibre wale" : r.mood === "fibre_fv" ? "All fruit or vegetable, and high in fibre" : "All high in fibre";
-      if (/\bsomething sweet\b|\bdesserts?\b/.test(said.toLowerCase())) r.dish = "dessert";
+      if (/\bsomething sweet\b|\bdesserts?\b/.test(said.toLowerCase()) && m.mood !== "sweet") r.dish = "dessert";
       applyFilters(r, m);
       const fl = m.maxPaise !== undefined || m.minRating !== undefined || m.maxMinutes !== undefined ? filterLead(r, hi) : undefined;
       reply = dishesReply(ctx, st, { hi, lead: fl });
