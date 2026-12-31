@@ -1067,8 +1067,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       } else if (!sameDish) q.plain = undefined;
       // The same dish said again while asking for other options or restating limits ("I already said a veg burger…
       // any other options?") keeps what narrowed it earlier (paneer): a restatement, never a reset (sahil1 s2/s3).
-      const restated = sameDish && /\b(?:other|others|another|more|already|again|mentioned|told you|said)\b/i.test(said);
-      restatedMore = restated && /\bmore\b|\bother (?:options|ones|dishes)\b|\bany others?\b|\banything else\b/i.test(said);
+      const restated = sameDish && !/\bmore (?:details?|info|information|about)\b|\btell me more\b/i.test(said) && /\b(?:other|others|another|more|already|again|mentioned|told you|said)\b/i.test(said);
+      restatedMore = restated && !/\bmore (?:details?|info|information|about)\b|\btell me more\b/i.test(said) && /\bmore\b|\bother (?:options|ones|dishes)\b|\bany others?\b|\banything else\b/i.test(said);
       const newSub = m.sub?.filter((w) => !/^(?:veg|vegetarian|non ?veg|nonveg|eggetarian|vegan|jain)$/.test(w));
       q.sub = restated && q.sub?.length && !newSub?.length ? q.sub : m.sub ?? (m.intent === "correct" && sameDish ? q.sub : undefined);
       // Qualifiers rank one dish ask; a new ask starts without them (set again below when words fall back).
