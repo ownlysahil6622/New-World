@@ -16,6 +16,8 @@ export interface Request37 {
   phrase?: string;
   /** A combo was asked for ("paneer curry with naan"): menu combos of the dish may show. */
   combo?: boolean;
+  /** "Just dosa, no combo", "dosa akela", "only fried rice, no extras": the dish alone, never a combo or a side, through "more". */
+  plain?: boolean;
   /** Dish-name words for a dish the food list doesn't know ("soya chaap"): every card's name says them. */
   words?: string[];
   /** A kitchen cuisine tag the food list doesn't know ("korean"). */

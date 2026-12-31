@@ -1157,7 +1157,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       const cardAsk = cardQuestion37(said) && screenNow().length > 0;
       // "Which restaurant makes good momos?", "who has the best biryani": a search for that dish, the kitchens on the cards.
       const whereAsk = r37read.intent === "find" && !!r37read.foods?.length && /^\s*(?:which|what|who|where)\b[^?]*\b(?:restaurants?|places?|kitchens?|shops?|makes?|serves?|sells?|has|have|best|good|tastiest)\b/i.test(said) && !/\b(?:in it|inside|contain|allerg|safe)\b/i.test(said);
-      const searchTurn = whereAsk || (["exclude", "more", "broad", "correct", "switch", "refine", "select"].includes(r37read.intent) && !(cardAsk && r37read.intent === "select")) || (!asks && ["browse", "filter"].includes(r37read.intent));
+      // "Any good idli", "got rolls?" with nothing on screen: a search for that dish, never a question about one.
+      const findAsk = r37read.intent === "find" && !!r37read.foods?.length && screenNow().length === 0 && !/^\s*(?:is|does|do|can|has|have|are|will|how|kya|what|which)\b/i.test(said) && !/\b(?:in it|inside|contain\w*|allerg\w*|safe|serves?|ingredients?|how much|calories|made (?:of|with)|dairy|nuts?|peanuts?|gluten|eggs?|soy|sesame|milk|wheat|spicy|teekha|kitne|kitna|kitni|log|people|persons?|portion|size|quantity|price|cost|kaisa|kaisi|taste|how|jain|vegan|veg|vegetarian|chalega|suitable|suit|ok for|theek|good for)\b/i.test(said);
+      const searchTurn = findAsk || whereAsk || (["exclude", "more", "broad", "correct", "switch", "refine", "select"].includes(r37read.intent) && !(cardAsk && r37read.intent === "select")) || (!asks && ["browse", "filter"].includes(r37read.intent));
       // "For 4 people" with no dish: the party size is heard and the question is what to eat. Cards stay one dish each;
       // the number of plates is asked or said at the order ("4 kar do").
       const ppl = !done && r37read.intent === "unclear" && !contentWords(said).some((w) => !/^(?:people|persons?|person|log|logon|logo|us|hum|of|all)$/.test(w)) ? readQty35(said) : undefined;

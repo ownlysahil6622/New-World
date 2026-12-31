@@ -1,6 +1,7 @@
 // Round 37 (decision 0033): what one message asks, read in code (no model, no key). Deterministic.
 // Intents: start_over, more, correct, switch, refine, exclude, select, find, browse, filter, broad, greet, unclear.
-import { CAP_AFTER, CAP_BEFORE, CORRECT_MARK, CORRECT_WORDS, EXCL_AFTER, navMarker, stripOnly, tasteOf } from "./markers.ts";
+import { fixFoodTypos, negationScope, slotsOf } from "./parse.ts";
+import { broadAsk, CAP_AFTER, CAP_BEFORE, CORRECT_MARK, CORRECT_WORDS, EXCL_AFTER, navMarker, stripOnly, tasteOf } from "./markers.ts";
 import { DEVANAGARI_WORDS } from "../language/lexicon.ts";
 import type { Allergen } from "@newworld/orders/types";
 import { CUISINES, FOODS, INGREDIENT_KEYS, food, type Food } from "./foods.ts";
@@ -39,6 +40,8 @@ export interface Read37 {
   noSpice?: boolean;
   /** "Show me other kinds", "inke alawa", "ye nahi, aur kya hai": different ones, never the same again. */
   otherKinds?: boolean;
+  /** "Just X, no combo", "X akela", "only X, no extras": the dish alone. */
+  only?: boolean;
   /** "Classic wala", "the plain one", "normal wala": the plain version of the dish. */
   prefer?: boolean;
   cheapest?: boolean;
@@ -68,14 +71,15 @@ export function norm(raw: string): string {
     .replace(/\s+/g, " ")
     // "mo mos" heard split.
     .replace(/\bmo mos?\b/g, "momos")
+    .replace(/\b(?:tonite|tonyt|2nite)\b/g, "tonight")
     // "Hot and soupy": a soup (R4-2).
     .replace(/\bsoupy\b/g, "soup")
     // Misheard grain before bread words ("weed bun burger" is a wheat bun burger).
     .replace(/\b(?:weed|wheet|wheel)(?= (?:bun|bread|roti|pasta|base)\b)/g, "wheat")
-    .trim()} `;
+    .trim()} `.replace(/^.*$/s, (x) => fixFoodTypos(x, PLAIN));
 }
 
-const HI = /\b(?:lao|neeche|niche|dikhana|khayein|mangwaun|alawa|doosre|aage|chahiye|chaiye|dikhao|dikha|kuch|kuchh|hai|hain|karo|kar do|wala|wali|mujhe|aur|nahi|nahin|kya|khana|khaana|bhook|batao|mangwa|mangwao|chalega|theek|accha|achha|haan|bhai|yaar|sasta|teekha|tikha|ke alawa|se kam|tak)\b/;
+const HI = /\b(?:bola|abe|loon|akela|wale|hata|lao|neeche|niche|dikhana|khayein|mangwaun|alawa|doosre|aage|chahiye|chaiye|dikhao|dikha|kuch|kuchh|hai|hain|karo|kar do|wala|wali|mujhe|aur|nahi|nahin|kya|khana|khaana|bhook|batao|mangwa|mangwao|chalega|theek|accha|achha|haan|bhai|yaar|sasta|teekha|tikha|ke alawa|se kam|tak)\b/;
 
 const START_OVER = /\b(?:start (?:over|again|fresh|afresh)|from scratch|new order|reset(?: everything)?|clear (?:everything|all)|begin again|shuru se|naye sire se)\b/;
 const MORE =
@@ -197,7 +201,7 @@ function foodsOf(t: string): { foods: Food[]; text: string } {
 /** "masala dosa", "chicken biryani", "paneer burger": the words just before the dish word that are not fillers. */
 function subOf(t: string, dish: Food, ingredient?: Food): string[] | undefined {
   const m = new RegExp(`((?:\\b[a-z]+\\s+){1,2})(?=${dish.said.source})`).exec(t);
-  const words = (m?.[1] ?? "").trim().split(/\s+/).filter((w) => w && !PLAIN.has(w) && !/^\d/.test(w) && !FOODS.some((f) => new RegExp(f.said.source).test(` ${w} `)));
+  const words = (m?.[1] ?? "").trim().split(/\s+/).filter((w) => w && !PLAIN.has(w) && !/^(?:no|not|nahi|nahin|abe|oye)$/.test(w) && !/^\d/.test(w) && !FOODS.some((f) => new RegExp(f.said.source).test(` ${w} `)));
   if (ingredient) words.unshift(ingredient.en);
   // Keep only the words right before the dish ("i want a masala dosa" -> masala).
   return words.length ? words.slice(-2) : undefined;
@@ -220,7 +224,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (/\b(?:within an hour|in an hour|under an hour|ek ghante)\b/.test(t)) out.maxMinutes = 60;
   const t2 = t.replace(/\b\d{1,3}\s*(?:min|mins|minutes|minute)\b/g, " ");
   const ratingM =
-    /\b(\d(?:\.\d)?)\s*(?:plus|star(?:s)?(?: rated)?(?: and above| or more| plus)?|and above|or (?:more|above|higher|better)|rated|rating)\b/.exec(t2) ??
+    /\b(\d(?:\.\d)?)\s*(?:plus|star(?:s)?(?: rated)?(?: and above| or more| plus| se upar| se zyada| se jyada| upar| up| and up)?|and above|or (?:more|above|higher|better)|rated|rating)\b/.exec(t2) ??
     /\b(?:rated|rating(?: of)?|ratings?|at least|minimum|min)\s*(?:of |above |over |at least |more than )?(\d(?:\.\d)?)\b/.exec(t2) ??
     /\b(\d(?:\.\d)?)\s*(?:se upar|se zyada|ya zyada|ya usse upar|se jyada)(?: rating| rated| star)?\b/.exec(t2);
   const rv = ratingM ? num(ratingM[1]!) : undefined;
@@ -243,6 +247,11 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   if (pv !== undefined && pv >= 20) out.maxPaise = pv * 100;
   const fv = floorM ? num(floorM[1]!) : undefined;
   if (fv !== undefined && fv >= 20) out.minPaise = fv * 100;
+  // Slots by unit and cue words, any order ("40 min delivery, 4 stars up, budget 320 tops"): fill what the patterns missed.
+  const sl = slotsOf(norm(raw.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "));
+  if (sl.maxMinutes !== undefined && out.maxMinutes === undefined) out.maxMinutes = sl.maxMinutes;
+  if (sl.minRating !== undefined && out.minRating === undefined) out.minRating = sl.minRating;
+  if (sl.maxPaise !== undefined && out.maxPaise === undefined && out.minPaise === undefined) out.maxPaise = sl.maxPaise;
   if (/\b(?:food|item|dish) price\b/.test(t)) out.foodPrice = true;
   if (/\b(?:any price|no budget|budget doesnt matter|forget the budget|drop the budget|price doesnt matter)\b/.test(t)) out.clear.push("price");
   if (/\b(?:no time limit|forget the time|drop the time|time doesnt matter|any time)\b/.test(t)) out.clear.push("time");
@@ -282,10 +291,15 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   // Read with the commas kept ("besides fried rice, thali and pizza" is three foods); the rest goes on without them.
   // A negated heat word ("chicken biryani, zyada teekha nahi") negates only the heat (read above), never the foods
   // before it (R4-1).
-  const heatFree = stripOnly(norm(raw.replace(/,/g, " zcommaz ")).replace(/ zcommaz (?=(?:extra|extras|no|nothing|side|sides|without|koi)\b)/g, " ")).text
+  const onlyR = stripOnly(norm(raw.replace(/,/g, " zcommaz ")).replace(/ zcommaz (?=(?:extra|extras|no|nothing|side|sides|without|koi|combo|combos)\b)/g, " "));
+  if (onlyR.only) out.only = true;
+  const heatFree = onlyR.text
     .replace(/\b(?:(?:zyada|jyada|bahut|itna|thoda|kam|zara|bilkul)\s+)?(?:teekha|teekhi|tikha|tikhi|spicy|mirchi|mirch|spice|hot)\s+(?:(?:bilkul|zyada|bhi|wala|wali|vala|one|version)\s+)?(?:nahi|nahin|nai|mat|na|not)\b/g, " ")
     .replace(/ zcommaz /g, " , ");
-  const exc = exclusionSpans(heatFree);
+  // Negation scope first (parse.ts): a food word a negator covers, before or after the list, is an exclusion.
+  const ns = negationScope(heatFree);
+  for (const k of ns.excluded) if (!out.exclude.includes(k)) out.exclude.push(k);
+  const exc = exclusionSpans(ns.text);
   const ex = { spans: exc.spans.map((x) => x.replace(/\s*,\s*/g, " , ").replace(/\s+/g, " ").trim()), rest: exc.rest.replace(/ , /g, " ").replace(/,/g, " ") };
   for (const span of ex.spans) {
     const s = ` ${span} `;
@@ -331,6 +345,12 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   out.open = /\b(?:something|anything|kuch|koi)\b/.test(t);
 
   if (/\b(?:(?:the )?cheapest|lowest price\w*|least expensive|sabse sasta|sabse saste|sabse sasti|very cheap|super cheap|really cheap|bahut sasta|ekdum sasta)\b/.test(t) && !/^\s*(?:(?:ok|so|and|but|hmm)\s+)?(?:which|what|kaunsa|kaun sa|konsa)\b/.test(t)) out.cheapest = true;
+  // "Chicken or mutton, anything", "chicken ya fish kuch bhi": meat of any kind, a diet (non-veg), not one dish.
+  if (out.foods.length && out.foods.every((k) => k === "chicken" || k === "mutton" || k === "fish") && (out.foods.length >= 2 || /\b(?:anything|any|kuch bhi|koi bhi|whatever)\b/.test(t)) && !out.sub) {
+    out.foods = [];
+    out.diet = "non_veg";
+    out.open = true;
+  }
   const hasFilter = out.maxPaise !== undefined || out.minPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
   const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest || !!out.milder || !!out.prefer;
   const hasFood = out.foods.length > 0;
@@ -350,7 +370,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     return out;
   }
 
-  if (hasFood && CORRECT.test(t)) out.intent = "correct";
+  if (hasFood && (CORRECT.test(t) || (/!{2,}/.test(raw) && !!o.dish))) out.intent = "correct";
   else if (hasFood && SWITCH.test(t)) out.intent = "switch";
   else if (hasFood && REFINE.test(t) && o.dish) out.intent = "refine";
   else if (out.exclude.length && !hasFood && !out.cuisine && !hasTaste) out.intent = "exclude";
@@ -370,7 +390,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (out.cuisine) out.intent = "browse";
   else if (hasTaste && (out.open || o.view !== "dishes" || !o.dish)) out.intent = "browse";
   else if (hasFilter || hasTaste) out.intent = "filter";
-  else if (out.meal || BROAD.test(t)) out.intent = "broad";
+  else if (out.meal || BROAD.test(t) || broadAsk(t)) out.intent = "broad";
   else if (GREET.test(t)) out.intent = "greet";
   else if (CORRECT.test(t) && o.dish) out.intent = "correct";
   // "Something which is not having wheat or rice, can you suggest?": a no list with an open ask is a search under it

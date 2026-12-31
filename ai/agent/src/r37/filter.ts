@@ -108,7 +108,9 @@ export function subjectTest(r: Request37, o: { combos?: boolean } = {}): (d: Dis
   if (!r.phrase) return inner;
   return (d, tags) => inner(d, tags) || d.name.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim() === r.phrase;
 }
-function subjectTest0(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tags: string[]) => boolean {
+function subjectTest0(r: Request37, o0: { combos?: boolean } = {}): (d: Dish, tags: string[]) => boolean {
+  // The dish alone was asked for: never a combo, even to fill the screen.
+  const o = r.plain ? { ...o0, combos: false } : o0;
   const f = food(r.dish);
   const c = cuisine(r.category);
   const sub = subTest(r.sub, f);

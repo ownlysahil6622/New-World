@@ -4,7 +4,7 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
 import { categories, hardOk, kitchenIn, kitchens, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
-import { INGREDIENT_KEYS, food, labelOf, pluralOf } from "./foods.ts";
+import { INGREDIENT_KEYS, excludedBy, food, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
 import { lightLine } from "../light.ts";
@@ -868,6 +868,11 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       q.words = q.tag = undefined;
       // "Pay with GPay" is never a combo.
       if (m.intent !== "correct" && m.intent !== "refine") q.combo = /\bwith\b|\+|\bcombo\b|\bmeal\b|\bsaath\b/i.test(said.replace(/\b(?:and )?(?:pay|paying)\s+(?:with|by|via|through|using)\s+\w+/gi, " ")) || undefined;
+      // "Just dosa, no combo", "dosa akela": the dish alone, kept through "more" while the dish stays.
+      if (m.only) {
+        q.plain = true;
+        q.combo = undefined;
+      } else if (!sameDish) q.plain = undefined;
       q.sub = m.sub ?? (m.intent === "correct" && sameDish ? q.sub : undefined);
       // Qualifiers rank one dish ask; a new ask starts without them (set again below when words fall back).
       if (!(m.intent === "correct" && sameDish)) q.quals = undefined;
@@ -1090,6 +1095,19 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
     // The note says the heat; a filter lead calling them "milder" would contradict it.
     const drop = (t: string) => t.replace(/^(?:All|Keeping it) milder[^:]*:\s*/i, "").replace(/^(?:I'd start with|try)/, (w) => w[0]!.toUpperCase() + w.slice(1));
     reply = { ...reply, text: `${milderNote.text} ${drop(reply.text)}`, spoken: `${milderNote.spoken} ${drop(reply.spoken ?? reply.text)}` };
+  }
+  // Invariant (Steve, fresh2): a food the customer negated this turn is never on a card. Any such card is dropped;
+  // if none is left, the kinds of food again under the no-list.
+  if (m.exclude.length && reply.options?.length) {
+    const hit = (c: OptionCard) => c.dishes.some((x) => {
+      const d = ctx.tools.dish(x.dishId);
+      return !!d && !!excludedBy(d, [], m.exclude);
+    });
+    const keep = reply.options.filter((c) => !hit(c));
+    if (keep.length !== reply.options.length) {
+      if (!r.meal) r.meal = mealAt(o.now);
+      reply = keep.length ? { ...reply, options: keep, pick: keep.some((c) => c.optionId === reply.pick) ? reply.pick : keep[0]!.optionId } : categoriesReply(ctx, st, { hi });
+    }
   }
   // Never the same reply twice in a row: the next wording.
   if (reply.text === st.lastReply) {

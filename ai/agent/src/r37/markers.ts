@@ -12,7 +12,7 @@ const FILL = new Set(
     "option options dish dishes choice choices item items food foods hai hain he na yaar bhai kya kyaa dikhao dikhaiye dikha dikhana " +
     "batao bataiye bata bolo ok okay so and hmm haan han acha achha accha then now ji there is are these those them this that what " +
     "kuch kuchh koi lets let see to i we want like something anything else for of se ke ki ka mein me chahiye milega mil sakta sakti " +
-    "sakte karo kar also bhi ho yes yeah sure maybe more about around available nearby here sir maam"
+    "sakte karo kar also bhi ho yes yeah sure maybe more about around available nearby here sir maam load wale wala wali em u ur got now yo hmm categories category"
   ).split(" "),
 );
 
@@ -26,15 +26,17 @@ const OTHER_PHRASES = [
   "(?:not feeling|dont fancy|not into|dont like|dont want|none of|not)\\s+(?:these|those|this|them|that|any of these)",
   "(?:ye|yeh|yah|ye wale|yeh wale|ye sab|yeh sab|ye sabhi) (?:nahi|nahin|nai|nahi chahiye|pasand nahi|nahi jam rahe|nahi jam raha)",
   "what else",
+  "none of (?:these|those|them|that|this)",
+  "diff|diffrent|differnt",
   "(?:something|anything|kuch|koi) (?:else|different|alag|naya|new)",
   "different|alag|doosre|dusre|doosra|dusra",
 ];
 /** MORE: the next ones for the same request. */
 const MORE_PHRASES = [
-  "keep going|go on|carry on|keep (?:them )?coming|continue|aage badho|aur aage",
+  "keep going|go on|carry on|keep (?:them |em |em )?coming|continue|aage badho|aur aage|load more",
   "(?:a few|few|some|any|kuch|aur|thode|thoda|couple of|2|3|two|three|four|five|six) more",
   "(?:any|some|koi) others?",
-  "more|others|another|next|aage|aagey|aur|baaki|baki|bacha|bache",
+  "(?:the )?rest|more|others|another|next|aage|aagey|aur|baaki|baki|bacha|bache",
 ];
 const OTHER_RE = rx(OTHER_PHRASES);
 const MORE_RE = rx(MORE_PHRASES);
@@ -65,7 +67,10 @@ export const CORRECT_MARK = new RegExp(rx([
   "galat(?: hai| ho gaya| dish)?",
   "(?:bola|kaha|maanga|manga|mangi|mangaya|mangwaya|bataya) tha",
   "chahiye tha|chaiye tha",
-  "not (?:this|that) one",
+  "not (?:this|that)(?: one)?",
+  "abe|oye|dude",
+  "(?:bola|kaha|bataya) na",
+  "no no",
   "(?:ye|yeh) (?:nahi|nahin|nai)",
 ]).source);
 /** Correction words are never part of a dish name ("wrong burger", "ye nahi noodles"). */
@@ -95,7 +100,7 @@ export const EXCL_AFTER = [
 /** ONLY / NO SIDES: "bas kebab, extra nahi", "only fried rice, no extras", "just the noodles, nothing on the side". It
  *  means the plain dish, never an exclusion of it. */
 const NO_SIDES = rx([
-  "(?:extra|extras|side|sides|saath mein kuch|sath mein kuch|kuch aur|aur kuch|add on|add ons|addon|addons) (?:nahi|nahin|nai|mat|na|nako|not needed|nahi chahiye)",
+  "(?:extra|extras|side|sides|side wala|side wali|combo|combos|saath mein kuch|sath mein kuch|kuch aur|aur kuch|add on|add ons|addon|addons) (?:nahi|nahin|nai|mat|na|nako|not needed|nahi chahiye)",
   "nothing else",
   "(?:no|without|skip|nothing|zero) (?:extras?|sides?|add ?ons?|on the side|else on the side|with it|combos?)",
   "nothing (?:else )?on the side",
@@ -151,4 +156,11 @@ export function tasteOf(t: string): Taste {
   if (mild) return none ? { spice: "mild", noSpice: true } : { spice: "mild" };
   if (spicy) return { spice: "spicy" };
   return {};
+}
+
+/** BROAD: a question word with an eating word and no food ("what do i eat tonight", "khaane ka time ho gaya, kya loon"). */
+const ASK_WORD = /\b(?:what|whats|kya|suggest|ideas?)\b/;
+const EAT_WORD = /\b(?:eat|eating|have|order|khana|khaana|khaane|khane|khayein|khayen|khaun|loon|lun|lu|le lu|mangaun|mangwaun|mangaye|mangwayein|mangwa|mangao|mangwao|food|hungry|bhook|bhookh)\b/;
+export function broadAsk(t: string): boolean {
+  return ASK_WORD.test(t) && EAT_WORD.test(t);
 }
