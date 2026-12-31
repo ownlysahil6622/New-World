@@ -5,4 +5,4 @@
 :HL["/New-World/_next/static/media/cb4b92673aedbbad-s.p.0-95eo-012xnf.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/New-World/_next/static/media/cec8c5a80c39deb9-s.p.33v-0ifip0z2g.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"L-fL03-9HoC3lYDC7toko","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"hxJITms5ysiSTD2Pxe4UT","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
