@@ -132,6 +132,35 @@ function fitMeal(d: Dish, meal: Meal): number {
   return SIDE_COURSES.has(d.course) || d.course === "dessert" || d.course === "drink" ? 0 : meal === "snack" ? 1 : d.course === "starter" ? 1 : 2;
 }
 
+/** The Set A mood chips (r38, decision 0034; José's rules, docs/design/genie-r37-mood-sets.md). */
+export const SET_A_MOODS = new Set<string>(["hungry", "bite", "fresh", "comfort", "sweet", "surprise"]);
+const HUNGRY_KINDS = new Set(["thali", "biryani", "combo", "bowl", "curry", "dal", "rice", "fried_rice"]);
+const BITE_KINDS = new Set(["snack", "chaat", "roll", "momos", "sandwich", "vada", "idli", "dumpling", "kebab", "dry_fry", "manchurian", "hot_dog"]);
+const NOT_A_DISH = new Set(["dessert", "drink", "side", "bread"]);
+const PLAIN_RICE = /^(?:plain |steamed |boiled |white |brown |jeera |ghee )*rice$/i;
+
+/** José's exact rule for each Set A chip, on the menu's own fields (kind, course, tags, rating). */
+export function moodFits(mood: string | undefined, d: Dish): boolean {
+  const kind = d.kind ?? "";
+  switch (mood) {
+    case "hungry":
+      // Plain rice alone is never a meal (the rice kind still counts: curd rice, bisi bele bath).
+      return HUNGRY_KINDS.has(kind) && !["starter", "dessert", "drink", "side", "bread"].includes(d.course) && !d.tags.includes("light") && !PLAIN_RICE.test(d.name.replace(/\s*\([^)]*\)\s*$/, ""));
+    case "bite":
+      return (d.course === "starter" || BITE_KINDS.has(kind)) && !NOT_A_DISH.has(d.course);
+    case "fresh":
+      return (d.tags.includes("light") || kind === "salad" || kind === "soup") && !NOT_A_DISH.has(d.course);
+    case "comfort":
+      return d.tags.includes("comfort") && d.course !== "drink" && d.course !== "side" && d.course !== "bread";
+    case "sweet":
+      return d.course === "dessert";
+    case "surprise":
+      return (d.rating ?? 0) >= 4.5 && ["main", "rice", "combo", "starter"].includes(d.course);
+    default:
+      return true;
+  }
+}
+
 export function subjectTest(r: Request37, o: { combos?: boolean } = {}): (d: Dish, tags: string[]) => boolean {
   const inner = subjectTest0(r, o);
   // The dish named exactly is always the subject ("neer dosa with chicken curry" is "Neer Dosa with Chicken Curry").
@@ -172,6 +201,9 @@ function subjectTest0(r: Request37, o0: { combos?: boolean } = {}): (d: Dish, ta
       if (!isCuisine(d, tags, c)) return false;
       // A cuisine is its meal dishes: plain rice, breads and sides never stand in for a dish (Werner's mealFit).
       if (fitMeal(d, r.meal ?? "dinner") === 0 || d.kind === "rice") return false;
+    } else if (r.mood === "sweet" || r.mood === "hungry" || r.mood === "bite" || r.mood === "fresh") {
+      // A Set A chip alone: its own rule (below) decides, and the meal said (if any) still fits.
+      if (r.meal && r.diet !== "vrat" && r.mood !== "sweet" && fitMeal(d, r.meal) === 0) return false;
     } else {
       if (SIDE_COURSES.has(d.course)) return false;
       // Plain rice or a bread alone is never a meal unless it is named.
@@ -182,6 +214,7 @@ function subjectTest0(r: Request37, o0: { combos?: boolean } = {}): (d: Dish, ta
     // A mood narrows whatever is on the table ("not heavy" after Korean: light Korean dishes).
     if (r.mood === "light" && !isLight(d)) return false;
     if (r.mood === "comfort" && !d.tags.includes("comfort")) return false;
+    if (r.mood && SET_A_MOODS.has(r.mood) && (r.mood !== "surprise" || r.setA) && !moodFits(r.mood, d)) return false;
     if ((r.mood === "fibre" || r.mood === "fibre_fv") && !d.tags.includes("high_fibre")) return false;
     if (r.mood === "rice" && !((d.madeFrom ?? []).includes("rice") || (!(d.madeFrom ?? []).length && /\b(?:rice|biryani|pulao|chawal|khichdi|bisi bele|curd rice|meals)\b/i.test(d.name)))) return false;
     if (r.mood === "fibre_fv" && !(d.madeFrom ?? []).some((x) => x === "fruit" || x === "vegetable")) return false;
@@ -288,6 +321,9 @@ export function rank(r: Request37): (a: Cand, b: Cand) => number {
   const quick = r.mood === "quick";
   return (a, b) =>
     (r.cheapest ? a.total - b.total : 0) ||
+    // "Surprise me" (José's Set A rule): the most ordered this week first, among dishes rated 4.5 plus. A dish for one
+    // comes before a "for two" set or a large pizza: a surprise is never a ₹995 order for someone eating alone.
+    (r.mood === "surprise" && r.setA && !r.dish && !r.meal ? Number((a.d.serves ?? 1) > 1) - Number((b.d.serves ?? 1) > 1) || (b.d.ordersThisWeek ?? 0) - (a.d.ordersThisWeek ?? 0) : 0) ||
     // "Need something quick" with no dish named: the fastest first (spec example 4).
     (quick && !r.dish ? a.eta.maxMinutes - b.eta.maxMinutes : 0) ||
     b.fit - a.fit ||
@@ -301,6 +337,12 @@ export function rank(r: Request37): (a: Cand, b: Cand) => number {
 
 /** Every dish of the request, sorted into fits, near misses and (default floor only) fits below 4. */
 export function search(ctx: PlanContext, r: Request37, o: { skip?: Set<string> } = {}): Pool {
+  // "Surprise me" with nothing rated 4.5 plus left (one kitchen, a small menu, a tight no list): any good dish, as before.
+  if (r.mood === "surprise" && r.setA) {
+    const p0 = search0(ctx, r, o);
+    if (p0.fits.length || o.skip?.size) return p0;
+    r.setA = undefined;
+  }
   const p = search0(ctx, r, o);
   // "Veg biryani": the menu names those dishes that way, so the name says veg (Steve). When fewer than a screen of
   // named ones fit ("veg burger under 150"), every veg dish of the kind counts: the diet filter already holds.
