@@ -29,3 +29,40 @@ Date: 2026-12-30. Decided by Steve after Carmack's root-cause analysis. Sahil's 
 11. **Speech:** one place speaks; prices as "144 rupees"; never an empty reply.
 12. **The unused Claude (API key) path is left alone**, switched off; it is not part of the search path.
 13. **Opening choices unchanged** until Sahil picks (docs/design/genie-r37-mood-sets.md).
+
+## Rulings made during the round (Steve)
+- **Named kinds:** a dish named by kind ("seekh kebab", "paneer tikka", "plain dosa", "hakka noodles", "paneer butter masala")
+  is its own dish. Genie widens only when that kind runs out, and asks first.
+- **Kinds that count together:**
+  - A wrap counts as a roll.
+  - Ravioli and mac count as pasta.
+  - Fish Fry Meals counts as a thali, never for a veg customer.
+  - Excluding a kind excludes the menu's kind; tikkas count as kebabs.
+- **Picking a dish:**
+  - A bare yes or "order it" with 2 or more cards gets "which one?".
+  - Ordinals ("the first one") pick directly.
+  - "Order it" with category chips on screen asks which dish.
+- **Memory:** "Forget that" clears the request; "actually make it X" keeps the filters.
+- **Over budget:** a bill the customer knowingly accepts after Genie said it's over budget is allowed.
+- **Party size** carries through to the bill, with portions taken from the menu's "serves" value.
+- **No silent swap:** a new restriction that drops an open bill names the dish and the reason.
+
+## Kept
+- Not this, undo, ordinals, card questions, multi-item exact orders, add at confirm, quantity
+- Start fresh, keeping diet and allergies
+- Allergen lines on each card
+- "N more", capped at 6
+- Vrat as a diet
+- Reorder and "the usual"
+- A kitchen by name, and "from there"
+- Disliked ingredients
+- Sold-out wording
+- The no-rice and no-wheat lines
+
+## Cut
+- Multi-dish meal cards and group carts
+- Notes on the main card
+- Offers
+- Reviews
+
+Report: `docs/r37-report.md`.
