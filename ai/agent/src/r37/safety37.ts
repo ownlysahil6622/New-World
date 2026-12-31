@@ -5,6 +5,7 @@
 // - An allergy and a named dish together: "X has dairy, so I've left it out", or "check with the restaurant".
 import type { Allergen, Dish, OptionCard } from "@newworld/orders/types";
 import { readMessage } from "./understand.ts";
+import { food } from "./foods.ts";
 import { bannedAllergens, type ConversationState, type GuardedTools } from "../guard.ts";
 
 export type NoMade = "rice" | "wheat";
@@ -33,7 +34,8 @@ export function noListOf(raw: string): NoMade[] {
   for (const re of [NO_BEFORE, NO_AFTER]) {
     re.lastIndex = 0;
     for (const m of t.matchAll(re)) {
-      if (new RegExp(RICE).test(m[1]!)) out.add("rice");
+      // A rice dish ("fried rice nahi", "no jeera rice") is that dish ruled out, not every food made of rice.
+      if (new RegExp(RICE).test(m[1]!) && !/\b(?:fried|jeera|lemon|curd|tamarind|ghee|coconut|veg|egg|chicken|schezwan|szechuan|tomato|masala|kaju|mushroom|paneer)\s+rice\b/.test(t.slice(Math.max(0, (m.index ?? 0) - 12), (m.index ?? 0) + m[0].length))) out.add("rice");
       if (new RegExp(WHEAT).test(m[1]!)) out.add("wheat");
     }
   }
@@ -81,8 +83,15 @@ export function refusedIn(tools: GuardedTools, said: string): { name: string; id
     /^(?:no |nahi )?([a-z0-9 ]+?)\s+(?:nahi chahiye|mat dikhao|nahi|hata do|hatao)\b/.exec(t);
   if (!m) return undefined;
   // A no-list of kinds ("anything but paneer, burger or kebab") is never one dish ("Paneer Burger").
-  if (readMessage(said).exclude.length >= 2) return undefined;
-  const hit = namedDish37(tools, m[1]!.trim());
+  const read = readMessage(said);
+  if (read.exclude.length >= 2) return undefined;
+  // What was asked for is never what was refused: only the words after the last ask word count ("sirf paneer tikka
+  // chahiye, koi combo nahi" refuses combos, not the paneer tikka), and never the dish asked alone ("bas ek veg
+  // sandwich, saath me kuch nahi chahiye").
+  const span = m[1]!.split(/\b(?:chahiye|chaiye|want|bola|said|asked|dikhao|mangwa do|de do)\b/).pop()!.trim();
+  if (!span) return undefined;
+  const hit = namedDish37(tools, span);
+  if (hit && read.only && read.foods.some((k) => food(k)?.said.test(` ${hit.name.toLowerCase()} `))) return undefined;
   if (!hit) return undefined;
   return { name: hit.name, ids: hit.hits.map((d) => d.id) };
 }

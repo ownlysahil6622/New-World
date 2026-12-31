@@ -56,3 +56,76 @@ export const OLD_TEMPLATES: RegExp[] = [
 export function oldTemplate(text: string): RegExp | undefined {
   return OLD_TEMPLATES.find((re) => re.test(text));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Output invariants (Steve, fresh3): they hold whatever the parser understood, read from the raw words too.
+// ---------------------------------------------------------------------------------------------------------------
+
+const NEGATOR = /^(?:mat|nahi|nahin|nai|chhodo|chodo|hatao|hata|no|not|without|bina|except|skip|drop|nope|nako|exclude|minus)$/;
+const NEG_PAIR = [["rule", "out"], ["not", "in"], ["chhod", "do"], ["rehne", "do"]];
+const LIST_FILL = /^(?:ye|yeh|sab|sabhi|saare|sare|these|those|all|wagera|vagera|etc|aur|and|or|ya|dikhao|dikhana|ke|the)$/;
+const POSITIVE = /^(?:chahiye|chaiye|want|bola|said|asked|please|pls|dikhao|do|de|dena|order|mangwa|mangwao|mangao|i|but)$/;
+
+/**
+ * Food keys the raw words rule out: any food word within 4 words of a negator (before or after it), never across a
+ * comma or a word that asks for something ("chahiye", "want", "bola"). The parser may miss a wording; this does not.
+ * `keep` is the dish asked for, which a correction may name next to a negator ("I said paneer tikka, not ...").
+ */
+export function rawExcluded(raw: string, foodKeysIn: (span: string) => string[], keep: string[] = []): string[] {
+  const tok = raw.toLowerCase().replace(/[’']/g, "").replace(/,/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
+  const neg = tok.map((w, i) => NEGATOR.test(w) || NEG_PAIR.some(([a, b]) => w === a && tok[i + 1] === b));
+  const out = new Set<string>();
+  for (let i = 0; i < tok.length; i++) {
+    if (!neg[i]) continue;
+    // After the negator ("no pizza or pasta", "bina noodles").
+    const after: string[] = [];
+    for (let j = i + 1; j < tok.length && j <= i + 4; j++) {
+      if (tok[j] === ",") break;
+      if (POSITIVE.test(tok[j]!)) break;
+      after.push(tok[j]!);
+    }
+    // Before it ("chaat aur pizza chhodo", "biryani kebab rolls ye sab mat dikhao").
+    // Fillers ("ye sab", "these all", "wagera") don't count toward the four words.
+    const before: string[] = [];
+    for (let j = i - 1, n = 0; j >= 0 && n < 4; j--) {
+      if (tok[j] === ",") break;
+      if (POSITIVE.test(tok[j]!) || neg[j]) break;
+      before.unshift(tok[j]!);
+      if (!LIST_FILL.test(tok[j]!)) n++;
+    }
+    // "No no, rolls" and "nahi, X chahiye" are corrections, not a no-list: only words next to the negator count.
+    for (const k of [...foodKeysIn(` ${after.join(" ")} `), ...foodKeysIn(` ${before.join(" ")} `)]) if (!keep.includes(k)) out.add(k);
+  }
+  return [...out];
+}
+
+/** Every word said next to a negator (the same window as rawExcluded): never a word that ranks or names a dish. */
+export function negatedWords(raw: string): Set<string> {
+  const tok = raw.toLowerCase().replace(/[’']/g, "").replace(/[,.;!?]/g, " , ").replace(/[^a-z0-9, ]+/g, " ").split(/\s+/).filter(Boolean);
+  const neg = tok.map((w, i) => NEGATOR.test(w) || NEG_PAIR.some(([a, b]) => w === a && tok[i + 1] === b) || /^(?:jodna|jodo|nothing)$/.test(w));
+  const out = new Set<string>();
+  for (let i = 0; i < tok.length; i++) {
+    if (!neg[i]) continue;
+    out.add(tok[i]!);
+    for (let j = i + 1; j < tok.length && j <= i + 4 && tok[j] !== "," && !POSITIVE.test(tok[j]!); j++) out.add(tok[j]!);
+    for (let j = i - 1; j >= 0 && j >= i - 4 && tok[j] !== "," && !POSITIVE.test(tok[j]!) && !neg[j]; j--) out.add(tok[j]!);
+  }
+  return out;
+}
+
+const MEAT_RE = /\b(chicken|mutton|lamb|fish|prawns?|shrimps?|egg|eggs|anda|keema|kheema|beef|pork|meat|murgh|gosht|bacon|ham|sausage|pepperoni|tuna|salmon|crab|seafood)\b/;
+/** A meat, fish or egg word said for the dish (not ruled out: "chicken nahi", "no egg", "eggless"). */
+export function meatAsked(raw: string): string | undefined {
+  const t = ` ${raw.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ")} `;
+  const m = MEAT_RE.exec(t);
+  if (!m) return undefined;
+  const at = m.index;
+  const before = t.slice(Math.max(0, at - 12), at);
+  const after = t.slice(at + m[0].length, at + m[0].length + 14);
+  if (/\b(?:no|not|without|bina|non)\s*$/.test(before) || /^\s*(?:nahi|nahin|mat|free|less|not)\b/.test(after)) {
+    // Ruled out: look for another one further on.
+    const rest = raw.slice(raw.toLowerCase().indexOf(m[1]!) + m[1]!.length);
+    return rest.length < raw.length ? meatAsked(rest) : undefined;
+  }
+  return m[1] === "eggs" || m[1] === "anda" ? "egg" : m[1];
+}

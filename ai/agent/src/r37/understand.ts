@@ -40,6 +40,8 @@ export interface Read37 {
   noSpice?: boolean;
   /** "Show me other kinds", "inke alawa", "ye nahi, aur kya hai": different ones, never the same again. */
   otherKinds?: boolean;
+  /** A correction of a filter ("I said rated 4 or more", "maine 100 ke andar bola"): acknowledged. */
+  ack?: boolean;
   /** "Just X, no combo", "X akela", "only X, no extras": the dish alone. */
   only?: boolean;
   /** "Classic wala", "the plain one", "normal wala": the plain version of the dish. */
@@ -92,7 +94,7 @@ const ELSE = /^\s*(?:(?:no|nah|hmm|ok|okay|umm|na|actually|acha|achha|so)[,.\s]+
 const FASTER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|thoda|aur)\s+)*(?:faster|quicker|sooner|too slow|takes too long|jaldi wala|jaldi aane wala|kam time)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao|delivery))*\s*[.!]*\s*$/;
 const CHEAPER = /^\s*(?:(?:ok|okay|hmm|and|but|no|something|anything|a|any|kuch|koi|show me|show|give me|got|even|still|a bit|bit|thoda|aur)\s+)*(?:cheaper|less expensive|lower price|sasta|saste|sasti|thoda sasta|kam daam(?: ka| wala)?)(?:\s+(?:one|ones|options?|pick|dish|dishes|please|pls|wala|wali|hai|chahiye|dikhao))*\s*$/;
 const REFINE = /^\s*only\b|\b(?:make it|make that|change (?:it|that) to|switch (?:it )?to|actually|instead|rather)\b/;
-const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|khilao|khila do|feed me|what do you (?:have|suggest|recommend)|i want food|order food|surprise me|khayein|khayen|khaun|khaaun|khaye|mangwaun|mangaun|mangwayein|mangwayen)\b/;
+const BROAD = /\b(?:lunch|dinner|breakfast|dopahar|dopeher|dupahar|raat ka khana|nashta|snacks?|hungry|starving|bhook|bhukh|what should i (?:eat|have|order)|what can i (?:eat|have|order)|suggest something|recommend something|something to eat|kuch khana|kuch khila|khilao|khila do|feed me|what do you (?:have|suggest|recommend)|i want food|i need food|need food|need some food|want some food|some food|food please|food pls|order food|surprise me|khayein|khayen|khaun|khaaun|khaye|mangwaun|mangaun|mangwayein|mangwayen)\b/;
 const GREET = /^\s*(?:hi+|hello+|hey+|hii+|namaste|good (?:morning|afternoon|evening)|yo|hola)(?:\s+(?:there|genie|ji))?\s*[!.]*\s*$/;
 const SELECT_WORD = /\b(?:first|second|third|fourth|fifth|sixth|last|1st|2nd|3rd|4th|5th|6th|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri)\b/;
 const ORDINAL: Array<[RegExp, number]> = [
@@ -351,6 +353,12 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     out.diet = "non_veg";
     out.open = true;
   }
+  // "Momos only, soup coke kuch mat jodna", "just biryani, no raita": with the dish alone asked, the first food is the
+  // dish and any other food said is a side ruled out.
+  if (out.only && out.foods.length > 1) {
+    for (const k of out.foods.slice(1)) if (!out.exclude.includes(k)) out.exclude.push(k);
+    out.foods = out.foods.slice(0, 1);
+  }
   const hasFilter = out.maxPaise !== undefined || out.minPaise !== undefined || out.minRating !== undefined || out.maxMinutes !== undefined || !!out.anyRating || out.clear.length > 0;
   const hasTaste = !!out.diet || !!out.spice || !!out.mood || !!out.cheapest || !!out.milder || !!out.prefer;
   const hasFood = out.foods.length > 0;
@@ -370,7 +378,8 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     return out;
   }
 
-  if (hasFood && (CORRECT.test(t) || (/!{2,}/.test(raw) && !!o.dish))) out.intent = "correct";
+  // A correction: a correction cue with a dish, or "X, not Y" / "X chahiye, Y nahi" with a dish already asked.
+  if (hasFood && (CORRECT.test(t) || (/!{2,}/.test(raw) && !!o.dish) || (!!o.dish && out.exclude.length > 0 && o.view === "dishes" && out.foods.some((k) => !INGREDIENT_KEYS.has(k))))) out.intent = "correct";
   else if (hasFood && SWITCH.test(t)) out.intent = "switch";
   else if (hasFood && REFINE.test(t) && o.dish) out.intent = "refine";
   else if (out.exclude.length && !hasFood && !out.cuisine && !hasTaste) out.intent = "exclude";
@@ -388,6 +397,9 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
   else if (FASTER.test(t) && !hasFood && !hasFilter && o.view === "dishes") out.intent = "faster";
   else if (hasFood) out.intent = "find";
   else if (out.cuisine) out.intent = "browse";
+  // "Something to eat, quick", "kuch bhi chalega bas jaldi": a broad ask, the kinds first (Steve).
+  // An arrival asked for ("jaldi aana chahiye", "deliver fast") is a delivery-time ask: the fastest dishes, not kinds.
+  else if (out.mood === "quick" && !out.diet && !out.spice && !hasFilter && o.view !== "dishes" && !/\b(?:aana|aaye|aa jaye|aajaye|pahunch\w*|deliver\w*|arrive\w*|reach\w*)\b/.test(t) && (out.meal || BROAD.test(t) || broadAsk(t) || /\b(?:kuch bhi|kuchh bhi|anything|eat|food|khana|khaana|chalega)\b/.test(t))) out.intent = "broad";
   else if (hasTaste && (out.open || o.view !== "dishes" || !o.dish)) out.intent = "browse";
   else if (hasFilter || hasTaste) out.intent = "filter";
   else if (out.meal || BROAD.test(t) || broadAsk(t)) out.intent = "broad";
@@ -399,6 +411,7 @@ export function readMessage(raw: string, o: { onScreen: number; view: string; di
     out.intent = "browse";
     out.open = true;
   } else out.intent = "unclear";
+  if ((out.intent === "filter" || out.intent === "correct") && CORRECT.test(t)) out.ack = true;
   void noFood;
   return out;
 }

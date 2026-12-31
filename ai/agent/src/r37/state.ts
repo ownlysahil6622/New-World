@@ -60,6 +60,8 @@ export interface State37 {
   req: Request37;
   /** A diet the profile does not allow was asked ("non-veg" from a veg profile): the turn asked, and what is allowed. */
   dietAsk?: { turn: number; diet: "veg" | "egg" };
+  /** A meat dish asked from a veg profile: no veg card of it until the customer says yes (Steve, fresh3). */
+  vegBlock?: { dish: string; meat: string };
   /** The two cards said aloud on the last dish turn (a bare yes asks "which one" with these). */
   aloud?: string[];
   view: View;

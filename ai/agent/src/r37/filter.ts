@@ -75,6 +75,9 @@ export function kitchens(ctx: PlanContext): KitchenFacts[] {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** "masala dosa": the words right before the dish word in the dish's name. */
+/** Dishes of their own: a name with one of these is that dish, whatever it is made with. */
+const DISH_NOUNS = ["pizza", "burger", "sandwich", "roll", "biryani", "salad", "noodles", "momos", "pasta", "dosa", "fried_rice", "idli", "uttapam", "soup", "thali", "hot_dog", "cake", "shake", "waffle"];
+
 export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Dish) => boolean) | undefined {
   if (!sub?.length) return undefined;
   // A style word that is a dish of its own ("hakka", "margherita"): anywhere in the name.
@@ -88,6 +91,14 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
   // "masala dosa" is that dish (adjacent words); "veg biryani", "paneer roll", "mini meals" allow words between.
   const gap = sub.length === 1 && sub[0] === "masala" ? "\\s+" : "\\b[^+]*\\b";
   const re = dishWord ? new RegExp(`\\b${words}${gap}(?:${dishWord})`, "i") : new RegExp(`\\b${words}\\b`, "i");
+  // An ingredient names the dish first ("Paneer Tikka", "Chicken Seekh Kebab"): the word may follow it too.
+  if (sub.length === 1 && f?.ing && dishWord) {
+    const after = new RegExp(`\\b(?:${dishWord})\\s+(?:[a-z]+\\s+)?${words}\\b`, "i");
+    // "Paneer tikka" is the tikka, not a pizza, salad, biryani or burger made with it.
+    const other = DISH_NOUNS.filter((k) => k !== f.key).map((k) => food(k)?.name?.source).filter(Boolean).join("|");
+    const otherRe = new RegExp(`\\b(?:${other}|slices?|tacos?|crepes?|chawal|rice|wraps?|frankies?|parathas?|kulchas?|naans?|baos?|quesadillas?|burritos?|subs?|pav|bhurji|samosas?|toasties?|toast|curry|masala|makhani|gravy)\\b`, "i");
+    return (d) => (re.test(d.name) || after.test(d.name.replace(/\([^)]*\)/g, " "))) && !otherRe.test(d.name.replace(/\([^)]*\)/g, " "));
+  }
   if (sub.length === 1) return (d) => re.test(d.name);
   // Two or more words: every word before the dish word, in any order ("andhra paneer biryani" is "Andhra Paneer
   // Biryani" whichever order the words were read in).
@@ -231,6 +242,8 @@ function fitOf(r: Request37, d: Dish): number {
   // Each qualifier said that the dish name or description carries: +1, a synonym counts (Steve, R3-2). It only lifts
   // the score; it never sets the dish ("the plain one" after masala dosa stays masala dosa).
   for (const w of new Set([...(r.quals ?? []), ...(r.sub ?? [])])) {
+    // A diet word is the diet filter, already met by every card: it never lifts one veg dish over another.
+    if (r.diet && /^(?:veg|vegetarian|vegan|jain|eggetarian|nonveg)$/.test(w)) continue;
     const re = QUAL_SYN[w] ?? new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
     if (re.test(`${d.name} ${d.description ?? ""}`)) fit += 1;
   }

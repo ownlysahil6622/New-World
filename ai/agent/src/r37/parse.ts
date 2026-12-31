@@ -20,7 +20,7 @@ const VOCAB_SET = new Set(VOCAB);
 /** Words that are never typos of a food ("price" is not "rice", "dish" is not "fish", "nice" is not "rice"). */
 const COMMON = new Set(
   (
-    "zcommaz mom moms mum mummy mama papa dad dads bro sis wife kids momma sasta saste sasti sastaa rasta raste nasta nashta masala masale khana khaana khane khaane batao bata dikhao dikha thoda thodi zyada jyada accha acha achha bhai yaar wahi vahi bilkul kabhi sabhi abhi pasand mangao mangwao mangwa milega chahiye chaiye karo kardo tonite tonight price prices nice dish dishes wish role rise ride race rest best test text this that than then them they these those " +
+    "zcommaz salan raita coke pepsi chaas lassi fries papad pickle achar mom moms mum mummy mama papa dad dads bro sis wife kids momma sasta saste sasti sastaa rasta raste nasta nashta masala masale khana khaana khane khaane batao bata dikhao dikha thoda thodi zyada jyada accha acha achha bhai yaar wahi vahi bilkul kabhi sabhi abhi pasand mangao mangwao mangwa milega chahiye chaiye karo kardo tonite tonight price prices nice dish dishes wish role rise ride race rest best test text this that than then them they these those " +
     "time tine tone done dose dosh pure sure more mode mood food good wood rule rules role roles load lead read real deal " +
     "dial veil vale wale wala wali wali sale side tide pass past paste pasty taste tasty party pizzeria bowl boll ball bill " +
     "will well wall till tall tell sell call curl cure core care dare date data dada daal dhal paani pani roti puri rota " +
@@ -120,12 +120,12 @@ const POST: string[][] = [
   ["nahi", "chahiye"], ["nahin", "chahiye"], ["mat", "dikhana"], ["mat", "dikhao"], ["mat", "bhejo"], ["mat", "lao"],
   ["hata", "do"], ["hata", "dena"], ["hata", "dijiye"], ["hatao"], ["hata"], ["ke", "alawa"], ["ke", "alava"], ["ke", "siwa"],
   ["ke", "siva"], ["ke", "ilawa"], ["ke", "bina"], ["ko", "chhodke"], ["ko", "chhod", "ke"], ["chhod", "ke"], ["chhodke"],
-  ["chhod", "do"], ["nahi", "khana"], ["nahi"], ["nahin"], ["mat"], ["nako"], ["is", "out"], ["are", "out"],
+  ["chhod", "do"], ["chhodo"], ["chodo"], ["chhoddo"], ["rehne", "do"], ["rehne", "dena"], ["hatao"], ["hata", "do"], ["nahi", "khana"], ["nahi"], ["nahin"], ["mat"], ["nako"], ["is", "out"], ["are", "out"],
   ["not", "for", "me"], ["nope"],
 ];
 const SEP = new Set([",", "n", "and", "or", "ya", "aur", "nor", "&", "plus", "or", "na"]);
 const CONJ = new Set(["n", "and", "or", "ya", "aur", "nor", "&"]);
-const LIST_FILL = new Set(["the", "a", "an", "any", "some", "koi", "no", "not", "bhi", "those", "these", "all", "of", "ye", "yeh", "wala", "wali", "wale", "type", "kind"]);
+const LIST_FILL = new Set(["the", "a", "an", "any", "some", "koi", "no", "not", "bhi", "those", "these", "all", "of", "ye", "yeh", "wala", "wali", "wale", "type", "kind", "sab", "sabhi", "saare", "sare", "items", "dishes", "wagera", "vagera", "etc", "please", "pls"]);
 
 function at(tok: string[], i: number, seq: string[]): boolean {
   for (let k = 0; k < seq.length; k++) if (tok[i + k] !== seq[k]) return false;
@@ -258,6 +258,9 @@ const PRICE_CUE = new Set(["rs", "inr", "rupees", "rupaye", "rupay", "bucks", "b
 const RATING_CUE = new Set(["star", "stars", "rated", "rating", "ratings", "up", "upar", "plus", "above", "atleast", "least", "minimum", "min_rating"]);
 const TIME_CUE = new Set(["min", "mins", "minute", "minutes", "deliver", "delivery", "delivered", "pahuche", "pahunche", "pahunch", "arrive", "arrives", "eta", "ghante"]);
 
+const PRICE_ANY = /\b(?:cheaper|cheap|sasta|saste|sasti|budget|price|rs|rupees|under|tak|max|kam)\b/;
+const TIME_ANY = /\b(?:min|mins|minute|minutes|deliver|delivery|eta)\b/;
+
 export interface Slots { maxPaise?: number; minRating?: number; maxMinutes?: number }
 
 /** Numbers by their unit and cue words, clause by clause ("40 min delivery, 4 stars up, budget 320 tops"). */
@@ -280,6 +283,9 @@ export function slotsOf(t: string): Slots {
       else if (n <= 5 && w.some((x) => RATING_CUE.has(x))) kind = "rating";
       else if (w.some((x) => TIME_CUE.has(x)) && !w.some((x) => /^(?:rs|rupees|budget|tops|tak|sasta|cheaper|kam|less|under|below|max|price)$/.test(x)) && n <= 120) kind = "time";
       else if (n >= 20 && w.some((x) => PRICE_CUE.has(x))) kind = "price";
+      else if (n >= 20 && after1 && /^(?:me|mein|main|mai)$/.test(after1) && !tok.some((x) => TIME_CUE.has(x))) kind = "price";
+      // A bare number in its own clause ("even cheaper then, 70"): a price when the message says price anywhere.
+      else if (n >= 20 && tok.length <= 2 && PRICE_ANY.test(t) && !TIME_ANY.test(t)) kind = "price";
       if (kind === "time" && out.maxMinutes === undefined) out.maxMinutes = n;
       else if (kind === "rating" && out.minRating === undefined && n >= 1 && n <= 5) out.minRating = n;
       else if (kind === "price" && out.maxPaise === undefined && n >= 20) out.maxPaise = n * 100;

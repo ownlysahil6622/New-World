@@ -4,13 +4,15 @@
 import type { AgentReply, OptionCard } from "@newworld/orders/types";
 import type { PlanContext } from "../rules.ts";
 import { categories, hardOk, kitchenIn, kitchens, qualsMet, rank, search, subjectTest, type Cand, type Category, type Miss } from "./filter.ts";
-import { INGREDIENT_KEYS, excludedBy, food, labelOf, pluralOf } from "./foods.ts";
+import { FOODS, INGREDIENT_KEYS, excludedBy, food, isFood, labelOf, pluralOf } from "./foods.ts";
 import { filterLead, reasonsFor, sayCategories, sayDishes, sayNoMatch, sayUnclear, type Line } from "./reply.ts";
 import { emptyRequest, state37, type Meal, type Request37, type State37 } from "./state.ts";
 import { lightLine } from "../light.ts";
 import { isAffirm, vetoYes } from "../state.ts";
 import { contentWords, dishPhrase, norm, PLAIN, readMessage, soundsGarbled, type Read37 } from "./understand.ts";
-import { breaks, type Break } from "./verify.ts";
+import { breaks, meatAsked, negatedWords, rawExcluded, type Break } from "./verify.ts";
+import { CORRECT_MARK, stripOnly } from "./markers.ts";
+import { negationScope } from "./parse.ts";
 import { exactCards, exactItems } from "./exact.ts";
 import { namedDish37, noListAll, noListOf, safe37 } from "./safety37.ts";
 import { chainIn } from "../ask20.ts";
@@ -223,7 +225,7 @@ function vegProfileMeat(ctx: PlanContext, key: string): boolean {
 }
 
 /** Words that are never a dish name (fillers, meals, taste and filter words), for the honest no-match line. */
-const STOP37 = new Set("want would like please something some have give show find order need with without from near under below rupees rated rating minutes mins spicy mild veg vegetarian chahiye mujhe dikhao kuch bhi wala wali chalega dinner lunch breakfast snack tonight today good best nice quick fast cheap cheaper cheapest just only also more other another instead actually maybe really very hello thanks thank there that this these those what which where who whose makes make serves sells place places restaurant restaurants kitchen kitchens your mine plus less than about around".split(" "));
+const STOP37 = new Set("mangwa mangwao mangwana mangao manga dila dilao bhej bhejo want would like please something some have give show find order need with without from near under below rupees rated rating minutes mins spicy mild veg vegetarian chahiye mujhe dikhao kuch bhi wala wali chalega dinner lunch breakfast snack tonight today good best nice quick fast cheap cheaper cheapest just only also more other another instead actually maybe really very hello thanks thank there that this these those what which where who whose makes make serves sells place places restaurant restaurants kitchen kitchens your mine plus less than about around".split(" "));
 
 function dishesReply(ctx: PlanContext, st: State37, o: { hi: boolean; lead?: Line; more?: boolean; correcting?: boolean; lead2?: string; n?: number }): AgentReply {
   const r = st.req;
@@ -696,30 +698,36 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
   // A meat dish from a veg, Jain or vegan profile ("chicken biryani"): said plainly with one question, never veg
   // biryanis swapped in silently. A yes shows the veg ones of that dish.
   const strictVeg = prof.diet === "veg" || (prof as { vegan?: boolean }).vegan || (prof as { jain?: boolean }).jain;
-  const meatWord = strictVeg && m.foods[0] && food(m.foods[0]) && ["find", "refine", "switch", "correct"].includes(m.intent) ? m.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(w)) : undefined;
+  const meatWord = strictVeg && m.foods[0] && food(m.foods[0]) && !INGREDIENT_KEYS.has(m.foods[0]) && ["find", "refine", "switch", "correct"].includes(m.intent) ? (m.sub?.find((w) => /^(?:chicken|mutton|lamb|fish|prawns?|egg|keema|beef|pork|meat)$/.test(w)) ?? meatAsked(said)) : undefined;
   if (meatWord) {
     const key = m.foods[0]!;
     const keep = st.req;
-    st.req = { exclude: keep.exclude, ...(keep.meal ? { meal: keep.meal } : {}), dish: key };
+    // A new dish clears the filters; the same dish said again ("maine egg roll bola") keeps them.
+    const same = keep.dish === key;
+    st.req = { exclude: keep.exclude, ...(keep.meal ? { meal: keep.meal } : {}), ...(same ? { maxPaise: keep.maxPaise, minRating: keep.minRating, maxMinutes: keep.maxMinutes } : {}), dish: key };
     applyFilters(st.req, { ...m, diet: undefined });
     st.dietAsk = { turn: st.turn, diet: "veg" };
+    st.vegBlock = { dish: key, meat: meatWord };
     st.view = "dishes";
     st.screen = [];
     st.offer = undefined;
     pendingNote = undefined;
     const many = pluralOf(key);
     const text = hi
-      ? `Aap veg pe set hain, isliye ${meatWord} ${many} nahi. Veg ${many} dikhaun?`
-      : `You're set to veg, so no ${meatWord} ${many}. Want veg ${many} instead?`;
+      ? `${vegHead(st.req, hi, m.ack || CORRECT_MARK.test(norm(said)))}veg pe set hain, isliye ${meatWord} ${many} jaisa non-veg nahi dikha sakti. Veg ${many} dikhaun?`
+      : `${vegHead(st.req, hi, m.ack || CORRECT_MARK.test(norm(said)))}set to veg, so I can't show non-veg like ${meatWord} ${many}. Want veg ${many} instead?`;
     st.lastReply = text;
-    return { reply: { text, spoken: text, suggestions: [hi ? "Haan" : "Yes", "Something else"] }, intent: "diet_ask" };
+    return { reply: { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: [hi ? "Haan" : "Yes", "Something else"] }, intent: "diet_ask" };
   }
   // A yes to Genie's own offer runs it: "haan", "yes please", "haan, egg wale dikhao", "ok show veg ones".
   const yesToDiet = (raw: string, diet: "veg" | "egg") =>
     !vetoYes(raw) && (isAffirm(raw) || (/^\s*(?:haan|han|ha|yes|yeah|ok|okay|sure|theek hai|chalo|ji)\b/i.test(raw) && !/\b(?:nahi|no|not|mat)\b/i.test(raw)) || new RegExp(`^\\s*(?:${diet === "egg" ? "egg|anda|ande" : "veg|vegetarian"})\\s+(?:wale|wala|wali|ones?|dishes|please|dikhao|chalega|theek hai)\\b`, "i").test(raw));
-  if (st.dietAsk && st.dietAsk.turn === st.turn - 1 && yesToDiet(said, st.dietAsk.diet)) {
+  // A yes that changes a filter or names a dish ("ok fine make it under 80") is that change, not a yes to the offer.
+  const plainYes = m.maxPaise === undefined && m.minRating === undefined && m.maxMinutes === undefined && !m.foods.length;
+  if (st.dietAsk && st.dietAsk.turn === st.turn - 1 && plainYes && yesToDiet(said, st.dietAsk.diet)) {
     st.req.diet = st.dietAsk.diet === "egg" ? "egg" : "veg";
     st.dietAsk = undefined;
+    st.vegBlock = undefined;
     const reply = dishesReply(ctx, st, { hi, lead: filterLead(st.req, hi), lead2: filterLead(st.req, hi)?.text });
     st.lastReply = reply.text;
     return { reply, intent: "find" };
@@ -879,8 +887,27 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       // Every other word said with the dish ranks ("dal makhani with rice": the Dal Makhani Rice Box first).
       if (m.intent === "find" && !q.quals) {
         const dishW = new Set((food(key)?.en ?? key).toLowerCase().split(/\s+/).flatMap((w) => [w, w.replace(/s$/, ""), `${w}s`]));
-        const qs = contentWords(norm(said)).filter((w) => w.length > 2 && !dishW.has(w) && !PLAIN.has(w) && !STOP37.has(w) && !/^\d+$/.test(w));
+        // Words ruled out ("no gravy", "soup coke kuch mat jodna", "no raita") and diet words never rank a dish up.
+        const negW = negatedWords(norm(said));
+        const kept = stripOnly(negationScope(norm(said)).text).text;
+        const qs = contentWords(kept).filter((w) => w.length > 2 && !dishW.has(w) && !PLAIN.has(w) && !STOP37.has(w) && !/^\d+$/.test(w) && !/^(?:veg|vegetarian|vegan|jain|nonveg|eggetarian)$/.test(w) && !negW.has(w));
         if (qs.length) q.quals = [...new Set(qs)];
+        // A style word said anywhere with the dish binds to it ("ek pizza mangwana hai margherita", "noodles, hakka
+        // wale"): when it names dishes of this kind on the menu, it is the kind asked for. A synonym of the dish
+        // itself ("kathi" for a roll) is not.
+        const fk = food(key);
+        if (!q.sub && q.quals && fk) {
+          const base = search(ctx, q).fits.length;
+          const generic = new RegExp(`^(?:${(fk.en ?? fk.key).replace(/_/g, " ")}|${fk.plural ?? "-"})s?$`);
+          // A word that is half of a phrase said ("white sauce") binds only as that phrase: never "sauce" alone.
+          const toks = norm(said).replace(/[^a-z ]+/g, " ").split(/\s+/);
+          const inPhrase = (w: string) => {
+            const i = toks.indexOf(w);
+            return [toks[i - 1], toks[i + 1]].some((x) => !!x && q.quals!.includes(x));
+          };
+          const bind = q.quals.find((w) => !generic.test(w) && /^[a-z]{4,}$/.test(w) && !inPhrase(w) && ((n) => n > 0 && n < base)(search(ctx, { ...q, sub: [w] }).fits.length));
+          if (bind) q.sub = [bind];
+        }
       }
       q.phrase = m.intent === "correct" && sameDish ? q.phrase : dishPhrase(said);
       // A dish named by its exact menu name ("neer dosa with chicken curry, no dairy"): that name ranks first when it fits.
@@ -892,7 +919,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       // never when it is just them ("chicken momos": the best rated of those first).
       if (q.phrase) {
         const f = food(key);
-        const covered = (w: string) => (m.sub ?? []).includes(w) || (!!f && (f.said.test(w) || (!!f.name && f.name.test(w))));
+        const covered = (w: string) => (q.sub ?? m.sub ?? []).includes(w) || (!!f && (f.said.test(w) || (!!f.name && f.name.test(w))));
         if (q.phrase.split(" ").every(covered)) q.phrase = undefined;
       }
       // Words before the dish that name no dish on the menu ("arre thali", "rehne do, pizza") are not a kind of it.
@@ -925,7 +952,8 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       // line, never a silent swap to the nearest name ("Dry Fruit").
       if (!pendingNote && m.intent === "find") {
         const dishWords = new Set((food(key)?.en ?? key).toLowerCase().split(/\s+/).flatMap((w) => [w, w.replace(/s$/, ""), `${w}s`]));
-        const unknown = norm(said).replace(/[^a-z ]+/g, " ").split(/\s+/).filter((w) => w.length > 3 && !dishWords.has(w) && !(q.quals ?? []).includes(w) && !STOP37.has(w) && !PLAIN.has(w) && !/^(?:doesn|don|didn|isn|wasn|won|can|couldn|wouldn|shouldn)$/.test(w) && !(q.sub ?? []).includes(w) && !ctx.tools.lookupDish(w, { openNow: false, limit: 1 }).length);
+        const negU = negatedWords(norm(said));
+        const unknown = stripOnly(norm(said)).text.replace(/[^a-z ]+/g, " ").split(/\s+/).filter((w) => w.length > 3 && !negU.has(w) && !dishWords.has(w) && !(q.quals ?? []).includes(w) && !STOP37.has(w) && !PLAIN.has(w) && !/^(?:doesn|don|didn|isn|wasn|won|can|couldn|wouldn|shouldn)$/.test(w) && !(q.sub ?? []).includes(w) && !ctx.tools.lookupDish(w, { openNow: false, limit: 1 }).length);
         if (unknown.length) {
           const asked = [...unknown, ...(q.sub ?? []), (food(key)?.en ?? key).toLowerCase()].join(" ");
           pendingNote = hi ? `${asked} paas mein nahi hai; sabse milte-julte ${pluralOf(key)} yeh hain` : `There's no ${asked} near you, so here are the closest ${pluralOf(key)}`;
@@ -1109,6 +1137,7 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       reply = keep.length ? { ...reply, options: keep, pick: keep.some((c) => c.optionId === reply.pick) ? reply.pick : keep[0]!.optionId } : categoriesReply(ctx, st, { hi });
     }
   }
+  reply = outputInvariants(ctx, st, said, m, reply, { hi, now: o.now });
   // Never the same reply twice in a row: the next wording.
   if (reply.text === st.lastReply) {
     st.turn++;
@@ -1192,3 +1221,74 @@ function turn37Words(st: State37, reply: AgentReply): AgentReply {
 }
 
 export { emptyRequest, rank };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Output invariants (Steve, fresh3): checked on every r37 reply, whatever the parser understood. A broken one rebuilds
+// the reply.
+// ---------------------------------------------------------------------------------------------------------------
+const ACK_WORDS = /\b(?:sorry|my mistake|my bad|got it|of course|maaf|galti|haan)\b/i;
+const keysIn = (s: string) => FOODS.filter((f) => f.said.test(s)).map((f) => f.key);
+function outputInvariants(ctx: PlanContext, st: State37, said: string, m: Read37, reply0: AgentReply, o: { hi: boolean; now: Date }): AgentReply {
+  let reply = reply0;
+  const r = st.req;
+  const hi = o.hi;
+  const dishOf = (c: OptionCard) => ctx.tools.dish(c.dishes[0]?.dishId ?? "");
+  // 1. Excluded words: a food word next to a negator in the raw message is ruled out for this request too.
+  const raw = rawExcluded(norm(said.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "), keysIn, [r.dish ?? "", ...m.foods].filter(Boolean));
+  for (const k of raw) if (!r.exclude.includes(k)) r.exclude.push(k);
+  if (r.exclude.length && reply.options?.length) {
+    const keep = reply.options.filter((c) => !c.dishes.some((x) => {
+      const d = ctx.tools.dish(x.dishId);
+      return !!d && !!excludedBy(d, (ctx.tools.restaurant(c.restaurant.id)?.cuisines ?? []).map((t) => t.toLowerCase()), r.exclude);
+    }));
+    if (keep.length !== reply.options.length) {
+      if (!r.meal) r.meal = mealAt(o.now);
+      reply = keep.length ? { ...reply, options: keep, pick: keep.some((c) => c.optionId === reply.pick) ? reply.pick : keep[0]!.optionId } : r.dish || r.category || r.diet || r.spice || r.mood ? dishesReply(ctx, st, { hi }) : categoriesReply(ctx, st, { hi });
+    }
+  }
+  // 2. Veg profile: a meat dish asked stays asked; no veg card until the customer says yes to the veg ones.
+  if (st.vegBlock && (r.dish !== st.vegBlock.dish || st.req.diet === "veg")) st.vegBlock = undefined;
+  if (st.vegBlock && reply.options?.length) {
+    const many = pluralOf(st.vegBlock.dish);
+    // The filters said are heard back (Steve: confirm active filters), then the one question.
+    const text = hi
+      ? `${vegHead(r, hi, !!m.ack || CORRECT_MARK.test(norm(said)))}veg pe set hain, toh ${st.vegBlock.meat} ${many} jaisa non-veg nahi dikha sakti. Veg ${many} dikhaun?`
+      : `${vegHead(r, hi, !!m.ack || CORRECT_MARK.test(norm(said)))}set to veg, so I can't show non-veg like ${st.vegBlock.meat} ${many}. Want veg ${many} instead?`;
+    st.dietAsk = { turn: st.turn, diet: "veg" };
+    st.screen = [];
+    st.offer = undefined;
+    reply = { text, spoken: text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), suggestions: [hi ? "Haan" : "Yes", "Something else"] };
+  }
+  // 3. Never swap silently: with a dish asked, a card of another dish only beside a plain "closest" line.
+  const f = food(r.dish);
+  if (f && f.kinds && reply.options?.length && !/\b(?:closest|nearest|milte-julte|sabse kareeb|no [a-z ]+ fits?|isn't|aren't|nahi mil)\b/i.test(reply.text)) {
+    const keep = reply.options.filter((c) => {
+      const d = dishOf(c);
+      // A menu set with the dish in its name ("... with Veg Fried Rice Combo") is the dish too, unless "just X" was said.
+      return !d || isFood(d, f) || (!r.plain && !!f.name && f.name.test(d.name));
+    });
+    if (keep.length && keep.length !== reply.options.length) reply = { ...reply, options: keep, pick: keep.some((c) => c.optionId === reply.pick) ? reply.pick : keep[0]!.optionId };
+  }
+  // 4. The dish alone ("just X", "koi combo nahi") never ends in no cards while that dish is on the menu.
+  if (r.plain && r.dish && !reply.options?.length && !st.vegBlock && (r.sub?.length || r.words?.length || r.phrase)) {
+    const keepSub = { sub: r.sub, words: r.words, phrase: r.phrase };
+    r.sub = r.words = r.phrase = undefined;
+    const again = dishesReply(ctx, st, { hi });
+    if (again.options?.length) reply = again;
+    else Object.assign(r, keepSub);
+  }
+  // 5. A correction of a filter is acknowledged.
+  if (m.ack && !ACK_WORDS.test(reply.text)) {
+    const lead = hi ? "Maaf kijiye, galti meri." : "Sorry, my mistake.";
+    reply = { ...reply, text: `${lead} ${reply.text}`, spoken: `${lead} ${reply.spoken ?? reply.text}` };
+  }
+  return reply;
+}
+
+/** One sentence before the veg question: the sorry, the filters heard back, then "you're" (Steve: short, one question). */
+function vegHead(r: Request37, hi: boolean, sorry: boolean): string {
+  const lead = filterLead(r, hi)?.text;
+  const low1 = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+  if (hi) return `${sorry ? "Maaf kijiye, " : ""}${lead ? `${sorry ? low1(lead) : lead}, noted, par aap ` : sorry ? "aap " : "Aap "}`;
+  return `${sorry ? "Sorry, " : ""}${lead ? `${sorry ? low1(lead) : lead}, noted, but you're ` : sorry ? "you're " : "You're "}`;
+}

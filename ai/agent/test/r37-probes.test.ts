@@ -24,7 +24,7 @@ const names = (r: AgentReply) => (r.options ?? []).map((o) => o.dishes[0]!.name)
 test("A: a veg profile asking 'chicken biryani' is told plainly, with one question and no swapped cards; yes shows veg biryanis", async () => {
   const { say, orders } = chat("cus_demo");
   const r = await say("chicken biryani");
-  assert.match(r.text, /^You're set to veg, so no chicken biryanis\. Want veg biryanis instead\?$/, r.text);
+  assert.match(r.text, /^You're set to veg, so I can't show non-veg like chicken biryanis\. Want veg biryanis instead\?$/, r.text);
   assert.equal(r.options?.length ?? 0, 0);
   const yes = await say("yes");
   assert.ok(yes.options?.length, yes.text);

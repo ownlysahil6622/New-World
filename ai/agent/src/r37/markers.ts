@@ -26,6 +26,8 @@ const OTHER_PHRASES = [
   "(?:not feeling|dont fancy|not into|dont like|dont want|none of|not)\\s+(?:these|those|this|them|that|any of these)",
   "(?:ye|yeh|yah|ye wale|yeh wale|ye sab|yeh sab|ye sabhi) (?:nahi|nahin|nai|nahi chahiye|pasand nahi|nahi jam rahe|nahi jam raha)",
   "what else",
+  "(?:whats|what is|what s|kya) (?:left|bacha|bache|baaki|baki)",
+  "(?:different|other|naya|nayi|new) (?:stuff|things?|cheez|cheezein|food)",
   "none of (?:these|those|them|that|this)",
   "diff|diffrent|differnt",
   "(?:something|anything|kuch|koi) (?:else|different|alag|naya|new)",
@@ -36,25 +38,39 @@ const MORE_PHRASES = [
   "keep going|go on|carry on|keep (?:them |em |em )?coming|continue|aage badho|aur aage|load more",
   "(?:a few|few|some|any|kuch|aur|thode|thoda|couple of|2|3|two|three|four|five|six) more",
   "(?:any|some|koi) others?",
-  "(?:the )?rest|more|others|another|next|aage|aagey|aur|baaki|baki|bacha|bache",
+  "few more|next few|thode aur|thoda aur|ek do aur|(?:the )?rest|more|others|another|next|aage|aagey|aur|baaki|baki|bacha|bache",
 ];
 const OTHER_RE = rx(OTHER_PHRASES);
 const MORE_RE = rx(MORE_PHRASES);
 
 /** "more" (next ones), "other" (other kinds), or undefined when the words are not a navigation turn. */
 export function navMarker(t: string): "more" | "other" | undefined {
-  // A count ("2 aur", "do aur" = two more): a quantity, read elsewhere, never a plain "more".
-  if (/\b(?:\d+|ek|do|teen|char|chaar|paanch|panch) aur\b/.test(t)) return undefined;
+  // A count ("2 aur", "do aur" = two more): a quantity, read elsewhere, never a plain "more". "Ek do aur" is a few more.
+  if (/(?<!\bek )\b(?:\d+|ek|do|teen|char|chaar|paanch|panch) aur\b/.test(t)) return undefined;
+  // Done, not more ("no more", "that's all", "enough").
+  if (STOP.test(t)) return undefined;
   let s = ` ${t} `;
   let other = false;
   let more = false;
   s = s.replace(OTHER_RE, () => ((other = true), " "));
   s = s.replace(MORE_RE, () => ((more = true), " "));
   if (!other && !more) return undefined;
+  // What is left over is filler or chatter ("isme mazaa nahi aa raha", "right so", "bas itne hi"); never a word that
+  // points at a card, a number, an order or a question about a dish ("tell me more about the first one").
   const rest = s.trim().split(/\s+/).filter(Boolean);
-  if (!rest.every((w) => FILL.has(w))) return undefined;
+  if (rest.some((w) => POINTS.has(w) || /\d/.test(w))) return undefined;
   return other ? "other" : "more";
 }
+const STOP = /\b(?:no more|nothing more|nothing else|thats all|thats it|that s all|enough|im done|i m done|bas karo|bas ho gaya|ho gaya bas|stop)\b/;
+/** Words that make a "more" about something else: a card, a fact, an action. */
+const POINTS = new Set(
+  (
+    "in it about tell describe details detail contain contains ingredients ingredient allergy allergic allergen safe spicy price " +
+    "cost costs how much many serve serves serving first second third fourth fifth sixth last 1st 2nd 3rd pehla pehli pehle " +
+    "doosra doosri dusra dusri teesra teesri order pay paid cancel remove delete cart add quantity plates plate calories"
+  ).split(" "),
+);
+void FILL;
 
 /** CORRECTION: "wrong one", "that's not what I asked", "ye nahi, X chahiye tha", "galat hai, maine X manga tha". */
 export const CORRECT_MARK = new RegExp(rx([
@@ -69,12 +85,15 @@ export const CORRECT_MARK = new RegExp(rx([
   "chahiye tha|chaiye tha",
   "not (?:this|that)(?: one)?",
   "abe|oye|dude",
+  "maine (?:[a-z0-9]+ ){0,5}(?:bola|kaha|manga|mangaya|bataya|likha)",
+  "i (?:said|asked for|told you|wanted)",
+  "i (?:did say|meant|mean)",
   "(?:bola|kaha|bataya) na",
   "no no",
   "(?:ye|yeh) (?:nahi|nahin|nai)",
 ]).source);
 /** Correction words are never part of a dish name ("wrong burger", "ye nahi noodles"). */
-export const CORRECT_WORDS = ["wrong", "galat", "maine", "manga", "mangi", "maanga", "mangaya", "tha", "thi", "the", "ye", "yeh", "nahi", "nahin", "naa", "nah", "bola", "kaha", "asked", "said", "bas", "sirf", "keval", "kewal"];
+export const CORRECT_WORDS = ["wrong", "galat", "maine", "manga", "mangi", "maanga", "mangaya", "tha", "thi", "the", "ye", "yeh", "nahi", "nahin", "naa", "nah", "bola", "kaha", "asked", "said", "bas", "sirf", "keval", "kewal", "ek", "bro", "dude", "wagera", "vagera", "waghera", "etc", "bhaiya", "boss", "isme", "usme", "maine", "bola", "kaha"];
 
 /** LOWER PRICE: a cap word before the number ("bring it down to 60", "max 60") or after it ("60 ke neeche lao"). */
 export const CAP_BEFORE = [
@@ -102,6 +121,11 @@ export const EXCL_AFTER = [
 const NO_SIDES = rx([
   "(?:extra|extras|side|sides|side wala|side wali|combo|combos|saath mein kuch|sath mein kuch|kuch aur|aur kuch|add on|add ons|addon|addons) (?:nahi|nahin|nai|mat|na|nako|not needed|nahi chahiye)",
   "nothing else",
+  "(?:saath|sath|sathme|saathme)(?: (?:me|mein|main))? (?:kuch|kuchh|koi)(?: bhi)?(?: (?:aur|extra))? (?:nahi|nahin|mat|na)(?: chahiye)?",
+  "(?:[a-z]+ )?(?:wagera|vagera|waghera|etc) (?:nahi|nahin|mat|na)(?: chahiye)?",
+  "koi (?:combo|side|extra)s? (?:nahi|nahin|mat|na)(?: chahiye)?",
+  "(?:kuch |kuchh )?(?:mat|na) (?:jodna|jodo|dena|lagana|add karna)",
+  "(?:no [a-z]+ ){1,5}(?:nothing|nothing else|kuch nahi)",
   "(?:no|without|skip|nothing|zero) (?:extras?|sides?|add ?ons?|on the side|else on the side|with it|combos?)",
   "nothing (?:else )?on the side",
   "(?:by )?itself|on its own|alone|akela|akele",

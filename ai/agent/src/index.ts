@@ -1281,7 +1281,9 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         done = t.reply;
         intent = allergyNews.length ? "allergy" : t.intent;
         // H2 (Carmack, talk.ts): a count asked for, "why this?" with nothing on screen; the reply unchanged otherwise.
-        done = talkAfter37(ctx, said37, done);
+        // "Bas ek veg sandwich, saath me kuch nahi": "ek" is the dish alone (no sides), not a count of one card.
+        const aloneAsk = rm37.only && /\b(?:saath|sath|sides?|combos?|nothing else|kuch nahi|extras?|wagera|vagera|fries)\b/i.test(said37);
+        done = talkAfter37(ctx, aloneAsk ? said37.replace(/\b(?:just|only|sirf|bas)\s+(?:one|1|ek)\b/gi, "$1") : said37, done);
         // "4 non-veg burgers for us": the lead dish at that count, one card on one bill, offered.
         const qn = t.intent === "find" && done.options?.length ? qtyAsk37(said37) : undefined;
         if (qn) {
