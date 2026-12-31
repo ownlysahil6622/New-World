@@ -1235,11 +1235,14 @@ function outputInvariants(ctx: PlanContext, st: State37, said: string, m: Read37
   const dishOf = (c: OptionCard) => ctx.tools.dish(c.dishes[0]?.dishId ?? "");
   // 1. Excluded words: a food word next to a negator in the raw message is ruled out for this request too.
   const raw = rawExcluded(norm(said.replace(/,/g, " zcommaz ")).replace(/ zcommaz /g, " , "), keysIn, [r.dish ?? "", ...m.foods].filter(Boolean));
-  for (const k of raw) if (!r.exclude.includes(k)) r.exclude.push(k);
-  if (r.exclude.length && reply.options?.length) {
+  // A kind ruled out stays out for the request; an ingredient ("no not chicken, mutton") is a swap the parser made,
+  // checked on this turn's cards only.
+  for (const k of raw) if (!r.exclude.includes(k) && !INGREDIENT_KEYS.has(k)) r.exclude.push(k);
+  const noNow = [...new Set([...r.exclude, ...raw])];
+  if (noNow.length && reply.options?.length) {
     const keep = reply.options.filter((c) => !c.dishes.some((x) => {
       const d = ctx.tools.dish(x.dishId);
-      return !!d && !!excludedBy(d, (ctx.tools.restaurant(c.restaurant.id)?.cuisines ?? []).map((t) => t.toLowerCase()), r.exclude);
+      return !!d && !!excludedBy(d, (ctx.tools.restaurant(c.restaurant.id)?.cuisines ?? []).map((t) => t.toLowerCase()), noNow);
     }));
     if (keep.length !== reply.options.length) {
       if (!r.meal) r.meal = mealAt(o.now);

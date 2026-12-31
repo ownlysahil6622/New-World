@@ -67,7 +67,9 @@ test("CORRECTIONS of a filter or dish are acknowledged", () => {
 });
 
 test("BROAD and ONLY: a quick broad ask shows kinds; 'just X, nothing on the side' is the dish alone", () => {
-  for (const s of ["Something to eat, quick", "kuch bhi chalega bas jaldi", "I need food", "something quick"]) assert.equal(readMessage(s).intent, "broad", s);
+  for (const s of ["Something to eat, quick", "kuch bhi chalega bas jaldi", "I need food"]) assert.equal(readMessage(s).intent, "broad", s);
+  // The landing chip "Something quick" is a mood with cards (round21), not a broad ask.
+  assert.equal(readMessage("something quick").intent, "browse");
   for (const s of ["bas ek veg sandwich, saath me kuch nahi chahiye fries wagera nahi", "sirf paneer tikka chahiye, koi combo nahi", "just a plain dosa, nothing on the side"]) assert.equal(readMessage(s).only, true, s);
   const m = readMessage("momos only bhai, soup coke kuch mat jodna");
   assert.deepEqual(m.foods, ["momos"]);
