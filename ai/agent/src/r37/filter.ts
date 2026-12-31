@@ -85,9 +85,10 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
     const re = new RegExp(`\\b${sub[0] === "hakka" ? "hakka" : "margh?err?ita"}\\b`, "i");
     return (d) => re.test(d.name);
   }
-  // A size word ("mini", "half", "family") sits anywhere in the name: "Veg Biryani Mini", "Dindigul Veg Biryani (Mini
+  // A small-portion word ("mini", "half") sits anywhere in the name: "Veg Biryani Mini", "Dindigul Veg Biryani (Mini
   // Handi)" are mini biryanis as much as "Mini Veg Biryani" (journeys t2/t4).
-  if (sub.length === 1 && /^(?:mini|half|full|small|large|regular|family|jumbo|single|double)$/.test(sub[0]!)) {
+  // "Mini meals" stays a kind of its own (Mini Thali, Mini Meals), so thalis keep the word order.
+  if (sub.length === 1 && f?.key !== "thali" && /^(?:mini|half)$/.test(sub[0]!)) {
     const re = new RegExp(`\\b${sub[0]}\\b`, "i");
     return (d) => re.test(d.name);
   }

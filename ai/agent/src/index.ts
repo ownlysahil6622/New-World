@@ -1571,6 +1571,11 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         /* the reply as it is */
       }
     }
+    // Every spoken price says "N rupees" (Steve, journeys e10): a line whose spoken copy reads prices as words
+    // ("three forty-nine") is spoken from its text instead, with each ₹N said as "N rupees".
+    if (/₹\d/.test(reply.text) && reply.spoken && !/\brupees?\b/i.test(reply.spoken) && /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred))+\b/i.test(reply.spoken)) {
+      reply = { ...reply, spoken: reply.text.replace(/₹(\d[\d,]*)/g, (_m, n: string) => `${n.replace(/,/g, "")} rupees`) };
+    }
     // A dish switched while an order was being confirmed ("actually make it the paneer biryani instead"), then picked:
     // the new confirm starts "Swapped." (spec example 9). Cleared when an order is placed.
     {
