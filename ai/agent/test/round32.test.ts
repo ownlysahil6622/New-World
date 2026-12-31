@@ -28,6 +28,8 @@ function at(when: Date) {
 const L = at(lunch);
 const qs = (t: string) => (t.match(/\?/g) ?? []).length;
 const dishNames = (r: any) => (r.options ?? []).map((c: any) => c.dishes.map((d: any) => d.name).join("+"));
+const dishIds = (r: any) => (r.options ?? []).map((c: any) => c.dishes.map((d: any) => d.dishId).join("+"));
+const kindsOf = (r: any) => (r.ask?.options ?? []).map((o: any) => o.label as string);
 
 // --- reading the words -------------------------------------------------------------------------------------------
 
@@ -65,28 +67,35 @@ test("1. 'I want something for lunch' gets kinds of food, no dishes (three lunch
   const { out } = await L.chat("cus_demo2", "I want something for lunch");
   assert.ok(!out[0].options?.length, "no dishes");
   // Round 36 (Sahil, fix 4): the kinds come from the menu data (most ordered near the customer), not a fixed three.
-  assert.match(out[0].text, /(?:a |an )?[a-z ]+, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?$/i);
-  assert.equal(out[0].suggestions?.length, 3);
+  // r37: a broad ask shows categories first: three kinds spoken as one question, the full set as ask options (chips).
+  assert.match(out[0].text, /(?:a |an )?[a-z ]+, (?:a |an )?[a-z ]+ or (?:a |an )?[a-z ]+\?/i);
+  const kinds = kindsOf(out[0]);
+  assert.ok(kinds.length >= 3, "the kinds are on screen");
+  for (const k of kinds.slice(0, 3)) assert.match(out[0].text, new RegExp(k, "i"), `the spoken three are the first three kinds: ${k}`);
   assert.equal(qs(out[0].text), 1);
 });
 
 test("2. 'What else can I try?' gets new options: other kinds while exploring, unseen dishes after a pick, then 'none left'", async () => {
-  const { out } = await L.chat("cus_demo2", "I want something for lunch", "What else can I try?", "What else can I try?", "What else can I try?");
-  const kinds = out.slice(0, 3).map((r: any) => r.suggestions);
+  // r37: kinds are ask options now (not suggestions); the end of the kinds is said plainly ("every kind of food").
+  const w = "What else can I try?";
+  const { out } = await L.chat("cus_demo2", "I want something for lunch", w, w, w, w, w, w, w);
+  const kinds = out.slice(0, 2).map(kindsOf);
+  assert.ok(kinds[0].length && kinds[1].length, "kinds both times");
   assert.ok(!out[1].options?.length && !kinds[0].some((k: string) => kinds[1].includes(k)), "other kinds, not the same ones");
-  assert.match(out[3].text, /all the kinds of food open for lunch/i);
+  assert.ok(out.some((r: any) => /every kind of food/i.test(r.text)), "the honest end: none left");
   const b = await L.chat("cus_demo2", "I want a paneer biryani", "What else can I try?", "What else can I try?");
-  const first = dishNames(b.out[0]);
+  // r37: one dish per card; the same dish name from another kitchen is a different card, so "not shown again" is by dish id.
+  const seen = new Set<string>(dishIds(b.out[0]));
   for (const r of [b.out[1], b.out[2]]) {
     assert.ok(r.options?.length, r.text);
-    for (const n of dishNames(r)) assert.ok(!first.includes(n), `not shown again: ${n}`);
+    for (const n of dishIds(r)) { assert.ok(!seen.has(n), `not shown again: ${n}`); seen.add(n); }
   }
   assert.notDeepEqual(dishNames(b.out[1]), dishNames(b.out[2]));
   assert.ok(!b.out[1].act && !b.out[1].confirmation, "never an order");
   // Before any ask, it explores for the time of day (never "outside my kitchen").
   const c = await L.chat("cus_demo2", "What else can I try?");
   assert.doesNotMatch(c.out[0].text, /outside my kitchen|only help with food/i);
-  assert.ok(!c.out[0].options?.length && c.out[0].suggestions?.length >= 2);
+  assert.ok(!c.out[0].options?.length && kindsOf(c.out[0]).length >= 2); // r37: kinds are ask options
 });
 
 test("3. 'Tell me about the paneer biryani' describes it (what it is, heat, serves), never an order", async () => {
@@ -111,7 +120,8 @@ test("4. 'Teekha hai kya?' answers about the dish on screen (live bug 1), in Hin
 });
 
 test("5. 'Let me think' with a bill open waits and orders nothing (live bug 2)", async () => {
-  const { out } = await L.chat("cus_demo2", "veg biryani", "yes", "yes", "hmm let me think");
+  // r37: with two or more cards said aloud a bare yes gets "which one?", so the pick is by position.
+  const { out } = await L.chat("cus_demo2", "veg biryani", "the first one", "yes", "hmm let me think");
   assert.ok(out[2].confirmation, "the bill is open");
   const t = out[3];
   assert.ok(/^(?:Take your time|No rush|Sure, take a moment)\.$/.test(t.text), t.text);
@@ -123,7 +133,8 @@ test("5. 'Let me think' with a bill open waits and orders nothing (live bug 2)",
 
 test("6. 'Paneer biryani under 200' keeps the budget; the warning is said once; the confirm has the full total", async () => {
   const { out } = await L.chat("cus_demo2", "Paneer biryani under 200", "Paneer Biryani");
-  assert.match(out[0].text, /₹\d+ over your ₹200/);
+  assert.match(out[0].text, /₹\d+ over your (?:₹200|budget)/); // r37: the warning names the gap; the budget was said earlier in the line
+  assert.match(out[0].spoken ?? out[0].text, /\d+ rupees over your/, "r37: spoken as rupees");
   for (const c of out[0].options ?? []) if (!/Paneer Biryani/.test(c.dishes[0].name) || c.bill.grandTotalPaise <= 20000) assert.ok(c.bill.grandTotalPaise <= 20000 || c.optionId === out[0].closest);
   assert.ok(out[1].confirm, out[1].text);
   assert.match(out[1].text, /₹\d+ in total|for ₹\d+/);
@@ -148,11 +159,12 @@ test("live bug 3: the vague Hinglish ask gets a question first, then the cheaper
 });
 
 test("confirm wordings: in turn and in Hinglish for a Hinglish chat, always the total and the address", async () => {
-  const a = await L.chat("cus_demo2", "veg biryani", "yes", "change it", "veg biryani", "yes");
+  // r37: a bare yes with two or more cards said aloud gets "which one?", so the picks are by position.
+  const a = await L.chat("cus_demo2", "veg biryani", "the first one", "change it", "veg biryani", "the second one");
   const confirms = a.out.filter((r: any) => r.confirm).map((r: any) => r.text);
   assert.ok(confirms.length >= 1);
   for (const t of confirms) assert.match(t, /₹\d+.*Koramangala/);
-  const h = await L.chat("cus_demo2", "mujhe paneer biryani chahiye", "haan");
+  const h = await L.chat("cus_demo2", "mujhe paneer biryani chahiye", "pehla wala"); // r37: pick by position, not a bare haan
   const c = h.out.find((r: any) => r.confirm);
   assert.ok(c, h.out.map((r: any) => r.text).join(" | "));
   assert.match(c.text, /total ₹\d+|₹\d+ total/);

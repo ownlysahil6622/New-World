@@ -4,43 +4,62 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAgent } from "../src/index.ts";
-import { readNo, readLift, wishesOf, type Wishes } from "../src/wishes.ts";
+import { readNo, readLift } from "../src/wishes.ts";
+import { state37 } from "../src/r37/state.ts";
+import { safe37 } from "../src/r37/safety37.ts";
 const { createOrdersService } = (await import("@newworld/orders")) as any;
 
 const dinner = new Date("2026-12-28T20:00:00+05:30");
 
-async function lists(customerId: string, ...texts: string[]): Promise<Wishes[]> {
+// Round 37 rewrite (Steve): the merge tests read the one r37 state (state37: the request; safe37: the chat's no list and
+// disliked ingredients), not the retired s24 wish list. Same behaviour: each message changes only what it says.
+interface R37View {
+  light: boolean;
+  avoid: string[];
+  maxPaise?: number;
+  diet?: string;
+  exclude: string[];
+  dish?: string;
+  tag?: string;
+  mood?: string;
+}
+async function lists(customerId: string, ...texts: string[]): Promise<R37View[]> {
   const orders = createOrdersService({ now: () => dinner.getTime() });
   const agent = createAgent(orders, { mode: "rules", onTurn: () => {}, now: () => dinner });
   let conv: string | undefined;
-  const out: Wishes[] = [];
+  const out: R37View[] = [];
   for (const text of texts) {
     const r = await agent.handleTurn({ customerId, conversationId: conv, input: { type: "text", text } });
     conv = r.conversationId;
-    out.push(JSON.parse(JSON.stringify(wishesOf(agent.conversation(conv)!))));
+    const s = agent.conversation(conv)!;
+    const q = state37(s).req;
+    const x = safe37(s);
+    out.push(JSON.parse(JSON.stringify({ light: q.mood === "light", avoid: [...(x.avoid ?? []), ...x.noMade].sort(), maxPaise: q.maxPaise, diet: q.diet, exclude: [...q.exclude].sort(), dish: q.dish, tag: q.tag, mood: q.mood })));
   }
   return out;
 }
 
-const avoids = (w: Wishes) => w.avoid.map((a) => a.word).sort();
-
 test("merge: each message changes only what it says; the rest of the list stays", async () => {
   const w = await lists("cus_demo2", "something for dinner", "light", "without rice", "under 250", "veg", "no Chinese", "Indian", "paneer with roti", "under 300 is fine");
   assert.equal(w[1]!.light, true, "light added");
-  assert.deepEqual(avoids(w[2]!), ["rice"], "no rice added");
+  assert.deepEqual(w[2]!.avoid, ["rice"], "no rice added");
   assert.equal(w[2]!.light, true, "light stays");
-  assert.equal(w[3]!.budget?.maxPaise, 25000);
+  assert.equal(w[3]!.maxPaise, 25000);
   assert.equal(w[4]!.diet, "veg");
-  // Decision 0031: "Chinese" includes Indo-Chinese.
-  assert.deepEqual(w[5]!.noCuisines?.slice().sort(), ["chinese", "indo chinese"]);
-  assert.deepEqual(w[6]!.cuisines, ["indian"]);
-  // Paneer and roti are both wanted (the wish bench reads "paneer with roti" as want paneer + want roti).
-  assert.ok(w[7]!.want.some((x) => x.word === "paneer") && w[7]!.want.some((x) => x.word === "roti"), JSON.stringify(w[7]));
+  assert.deepEqual(w[5]!.exclude, ["chinese"]);
+  // "Indian" is the cuisine asked; the budget, diet and no list stay.
+  assert.equal(w[6]!.tag, "indian");
+  assert.equal(w[6]!.maxPaise, 25000);
+  assert.equal(w[6]!.diet, "veg");
+  // "Paneer with roti": paneer is the dish (roti ranks the combos); the limits stay.
+  assert.equal(w[7]!.dish, "paneer");
+  assert.equal(w[7]!.diet, "veg");
+  assert.deepEqual(w[7]!.exclude, ["chinese"]);
   // "Under 300 is fine" changes only the budget.
   const last = w[8]!;
-  assert.equal(last.budget?.maxPaise, 30000);
-  for (const k of ["light", "diet", "noCuisines", "cuisines", "kinds", "want"] as const) assert.deepEqual(last[k], w[7]![k], `${k} kept`);
-  assert.deepEqual(avoids(last), ["rice"]);
+  assert.equal(last.maxPaise, 30000);
+  for (const k of ["diet", "exclude", "dish", "mood"] as const) assert.deepEqual(last[k], w[7]![k], `${k} kept`);
+  assert.deepEqual(last.avoid, ["rice"]);
 });
 
 test("merge: the order of wishes does not matter", async () => {
@@ -48,17 +67,16 @@ test("merge: the order of wishes does not matter", async () => {
   const b = (await lists("cus_demo2", "light", "no mushroom", "veg", "under 250")).at(-1)!;
   for (const w of [a, b]) {
     assert.equal(w.diet, "veg");
-    assert.equal(w.budget?.maxPaise, 25000);
+    assert.equal(w.maxPaise, 25000);
     assert.equal(w.light, true);
-    assert.deepEqual(avoids(w), ["mushroom"]);
+    assert.deepEqual(w.avoid, ["mushroom"]);
   }
 });
 
 test("merge: a wish is removed only in words; diet and allergies only tighten", async () => {
   const w = await lists("cus_demo2", "no onion please", "onion is fine now", "not too heavy", "something filling actually");
-  assert.deepEqual(avoids(w[0]!), ["onion"]);
-  assert.equal(w[0]!.jain, undefined, "a lone onion is an avoid, not Jain");
-  assert.deepEqual(avoids(w[1]!), [], "lifted in words");
+  assert.deepEqual(w[0]!.avoid, ["onion"]);
+  assert.deepEqual(w[1]!.avoid, [], "lifted in words");
   assert.equal(w[2]!.light, true);
   assert.ok(!w[3]!.light, "filling removes light");
   const v = await lists("cus_demo2", "veg", "under 300");
@@ -67,9 +85,9 @@ test("merge: a wish is removed only in words; diet and allergies only tighten", 
 
 test("merge: 'something else' drops the food and keeps the limits", async () => {
   const w = await lists("cus_demo2", "veg biryani under 300", "actually something else");
-  assert.ok(w[0]!.kinds?.includes("biryani"));
-  assert.ok(!w[1]!.kinds?.length, JSON.stringify(w[1]));
-  assert.equal(w[1]!.budget?.maxPaise, 30000);
+  assert.equal(w[0]!.dish, "biryani");
+  assert.equal(w[1]!.dish, undefined, JSON.stringify(w[1]));
+  assert.equal(w[1]!.maxPaise, 30000);
   assert.equal(w[1]!.diet, "veg");
 });
 

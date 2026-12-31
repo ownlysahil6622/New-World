@@ -140,11 +140,39 @@ export function hasSentence(text: string, sentence: string): boolean {
   return !!q && squash(text).includes(q);
 }
 
-/** Round 24 (0019): the spoken reply ends with the offer question, said exactly once. */
+/**
+ * Round 24 (0019): the spoken reply ends with the offer question, said exactly once.
+ * Round 37 (Sahil: "Shall I get X? Shall I get X?", "Any of these? Would you like to order…?"): a line that already
+ * asks something is never given a second, closing question. At most one question per reply.
+ */
 export function offerOnce(say: string, question: string): string {
   const q = question.trim();
   if (!q) return say;
   const esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const base = say.replace(new RegExp(`\\s*${esc}`, "gi"), "").trim();
+  if (asksAlready(base)) return base;
   return base ? `${base} ${q}` : q;
+}
+
+/** Round 37: the line already holds a question (a "?" anywhere: Genie asks at most one). */
+export function asksAlready(text: string): boolean {
+  return /\?/.test(text);
+}
+
+/**
+ * Round 37 (Sahil: "I asked for a thali" opened the Full Maharashtrian Thali's details and Genie said nothing): words
+ * open a card's details on their own only when they clearly select it: the card's whole dish name ("the masala dosa
+ * from Vidyarthi", "Full Maharashtrian Thali"), or "the <word> one" / "open the <word>" with a word only that card has.
+ * A dish word that is also the request ("thali"), a correction ("I asked for…", "I said…", "not…", "actually…") or a
+ * longer sentence is Genie's to answer: it goes as a turn.
+ */
+export function selectsCardByName(said: string, dishNames: readonly string[], uniqueWords: readonly string[]): boolean {
+  const t = squash(said);
+  if (!t || t.split(" ").length > 8) return false;
+  if (/\b(asked|ask|said|say|told|meant|mean|wanted|want|not|no|actually|instead|forget|wrong|but|why|how|what|other|another|more|else)\b/.test(t)) return false;
+  const whole = dishNames.map((n) => squash(n.replace(/\([^)]*\)/g, " "))).filter((n) => n.split(" ").length >= 2);
+  if (whole.some((n) => ` ${t} `.includes(` ${n} `))) return true;
+  const sel = /^(?:(?:open|show(?: me)?|see|details(?: of| for)?|tell me about)\s+)?(?:the|that)\s+([a-z' ]+?)\s+one$|^(?:open|show(?: me)?|see|details(?: of| for)?|tell me about)\s+(?:the|that)\s+([a-z' ]+)$/.exec(t);
+  const picked = (sel?.[1] ?? sel?.[2])?.split(" ") ?? [];
+  return picked.length > 0 && picked.some((w) => uniqueWords.includes(w));
 }

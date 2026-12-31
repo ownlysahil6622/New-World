@@ -1,7 +1,7 @@
 // Validates ChatInput from the wire. Shared by POST /api/chat and the browser backend, so both
 // builds accept exactly the same inputs. Unknown fields are dropped: in particular a `took` input
 // can never carry allergens into the agent (build plan 0006 §6, rule 2).
-import type { ChatBillContext, ChatFocus, ChatInput, DietChoice, SimilarTweak, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
+import type { Allergen, ChatBillContext, ChatFocus, ChatInput, DietChoice, SimilarTweak, SpiceLevel, TookLine, Tweak } from "@newworld/orders/types";
 import { readVoiceTurnFields } from "../voice-turn.ts";
 
 export const TWEAKS: readonly Tweak[] = ["cheaper", "milder", "lighter", "different_cuisine"];
@@ -93,6 +93,18 @@ export function avoidDishIds(v: unknown): string[] | undefined {
   return out.size ? [...out] : undefined;
 }
 
+const ALLERGENS: readonly Allergen[] = ["gluten", "dairy", "egg", "peanut", "tree_nut", "soy", "sesame", "mustard", "fish", "shellfish"];
+
+/**
+ * Round 37: allergies said in the old chat, carried into the brand-new conversation "Start fresh" opens. Only known
+ * allergen names survive; anything else is dropped, never an error (Start fresh must always work).
+ */
+export function carriedAllergens(v: unknown): Allergen[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = [...new Set(v.filter((x): x is Allergen => ALLERGENS.includes(x as Allergen)))];
+  return out.length ? out : undefined;
+}
+
 export function parseChatInput(v: unknown): ChatInput {
   const i = (v ?? {}) as Record<string, unknown>;
   switch (i.type) {
@@ -121,8 +133,12 @@ export function parseChatInput(v: unknown): ChatInput {
       return { type: "dismiss", optionId: id(i.optionId, "input.optionId") };
     case "undo_dismiss":
       return { type: "undo_dismiss", optionId: id(i.optionId, "input.optionId") };
-    case "start_fresh":
-      return { type: "start_fresh" };
+    case "start_fresh": {
+      // `allergens` is read by the agent (ai/agent/src/index.ts) but not yet in the shared ChatInput type.
+      const a = carriedAllergens(i.allergens);
+      const out: ChatInput = { type: "start_fresh" };
+      return a ? ({ ...out, allergens: a } as ChatInput) : out;
+    }
     case "choose_option":
       return { type: "choose_option", optionId: id(i.optionId, "input.optionId") };
     case "reorder_usual":

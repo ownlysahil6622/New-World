@@ -28,8 +28,11 @@ test("live bug: 'zyada teekha nahi' never says mild when the card is medium, and
   assert.ok(r.options?.length);
   // Round 9: the asked spice may be said back only as what did not fit ("(nothing mild fits)", the "I took" word).
   assert.doesNotMatch(r.text, /\bmild\b(?! fits\))/);
-  assert.match(r.text, /medium/);
-  for (const o of r.options!) for (const d of o.dishes) assert.match(d.name, /Chicken/);
+  // r37: the heat is checked on the card data (not too spicy = at most medium), not on the word "medium".
+  for (const o of r.options!) for (const d of o.dishes) {
+    assert.match(d.name, /Chicken.*Biryani/i);
+    assert.ok(orders.getDish(d.dishId)!.spiceLevel <= 2, `${d.name} is too hot`);
+  }
   assert.deepEqual(honesty(orders, r), []);
 });
 
@@ -59,12 +62,19 @@ test("edits: add a drink re-quotes the same card; picking in words only opens th
 
 test("edits: over the budget is never a card; yes shows it", async () => {
   const { say } = setup();
-  await say("chicken biryani for two under 700");
+  // r37: under 700 the biryani plus a dessert now fits (₹515), so the cap is 450 (biryani ₹410, with phirni ₹515).
+  // Over the cap: no card, or a card whose reply says it is over the 450 (any wording, ₹ or rupees).
+  await say("chicken biryani for two under 450");
   const b = await say("add dessert");
-  assert.equal(b.options, undefined);
-  assert.match(b.text, /over your ₹700/);
+  if (b.options?.length) assert.match(b.text, /(?:over|above|more than)[^.]*(?:₹450|450 rupees)/i, b.text);
+  else assert.match(b.text, /450/);
+  // r37 (Steve, safety 10): the over-budget card is already shown with its "Add it anyway?"; the yes opens its bill
+  // (the confirm is answered by the fixture), so the customer said yes to the higher total knowingly.
   const c = await say("yes");
-  assert.equal(c.options?.length, 1);
+  if (b.options?.length) {
+    assert.ok(c.confirmation, c.text);
+    assert.equal(c.confirmation!.bill.grandTotalPaise, b.options[0]!.bill.grandTotalPaise);
+  } else assert.equal(c.options?.length, 1);
 });
 
 test("parseEdit reads English and Hinglish follow-ups", () => {
@@ -81,18 +91,20 @@ test("parseEdit reads English and Hinglish follow-ups", () => {
 // ---------- Review round 4 (Carmack): the suggested chips must work when tapped ----------
 
 test("review r4: the 'Yes, show it' and 'No, keep it' chips do what they say", async () => {
+  // r37: cap 450 so the dessert is over it (see above); "keep it" is checked on the cards, not the words "no change".
   const yes = setup();
-  await yes.say("chicken biryani for two under 700");
+  await yes.say("chicken biryani for two under 450");
   await yes.say("add dessert");
   const shown = await yes.say("Yes, show it");
   assert.equal(shown.options?.length, 1, shown.text);
 
   const no = setup();
-  await no.say("chicken biryani for two under 700");
+  await no.say("chicken biryani for two under 450");
   await no.say("add dessert");
   const kept = await no.say("No, keep it");
-  assert.equal(kept.options, undefined);
-  assert.match(kept.text, /no change/i);
+  assert.equal(kept.confirmation, undefined);
+  for (const o of kept.options ?? []) for (const d of o.dishes) assert.notEqual(no.orders.getDish(d.dishId)!.course, "dessert", d.name);
+  assert.doesNotMatch(kept.text, /missed that|say that again/i);
 });
 
 // Round 29 (Sahil, rules C and D): the dish is kept (never a jump to another category to meet the budget), and the

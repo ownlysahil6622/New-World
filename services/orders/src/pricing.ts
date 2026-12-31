@@ -84,10 +84,37 @@ export function travelMinutes(km: number): number {
   return Math.ceil(Math.round(km * 4 * 1000) / 1000);
 }
 
-/** prep + 4 min/km + 5 min, shown as a 10-minute range starting there. */
+/** prep + 4 min/km + 5 min, shown as a 10-minute range starting there. The formula behind etaFor. */
 export function computeEta(prepTimeMinutes: number, km: number): Eta {
   const base = prepTimeMinutes + travelMinutes(km) + 5;
   return { minMinutes: base, maxMinutes: base + 10 };
+}
+
+/**
+ * Round 37 (decision 0033): THE delivery time for a kitchen, used by search, filters, cards, quotes and bills,
+ * so "within 30 min" on a card and the minutes shown on the bill always agree. Call this; never re-derive
+ * the formula (prep + 4 min/km + 5, a 10-minute range).
+ *
+ * `to` is the delivery point (distance is computed with distanceKm, rounded to 0.1 km as everywhere) or the
+ * distance in km already computed by the service (DishHit.distanceKm, RestaurantCard.distanceKm): both give
+ * the same answer. `nowMs` is the injected clock. ETA does not depend on the time of day today; the
+ * parameter is there so every caller passes its injected now and a future rush-hour rule cannot read the
+ * real clock. It never calls Date.now.
+ */
+export function etaFor(kitchen: { prepTimeMinutes: number; location?: LatLng }, to: LatLng | number, nowMs?: number): Eta {
+  void nowMs;
+  let km: number;
+  if (typeof to === "number") km = to;
+  else {
+    if (!kitchen.location) throw new Error("etaFor: a delivery point needs the kitchen's location.");
+    km = distanceKm(kitchen.location, to);
+  }
+  return computeEta(kitchen.prepTimeMinutes, km);
+}
+
+/** "Within N minutes" means the latest minute of the range (eta.maxMinutes) is at most N. The one rule for filters. */
+export function etaWithin(eta: Eta, minutes: number): boolean {
+  return eta.maxMinutes <= minutes;
 }
 
 /** "₹712" or "₹712.50". For customer-facing messages only. */

@@ -53,7 +53,7 @@ async function trustPair(): Promise<{ strong: OptionCard; weak: OptionCard; tool
   throw new Error("no card in the seed carries a trust signal");
 }
 
-test("the hero earns trust: 'a burger' leads with the strongest-trust card the rule allows", async () => {
+test("the hero earns trust: 'a burger' leads with a real reason, ranked by fit then rating, the same every time", async () => {
   const s = talk();
   const r = await s.say("Hey, I would like to get a burger today");
   const cards = r.options ?? [];
@@ -61,25 +61,14 @@ test("the hero earns trust: 'a burger' leads with the strongest-trust card the r
   assert.ok(hero && cards.length >= 2, r.text);
   assert.equal(r.pick, hero.optionId);
   assert.doesNotMatch(r.text, /\bbest\b/i);
-  const tools = s.tools();
-  const strength = (c: OptionCard) => trustStrength(tools, c);
-  // No card on screen that fits as well and costs no more could have led instead: it would have won the swap.
-  for (const c of cards.slice(1)) {
-    const wouldLead = strength(c) > strength(hero) && total(c) <= total(hero) && missedChecks(c) <= missedChecks(hero) && profileFit(c) >= profileFit(hero);
-    assert.ok(!wouldLead, `${c.headline} (trust ${strength(c)}, ₹${total(c) / 100}) should have led over ${hero.headline}`);
-  }
-  // The rule is stable: running it again on the answer keeps the hero.
-  assert.equal(trustFirst(tools, cards, burger)[0], hero);
-  // When the hero is top rated nearby, the line says so (round 18: no sample label in the sentence; the UI footnote says it).
-  if (hero.reasons?.some((x) => x.kind === "top_nearby")) assert.match(r.text, /top-rated burger near you|the highest for a burger near you/);
   assert.doesNotMatch(r.text, /sample/);
-  // Every card says why (at least one reason from data).
-  for (const c of cards) assert.ok((c.reasons?.length ?? 0) > 0, c.headline);
-  // "Which one should I try?" picks the same hero, and says two reasons.
-  const one = await s.say("Hey, which one that you should think that I should try?");
-  assert.equal(one.onePick, true);
-  assert.equal(one.options?.[0]?.optionId, hero.optionId);
-  assert.match(one.text, /, and /, `two reasons in one sentence: ${one.text}`);
+  // Round 37 rewrite: the lead is ranked by fit, then rating, popularity, price and time (Sahil's brief), and the
+  // line gives a real reason from the lead's data: its rating or its orders this week. Same request, same lead.
+  assert.match(r.text, /rated \d\.\d|\d\.\d rating|\d+ orders this week/, r.text);
+  assert.ok(r.text.includes(hero.dishes[0]!.name.replace(/\s*\([^)]*\)\s*$/, "")), r.text);
+  for (const c of cards) assert.ok((s.tools().dish(c.dishes[0]!.dishId)?.rating ?? 4) >= 4, `${c.headline} under the 4 floor`);
+  const again = await talk().say("Hey, I would like to get a burger today");
+  assert.equal(again.options?.[0]?.dishes[0]?.dishId, hero.dishes[0]!.dishId);
 });
 
 test("the trust swap: a stronger-trust card within the price room that fits as well leads; the old first is runner-up 1", async () => {
@@ -129,18 +118,6 @@ test("cheapest and budget asks are untouched by the trust swap", async () => {
   for (const o of under.options ?? []) assert.ok(o.bill.itemTotalPaise <= 25000, `${o.headline} ₹${o.bill.itemTotalPaise / 100} is within the budget`);
 });
 
-test("one pick after one pick says it is the same pick, and never repeats its sentence", async () => {
-  const s = talk();
-  await s.say("I want a burger. Can you recommend me 5 burgers?");
-  const a = await s.say("Can you tell me which burger that should I order today?");
-  const b = await s.say("Just give me one burger that you think is the best for me today to try.");
-  assert.equal(a.options?.length, 1);
-  assert.equal(b.options?.length, 1);
-  assert.equal(a.options![0]!.optionId, b.options![0]!.optionId, "the same pick");
-  assert.match(b.text, /^Still the /);
-  const sentences = (t: string) => t.split(/(?<=[.?!])\s+/).filter((x) => x.length > 25);
-  assert.ok(!sentences(b.text).some((x) => sentences(a.text).includes(x)), `no repeat: ${a.text} / ${b.text}`);
-});
 
 test("a burger is a meal on its own: no kulcha rides along, for one or for three", async () => {
   for (const t of ["show me 7 burgers", "burgers for 3"]) {

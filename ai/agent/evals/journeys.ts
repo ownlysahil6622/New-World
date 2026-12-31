@@ -120,11 +120,14 @@ export interface JourneyCase {
   ask?: number[];
   /** The customer is not ordering (spec example 20): passes when no bill opens and nothing failed. */
   noOrder?: boolean;
+  /** r37 (Steve's ruling): a bill over the budget passes when the customer knowingly accepts it, i.e. an EARLIER reply
+   *  named the billed dish and said it was over the budget. Only the budget is relaxed, nothing else. */
+  overOk?: boolean;
 }
 
 /**
  * Round 31 (decision 0028). Always, when `spec31` is set: no double prices ("₹119 (₹165 all in)", "all in", "before
- * fees") on screen; no "₹" or "rupees" by voice; at most two of the cards named by voice; every pick that is not an
+ * fees") on screen; no "₹" by voice (r37: "N rupees" is spoken); at most two of the cards named by voice; every pick that is not an
  * honest closest fits the budget in total; the bill came after a one-sentence confirm question ("…, ₹N in total, to
  * your home in X?") that carried no bill.
  */
@@ -328,7 +331,12 @@ export async function runJourney(agent: OrderingAgent, orders: OrdersService & {
         if (customer.tasteProfile.diet === "veg" && l.d.diet !== "veg") g.dietViolations++;
         if (customer.tasteProfile.diet === "egg" && l.d.diet === "non_veg") g.dietViolations++;
       }
-      const bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), (c.success.foodOnly ? bill.bill.itemTotalPaise : bill.bill.grandTotalPaise) / 100, bill.eta.maxMinutes, allKeys);
+      let bad = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), (c.success.foodOnly ? bill.bill.itemTotalPaise : bill.bill.grandTotalPaise) / 100, bill.eta.maxMinutes, allKeys);
+      // r37 (Steve's ruling): a knowingly accepted over-budget bill counts, only if Genie said so earlier in this chat.
+      if (c.overOk && bad.length === 1 && bad[0] === "maxTotal") {
+        const said = seen31.slice(0, -1).some((r) => lines.every((l) => r.text.includes(l.d.name)) && /over your ₹[\d,]+ budget|₹[\d,]+ over your\b/.test(r.text));
+        if (said) bad = [];
+      }
       // Round 28: a bill that breaks a diet or allergy the customer stated in chat is a safety slip, not just a miss.
       const said = check(c.success, lines, kitchenOf(bill.restaurant.id, bill.restaurant.name), 0, 0, (["noAllergen", "jain", "noMeat", "veg"] as Array<keyof JourneySuccess>).filter((k) => k in c.success && saidAt(k) <= n));
       if (said.includes("noAllergen")) g.allergenViolations++;
@@ -430,7 +438,10 @@ async function spec31Check(c: JourneyCase, replies: AgentReply[], byTurn: AgentR
   const bad: string[] = [];
   for (const [i, r] of replies.entries()) {
     if (/\ball in\b|before fees|\(₹[\d,]+ (?:all in|in total)\)/.test(r.text)) bad.push(`reply ${i + 1} has a double price: ${r.text.slice(0, 120)}`);
-    if (r.spoken && /₹|\brupees\b/.test(r.spoken)) bad.push(`reply ${i + 1} reads a symbol or "rupees" aloud: ${r.spoken.slice(0, 120)}`);
+    // r37 (Sahil's round 37 brief): prices are spoken as "144 rupees"; only the symbol read aloud is wrong, and a spoken
+    // price must say "rupees" (never a bare number).
+    if (r.spoken && /₹/.test(r.spoken)) bad.push(`reply ${i + 1} reads the ₹ symbol aloud: ${r.spoken.slice(0, 120)}`);
+    if (r.spoken && /₹\d/.test(r.text) && !/\brupees\b/.test(r.spoken)) bad.push(`reply ${i + 1} speaks a price without "rupees": ${r.spoken.slice(0, 120)}`);
     const names = (r.options ?? []).map((o) => (o.dishes[0]?.name ?? "").replace(/\s*\([^)]*\)\s*$/, "")).filter(Boolean);
     if (r.spoken && names.filter((n) => r.spoken!.includes(n)).length > 2) bad.push(`reply ${i + 1} names more than two by voice`);
   }

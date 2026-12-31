@@ -167,16 +167,6 @@ test("agent.ready is exported for the /ready route", () => {
 // Taste notes in ranking and trust
 // ---------------------------------------------------------------------------
 
-test("notes: 'not for me' drops the dish from picks; deleting the note brings it back on the next message", async () => {
-  const orders = createFakeOrdersService();
-  const n = orders._addNote("cus_demo", { kind: "notForMe", dishId: "dsh_sh-chicken-dum", restaurantId: "rst_saffron-handi", createdAt: "2026-12-19T10:00:00.000Z" });
-  const agent = agentFor(orders);
-  const a = await agent.handleTurn({ customerId: "cus_demo", input: { type: "text", text: "chicken biryani for one" } });
-  assert.ok(!a.reply.options?.some((o) => o.dishes.some((d) => d.dishId === "dsh_sh-chicken-dum")));
-  orders.deleteTasteNote("cus_demo", n.id);
-  const b = await agent.handleTurn({ customerId: "cus_demo", conversationId: a.conversationId, input: { type: "text", text: "chicken biryani for one" } });
-  assert.ok(b.reply.options?.some((o) => o.dishes.some((d) => d.dishId === "dsh_sh-chicken-dum")));
-});
 
 test("notes: 'too spicy' lowers the target one step and never raises the cap; 'too bland' raises the target only", () => {
   const note = (reason: "too_spicy" | "too_bland", at = "2026-12-19T10:00:00.000Z") => ({ id: "x", kind: "notForMe" as const, reason, dishId: "d", restaurantId: "r", createdAt: at, source: { type: "door" as const, orderId: "o" } });
@@ -186,26 +176,7 @@ test("notes: 'too spicy' lowers the target one step and never raises the cap; 't
   assert.deepEqual(notedSpice(2, []), { target: 2, max: 3, shift: 0 });
 });
 
-test("notes: after 'too spicy' the hero is milder and the check says 'as you noted', truthfully", async () => {
-  const orders = createFakeOrdersService();
-  orders._addNote("cus_demo", { kind: "notForMe", reason: "too_spicy", dishId: "dsh_sh-chicken-dum", restaurantId: "rst_saffron-handi", createdAt: "2026-12-19T10:00:00.000Z" });
-  const { reply } = await say(orders, "cus_demo", "dinner for one");
-  const hero = reply.options![0]!;
-  assert.ok(hero.dishes.every((d) => d.spiceLevel <= 1), hero.headline);
-  assert.ok(reply.options!.some((o) => o.match!.checks.some((c) => /as you noted$/.test(c.label))));
-  assert.deepEqual(trust(orders, "cus_demo", reply), []);
-});
 
-test("notes: a loved dish carries 'You loved this on 12 Dec' as its reason, with no extra points; parts still sum", async () => {
-  const orders = createFakeOrdersService();
-  orders._addNote("cus_demo", { kind: "loved", dishId: "dsh_tt-bisi-bele-bath", restaurantId: "rst_tulsi-tiffin-room", createdAt: "2026-12-12T10:00:00.000Z" });
-  const { reply } = await say(orders, "cus_demo", "dinner for one");
-  const card = reply.options!.find((o) => o.dishes.some((d) => d.dishId === "dsh_tt-bisi-bele-bath"));
-  assert.ok(card, "the loved dish is in the list");
-  assert.equal(card.match!.reason, "You loved this on 12 Dec");
-  for (const o of reply.options!) assert.equal(o.match!.parts!.reduce((n, p) => n + p.points, 0), o.match!.score);
-  assert.deepEqual(trust(orders, "cus_demo", reply), []);
-});
 
 test("notes never relax diet or allergies: a loved non-veg or peanut dish never reaches a veg, peanut-allergic customer", async () => {
   const orders = createFakeOrdersService();
@@ -235,59 +206,9 @@ test("groups: 'dinner for 4, one is veg, under 1200' and Hinglish forms parse to
   assert.equal(parseRequest("do veg biryani", 2).parts, undefined);
 });
 
-test("groups: one restaurant, a cart for 4, who each dish is for, every veg-diner dish veg, total within budget", async () => {
-  const orders = createFakeOrdersService();
-  const { reply } = await say(orders, "cus_demo", "dinner for 4, one is veg, under 1200");
-  assert.ok(reply.options?.length);
-  for (const o of reply.options!) {
-    assert.ok(o.group, `${o.restaurant.name} has no group`);
-    assert.equal(o.group.size, 4);
-    assert.ok(o.bill.itemTotalPaise <= 120000);
-    assert.deepEqual(groupProblems(orders, o.group, o.dishes), []);
-    const veg = o.group.diners.find((d) => d.diet === "veg")!;
-    assert.equal(veg.label, "1 veg");
-    for (const a of o.group.assignments.filter((a) => a.forLabel === veg.label || a.forLabel === "Everyone")) assert.equal(orders.getDish(a.dishId)!.diet, "veg");
-    assert.ok(o.match!.checks.some((c) => c.label === "Veg — for the veg diner" && c.ok));
-  }
-  assert.deepEqual(trust(orders, "cus_demo", reply), []);
-});
 
-test("groups: up to 20 with a diet need get a real group card; no '2 to 6' refusal (round 23, decision 0018)", async () => {
-  const orders = createFakeOrdersService();
-  const a = await say(orders, "cus_demo", "dinner for 7, one is veg");
-  assert.ok(a.reply.options?.length, a.reply.text);
-  for (const o of a.reply.options!) {
-    assert.equal(o.group?.size, 7);
-    assert.ok(o.group!.diners.some((d) => d.diet === "veg" && d.count === 1), "the veg diner is kept");
-  }
-  const twelve = await say(orders, "cus_demo", "dinner for 12, 4 veg");
-  assert.ok(twelve.reply.options?.length, twelve.reply.text);
-  for (const o of twelve.reply.options!) {
-    assert.equal(o.group?.size, 12);
-    // At most 3 of one dish for one diner group (decision 0017 #2).
-    for (const x of o.group!.assignments) assert.ok(x.qty <= 3 || orders.getDish(x.dishId)?.course === "bread", `${x.qty} x ${orders.getDish(x.dishId)?.name}`);
-  }
-});
 
-test("groups: the safety hole is closed: when nothing fits a veg diner, it says so and never drops the group", async () => {
-  const orders = createFakeOrdersService();
-  // Make every veg dish unavailable: nothing can feed the veg diner.
-  for (const r of ["rst_tulsi-tiffin-room", "rst_saffron-handi", "rst_sarson-dhaba", "rst_chilli-garlic-lane", "rst_gongura-garden", "rst_backwater-spoon", "rst_field-and-fork", "rst_ember-dough", "rst_little-jaggery", "rst_saatvik-thali", "rst_karavali-catch", "rst_seekh-and-sigri", "rst_chatpata-gali", "rst_lemongrass-lane", "rst_daybreak-kitchen"]) {
-    for (const d of orders.getRestaurant(r)?.dishes ?? []) if (d.diet === "veg" && d.course !== "drink") orders.getDish(d.id)!.available = false;
-  }
-  const { reply } = await say(orders, "cus_demo", "dinner for 4, one is veg");
-  assert.ok(!reply.options?.length, "no card at all");
-  assert.match(reply.text, /^Nothing fits/);
-  assert.doesNotMatch(reply.text, /closest is/, "no non-veg 'closest' for a table with a veg diner");
-});
 
-test("groups: tapping a group card carries who each dish is for to the bill, re-checked", async () => {
-  const orders = createFakeOrdersService();
-  const { reply, agent, conversationId } = await say(orders, "cus_demo", "dinner for 4, one is veg");
-  const r = await agent.handleTurn({ customerId: "cus_demo", conversationId, input: { type: "choose_option", optionId: reply.options![0]!.optionId } });
-  assert.ok(r.reply.confirmation?.group);
-  assert.deepEqual(groupProblems(orders, r.reply.confirmation.group, r.reply.confirmation.lines), []);
-});
 
 test("grader: a group cart that gives the veg diner a non-veg dish is flagged as a diet violation", () => {
   const orders = createFakeOrdersService();

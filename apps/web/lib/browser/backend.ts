@@ -7,7 +7,7 @@
 import { composeMenu, createOrdersServiceFrom, expandSeed, prepareCatalogue, seedCustomers, type OrdersServiceImpl, type OrdersStateSnapshot } from "@newworld/orders/core";
 import type { SeedDish, SeedRestaurantsFile } from "@newworld/orders/types";
 import { fetchGeneratedMenuText, fetchMenu, generatedMenuUrl } from "./menu";
-import { createAgent, AgentError, loadAskModelFromUrl, type AskModel, type OrderingAgent } from "@newworld/agent";
+import { createAgent, AgentError, loadAskModelFromUrl, type AskModel, type OrderingAgent, type TurnLog } from "@newworld/agent";
 import type { ApiError, DoorAnswer, IssueKind } from "@newworld/orders/types";
 import { catalogue, checkout, ordersList, quoteCart } from "../shop";
 import { createProfile, setupInfo, updateProfile } from "../profile";
@@ -15,14 +15,7 @@ import { readyResponse } from "../server/ready";
 import { parseChatInput } from "../server/chat-input";
 import { exportLearnedMeta, forgetEverything, importLearnedMeta, learnedProfile, updateLearned, type LearnedPatch } from "../server/learned";
 
-const KEY = "nw.backend.v1";
-/**
- * Bumped when the stored shape changes; an old blob is dropped, not migrated. Round 4 added the
- * wallet, rider.phoneMasked and order.deliveredAt without a bump: orders.importState() fills them
- * in for a v1 blob saved before round 4 (empty wallet, masked phone and deliveredAt from the timeline).
- * Round 8 added taste notes the same way: an older blob comes back with no notes.
- */
-const VERSION = 1;
+import { KEY, readSaved, writeSaved } from "./stored";
 
 interface Backend {
   orders: OrdersServiceImpl;
@@ -38,6 +31,23 @@ let loading: Promise<Backend> | undefined;
 // bundled: the loader imports it at run time from the site's own model/<hash>/ folder (webpackIgnore).
 let reader: AskModel | undefined;
 let readerStarted = false;
+/**
+ * Round 37 (decision 0033 #3): the reader is decided once per page, at the first Genie turn: loaded by then, it is
+ * used for every turn of this page; not loaded, it stays off for every turn of this page (even when it arrives
+ * later; it is cached for the next open). It never switches on in the middle of a chat.
+ */
+let readerForPage: "on" | "off" | undefined;
+function lockReader(): void {
+  if (readerForPage) return;
+  readerForPage = reader ? "on" : "off";
+  const g = globalThis as { __nwReader?: Record<string, unknown> };
+  g.__nwReader = { ...g.__nwReader, forThisPage: readerForPage };
+}
+export function readerState(): string {
+  const g = (globalThis as { __nwReader?: { state?: string } }).__nwReader;
+  if (!process.env.NEXT_PUBLIC_ASK_MODEL) return "not in this build";
+  return `${g?.state ?? "not started"}${readerForPage ? `, ${readerForPage} for this chat` : ""}`;
+}
 export function warmReader(): void {
   const url = process.env.NEXT_PUBLIC_ASK_MODEL;
   if (readerStarted || !url) return;
@@ -68,27 +78,51 @@ export function warmReader(): void {
     .catch(() => note({ state: "failed" }));
 }
 
-// ---------- Storage: JSON with Map and Set tagged ----------
+// ---------- Round 37: the debug view (?debug=1) ----------
 
-function replacer(_k: string, v: unknown): unknown {
-  if (v instanceof Map) return { __map: [...v.entries()] };
-  if (v instanceof Set) return { __set: [...v.values()] };
-  return v;
+/** The last Genie turn as the agent logged it (on this phone only): the words, as heard, and the intent read. */
+export interface LastTurn {
+  text?: string;
+  rawText?: string;
+  intent?: string;
+  reader?: string;
+  ms: number;
+  options: number;
 }
-function reviver(_k: string, v: unknown): unknown {
-  if (v && typeof v === "object") {
-    const o = v as { __map?: [unknown, unknown][]; __set?: unknown[] };
-    if (Array.isArray(o.__map)) return new Map(o.__map);
-    if (Array.isArray(o.__set)) return new Set(o.__set);
-  }
-  return v;
+let lastTurn: LastTurn | undefined;
+function noteTurn(log: TurnLog): void {
+  lastTurn = { text: log.text, rawText: log.rawText, intent: log.intent, reader: log.reader?.status, ms: log.latencyMs, options: log.options };
+}
+
+export interface DebugInfo {
+  dishes: number;
+  menu: "full" | "base only";
+  menuVersion: string;
+  menuLoadMs?: number;
+  reader: string;
+  lastTurn?: LastTurn;
+}
+
+/** What the debug view shows. Waits for the backend (the menu) like any call. */
+export async function debugInfo(): Promise<DebugInfo> {
+  const { orders } = await load();
+  const withVersion = orders as unknown as { menuVersion?: () => string };
+  const dishes = orders.stats().dishes;
+  return {
+    dishes,
+    menu: menuIsFull ? "full" : "base only",
+    menuVersion: typeof withVersion.menuVersion === "function" ? withVersion.menuVersion() : `${dishes} dishes`,
+    menuLoadMs: times.serviceReady,
+    reader: readerState(),
+    lastTurn,
+  };
 }
 
 function fresh(): Backend {
   // Round 27: trustedSeed: scripts/build-pages.mjs validated this exact file (content-hash name) before
   // writing it, so the page skips the full validation (most of a cold start at 112k dishes).
   const orders = createOrdersServiceFrom({ restaurants: menu!, customers: seedCustomers, trustedSeed: true });
-  return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: () => {}, askModel: () => reader }) };
+  return { orders, agent: createAgent(orders, { mode: "rules", maxConversations: 20, onTurn: noteTurn, askModel: () => (readerForPage === "on" ? reader : undefined) }) };
 }
 
 /**
@@ -109,22 +143,27 @@ function moveToKoramangala(seed: OrdersServiceImpl, snapshot: OrdersStateSnapsho
   }
 }
 
-/** The backend, once the menu is here. Every /api call awaits it; nothing else does (first paint never waits). */
+/**
+ * The backend, once the whole menu is here. Every /api call awaits it; nothing else does (first paint never waits).
+ * Round 37 (decision 0033 #4): one menu per page. The base menu (12k dishes) and the generated dishes (100k) are both
+ * loaded before the service is built, so the first Genie turn already searches the whole menu, and the menu never
+ * changes under a chat. If the generated file cannot be had (offline on a first visit), this page stays on the base
+ * menu for its whole life; the next open tries again.
+ */
 async function load(): Promise<Backend> {
   if (b) return b;
   return (loading ??= (async () => {
     try {
+      warmReader();
       if (!menu) {
         menu = expandSeed(await fetchMenu());
         mark("baseParsed");
       }
-      // A browser that saved carts, chats or orders with generated dishes waits for them (the slower first
-      // reply of before), so nothing it saved points at a dish the service does not have yet.
-      if (!fullMenu && savedMentionsGenerated()) await loadGenerated().catch(() => {});
+      if (!fullMenu) await loadGenerated().catch(() => {});
       if (fullMenu) menu = fullMenu;
+      menuIsFull = !!fullMenu;
       const ready = loadNow();
       mark("serviceReady");
-      if (!fullMenu) scheduleGenerated();
       return ready;
     } finally {
       loading = undefined;
@@ -132,19 +171,23 @@ async function load(): Promise<Backend> {
   })());
 }
 
+/** Starts loading the backend (menu, service, reader) at once, e.g. when the page opens. Never throws. */
+export function preloadBackend(): void {
+  void load().catch(() => {});
+}
+
 // ---------- Round 27: the 100k generated dishes, added after first paint ----------
-// The page builds its service from the base menu (12k dishes, ./menu.ts) and replies from it at once. Then,
-// off the critical path, it fetches the generated file (one kitchen per line), parses it a kitchen at a time
-// and indexes the whole menu in idle slices (never more than SLICE_MS of work in one go, so the UI never
-// freezes), and swaps it into the service in one step (extendMenu) when no call is running: between turns,
-// never during one. Until then searches see the base menu only; proven-first ranking leads with it anyway.
-// Node, the API routes and the evals load the whole menu up front, as before.
+// The page fetches the generated file (one kitchen per line), parses it a kitchen at a time and indexes the whole
+// menu in slices (never more than SLICE_MS of work in one go, so the UI never freezes). Round 37: this now happens
+// before the service is built (load() above), never as a swap between turns. Node, the API routes and the evals
+// load the whole menu up front, as before.
 
 /** Longest piece of background work between two chances for the page to paint or take input. */
 const SLICE_MS = 30;
 let fullMenu: SeedRestaurantsFile | undefined;
+/** True when this page's service holds the whole menu (base + generated). Fixed once the service is built. */
+let menuIsFull = false;
 let generatedLoading: Promise<void> | undefined;
-let inFlight = 0;
 
 /** Load timings for the round 27 measurements (performance.now() ms), read from the console as __nwMenu. */
 const times: Record<string, number> = {};
@@ -154,14 +197,6 @@ function mark(k: string): void {
   const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
   if (heap) times[`${k}HeapMB`] = Math.round(heap / 1e6);
   (globalThis as { __nwMenu?: unknown }).__nwMenu = { ...times, dishes: b?.orders.stats().dishes };
-}
-
-function savedMentionsGenerated(): boolean {
-  try {
-    return (localStorage.getItem(KEY) ?? "").includes("-r27-");
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -232,53 +267,27 @@ function loadGenerated(): Promise<void> {
     await inSlices(parseGenerated(text, generated));
     mark("genParsed");
     const whole = composeMenu(menu!, generated);
-    // Builds and keeps the catalogue core for `whole`, so extendMenu (and any reset) is then a quick swap.
+    // Builds and keeps the catalogue core for `whole`, so building the service (and any reset) is then quick.
     await inSlices(prepareCatalogue(whole, seedCustomers, { trustedSeed: true }));
     mark("genIndexed");
     fullMenu = whole;
-    addGeneratedNow();
   })().catch((e: unknown) => {
-    generatedLoading = undefined; // offline or a bad file: stay on the base menu, try again on a later load
+    generatedLoading = undefined; // offline or a bad file: this page stays on the base menu
     console.warn("[browser backend] generated menu not added:", e);
     throw e;
   }));
-}
-
-function scheduleGenerated(): void {
-  // After first paint and the first reply's work: the next idle moment (or 1 s at the latest).
-  const start = () => void loadGenerated().catch(() => {});
-  const ric = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-  if (ric) ric(start, { timeout: 1000 });
-  else setTimeout(start, 200);
-}
-
-/** Swaps the whole menu into the service, only when no /api call is running (so never mid-turn). */
-function addGeneratedNow(): void {
-  if (!fullMenu || !b || inFlight > 0) return;
-  if (menu === fullMenu) return;
-  try {
-    b.orders.extendMenu(fullMenu);
-    menu = fullMenu;
-    mark("genAdded");
-  } catch (e) {
-    fullMenu = undefined; // not a superset of what the service has (should not happen): stay on the base menu
-    console.warn("[browser backend] generated menu not added:", e);
-  }
 }
 
 function loadNow(): Backend {
   if (b) return b;
   b = fresh();
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const saved = JSON.parse(raw, reviver) as { v: number; orders: OrdersStateSnapshot; conversations: never[]; learned: Map<string, never> };
-      if (saved.v === VERSION) {
-        moveToKoramangala(b.orders, saved.orders);
-        b.orders.importState(saved.orders);
-        b.agent.importConversations(saved.conversations);
-        importLearnedMeta(saved.learned);
-      }
+    // Round 37: a blob from an earlier build (v1) is dropped; conversations are never restored (stored.ts).
+    const saved = readSaved<OrdersStateSnapshot, Map<string, never>>(localStorage.getItem(KEY));
+    if (saved) {
+      moveToKoramangala(b.orders, saved.orders);
+      b.orders.importState(saved.orders);
+      importLearnedMeta(saved.learned);
     }
   } catch {
     // Corrupt or old blob: start from the seed.
@@ -291,8 +300,7 @@ function loadNow(): Backend {
 function save(): void {
   if (!b) return;
   try {
-    const blob = { v: VERSION, orders: b.orders.exportState(), conversations: b.agent.exportConversations(), learned: exportLearnedMeta() };
-    localStorage.setItem(KEY, JSON.stringify(blob, replacer));
+    localStorage.setItem(KEY, writeSaved(b.orders.exportState(), exportLearnedMeta()));
   } catch {
     // Storage full or blocked (private mode): keep working in memory.
   }
@@ -343,7 +351,7 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
   };
 
   if (p[0] === "chat" && method === "POST") {
-    warmReader();
+    lockReader();
     const conversationId = typeof body.conversationId === "string" ? body.conversationId : undefined;
     return agent.handleTurn({ customerId: cid(body.customerId), conversationId, input: parseChatInput(body.input) });
   }
@@ -420,8 +428,6 @@ async function route(method: string, url: URL, body: Body): Promise<unknown> {
 
 /** Same contract as fetch('/api/...'): resolves with the JSON body, or throws BrowserApiError. */
 export async function browserCall(method: string, path: string, body: Body): Promise<unknown> {
-  addGeneratedNow(); // between calls only: a turn never sees the menu change under it
-  inFlight++;
   try {
     const res = await route(method, new URL(path, "http://local"), body);
     if (/\/(chat|ready)\b/.test(path)) mark("firstReply");
@@ -436,8 +442,6 @@ export async function browserCall(method: string, path: string, body: Body): Pro
     console.error("[browser backend]", e);
     throw new BrowserApiError(500, "internal", "Something went wrong on our side.");
   } finally {
-    inFlight--;
     save();
-    addGeneratedNow();
   }
 }

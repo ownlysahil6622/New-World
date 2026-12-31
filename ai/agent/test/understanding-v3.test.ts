@@ -76,19 +76,6 @@ test("usual: everyday words for 'my usual' get the usual first", async () => {
   assert.equal(r.options?.[0]?.isUsual, true);
 });
 
-test("groups: 'veg non-veg mix' feeds everyone with both; 'mom and dad' is two people", async () => {
-  const p = understand("team lunch for 6, veg non-veg mix", 2, demo);
-  assert.equal(p.parts?.length, 2);
-  const r = await ask("cus_demo", "team lunch for 6, veg non-veg mix, 3000 tak");
-  assert.ok(r.options?.length);
-  for (const o of r.options!) {
-    const ds = dishes(o);
-    assert.ok(ds.some((d) => d.diet === "veg") && ds.some((d) => d.diet === "non_veg"));
-    const feeds = o.dishes.reduce((n, d) => n + (["bread", "drink", "side"].includes(orders.getDish(d.dishId)!.course) ? 0 : orders.getDish(d.dishId)!.serves * d.qty), 0);
-    assert.ok(feeds >= 6, `feeds ${feeds}`);
-  }
-  assert.equal(understand("mom and dad ke liye lunch", 2, demo).people, 2);
-});
 
 test("cuisine: South Indian in Hindi is respected", () => {
   assert.ok(understand("दक्षिण भारतीय नाश्ता, एक के लिए", 2, demo).keywords.includes("south indian"));

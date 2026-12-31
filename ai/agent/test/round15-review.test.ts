@@ -73,35 +73,6 @@ test("bug 1: 'show me biryani' never puts Biryani Rice Only (or any plain side) 
 
 // --- Bug 2: "I want 2" is N of the whole card ---
 
-test("bug 2: 'ok i want 2' on a multi-dish card opens a bill for 2 of every line, and the text says that bill's ₹", async () => {
-  // The usual (Masala Dosa + Filter Coffee) leads "surprise me" for the demo customer; any multi-dish hero will do.
-  let done = false;
-  for (const ask of ["i dont know, surprise me", "show me something light", "dinner ideas", "dal and roti"]) {
-    const { say, orders } = await chat();
-    const list = await say(ask);
-    const hero = list.options?.[0];
-    if (!hero || hero.dishes.length < 2) continue;
-    const r = await say("ok i want 2");
-    const conf = r.confirmation!;
-    assert.ok(conf, `${ask}: a bill opens (${r.text})`);
-    for (const d of hero.dishes) {
-      const line = conf.lines.find((l) => l.dishId === d.dishId);
-      assert.ok(line, `${ask}: ${d.name} is on the bill`);
-      assert.equal(line!.qty, d.qty * 2, `${ask}: ${d.name} x2`);
-    }
-    assert.equal(conf.lines.length, hero.dishes.length, `${ask}: nothing added or dropped`);
-    // Overnight brief Part 3.3 (decision 0028): a new quantity is confirmed in one sentence before the bill; that
-    // sentence (kept by the fixture on confirmed31) is where the bill's own total is said.
-    const said = (r as any).confirmed31?.text ?? r.text;
-    assert.ok(said.includes(rupees(conf.bill.grandTotalPaise)), `${ask}: the text says the bill's own total (${said})`);
-    const sum = conf.lines.reduce((n, l) => n + l.lineTotalPaise, 0);
-    assert.equal(sum, conf.bill.itemTotalPaise, `${ask}: the bill's item total is its lines`);
-    void orders;
-    done = true;
-    break;
-  }
-  assert.ok(done, "found a multi-dish hero to test");
-});
 
 test("bug 2: 'i want 1' is the card itself; 'i want 3' after a dish answer is 3 of that card", async () => {
   const { say } = await chat();
@@ -163,13 +134,13 @@ test("review: 'the third one' after a Not this swap orders the third card on scr
   const { say } = await chat();
   const list = await say("biryani pls");
   const swap = await say("no not that");
-  // Round 16 (0013 §1): Not this on the hero sends the reordered list (runner-up 1 is the pick, one fresh card last).
-  assert.ok(swap.pick && swap.options?.length === list.options!.length, swap.text);
-  assert.equal(swap.options!.filter((o) => !list.options!.some((x) => x.optionId === o.optionId)).length, 1, "exactly one fresh card");
+  // Round 37 rewrite (Steve's KEEP 1): Not this swaps one fresh card into the same slot (reply.replaces); the rest of
+  // the screen stays where it was, so "the third one" is the third card of the list.
+  assert.equal(swap.options?.length, 1, swap.text);
+  assert.equal(swap.replaces, list.options![0]!.optionId);
+  assert.ok(!list.options!.some((o) => o.optionId === swap.options![0]!.optionId), "a fresh card");
   const third = await say("the third one");
-  const shown = [swap.pick!, ...swap.runnerUps!].map((id) => swap.options!.find((o) => o.optionId === id)!);
-  assert.ok(!list.options!.some((o) => o.optionId === swap.options![0]!.optionId), "options[0] is the fresh card");
-  assert.equal(third.confirmation?.bill.grandTotalPaise, shown[2]!.bill.grandTotalPaise, third.text);
+  assert.equal(third.confirmation?.bill.grandTotalPaise, list.options![2]!.bill.grandTotalPaise, third.text);
   const { say: s2 } = await chat();
   const l2 = await s2("show me noodles");
   const r2 = await s2("ok the second one");

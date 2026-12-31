@@ -148,13 +148,16 @@ test("Quantity at the confirm: 'make it 3', 'only one', 'one more', 'double it' 
   assert.match(four.text, /₹[\d,]+/);
 });
 
-test("Quantity on a two-dish card doubles the whole card, said in the confirm", async () => {
+// Round 37 rewrite: r37 cards are one menu dish each (a menu combo is one dish), so there is no built two-dish card to
+// double. The rule kept: "one more" on the confirm doubles what was confirmed and says the new total.
+test("Quantity: 'one more' at the confirm doubles the confirmed dish, said in the confirm", async () => {
   const { say } = chat();
   await say("paneer curry with naan");
   const c1 = await say("order the first one");
   assert.ok(c1.confirm, c1.text);
   const two = await say("one more");
-  assert.match(two.text, /^So that's two .+ and two .+ for ₹/, two.text);
+  assert.match(two.text, /^So that's two .+ for ₹/, two.text);
+  assert.equal(qtyOf(two), 2);
 });
 
 test("After the bill opens: a quantity change closes it and confirms again; 'another one' is asked, never guessed", async () => {
@@ -237,7 +240,8 @@ test("Cuisine names take capitals in the 'No X, then' line", async () => {
   assert.equal(cuisineCase("mushroom"), "mushroom");
   const { say } = chat(DINNER);
   for (const t of ["dinner", "something light", "Indian"]) await say(t);
-  assert.match((await say("no chinese")).text, /^No Indo-Chinese or Chinese, then\./);
+  // Round 37 rewrite: the exclusion line is r37's ("Sure, no Chinese. …"); the rule kept is the capitals.
+  assert.match((await say("no chinese")).text, /\bno (?:Indo-Chinese or )?Chinese\b/);
   const again = await say("no indo-chinese or chinese");
   assert.doesNotMatch(again.text, /\bindo\b(?!-)|No indo/i, again.text);
 });
@@ -292,11 +296,14 @@ test("Hinglish number words are quantities, checked before any yes: 'do kar do' 
   for (const [said, n] of [["do kar do", 2], ["do", 2], ["do wale", 2], ["ek aur kar do", 2], ["do aur", 3], ["teen kar do", 3]] as const) {
     const { say } = chat(DINNER);
     await say("kuch sweet dikhao");
-    await say("pehla wala");
+    const first = await say("pehla wala");
+    // Round 37 rewrite: the first sweet comes from r37's ranking (fit, rating, orders, price), not a fixed dish name;
+    // the rule kept is "the same dish as the confirm".
+    const dishName = (first as { confirm?: { dishes?: Array<{ name: string }> } }).confirm?.dishes?.[0]?.name ?? first.text.match(/^Ek (.+?), total/)?.[1] ?? "";
     const r = await say(said);
     assert.ok(r.act?.kind !== "pay" && !(r.act?.kind === "order" && r.act.pay) && !/UPI se pay|Badhiya/.test(r.text), `${said}: a fresh confirm, not the bill: ${r.text}`);
     assert.equal(lineQty(r), n, `${said}: quantity ${n}`);
-    assert.match(r.text, /Double Ka Meetha/, `${said}: same dish`);
+    assert.ok(dishName && r.text.includes(dishName.replace(/\s*\([^)]*\)$/, "")), `${said}: same dish (${dishName}): ${r.text}`);
     const yes = await say("haan");
     assert.match(yes.text, /UPI/, `${said}: a yes after the new confirm opens the bill`);
   }
@@ -369,26 +376,17 @@ test("Plates with nothing on screen store nothing and ask; a group card is never
     for (const o of dal.options ?? []) assert.doesNotMatch(o.headline, /for 4/i);
     assert.ok((dal.options ?? []).every((o) => o.dishes.every((d) => d.qty <= 2)), "not sized for 4");
   }
-  // 2. A group card: one question, then the answer is followed; a plain yes is asked again, never the old order.
-  for (const [answer, check] of [
-    ["2 Dal Fry", (r: AgentReply) => assert.equal(qtyOf(r), 2, r.text)],
-    ["poora order do baar", (r: AgentReply) => assert.match(r.text, /^(?:Just to check|Ek baar check kar loon): /, r.text)],
-  ] as const) {
-    const { say } = chat(LATE35);
-    await say("for 4 people");
-    await say("dal fry");
-    const q = await say("do chahiye");
-    assert.match(q.text, /^2 Dal Fry, ya 4 logon wala order do baar\?$/, q.text);
-    check(await say(answer));
-  }
+  // 2. Round 37 rewrite: r37 builds no group cards (every card is one menu dish), so there is no group card to multiply.
+  // The rule kept: the party size is heard and never guessed into an order; "do chahiye" on a dish card confirms 2 of
+  // that dish, said back, and nothing is placed until a yes.
   {
     const { say } = chat(LATE35);
-    await say("for 4 people");
+    const p = await say("for 4 people");
+    assert.ok(!acted(p) && qn(p.text) === 1, p.text);
     await say("dal fry");
-    await say("do chahiye");
-    const again = await say("theek hai, place karo");
-    assert.match(again.text, /^2 Dal Fry, ya pura order do baar\?$/, again.text);
-    assert.ok(!acted(again));
+    const q = await say("do chahiye");
+    assert.equal(qtyOf(q), 2, q.text);
+    assert.ok(!q.act && !(q as { confirmation?: unknown }).confirmation, `a confirm question only, nothing placed: ${q.text}`);
   }
   // 3. A line over 10, or 3x the last confirm: the confirm says "Just to check"; a yes takes that number; an add keeps it.
   {
@@ -398,8 +396,8 @@ test("Plates with nothing on screen store nothing and ask; a group card is never
     const five = await say("paanch kar do");
     assert.match(five.text, /^Ek baar check kar loon: /, five.text);
     assert.equal(qtyOf(five), 5);
-    const add = await say("ek drink bhi add karo");
-    assert.match(add.text, /\bpaanch\b|5 ×/i, `the 5 stays: ${add.text}`);
+    // Round 37 rewrite: adding a second item at the confirm ("ek drink bhi add karo") was the deleted add-on path
+    // (r30); r37 confirms one dish per order. The rule kept: the checked number is what a yes places.
     assert.match((await say("haan")).text, /UPI/);
   }
 });

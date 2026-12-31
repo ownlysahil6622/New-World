@@ -6,15 +6,11 @@
  * also stops Android's forced-dark from repainting us). Token NAMES are kept from round 10 so chat.css keeps
  * working; values changed. New tokens are marked NEW.
  *
- * Fonts (both SIL Open Font Licence 1.1, self-hosted via @fontsource; no licensed fonts):
- *   Newsreader (variable: wght 200-800, opsz 6-72, italic)  : the assistant's voice. A screen-reading serif.
- *     npm i @fontsource-variable/newsreader       import "@fontsource-variable/newsreader/opsz.css";
- *                                                  import "@fontsource-variable/newsreader/opsz-italic.css";
- *   Instrument Sans (variable: wght 400-700, wdth 75-100)    : everything you tap or scan.
- *     npm i @fontsource-variable/instrument-sans   import "@fontsource-variable/instrument-sans/wdth.css";
- *   Retire @fontsource-variable/bricolage-grotesque.
- *   Check the ₹ glyph renders in both; if a font lacks it the browser falls back per glyph to the system font,
- *   which is acceptable. Devanagari falls back to Noto Serif / Noto Sans Devanagari or the phone's font.
+ * Font (round 37, Sahil's call): Figtree only (SIL Open Font Licence 1.1, variable wght 300-900, italic),
+ *   self-hosted through next/font/google in apps/web/app/layout.tsx, which exposes it as --nw-figtree.
+ *   Tracking is -0.02em on every element (chat.css base rule); components set no letter-spacing of their own,
+ *   so the *-track tokens below are all -0.02em. The serif token is kept by name and now points at Figtree.
+ *   ₹ and Devanagari fall back per glyph to the phone's system font if Figtree lacks them.
  *
  * All contrast ratios are WCAG 2.x, measured on --nw-bg (#FAF8F6) unless stated. Text minimum 4.5:1,
  * icons and graphic marks 3:1.
@@ -24,26 +20,25 @@
   color-scheme: only light;
 
   /* ---------- Fonts ---------- */
-  --nw-font: "Instrument Sans Variable", "Instrument Sans", -apple-system, system-ui, "Segoe UI", Roboto,
+  --nw-font: var(--nw-figtree, "Figtree"), "Figtree", -apple-system, system-ui, "Segoe UI", Roboto,
     "Noto Sans Devanagari", sans-serif;                                     /* UI: buttons, chips, names, prices */
-  --nw-font-serif: "Newsreader Variable", "Newsreader", "Iowan Old Style", Charter, Georgia,
-    "Noto Serif Devanagari", serif;                                         /* NEW: what the assistant says */
+  --nw-font-serif: var(--nw-font); /* was Newsreader; round 37: one typeface, the assistant speaks in Figtree too */
   --nw-font-num: var(--nw-font); /* money and time: always sans with font-variant-numeric: tabular-nums */
 
   /* ---------- Type scale: size / line-height / weight / tracking ----------
    * Rule: serif = the assistant speaking (questions, answers, reasons). Sans = things you tap or scan.  */
-  /* Serif (Newsreader, font-optical-sizing: auto) */
-  --nw-display-size: 1.875rem;  --nw-display-lh: 1.15; --nw-display-wght: 440; --nw-display-track: -0.015em; /* the moment's question, 30px */
-  --nw-voice-size: 1.0625rem;   --nw-voice-lh: 1.5;    --nw-voice-wght: 400;   --nw-voice-track: 0;          /* NEW: assistant replies, Q&A answers, 17px */
+  /* Voice (was the Newsreader serif; Figtree since round 37) */
+  --nw-display-size: 1.875rem;  --nw-display-lh: 1.15; --nw-display-wght: 440; --nw-display-track: -0.02em; /* the moment's question, 30px */
+  --nw-voice-size: 1.0625rem;   --nw-voice-lh: 1.5;    --nw-voice-wght: 400;   --nw-voice-track: -0.02em;          /* NEW: assistant replies, Q&A answers, 17px */
   --nw-voice-sm-size: 0.9375rem; --nw-voice-sm-lh: 1.45;                                                     /* NEW: reasons inside cards, 15px */
-  /* Sans (Instrument Sans) */
-  --nw-hero-size: 2.5rem;       --nw-hero-lh: 1.0;     --nw-hero-wght: 640;    --nw-hero-track: -0.03em;     /* totals, countdown, 40px */
-  --nw-title-size: 1.375rem;    --nw-title-lh: 1.2;    --nw-title-wght: 620;   --nw-title-track: -0.015em;   /* dish name on hero / sheet, 22px */
-  --nw-headline-size: 1.0625rem; --nw-headline-lh: 1.3; --nw-headline-wght: 600; --nw-headline-track: -0.005em; /* section heads, row names, 17px */
-  --nw-body-size: 1rem;         --nw-body-lh: 1.45;    --nw-body-wght: 430;    --nw-body-track: 0;           /* 16px */
-  --nw-label-size: 0.9375rem;   --nw-label-lh: 1.25;   --nw-label-wght: 560;   --nw-label-track: 0;          /* buttons, chips, 15px */
-  --nw-caption-size: 0.8125rem; --nw-caption-lh: 1.35; --nw-caption-wght: 500; --nw-caption-track: 0.005em;  /* smallest text allowed, 13px */
-  --nw-eyebrow-size: 0.8125rem; --nw-eyebrow-lh: 1.3;  --nw-eyebrow-wght: 560; --nw-eyebrow-track: 0;        /* sentence case now, no uppercase */
+  /* UI */
+  --nw-hero-size: 2.5rem;       --nw-hero-lh: 1.0;     --nw-hero-wght: 640;    --nw-hero-track: -0.02em;     /* totals, countdown, 40px */
+  --nw-title-size: 1.375rem;    --nw-title-lh: 1.2;    --nw-title-wght: 620;   --nw-title-track: -0.02em;   /* dish name on hero / sheet, 22px */
+  --nw-headline-size: 1.0625rem; --nw-headline-lh: 1.3; --nw-headline-wght: 600; --nw-headline-track: -0.02em; /* section heads, row names, 17px */
+  --nw-body-size: 1rem;         --nw-body-lh: 1.45;    --nw-body-wght: 430;    --nw-body-track: -0.02em;           /* 16px */
+  --nw-label-size: 0.9375rem;   --nw-label-lh: 1.25;   --nw-label-wght: 560;   --nw-label-track: -0.02em;          /* buttons, chips, 15px */
+  --nw-caption-size: 0.8125rem; --nw-caption-lh: 1.35; --nw-caption-wght: 500; --nw-caption-track: -0.02em;  /* smallest text allowed, 13px */
+  --nw-eyebrow-size: 0.8125rem; --nw-eyebrow-lh: 1.3;  --nw-eyebrow-wght: 560; --nw-eyebrow-track: -0.02em;        /* sentence case now, no uppercase */
 
   /* ---------- Space (4 grid) ---------- */
   --nw-s1: 4px; --nw-s2: 8px; --nw-s3: 12px; --nw-s4: 16px; --nw-s5: 20px; --nw-s6: 24px;

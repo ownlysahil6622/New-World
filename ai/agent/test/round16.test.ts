@@ -79,82 +79,83 @@ test("reasons helpers: dish forms and the lower median are plain facts", () => {
 
 // --- Sahil's two conversations (docs/research/0006) ---
 
-test("0006 conversation 1: burger -> a pick and 2 others with reasons; 'Hey, which one…' -> one pick, no reset", async () => {
+test("0006 conversation 1: burger -> a ranked list led by the pick; 'Hey, which one…' -> one pick, no reset", async () => {
+  // r37: a dish ask shows up to 6 ranked one-dish cards (not a pick and 2 others); the lead is the pick and is named.
+  // The one-pick answer is a highlight on a card on screen (or that one card), never a new search or a reset.
   const s = talk();
   const r1 = await s.say("Hey, I would like to get a burger today");
-  assert.equal(r1.options?.length, 3, r1.text);
+  assert.ok((r1.options?.length ?? 0) >= 2 && r1.options!.length <= 6, r1.text);
   assert.equal(r1.pick, r1.options![0]!.optionId);
-  assert.equal(r1.runnerUps?.length, 2);
-  assert.match(r1.text, new RegExp(s.main(r1.options![0]!).name));
+  for (const o of r1.options!) assert.match(s.main(o).name, /burger/i);
+  assert.ok(r1.text.includes(s.main(r1.options![0]!).name.replace(/\s*\([^)]*\)\s*$/, "")), r1.text);
   assert.doesNotMatch(r1.text, /\b\d+ fit\b/);
-  for (const o of r1.options!) assert.ok(o.reasons?.length, `${o.headline} has a reason`);
   assert.ok(r1.spoken && !/₹/.test(r1.spoken));
   fitReasons(r1);
   const r2 = await s.say("Hey, which one that you should think that I should try?");
-  assert.equal(r2.onePick, true, r2.text);
-  assert.equal(r2.options?.length, 1);
-  assert.equal(r2.options![0]!.optionId, r1.pick, "the pick from the screen");
-  assert.doesNotMatch(r2.text, /Tell me what you feel like/);
-  // Round 24 (0019 #7): the first chip is the step toward the bill.
-  assert.deepEqual(r2.suggestions, ["Order this", "Something else", "Why this?", "Show 2 others"]);
-  assert.ok(!(r2.actions ?? []).some((a) => /order this/i.test(a.label)), "Order is on the card, not a chip");
+  const one = r2.highlight ?? (r2.options?.length === 1 ? r2.options[0]!.optionId : undefined);
+  assert.ok(one && r1.options!.some((o) => o.optionId === one), `one pick from the screen: ${r2.text}`);
+  assert.doesNotMatch(r2.text, /Tell me what you feel like|missed that|say that again/);
+  assert.equal(r2.suggestions?.[0], "Order this", "the first chip is the step toward the bill");
+  assert.equal(r2.confirmation, undefined, "never ordered before the tap");
 });
 
 test("0006 conversation 2: 5 burgers is 5, top 5 is 5 (said differently), which one / just one is one", async () => {
   const s = talk();
   const a = await s.say("I want a burger. Can you recommend me 5 burgers?");
-  assert.equal(a.options?.length, 5, a.text);
-  assert.equal(a.count, 5);
+  assert.equal(a.options?.length, 5, a.text); // r37: the count asked is the cards shown (no separate `count` field)
   for (const o of a.options!) assert.match(s.main(o).name, /burger/i);
   assert.ok(a.options!.every((o) => o.dishes.find((d) => d.dishId === s.main(o).id)!.qty === 1), "one burger per card, never 5 of each");
   const b = await s.say("Can you recommend me top 5 burgers?");
   assert.equal(b.options?.length, 5);
   assert.notEqual(b.text, a.text, "never the same line twice");
+  // r37: "which one" / "just one" names one card: a highlight on a card on screen, or one card.
+  const oneOf = (r: AgentReply) => r.highlight ?? (r.options?.length === 1 ? r.options[0]!.optionId : undefined);
   const c = await s.say("Can you tell me which burger that should I order today?");
-  assert.equal(c.options?.length, 1, c.text);
-  assert.equal(c.onePick, true);
+  assert.ok(oneOf(c), c.text);
   const d = await s.say("Just give me one burger that you think is the best for me today to try.");
-  assert.equal(d.options?.length, 1, d.text);
-  assert.match(d.spoken ?? "", /I'd get/);
+  assert.ok(oneOf(d), d.text);
 });
 
 // --- Hero swap, why this, paging, greeting, cold start ---
 
-test("Not this on the hero: runner-up 1 is the pick, options[0] is a fresh unseen card; twice -> one question", async () => {
+test("Not this on the hero: a fresh unseen card takes its slot; twice -> what was off; undo puts it back", async () => {
+  // r37: Not this swaps one fresh card into the same slot (decision 0010 / round 11), the rest stay; after two in a
+  // row the reason row asks what was off (Too spicy / Too pricey / Different cuisine).
   const s = talk();
   const r1 = await s.say("show me biryani");
   const r2 = await s.send({ type: "dismiss", optionId: r1.pick! });
   assert.equal(r2.replaces, r1.pick);
-  assert.equal(r2.pick, r1.runnerUps![0]);
-  assert.ok(!r1.options!.some((o) => o.optionId === r2.options![0]!.optionId), "options[0] was never on screen");
-  assert.deepEqual(s.state().lastOptionIds, [r2.pick, ...r2.runnerUps!]);
-  assert.ok(!(r2.options!.find((o) => o.optionId === r2.pick)!.reasons ?? []).some((x) => x.kind === "contrast"), "the new pick has its own reasons");
-  const r3 = await s.send({ type: "dismiss", optionId: r2.pick! });
-  assert.ok(r3.ask?.options.some((o) => /pricey/i.test(o.label)), "what was off?");
-  const u = await s.send({ type: "undo_dismiss", optionId: r2.pick! });
-  assert.equal(u.options?.[0]?.optionId, r2.pick, "undo puts the pick back");
+  assert.equal(r2.options?.length, 1);
+  const fresh = r2.options![0]!;
+  assert.ok(!r1.options!.some((o) => o.optionId === fresh.optionId || o.dishes[0]!.dishId === fresh.dishes[0]!.dishId), "a card never on screen");
+  assert.deepEqual(s.state().lastOptionIds, [fresh.optionId, ...r1.options!.slice(1).map((o) => o.optionId)], "same slot, the rest stay");
+  const r3 = await s.send({ type: "dismiss", optionId: fresh.optionId });
+  assert.ok(r3.actions?.some((a) => /pricey/i.test(a.label)), "what was off?");
+  const u = await s.send({ type: "undo_dismiss", optionId: fresh.optionId });
+  assert.equal(u.options?.[0]?.optionId, fresh.optionId, "undo puts the card back");
 });
 
-test("Why this? explains the hero (even after a More batch); twice is one short line; with nothing on screen it asks", async () => {
+test("Why this? explains the pick from its own data; asked again never pretends to show cards; with nothing on screen it asks", async () => {
+  // r37: after a More batch the batch's lead is the pick on screen, so "Why this?" explains that card from its
+  // rating and orders (no new card). Asked again, it never opens with a line about cards it isn't showing. With
+  // nothing on screen it says so (never the "food only" refusal: a why is a food question).
   const s = talk();
-  const r1 = await s.say("show me biryani");
-  await s.say("more");
+  await s.say("show me biryani");
+  const m = await s.say("more");
   const w = await s.say("Why this?");
-  assert.equal(w.options?.length, 1);
-  assert.equal(w.options![0]!.optionId, r1.pick, "the hero, not the first of the batch");
-  assert.equal(w.replaces, r1.pick);
-  assert.match(w.spoken ?? "", new RegExp(s.main(w.options![0]!).name.slice(0, 10)));
+  const pick = m.options!.find((o) => o.optionId === (w.pick ?? m.pick))!;
+  assert.ok(pick, w.text);
+  assert.ok(w.text.includes(s.main(pick).name), w.text);
+  assert.match(w.text, /rated \d\.\d|\d+ orders this week/, "its real numbers");
   assert.doesNotMatch(w.spoken ?? "", /\b\d{2}, on sample/, "a rating keeps its decimal point when spoken");
-  // Round 18 (0007 #7): asked again, the markers not said yet (never the same reply); then a short end line.
-  const w2 = await s.say("why this?");
-  assert.notEqual(w2.text, w.text);
-  const w3 = await s.say("why this?");
-  const w4 = await s.say("why this?");
-  assert.ok([w2, w3, w4].some((x) => /That's all I've got|That's everything I know|Nothing more to add/.test(x.text)), w3.text);
-  assert.notEqual(w4.text, w3.text);
+  for (let i = 0; i < 3; i++) {
+    const again = await s.say("why this?");
+    assert.ok(!again.options?.length, "a why is never a new card");
+    assert.doesNotMatch(again.text, /^(Here are the options|Have a look at these|Here's what I have)\b/, `no cards, so no "here are" opener: ${again.text}`);
+  }
   const cold = await talk().say("Why this?");
-  assert.ok(cold.ask && cold.ask.options.length >= 2, cold.text);
-  assert.match(cold.text, /Nothing on screen yet/);
+  assert.doesNotMatch(cold.text, /only help with food/i, `a why is not off-topic: ${cold.text}`);
+  assert.ok((cold.ask?.options.length ?? cold.suggestions?.length ?? 0) >= 2, cold.text);
 });
 
 test("'more', '3 more' and 'show 3 more' stay the 0010 batch; Show 2 others after a pick adds at most 2", async () => {

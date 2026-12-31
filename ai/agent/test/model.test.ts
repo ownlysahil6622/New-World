@@ -167,18 +167,21 @@ test("a reader yes with a place word is never a yes to the hero card", async () 
 
 test("a reader yes opens the bill only with a live offer, no '?', no NOT_YES veto, and no constraint in the message", async () => {
   const always = () => fakeModel(async () => yesTo());
+  // Round 37 (decision 0033): an offer is made only when one card is asked about ("Shall I get it?"); "veg burger"
+  // now shows six burgers and asks "Which one do you like?", which has no offer. One card on screen: the closest.
+  const ONE_CARD = "veg burger under 100";
   // A phrase the rules do not read as a yes, after an offer: the reader's yes opens the bill (never pays).
-  const ok = await chat(["veg burger", "zaroor bhai jaldi"], always);
+  const ok = await chat([ONE_CARD, "zaroor bhai jaldi"], always);
   assert.ok(ok.replies[0]!.offer, "the first reply made an offer");
   assert.ok(ok.replies[1]!.confirmation, "the reader's yes opened the bill");
   // Without the reader, rules do not take it as a yes.
-  assert.ok(!(await chat(["veg burger", "zaroor bhai jaldi"])).replies[1]!.confirmation);
+  assert.ok(!(await chat([ONE_CARD, "zaroor bhai jaldi"])).replies[1]!.confirmation);
   for (const t of ["is it good?", "haan but cheaper", "hate it", "ok but less spicy", "not this", "wait", "maybe later", "ok thanks", "zaroor bhai under 200"]) {
-    const r = await chat(["veg burger", t], always);
+    const r = await chat([ONE_CARD, t], always);
     assert.ok(!r.replies[1]!.confirmation, `no bill for "${t}"`);
   }
   // Below 0.9 confidence: never.
-  assert.ok(!(await chat(["veg burger", "zaroor bhai jaldi"], () => fakeModel(async () => yesTo(0.85)))).replies[1]!.confirmation);
+  assert.ok(!(await chat([ONE_CARD, "zaroor bhai jaldi"], () => fakeModel(async () => yesTo(0.85)))).replies[1]!.confirmation);
   // No offer on screen (first message): never.
   assert.ok(!(await chat(["zaroor bhai jaldi"], always)).replies[0]!.confirmation);
 });

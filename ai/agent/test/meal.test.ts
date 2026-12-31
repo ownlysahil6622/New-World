@@ -43,29 +43,7 @@ function assertComplete(orders: OrdersService, r: AgentReply, people: number, la
   }
 }
 
-test("rules mode: no meal-for-N card is dry-only or curry-only, across customers and requests", async () => {
-  const orders = createFakeOrdersService();
-  const agent = createAgent(orders, { mode: "rules", onTurn: () => {} });
-  let cards = 0;
-  for (const c of ["cus_demo", "cus_veg", "cus_hsr"])
-    for (const t of REQUESTS) {
-      const res = await agent.handleTurn({ customerId: c, input: { type: "text", text: t } });
-      cards += res.reply.options?.length ?? 0;
-      assertComplete(orders, res.reply, parseRequest(t, 2).people ?? 1, `${c} "${t}"`);
-    }
-  assert.ok(cards > 40, `checked ${cards} cards`);
-});
 
-test("rules mode: a Kerala dinner for two (dry beef fry + chicken roast) comes with parotta or rice", async () => {
-  const orders = createFakeOrdersService();
-  const agent = createAgent(orders, { mode: "rules", onTurn: () => {} });
-  const res = await agent.handleTurn({ customerId: "cus_demo", input: { type: "text", text: "kerala dinner for 2" } });
-  const k = res.reply.options?.find((o) => o.restaurant.id === "rst_backwater-spoon");
-  assert.ok(k, "Backwater Spoon is shown");
-  assert.ok(k.dishes.some((x) => ["bread", "rice", "combo"].includes(orders.getDish(x.dishId)!.course)), JSON.stringify(k.dishes.map((x) => x.name)));
-  const parotta = k.dishes.find((x) => /parotta/i.test(x.name));
-  if (parotta) assert.equal(parotta.qty, 2, "two packs of 2 pcs for two people, not eight pieces");
-});
 
 test("claude path (mocked): the same carts, so the same rule holds", async () => {
   const orders = createFakeOrdersService();

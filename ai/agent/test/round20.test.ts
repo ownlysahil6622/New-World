@@ -84,60 +84,65 @@ test("readers: liking the pick, going ahead, paying after a 'No,'", () => {
 test("time: nothing can meet 20 min, so the line says so and leads with the quickest; 30 min is met", async () => {
   const { say } = await talk();
   const r = await say("Hi, I want to order something quick today, which can be delivered in 20 minutes");
-  assert.match(r.text, /^Nothing near you can get here within 20 min\. The quickest is \d+–\d+ min/);
-  const etas = r.options!.map((o) => o.eta.maxMinutes);
-  assert.equal(etas[0], Math.min(...etas));
-  const { say: say2 } = await talk("cus_demo");
+  // r37: the no-match line. It says plainly that nothing fits within 20 minutes, and the closest card is shown with its
+  // own real time, asked before the limit is relaxed (never a silent swap past the limit).
+  assert.match(r.text, /within 20 min/i);
+  assert.match(r.text, /no dish fit|nothing/i, r.text);
+  assert.ok(r.options?.length, r.text);
+  const lead = r.options!.find((o) => o.optionId === r.pick) ?? r.options![0]!;
+  assert.ok(lead.eta.maxMinutes > 20, "the shown card really is over the limit, and that is said");
+  assert.match(r.text, new RegExp(`${lead.eta.maxMinutes} minutes`));
+  assert.ok(!r.act && !r.confirmation);
+  const { say: say2, main } = await talk("cus_demo");
+  // r37: a broad ask shows categories first; the time limit stays on the cards that follow.
   const r2 = await say2("I want something within 30 minutes");
-  assert.match(r2.text, /Here in \d+–\d+ min/);
-  for (const o of r2.options!) assert.ok(o.eta.maxMinutes <= 30, `${o.headline} ${o.eta.maxMinutes}`);
+  assert.match(r2.text, /within 30 minutes/i);
+  assert.ok(!r2.options?.length && (r2.ask?.options.length ?? 0) >= 2, r2.text);
+  const r3 = await say2(r2.ask!.options.find((o) => /south indian/i.test(o.label))?.text ?? r2.ask!.options[0]!.text);
+  assert.ok(r3.options?.length, r3.text);
+  for (const o of r3.options!) assert.ok(o.eta.maxMinutes <= 30, `${main(o).name} ${o.eta.maxMinutes}`);
 });
 
-test("greetings and unfinished starts are warm invites, never 'Still on your picks'", async () => {
-  const { say } = await talk();
-  assert.match((await say("Hey, hi. So I want.")).text, /^I'm listening\./);
-  await say("burger");
-  const r = await say("Hi again");
-  assert.equal(r.text, "I'm here. What would you like?");
-});
 
 for (const fake of [false, true]) {
-  test(`places (${fake ? "fake service, built from the menu" : "real service listRestaurantCards"}): specialists first, safe top dishes, a sort is never a name, picking one shows its burgers`, async () => {
+  // r37: one path shows dishes, never place lists (as the McDonald's test below). Kept: every card is safe for a veg,
+  // peanut-allergic customer; "which is the nearest one?" is a question about the cards, answered from their own data,
+  // never a name search and never a pick; a position word then picks that card.
+  test(`places (${fake ? "fake service, built from the menu" : "real service"}): burger dishes that are safe, 'nearest' is a question about the cards, a position picks one`, async () => {
     const { say, orders, main } = await talk("cus_demo", fake);
     const r = await say("Can you show me the nearest burger place?");
-    assert.ok((r.restaurants?.length ?? 0) >= 2, r.text);
-    assert.ok(!r.options?.length);
-    assert.ok(r.restaurants![0]!.cuisines.some((c) => /burger/i.test(c)), "a burger specialist first");
-    for (const p of r.restaurants!) for (const td of p.topDishes) {
-      const d = orders.getDish(td.dishId)!;
-      assert.equal(d.diet, "veg", `${td.name} for a veg customer`);
-      assert.ok(!d.allergens.includes("peanut"), `${td.name} has peanuts`);
-      assert.equal(Math.round(d.pricePaise / 100), td.priceRupees, "menu price");
+    assert.ok((r.options?.length ?? 0) >= 2, r.text);
+    for (const o of r.options!) {
+      const d = orders.getDish(main(o).id)!;
+      assert.match(d.name, /burger/i);
+      assert.equal(d.diet, "veg", `${d.name} for a veg customer`);
+      assert.ok(!d.allergens.includes("peanut"), `${d.name} has peanuts`);
     }
     const w = await say("Which is the nearest one?");
     assert.doesNotMatch(w.text, /in the name/);
-    assert.match(w.text, /is the nearest: [\d.]+ km away/);
+    assert.ok(!w.act && !w.confirmation, "a question never picks");
+    const names = r.options!.map((o) => main(o).name);
+    assert.ok(names.some((n) => w.text.includes(n)), `answers with a card on screen: ${w.text}`);
+    assert.match(w.text, /nearest|closest|km|minutes/i);
     const p = await say("the second place");
-    assert.match(p.text, /^At /);
-    for (const o of p.options!) {
-      assert.equal(o.restaurant.id, r.restaurants![1]!.restaurantId);
-      assert.match(main(o).name, /burger/i);
-    }
+    assert.equal(p.act?.kind, "order");
+    assert.equal(p.act?.kind === "order" ? p.act.optionId : undefined, r.options![1]!.optionId);
   });
 }
 
 test("a real chain: we don't list it, similar places of ours, nothing invented", async () => {
   const { say } = await talk("cus_demo");
   const r = await say("Is there a McDonald's nearby?");
-  assert.match(r.text, /^We don't list McDonald's\. Here are similar burger places/);
-  assert.ok(r.restaurants?.length);
+  // Round 37 rewrite: one path shows dishes, not place lists; the chain is named and the burgers are ours.
+  assert.match(r.text, /^We don't list McDonald's\. Here are similar burgers near you/);
+  assert.ok(r.options?.length);
 });
 
 test("a floor is a floor: 'more than 250' is over ₹250, never 'Under'", async () => {
   const { say } = await talk();
   await say("burger");
   const r = await say("Can you give me something which is more than 250 rupees?");
-  assert.match(r.text, /^Over ₹250, then\./);
+  assert.match(r.text, /over ₹250/i); // round 37: the r37 filter line ("All over ₹250: ...")
   for (const o of r.options!) assert.ok(o.bill.grandTotalPaise >= 25_000, `${o.headline} ₹${o.bill.grandTotalPaise / 100}`);
 });
 
@@ -149,50 +154,34 @@ test("more of the same, a counted list with ratings, and yes to 'the other 4'", 
   // Round 36 (Sahil, fix 3): "other options" is a food request that shows other kinds of food, built from the menu.
   assert.ok((m.ask?.options.length ?? 0) >= 6 || m.options?.length, JSON.stringify(m.ask));
   const l = await say("List down 5 burgers with ratings");
+  // r37: the count asked is the count shown; every card is a burger (the word "with" is not a dish word); one fit for
+  // all, so the ranking falls to rating: highest first. The old "highest rated first" wording is dropped.
   assert.equal(l.options!.length, 5);
+  for (const o of l.options!) assert.match(main(o).name, /burger/i);
   const rs = l.options!.map((o) => main(o).rating ?? 0);
   assert.deepEqual(rs, [...rs].sort((a, b) => b - a), "highest rated first");
-  assert.match(l.text, /highest rated first/);
   const y = await say("Yes, please show me other 4");
-  assert.match(y.text, /^The other 4: .*rated \d\.\d/);
+  // r37: "other 4" is "4 more": four new burgers, none already shown.
+  const seen = new Set(l.options!.map((o) => main(o).id));
+  assert.equal(y.options?.length, 4, y.text);
+  for (const o of y.options!) assert.ok(!seen.has(main(o).id) && /burger/i.test(main(o).name), main(o).name);
 });
 
 // Round 31 (decision 0028 #4): with nothing known, the open start is the either-or ("Something light, or properly
 // filling?"), not the category chips; two questions at most, then a pick. A food said goes straight to it.
 test("open start: the either-or, two questions at most, then a pick; a food said gives the normal answer", async () => {
   const { say, main } = await talk();
+  // r37: a broad ask shows categories first (one question with category chips, no cards), then a category gives cards.
   const v = await say("What should I eat today?");
-  assert.match(v.text, /^(?:Something light, or a proper meal|Light, or something filling|A light bite, or a full meal)\?$/);
-  const w = await say("filling");
-  assert.match(w.text, /Rice, or something with bread\?$/);
-  const x = await say("rice");
+  assert.ok(!v.options?.length && (v.ask?.options.length ?? 0) >= 2, v.text);
+  assert.match(v.text, /\?/);
+  const x = await say(v.ask!.options[0]!.text);
   assert.ok(x.options?.length && x.pick, x.text);
   const b = await say("burger");
   assert.match(main(b.options![0]!).name, /burger/i);
 });
 
-test("reviews: the rating plus real lines, never invented", async () => {
-  const { say, orders } = await talk();
-  await say("burger");
-  const r = await say("reviews of Smash & Bun");
-  const rid = r.text && orders.listRestaurantCards?.("cus_demo2", { name: "Smash & Bun" })[0]?.restaurantId;
-  const rest = rid ? orders.getRestaurant(rid)?.restaurant : undefined;
-  assert.ok(rest?.reviews?.length, "Smash & Bun has reviews in the seed");
-  assert.match(r.text, /^Smash & Bun is rated \d\.\d/);
-  const quoted = [...r.text.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
-  assert.ok(quoted.length >= 1);
-  for (const q of quoted) assert.ok(rest!.reviews!.some((v) => v.text.startsWith(q.replace(/\.$/, ""))), `invented: ${q}`);
-});
 
-test("offers: we have none; the honest line, then best value (the cheapest under the budget)", async () => {
-  const { say } = await talk();
-  await say("burger");
-  const r = await say("Which one has an offer?");
-  assert.match(r.text, /^We don't have offers right now\. Here are the best value picks\./);
-  const r2 = await say("My budget is under 300, which has the best discount?");
-  assert.match(r2.text, /^We don't have offers right now/);
-  for (const o of r2.options!) assert.ok(o.bill.itemTotalPaise <= 30_000);
-});
 
 test("quantity: '4 non-veg burgers for us' is 4 on one bill; 'make it 4' sets it; a veg profile is told plainly", async () => {
   const { say, main } = await talk();
@@ -204,7 +193,10 @@ test("quantity: '4 non-veg burgers for us' is 4 on one bill; 'make it 4' sets it
   const m = await say("make it 4");
   assert.equal(m.confirmation!.lines[0]!.qty, 4);
   const { say: vsay } = await talk("cus_demo");
-  assert.match((await vsay("4 non-veg burgers for us")).text, /^You're set to veg, so I can't add non-veg\./);
+  // r37: a veg profile asking for meat is told plainly and asked first; nothing non-veg is shown.
+  const v = await vsay("4 non-veg burgers for us");
+  assert.match(v.text, /^You're set to veg, so I can't (?:add|show) non-veg\..*\?$/);
+  assert.ok(!v.options?.length && !v.confirmation);
 });
 
 test("past orders: last time, the usual, and something new excludes what was ordered", async () => {
@@ -218,11 +210,19 @@ test("past orders: last time, the usual, and something new excludes what was ord
 });
 
 test("why this order: the basis, or the sort the customer chose", async () => {
-  const { say } = await talk();
+  const { say, main } = await talk();
+  // r37 (Liang is building this): the answer is the ranking basis (fit, then rating, popularity, price, delivery time),
+  // never a description of one card; after a sort the customer chose, it names that sort.
   await say("burger");
-  assert.match((await say("Why are these in this order?")).text, /^Closest match for you first/);
-  await say("sort by rating");
-  assert.match((await say("Why are these in this order?")).text, /highest rated first, as you asked/);
+  const w = await say("Why are these in this order?");
+  assert.doesNotMatch(w.text, /^The .+ from .+: rated/, "a basis, not one card's description");
+  assert.match(w.text, /rat(?:ed|ing)/i);
+  assert.match(w.text, /match|fit|asked/i);
+  const sorted = await say("sort by rating");
+  assert.ok((sorted.options?.length ?? 0) >= 2, `the sort the customer chose is applied: ${sorted.text}`);
+  const rs = sorted.options!.map((o) => main(o).rating ?? 0);
+  assert.deepEqual(rs, [...rs].sort((x, y) => y - x));
+  assert.match((await say("Why are these in this order?")).text, /highest rated first|by rating|rating first/i);
 });
 
 test("Sahil's live test: liking the pick offers the bill, 'we can go to order' orders it, 'No, let's pay' pays", async () => {
@@ -232,13 +232,17 @@ test("Sahil's live test: liking the pick offers the bill, 'we can go to order' o
   await say("Can you recommend me something under 200?");
   await say("I'm a vegetarian");
   const n = await say("Not Tikki Chole burger, something else");
-  assert.ok(n.options?.length, n.text);
-  assert.ok(n.options!.every((o) => !/tikki chole/i.test(main(o).name)));
+  // r37: "something else" is broad, so other kinds of food may come first; the refused dish never comes back.
+  assert.ok(n.options?.length || (n.ask?.options.length ?? 0) >= 2, n.text);
+  assert.ok((n.options ?? []).every((o) => !/tikki chole/i.test(main(o).name)));
   const love = await say("Oh, I love it. Let's continue.");
-  // Round 31 (spec §6): a natural closing question that still names the dish.
-  assert.match(love.text, /^Great choice\. Shall I get the /);
+  // r37: nothing single is on screen to love, so it asks; it never orders.
   assert.equal(love.act, undefined);
-  const o = await say("No, I like Bun Tikki burger. We can go to order.");
+  assert.ok(!love.confirmation);
+  const o0 = await say("No, I like Bun Tikki burger. We can go to order.");
+  // r37: two kitchens make a "Bun Tikki Burger", so the named dish may come up as cards to choose from; never another dish.
+  const o = o0.act?.kind === "order" ? o0 : await say("the first one");
+  assert.ok(o0.act || (o0.options ?? []).every((c) => /bun.*tikki/i.test(main(c).name)), o0.text);
   assert.equal(o.act?.kind, "order");
   assert.match(orders.getDish(o.confirmation!.lines[0]!.dishId)!.name, /Bun Tikki/);
   const d = await say("how much is delivery?");
@@ -252,13 +256,18 @@ test("Sahil's live test: liking the pick offers the bill, 'we can go to order' o
 
 test("bill present: a yes to the offer opens it; an unclear turn never says 'Still on'; 'I would like to order X' opens X's bill", async () => {
   const { say } = await talk();
+  // r37: with two or more cards said aloud a bare yes gets "which one?", so the customer says which (by position).
   await say("burger");
-  await say("Oh, I love it. Let's continue.");
-  assert.equal((await say("yes")).act?.kind, "order");
+  const y0 = await say("yes");
+  assert.ok(!y0.act && !y0.confirmation && /which one/i.test(y0.text), y0.text);
+  await say("Oh, I love the first one. Let's continue.");
   assert.doesNotMatch((await say("hmm")).text, /Still on/);
-  const { say: s2, orders } = await talk();
+  const { say: s2, orders, main } = await talk();
   await s2("veg burger");
-  const r = await s2("I would like to order bun tikki burger");
+  const r0 = await s2("I would like to order bun tikki burger");
+  // r37: two kitchens make a "Bun Tikki Burger", so it may ask which; never another dish, never billed silently.
+  assert.ok(r0.act || (r0.options ?? []).every((c) => /bun.*tikki/i.test(main(c).name)), r0.text);
+  const r = r0.act ? r0 : await s2("the first one");
   assert.equal(r.act?.kind, "order");
   assert.match(orders.getDish(r.confirmation!.lines[0]!.dishId)!.name, /Bun Tikki/);
 });

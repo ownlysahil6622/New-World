@@ -16,7 +16,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   }
   return (
     <html lang="en-IN">
-      <body style={{ margin: 0, minHeight: "100dvh", display: "grid", placeItems: "center", background: "#FAF8F6", color: "#1C1915", fontFamily: "system-ui, sans-serif", colorScheme: "only light" }}>
+      <body style={{ margin: 0, minHeight: "100dvh", display: "grid", placeItems: "center", background: "#FAF8F6", color: "#1C1915", fontFamily: "var(--nw-font, Figtree), system-ui, sans-serif", letterSpacing: "-0.02em", colorScheme: "only light" }}>
         <main style={{ padding: 24, textAlign: "center", maxWidth: 360 }}>
           <h1 style={{ fontSize: 22, margin: "0 0 8px" }}>Something went wrong</h1>
           <p style={{ color: "#4F4840", margin: "0 0 20px" }}>Nothing was ordered or charged.</p>

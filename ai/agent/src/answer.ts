@@ -375,7 +375,7 @@ function answerOne(ctx: AnswerContext, d: Dish, asked: Asked, opts: OneOpts = {}
           return { ...o, blocked: true, safetyLabel: label };
         }
         const verb = asks.length === 1 && !PLURAL_ALLERGEN.has(asks[0]!) ? "is" : "are";
-        const lead = `No ${label} ${verb} listed for it, but the kitchen can't promise there's no trace. Tell me if it's severe.`;
+        const lead = `No ${label} ${verb} listed for it, but the kitchen can't promise there's no trace. Please check with the restaurant before you order.`;
         return withConflict({ lead, verdict: "unknown", allowD: false, key: lead });
       }
       if (listed.length || named) {

@@ -35,26 +35,6 @@ function allDishIds(r: AgentReply): string[] {
   return [...(r.options ?? []).flatMap((o) => o.dishes.map((d) => d.dishId)), ...(r.confirmation?.lines.map((l) => l.dishId) ?? [])];
 }
 
-test("dinner for two under ₹800, medium spicy: a ranked list of quoted options, at most two per restaurant", async () => {
-  const { orders, agent } = setup();
-  const res = await say(agent, "cus_demo", "Dinner for two under ₹800, medium spicy");
-  assert.equal(res.mode, "rules");
-  const opts = res.reply.options ?? [];
-  assert.ok(opts.length >= 2 && opts.length <= 7, `got ${opts.length}`);
-  assert.notEqual(opts[0]!.restaurant.id, opts[1]!.restaurant.id);
-  const per = new Map<string, number>();
-  for (const o of opts) per.set(o.restaurant.id, (per.get(o.restaurant.id) ?? 0) + 1);
-  assert.ok([...per.values()].every((n) => n <= 2), "never more than two from one restaurant");
-  for (const o of opts) {
-    const q = orders._quotes.get(o.quoteId);
-    assert.ok(q, "card comes from a stored quote");
-    assert.deepEqual(o.bill, q.bill, "every rupee on the card is the quote's");
-    assert.ok(o.bill.itemTotalPaise <= 80000);
-    const serves = o.dishes.reduce((n, d) => n + (orders.getDish(d.dishId)!.course === "bread" ? 0 : orders.getDish(d.dishId)!.serves * d.qty), 0);
-    assert.ok(serves >= 2, "feeds two");
-    for (const d of o.dishes) if (orders.getDish(d.dishId)!.course !== "bread") assert.ok(d.spiceLevel >= 1 && d.spiceLevel <= 3);
-  }
-});
 
 test("the usual: first card is the usual; reorder tap returns a confirmation card, never payment", async () => {
   const { orders, agent, paidCalls } = setup();
@@ -72,7 +52,7 @@ test("the usual: first card is the usual; reorder tap returns a confirmation car
 
 test("choose_option places the order and stops at awaiting_confirmation", async () => {
   const { orders, agent, paidCalls } = setup();
-  const res = await say(agent, "cus_demo", "dinner for two under 800");
+  const res = await say(agent, "cus_demo", "biryani under 800"); // round 37: a dish ask (a broad one shows categories)
   const opt = res.reply.options![0]!;
   const tap = await agent.handleTurn({ customerId: "cus_demo", conversationId: res.conversationId, input: { type: "choose_option", optionId: opt.optionId } });
   const conf = tap.reply.confirmation!;
@@ -118,10 +98,12 @@ test("an allergy said in chat holds for the rest of the conversation", async () 
 // Round 29 (Sahil, rule D): the closest is one card with one line, never words alone.
 test("nothing fits: says so honestly, and the closest is one card", async () => {
   const { agent } = setup();
-  const res = await say(agent, "cus_demo", "dinner for 6 under 300");
+  // Round 37 rewrite: a broad ask ("dinner for 6") shows kinds of food first, so this asks for a dish; the r37 line
+  // says the filter, that nothing fits, and the true closest with how far over it is.
+  const res = await say(agent, "cus_demo", "biryani under 100");
   assert.equal(res.reply.options?.length, 1, res.reply.text);
-  assert.match(res.reply.text, /Nothing fits .*under ₹300/);
-  assert.match(res.reply.text, /closest is .*₹[\d,]+ in total/, "says why and offers the nearest real option"); // round 31: totals
+  assert.match(res.reply.text, /under ₹100, but no biryanis fit/);
+  assert.match(res.reply.text, /closest is .*₹[\d,]+, ₹[\d,]+ over your budget/, "says why and offers the nearest real option");
 });
 
 test("parser: budget, people, spice, diet, usual, light", () => {

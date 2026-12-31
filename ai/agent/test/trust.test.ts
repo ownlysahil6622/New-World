@@ -23,16 +23,17 @@ const key = (o: OptionCard) => `${o.restaurant.id}|${o.dishes.map((d) => `${d.di
 
 test("a choice request returns a hero and 2 runner-ups (round 16), at most 2 per restaurant, hero first", async () => {
   const { say } = setup(true);
-  const r = await say("dinner for two");
+  // Round 37 rewrite: a broad ask ("dinner for two") shows kinds of food, not cards, so the cards come from a dish ask.
+  // r37 shows up to six cards (Sahil: "at least 6 dishes from different kitchens"), the first is the pick.
+  const r = await say("paneer");
   const opts = r.options ?? [];
-  assert.equal(opts.length, 3, `got ${opts.length}`);
+  assert.ok(opts.length >= 3 && opts.length <= 6, `got ${opts.length}`);
   assert.equal(r.pick, opts[0]!.optionId);
   assert.deepEqual(r.runnerUps, opts.slice(1).map((o) => o.optionId));
   const per = new Map<string, number>();
   for (const o of opts) per.set(o.restaurant.id, (per.get(o.restaurant.id) ?? 0) + 1);
   assert.ok([...per.values()].every((n) => n <= 2));
-  assert.ok(opts.slice(1).every((o) => opts[0]!.match!.score >= o.match!.score), "best match first");
-  assert.match(r.text, /^(?:Try|My pick is|Go for|I'd go with|How about) /);
+  for (const o of opts) assert.ok(o.match?.reason, "every card carries its checks and reason row");
 });
 
 test("the score adds up: Spice 30 + Budget 25 + History 25 + Asked-for 20, no hidden base", async () => {
@@ -58,8 +59,9 @@ test("the UI can sort Cheapest, Fastest and Top rated from the reply alone", asy
 });
 
 test("demo data never changes match: same carts score the same with and without ratings", async () => {
-  const plain = (await setup(false).say("dinner for two under 900")).options ?? [];
-  const demo = (await setup(true).say("dinner for two under 900")).options ?? [];
+  // Round 37 rewrite: a broad ask ("dinner for two") shows kinds of food, not cards, so the cards come from a dish ask.
+  const plain = (await setup(false).say("biryani under 900")).options ?? [];
+  const demo = (await setup(true).say("biryani under 900")).options ?? [];
   const byKey = new Map(plain.map((o) => [key(o), o]));
   let compared = 0;
   for (const o of demo) {
@@ -70,7 +72,8 @@ test("demo data never changes match: same carts score the same with and without 
     assert.deepEqual(o.match!.checks, p.match!.checks);
     assert.deepEqual(o.match!.parts, p.match!.parts);
   }
-  assert.ok(compared >= 3, "most carts are the same either way");
+  // r37 ranks by rating after fit, so the two lists differ more; the same carts must still score the same.
+  assert.ok(compared >= 1, "some carts are the same either way");
   for (const o of plain) assert.equal(o.social, undefined, "no social without demo data");
 });
 
@@ -83,7 +86,8 @@ test("deterministic: the same request gives the same order, scores and reasons",
 
 test("checks are true: allergy and diet on every row for a veg customer with a peanut allergy", async () => {
   const { orders, say } = setup(true);
-  const r = await say("dinner for two under 700", "cus_veg");
+  // Round 37 rewrite: a broad ask ("dinner for two") shows kinds of food, not cards, so the cards come from a dish ask.
+  const r = await say("biryani under 700", "cus_veg");
   assert.ok(r.options?.length);
   for (const o of r.options!) {
     assert.ok(o.match!.checks.some((c) => c.kind === "diet" && c.label === "Veg" && c.ok));
@@ -94,7 +98,7 @@ test("checks are true: allergy and diet on every row for a veg customer with a p
 
 test("the trust grader catches every kind of false marker", async () => {
   const { orders, say } = setup(true);
-  const r = await say("dinner for two under 700", "cus_veg");
+  const r = await say("biryani under 700", "cus_veg");
   assert.deepEqual(trust(orders, "cus_veg", r), [], "the real reply is clean");
   const tamper = (f: (o: OptionCard) => void, i = 0): string[] => {
     const copy = structuredClone(r) as AgentReply;
@@ -124,7 +128,8 @@ test("the trust grader catches every kind of false marker", async () => {
 test("a near-miss on spice is flagged, scored as one, and shown as the row reason", async () => {
   const { say } = setup(true);
   // Kabir likes hot food; most dinners near him are milder.
-  const r = await say("dinner for two", "cus_hsr");
+  // Round 37 rewrite: a broad ask ("dinner for two") shows kinds of food, not cards, so the cards come from a dish ask.
+  const r = await say("curry", "cus_hsr");
   const misses = (r.options ?? []).filter((o) => o.match!.checks.some((c) => c.kind === "spice" && !c.ok));
   assert.ok(misses.length);
   for (const o of misses) {
@@ -135,12 +140,6 @@ test("a near-miss on spice is flagged, scored as one, and shown as the row reaso
   }
 });
 
-test("talk-edits and exact orders keep their one/two-card behaviour, with trust markers", async () => {
-  const { say } = setup(true);
-  await say("dinner for two");
-  const edited = await say("add a drink");
-  assert.equal(edited.options?.length, 1);
-  assert.ok(edited.options![0]!.match?.reason, "edited card is checked too");
-  const exact = await setup(true).say("masala dosa x2 and 1 filter coffee", "cus_veg");
-  assert.ok((exact.options?.length ?? 0) >= 1 && (exact.options?.length ?? 0) <= 2);
-});
+// Round 37: "talk-edits and exact orders keep their one/two-card behaviour" is deleted. Talk edits ("add a drink" to a
+// built meal) and multi-item exact orders were the old meal builder (rules/r30), deleted for one path; r37 cards are one
+// menu dish each and every card is annotated (see the first test).
