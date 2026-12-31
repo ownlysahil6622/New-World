@@ -10,6 +10,8 @@ export interface Food {
   kinds?: DishKind[];
   /** Words in a dish's name that make it this food (a combo "Masala Dosa + Vada" is a dosa). */
   name?: RegExp;
+  /** The name must say it AND the kind must be one of kinds ("Pav Bhaji" the plate, never a Pav Bhaji Dosa). */
+  strict?: boolean;
   /** An ingredient food ("paneer"): the dish is made from it, or its name says it. */
   ing?: MadeFrom;
   /** A course food ("desserts"). */
@@ -55,7 +57,9 @@ export const FOODS: Food[] = [
   F("salad", "sala+ds?", { kinds: ["salad"], name: N("salads?"), en: "salad", label: "Salads" }),
   F("cold_drink", "thanda|thandi|cold drinks?|something cold|something to drink|a drink|drinks?|chilled|beverages?|peena|peene", { courses: ["drink"], en: "cold drink", label: "Cold drinks" }),
   F("soup", "soups?|garam|something warm", { kinds: ["soup"], name: N("soups?"), en: "soup", label: "Soups" }),
-  F("chaat", "chaat|chaats", { kinds: ["chaat"], name: N("chaat|puri|bhel"), en: "chaat", plural: "chaat", label: "Chaat" }),
+  F("pav_bhaji", "pa+v ?bha+ji|paw ?bhaji", { kinds: ["chaat", "combo"], strict: true, name: N("pa+v ?bha+ji"), en: "pav bhaji", plural: "pav bhaji", label: "Pav bhaji" }),
+  // Named chaat is the dish asked for; a puri or bhel is chaat by its kind (fit ranks the named ones first).
+  F("chaat", "chaat|chaats", { kinds: ["chaat"], name: N("chaat"), en: "chaat", plural: "chaat", label: "Chaat" }),
   F("combo", "combos?|meal combos?", { kinds: ["combo"], name: N("combos?"), en: "combo", label: "Combos" }),
   F("dal", "dal|daal|dhal", { kinds: ["dal"], name: N("dal|daal|dhal"), en: "dal", plural: "dals", label: "Dal" }),
   F("manchurian", "manchurian", { kinds: ["manchurian"], name: N("manchurian"), en: "manchurian", plural: "manchurian", label: "Manchurian" }),
@@ -81,6 +85,7 @@ export const SIDE_COURSES = new Set<string>(["drink", "side", "bread", "dessert"
 /** The dish is this food, by its data: its kind, a set led by it, or what it is made from. */
 export function isFood(d: Dish, f: Food): boolean {
   if (f.kinds?.length) {
+    if (f.strict) return !!d.kind && f.kinds.includes(d.kind) && !!f.name && f.name.test(d.name);
     if (d.kind && f.kinds.includes(d.kind)) return true;
     if (!f.name) return false;
     if (!d.kind || LOOSE_KINDS.has(d.kind)) return f.name.test(d.name);

@@ -81,3 +81,25 @@ test("SLOTS: a bare number with a price word nearby is the budget", () => {
   assert.equal(readMessage("40 me kuch hai?", dishes).maxPaise, 4000);
   assert.equal(readMessage("15 min me", dishes).maxMinutes, 15);
 });
+
+test("FRESH4: compound dish words, number-only corrections, hunger asks, pav bhaji is the plate", async () => {
+  const { isFood, food } = await import("../src/r37/foods.ts");
+  // "kebab roll" is a roll with a kebab filling; "pizza burger" is a burger.
+  const kr = readMessage("sirf ek kebab roll, koi side nahi");
+  assert.ok(kr.foods.includes("roll"), JSON.stringify(kr));
+  // A correction that names only a number changes that filter, never the dish.
+  for (const s of ["i said 600 not 60", "maine 400 bola tha 40 nahi", "arre 120 bola tha"]) {
+    const m = readMessage(s, dishes);
+    assert.ok(m.maxPaise !== undefined && !m.foods.length, `${s}: ${JSON.stringify(m)}`);
+  }
+  assert.equal(readMessage("i said 600 not 60", dishes).maxPaise, 60000);
+  // Hunger with nothing named is a broad ask: categories, not dishes.
+  for (const s of ["bahut bhook lagi hai kuch bhi chalega", "bhookh lagi hai kuch batao"]) assert.equal(readMessage(s).intent, "broad", s);
+  // Pav bhaji is the plate itself, never a Pav Bhaji Dosa or Pav Bhaji Burger.
+  const pb = food("pav_bhaji")!;
+  assert.ok(isFood({ name: "Butter Pav Bhaji", kind: "chaat" } as never, pb));
+  assert.ok(!isFood({ name: "Pav Bhaji Dosa", kind: "dosa" } as never, pb));
+  assert.ok(!isFood({ name: "Pav Bhaji Burger", kind: "burger" } as never, pb));
+  // Fillers never become a dish qualifier.
+  assert.ok(!(readMessage("arre maine pav bhaji bola tha", dishes).sub ?? []).includes("arre"));
+});

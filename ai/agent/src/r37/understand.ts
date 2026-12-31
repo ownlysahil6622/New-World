@@ -109,7 +109,7 @@ const ORDINAL: Array<[RegExp, number]> = [
 const ORDER_VERB = /\b(?:order|get|book|place|take|i ?ll have|ill take|ill have|i will have|go with|le lo|le lunga|mangwa do|mangwao|chahiye)\b/;
 
 /** Words that carry no request of their own (fillers, asking words), English and Hinglish. */
-export const PLAIN = new Set([
+export const PLAIN = new Set(["arre", "arey", "arrey", "yaar", "yar", "bhai", "bhaiya", "accha", "acha", "achha", 
   ...CORRECT_WORDS,
   ...("ya yaa yah wait hold on uh uhh um erm well actually hey hi hello i im me my we us want wanna would like love need needs some a an the any please pls plz show get give find have got do you can could there is are " +
     "something anything in mood for craving feel feeling lets let go maybe how about what ok okay sure hmm umm yeah oh just only good nice best great today tonight now " +

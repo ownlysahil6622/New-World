@@ -85,7 +85,9 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
     const re = new RegExp(`\\b${sub[0] === "hakka" ? "hakka" : "margh?err?ita"}\\b`, "i");
     return (d) => re.test(d.name);
   }
-  const words = sub.map((w) => (w === "veg" ? "veg(?:etable)?" : esc(w))).join("\\s+(?:[a-z]+\\s+)?");
+  // A sub word that is a dish of its own ("kebab" in "kebab roll") is any of that dish's names ("Seekh ... Roll").
+  const wordRe = (w: string) => (w === "veg" ? "veg(?:etable)?" : food(w)?.name && w !== f?.key ? `(?:${food(w)!.name!.source.replace(/^\\b|\\b$/g, "")})` : esc(w));
+  const words = sub.map(wordRe).join("\\s+(?:[a-z]+\\s+)?");
   // The dish word as the menu writes it: "mini meals" is a Mini Thali too; "paneer roll" a wrap too, not a frankie.
   const dishWord = f?.key === "thali" ? "meals?|thalis?" : f?.key === "roll" ? "rolls?|wraps?" : f?.key === "dosa" ? "dosas?" : f?.name?.source;
   // "masala dosa" is that dish (adjacent words); "veg biryani", "paneer roll", "mini meals" allow words between.
@@ -102,7 +104,7 @@ export function subTest(sub: string[] | undefined, f: Food | undefined): ((d: Di
   if (sub.length === 1) return (d) => re.test(d.name);
   // Two or more words: every word before the dish word, in any order ("andhra paneer biryani" is "Andhra Paneer
   // Biryani" whichever order the words were read in).
-  const each = sub.map((w) => new RegExp(`\\b${w === "veg" ? "veg(?:etable)?" : esc(w)}\\b[^+]*${dishWord ? `(?:${dishWord})` : ""}`, "i"));
+  const each = sub.map((w) => new RegExp(`\\b${wordRe(w)}\\b[^+]*${dishWord ? `(?:${dishWord})` : ""}`, "i"));
   return (d) => re.test(d.name) || each.every((x) => x.test(d.name));
 }
 

@@ -181,13 +181,16 @@ const FORWARD: Record<Miss, (c: OptionCard, rating: number | undefined, m: Money
 
 /** Nothing fits: said plainly, the true closest of the same dish with the filter it misses, one way forward. */
 export function sayNoMatch(st: State37, r: Request37, subject: string, c: OptionCard, misses: Miss[], rating: number | undefined, o: { hi: boolean; lead?: string; next?: boolean; floorOnly?: boolean }): Line {
-  const plural = pluralOf(subject);
+  // When the dish word IS the closest card's name ("Pav Bhaji"), saying it bare names a card with no kitchen: say "options".
+  const cardName = (c.dishes[0]?.name ?? "").toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const clash = (w: string) => w.toLowerCase() === cardName;
+  const plural = clash(pluralOf(subject)) ? "options" : pluralOf(subject);
   const why = (m: Money) => misses.map((x) => MISS_SAY[x](c, r, rating, m)).join(" and ");
   const fwd = (m: Money) => FORWARD[misses[0]!](c, rating, m, r);
   return both((m) => {
     const fl = o.floorOnly ? (o.hi ? "4+ rating" : "rated 4 plus") : filtersSaid(r, m, o.hi) || (o.hi ? "fit hone" : "that fit");
     const price = m(c.bill.grandTotalPaise);
-    if (o.hi) return `${o.lead ? `${o.lead}, par ` : ""}${o.lead && o.lead.includes(filtersSaid(r, RS, true)) ? "aisa" : `${fl} wala`} koi ${food(subject)?.en ?? plural} nahi mila. Sabse kareeb ${theDish(c).replace(/^the /, "")} hai, ${price}, ${why(m)}; ${fwd(m)}?`;
+    if (o.hi) return `${o.lead ? `${o.lead}, par ` : ""}${o.lead && o.lead.includes(filtersSaid(r, RS, true)) ? "aisa" : `${fl} wala`} koi ${clash(food(subject)?.en ?? plural) ? "option" : food(subject)?.en ?? plural} nahi mila. Sabse kareeb ${theDish(c).replace(/^the /, "")} hai, ${price}, ${why(m)}; ${fwd(m)}?`;
     if (o.lead) return `${o.lead}, but no ${plural} ${o.lead.includes(o.floorOnly ? "rated 4 plus" : filtersSaid(r, RS)) ? "fit all of that" : `come ${fl}`} right now. The ${o.next ? "next closest" : "closest"} is ${theDish(c)} at ${price}, ${why(m)}; shall I ${fwd(m)}?`;
     const v = vary(st, "none", 3);
     return [

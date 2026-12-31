@@ -996,7 +996,9 @@ export function turn37(ctx: PlanContext, said: string, o: { now: Date }): Turn37
       let lead2: string | undefined;
       if (m.intent === "correct") {
         const fl = filterLead(q, hi);
-        lead2 = hi ? `Sorry, ${name} hi` : `Sorry about that, ${name} it is`;
+        // A dish word that is also a dish's exact name ("pav bhaji") said bare names a card with no kitchen: ack without it.
+        const isName = !!name && namedDish37(ctx.tools, String(name))?.name.toLowerCase() === name.toLowerCase();
+        lead2 = isName ? (hi ? "Maaf kijiye, galti meri" : "Sorry, my mistake") : hi ? `Sorry, ${name} hi` : `Sorry about that, ${name} it is`;
         lead = { text: `${lead2}${fl ? `, ${fl.text.replace(/^All /, "all ")}` : ""}`, spoken: `${lead2}${fl ? `, ${fl.spoken.replace(/^All /, "all ")}` : ""}` };
       } else if (m.intent === "switch") {
         lead2 = hi ? `Theek hai, ${name}` : `Starting fresh with ${name}`;
