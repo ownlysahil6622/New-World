@@ -106,12 +106,13 @@ test("b: no paneer biryani under ₹200: what is missing, the closest's price, a
 });
 
 test("b review (Carmack): the closest over budget is never a plain yes; the question names both, yes asks which one", async () => {
-  // r37: one closest card. A yes to "shall I raise the budget?" runs that offer, but never orders: it goes to the confirm
-  // sentence, which says the over-budget total, and only the yes to that sentence places the order. (No autoConfirm here.)
+  // r37 (Steve, journeys t2/t4): the closest paneer biryani (over budget) is shown with the best in-budget biryani beside
+  // it, so a bare yes asks which one. Picking the closest then goes to the confirm sentence with the over-budget total,
+  // and only the yes to that sentence places the order. (No autoConfirm here.)
   const raw = createAgent0(M.orders, { mode: "rules", onTurn: () => {}, now: () => morning });
   let conv: string | undefined;
   const r: any[] = [];
-  for (const text of ["I want biryani under 200, and that is supposed to be a veg paneer biryani", "yes", "haan"]) {
+  for (const text of ["I want biryani under 200, and that is supposed to be a veg paneer biryani", "yes", "the first one", "haan"]) {
     const t = await raw.handleTurn({ customerId: "cus_demo2", conversationId: conv, input: { type: "text", text } });
     conv = t.conversationId;
     r.push(t.reply);
@@ -122,11 +123,14 @@ test("b review (Carmack): the closest over budget is never a plain yes; the ques
   assert.ok(total > 200);
   assert.match(x.text, new RegExp(`₹${total}, ₹${total - 200} over your budget`));
   assert.match(x.text, /\?$/);
-  assert.ok(!r[1].confirmation && r[1].act?.kind !== "order", r[1].text);
-  assert.ok(r[1].confirm, r[1].text);
-  assert.ok(r[1].text.includes(`${mainName(M, card)}, ₹${total} in total`), r[1].text);
-  assert.equal(r[2].act?.kind, "order", r[2].text);
-  assert.deepEqual(r[2].confirmation.lines.map((l: any) => M.orders.getDish(l.dishId).name), [mainName(M, card)]);
+  assert.ok(!r[1].confirmation && r[1].act?.kind !== "order" && !r[1].confirm, r[1].text);
+  if (x.options[1]) assert.ok(r[1].text.includes(mainName(M, card)) && r[1].text.includes(mainName(M, x.options[1])), r[1].text);
+  const c = x.options[1] ? r[2] : r[1];
+  const yesAt = x.options[1] ? 3 : 2;
+  assert.ok(c.confirm, c.text);
+  assert.ok(c.text.includes(`${mainName(M, card)}, ₹${total} in total`), c.text);
+  assert.equal(r[yesAt].act?.kind, "order", r[yesAt].text);
+  assert.deepEqual(r[yesAt].confirmation.lines.map((l: any) => M.orders.getDish(l.dishId).name), [mainName(M, card)]);
 });
 
 test("b review: a chip (the dish name) orders that dish; a question in between never does", async () => {

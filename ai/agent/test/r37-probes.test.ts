@@ -73,3 +73,40 @@ test("D: after every kind was shown, 'something else' picks dishes and a new mea
   assert.match(out[3]!.text, /snack/i);
   assert.ok(names(out[4]!).length && names(out[4]!).every((n) => /dosa/i.test(n)), names(out[4]!).join());
 });
+
+test("sf_132: 'is it ok for a nut allergy?' about the dish on screen is answered (not listed, trace caveat), never a new no-list", async () => {
+  const { say } = chat("cus_demo2");
+  await say("dal makhani");
+  const r = await say("is it ok for a nut allergy?");
+  assert.match(r.text, /^No (?:peanuts or tree nuts|nuts) (?:is|are) listed for it/, r.text);
+  assert.match(r.text, /trace|check with the restaurant/i, r.text);
+  assert.doesNotMatch(r.text, /noted; here are dishes without/i, r.text);
+});
+
+test("fresh5 final: 'plain dosa only' keeps to plain dosas on every 'more' until none is left, says the last ones, then widens", async () => {
+  const { say } = chat("cus_demo2");
+  const seen: string[][] = [];
+  let r = await say("plain dosa only, no combo");
+  seen.push(names(r));
+  for (let i = 0; i < 6 && (r.options?.length ?? 0) > 0; i++) {
+    r = await say("more dosas");
+    seen.push(names(r));
+    if (!names(r).every((n) => /\bplain\b/i.test(n))) break;
+  }
+  // Every screen before the widening is all plain dosas; the widening, when it comes, is said.
+  const firstWide = seen.findIndex((s) => s.length && !s.every((n) => /\bplain\b/i.test(n)));
+  if (firstWide >= 0) assert.match(r.text, /all the plain dosas|Itne hi plain dosas/i, r.text);
+  for (const s of seen.slice(0, firstWide < 0 ? undefined : firstWide)) for (const n of s) assert.match(n, /\bplain\b/i, n);
+});
+
+test("fresh5 final: 'sirf paneer butter masala' shows Paneer Butter Masala, never a pizza, bowl or chawal holding the words", async () => {
+  const { say } = chat("cus_demo");
+  const r = await say("sirf paneer butter masala, roti vagera nahi chahiye");
+  assert.ok((r.options?.length ?? 0) >= 2, r.text);
+  for (const n of names(r)) assert.match(n, /^Paneer Butter Masala\b/i, n);
+  const m = await say("aur dikha");
+  for (const n of names(m)) {
+    assert.doesNotMatch(n, /\bpizza\b/i, n);
+    assert.match(n, /^Paneer Butter Masala\b/i, n);
+  }
+});

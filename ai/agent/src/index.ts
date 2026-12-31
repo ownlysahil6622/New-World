@@ -1211,7 +1211,18 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         let cmp = !done && cardAsk && !byPos ? compare37(tools, said, screenNow()) : undefined;
         // "Tell me about it", "teekha hai kya?", "how many people does it serve?": one card described from the menu.
         // The menu-fact answer (questionReply, with its structured answer) goes first; describe37 when it has none.
-        const qa = done || cmp ? undefined : questionReply({ ...ctx, now: now() }, said, focus);
+        // Calories, protein, macros: the menu does not list them (said by the talk layer), never "I can't find calories".
+        const nutritionAsk = /\b(?:calories?|kcal|cals|nutrition\w*|macros?|carbs?|carbohydrates?|protein content|how much (?:protein|fat|sugar))\b/i.test(said) && !/\b(?:low|under|less than|below|fewer|high)\b/i.test(said);
+        if (!done && nutritionAsk) {
+          const nCard = screenNow().find((c) => c.optionId === (focus?.optionId ?? itId)) ?? screenNow()[0];
+          const nName = nCard ? (nCard.dishes[0]?.name ?? nCard.headline).replace(/\s*\([^)]*\)\s*$/, "") : undefined;
+          const thing = /calor|kcal|cals/i.test(said) ? "calories" : /protein/i.test(said) ? "protein" : /sugar/i.test(said) ? "sugar" : /fat/i.test(said) ? "fat" : /carb/i.test(said) ? "carbs" : "nutrition details";
+          const hiN = lang().lang === "hi" || readMessage(said).hi;
+          const text = hiN ? `Menu mein ${thing} nahi likha hai${nName ? ` ${nName} ke liye` : ""}, toh main sirf andaaza lagaungi.` : `The menu doesn't list ${thing}${nName ? ` for the ${nName}` : ""}, so I'd only be guessing.`;
+          done = { text, spoken: text, ...(nCard ? { highlight: nCard.optionId } : {}), suggestions: nCard ? ["Order the first one", "Something lighter"] : ["Something else"] };
+          intent = "question";
+        }
+        const qa = done || cmp || nutritionAsk ? undefined : questionReply({ ...ctx, now: now() }, said, focus);
         if (!done && !cmp && !qa?.answer) cmp = describe37(tools, said, screenNow(), inp.focus?.optionId ?? byPos?.optionId ?? ordinalCard(said, screenNow())?.optionId ?? itId);
         const a = done ? undefined : cmp ? { text: cmp.text, spoken: cmp.text.replace(/₹(\d[\d,]*)/g, "$1 rupees"), highlight: cmp.optionId, suggestions: ["Order this", "Something else"] } : qa;
         if (cmp) st.offer = { optionId: cmp.optionId, turn: turnNo };
@@ -1343,7 +1354,10 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
       // the offer and the bill on them are dropped (the restriction gate below also refuses any later yes to them).
       // In the order said ("not made of flour or rice": wheat, then rice).
       const newWords = saidOrder(said, [...new Set([...noNews, ...avoidNews, ...allergyNews.map((a) => (a === "tree_nut" ? "nuts" : a === "peanut" ? "peanuts" : a))])]);
-      if (!note37 && done && newWords.length && screenBefore.length && !done.confirm && !done.confirmation) {
+      // A question about the dish on screen ("is it ok for a nut allergy?") already answered from its menu ("No peanuts
+      // or tree nuts are listed for it, …"): the answer stands, never read as a new no-list (Steve, sf_132).
+      const answeredNotListed = !!done && /\blisted for it\b/i.test(done.text);
+      if (!note37 && done && !answeredNotListed && newWords.length && screenBefore.length && !done.confirm && !done.confirmation) {
         const broken = screenBefore.filter((c) => gateBreak(tools, customer, state, c.dishes.map((d) => d.dishId)));
         // The open bill's dish breaks it too (Steve, SF5): named with the reason, then new picks, in one or two sentences.
         const billCard = vs.bill?.optionId ? ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === vs.bill!.optionId) ?? screenBefore.find((c) => c.optionId === vs.bill!.optionId) : undefined;
@@ -1389,7 +1403,7 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         }
       }
       // A restriction said with kinds shown (no cards yet): said back once, before the question ("No gluten, noted.").
-      if (!note37 && done && newWords.length && !done.options?.length && !done.confirm && !done.confirmation && !/\blisted\b|doesn't list/i.test(done.text) && !new RegExp(`\\bno ${newWords[0]}\\b`, "i").test(done.text)) {
+      if (!note37 && done && newWords.length && !done.options?.length && !done.confirm && !done.confirmation && !/\blisted\b|doesn't list/i.test(done.text) && !new RegExp(`\\bno ${newWords[0]}\\b`, "i").test(done.text) && !/^(?:Theek hai, no |Abhi bhi no |Still no |No [^.]+, noted\.)/.test(done.text)) {
         const w = newWords.length === 1 ? newWords[0]! : `${newWords.slice(0, -1).join(", ")} or ${newWords.at(-1)}`;
         note37 = lang().lang === "hi" || readMessage(said).hi ? `Theek hai, no ${w}.` : `No ${w}, noted.`;
       }
@@ -1555,6 +1569,31 @@ export function createAgent(orders: OrdersService, opts: CreateAgentOptions = {}
         reply = exclusionRebuild(ctx, state37(state), saidX, reply, { hi: lang().lang === "hi" || readMessage(saidX).hi, now: now() });
       } catch {
         /* the reply as it is */
+      }
+    }
+    // A dish switched while an order was being confirmed ("actually make it the paneer biryani instead"), then picked:
+    // the new confirm starts "Swapped." (spec example 9). Cleared when an order is placed.
+    {
+      const sw = state37(state) as { confirmDish?: string };
+      if (reply.confirmation) sw.confirmDish = undefined;
+      else if (reply.confirm) {
+        const card = ((state.lastCards ?? []) as OptionCard[]).find((c) => c.optionId === reply.confirm!.optionId);
+        const key = card ? card.dishes.map((d) => d.dishId).sort().join("+") : undefined;
+        if (key && sw.confirmDish && sw.confirmDish !== key && !/^Swapped\./.test(reply.text)) {
+          const lead = lang().lang === "hi" ? "Badal diya. " : "Swapped. ";
+          const low = (t: string) => t.replace(/^So that's /, "That's ");
+          reply = { ...reply, text: `${lead}${low(reply.text)}`, spoken: `${lead}${low(reply.spoken ?? reply.text)}` };
+        }
+        if (key) sw.confirmDish = key;
+      }
+    }
+    // Genie's own "Want to try something else?" with nothing on screen: a yes to it runs it (kinds of food for the
+    // meal), never "didn't catch" (Steve, journeys f7).
+    if (!reply.options?.length && !reply.confirm && !reply.confirmation && /(?:Want (?:to try )?something else(?: meanwhile)?|Kuch aur try karein|Tab tak kuch aur dekhein|Shall I try another kind of food)\?\s*$/i.test(reply.text)) {
+      const sy = state37(state);
+      if (!sy.yesRuns) {
+        sy.yesRuns = { reply: reply.text, words: "something to eat" };
+        sy.lastReply = reply.text;
       }
     }
     // Every card passes every filter in force (diet, spice, price, time, a rating set), whichever path made it.
